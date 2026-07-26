@@ -19,7 +19,7 @@ document or database was consulted, by design: an oracle that has seen the
 implementation cannot testify about it.
 
 **Provenance grammar.** Every row of every table carries a mark, and a
-claim without one is a defect in this document. Four forms are in use and
+claim without one is a defect in this document. Six forms are in use and
 they are not interchangeable:
 
 - `spec:§N` — the specification states this, at that section (subsections
@@ -34,19 +34,34 @@ they are not interchangeable:
   stays countable; the long form is spelled out where prose needs it. **A
   spec-silent cell is never filled with a guess about what the code
   does**: naming the silence is this document's product, not its failure.
+- `convention (this reference §N)` — the row states a rule this document
+  makes for **itself**, which no outside authority could ground: the cell
+  vocabulary of this reference §2 is the standing case. A `convention`
+  mark never carries a behavioural claim; where a conventional row also
+  says what selftracked does, that half carries its own `spec:§N`.
+- `— (scope of this document)` — the row records something this document
+  deliberately does not model. Used only in this reference §11, whose
+  preamble restates it, because no specification text could ground an
+  exclusion this document chose.
 - `research §N` / `research rec N` — the practices survey named above,
   cited **only** as the authority for this document's own shape (card
   fields, table completeness, callout style), never for a claim about
-  what selftracked does.
+  what selftracked does. It appears in **prose only**; no Provenance
+  column carries it, a table's shape not being a claim its rows make.
 
 Points where the specification appears to contradict itself, or where two
 of its sections answer one question differently, are marked `T-n` and
 collected in this reference §13. They are *recorded, not resolved* —
-resolving a real tension is an amendment, not a handbook edit. One other
-exit exists and is not resolution: an entry whose tension **never existed**
-— this document misread the specification — is marked **withdrawn —
-misfiled**, its id kept for numbering stability and its text rewritten to
-say what the misreading was.
+resolving a real tension is an amendment, not a handbook edit. Two other
+exits exist and neither is resolution. An entry whose tension **never
+existed** — this document misread the specification — is marked
+**withdrawn — misfiled**, and its text is rewritten to say what the
+misreading was. An entry the specification turns out to **answer** — the
+question was real, and a section this document had not read against it
+settles it — is marked **withdrawn — answered: `<where>`**, naming that
+section. Both keep their ids for numbering stability, and both devices
+apply to the spec-silent register of this reference §12 as well: a silence
+the specification fills is withdrawn — answered there under the same rule.
 
 **Section references.** A bare `§N` anywhere in this document means a
 section of the **specification**. This document's own sections are always
@@ -112,29 +127,65 @@ uniformly across this reference §5, §6 and §7, so a cell is addressable by
 section as well as by name.
 
 Cards are numbered `E-<NAME>` so that later phases can cite a cell as
-`E-TASK / DONE × reopen`.
+`E-TASK / DONE × reopen --why` — row label, then the column header
+verbatim (this reference §14 states the scheme in full, including the
+form for the tables no card owns).
 
 ## 2. Reading the transition tables
 
 Rows are states; columns are triggering events (a verb, a verb's cascade,
-or an internal action). **Every cell says what happens** — a refused pair
+or an internal action). A card whose machine is moved by something no verb
+produces — a file deleted on disk, a crash, a `cp`-class copy, a git
+operation — carries those columns too, and **declares them in its own
+preamble**, so that a reader can tell an event outside the verb set from a
+column somebody forgot. **Every cell says what happens** — a refused pair
 is a cell like any other, stating the refusal the specification specifies
-(research rec 3). Tables cover transitions *of an existing
-instance*; the entry edges live in the card's **Creation** field, which
-names every initial state and its producer.
+(research rec 3). Tables cover transitions *of an existing instance*; the
+entry edges live in the card's **Creation** field, which names every
+initial state and its producer.
 
-Two devices keep the full transition set recoverable without reading the
-surrounding prose, and the promise is exactly as wide as they are. The
-Creation field supplies the entry edges. Where a guard set or an
-event-effect list is printed **directly beneath a table** — `epic close`'s
-six preconditions and `epic dissolve`'s own list under E-EPIC (this
-reference §5.1.1), the events-row mapping and the `unblock --resolution`
-contract under E-STORY (this reference §5.3.1) — the cells that depend on
-it name it explicitly. The story verbs' **worklog-row** mapping is not one
-of these lists: it sits in E-WORKLOG's Creation field (this reference §5.4)
-and is restated inline in every E-STORY cell that appends a row. Coverage
-derivation therefore reads the table cells, the Creation field, **and
-those referenced lists**; it does not read the free prose around them.
+One exception to that last rule is declared here rather than left to be
+noticed. The **fileborne** cards — those whose declared state space
+includes `absent`: E-SALT, E-DB, E-SIDECAR, E-SKIP, E-SCAFFOLD and the
+derived pair of this reference §7.8 — may carry entry edges **as cells**,
+because for them `absent` is a row like any other and the event that ends
+it is an event the card's other rows also meet. Their Creation fields
+still name every producer, so nothing about an entry edge is derivable
+from the table alone. For a **table-backed** entity the rule stays strict,
+and E-EPIC states it in as many words (this reference §5.1.1): a row that
+does not exist yet is no state of its own machine, so its entry edges live
+in Creation and nowhere else.
+
+Three devices keep the full transition set recoverable without reading the
+surrounding prose, and the promise is exactly as wide as they are. First,
+the Creation field supplies the entry edges. Second, where a guard set or
+an event-effect list is printed **directly beneath a table**, the table's
+own preamble declares it, and that declaration — not the list's position
+on the page — is what admits it into coverage derivation. The declared
+lists are `epic close`'s six preconditions and `epic dissolve`'s own list
+under E-EPIC (this reference §5.1.1); the events-row mapping and the
+`unblock --resolution` contract under E-STORY (this reference §5.3.1);
+`criteria check`'s run contract, threat model and no-runnable-criterion
+case under E-CRIT (this reference §5.2.1); the migration's
+automatic-and-hydration notes under E-DB (this reference §7.3.1); the
+divergence refusal's normative content, both recoveries and the selecting
+test under E-SIDECAR (this reference §7.4.1); and R11's detection
+contract and its stated residual under E-HOOKS (this reference §7.6.1).
+Printing a guard set beneath its own table rather than inside every cell
+it governs is **this document's own shape convention** (this reference
+§2), adopted because a six-condition guard repeated across five columns
+would be five copies to keep in step; the practices survey puts guards in
+cells and says nothing about a list beneath a table, so it grounds neither
+the choice nor its coverage consequence. The story verbs' **worklog-row**
+mapping is not one of these lists: it sits in E-WORKLOG's Creation field
+(this reference §5.4) and is restated inline in every E-STORY cell that
+appends a row. Third, the **bulk-producer table** of this reference §10 is
+admitted the same way: every Creation field defers to it for what
+`import`, `load` and the migration rebuild can produce, rather than
+restating three producers nineteen times. Coverage derivation therefore
+reads the table cells, the Creation field, the declared beneath-table
+lists **and this reference §10**; it does not read the free prose around
+them.
 
 Cell vocabulary, defined once:
 
@@ -145,7 +196,7 @@ Cell vocabulary, defined once:
 | `X:matrix` | The entity's transition trigger aborts: `illegal status transition <OLD> -> <NEW>` for tasks, `illegal story transition …` for stories, `illegal epic transition …` for epics. A SQLITE_CONSTRAINT-family failure, so **exit 1**. The JSON `error.code` token is `SS-1`. | spec:§5, §6.1 |
 | `X:check` | A **non-matrix schema gate** refuses: a PRIMARY KEY, UNIQUE or CHECK constraint, or a guard trigger that is not a transition matrix, aborts. SQLITE_CONSTRAINT-family, so **exit 1**. Message shape stated only where §6.3 shows it or where the schema gives the trigger its own text; otherwise `SS-26`. | spec:§5, §6.1 |
 | `X:wip` | The partial unique index `wip_one_per_epic` refuses; **exit 1**, message shape per the §6.3 example (`WIP limit: story S2 is IN-PROGRESS in epic '…'`). | spec:§5.7, §6.3 |
-| `X:verb` | The verb refuses before the schema is reached; **exit 1** (§6.1 classes an understood denial as 1). Message shape as cited in the cell; JSON code `SS-1` unless the cell names one. | spec:§6.1 |
+| `X:verb` | The verb refuses before the schema is reached. **Exit 1** where the refusal is an understood denial (§6.1 classes those as 1) — but not universally, and the token carries the caveat: §3.2 puts **usage** errors at exit 2, and §6.2 names two verb-level refusals `usage` by name (`criteria add` with both flags at differing values; a non-`V` `--story` without `--corrects`), which this document renders as exit-2 refusals in prose rather than as this token. Where the specification names neither class for a verb-level precondition failure, which of the two applies is `SS-54`. Message shape as cited in the cell; JSON code `SS-1` unless the cell names one. | spec:§3.2, §6.1, §6.2 |
 | `X:terminal` | `{"error":{"code":"terminal"}}`, **exit 1** — the terminal-epic guard. | spec:§6.4 |
 | `n/a` | The event cannot address an instance in this state at all; the cell states why. | convention (this reference §2) |
 
@@ -154,15 +205,57 @@ Exit-code contract these tokens rest on: `0` success, `1` refusal
 failure and integrity refusals such as linking a nonexistent file), `2`
 environment/infrastructure error (busy, corrupt, usage) `spec:§6.1`.
 
-**One caveat every `X:` cell inherits, stated once.** The mapping from a
-schema abort to exit 1 is not a settled fact in the specification: §6.1
-says the constraint-vs-infrastructure split "relies on the driver exposing
-distinguishable result codes — a §16 verification item; fallback is
-matching on the error type/text", encapsulated in one mapper `spec:§6.1`.
-So "SQLITE_CONSTRAINT-family, therefore exit 1" is the specified
-*intent* with an open verification item behind it, and a later audit that
-finds an abort mapped to 2 has found a driver/mapper question, not
-necessarily a contradiction of this table.
+**No `X:` token renders an exit-2 refusal, and that is declared rather
+than accidental.** Every token above renders exit 1, because every layer
+they name — the transition triggers, the CHECKs, the WIP index, the
+terminal-epic guard — refuses there. The exit-2 refusals this document
+meets share no layer with each other: the dispatcher's usage class
+(§3.2), the §8.5 parser's hard refusal, §8.6's forward-only refusal and
+its sentinel-mark refusal, and the two verb-level `usage` cases §6.2 names
+by that word. One token spanning that set would assert a common mechanism
+the specification never gives them. They are rendered **in prose instead,
+each cell writing "exit 2" explicitly** and naming the section that states
+it; a cell that says only "refuses" without a code is recording a silence
+and cites the `SS-n` that holds it.
+
+**One caveat every `X:` cell inherits, stated once.** Two steps separate a
+schema abort from the number a caller sees, and the specification states
+only the second. The **first** — that a trigger's `RAISE(ABORT)` or a
+partial-unique-index violation lands in the SQLITE_CONSTRAINT family — is
+imported SQLite knowledge that no section of the specification asserts;
+it is upstream of, and no better verified than, the mapping below. The
+**second** — that a SQLITE_CONSTRAINT-family failure exits 1 — §6.1 does
+state, while disclosing that the constraint-vs-infrastructure split
+"relies on the driver exposing distinguishable result codes — a §16
+verification item; fallback is matching on the error type/text",
+encapsulated in one mapper `spec:§6.1`. So "trigger abort, therefore exit
+1" is one unstated classification plus one specified *intent* with an open
+verification item behind it, and a later audit that finds an abort mapped
+to 2 has found a driver/mapper question, not necessarily a contradiction
+of this table.
+
+**Arrow notation, disambiguated once**, because one glyph does several
+jobs. Inside a **transition table's cells** it does three, and the three
+are told apart by shape. `→ X` **with a space**, X being one of the
+table's own declared states, is the transition token above: the instance
+ends in state X. An **edge** is named `A→B` **unspaced** —
+`BACKLOG→PAUSED`, `PLANNED→IN-PROGRESS`, `terminal→OPEN` — and asserts
+nothing about the cell's own outcome; it identifies which pair of the
+matrix is under discussion. A **column value's** flip is written with the
+two values alone and never a state name — `0→1`, `1→0` — set in a code
+span where this document writes it in its own voice, and left as the
+specification writes it inside a quotation. Where one cell needs two of
+the three, it says which is which in words rather than resting on shape.
+
+Outside transition-table cells the glyph also renders **mappings**, which
+are never a state target and are recognisable by having no state on the
+right: a seeded class to its root (`research → docs/research`), a foreign
+key to its referent (`(class, scope) → path_dictionary(class, scope)`),
+the artifact ordering `class → scope → relpath`, the verb →
+`events.event` mapping, `old→new` in an `edit` event's detail, `vK→vN` in
+`prime.migrated`, and the skill's working loop, whose steps are commands
+rather than states. All of these are the specification's own notation,
+restated; none is a cell's outcome.
 
 Errors are emitted as `{"error":{"code","message"}}` on every verb
 `spec:§6.1`, with one carve-out: a **help request** is not an error at
@@ -245,12 +338,12 @@ reference §7's fileborne ones.
 | Id | Entity | Card | Backing | Stateful | State space | Provenance |
 |---|---|---|---|---|---|---|
 | E-EPIC | Epic | this reference §5.1 | `epics` | yes | BACKLOG/ACTIVE/PAUSED/CLOSED/DISSOLVED | spec:§5.3, §6.4 |
-| E-CRIT | Epic criterion | this reference §5.2 | `epic_criteria` | yes | unmet / met | spec:§5.4, §6.2 |
-| E-STORY | Story | this reference §5.3 | `stories` | yes | PLANNED/READY/BLOCKED/IN-PROGRESS/DONE/DISSOLVED | spec:§5.7, §6.2 |
+| E-CRIT | Epic criterion | this reference §5.2 | `epic_criteria` | yes | unmet / met — the transition table's rows are these two crossed with the **kind** axis (runnable / owner-attested), plus one guard row keyed on the *epic's* state; both auxiliary axes are declared in that table's preamble (this reference §5.2.1) | spec:§5.4, §6.2 |
+| E-STORY | Story | this reference §5.3 | `stories` | yes | PLANNED/READY/BLOCKED/IN-PROGRESS/DONE/DISSOLVED — the transition table adds one guard row keyed on the *epic's* state, declared in that table's preamble (this reference §5.3.1) | spec:§5.7, §6.2 |
 | E-WORKLOG | Worklog row (episode / V-row / correction) | this reference §5.4 | `worklog` | no (immutable; carries a state *value*) | — (not stateful) | spec:§5.7 |
 | E-TASK | Task | this reference §5.5 | `tasks` | yes | OPEN/IN-REVIEW/NEEDS-TRIAGE/DONE/WONT-DO/DUPLICATE/LABEL — seven statuses, no more (`parked` is an orthogonal flag, this reference §8) | spec:§5.5, §6.2 |
 | E-TLINK | Task link | this reference §5.6 | `task_links` | no | — (not stateful) | spec:§5.6, §6.2 |
-| E-ART | Artifact | this reference §6.1 | `artifacts` | yes | live / archived | spec:§5.8, §6.2 |
+| E-ART | Artifact | this reference §6.1 | `artifacts` | yes | live / archived — the transition table splits `live` on whether the artifact is a live `home` of some work item, which is a property of an E-ALINK row rather than a state of this one; the split is declared in that table's preamble (this reference §6.1.1) | spec:§5.8, §6.2 |
 | E-ALINK | Task↔artifact and epic↔artifact link | this reference §6.2 | `task_artifacts`, `epic_artifacts` | no | — (not stateful) | spec:§5.8 |
 | E-PATH | Path-dictionary row | this reference §6.3 | `path_dictionary` | no | — (not stateful) | spec:§5.2, §6.2 |
 | E-META | `meta` row | this reference §6.4 | `meta` | yes — for the `active_verb` row; the other keys are stateless configuration and instance facts | `active_verb`: absent / present | spec:§5.1, §6.2 |
@@ -282,11 +375,15 @@ specification:
   primary key, explicit column lists, one escape form, no PRAGMAs
   `spec:§8.1` — and `state` is specified as a "deterministic rendering:
   fixed sections, fixed ordering, last 10 events" `spec:§6.2`.
-- Integrity rule R1 *demands* that they equal their regeneration: the dump
-  regenerated from the database must byte-equal the tracked file, and
-  `STATE.md` must byte-equal its render (R14 folded into R1) `spec:§7`. An
-  artifact obliged to equal its own recomputation carries no state of its
-  own.
+- Integrity rule R1 *demands* that they equal their regeneration, in
+  **three** conjuncts and not two: the dump regenerated from the database
+  must byte-equal the tracked file; the **tracked dump loaded in memory,
+  via the driver's Serialize/Deserialize, must re-dump byte-equally**; and
+  `STATE.md` must byte-equal its render (R14 folded into R1) `spec:§7`. The
+  middle conjunct is the one that reads the *tracked dump text* as input
+  rather than the database, so it is what forbids a dump that only happens
+  to match today's serializer output. An artifact obliged to equal its own
+  recomputation, from either side, carries no state of its own.
 
 One qualification, stated so the decision is not read wider than it is:
 the dump is a derived view **of some database, not necessarily this one**.
@@ -296,10 +393,14 @@ clone the dump is the only representation that exists, from which `load`
 builds a database `spec:§8.4`, `spec:§11.1`. So the dump is the **sync
 transport and review surface** for state — tracked in git, the only sync
 channel `spec:§3`, `spec:§8.4` — while remaining a projection rather than
-a state holder. The entity that *does* hold state not derivable from the
-database is the divergence sidecar (E-SIDECAR): it records which dump this
-database last produced or loaded, which no query over the database can
-answer.
+a state holder. The entity whose state the dump's own freshness question
+turns on, and which no query over the database can answer, is the
+divergence sidecar (E-SIDECAR): it records which dump this database last
+produced or loaded. It is not the only entity here holding state the
+database cannot yield — the fileborne set of this reference §7 (E-SALT,
+E-DB's own version mark, E-SKIP, E-HOOKS's activation, E-SCAFFOLD) each
+hold theirs on the filesystem — but it is the one whose state is *about*
+the dump, which is what this section's decision needs.
 
 `STATE.md` is a projection with no transport role at all: it is tracked
 and staged by the pre-commit hook `spec:§9` and checked by R1 `spec:§7`.
@@ -315,9 +416,15 @@ entity: the **staging files** the three atomic-rename producers build in
 identity a later read could address, so they have nothing for an entity
 card's Identity or Lifetime field to hold `spec:§8.3`, `spec:§8.6`.
 
-The two SQL views are derived by construction: `v_ready` (OPEN, unparked,
-every `depends` target terminal, id order) and `v_backlog` (everything but
-LABEL, id order) `spec:§5`.
+The two SQL views are derived by construction, and their **shapes differ**,
+which matters to a reader diffing either against an implementation.
+`v_ready` projects `SELECT t.*` — the whole `tasks` row — filtered to OPEN,
+unparked, every `depends` target terminal, `ORDER BY t.id`. `v_backlog`
+projects a **narrowed column list with one computed column**: `id`,
+`'#'||id AS ref`, `title`, `status`, `status_note`, `parked`, `epic`,
+filtered to `status <> 'LABEL'`, `ORDER BY id` — so the `"#14"` rendering
+this reference §9.1 records as a reading rule is materialized by that view
+and by nothing in the other `spec:§5`.
 
 ## 5. The work-tracking entities
 
@@ -349,25 +456,46 @@ LABEL, id order) `spec:§5`.
    *is* permitted by the trigger's first clause, so "terminal" bounds where
    the epic can go, not what the schema will accept: what the verb does
    with a self-edge is `SS-2`, and for `epic close` specifically `SS-14`;
-   (d) the ≥2-stories definition of §2 is enforced **only** at the close
-   boundary (close condition 6), so an ACTIVE epic with zero or one story
-   is legal state `spec:§6.4` — see `T-11`;
+   (d) the ≥2-stories definition of §2 binds **at the close boundary and
+   only there** — close condition (6), which §6.4 states as "§2's
+   'decomposing into ≥2 stories' enforced at the boundary where the epic's
+   shape is adjudicated" — so an ACTIVE epic holding zero or one story is
+   legal state and the definition is first met as a close-time blocker.
+   The enforcement point is ratified rather than accidental: the
+   specification's own revision history records the owner choosing it
+   (amendment `epic-close-story-cardinality`). This document once filed
+   the gap between definition and enforcement as `T-11`; that entry is
+   **withdrawn — misfiled**, the observation being true model content and
+   not two sections answering one question differently `spec:§2`,
+   `spec:§6.4`;
    (e) every terminal epic must have a matching events row or an `import`
    events row, else R12 reports the raw-SQL forgery signature, red
    `spec:§7`.
-5. **Creation** — two entry edges, both landing outside the transition
-   table by this reference §2's rule that entry edges live here.
+5. **Creation** — two verb-set entry edges, both landing outside the
+   transition table by this reference §2's rule that a **table-backed**
+   entity's entry edges live here, plus the bulk producers.
    (i) `epic create SLUG --goal G` → **BACKLOG**, the schema default
    `spec:§5.3`, `spec:§6.2`. Against a slug that already exists the
-   PRIMARY KEY refuses — `X:check`, exit 1. The specification names no
-   JSON code for that path: `epic-exists` is stated only for a corpus
-   re-declaring an epic on `import` `spec:§7 R16`, so the code here is
-   `SS-1`.
+   refusal is certain and its **layer** is not: §6.2's `epic create` row
+   states no behaviour for that case and §5.3 declares `slug TEXT PRIMARY
+   KEY`, so whether the verb pre-checks or reaches the INSERT — `X:verb`
+   or `X:check` — is `SS-57`, the verb-guard-versus-schema-gate precedence
+   this document meets in three places. Exit 1 either way; the JSON code
+   is `SS-1`, `epic-exists` being stated for an `import` corpus alone
+   (`SS-59`).
    (ii) `import` may insert an epic directly in any status, terminal
    included, because the transition matrices gate the UPDATE path only;
    every import writes events rows so R12 stays green `spec:§10`,
-   `spec:§5`. A corpus re-declaring an existing epic is refused
-   `epic-exists` `spec:§7 R16`.
+   `spec:§5`. A corpus re-declaring an epic **this tracker's verb closed**
+   is refused `epic-exists` — stated inside R16's verb-closed scope, where
+   it explains why the children-only corpus is the seam `spec:§7 R16`.
+   Whether the same refusal covers a corpus re-declaring an epic in any
+   other status is `SS-59`.
+   (iii) The two whole-database producers reach `epics` without walking
+   either edge: `load` inserts every row the dump carries, and the §8.6
+   migration rebuild re-emits them into a fresh DB at DDL(N). What each
+   can produce and what it bypasses is this reference §10's table, which
+   this field defers to rather than restating `spec:§8.5`, `spec:§8.6`.
 6. **Deletion** — impossible. `epics` is an entity table and carries a
    BEFORE DELETE refusal trigger; "history is moved, never deleted" is
    schema-enforced `spec:§5`, `spec:§1`. The disposal route is DISSOLVED.
@@ -378,23 +506,32 @@ LABEL, id order) `spec:§5`.
 #### 5.1.1 State transitions
 
 Columns are the four lifecycle verbs that address an existing epic;
-`epic create` is an entry edge and lives in the Creation field above.
-`epic close` is shown as one column; its six preconditions are listed
-under the table because they are the guard — printing a guard set beneath
-its own table is this document's shape convention (research §2), while
-what a failed guard leaves behind is the specification's claim, not the
-survey's: §6.4 states the refusal as the complete blocker list and states
-the writes for the success path only — "On success, one transaction:
-status→CLOSED, close_sweep→today, events row" — so a close that fails a
-condition leaves no partial close `spec:§6.4`. The trigger behind every
-`X:matrix` cell is `epics_transition` `spec:§5`.
+`epic create` is an entry edge and lives in the Creation field above,
+because a row that does not exist yet is no state of this machine. That is
+the **strict** form of this reference §2's entry-edge rule — the form a
+table-backed entity obeys, and the one the fileborne cards of this
+reference §7 are declared exempt from.
+
+**Two lists are declared beneath this table** and are therefore part of
+coverage derivation per this reference §2: `epic close`'s six
+preconditions, and `epic dissolve`'s own preconditions with its story
+cascade. `epic close` is shown as one column with its guard set printed
+below rather than repeated in five cells — this document's own shape
+convention (this reference §2), not the practices survey's, which puts
+guards inside cells and says nothing about a list beneath a table. What a
+failed guard leaves behind is the specification's claim: §6.4 states the
+refusal as the complete blocker list and states the writes for the success
+path only — "On success, one transaction: status→CLOSED,
+close_sweep→today, events row" — so a close that fails a condition leaves
+no partial close `spec:§6.4`. The trigger behind every `X:matrix` cell is
+`epics_transition` `spec:§5`.
 
 | From \ Event | `epic activate` | `epic pause --why` | `epic close` | `epic dissolve --why` | Provenance |
 |---|---|---|---|---|---|
 | BACKLOG | `→ ACTIVE` | `X:matrix` (BACKLOG→PAUSED is not in the matrix) | `X:verb` — "close works from ACTIVE or PAUSED (BACKLOG never ran — dissolve it instead)"; also `X:matrix` behind it | `→ DISSOLVED`; `--why` required by CHECK; `epic dissolve`'s own preconditions — the second list below this table, not `epic close`'s six — and the story cascade apply | spec:§5.3, §5, §6.2 |
-| ACTIVE | `self` | `→ PAUSED`, with `--why` recorded in `status_note` (CHECK) | `→ CLOSED` when all six conditions pass; otherwise `X:verb` **with the complete blocker list** | `→ DISSOLVED`, preconditions + cascade | spec:§5.3, §6.2, §6.4 |
-| PAUSED | `→ ACTIVE` | `self` | `→ CLOSED` (PAUSED closes; the epic ran) | `→ DISSOLVED`, preconditions + cascade | spec:§5.3, §6.2, §6.4 |
-| CLOSED | `X:matrix` | `X:matrix` | `self` on the matrix, and the close gate's `active_verb` condition is satisfied by the verb itself, so nothing in the schema refuses a re-close: `SS-14` | `X:matrix` | spec:§5, §6.4 |
+| ACTIVE | `self` | `→ PAUSED`, with `--why` recorded in `status_note` (CHECK) | `→ CLOSED` when all six conditions pass; otherwise `X:verb` **with the complete blocker list** | `→ DISSOLVED`, preconditions + cascade | spec:§5, §5.3, §6.2, §6.4 |
+| PAUSED | `→ ACTIVE` | `self` | `→ CLOSED` (PAUSED closes; the epic ran) | `→ DISSOLVED`, preconditions + cascade | spec:§5, §5.3, §6.2, §6.4 |
+| CLOSED | `X:matrix` | `X:matrix` | `X:verb` — §6.2 names the verb's admissible sources exhaustively, "`close` works from ACTIVE or PAUSED", excluding BACKLOG with a reason; CLOSED is outside that set, so a re-close is refused **at the verb**. Nothing in the *schema* refuses it — the matrix permits the self-edge and the close gate's `active_verb` condition is satisfied by the verb itself — so what is open is the refusal's shape: its message, its JSON code, and whether it reads like the BACKLOG one. That residue is `SS-14` | `X:matrix` | spec:§5, §6.2, §6.4 |
 | DISSOLVED | `X:matrix` | `X:matrix` | `X:matrix` | `self` on the matrix; verb behaviour `SS-2` | spec:§5 |
 
 `epic close` preconditions, all six, refusal = the complete blocker list,
@@ -421,6 +558,8 @@ parked tasks suggest `unpark` / `edit --detach`.
 > nothing was achieved; "it never passed a close gate, so it holds no
 > claim to restore" `spec:§6.4`, `spec:§7`.
 
+#### 5.1.2 Writes guarded by epic state
+
 > **Not to be confused.** `CLOSED` is one status with **two provenances**.
 > An epic this tracker closed through the verb, and an epic that arrived
 > CLOSED through `import`, are the same status value and different
@@ -428,8 +567,6 @@ parked tasks suggest `unpark` / `edit --detach`.
 > and the `story dissolve` carve-out is "scoped by **provenance**, not by
 > status" `spec:§6.4`, `spec:§7`. The table below therefore splits the
 > CLOSED column.
-
-#### 5.1.2 Writes guarded by epic state
 
 Rows are write classes, columns are the epic's state; this is the
 transposed half of the epic machine, because the guard lives on the epic
@@ -447,10 +584,10 @@ while the write addresses something else `spec:§6.4`.
 | `reopen` of a task homed here | allowed | allowed | allowed | `X:terminal`; the refusal names `edit <id> --detach` as the repair | `X:terminal` | `X:terminal` | spec:§6.4, §7 R16 |
 | `edit` of the epic's goal or a story's fields | allowed | allowed | allowed | `X:terminal` | `X:terminal` | `X:terminal` | spec:§6.4 |
 | `edit --detach` (un-homing a task) | allowed | allowed | allowed | **allowed** — removes a violation rather than creating one | allowed (§6.4 states the carve-out without a provenance split) | allowed | spec:§6.4 |
-| `worklog add --story V-N` | `X:verb` code `not-closed`; the refusal names the routes that apply in the epic's current state | `X:verb` `not-closed`, routes named | `X:verb` `not-closed`, routes named | **allowed** — V-rows are the post-close work vocabulary | allowed — the V-row rule reads `status = CLOSED`, with no provenance clause | `X:verb` `not-closed` — the schema comment says the verb "refuses V-rows unless the epic is CLOSED" and §6.2 says "epic must be CLOSED"; DISSOLVED is not CLOSED. §6.4 nevertheless lists `V-n` rows in the post-close vocabulary of "a terminal epic (CLOSED **or DISSOLVED**)": `T-14` | spec:§5.7, §6.2 |
-| `worklog add --corrects N` | allowed (any story) | allowed | allowed | **allowed** | allowed; whether the provenance scoping applies here is `SS-20` | **allowed** — correction rows may target "any story incl. terminal ones" with no epic-status clause anywhere in §5.7 or §6.2; this is the half of §6.4's terminal-epic list that its DISSOLVED wording gets right, the V-row half being `T-14` | spec:§5.7, §6.2 |
+| `worklog add --story V-N` | `X:verb` code `not-closed`; the refusal names the routes that apply in the epic's current state | `X:verb` `not-closed`, routes named | `X:verb` `not-closed`, routes named | **allowed** — V-rows are the post-close work vocabulary | allowed — the V-row rule reads `status = CLOSED`, with no provenance clause | `X:verb` `not-closed` — the schema comment says the verb "refuses V-rows unless the epic is CLOSED" and §6.2 says "epic must be CLOSED"; DISSOLVED is not CLOSED. §6.4 nevertheless lists `V-n` rows in the post-close vocabulary of "a terminal epic (CLOSED **or DISSOLVED**)": `T-14` | spec:§5.7, §6.2, §6.4 |
+| `worklog add --corrects N` | allowed (any story) | allowed | allowed | **allowed** | allowed; whether the provenance scoping applies here is `SS-20` | **allowed** — correction rows may target "any story incl. terminal ones" with no epic-status clause anywhere in §5.7 or §6.2; this is the half of §6.4's terminal-epic list that its DISSOLVED wording gets right, the V-row half being `T-14` | spec:§5.7, §6.2, §6.4 |
 | `link` / `unlink` artifacts | allowed | allowed | allowed | **allowed** — "a retrospective attached to a closed epic breaks no condition" | allowed | allowed | spec:§6.4 |
-| `import` re-declaring this epic | `X:verb` `epic-exists` | `X:verb` `epic-exists` | `X:verb` `epic-exists` | `X:verb` `epic-exists` | `X:verb` `epic-exists` | `X:verb` `epic-exists` | spec:§7 R16 |
+| `import` re-declaring this epic | not stated for this status: `SS-59` | `SS-59`, as above | `SS-59`, as above | `X:verb` `epic-exists`, exit 1 — the one stated case. R16 states it inside its **verb-closed** scope, as what makes the children-only corpus the seam it describes | `SS-59` — this population never passed this tracker's close gate, and R16's sentence is scoped to the one that did | `SS-59`, as above | spec:§7 R16 |
 
 The guard is transition-time by construction, so R16 re-checks the claim
 for state that arrives by `import` or raw SQL, which no verb guard can see
@@ -458,18 +595,26 @@ for state that arrives by `import` or raw SQL, which no verb guard can see
 
 #### 5.1.3 Observation
 
-`epic list [--active]` and `epic show SLUG` (the latter also printing the
-epic's linked artifacts) `spec:§6.2`. `prime` exposes epic state as three
+`epic list [--active]` and `epic show SLUG`, the latter also printing the
+epic's linked artifacts — **ordered class → scope → relpath**, archived
+ones marked `(role, archived)`, in text and `--json` alike; §6.2 states
+that ordering for `epic show` in the same clause that states it for `show`
+`spec:§6.2`. `epic list` states neither an ordering nor a cap: `SS-48`.
+`prime` exposes epic state as three
 disjoint lists — `epics_active[]` (slug, goal, story tally
 {done, in_progress, planned, ready[], blocked[]}, `criteria_unmet` as a
 **count**, never criterion text), `epics_paused[]` (slugs) and
 `epics_backlog[]` (slugs); the two backlog-type epic lists are capped at
 `prime_cap`, `epics_active[]` is never capped `spec:§11.1`. **A terminal
 epic appears in none of `prime`'s epic lists at all** `spec:§11.3`.
-`log epic:SLUG` gives the events trail `spec:§6.2`. Whether the default
-`epic list` includes terminal epics is `SS-21`.
+`log epic:SLUG` gives the events trail `spec:§6.2`; beyond the entity
+filter its index serves, no ordering is stated for it (`SS-48`). Whether
+the default `epic list` and `epic show` include terminal entities is
+`SS-21`.
 
-`verify`'s advisory R10 is the second reader of epic state, and it fires on
+`verify` reads epic state through **two** advisory rules, and they read
+different things: R10 reads an ACTIVE epic's capacity to receive work,
+R16 re-reads a CLOSED epic's claim. **R10** fires on
 **two** triggers, both scoped to an ACTIVE epic — PAUSED and BACKLOG are
 deliberately silent, being intentional states `spec:§7 R10`:
 
@@ -486,12 +631,38 @@ deliberately silent, being intentional states `spec:§7 R10`:
   `config set` `spec:§7 R10`, `spec:§5.1`, `spec:§6.2`; where its value
   comes from before any `config set` writes it is `SS-45`, `init` seeding
   only the system rows `spec:§9`. Correction rows are excluded by name so
-  that an unrelated historical correction cannot reset a neglected epic's clock
-  `spec:§5.7`.
+  that an unrelated historical correction cannot reset a neglected epic's
+  clock `spec:§5.7`.
 
 One epic yields one line stating whichever facts hold, and trigger (a)
 shares its non-terminal-story predicate with `prime`'s `no-workable-story`
 notice `spec:§7 R10`, `spec:§11.1`.
+
+**R16** is the other reader, and it reads the *claim* a CLOSED status
+makes rather than the epic's activity: a CLOSED epic that no longer
+satisfies the conditions it was closed on. Scoped to epics **this tracker
+closed**, discriminated by an `epic` event carrying the close stamp,
+because one that arrived CLOSED through `import` never passed the gate and
+holds no claim to re-check; and it re-executes nothing, reading `met` **as
+stored**. Three findings, and §7 obliges **every finding to name its
+repair** `spec:§7 R16`:
+
+- a **task in OPEN/IN-REVIEW/NEEDS-TRIAGE homed to the epic** → `edit <id>
+  --detach`, **or** set the task terminal. Two repairs, not one, and the
+  second is why `edit --detach` is not the only route out.
+- a **non-terminal story** → `story dissolve <slug> <sid> --why …`, the
+  carve-out §6.4 opens for exactly this (this reference §5.1.2).
+- a **criterion with stored `met = 0`** → **no verb writes that state** on
+  a verb-closed epic: `criteria add` and `criteria met` refuse,
+  `criteria check` is report-only there, and `import` refuses to
+  re-declare such an epic — so the clause is a raw-SQL signature of R12's
+  family, and R16 says so rather than naming a repair that does not exist.
+
+R16's **ordinary producer** is a repeat or delta `import`: a corpus that
+omits an epic from its `epics` list and merely references the slug from a
+story or a task inserts those children under an epic a verb has closed.
+Because R16 is advisory, the operator's only notice is a line `verify`
+prints and no commit ever fails on `spec:§7 R16`.
 
 ### 5.2 E-CRIT — Epic criterion
 
@@ -515,6 +686,11 @@ notice `spec:§7 R10`, `spec:§11.1`.
    `criteria add` flag and the import corpus field — with `criterion`
    accepted as an alias on both, while the column stays
    `epic_criteria.criterion` `spec:§6.2`.
+   **Publication note (§14):** `criterion` is one of the user-authored
+   structured fields §14 names — "criteria commands, DoD,
+   consumes/produces … that may contain local paths if written carelessly"
+   — published by `dump.sql`/`STATE.md` when the repository is public, and
+   made permanent by append-only storage plus git history `spec:§14`.
 4. **Invariants** — (a) `met=1` always carries evidence (CHECK, binds any
    process); (b) the runnable/attested split is explicit so that "recorded
    prose is never presented as a machine-verified pass" `spec:§5.4`;
@@ -524,15 +700,27 @@ notice `spec:§7 R10`, `spec:§11.1`.
    record the epic was closed on, which no verb can restore and the events
    trail does not copy `spec:§6.2`, `spec:§6.4`.
 5. **Creation** — `criteria add SLUG --text T` (alias `--criterion`) →
-   `met=0`, `evidence=''` `spec:§5.4`, `spec:§6.2`. Supplying both flags
-   with different values is a `usage` refusal `spec:§6.2`. The verb takes
-   **no seq**, while the primary key is `(epic, seq)` and `criteria met
-   SLUG SEQ --evidence E` requires one, so the allocation of `seq` is the
-   tool's — how, is `SS-36`, the mirror of `SS-10` for story ids
+   `met=0`, `evidence=''` `spec:§5.4`, `spec:§6.2`. Three refusals and one
+   decoding obligation ride the two spellings, and §6.2 states all four.
+   (1) Supplying **both** flags with different values is a `usage`
+   refusal — usage, so **exit 2** per §3.2, not the exit 1 an `X:verb`
+   cell would carry. (2) Supplying **neither** flag is also a refusal,
+   and its message **names the other surface's spelling** — the corpus
+   field — "for the reader who guesses a third". (3) Symmetrically, the
+   corpus's **unknown-field** refusal names the flag's spelling. (4) The
+   both-flags refusal is what obliges the corpus's two decoded fields to
+   **distinguish absent from present-and-empty**: without that
+   distinction an empty second field could not be told from an omitted
+   one, and the refusal could not fire `spec:§3.2`, `spec:§6.2`. The verb
+   takes **no seq**, while the primary key is `(epic, seq)` and `criteria
+   met SLUG SEQ --evidence E` requires one, so the allocation of `seq` is
+   the tool's — how, is `SS-36`, the mirror of `SS-10` for story ids
    `spec:§5.4`, `spec:§6.2`. Also by
    `import`, but **`--format json` only**: the md-table reader carries no
    `criteria` section at all, so an adopter choosing md-table loses
-   criteria by choosing the format `spec:§10`.
+   criteria by choosing the format `spec:§10`. `load` and the §8.6
+   migration rebuild reach the table as whole-database producers, bounded
+   by this reference §10 `spec:§8.5`, `spec:§8.6`.
 6. **Deletion** — impossible: `epic_criteria` is an entity table with a
    BEFORE DELETE refusal trigger `spec:§5`. No verb edits criterion text
    either — `edit`'s flag set is `--title`, `--goal`, `--note`, `--dod`,
@@ -542,21 +730,38 @@ notice `spec:§7 R10`, `spec:§11.1`.
 
 #### 5.2.1 State transitions
 
+Two auxiliary row axes are declared here rather than left to be inferred
+from the row labels. The card's declared states are `unmet` and `met`
+(this reference §3); the rows cross them with the **kind** axis — runnable
+(`'$ '`-prefixed) versus owner-attested — because §6.2 gives the two kinds
+different doors, and a table keyed on state alone could not say so. The
+last row is keyed on a state of a **different** entity, the epic's, and is
+the same device E-STORY uses (this reference §5.3.1): it collects what the
+terminal-epic guard does to this card's writes, so that no cell above has
+to carry a per-column epic condition.
+
+**One list is declared beneath this table** and is part of coverage
+derivation per this reference §2: `criteria check`'s run contract, its
+threat model, and the no-runnable-criterion case that the cells above
+point at.
+
 | From \ Event | `criteria met SEQ --evidence` | `criteria check` — the criterion passes | `criteria check` — the criterion fails | `epic close` gate | Provenance |
 |---|---|---|---|---|---|
-| unmet, runnable (`$ ` prefix) | `X:verb` — "`met` is for owner-attested (non-runnable) criteria only"; refusal shape `SS-12` | the pass and its timestamp are **recorded as evidence**; that the record also flips `met` 0→1 is stated nowhere — §6.2 states the 1→0 flip only: `SS-46` | the failure and its timestamp are **recorded as evidence** too — §6.2's "records pass/fail + timestamp as evidence" governs both outcomes; the criterion stays unmet; `check` **stops at the first failure**, so later criteria are not evaluated, and exits 1 | close condition (3) reads a runnable criterion through a `criteria check` run **at close time**, not through the stored value: the close re-executes the check and is blocked **iff** that run fails, the failure listed among the blockers. A criterion carried through the gate by a passing run while its stored `met` stays 0 is what R16 reads afterwards: `T-20` | spec:§5.4, §6.2, §6.4 |
+| unmet, runnable (`$ ` prefix) | `X:verb` — "`met` is for owner-attested (non-runnable) criteria only"; refusal shape `SS-12` | the pass and its timestamp are **recorded as evidence**; whether the record also flips `met` `0→1` is not stated in as many words — §6.2 states the `1→0` flip only, and the register weighs the counter-reading: `SS-46` | the failure and its timestamp are **recorded as evidence** too — §6.2's "records pass/fail + timestamp as evidence" governs both outcomes; the criterion stays unmet; `check` **stops at the first failure**, so later criteria are not evaluated, and exits 1 | close condition (3) reads a runnable criterion through a `criteria check` run **at close time**, not through the stored value: the close re-executes the check and is blocked **iff** that run fails, the failure listed among the blockers. Whether the gate's own run **persists** what the verb persists — the evidence, and any `met` write — is `SS-53`; §6.4 names writes for the success path only | spec:§5.4, §6.2, §6.4 |
 | unmet, attested | `→ met`, evidence required by CHECK | `n/a` — `check` executes only `$ `-prefixed criteria | `n/a`, as above | blocks the close: condition (3) requires `met=1` for every non-runnable criterion | spec:§5.4, §6.2, §6.4 |
-| met, runnable | `X:verb` as above | stays met; evidence rewritten with the new pass + timestamp | **`→ unmet`** (`met` 1→0), the failing run and its timestamp **recorded as evidence** exactly as a pass is — §6.2 records pass/fail on both outcomes; `check` exits 1 | the same re-execution: a stored `met = 1` does not carry a runnable criterion through condition (3), so the close's own run decides — a failure blocks (and flips `met` 1→0), a pass does not | spec:§6.2, §6.4 |
+| met, runnable | `X:verb` as above | stays met; evidence rewritten with the new pass + timestamp | **`→ unmet`** (`met` `1→0`), the failing run and its timestamp **recorded as evidence** exactly as a pass is — §6.2 records pass/fail on both outcomes; `check` exits 1 | the same re-execution: a stored `met = 1` does not carry a runnable criterion through condition (3), so the close's own run decides — a failure blocks, a pass does not. Whether that run **persists** anything, the `1→0` flip included, is `SS-53`: §6.2 states the flip for the *verb*, §6.4 states the gate's writes for the success path only, and §6.4's "no partial close" reading (this reference §5.1.1) cuts against a failed close leaving a flipped `met` behind | spec:§6.2, §6.4 |
 | met, attested | a repeat whose effect already holds; whether evidence is overwritten is `SS-35` | `n/a` — `check` executes only `$ `-prefixed criteria | `n/a`, as above | satisfies condition (3) | spec:§5.4, §6.4 |
-| any state, epic terminal | `X:terminal`; on a **runnable** criterion the refusal the two runnable rows carry applies as well (`met` is for owner-attested criteria only, `X:verb`), and which of the two layers speaks first is not stated | runs and **records nothing**, printing that it did not | runs, records nothing, prints that it did not; whether exit-1-on-failure still holds on this path is `SS-13`, which covers exactly that question | not `n/a`: from a DISSOLVED epic `epic close` is `X:matrix`, and from a CLOSED one nothing in the schema refuses a re-close — the matrix permits the self-edge and the gate's `active_verb` condition is satisfied by the verb itself, so whether the verb refuses is `SS-14` (this reference §5.1.1). Where a re-close does run, the gate's six conditions re-execute, condition (3) reading this criterion through a fresh `criteria check` run as the rows above describe — while the terminal-epic rule in this row's other columns still governs what that run may record | spec:§5, §6.2, §6.4 |
+| any state, epic terminal | `X:terminal`; on a **runnable** criterion the refusal the two runnable rows carry applies as well (`met` is for owner-attested criteria only, `X:verb`), and which of the two layers speaks first is `SS-57` | runs and **records nothing**, printing that it did not | runs, records nothing, prints that it did not — and **still exits 1**: §6.2's "exits 1 on any failure" is a clause of the verb's own contract, while the terminal carve-out is scoped by its own reasoning to *persistence* ("records NOTHING … because persisting would overwrite the acceptance record"), so it does not reach the exit code. `SS-13` is the neighbouring silence and is **not** this: it is `check` on an epic with no runnable criterion at all | not `n/a`: from a DISSOLVED epic `epic close` is `X:matrix`, and from a CLOSED one it is `X:verb`, §6.2's admissible sources being ACTIVE or PAUSED — the refusal's shape is `SS-14` (this reference §5.1.1). Were a re-close to run, the gate's six conditions would re-execute, condition (3) reading this criterion through a fresh `criteria check` run as the rows above describe — while the terminal-epic rule in this row's other columns still governs what that run may record | spec:§5, §6.2, §6.4 |
 
 `criteria check` runs with cwd = repo root, inherited env, a per-command
 timeout, stopping at the first failure `spec:§6.2`. Threat model, quoted
 because the ADR leans on it: runnable criteria are shell commands from
 repo state, and executing them "is the same trust decision as running the
 repo's build/tests or its tracked hooks; a hostile branch already owns
-those surfaces" `spec:§6.2`, `spec:§14`, `adr:0001`. Behaviour on an epic
-with no runnable criterion at all is `SS-13`.
+those surfaces" `spec:§6.2`, `adr:0001`. The sentence lives in §6.2 and
+points *at* §14; the ADR cites the two separately, and so does this
+document. Behaviour on an epic with no runnable criterion at all is
+`SS-13`.
 
 > **Not to be confused.** `met = 1` means two different things depending
 > on the criterion's kind: machine-verified (a `$ ` command exited 0, with
@@ -573,13 +778,17 @@ with no runnable criterion at all is `SS-13`.
 and only for ACTIVE epics `spec:§11.1`. R16 reports a verb-closed epic
 whose stored `met` has gone to 0, and says that no verb writes that state
 there, so the clause is a raw-SQL signature of R12's family `spec:§7`. The
-mirror question — which door writes `met = 1` for a **runnable** criterion,
-whose only stated `met` write is `criteria check`'s 1→0 flip — is `SS-46`.
-Its consequence is a tension of its own, `T-20`: close condition (3) gates
-a runnable criterion on the **check outcome**, not on the stored value, so
-an epic can pass the gate holding a runnable criterion whose stored `met`
-is still 0 — the exact state R16 reports, while R16's own repair clause
-says no verb writes it `spec:§6.4`, `spec:§7`.
+mirror question — which door writes `met = 1` for a **runnable**
+criterion, whose only *explicit* `met` write is `criteria check`'s `1→0`
+flip — is `SS-46`. It was once carried further, as `T-20`, on the reading
+that an epic could pass the close gate holding a runnable criterion whose
+stored `met` never left 0, making R16 flag the ordinary close path. That
+entry is **withdrawn — misfiled**: §6.2's own wording presupposes the
+opposite direction exists, since a flip "on a failing **re-run**" and the
+gloss "regressions cannot stay green" both require `met = 1` to be
+reachable for a runnable criterion, and the only candidate writer on that
+side is a passing check. The reading that produced the tension was this
+document's `spec:§6.2`, `spec:§6.4`, `spec:§7`.
 
 ### 5.3 E-STORY — Story
 
@@ -602,6 +811,11 @@ says no verb writes it `spec:§6.4`, `spec:§7`.
    `NOT (status = 'IN-PROGRESS' AND blocked <> '')`. Partial unique index
    `wip_one_per_epic ON stories(epic) WHERE status = 'IN-PROGRESS'`
    `spec:§5.7`.
+   **Publication note (§14):** `dod`, `consumes` and `produces` are the
+   user-authored structured fields §14 names alongside criteria commands —
+   they "may contain local paths if written carelessly", they are
+   published by `dump.sql`/`STATE.md` when the repository is public, and
+   append-only storage plus git history make that permanent `spec:§14`.
 4. **Invariants** — (a) **WIP = 1 per epic**, enforced by the index, so it
    binds any process — "a schema index, not a rule"; the limit is
    deliberately per-epic `spec:§2`, `spec:§5.7`; (b) DoR: a story starts
@@ -618,7 +832,9 @@ says no verb writes it `spec:§6.4`, `spec:§7`.
    allocation is the tool's (`SS-10`). Also by `import`, in any status
    including terminal ones, and the importer **must materialize a story
    row for every S-id the worklog references** (`V-` rows exempt by
-   definition) `spec:§10`.
+   definition) `spec:§10`. `load` and the §8.6 migration rebuild reach
+   `stories` as whole-database producers, bounded by this reference §10
+   rather than restated here `spec:§8.5`, `spec:§8.6`.
 6. **Deletion** — impossible; `stories` is an entity table with a BEFORE
    DELETE refusal trigger `spec:§5`. The disposal route is DISSOLVED, and
    rework of a DONE story is a **new** story — "the old story's history
@@ -629,29 +845,38 @@ says no verb writes it `spec:§6.4`, `spec:§7`.
 
 #### 5.3.1 State transitions
 
-All cells assume the epic is non-terminal. On a terminal epic every
-column except `story dissolve` (verb-closed epics only) **and the `epic
-dissolve` cascade** is `X:terminal` per this reference §5.1.2 `spec:§6.4`.
-The cascade is the exception because it is not a write addressed to the
-story at all: on a terminal epic `epic dissolve` is itself `X:matrix` from
-CLOSED and a self-edge from DISSOLVED (this reference §5.1.1), so no
-cascade ever reaches these stories `spec:§5`. The trigger behind every
-`X:matrix` cell is `stories_transition` `spec:§5`.
+The rows are the story's own states, plus a final row keyed on a state of
+the **epic** — the same device E-CRIT uses (this reference §5.2.1) —
+because §6.4's terminal-epic guard hangs on the epic and would otherwise
+have to be repeated as a condition inside every cell above. Every cell
+above that row therefore assumes a non-terminal epic; the row itself
+states what the guard does, so the fact is a cell rather than prose.
+
+**Two lists are declared beneath this table** and are part of coverage
+derivation per this reference §2: which events row each lifecycle verb
+writes, and the `unblock --resolution` authoring contract. The trigger
+behind every `X:matrix` cell is `stories_transition` `spec:§5`.
 
 | From \ Event | `story ready` | `story start` | `story block --reason` | `story unblock --resolution` | `story done --commits --gate` | `story dissolve --why` | `epic dissolve` cascade | Provenance |
 |---|---|---|---|---|---|---|---|---|
-| PLANNED | `→ READY`; no worklog row — no worklog state exists for this transition | `X:verb` — `start` requires READY; `X:matrix` behind it (PLANNED→IN-PROGRESS is not in the matrix) | `→ BLOCKED` + a BLOCKED-ON-OWNER worklog row (reason in `note`) + a `story` events row carrying the reason | matrix permits PLANNED→READY, so the schema does not refuse; whether the verb does is `SS-6` | `X:matrix` (PLANNED→DONE is not in the matrix); whether a verb-level IN-PROGRESS requirement refuses ahead of it is `SS-24` | `→ DISSOLVED` + a DISSOLVED worklog row | `→ DISSOLVED` + a DISSOLVED worklog row, same transaction as the epic's | spec:§5, §5.7, §6.2 |
-| READY | `self`; verb behaviour `SS-2` | `→ IN-PROGRESS` + an IN-PROGRESS worklog row when DoR holds (`blocked = ''`) and the epic's WIP slot is free. The two failure branches are **different refusals**: the slot already taken is `X:wip`, naming the story that holds it; a READY story whose `blocked` is non-empty cannot be represented as IN-PROGRESS at all — CHECK `NOT (status = 'IN-PROGRESS' AND blocked <> '')` — so that branch is `X:check`. Which layer speaks first, the verb's DoR test or the CHECK, is not stated; the abort's message shape is `SS-26`. That branch depends on a READY story with a non-empty `blocked` being reachable at all, which is itself open in two places — whether `unblock` clears the field (`SS-5`) and whether the field may be non-empty outside BLOCKED (`SS-32`) | `→ BLOCKED` + BLOCKED-ON-OWNER row + `story` event | `self` on the matrix; `SS-6` | `X:matrix` (READY→DONE is not in the matrix); whether a verb-level IN-PROGRESS requirement refuses ahead of it is `SS-24` | `→ DISSOLVED` + DISSOLVED row | `→ DISSOLVED` + DISSOLVED row | spec:§5, §5.7, §6.2, §6.3 |
+| PLANNED | `→ READY`; no worklog row — no worklog state exists for this transition | `X:verb` — `start` requires READY; `X:matrix` behind it (PLANNED→IN-PROGRESS is not in the matrix) | `→ BLOCKED` + a BLOCKED-ON-OWNER worklog row (reason in `note`) + a `story` events row carrying the reason | matrix permits PLANNED→READY, so the schema does not refuse; whether the verb does is `SS-6` | `X:matrix` (PLANNED→DONE is not in the matrix); whether a verb-level IN-PROGRESS requirement refuses ahead of it is `SS-24` | `→ DISSOLVED` + a DISSOLVED worklog row. Where `--why`'s text lands is `SS-52`: §6.2 states the flag, and `stories` declares no reason column but `blocked`, whose own meaning is the DoR gate | `→ DISSOLVED` + a DISSOLVED worklog row, same transaction as the epic's | spec:§5, §5.7, §6.2 |
+| READY | `self`; verb behaviour `SS-2` | `→ IN-PROGRESS` + an IN-PROGRESS worklog row when DoR holds (`blocked = ''`) and the epic's WIP slot is free. The two failure branches are **different refusals**: the slot already taken is `X:wip`, naming the story that holds it; a READY story whose `blocked` is non-empty cannot be represented as IN-PROGRESS at all — CHECK `NOT (status = 'IN-PROGRESS' AND blocked <> '')` — so that branch is `X:check`. Which layer speaks first, the verb's DoR test or the CHECK, is `SS-57`; the abort's message shape is `SS-26`. That branch depends on a READY story with a non-empty `blocked` being reachable at all, which is itself open in two places — whether `unblock` clears the field (`SS-5`) and whether the field may be non-empty outside BLOCKED (`SS-32`) | `→ BLOCKED` + BLOCKED-ON-OWNER row + `story` event | `self` on the matrix; `SS-6` | `X:matrix` (READY→DONE is not in the matrix); whether a verb-level IN-PROGRESS requirement refuses ahead of it is `SS-24` | `→ DISSOLVED` + DISSOLVED row | `→ DISSOLVED` + DISSOLVED row | spec:§5, §5.7, §6.2, §6.3 |
 | BLOCKED | matrix permits BLOCKED→READY; the catalog gives that edge to `unblock --resolution`, and whether `ready` is refused here is `SS-4` | `X:matrix` (BLOCKED→IN-PROGRESS absent from the matrix); DoR also fails while `blocked <> ''` | `self`; `SS-2` | `→ READY`; `--resolution` is **required and verb-enforced only** (the schema cannot see flag text), recorded verbatim in the same transaction's `story` events row; no worklog row is appended. Whether `stories.blocked` is cleared is `SS-5` | `X:matrix` (BLOCKED→DONE is not in the matrix); whether a verb-level IN-PROGRESS requirement refuses ahead of it is `SS-24` | `→ DISSOLVED` + DISSOLVED row | `→ DISSOLVED` + DISSOLVED row | spec:§5, §5.7, §6.2 |
 | IN-PROGRESS | `X:matrix` — there is no un-start edge | `self` on the matrix; the WIP index is satisfied by the row itself; `SS-2` | `→ BLOCKED` + BLOCKED-ON-OWNER row + `story` event; **frees the WIP slot** — the sanctioned move when work stops on an owner question or any other blocker | `X:matrix` | `→ DONE` + a DONE worklog row with `commits`; `--commits` and `--gate` required, `--review` optional; **status flip and row are one transaction — no non-atomic path exists**. Whether the verb carries an IN-PROGRESS requirement of its own — the *existence* of that verb-level rule, which nothing in this row turns on because the matrix permits the edge — is `SS-24` | `→ DISSOLVED` + DISSOLVED row | `X:verb` — `epic dissolve` refuses while a story is IN-PROGRESS (close-grade precondition) | spec:§5, §5.7, §6.2, §11.3 |
-| DONE | `X:matrix` | `X:matrix` | `X:matrix` | `X:matrix` | `self` on the matrix; verb behaviour and the second DONE row it would append are `SS-2` | `X:matrix` — DONE→DISSOLVED is not an edge | `n/a` — the cascade covers PLANNED/READY/BLOCKED only; a terminal story needs no cascade | spec:§5, §6.2 |
+| DONE | `X:matrix` | `X:matrix` | `X:matrix` | `X:matrix` | `self` on the matrix; verb behaviour is `SS-2`, and the **second DONE worklog row** a rewriting self-edge would append — neither a status column nor an events row, so outside `SS-2`'s scope — is `SS-56` | `X:matrix` — DONE→DISSOLVED is not an edge | `n/a` — the cascade covers PLANNED/READY/BLOCKED only; a terminal story needs no cascade | spec:§5, §6.2 |
 | DISSOLVED | `X:matrix` | `X:matrix` | `X:matrix` | `X:matrix` | `X:matrix` (DISSOLVED→DONE is not in the matrix); whether a verb-level IN-PROGRESS requirement refuses ahead of it is `SS-24` | `self`; `SS-2` | `n/a`, as above | spec:§5, §6.2 |
+| any state, epic terminal | `X:terminal` | `X:terminal` | `X:terminal` | `X:terminal` | `X:terminal` | **allowed on a verb-closed epic only** — the named carve-out (this reference §5.1.2): DISSOLVED satisfies close condition (1), the worklog row it appends satisfies (2), and (4)–(6) do not involve story status. On a DISSOLVED epic, and on one that arrived CLOSED through `import`, `X:terminal` — neither passed this tracker's close gate | the cascade is a write `epic dissolve` performs, and on a terminal epic that verb is stopped before any cascade: `X:matrix` from CLOSED, and a matrix **self-edge** from DISSOLVED whose verb behaviour — no-op, refusal, or a rewrite plus an events row — is `SS-2` (this reference §5.1.1). Whether a rewriting self-edge would re-run the cascade therefore rides on that entry, so this cell states the two matrix facts rather than a categorical never | spec:§5, §6.4 |
 
 Which events row each lifecycle verb writes is stated only for `block` and
 `unblock` (`event='story'`, detail = the block reason / the unblock
 resolution) `spec:§5.9`, `spec:§6.2`; for `ready`, `start`, `done` and
 `dissolve` it is `SS-7`. Whether `block`'s status flip and worklog row are
-one transaction is stated for `done` only (`SS-25`).
+one transaction was once filed as `SS-25`; that entry is **withdrawn —
+answered**: §6.1's write-verb sequence puts *every* verb's mutation and
+its events row inside one transaction, and §11.2's "no transaction spans
+both" — the story side and the task side of one PO question — is coherent
+only if the story-side pair, status and worklog row, sits inside one
+`spec:§6.1`, `spec:§11.2`.
 
 `unblock --resolution` authoring contract, verb-enforced and
 prompt-enforced rather than schema-enforced `spec:§6.2`: when the block was
@@ -665,8 +890,10 @@ locale-fixed for greppability.
 > **Not to be confused.** `stories.status` is the **one current-state
 > surface**; the worklog is **history** `spec:§2`. A story's episodes and
 > its status are kept in step by the verbs, not by a constraint — the only
-> schema-level tie is R6's DONE⇔DONE-row rule, checked by `verify`, not
-> enforced at write time `spec:§7`.
+> tie stated anywhere is R6's DONE⇔DONE-row rule, and it sits at the
+> **verify** level rather than in the schema: §5's enforcement map files
+> the R-rules under "verbs + `verify` … verify detects the rest", and §7
+> lists R6 among the Stage-1 rules `spec:§5`, `spec:§7`.
 
 > **Not to be confused.** One PO question shows up in **three
 > status-bearing columns kept in step by the verbs**: the question task at
@@ -680,7 +907,8 @@ locale-fixed for greppability.
 
 #### 5.3.2 Status-preserving events
 
-`edit` "never touches statuses" `spec:§6.2`, so its effect on a story is a
+`edit` never touches statuses — §6.2's `edit` row ends "Never statuses."
+`spec:§6.2` — so its effect on a story is a
 field rewrite with the status left where it was — the story-side mirror of
 E-TASK's own status-preserving table. §6.2 states **one** `edit` row for
 every reference form and does not split its flag set per entity type; the
@@ -738,6 +966,13 @@ in default listings is `SS-21`.
    (`'<sha>..<sha>'` | `'<sha>'` | `'legacy: <why>'`); `gate`; `review`;
    `corrects` (NULL normally — one of the three columns in the whole
    schema permitted to store NULL); `note` `spec:§5`, `spec:§5.7`.
+   **Publication note (§14):** `commits` carries a de-anonymization
+   property no other column here has — the SHAs it records "resolve, in
+   any clone, to git objects carrying author name/email/timestamps",
+   stated by §14 as inherent to git provenance "so nobody assumes
+   otherwise"; the surrounding worklog text is published by
+   `dump.sql`/`STATE.md` in a public repository like every other note
+   `spec:§14`.
 4. **Invariants** — (a) **no UPDATE and no DELETE**: triggers
    `worklog_no_update` / `worklog_no_delete`, both raising `worklog is
    append-only` `spec:§5`; (b) seq contiguity per epic, which also binds
@@ -772,7 +1007,12 @@ in default listings is `SS-21`.
    --corrects N` on any story, terminal ones included. Manual appends are
    **only** those two cases `spec:§6.2`. (iv) `import`, which must append
    rows in ascending per-epic order precisely because the contiguity
-   trigger fires on INSERT `spec:§10`, `spec:§5`.
+   trigger fires on INSERT `spec:§10`, `spec:§5`. Beyond the four, the two
+   whole-database producers reach `worklog` without walking any of them:
+   `load` inserts the dump's rows, and the §8.6 migration rebuild re-emits
+   them — under the same contiguity gate, which is why invariant (b) binds
+   a transform. Both are bounded by this reference §10 `spec:§8.5`,
+   `spec:§8.6`.
 6. **Deletion** — impossible, by trigger (invariant a).
 7. **Lifetime** — permanent. Correction volume is unbounded by design; no
    rule treats N corrections of one row as anomalous, and "the dump diff
@@ -800,8 +1040,11 @@ itself a correction is `X:verb` — the target must be an ORIGINAL
 
 Two manual-append refusals are normative about **what they name**, not
 about wording: the `usage` refusal of a non-`V` `--story` without
-`--corrects`, and the `not-closed` refusal of a `V-N` row on a non-CLOSED
-epic, each naming the routes that apply in the epic's current state — the
+`--corrects` — §6.2 calls it `usage` by name, so it is an **exit-2** path
+per §3.2 and not the exit 1 an `X:verb` cell would carry `spec:§3.2` —
+and the `not-closed` refusal of a `V-N` row on a non-CLOSED
+epic, exit 1, each naming the routes that apply in the epic's current
+state — the
 transition verb where a non-terminal story exists; a new story (a scope
 change and the owner's call) or a standalone `create` where none does
 `spec:§6.2`. There is **no `--date` flag**: rows are dated at append time
@@ -850,6 +1093,11 @@ are the integrity readers `spec:§7`.
    `parked = '' OR status IN ('OPEN','NEEDS-TRIAGE')` `spec:§5.5`.
    `dup_of` and `epic` are two of the only three columns in the schema
    permitted to store NULL, where absence is the meaning `spec:§5`.
+   **Publication note (§14):** `title`, `status_note` and `parked` are
+   task text, and §14 names task titles, notes and PO decisions among what
+   `dump.sql`/`STATE.md` publish when the repository is public — permanent
+   thereafter, because the store is append-only and git history keeps
+   every earlier value `spec:§14`.
 4. **Invariants** — (a) DUPLICATE ⇔ `dup_of` present (CHECK), and
    `dup_of` must not point at a task that is itself DUPLICATE — no chains
    or cycles, refused by `set-status` and re-checked by R7 `spec:§5.5`,
@@ -871,8 +1119,13 @@ are the integrity readers `spec:§7`.
    `#NN`. The default is normative and stated in the signature: bare
    `create` lands **NEEDS-TRIAGE** deliberately — "an untriaged item's
    status is unknown and unknown is data" `spec:§6.2`. `--label` creates
-   the LABEL marker row. **Terminal statuses at creation exist only via
-   `import`** `spec:§6.2`.
+   the LABEL marker row. Where `--note`'s text lands is `SS-52`: the
+   signature carries the flag and no section says which column receives
+   it, `status_note` being the only candidate the table declares.
+   **Terminal statuses at creation exist only via `import`** `spec:§6.2`,
+   and the two whole-database producers — `load` and the §8.6 migration
+   rebuild — reach `tasks` without walking the verb at all, bounded by
+   this reference §10 `spec:§8.5`, `spec:§8.6`.
 6. **Deletion** — impossible; `tasks` is an entity table with a BEFORE
    DELETE refusal trigger `spec:§5`. WONT-DO (with a note naming the
    reopen trigger) is the disposal route `spec:§5.5`.
@@ -895,9 +1148,9 @@ the pair is addressable, and the matrix decides it.
 | OPEN | `self`; `SS-2` | `→ IN-REVIEW` | `→ NEEDS-TRIAGE` | `→ DONE`; note required by CHECK, refusal shape per §6.3: `DONE requires --note (what closed it)`, exit 1 | `→ WONT-DO`; note required by CHECK | `→ DUPLICATE`; `--dup-of` required by CHECK; also writes the `duplicates` link; target must not be DUPLICATE (`X:verb`, re-checked by R7) and must not be the task itself (CHECK) | `X:matrix` — LABEL is in no clause as a `NEW.status` | not a terminal state, so `reopen`'s stated domain does not cover it; the matrix permits OPEN→OPEN, so nothing in the schema refuses: `SS-3` | spec:§5, §5.5, §6.2, §6.3 |
 | IN-REVIEW | `→ OPEN`, `--note` required (trigger `tasks_inreview_exit_note`) | `self`; note that the exit-note trigger does **not** fire here — its target list is OPEN/NEEDS-TRIAGE/DONE/WONT-DO/DUPLICATE; `SS-2` | `→ NEEDS-TRIAGE`, `--note` required | `→ DONE`, `--note` required; the one note serves both duties (verdict + closure reason) and is written as both | `→ WONT-DO`, `--note` required, same double duty | `→ DUPLICATE`, `--note` and `--dup-of` required | `X:matrix` — and the refusal is the *transition* one, not the note one: LABEL is excluded from `tasks_inreview_exit_note`'s NEW-status list, deliberately, so `tasks_transition` reports this pair "regardless of firing order" (SQLite trigger order being no documented contract) | `SS-3` | spec:§5, §6.2 |
 | NEEDS-TRIAGE | `→ OPEN` | `→ IN-REVIEW` | `self`; `SS-2` | `→ DONE`, note required | `→ WONT-DO`, note required | `→ DUPLICATE`, `--dup-of` required | `X:matrix`, as above | `SS-3` | spec:§5, §6.2 |
-| DONE | `X:verb` — `set-status` refuses terminal→OPEN, that being `reopen`'s job; §6.3 gives the message shape: `DONE -> OPEN goes through 'reopen --why' (reopens are always explained)`, exit 1. The **schema permits this edge** — see `T-10` | `X:matrix` | `X:matrix` | `self`; `SS-2` | `X:matrix` | `X:matrix` | `X:matrix` | `→ OPEN`; clears `dup_of` and the duplicates link; logs a `reopen` event; `X:terminal` when the task is homed to a terminal epic, the refusal naming `edit <id> --detach` as the repair | spec:§5, §6.2, §6.3, §6.4 |
-| WONT-DO | `X:verb`, as for DONE | `X:matrix` | `X:matrix` | `X:matrix` | `self`; `SS-2` | `X:matrix` | `X:matrix` | `→ OPEN`, as for DONE | spec:§5, §6.2 |
-| DUPLICATE | `X:verb`, as for DONE | `X:matrix` | `X:matrix` | `X:matrix` | `X:matrix` | `self`; `SS-2` | `X:matrix` | `→ OPEN`; clears `dup_of` **and** the duplicates link — the only remover of that link, and what keeps R7's one-to-one rule true across a reopen | spec:§5, §5.6, §6.2 |
+| DONE | `X:verb` — `set-status` refuses terminal→OPEN, that being `reopen`'s job; §6.3 gives the message shape: ``DONE -> OPEN goes through `reopen --why` (reopens are always explained)``, exit 1. The **schema permits this edge**, deliberately: §5's own comment says INSERT and UPDATE paths are "deliberately open for import" with R12 as the compensating control, and §6.2 names `reopen` as the edge's owner. Recorded once as `T-10` and **withdrawn — misfiled** on that reading | `X:matrix` | `X:matrix` | `self`; `SS-2` | `X:matrix` | `X:matrix` | `X:matrix` | `→ OPEN`; logs a `reopen` event. **No `dup_of` to clear**: this card's CHECK `(status='DUPLICATE') = (dup_of IS NOT NULL)` makes a DONE task's `dup_of` NULL by construction and its `duplicates` link absent, so the clearing clause belongs to the DUPLICATE row alone. `X:terminal` when the task is homed to a terminal epic, the refusal naming `edit <id> --detach` as the repair | spec:§5, §5.5, §5.6, §6.2, §6.3, §6.4 |
+| WONT-DO | `X:verb`, as for DONE | `X:matrix` | `X:matrix` | `X:matrix` | `self`; `SS-2` | `X:matrix` | `X:matrix` | `→ OPEN`, as for DONE — including the `X:terminal` clause and the same absence of any `dup_of` to clear | spec:§5, §5.5, §5.6, §6.2, §6.3, §6.4 |
+| DUPLICATE | `X:verb`, as for DONE | `X:matrix` | `X:matrix` | `X:matrix` | `X:matrix` | `self`; `SS-2` | `X:matrix` | `→ OPEN`; clears `dup_of` **and** the duplicates link — the only remover of that link, and what keeps R7's one-to-one rule true across a reopen; the one row where the clearing has anything to clear. `X:terminal` when the task is homed to a terminal epic, §6.4 listing "`reopen` of a task homed there" among the terminal-epic refusals and naming `edit <id> --detach` as the repair, exactly as for DONE. Where `--why`'s text lands, and whether the terminal `status_note` the CHECK required survives the move to OPEN where it no longer does, are `SS-52` | spec:§5, §5.5, §5.6, §6.2, §6.3, §6.4 |
 | LABEL | `X:matrix` | `X:matrix` | `X:matrix` | `X:matrix` | `X:matrix` | `X:matrix` | `self` — LABEL is **named** in no clause, but the matrix's first clause, `OLD.status = NEW.status`, names no status at all and so admits this pair implicitly; verb behaviour `SS-2` | `X:matrix` — LABEL appears in no clause as a `NEW.status`; LABEL is not terminal either, so `reopen`'s stated domain does not cover it and what the verb does before the matrix is `SS-3`, as in the three non-terminal rows above | spec:§5, §5.5 |
 
 LABEL is **named in no clause of the matrix**, in either direction: it can
@@ -923,12 +1176,21 @@ per entity type.
 | State | `park --why` | `unpark` | `edit` field flags (all six) | `edit --epic SLUG` | `edit --detach` | `rel add` (as target of depends/supersedes) | `rel rm` (removing such an edge) | `link` | `unlink` | Provenance |
 |---|---|---|---|---|---|---|---|---|---|---|
 | OPEN | sets `parked` = reason; the task leaves `ready` **and** `prime`'s triage queue but keeps its status | clears `parked` | fields rewritten, old and new values logged; `edit` never touches statuses | re-homes; `X:terminal` if the target epic is terminal | clears `epic`; allowed even when the epic is terminal | allowed; `rel add` refuses cycles in `depends`/`supersedes` and targets in LABEL or DUPLICATE | that `rel rm` carries no status guard at any status, and what it does when the named edge does not exist, are both `SS-38` | allowed; the file must exist unless the class is ephemeral, else `X:verb` per §6.3 (`file not found: …`, exit 1) | that `unlink` carries no status guard at any status, and what it does when the named link does not exist, are both `SS-38` | spec:§5.5, §5.6, §6.2, §6.3, §6.4 |
-| IN-REVIEW | `X:check` — `parked = '' OR status IN ('OPEN','NEEDS-TRIAGE')` | the CHECK forbids parking here, so the effect already holds; `SS-35` | as above | as above | as above | allowed (an IN-REVIEW target is in neither refused status) | as above — no guard, `SS-38` | as above | as above — no guard, `SS-38` | spec:§5.5, §6.2 |
-| NEEDS-TRIAGE | sets `parked`; the task leaves the triage queue while keeping NEEDS-TRIAGE | clears `parked` | as above | as above | as above | allowed | as above — no guard, `SS-38` | as above | as above — no guard, `SS-38` | spec:§5.5, §6.2 |
-| DONE | `X:check` | the CHECK forbids parking here, so the effect already holds; `SS-35` | as above | as above | as above | **allowed** — `rel add` refuses depends/supersedes targets in DUPLICATE or LABEL only, so DONE is an accepted target | as above — no guard, `SS-38` | as above | as above — no guard, `SS-38` | spec:§5.5, §5.6, §6.2 |
-| WONT-DO | `X:check` | `SS-35`, as above | as above | as above | as above | allowed — accepted target, as DONE | as above — no guard, `SS-38` | as above | as above — no guard, `SS-38` | spec:§5.5, §5.6 |
-| DUPLICATE | `X:check` | `SS-35`, as above | as above | as above | as above | `X:verb` — a DUPLICATE target is refused because it "masks its canonical" | as above — no guard, `SS-38` | as above | as above — no guard, `SS-38` | spec:§5.5, §5.6 |
-| LABEL | `X:check` | `SS-35`, as above | as above | as above | as above | `X:verb` — a LABEL target is refused because "a LABEL can never become terminal" | as above — no guard, `SS-38` | as above | as above — no guard, `SS-38` | spec:§5.5, §5.6 |
+| IN-REVIEW | `X:check` — `parked = '' OR status IN ('OPEN','NEEDS-TRIAGE')` | the CHECK forbids parking here, so the effect already holds; `SS-35` | as above | as above | as above | allowed (an IN-REVIEW target is in neither refused status) | as above — no guard, `SS-38` | as above | as above — no guard, `SS-38` | spec:§5.5, §5.6, §6.2, §6.3, §6.4 |
+| NEEDS-TRIAGE | sets `parked`; the task leaves the triage queue while keeping NEEDS-TRIAGE | clears `parked` | as above | as above | as above | allowed | as above — no guard, `SS-38` | as above | as above — no guard, `SS-38` | spec:§5.5, §5.6, §6.2, §6.3, §6.4 |
+| DONE | `X:check` | the CHECK forbids parking here, so the effect already holds; `SS-35` | as above | as above | as above | **allowed** — `rel add` refuses depends/supersedes targets in DUPLICATE or LABEL only, so DONE is an accepted target | as above — no guard, `SS-38` | as above | as above — no guard, `SS-38` | spec:§5.5, §5.6, §6.2, §6.3, §6.4 |
+| WONT-DO | `X:check` | `SS-35`, as above | as above | as above | as above | allowed — accepted target, as DONE | as above — no guard, `SS-38` | as above | as above — no guard, `SS-38` | spec:§5.5, §5.6, §6.2, §6.3, §6.4 |
+| DUPLICATE | `X:check` | `SS-35`, as above | as above | as above | as above | `X:verb` — a DUPLICATE target is refused because it "masks its canonical" | as above — no guard, `SS-38` | as above | as above — no guard, `SS-38` | spec:§5.5, §5.6, §6.2, §6.3, §6.4 |
+| LABEL | `X:check` | `SS-35`, as above | as above | as above | as above | `X:verb` — a LABEL target is refused because "a LABEL can never become terminal" | as above — no guard, `SS-38` | as above | as above — no guard, `SS-38` | spec:§5.5, §5.6, §6.2, §6.3, §6.4 |
+
+The `rel add` column is scoped to the **target** endpoint on purpose, and
+the scope is a finding rather than a formatting choice: §5.6 states the
+refusals for `depends`/`supersedes` **targets** only, so nothing in the
+specification guards the **source** endpoint by status. A LABEL row may
+therefore be the source of a `depends` edge — which is what makes the
+permanent-suppression consequence below reachable — and whether the
+source side carries any status guard at all belongs to the same absence
+`SS-38` records for the two removers: `SS-38` `spec:§5.6`.
 
 Whether `parked` survives an `edit` or a re-homing is `SS-8` — only
 *status transitions* are stated to clear it. Which operations bump
@@ -959,9 +1221,15 @@ SLUG]` = the `v_ready` view (OPEN, unparked, every `depends` target in
 DONE/WONT-DO/DUPLICATE, id ASC); `show <ref>`, which also lists the task's
 linked artifacts as `class[@scope]:relpath (role)`, archived marked
 `(role, archived)`, ordered class → scope → relpath; `log <ref> [--limit
-N]` `spec:§5`, `spec:§6.2`. LABEL rows are hidden from `list` and `ready`
-and reachable via `--labels`; `v_backlog` excludes them `spec:§5`,
-`spec:§5.5`. `prime` exposes `ready[]`, `triage[]` (the NEEDS-TRIAGE
+N]` `spec:§5`, `spec:§6.2`. LABEL rows are **hidden from `list` and
+`ready`** — that clause and no more; `v_backlog` excludes them by its own
+`WHERE status <> 'LABEL'` `spec:§5`, `spec:§5.5`. What `list`'s four flags
+admit — whether `--labels` is the door back to the hidden rows, what
+`--parked` and `--status` select — is stated nowhere: §6.2 prints the
+signature with no note at all, so the flags' semantics are `SS-58`.
+`list`'s own ordering is stated nowhere either (`SS-48`), and whether its
+default includes terminal tasks is `SS-21`. `prime` exposes `ready[]`,
+`triage[]` (the NEEDS-TRIAGE
 queue, parked tasks excluded), `in_review[]`, and `totals{}` carrying the
 full count of every list plus `parked` — the capped lists are capped at
 `prime_cap` (default 20) in id ASC order, and `totals{}` is the
@@ -980,9 +1248,13 @@ md-table`'s five sections are listed exactly — `paths`, `epics`,
 row, while `--format json` is described only as carrying "every section
 the importer writes", an open set the specification never enumerates
 (`SS-18`, the same silence the artifact link tables sit in). Inside that
-scope, raw SQL is the only producer the specification names for such an
-edge `spec:§5`, `spec:§5.6`, `spec:§6.2`, `spec:§10`. The md-table
-enumeration is what this reference §10's producer table records.
+scope the honest statement is negative rather than positive: the
+enumerated producers **cannot reach** such an edge, and the specification
+names no other that can, which is not the same as naming raw SQL as a
+producer — §1.1 discusses the deliberate raw-SQL writer as an adversary
+class, not as a door `spec:§1.1`, `spec:§5`, `spec:§5.6`, `spec:§6.2`,
+`spec:§10`. The md-table enumeration is what this reference §10's producer
+table records.
 
 ### 5.6 E-TLINK — Task link
 
@@ -1002,7 +1274,12 @@ enumeration is what this reference §10's producer table records.
    cycles` `spec:§5.6`, `spec:§6.2`.
 5. **Creation** — `rel add <id> <depends|relates|supersedes> <id>
    [--note]`; `set-status … DUPLICATE --dup-of` for the fourth type
-   `spec:§6.2`.
+   `spec:§6.2`. Whether `import` can create task links is `SS-18`, the
+   same silence E-ART's Creation records for artifacts: md-table's five
+   sections write none, and the JSON reader's set is never enumerated.
+   `load` and the §8.6 migration rebuild reach `task_links` as
+   whole-database producers, bounded by this reference §10 `spec:§8.5`,
+   `spec:§8.6`.
 6. **Deletion** — **possible, and deliberately so**: the link tables carry
    no delete trigger, because "link rows are current relations whose audit
    history is the events trail (rel/link/unlink events), and their
@@ -1020,12 +1297,17 @@ LABEL or DUPLICATE; both are stated as what "`rel add` refuses"
 `spec:§5.6`, `spec:§6.2`. The third is schema-level: a self-link is
 `X:check`, refused by `CHECK (from_task <> to_task)` on the table itself,
 so it binds any process rather than only the verb path `spec:§5`,
-`spec:§5.6`.
+`spec:§5.6`. All three are scoped to the edge or to its **target**: §5.6
+states no condition on the **source** endpoint's status, so a LABEL or
+DUPLICATE row may be the source of an edge whose target it could never
+be — an absence rather than a stated permission, filed with the other
+link edge cases as `SS-38` `spec:§5.6`.
 
 #### 5.6.1 Observation
 
 `rel tree <id>`, `rel cycles`, `show <ref>`; R7 in `verify` `spec:§6.2`,
-`spec:§7`.
+`spec:§7`. Neither report states an ordering or a cap, `relates` being the
+only stated property of the traversal (queried undirected): `SS-48`.
 
 ## 6. The supporting entities
 
@@ -1040,7 +1322,9 @@ so it binds any process rather than only the verb path `spec:§5`,
    move a one-row update `spec:§1`.
 3. **Attributes & constraints** — `class`, `scope` (default `''`),
    `relpath`, `archived` ∈ {0,1} default 0 (CHECK), `note`; composite FK
-   `(class, scope) → path_dictionary(class, scope)` `spec:§5.8`.
+   `(class, scope) → path_dictionary(class, scope)` `spec:§5.8`. Which
+   door writes `artifacts.note` is `SS-51`: `link` is the row's only
+   candidate producer and its signature carries no `--note` flag.
 4. **Invariants** — (a) an artifact cannot exist outside a registered
    (class, scope) — the composite FK, enforced per-connection by the DSN
    pragma and re-checked by `foreign_key_check` in Stage 0 `spec:§5`,
@@ -1063,7 +1347,9 @@ so it binds any process rather than only the verb path `spec:§5`,
    the class is ephemeral, in which case links are existence-exempt by
    design and `stale` ignores them `spec:§6.2`. What `link` does when the
    natural key `UNIQUE (class, scope, relpath)` already holds a row is
-   `SS-38`. Whether `import` can create artifacts is `SS-18`.
+   `SS-38`. Whether `import` can create artifacts is `SS-18`. `load` and
+   the §8.6 migration rebuild reach `artifacts` as whole-database
+   producers, bounded by this reference §10 `spec:§8.5`, `spec:§8.6`.
 6. **Deletion** — impossible: `artifacts` is an entity table with a BEFORE
    DELETE refusal trigger `spec:§5`. `unlink` removes the *link*, not the
    artifact row.
@@ -1071,21 +1357,36 @@ so it binds any process rather than only the verb path `spec:§5`,
 
 #### 6.1.1 State transitions
 
+Two declarations, so that neither the rows nor the columns read as
+accidents. **Rows**: the card's declared states are `live` and `archived`
+(this reference §3), and `live` is split on whether the artifact is a live
+`home` of some work item — a property of an **E-ALINK** row's `role`, not
+of this one, carried here because §6.2 keys `link archive`'s `--force`
+requirement on it. **Columns**: the last column, `file deleted on disk`,
+is an event **no verb produces**; it is in the table because R3 and R13
+are specified against on-disk reality, and this document's §2 requires a
+non-verb column to be declared where it appears.
+
 | From \ Event | `link archive <ref>` | `link archive --force` | `link unarchive <ref>` | `unlink` | `paths move` re-roots the class | file deleted on disk | Provenance |
 |---|---|---|---|---|---|---|---|
 | live (`archived=0`), not a `home` | `→ archived` | `→ archived` | a repeat whose effect already holds; `SS-35` | link row removed; the artifact row stays live | stays live — the row stores a class-relative `relpath` against a `(class, scope)` whose **root** moved, so what changes is where the relpath resolves, not the row's state. Whether any artifact-side record changes at all is `SS-39` | R3 red while the artifact is live and its class non-ephemeral | spec:§5.8, §6.2, §7 |
-| live, is a **live `home`** of a task or epic | `X:verb` — warns and requires `--force` | `→ archived` | a repeat whose effect already holds; `SS-35` | link row removed | stays live, as above; `SS-39` | R3 red, as above; R13 additionally reports an OPEN task whose only home is gone | spec:§6.2, §7 |
+| live, is a **live `home`** of a task or epic | `X:verb` — warns and requires `--force` | `→ archived` | a repeat whose effect already holds; `SS-35` | link row removed | stays live, as above; `SS-39` | R3 red, as above. **R13 stays silent**: its population is OPEN tasks with no *live* `home` link, and deleting a file removes no link row and flips no `archived` flag, so the home is still live by R13's own definition — the rule cannot see the deletion | spec:§6.2, §7 |
 | archived (`archived=1`) | a repeat whose effect already holds; `SS-35` | a repeat whose effect already holds; `SS-35` | `→ live`; that this direction carries no guard at all — no `--force`, no live-`home` warning, no status condition — is `SS-47` | link row removed | stays archived, as above; `SS-39` | **not checked**: R3 stops checking an archived artifact's existence, which is exactly why R13 counts live homes only | spec:§6.2, §7 |
 
 `paths move CLASS[@SCOPE] NEWROOT [--with-files]` is in the table because
 it is the one event that changes what an artifact row *means* without
-touching it: it re-roots the class, performing the filesystem move via
+touching it: it re-roots the class. The **filesystem move is conditioned
+on `--with-files`** and on nothing else — with the flag, the move goes via
 `git mv` inside a git repository (renaming **and** staging) or a plain
-rename otherwise — "no red window either way" `spec:§6.2`. What the
-specification states is the dictionary-row change and the file move; what
-it does not state is whether anything on the artifact side is recorded
-(`SS-39`). The `git mv` call is one of the two classes the accepted
-decision record keeps in scope: the roots it passes come from the
+rename otherwise, "no red window either way"; **without** it the
+dictionary row re-roots and the files stay where they are, which is the
+window the flag's clause exists to close: R2 goes red on a root that does
+not exist and R3 on every non-archived artifact of a non-ephemeral class
+that no longer resolves `spec:§6.2`, `spec:§7`. What the
+specification states is the dictionary-row change and the flagged file
+move; what it does not state is whether anything on the artifact side is
+recorded (`SS-39`). The `git mv` call is one of the two classes the
+accepted decision record keeps in scope: the roots it passes come from the
 repository's own dictionary, and they must reach the subprocess as data
 rather than as options `adr:0001`.
 
@@ -1101,20 +1402,17 @@ rather than as options `adr:0001`.
 linked tasks and epics (reverse lookup), a task or epic lists its linked
 artifacts (forward lookup, also in `epic show`, text and `--json`), ordered
 class → scope → relpath, with archived ones marked `(role, archived)`
-`spec:§6.2`. `stale [--since REF] [--quiet]` intersects git-changed files
-with the resolved non-ephemeral artifact links of **non-terminal** work,
-path ASC `spec:§6.2`; `prime.stale[]` carries it, capped `spec:§11.1`.
-`stale`'s `--since` default when the verb is invoked bare is `SS-42`.
-`--since REF` is the third surface at which a value this document tracks
-reaches a `git` subprocess, and the only one whose value is **caller- or
-hook-supplied** rather than repository-supplied — the generated pre-commit
-passes the literal `selftracked stale --since HEAD` `spec:§9`. It
-therefore sits **outside** the accepted decision record's class-1 scoping
-as written: that class covers *repository*-supplied values reaching `git`
-as an option rather than as data, the classes being kept in scope because
-they are reachable from verbs run without electing to execute repository
-state `adr:0001`. Whether the same argument-injection concern nonetheless
-reaches a caller-supplied ref is not a question the record answers.
+`spec:§6.2`. `stale [--since REF] [--quiet]` computes "git-changed files ∩
+resolved non-ephemeral artifact links of **non-terminal** work", output
+ordered path ASC and deterministic — that clause is the verb's whole
+specified content `spec:§6.2`; `prime.stale[]` carries it, capped
+`spec:§11.1`. Which statuses "non-terminal work" selects is stated
+nowhere, across three status vocabularies this document models separately:
+`SS-50`. `stale`'s `--since` default when the verb is invoked bare is
+`SS-42`; the one stated caller is the generated pre-commit, whose last
+line invokes it as `selftracked stale --since HEAD`, which states the
+hook's choice and not the verb's `spec:§9`. `--quiet`'s semantics for this
+verb are stated only for `verify` (`SS-29`).
 
 ### 6.2 E-ALINK — Task↔artifact and epic↔artifact link
 
@@ -1129,7 +1427,10 @@ reaches a caller-supplied ref is not a question the record answers.
    `task_artifacts.task → tasks(id)` and `.artifact → artifacts(id)`;
    `epic_artifacts.epic → epics(slug)` and `.artifact → artifacts(id)`
    `spec:§5`. As everywhere, FKs are the per-connection tier — DSN pragma
-   on, `foreign_key_check` in Stage 0 `spec:§1.1`, `spec:§7`.
+   on, `foreign_key_check` in Stage 0 `spec:§1.1`, `spec:§7`. Which door
+   writes either table's `note` is `SS-51`: `link` is the rows' only
+   stated producer and its signature carries no `--note` flag, `unlink`
+   removing rather than writing.
 4. **Invariants** — (a) several `home` roles are legal for one work item;
    (b) a dangling home is unrecordable, the artifact having to exist to be
    linked — a claim qualified by the ephemeral-class exemption, see `T-4`;
@@ -1142,7 +1443,11 @@ reaches a caller-supplied ref is not a question the record answers.
    `spec:§6.2`. The primary key is `(task, artifact)` / `(epic, artifact)`
    with `role` an ordinary column, so a pair can hold exactly one role;
    what `link` does when the pair already exists and the new `--role`
-   differs is `SS-38` `spec:§5.8`.
+   differs is `SS-38` `spec:§5.8`. Whether `import` can create artifact
+   links is `SS-18`, which governs artifacts, artifact links and task
+   links alike. `load` and the §8.6 migration rebuild reach both tables as
+   whole-database producers, bounded by this reference §10 `spec:§8.5`,
+   `spec:§8.6`.
 6. **Deletion** — `unlink`; the link tables carry no delete trigger, by
    the same reasoning as E-TLINK `spec:§5`. What `unlink` does when the
    named link does not exist is `SS-38`.
@@ -1154,7 +1459,14 @@ Not stateful: a link row exists or does not.
 
 #### 6.2.1 Observation
 
-`show`, `epic show`, `stale`; R3 and R13 `spec:§6.2`, `spec:§7`.
+`show`, `epic show`, `stale` — the three surfaces that print a link row.
+Among the integrity rules only **R13** reads one: it counts an OPEN task's
+live `home` links. **R3 is artifact-scoped**, not link-scoped — "every
+non-archived artifact of a non-ephemeral class resolves" reads the
+`artifacts` table — so it is a reader of E-ART and appears here only as
+the rule whose silence on archived rows R13's live-home wording is aligned
+to. `stale` is the other link reader, intersecting resolved links with
+git-changed files `spec:§6.2`, `spec:§7`.
 
 ### 6.3 E-PATH — Path-dictionary row
 
@@ -1184,29 +1496,46 @@ Not stateful: a link row exists or does not.
    needs them (D14: seed kept minimal, the rest documented) `spec:§9`. §5.2
    names only `src` among them, and only as an example of what an adopter
    adds `spec:§5.2`.
-   `import` can also insert path-dictionary rows — one row per (class,
-   scope), and the import counts line names them `spec:§6.2`, `spec:§10`.
+   `import` can also insert path-dictionary rows — the importer registers
+   **one row per (class, scope)**, and the import counts line names them
+   `spec:§6.2`, `spec:§10`. Whether `paths set` creates the root directory
+   the way `init` does is part of `SS-16`: §5.2 states the creation only
+   for the seed. `load` and the §8.6 migration rebuild reach
+   `path_dictionary` as whole-database producers, bounded by this
+   reference §10 `spec:§8.5`, `spec:§8.6`.
 6. **Deletion** — impossible: `path_dictionary` is an entity table with a
    BEFORE DELETE refusal trigger `spec:§5`.
 7. **Lifetime** — permanent.
 
 Not stateful in status terms; the mutable field is `root`. `paths move
-CLASS[@SCOPE] NEWROOT [--with-files]` re-roots the class, performing the
-move via `git mv` when in a git repository (renaming **and** staging), else
-a plain rename — "no red window either way" `spec:§6.2`. Whether `paths
+CLASS[@SCOPE] NEWROOT [--with-files]` re-roots the class; **the file move
+rides on `--with-files`**, which performs it via `git mv` when in a git
+repository (renaming **and** staging), else a plain rename — "no red
+window either way" `spec:§6.2`. Invoked **without** the flag the row
+re-roots alone and the files stay put, which is precisely the red window
+the flag's clause promises to avoid: R2 goes red on a root that does not
+exist, R3 on every non-archived artifact of a non-ephemeral class that no
+longer resolves `spec:§7`. Whether `paths
 set` against an existing (class, scope) re-roots, refuses, or duplicates
-`paths move` without `--with-files`, and whether `ephemeral`/`note` are
-mutable afterwards, is `SS-16`.
+`paths move` without `--with-files`, whether `ephemeral`/`note` are
+mutable afterwards, and whether `paths set` creates the root directory as
+`init` does, are all `SS-16`.
 
-> **Not to be confused.** `ephemeral` is a property of the **class**, not
-> of the artifact. It exempts links in that class from the write-time
-> existence check and from `stale`, and it is what a future `gc` would
-> sweep — with the stated exclusions for non-ephemeral roots nested inside
-> ephemeral ones and for durable link roles `spec:§6.2`, `spec:§17`.
+> **Not to be confused.** `ephemeral` is a property of the **dictionary
+> row**, which is keyed `(class, scope)` — not of the artifact, and not of
+> the class as a whole. One scope of a class can be ephemeral while
+> another is not: the column sits on `path_dictionary`, whose primary key
+> is the pair, and `paths set CLASS[@SCOPE] ROOT [--ephemeral]` sets it
+> per registration `spec:§5.2`, `spec:§6.2`. It exempts links in that row
+> from the write-time existence check and from `stale`, and it is what a
+> future `gc` would sweep — with the stated exclusions for non-ephemeral
+> roots nested inside ephemeral ones and for durable link roles
+> `spec:§6.2`, `spec:§17`.
 
 #### 6.3.1 Observation
 
-`paths ls` `spec:§6.2`; R2 in `verify` `spec:§7`.
+`paths ls` `spec:§6.2`, which states neither an ordering nor a cap over
+the dictionary rows: `SS-48`. R2 in `verify` `spec:§7`.
 
 ### 6.4 E-META — `meta` row
 
@@ -1270,14 +1599,22 @@ mutable afterwards, is `SS-16`.
    `epic close` delete `active_verb` inside its transaction `spec:§5`,
    `spec:§5.1` — but the same comment ends "every other table: a BEFORE
    DELETE refusal trigger", which read literally covers `meta` and would
-   make that deletion impossible: `T-1`.
+   make that deletion impossible: `T-1`. That literal reading reaches
+   further than `meta`: `sqlite_sequence` is also a table the schema does
+   not name, so the same clause would declare a trigger over it, which is
+   what `SS-17` records the schema as saying nothing about (this reference
+   §6.6). The two entries are one reading applied to two tables — `T-1`
+   because a *stated* deletion contradicts it, `SS-17` because nothing is
+   stated either way `spec:§5`.
 7. **Lifetime** — the tracker's lifetime, except `active_verb`, whose
    lifetime is one `epic close` transaction.
 
 #### 6.4.1 State transitions — the one stateful key
 
 Only `active_verb` has states; every other key holds a value the tracker
-overwrites or never writes at all.
+overwrites or never writes at all. The third column, **crash mid-close**,
+is an event **no verb produces** — declared here per this reference §2,
+because the key's whole point is what a rollback leaves behind.
 
 | From \ Event | `epic close` begins | `epic close` commits | crash mid-close | any close-stamping UPDATE without it | Provenance |
 |---|---|---|---|---|---|
@@ -1286,11 +1623,16 @@ overwrites or never writes at all.
 
 #### 6.4.2 Observation
 
-`config ls` for the configuration keys `spec:§6.2`. The
-system keys surface indirectly: `schema_version` through the dump header
-and `prime.migrated`, `events_archived_through` through R9, `active_verb`
-through nothing at all — it never reaches a dump `spec:§5.1`,
-`spec:§8.1`, `spec:§11.1`.
+`config ls`, the listing half of the sanctioned configuration editor
+`spec:§6.2`. What §6.2 constrains is `config set` — "System meta keys
+(§5.1) are **not settable** here" — and it says nothing about what `ls`
+prints, so whether the listing is scoped to the configuration keys or
+covers the system keys too is `SS-58`; no ordering or cap is stated for it
+either (`SS-48`). The
+system keys surface indirectly in any case: `schema_version` through the
+dump header and `prime.migrated`, `events_archived_through` through R9,
+`active_verb` through nothing at all — it never reaches a dump
+`spec:§5.1`, `spec:§8.1`, `spec:§11.1`.
 
 ### 6.5 E-EVENT — Event row
 
@@ -1343,7 +1685,9 @@ through nothing at all — it never reaches a dump `spec:§5.1`,
    worklog seq order, deterministic so two imports of the same file
    byte-agree `spec:§6.2`, `spec:§10`. The verb → event-type mapping **as a
    whole** — as against the fragments §5.9, §6.2 and §7 do state — is
-   `SS-7`.
+   `SS-7`. `load` and the §8.6 migration rebuild reach `events` as
+   whole-database producers, re-emitting rows rather than logging their own,
+   bounded by this reference §10 `spec:§8.5`, `spec:§8.6`.
 6. **Deletion** — impossible by trigger. Bulk removal is the deferred
    `events archive` verb, whose dump-format boundary is reserved now but
    inactive: the serializer emits only events with `seq >
@@ -1361,7 +1705,9 @@ DELETE is a trigger abort, exit 1 `spec:§5`, `spec:§6.1`.
 #### 6.5.1 Observation
 
 `log <ref> [--limit N]` for one entity `spec:§6.2` — the value `--limit`
-takes when the flag is omitted is `SS-41`; `STATE.md`'s last-10-events
+takes when the flag is omitted is `SS-41`, and beyond the entity filter
+the `events_entity` index serves, no ordering is stated for the output
+(`SS-48`); `STATE.md`'s last-10-events
 section `spec:§6.2`; the dump's tail, where a
 status flip diffs as two lines — state row plus events row `spec:§8.2`;
 R8 and R12 in `verify` `spec:§7`.
@@ -1379,13 +1725,25 @@ R8 and R12 in `verify` `spec:§7`.
    `spec-silent: inferred, needs ratification` (`SS-17`).
 4. **Invariants** — R9: `sqlite_sequence ≥ MAX(id)` per AUTOINCREMENT
    table, an **absent row counting as 0**, and the clause applying only
-   when the table has rows `spec:§7`.
+   when the table has rows. R9 carries a second clause over this same
+   entity, **reserved and inactive while the archive boundary is 0**:
+   `sqlite_sequence(events)` ≥ that boundary. It is a third reserved
+   D7-era rule alongside the events-archive dump boundary and the `load`
+   high-water guard, and it is the only one of the three whose subject is
+   this card `spec:§7`.
 5. **Creation** — by SQLite on first insert into an AUTOINCREMENT table;
    on `load`, "loading rows with explicit ids sets the AUTOINCREMENT
    high-water marks automatically", which is why the dump needs no sequence
-   data `spec:§8.1`.
+   data `spec:§8.1`. The §8.6 migration rebuild reaches it the same way,
+   its fresh DB being built through the `load` path `spec:§8.6`.
 6. **Deletion** — not addressed; no trigger is declared over it
-   `spec-silent: inferred, needs ratification` (`SS-17`).
+   `spec-silent: inferred, needs ratification` (`SS-17`). One reading
+   would reach it: §5's schema-gates comment ends "every other table: a
+   BEFORE DELETE refusal trigger", and read literally that covers every
+   table the enumeration omits, `sqlite_sequence` among them. This
+   document files the same reading twice for two subjects — as `T-1` over
+   `meta`, where a *stated* deletion contradicts it, and as `SS-17` here,
+   where nothing is stated either way (this reference §6.4) `spec:§5`.
 7. **Lifetime** — the database file's lifetime; it does **not** survive
    into the dump — "`sqlite_sequence` is not serialized at all" `spec:§8.1`.
 
@@ -1400,8 +1758,13 @@ R9 only; no verb prints it `spec:§7`.
 
 ## 7. The instance and its local files
 
-These seven entities have identity and lifetime without a table of their
-own. They are where the tracker meets the filesystem, and therefore where
+**Seven** entities have identity and lifetime without a table of their
+own, and this section carries **eight** subsections: this reference §7.8
+is not an eighth entity but the derived pair of `dump.sql` and
+`STATE.md`, which this reference §4 rules out of entity status and which
+is carded here anyway because its freshness states are what a later audit
+will want modeled. These seven are where the tracker meets the
+filesystem, and therefore where
 `adr:0001`'s boundary applies: the layout of a repository is not defended
 against the repository itself, and a verb that follows a symlinked path in
 a clone the operator chose to run the tool inside is not treated as a
@@ -1409,11 +1772,9 @@ vulnerability `adr:0001`.
 
 One property four of the cards below assert has a single named producer,
 stated here rather than four times: `db.sqlite`, `dump.hash`,
-`skip-pending` and `instance.salt` are gitignored **because `init` writes
-the `.gitignore` entries** — the same act that creates the seeded roots,
-the scaffold documents and the hooks `spec:§9`. Nothing else makes them
-untracked, and a tracker whose `.gitignore` entries were removed would
-publish all four.
+`skip-pending` and `instance.salt` are gitignored, and `init` writes the
+`.gitignore` entries — the same act that creates the seeded roots, the
+scaffold documents and the hooks `spec:§9`.
 
 ### 7.1 E-INSTANCE — Instance
 
@@ -1461,12 +1822,32 @@ publish all four.
 
 #### 7.1.1 State transitions
 
+Three of the six columns are events **no verb produces** — a `cp`-class
+copy of the tree, a move or rename of the directory, and the deletion of
+`.selftracked/` — declared here per this reference §2. They are in the
+table because the card's whole subject is an identity computed from a
+path, which those three acts are exactly what moves.
+
 | From \ Event | `prime` | any other verb | verb run from a subdirectory | `cp`-class copy of the tree | directory moved or renamed | `.selftracked/` deleted | Provenance |
 |---|---|---|---|---|---|---|---|
-| no tracker in the working directory | `X:verb`, exit 1, code `not-found`; where an **ancestor** holds one, the message **names that root** relative to the working directory and **does not mention `init`**; where none exists anywhere up the tree, the present message stands verbatim, `init` advice included | same refusal — the resolution rule binds every verb | this is that case: the verb refuses and never operates on the ancestor tracker, a **named deferral, not a refusal on merit** | `n/a` — the copy of a tree with no tracker still has no tracker; nothing about this state changes | `n/a` — likewise, a move changes a path the state does not depend on | `n/a` — there is no `.selftracked/` here to delete; this row is where the other rows' deletions land | spec:§6.1, §9 |
-| tracker present, digest computable | reports `instance` as the first field of the payload struct, immediately before `epics_active[]`; first token of the first line in the human digest | the field is `prime`'s alone — no other verb is stated to carry it (`SS-19`) | the refusal **carries no digest**: its preimage is a salt file the walk promises not to read, and only `prime` may create an absent one | the copy stays in this row with a **different digest**: the salt travels but the path half differs, which is the whole design | the digest changes here too; it is explicitly not stable under a move or rename | `n/a` — the state's precondition is that a tracker is present; deleting it lands in row 1 | spec:§6.1, §11.1 |
+| no tracker in the working directory | `X:verb`, exit 1, code `not-found`; where an **ancestor** holds one, the message **names that root** relative to the working directory and **does not mention `init`**; where none exists anywhere up the tree, the present message stands verbatim, `init` advice included; and where the walk meets an ancestor it **cannot read**, that candidate is **treated as absent** — the walk stops there, the present message stands, no permission error is surfaced and the exit code does not change | same refusal — the resolution rule binds every verb | this is that case: the verb refuses and never operates on the ancestor tracker, a **named deferral, not a refusal on merit** | `n/a` — the copy of a tree with no tracker still has no tracker; nothing about this state changes | `n/a` — likewise, a move changes a path the state does not depend on | `n/a` — there is no `.selftracked/` here to delete; this row is where the other rows' deletions land | spec:§6.1, §9 |
+| tracker present, digest computable | reports `instance` as the first field of the payload struct, immediately before `epics_active[]`; first token of the first line in the human digest | the field is `prime`'s alone — no other verb is stated to carry it (`SS-19`) | the refusal **carries no digest**: its preimage is a salt file the walk promises not to read, and only `prime` may create an absent one | the copy stays in this row with a **different digest**: the salt travels but the path half differs, which is the whole design. Beyond the digest, the copy **inherits the source's configured remote verbatim**, `.git` having been duplicated wholesale — one stray push away from publishing its state on a machine with cached credentials; **severing the inherited remote is the first act on such a copy**, before `init` and before any corpus. A local `git clone` differs: it sets `origin` to the *source path*, so a stray push reaches only the repository it was cloned from | the digest changes here too; it is explicitly not stable under a move or rename | `n/a` — the state's precondition is that a tracker is present; deleting it lands in row 1 | spec:§6.1, §10, §11.1 |
 | tracker present, path unresolvable | field **omitted** | `n/a` — no other verb carries the field, so there is nothing for an unresolvable path to omit | as above | `n/a` — the copy's own path is a different resolution question, answered by whichever of these rows applies to it | `n/a`, for the same reason | `n/a` — lands in row 1, as above | spec:§11.1 |
 | tracker present, salt unreadable or unwritable (read-only checkout, permission error, full filesystem) | field **omitted**; no fallback digest | `n/a`, as above | as above | `n/a`, as above | `n/a`, as above | `n/a` — lands in row 1, as above | spec:§11.1 |
+
+The resolution walk that produces row 1's refusal has stated bounds, and
+they belong to the model because they are what the refusal promises not to
+do. The walk is **physical** — it counts real parent directories, the same
+basis §11.1 resolves the digest's path half on, so the two surfaces cannot
+disagree about which directory they describe. It **stats candidates and
+stops at the filesystem root**: it opens no database, parses no dump,
+reads no file content and writes nothing. And a **symlinked ancestor
+`.selftracked` is traversed by it** — stated positively, together with the
+acknowledgement that every ancestor `Stat` is traversal the tool did not
+previously perform, so the claim is that the reading is bounded and
+harmless rather than that nothing new is read. This is the boundary
+`adr:0001` draws around the same act: a symlink the repository supplies is
+not defended against `spec:§6.1`, `adr:0001`.
 
 Stated limits, recorded because the field is half an answer: it is
 **opaque** and **retrospective** — `prime` has no memory, so a lone digest
@@ -1523,11 +1904,16 @@ mid-session write to the wrong tracker, since write verbs are unchanged
 
 #### 7.2.1 State transitions
 
+The last two columns are events **no verb produces** — `git` operations
+over the working tree, and a `cp`-class copy — declared here per this
+reference §2. They earn their place because the file's whole design turns
+on travelling with a copy and not with a clone.
+
 | From \ Event | `prime` | `init` | any other verb | `git` operations | `cp`-class copy | Provenance |
 |---|---|---|---|---|---|---|
-| absent | `→ present` (generated from a cryptographic random source) | stays absent — creation at `init` was explicitly rejected | stays absent; the field is simply omitted, no verb creating it | stays absent — gitignored, so a fresh clone has none | `n/a` — there is no file to copy; the copy is likewise absent, so the copy starts in this same row | spec:§6.1, §9, §11.1 |
-| present | read; digest computed | untouched (`init` does not overwrite — `SS-23`) | read where the verb needs it; no verb but `prime` writes it | untracked, so never committed and never pulled | copied verbatim; the digest still changes, the path half differing | spec:§6.1, §11.1 |
-| present but unreadable/unwritable | digest field **omitted**, no fallback | as above | as above | as above | as above | spec:§11.1 |
+| absent | `→ present` (generated from a cryptographic random source) | stays absent — creation at `init` was explicitly **rejected**, with a reason: every tracker created before the change would permanently lack one | stays absent; no verb but `prime` creates it, so the `instance` field is simply omitted | stays absent — gitignored, so a fresh clone has none | `n/a` — there is no file to copy; the copy is likewise absent, so the copy starts in this same row | spec:§6.1, §9, §11.1 |
+| present | read; digest computed | **untouched**: §16 states the non-overwrite property outright — it "is what makes `init` safe to re-run on a live repository" — and §6.1 rejects salt creation at `init` in the first place, so neither door reaches this file. This document once filed the case as `SS-23`; that entry is **withdrawn — answered** on those two anchors | the field belongs to `prime` alone (`SS-19`); no other verb is stated to read or write it | untracked, so never committed and never pulled | copied verbatim; the digest still changes, the path half differing. The copy also inherits the source's configured remote (this reference §7.1.1), which is a property of the copy rather than of this file | spec:§6.1, §10, §11.1, §16 |
+| present but unreadable/unwritable | digest field **omitted**, no fallback | untouched, as above | the field belongs to `prime` alone, as above | as above | as above | spec:§6.1, §11.1, §16 |
 
 #### 7.2.2 Observation
 
@@ -1568,14 +1954,22 @@ visible `spec:§11.1`.
    SQLite's busy handler holds the SHARED lock it already acquired while
    waiting and under `locking_mode(EXCLUSIVE)` even a FAILED `BEGIN` keeps
    that lock until close, so "two racing gates deadlock or starve
-   permanently (observed empirically at S11)" `spec:§3.1`; (c) the schema
+   permanently (observed empirically at S11)". The same carve-out has a
+   second half this card's crash cells depend on: on that connection
+   `synchronous` **stays at the driver default**, "because the
+   connection's one durable write is the sentinel mark, whose loss on
+   crash is safe — the next verb re-migrates" `spec:§3.1`; (c) the schema
    carries the gates — CHECKs, the WIP unique index, STRICT types, NOT
    NULL bind any process; FKs bind per-connection; triggers bind the
    driver's connections and casual raw writes but not a deliberate
    INSERT-path writer `spec:§1.1`.
 5. **Creation** — `init`; or `load`, which builds the new database in a
    temp file and atomically renames, so "interrupted builds never land"
-   `spec:§8.3`, `spec:§9`.
+   `spec:§8.3`, `spec:§9`. `load`'s build is the **only** producer that
+   reaches this card's `absent` state: the §8.6 migration presupposes a
+   database to gate, and §8.6 says so — "`load` on a fresh clone has no DB
+   to gate: (i), then rebuild" `spec:§8.6`. The table below records that
+   once here rather than in each of its rename columns.
 6. **Deletion** — not a verb's job; abandonment is deleting the directory
    `spec:§16`. `load --force` is "the only operation that discards local DB
    state" and prints the divergence summary first `spec:§8.3`.
@@ -1593,17 +1987,27 @@ runs **before** the §8.4 divergence check. The gate is two ordered
 comparisons: (i) the tracked dump's header `schema_version` against the
 binary's N; then (ii) the database's `user_version` against N
 `spec:§8.6`. Events below are the gate's outcomes plus the migration's own
-steps.
+steps; two of them — a **crash** between commit and rename, and a
+**second verb** arriving during the swap — are events no verb produces,
+declared here per this reference §2, and both are in the table because
+§8.6 specifies outcomes for them.
 
-The three gate-(ii) columns **partition** `user_version`: exactly one of
-`< N`, `= N`, `> N` holds for a given database, so the other two are `n/a`
-on every row and the cells say only which one applies.
+The three gate-(ii) columns **partition** `user_version` **wherever a
+database exists**: exactly one of `< N`, `= N`, `> N` then holds, so the
+other two are `n/a` on that row and the cells say only which one applies.
+On the `absent` row none of the three holds, there being no
+`user_version` to compare, so all three are `n/a` for that reason instead.
+
+**Two lists are declared beneath this table** and are part of coverage
+derivation per this reference §2: the migration's automatic-and-notice
+properties, and the hydration obligations the INSERT-firing gates place
+on a transform.
 
 | From \ Event | gate (i): dump header newer than N | gate (ii): `user_version` < N | gate (ii): `user_version` = N | gate (ii): `user_version` > N | migration commits, rename succeeds | migration commits, rename **fails** | crash between commit and rename | a second verb arrives during the swap | Provenance |
 |---|---|---|---|---|---|---|---|---|---|
-| absent (fresh clone) | hard **exit 2** refusal naming the required upgrade; `load` inside the SessionStart chain refuses here and the static error JSON is all the session sees | `n/a` — `load` on a fresh clone has no DB to gate: (i), then rebuild | `n/a` — no `user_version` exists to equal N; the whole gate-(ii) comparison is skipped | `n/a`, same reason | `→ current` — this is `load`'s own build-in-a-temp-file-then-rename, whose interrupted builds never land | `n/a` — the §8.6 migration does not run on a fresh clone; the rebuild is `load`'s | `n/a`, same reason | `n/a`, same reason | spec:§8.3, §8.5, §8.6, §11.1 |
+| absent (fresh clone) | hard **exit 2** refusal naming the required upgrade; `load` inside the SessionStart chain refuses here and the static error JSON is all the session sees | `n/a` — no `user_version` exists to be below N; §8.6 states it: "`load` on a fresh clone has no DB to gate: (i), then rebuild" | `n/a`, same reason | `n/a`, same reason | `n/a` — the §8.6 migration does not run where there is no database to migrate, so none of its four step columns addresses this row; the build that does reach `current` from here is `load`'s own, recorded in the Creation field above | `n/a`, same reason | `n/a`, same reason | `n/a`, same reason | spec:§8.3, §8.5, §8.6, §11.1 |
 | current (`user_version` = N) | hard exit-2 refusal, forward-only, permanently — "an unknown version means the tool MUST NOT operate on that repository"; `prime` reports the same condition non-fatally as `dump_requires_newer_binary` | `n/a` — this row *is* the `= N` case; the comparison cannot also be `<` | proceed | `n/a`, same reason | `n/a` — no migration is triggered from a current DB, so there is no rename to succeed | `n/a`, same reason | `n/a`, same reason | `n/a`, same reason | spec:§8.6, §11.1 |
-| behind (`user_version` < N) | the dump check runs first and refuses regardless | **migrate**: hydrate rows, then the transform chain `T_k`, then a fresh DB built from DDL(N) in a temp file, then Stage-0 plus the §8.5 load battery, then the atomic rename, after which the verb reopens on a connection appropriate to itself; a **read** verb drops `query_only`, takes the EXCLUSIVE lock, migrates, then reopens read-only | `n/a` — this row *is* the `< N` case | `n/a`, same reason | `→ current`; then, **only if** the §8.4 sidecar arm (snapshotted before the swap) finds no external change, re-serialize with the current serializer and update the sidecar; in the externally-changed state the migration stays **DB-side only** | the mark is restored to `K`, so "the next verb simply re-migrates — never a forced discard" | `→ negative-marked` — the mark the winner wrote before renaming persists | it blocks on the lock, then re-checks `user_version` on its own handle, sees the outcome and proceeds read-only | spec:§8.4, §8.6 |
+| behind (`user_version` < N) | the dump check runs first and refuses regardless | **migrate**: hydrate rows — **from two sources, "the live DB, or … an old dump via the versioned whitelist — same engine, two sources"**, the second being the path a fresh clone's `load` takes when the tracked dump sits at a version below N — then the transform chain `T_k`, then a fresh DB built from DDL(N) in a temp file, then Stage-0 plus the §8.5 load battery, then the atomic rename, after which the verb reopens on a connection appropriate to itself; a **read** verb drops `query_only`, takes the EXCLUSIVE lock, migrates, then reopens read-only | `n/a` — this row *is* the `< N` case | `n/a`, same reason | `→ current`; then, **only if** the §8.4 sidecar arm (snapshotted before the swap) finds no external change, re-serialize with the current serializer and update the sidecar; in the externally-changed state the migration stays **DB-side only** | `→ behind` — the failure path restores the mark to `K`, so "the next verb simply re-migrates — never a forced discard" | **two outcomes, both stated.** §8.6 conditions the exit-2 refusal on "**a persisting** mark", so where the mark survives the crash: `→ negative-marked`. Where it does **not** survive, §3.1's carve-out states that as safe by design — `synchronous` stays at the driver default "because the connection's one durable write is the sentinel mark, whose loss on crash is safe — the next verb re-migrates" — leaving the file `behind`, exactly where this row began | a **read** verb blocks on the lock, then re-checks `user_version` on its own handle, sees the outcome and proceeds read-only; §8.6 states that for "two same-machine **read** verbs" racing the escalation, and what a losing **write** verb does after the same wait is `SS-55` | spec:§3.1, §8.4, §8.6 |
 | ahead (`user_version` > N — a crashed newer-binary migration plus a downgrade) | refusal as above | `n/a` — this row *is* the `> N` case | `n/a`, same reason | **fails closed** with the same forward-only refusal rather than operate a schema this binary has never seen | `n/a` — the refusal is terminal for this binary; no migration runs, so no rename | `n/a`, same reason | `n/a`, same reason | `n/a`, same reason | spec:§8.6 |
 | negative-marked (`-K`, superseded file or swap in flight) | gate (i) is the **first** of the two ordered comparisons and does not read `user_version` at all, so a newer dump header still refuses here first, exit 2, forward-only | `-K` is arithmetically below N, yet the mark rule mandates the **exit-2 retryable refusal** naming `load --force` rather than a migration; the step that discriminates a mark from an ordinary older version is implied, not stated: `T-15` | `n/a` — a negative mark is never equal to N (schema versions start at 1) | `n/a` — a negative mark is never above N | `→ current` — the marked file is the *superseded* one, which the successful rename replaces with the DDL(N) build | `→ behind` — the same failure path restores the mark to `K`, so the next verb simply re-migrates, never a forced discard | every verb **refuses exit 2** with a retryable message naming `load --force` as the last-resort rebuild | a BUSY surviving the `busy_timeout` budget exits 2 with a hint that another process may be migrating — retry | spec:§8.6 |
 
@@ -1656,14 +2060,19 @@ migration notice, and `verify`'s Stage 0 (`integrity_check` plus
 5. **Creation** — written by `init`, by every write verb's
    dump-regeneration tail, and by `dump` and `load` `spec:§8.4`. Each of
    those lands the triple in **matching**. The fourth state, `absent`, has
-   its entry edges here rather than in the table below: a tracker sits in
-   it before the first of those writers runs, and a fresh clone carries no
-   sidecar at all, the file being gitignored `spec:§8.4`, `spec:§9`. No
-   verb removes one (field 6), so any later entry into `absent` is an act
-   outside the verb set. That `init` is named a writer of the sidecar
-   while §9's list of what `init` creates names no `dump.sql` — and this
-   file is defined as the hash of the last dump the database *produced or
-   loaded* — is `T-19`.
+   its entry edges here rather than in the table below: a fresh clone
+   carries no sidecar at all, the file being gitignored `spec:§8.4`,
+   `spec:§9`. No verb removes one (field 6), so any later entry into
+   `absent` is an act outside the verb set.
+   **`init` writes the initial dump as well as the sidecar**, and that is
+   derived rather than enumerated: §9 states that a fresh `init` leaves
+   `verify` green, and R1 requires the regenerated dump to byte-equal the
+   **tracked** `dump.sql` — a green verify on a tracker whose tracked dump
+   did not exist is impossible, so the dump `init` hashes is one `init`
+   produced. §9's prose list of what `init` creates is therefore
+   incomplete rather than in conflict with §8.4. This document filed the
+   gap as `T-19`; that entry is **withdrawn — answered: §9's green-verify
+   clause with §7 R1** `spec:§7`, `spec:§8.4`, `spec:§9`.
 6. **Deletion** — not a verb's job; an absent sidecar is a legal (divergent)
    state `spec:§8.4`.
 7. **Lifetime** — per machine, like the database; excluded from file-sync
@@ -1688,12 +2097,17 @@ sidecar. The four rows are this reference §3's declared states in order:
 `matching`, `mismatched-but-regeneration-equal`, `mismatched-and-differing`,
 `absent`, and the new cells name their targets by those names.
 
+**One list is declared beneath this table** and is part of coverage
+derivation per this reference §2: the divergence refusal's normative
+content — both recoveries, the test that selects between them, and the
+two-writer stop.
+
 | From \ Event | a write verb starts | `prime` | `dump` | `load` | `load --force` | a migration completes | `git pull` / checkout / hand edit of the tracked dump | crash between a dump write and the sidecar update | Provenance |
 |---|---|---|---|---|---|---|---|---|---|
-| sidecar **matches** the tracked dump | no external change is found, so the verb proceeds; its dump-regeneration tail rewrites the sidecar, `→ matching`. A DB `user_version` ahead of the tracked dump's header version is **migration-crash residue** (a crash between the DB swap and its re-dump), healed by re-running the re-dump | reports `"dump_divergence": false`; read-only, so the triple stands | re-serializes and rewrites the sidecar, `→ matching` | refuses — plain `load` "builds the DB when none exists and refuses any existing one" — and the triple stands | discards local DB state, printing the divergence summary first; the sidecar then records the loaded dump, `→ matching` | re-serializes with the current serializer, then updates the sidecar, `→ matching` | `→ mismatched-and-differing` — the tracked file moved while neither the sidecar nor the database did, so the regenerate-and-compare finds bytes that differ; this is the "external change (covering crash-*plus*-pull too)" arm | `→ mismatched-but-regeneration-equal` — the tail writes dump and `STATE.md` **before** the sidecar hash, so an interruption in that window leaves a tracked dump the database still regenerates byte-for-byte | spec:§8.3, §8.4, §11.1 |
-| sidecar **does not match**, regeneration from the DB **equals** the tracked file | crash residue between dump write and sidecar update: the verb **heals the sidecar and proceeds**, `→ matching` | same comparison, read-only; the triple stands | re-serializes and rewrites the sidecar, `→ matching` | refuses (a DB exists), as above | discards local DB state; the sidecar then records the loaded dump, `→ matching` | the arm the migration consults is the **sidecar arm alone**, snapshotted before the swap — it cannot tell crash residue from an external change, having no old-version serializer to regenerate with — so the migration stays **DB-side only** and the triple stands | `→ mismatched-and-differing` — the arriving dump is no longer what the database regenerates, which is precisely the compound §8.4 names, crash plus pull | stays here — a second interruption in the same window leaves the same pair of artifacts unequal in the same direction, and the state is defined by that comparison rather than by how often it was reached | spec:§8.3, §8.4, §8.6 |
-| sidecar **does not match**, regeneration **differs** | the tracked dump changed under us (a `git pull`, a checkout) and writing would clobber it, so the verb **refuses**, naming **both** recoveries and the test that selects between them; the triple stands | reports `"dump_divergence": true` so a session starts knowing; read-only and safe while diverged | the sanctioned recovery for the **local-DB-is-good** direction: re-derives the dump from the database and rewrites the sidecar, `→ matching`. Which direction holds is the operator's call, not the verb's | refuses (a DB exists), as above | discards local DB state — **total loss if the local DB was the good side**; the sidecar then records the loaded dump, `→ matching` | the migration completes **DB-side only** and does **not** write the dump: "nothing may overwrite a pulled dump before the divergence is reconciled"; the triple stands | stays here — a further external rewrite still leaves the tracked file differing from what the database regenerates | `→ mismatched-but-regeneration-equal` — a write verb refuses in this state before writing, so the only producer that reaches a dump write here is the sanctioned recovery `dump`; interrupted after the dump and before the sidecar hash, it leaves a tracked file the database regenerates equal, which is this table's second row by definition | spec:§8.3, §8.4, §8.6 |
-| sidecar **absent** | treated as divergent (safe default), so the regenerate-and-compare above decides which of the two preceding rows the verb is really in | treated as divergent | re-serializes and writes the sidecar, `→ matching` | on a fresh clone — no DB — this is `load`'s own path: it builds the database and writes the sidecar, `→ matching`; where a DB already exists, plain `load` refuses and the triple stands | discards local DB state; the sidecar then records the loaded dump, `→ matching` | the sidecar arm finds no match, so the migration stays **DB-side only** and the triple stands | stays absent — what is missing is the sidecar, and an absent sidecar is treated as divergent whatever the tracked dump does | stays absent — the step that did not run is the one that would have created it | spec:§8.3, §8.4, §8.5, §8.6, §11.1 |
+| sidecar **matches** the tracked dump | no external change is found, so the verb proceeds; its dump-regeneration tail rewrites the sidecar, `→ matching`. A DB `user_version` ahead of the tracked dump's header version is **migration-crash residue** (a crash between the DB swap and its re-dump), healed by re-running the re-dump | reports `"dump_divergence": false`; read-only, so the triple stands | re-serializes and rewrites the sidecar, `→ matching` | refuses — plain `load` "builds the DB when none exists and refuses any existing one" — and the triple stands; §11.1 states the refusal with **no exit code and no JSON code**, which is the second half of `SS-28` | discards local DB state, printing the divergence summary first; the sidecar then records the loaded dump, `→ matching` | re-serializes with the current serializer, then updates the sidecar, `→ matching` | `→ mismatched-and-differing` — the tracked file moved while neither the sidecar nor the database did, so the regenerate-and-compare finds bytes that differ; this is the "external change (covering crash-*plus*-pull too)" arm | `→ mismatched-but-regeneration-equal` — the tail writes dump and `STATE.md` **before** the sidecar hash, so an interruption in that window leaves a tracked dump the database still regenerates byte-for-byte | spec:§8.3, §8.4, §11.1 |
+| sidecar **does not match**, regeneration from the DB **equals** the tracked file | crash residue between dump write and sidecar update: the verb **heals the sidecar and proceeds**, `→ matching` | same comparison, read-only; the triple stands | re-serializes and rewrites the sidecar, `→ matching` | refuses (a DB exists), as above; the refusal's exit code and JSON code are unstated (`SS-28`) | discards local DB state; the sidecar then records the loaded dump, `→ matching` | the arm the migration consults is the **sidecar arm alone**, snapshotted before the swap — it cannot tell crash residue from an external change, having no old-version serializer to regenerate with — so the migration stays **DB-side only** and the triple stands | `→ mismatched-and-differing` — the arriving dump is no longer what the database regenerates, which is precisely the compound §8.4 names, crash plus pull | stays here — a second interruption in the same window leaves the same pair of artifacts unequal in the same direction, and the state is defined by that comparison rather than by how often it was reached | spec:§8.3, §8.4, §8.6, §11.1 |
+| sidecar **does not match**, regeneration **differs** | the tracked dump changed under us (a `git pull`, a checkout) and writing would clobber it, so the verb **refuses**, naming **both** recoveries and the test that selects between them; the triple stands | reports `"dump_divergence": true` so a session starts knowing; read-only and safe while diverged | the sanctioned recovery for the **local-DB-is-good** direction: re-derives the dump from the database and rewrites the sidecar, `→ matching`. Which direction holds is the operator's call, not the verb's | refuses (a DB exists), as above; code and exit `SS-28` | discards local DB state — **total loss if the local DB was the good side**; the sidecar then records the loaded dump, `→ matching` | the migration completes **DB-side only** and does **not** write the dump: "nothing may overwrite a pulled dump before the divergence is reconciled"; the triple stands | stays here — a further external rewrite still leaves the tracked file differing from what the database regenerates | `→ mismatched-but-regeneration-equal` — a write verb refuses in this state before writing, so the only producer that reaches a dump write here is the sanctioned recovery `dump`; interrupted after the dump and before the sidecar hash, it leaves a tracked file the database regenerates equal, which is this table's second row by definition | spec:§8.3, §8.4, §8.6, §11.1 |
+| sidecar **absent** | treated as divergent (safe default), so the regenerate-and-compare above decides which of the two preceding rows the verb is really in | treated as divergent | re-serializes and writes the sidecar, `→ matching` | on a fresh clone — no DB — this is `load`'s own path: it builds the database and writes the sidecar, `→ matching`; where a DB already exists, plain `load` refuses and the triple stands, code and exit `SS-28` | discards local DB state; the sidecar then records the loaded dump, `→ matching` | the sidecar arm finds no match, so the migration stays **DB-side only** and the triple stands | stays absent — what is missing is the sidecar, and an absent sidecar is treated as divergent whatever the tracked dump does | stays absent — the step that did not run is the one that would have created it | spec:§8.3, §8.4, §8.5, §8.6, §11.1 |
 
 The refusal's content is normative. Divergence "has **two directions**, and
 they call for opposite, irreversible moves": if the tracked dump is the good
@@ -1720,8 +2134,10 @@ safe `spec:§8.4`.
 
 True two-writer accidents surface as textual merge conflicts in `dump.sql`
 or duplicate-PK `load` failures — "loud by construction; no auto-merge
-driver is shipped, deliberately" `spec:§8.4`. The exit code and JSON code of
-the divergence refusal are not stated; §6.1's classes place it at exit 1
+driver is shipped, deliberately" `spec:§8.4`. Neither of the two refusals
+this card meets carries a stated exit code or JSON code — the §8.4
+divergence refusal, and plain `load`'s refusal of an existing database —
+and §6.1's classes place both at exit 1 by inference only
 `spec-silent: inferred, needs ratification` (`SS-28`).
 
 > **Not to be confused.** The two divergence directions are not two
@@ -1738,8 +2154,14 @@ the divergence refusal are not stated; §6.1's classes place it at exit 1
 
 #### 7.4.2 Observation
 
-`prime.dump_divergence`; `verify`'s R1; the refusal itself `spec:§7`,
-`spec:§8.4`, `spec:§11.1`. One reader sits outside the verb surface: the
+`prime.dump_divergence` `spec:§11.1`; the **write-verb sequence's own
+sidecar check**, which §6.1 places between the version gate and the
+EXCLUSIVE connection and whose outcome is the refusal itself `spec:§6.1`,
+`spec:§8.4`. `verify`'s R1 is **not** a reader of this file: R1 compares
+the dump against its regeneration and `STATE.md` against its render, with
+no sidecar input, so in the one state only the sidecar reveals — this
+card's row 2, mismatched but regeneration-equal — R1 is green by
+construction `spec:§7`. One further reader sits outside the verb surface: the
 generated **post-commit hook** compares the just-committed `dump.sql` blob
 against the sidecar hash, and a mismatch right after a commit means the
 commit carried a stale dump — the signature of a bypassed pre-commit, and
@@ -1755,13 +2177,19 @@ commit carried a stale dump — the signature of a bypassed pre-commit, and
    `gate-skip` **event** it later becomes "has no entity at all, so it
    carries a fixed instance token and records its moment in detail"
    `spec:§5.9`.
-4. **Invariants** — (a) `SELFTRACKED_SKIP=1` bypasses **only**
-   selftracked's own gate and still writes the marker; the incumbent hook's
-   own skip conventions are untouched `spec:§9`; (b) `git commit -n` skips
+4. **Invariants** — the bypass set has **three** members, not two.
+   (a) `SELFTRACKED_SKIP=1` bypasses **only** selftracked's own gate and
+   still writes the marker; the incumbent hook's own skip conventions are
+   untouched `spec:§9`; (b) `git commit -n` skips
    the whole hook chain and writes **no** marker — the post-commit
    warn-only backstop (comparing the just-committed `dump.sql` blob against
    the sidecar) "is the only in-repo trace such a bypass leaves"
-   `spec:§9`; (c) honest limit: the marker is **per-machine**, so "a skip
+   `spec:§9`; (c) an **absent binary**: the generated pre-commit's first
+   branch is `command -v selftracked` and, when it fails, the script
+   prints one stderr line — "binary not installed — gate skipped (install
+   to enable)" — and **exits 0**. No gate runs and no marker is written,
+   which is the state every adopter is in before installing the binary
+   `spec:§9`; (d) honest limit: the marker is **per-machine**, so "a skip
    followed by *nothing* is visible only on the machine that skipped"
    `spec:§6.2`.
 5. **Creation** — `gate skip-mark`, called by the pre-commit skip path; if
@@ -1774,16 +2202,23 @@ commit carried a stale dump — the signature of a bypassed pre-commit, and
 
 #### 7.5.1 State transitions
 
-| From \ Event | `gate skip-mark` | the next **write** verb | `load` | `verify` / `verify --fast` | a commit with `-n` | Provenance |
-|---|---|---|---|---|---|---|
-| absent | `→ pending` | no marker to convert | no marker to convert | silent | stays absent — the whole hook chain is skipped, so no marker is written | spec:§6.2, §9 |
-| pending | a repeat whose effect already holds — the marker is present and presence is the whole payload; `SS-35` | `→ absent`, converting the marker into a `gate-skip` events row | `→ absent`, same conversion — `load` "is what runs after a divergence" (`T-9` on whether plain `load` can run in that state) | **R15 advisory**: reports the pending marker, in the fast partition too, so the commit boundary sees it; advisory findings never affect the exit code | stays pending | spec:§5.9, §6.2, §7 |
+The last two columns are the two marker-free bypasses of invariant 4:
+a commit with `-n`, which skips the whole chain, and a commit made while
+the **binary is absent**, where the generated pre-commit's first branch
+exits 0 before any gate. Neither is an event a verb produces; both are
+declared here per this reference §2.
+
+| From \ Event | `gate skip-mark` | the next **write** verb | `load` | `verify` / `verify --fast` | a commit with `-n` | a commit with the binary absent | Provenance |
+|---|---|---|---|---|---|---|---|
+| absent | `→ pending` | no marker to convert | no marker to convert | silent | stays absent — the whole hook chain is skipped, so no marker is written | stays absent — the hook runs but its first branch exits 0 before the skip path, so no marker is written and no gate runs | spec:§6.2, §9 |
+| pending | a repeat whose effect already holds — the marker is present and presence is the whole payload; `SS-35` | `→ absent`, converting the marker into a `gate-skip` events row | `→ absent`, same conversion — `load` "is what runs after a divergence" (`T-9` on whether plain `load` can run in that state) | **R15 advisory**: reports the pending marker, in the fast partition too, so the commit boundary sees it; advisory findings never affect the exit code | stays pending | stays pending — nothing in that branch converts or removes a marker | spec:§5.9, §6.2, §7, §9 |
 
 #### 7.5.2 Observation
 
-`verify` R15, including `--fast`; `--quiet` prints exactly
-one stderr line naming the advisory rules and not their instances
-`spec:§7`.
+`verify` R15, including `--fast`; and `--quiet`, whose one stderr line
+names the advisory rules and not their instances — printed **when the run
+is red-free but advisory findings exist**, which is the precondition §7
+states and not an unconditional line `spec:§7`.
 
 ### 7.6 E-HOOKS — Generated git hooks and their activation
 
@@ -1800,7 +2235,12 @@ one stderr line naming the advisory rules and not their instances
    environments (on Windows they run under Git-for-Windows' sh; the *dump
    determinism* CI matrix includes Windows while the hook scripts are
    exercised on POSIX runners — a stated limitation) `spec:§9`. The
-   pre-commit's rc triage is normative: `rc = 1` is RED and refuses the
+   generated pre-commit's **first branch precedes every rc path**:
+   `command -v selftracked` failing prints one stderr line — "binary not
+   installed — gate skipped (install to enable)" — and **exits 0**, so
+   with the hooks activated but the binary absent the commit succeeds, no
+   gate runs, and no R15 marker is written. Past that branch the rc triage
+   is normative: `rc = 1` is RED and refuses the
    commit; any other non-zero rc is "verify did not complete … not
    bypassable as RED" and also refuses; a failed `dump`, `state` or `git
    add` aborts the commit `spec:§9`.
@@ -1847,13 +2287,32 @@ deleting the generated pair or making it non-executable (which the guards
 treat as absent, "the semantics git itself applies to hooks") `spec:§9`.
 The state space is therefore real and this document's event vocabulary
 cannot reach it, which is what this reference §3's `Stateful` cell records.
+Two of the four columns are events no verb produces — a commit, and the
+deletion of `.selftracked/` — declared per this reference §2. The other
+two are verbs that touch activation without moving it: R11 only reads it,
+and `init` re-run only prints a recipe.
+
+The row set follows §7's own enumeration rather than the Cartesian
+product. R11 evaluates the condition "**for each of** pre-commit and
+post-commit" and then enumerates the states it covers as "unset,
+set-but-unchained, and pre-commit-chained-but-post-commit-not" — an
+asymmetric list. The mirror-image state, **post-commit chained and
+pre-commit not**, is reachable and R11 warns on it per-hook by the
+same for-each clause; it has no row of its own because §7 gives it no
+separate treatment, and its cells would restate the pre-commit-only row
+with the two hooks exchanged `spec:§7 R11`.
+
+**One list is declared beneath this table** and is part of coverage
+derivation per this reference §2: R11's detection contract — its two
+fixtured failure directions and the one residual stated instead of
+fixtured.
 
 | From \ Event | R11 (`verify`, full runs only) | a commit | `init` re-run | `.selftracked/` deleted | Provenance |
 |---|---|---|---|---|---|
-| hooksPath points at `.selftracked/hooks` | silent for both hooks | the generated gate runs | prints no takeover command — the condition for printing it is that `core.hooksPath` is **unset** *and* the incumbent hook location is empty, and here the first disjunct already fails | `core.hooksPath` still names a directory that no longer exists; what that leaves for the host's commits, and what R11 makes of it, is `SS-31` | spec:§7, §9 |
-| incumbent location, both hooks chained (references outside a comment) | silent | incumbent runs, chained lines invoke the generated pair | prints no takeover command — the incumbent hook location is non-empty, the second disjunct | the existence guards make both printed lines no-ops, which is exactly the abandonment case they were added for `spec:§9` | spec:§7, §9 |
-| incumbent location, pre-commit chained, post-commit not | **warns**, naming each unchained hook — this exact state is one R11 covers | the pre-commit gate runs; the post-commit warnings never fire | as above | as above | spec:§7, §9 |
-| incumbent location, neither chained (or hooksPath unset) | warns, naming each unchained hook | no selftracked gate runs at all | as above where the location is non-empty; where `core.hooksPath` is unset **and** the incumbent location is empty, the takeover command is printed | as above | spec:§7, §9 |
+| hooksPath points at `.selftracked/hooks` | silent for both hooks | the generated gate runs — subject to the script's first branch, which exits 0 with a stderr line when the binary is absent (this reference §7.5) | prints no takeover command — §9 states the non-printing condition as a **disjunction**, "if `core.hooksPath` is already set, **or** the incumbent hook location is non-empty", and here the first disjunct holds | `core.hooksPath` still names a directory that no longer exists; what that leaves for the host's commits, and what R11 makes of it, is `SS-31` shape (b) | spec:§7, §9 |
+| incumbent location, both hooks chained (references outside a comment) | silent | incumbent runs, chained lines invoke the generated pair — again subject to the absent-binary branch | prints no takeover command — the second disjunct holds, the incumbent hook location being non-empty | the existence guards make both printed lines no-ops, which is exactly the abandonment case they were added for `spec:§9` | spec:§7, §9 |
+| incumbent location, pre-commit chained, post-commit not | **warns**, naming each unchained hook — this exact state is one R11 covers, and the same per-hook evaluation covers its mirror image | the pre-commit gate runs, subject to the absent-binary branch; the post-commit warnings never fire | as above | as above | spec:§7, §9 |
+| incumbent location, neither chained (or hooksPath unset) | warns, naming each unchained hook | no selftracked gate runs at all | as above where the location is non-empty; where **neither** disjunct holds — `core.hooksPath` unset and the incumbent location empty — the takeover command is printed | as above | spec:§7, §9 |
 | a reference present **only inside a comment** | **warns** — "a reference counts as chained only when it appears OUTSIDE a comment": neither a line starting with `#` nor a reference after an inline `#` on a live line qualifies | no gate runs | as above | as above | spec:§7, §9 |
 
 R11 is **advisory** and best-effort textual detection; both failure
@@ -1862,6 +2321,16 @@ in exactly the state it exists to warn about; an over-eager matcher
 false-positives on mere mentions), and one residual is stated rather than
 fixtured: a quoted `#` inside a live string before the real reference can
 defeat naive after-`#` stripping `spec:§7`.
+
+R11's own precondition is a resolvable hook location, and this document
+meets two shapes in which there is none. The one above is a
+`core.hooksPath` still naming `.selftracked/hooks` after the directory was
+deleted. The other is a repository with **no `.git` at all** — the
+effective location is `core.hooksPath` when set, else `.git/hooks`, and
+where neither exists R11 has nothing to resolve; nothing in §7 or §9 says
+what it reports there, and the state is reachable, `init` resolving
+`.selftracked/` against the working directory without requiring a git
+repository. Both shapes are `SS-31`.
 
 #### 7.6.2 Observation
 
@@ -1948,13 +2417,31 @@ R11 in full `verify` runs only: `--fast` skips it as filesystem/git-bound
 
 #### 7.7.1 State transitions
 
-The `make gates` column is scoped to the **pair list**, which is data and
-names exactly three installed copies — `PROMPT.md`, the skill file and the
-rule file, against their template counterparts `spec:§16`. Every other
-document in this card (`AGENTS.md`, the class READMEs, the ADR template,
-`.claude/settings.json`) has **no drift detector at all**: `settings.json`
-is excluded by name and with a stated reason, the others are simply not on
-the list, so their drift is undetected rather than tolerated `spec:§16`.
+**The states are per member, not per card.** Identity (field 1) fixes this
+entity as a *set* of generated things, and each member carries its own
+position in the three-state space independently: one document can be
+identical to its template while its neighbour has drifted. A row below
+therefore reads "for a member of the set in this state", never "for the
+card as a whole".
+
+**The three states apply only to members that have a template.** The
+seeded roots are part of the declared identity and have no template
+counterpart at all — a directory is not compared byte-for-byte against
+anything — so for them the space collapses to present or absent, and the
+`identical` / `drifted` distinction does not arise `spec:§9`, `spec:§16`.
+
+The `make gates` column is scoped narrower still, to the **pair list**,
+which is data and names exactly three installed copies — `PROMPT.md`, the
+skill file and the rule file, against their template counterparts
+`spec:§16`. Every other member of this card (`AGENTS.md`, the class
+READMEs, the ADR template, `.claude/settings.json`, the seeded roots) has
+**no drift detector at all**: `settings.json` is excluded by name and with
+a stated reason, the rest are simply not on the list, so their drift is
+undetected rather than tolerated `spec:§16`.
+
+Three of the five columns are events **no verb produces** — a hand edit, a
+template edit upstream, and `make gates`, which is a repository command
+rather than a verb — declared here per this reference §2.
 
 | From \ Event | `init` | `init --force` | a hand edit | a template edit upstream | `make gates` (this repository, pair-list documents only) | Provenance |
 |---|---|---|---|---|---|---|
@@ -1964,8 +2451,15 @@ the list, so their drift is undetected rather than tolerated `spec:§16`.
 
 #### 7.7.2 Observation
 
-`make gates` for this repository, over the three-pair list; nothing in the
-verb surface reads any of these documents `spec:§16`.
+`make gates` for this repository, over the three-pair list `spec:§16`. No
+verb reads the **content** of any of these documents — no `--json`
+surface prints a scaffold file, and the drift comparison is not a verb.
+Their **existence** is read, however, for one member of the set: R2
+requires every path root to exist, and the seeded roots are part of this
+card's identity, so `verify` goes red on a deleted one and R3 follows for
+any artifact filed under it `spec:§7`. That is also why invariant (b)'s
+"fresh `init` leaves `verify` green" is a claim about this card and not
+only about the database.
 
 ### 7.8 Derived artifacts: `dump.sql` and `STATE.md`
 
@@ -1975,15 +2469,19 @@ either file. The pair has no `E-` id for that reason, so its table needs a
 label of its own: a cell below is cited as **`PAIR / <row> × <event>`**,
 the form this reference §14 records beside the `E-<NAME>` one.
 
-**Creation.** `init` writes the first render of `STATE.md`, alongside the
-seeded roots, the scaffold documents, the hooks and the `.gitignore`
-entries `spec:§9`. The tracked `dump.sql` has **no stated creation edge**:
-§9's list of what `init` writes names it nowhere, while §8.4 has `init`
-writing the divergence sidecar, whose definition is the hash of the last
-dump this database produced or loaded — a dump no section says `init`
-produced (`T-19`). The producers in the table below are the ones §8 does
-name, and they maintain the tracked dump from whatever the first one
-leaves.
+**Creation.** `init` writes the first render of `STATE.md` and the
+**initial `dump.sql`**, alongside the seeded roots, the scaffold
+documents, the hooks and the `.gitignore` entries. The `STATE.md` half is
+enumerated by §9; the dump half is **derived and not enumerated**, from
+two statements that leave no other reading: §9 says a fresh `init` leaves
+`verify` green, and R1 requires the regenerated dump to byte-equal the
+**tracked** `dump.sql` — which a tracker without a tracked dump cannot
+satisfy. §8.4's "the sidecar is written by `init`" then has a subject,
+that sidecar being the hash of the dump the database produced. §9's prose
+list is therefore incomplete, not in conflict; this document filed the
+gap as `T-19` and that entry is **withdrawn — answered: §9's green-verify
+clause with §7 R1** `spec:§7`, `spec:§8.4`, `spec:§9`. The producers in the
+table below maintain the tracked pair from what `init` leaves.
 
 **What the dump's header carries.** One header comment line, and only one:
 `schema_version` plus the **tasks/artifacts id high-water** for human
@@ -1992,17 +2490,47 @@ put the header into every diff" `spec:§8.1`. The consequence for the review
 surface is that verbs which **create entities** also bump that line, adding
 one more line to the diff `spec:§8.2`.
 
-Event vocabulary: a write verb, named at its **start** as in E-SIDECAR
-(this reference §7.4.1) — its divergence check precedes any write and its
-tail rewrites the pair; `dump`; `state`; the pre-commit hook; `load`; a
-migration's re-serialize step; a `git` operation that rewrites the working
-tree; `verify`'s R1.
+**The two global invariants of this reference §2.2 bite here**, which is
+where that section's forward reference lands. Dates: every row this pair
+serializes carries a date the binary generated, no verb having a `--date`
+flag, so a diff of the tracked dump never shows a caller-supplied event
+date — `import`'s backfill door is the one exception, and its synthesized
+timestamps are events-marked `spec:§5`, `spec:§6.2`. Control characters:
+the serializer's only escape is single-quote doubling, "control characters
+refused at write time", so the refusal sits at the write boundary rather
+than here — which is what lets the dump's grammar stay a token-shape
+whitelist with no escape machinery for the loader to get wrong
+`spec:§8.1`, `spec:§8.5`.
 
-| From \ Event | a write verb starts | `dump` / `state` | pre-commit hook | `load` | migration re-serialize | `git pull` / checkout / hand edit | R1 | Provenance |
-|---|---|---|---|---|---|---|---|---|
-| fresh (both equal their regeneration) | stays fresh — the tail regenerates `dump.sql` **and** `STATE.md`, then updates the sidecar | rewritten identically | regenerates both, stages them, echoes `selftracked: staged refreshed dump.sql + STATE.md` | plain `load` **refuses wherever a database exists**: it "builds the DB when none exists and refuses any existing one", so the only pair it meets is a fresh clone's, where it builds the DB from the tracked dump and writes the sidecar, making dump ≡ DB by construction. §8.5's step list renders no `STATE.md`, so a `STATE.md` not matching that DB stays unmatched and R1 catches it at the next full `verify`. Against an existing DB the rebuild route is `load --force` | rewrites the dump (only when §8.4 finds no external change) | `→ externally changed` | green | spec:§6.1, §7, §8.1, §8.3, §8.5, §9, §11.1 |
-| stale (a crash between DB commit and the render, or a session's pending writes) | `→ fresh` — "the next write (or pre-commit hook) regenerates them" | `→ fresh` | `→ fresh` | the same refusal: a pair can only be *stale* where a database exists, and plain `load` refuses any existing one, so neither half moves. `load --force` is what runs here, rebuilding the DB from the tracked dump — the dump half is then equal by construction while the `STATE.md` half is still not rendered by §8.5's step list | the version gate reads `user_version`, not the pair's freshness, so a stale pair neither prevents a migration nor triggers one; when one does run, its tail rewrites the dump — **only if** the §8.4 sidecar arm, snapshotted before the swap, finds no external change — leaving the dump half fresh and `STATE.md` untouched, and otherwise stays DB-side with both halves stale | `→ externally changed` | **red**, and `verify` "reports a dirty dump" | spec:§7, §8.3, §8.4, §8.5, §8.6, §11.1 |
-| externally changed (the divergence case) | refused before any write — see this reference §7.4 | `dump` is the re-derive recovery when the local DB is the good side; what `state` does in this condition is stated nowhere (`SS-49`) | the hook cannot see this state and does not refuse for it: `verify --fast` **skips R1**, the one rule comparing the pair against its regeneration, so no red rc arises here; the hook then runs `selftracked dump` and `selftracked state` and stages both, which is the move §8.4 assigns to the **local-DB-is-good** direction, taken without the operator choosing it. What is anchored about the chain's writers is asymmetric: §8.4's refusal is stated for a *write verb*, and `dump` is the verb §8.4 has **running in this very state** as that recovery, so neither of those two refuses for the divergence, while `state` — the projection re-renderer, which the specification places in neither class — is stated neither way (`SS-49`). A failure of `dump`, `state` or `git add` aborts the commit, but a divergence is not one of them | `load --force` is the recovery when the tracked dump is the good side; plain `load` refuses here too, a database existing by definition of this state — the seam `T-9` records | the migration stays **DB-side only** | stays externally changed | red | spec:§7, §8.4, §8.6, §9, §11.1 |
+Event vocabulary, eight events across eight columns: a write verb, named
+at its **start** as in E-SIDECAR (this reference §7.4.1) — its divergence
+check precedes any write and its tail rewrites the pair; `dump`; `state`,
+which is a **separate column** because the two verbs' outcomes differ in
+the divergence state; the pre-commit hook; `load`; a migration's
+re-serialize step; a `git` operation that rewrites the working tree;
+`verify`'s R1. One of the eight — a `git` operation that rewrites the
+working tree — is produced by neither a verb nor an internal action, and
+is declared per this reference §2; the pre-commit hook is a generated
+script rather than a verb, and the migration's re-serialize is the
+internal action that rule admits.
+
+| From \ Event | a write verb starts | `dump` | `state` | pre-commit hook | `load` | migration re-serialize | `git pull` / checkout / hand edit | R1 | Provenance |
+|---|---|---|---|---|---|---|---|---|---|
+| fresh (both equal their regeneration) | stays fresh — the tail regenerates `dump.sql` **and** `STATE.md`, then updates the sidecar | the dump half is rewritten identically; whether the verb also re-renders `STATE.md` is `SS-27` | the `STATE.md` half is rewritten identically — "regenerates `STATE.md`" is the verb's whole stated content | regenerates both, stages them, echoes `selftracked: staged refreshed dump.sql + STATE.md` | plain `load` **refuses wherever a database exists**: it "builds the DB when none exists and refuses any existing one" (code and exit `SS-28`), so the only pair it meets is a fresh clone's, where it builds the DB from the tracked dump and writes the sidecar, making dump ≡ DB by construction. §8.5's step list renders no `STATE.md`, so a `STATE.md` not matching that DB stays unmatched and R1 catches it at the next full `verify`. Against an existing DB the rebuild route is `load --force` | rewrites **both halves** (only when §8.4 finds no external change) | `→ externally changed` | green — all three conjuncts, the tracked dump's own in-memory round trip included | spec:§6.1, §7, §8.1, §8.3, §8.5, §9, §11.1 |
+| stale (a crash between DB commit and the render, or a session's pending writes) | `→ fresh` — "the next write (or pre-commit hook) regenerates them" | the dump half `→ fresh`; the `STATE.md` half moves only if this verb re-renders it, which is `SS-27` | the `STATE.md` half `→ fresh`; the dump half is untouched, `state` regenerating `STATE.md` alone | `→ fresh` — the hook runs both verbs | the same refusal: a pair can only be *stale* where a database exists, and plain `load` refuses any existing one, so neither half moves. `load --force` is what runs here, rebuilding the DB from the tracked dump — the dump half is then equal by construction while the `STATE.md` half is still not rendered by §8.5's step list | the version gate reads `user_version`, not the pair's freshness, so a stale pair neither prevents a migration nor triggers one; when one does run, its tail rewrites **both halves** — **only if** the §8.4 sidecar arm, snapshotted before the swap, finds no external change — `→ fresh`, and otherwise stays DB-side with both halves stale | `→ externally changed` | **red**, and `verify` "reports a dirty dump" | spec:§7, §8.3, §8.4, §8.5, §8.6, §11.1 |
+| externally changed (the divergence case) | refused before any write — see this reference §7.4 | the re-derive recovery §8.4 assigns to the **local-DB-is-good** direction, and the one verb §8.4 has running in this very state; whether it also re-renders `STATE.md` is `SS-27` | stated nowhere: §8.4 states the divergence refusal for a *write verb* and places `state` in neither that class nor `dump`'s recovery class, so whether it runs or refuses here is `SS-49` | the hook does not refuse for this state: `verify --fast` **skips R1**, the one rule comparing the pair against its regeneration, so no red rc arises, and the script then runs `selftracked dump`, `selftracked state` and `git add` unconditionally. That the resulting move is the one §8.4 assigns to the local-DB-is-good direction, taken without the operator choosing it, is `T-21`; `state`'s own behaviour on that path is `SS-49`. A failure of `dump`, `state` or `git add` aborts the commit, but a divergence is not one of them | `load --force` is the recovery when the tracked dump is the good side; plain `load` refuses here too, a database existing by definition of this state — the seam `T-9` records, code and exit `SS-28` | the migration stays **DB-side only**, writing neither half: "nothing may overwrite a pulled dump before the divergence is reconciled" | stays externally changed | red | spec:§7, §8.4, §8.6, §9, §11.1 |
+
+**Why the migration's re-serialize is recorded as rewriting both halves.**
+§8.6 does not itemize the step's outputs, but it says why R1 and **R14**
+are excluded from the pre-rename battery: they "compare **derived files**
+the re-serialize step below has not rewritten **yet**" — plural, and R14
+is the rule over `STATE.md`. A step that leaves `STATE.md` alone would
+give R14 nothing to wait for and no reason to be excluded. §8.3 names the
+same machinery as "dump+STATE render to temp + atomic rename", and the
+sidecar update §8.6 places after the step is that sequence's tail. The
+two statements agree, so this is a derivation with a stated ground rather
+than an open reading, and no silence is registered for it `spec:§8.3`,
+`spec:§8.6`.
 
 **Every producer of a derived file or a database stages and renames.**
 This is one mechanism with three call sites, and it is why an interrupted
@@ -2033,11 +2561,15 @@ whether `dump --stdout` updates the sidecar, are not stated
 
 ## 8. Orthogonal non-status dimensions
 
-Several dimensions modify behaviour without being lifecycle states.
-Modeling them as statuses would be wrong twice over — it would multiply the
-state space and it would hide that they are *independent* axes. Each is
-listed with its interaction with the status machine it rides alongside;
-where the specification does not state that interaction, the cell says so.
+Several dimensions modify behaviour without being lifecycle states. That
+they are *independent* axes rather than statuses is **this document's
+modeling premise**, stated here once so that no cell has to carry it: to
+model them as statuses would multiply the state space and hide the
+independence. The premise is not itself a specification claim, and the
+last column keeps to what the specification says — where a section states
+how a dimension interacts with a status machine, the cell states it and
+anchors it; where no section does, the cell says that instead of
+converting the premise into an assertion.
 The second column names the **carrier** rather than an owning entity,
 because these rows carry statuses, flags, values and event-derived facts,
 and not all of them are columns on the entity named.
@@ -2045,20 +2577,21 @@ and not all of them are columns on the entity named.
 | Dimension | Carrier | Domain | What it modifies | Interaction with the status machine | Provenance |
 |---|---|---|---|---|---|
 | `parked` | E-TASK | free text; non-empty = deferred with this reason | removes the task from `ready` **and** from `prime`'s triage queue, keeping its status | constrained by CHECK to OPEN and NEEDS-TRIAGE only; **any status transition clears it automatically**, events-logged, so parking never outlives triage or completion | spec:§5.5, §6.2 |
-| `blocked` (the reason text) | E-STORY | free text | the DoR gate: "a story starts only with an empty `blocked` field" | CHECK forbids `IN-PROGRESS` with non-empty `blocked`; `story block` writes it while moving the status to BLOCKED; whether `unblock` clears it is `SS-5`, and whether it can be non-empty while the status is not BLOCKED is `SS-32` | spec:§2, §5.7, §6.2 |
-| `archived` | E-ART | 0/1 | R3 stops checking existence; R13 stops counting the artifact as a home; `link archive` of a **live home** warns and requires `--force` | independent of every work item's status; an archived artifact stays linked and stays listed, marked `(role, archived)` | spec:§5.8, §6.2, §7 |
-| `ephemeral` | E-PATH (class-level) | 0/1 | links in the class are **existence-exempt** at write time; `stale` ignores them; a future `gc` sweeps them, excluding non-ephemeral roots nested inside and durable link roles | orthogonal to everything; it is a property of the class, never of one artifact | spec:§5.2, §6.2, §17 |
+| `blocked` (the reason text) | E-STORY | free text | the DoR gate: "a story starts only with an empty `blocked` field" | CHECK forbids `IN-PROGRESS` with non-empty `blocked`; `story block` writes the column — §11.2 is where that is stated, as the "story-side pair" whose reason text lands in `stories.blocked` — while moving the status to BLOCKED; whether `unblock` clears it is `SS-5`, and whether it can be non-empty while the status is not BLOCKED is `SS-32` | spec:§2, §5.7, §6.2, §11.2 |
+| `archived` | E-ART | 0/1 | R3 stops checking existence; R13 stops counting the artifact as a home; `link archive` of a **live home** warns and requires `--force` | an archived artifact stays linked and stays listed, marked `(role, archived)`. No section states how the flag interacts with any work item's **status**, and the cell says so rather than asserting independence: what is stated is the interaction with `role='home'` and with the two rules above | spec:§5.8, §6.2, §7 |
+| `ephemeral` | E-PATH (the dictionary row, keyed `(class, scope)`) | 0/1 | links under that row are **existence-exempt** at write time; `stale` ignores them; a future `gc` sweeps them, excluding non-ephemeral roots nested inside and durable link roles | no section states an interaction with any status machine, so none is claimed here. What §5.2 does state is the column's home: `path_dictionary`, whose primary key is `(class, scope)` — so one scope of a class can be ephemeral while another is not, and the property is the row's, not the class's and not the artifact's | spec:§5.2, §6.2, §17 |
 | runnable vs owner-attested | E-CRIT | the criterion text's `'$ '` prefix | selects which door may flip `met`: `criteria check` executes runnable ones and records pass/fail as evidence; `criteria met` is "for owner-attested (non-runnable) criteria only" | close condition (3) reads both kinds, differently: runnable must pass a check, attested must be `met=1` | spec:§5.4, §6.2, §6.4 |
 | `corrects` | E-WORKLOG | NULL or a seq | marks the row a **correction**; the state must equal the corrected row's state, and the target must be an original row | excluded **by name** from R6, from R10's idle clock, and from close condition (2) — without which "an append-only ledger could never close the epic again" | spec:§5.7, §7 |
 | `V-<n>` in `worklog.story` | E-WORKLOG | a story id or `V-<n>` | marks the row post-close validation work; FK-free by design, guarded by R4 | admissible **only** on a CLOSED epic; a `V-N` row elsewhere is the `not-closed` refusal | spec:§5.7, §6.2, §7 |
 | close **provenance** | E-EPIC | closed by this tracker's verb vs arrived CLOSED via `import` | scopes the `story dissolve` carve-out and R16's population: an imported-CLOSED epic "never passed this tracker's close gate either" | invisible in `epics.status`, which reads `CLOSED` either way; the discriminator is an `epic` event carrying the close stamp | spec:§6.4, §7 |
-| `LABEL` | E-TASK | a status value that is not a lifecycle state | a reserved marker id, hidden from `list` and `ready`, excluded from `v_backlog`, reachable via `--labels` | it is **named in no clause** of the transition matrix, so it can be neither entered nor left after creation; the one pair the trigger accepts is the status-agnostic `OLD.status = NEW.status` self-edge, which names no status at all — a status column carrying a non-status | spec:§5, §5.5 |
+| `LABEL` | E-TASK | a status value that is not a lifecycle state | a reserved marker id, **hidden from `list` and `ready`** and excluded from `v_backlog` by that view's own `WHERE`; what `--labels` admits is not stated (`SS-58`) | it is **named in no clause** of the transition matrix, so it can be neither entered nor left after creation; the one pair the trigger accepts is the status-agnostic `OLD.status = NEW.status` self-edge, which names no status at all — a status column carrying a non-status | spec:§5, §5.5 |
 | key family | E-META | configuration vs system | configuration keys are the only ones `config set` writes; system keys are written solely by their owning verbs and machinery | `active_verb` is additionally transaction-scoped and serializer-excluded | spec:§5.1, §6.2 |
 | `--legacy` | `import` (input mode) | flag | admits synthesized timestamps (events-marked) and `commits='legacy: …'` | terminal states are insertable **on any import** because the matrices gate the UPDATE path only, so `--legacy` is not what unlocks them — but §6.2 lists terminal-state insertion among `--legacy`'s relaxations: `T-13` | spec:§5, §6.2, §10 |
 | ephemeral-class link exemption | E-ALINK | derived from the class | suspends the write-time file-existence check | crosses the "a dangling home is unrecordable" claim: `T-4` | spec:§5.8, §6.2 |
-| `commits = 'legacy: …'` | E-WORKLOG (a value regime of one column) | the `legacy: <why>` form, alongside `'<sha>'` and `'<sha>..<sha>'` | records done work whose commit range is unrecoverable — what `import --legacy` writes where a historical record cites no resolvable sha | it never blocks closure: close condition (5) accepts it **visibly** ("`legacy:` passes, visibly"), and R5 skips it by name, checking only non-`legacy:` commits through `git cat-file`. The stated design intent is that such rows are "visible and accepted by R6/close rather than blocking closure forever" | spec:§6.4, §7, §10 |
-| `role = 'home'` | E-ALINK | one value of the closed `role` vocabulary | marks a work item's narrative home; several are legal for one item. Two behaviours key off it: `link archive` **warns and requires `--force`** when the artifact is a live home, and R13 (advisory) reports OPEN tasks with no live home | orthogonal to every status; it interacts with `archived` instead, since "an archived home is history, not a home" and R13 counts live homes only. A future `gc` excludes artifacts whose **role** marks them durable — and that list is `report`/`output`/`evidence`/`decision-package`/`adr`, **not** `home`: role and class are independent axes | spec:§5.8, §6.2, §7, §17 |
-| `SELFTRACKED_SKIP=1` | the environment of a commit (E-SKIP, E-HOOKS) | set or unset | bypasses **only** selftracked's own gate in the generated pre-commit; the incumbent hook's own skip conventions are untouched | it does not suppress the record: the skip path **still writes the R15 marker**, which the next write verb or `load` converts into a `gate-skip` events row. Its opposite is `git commit -n`, which skips the whole chain and writes no marker at all | spec:§9, §6.2, §7 R15 |
+| `commits = 'legacy: …'` | E-WORKLOG (a value regime of one column) | the `legacy: <why>` form, alongside `'<sha>'` and `'<sha>..<sha>'` — the three-form domain §5.7 declares in the column's own schema comment | records done work whose commit range is unrecoverable — what `import --legacy` writes where a historical record cites no resolvable sha | it never blocks closure: close condition (5) accepts it **visibly** ("`legacy:` passes, visibly"), and R5 skips it by name, checking only non-`legacy:` commits through `git cat-file`. The stated design intent is that such rows are "visible and accepted by R6/close rather than blocking closure forever" | spec:§5.7, §6.4, §7, §10 |
+| `tasks.epic` (homing) | E-TASK | a nullable FK to `epics(slug)`; **absence is the meaning** — one of the three columns §5 permits to store NULL | which epic's gates a task passes through, and whether it counts against them at all | six stated consequences, all keyed on the epic rather than on the task's own status: it gates `epic close` condition (4) — no task in OPEN / IN-REVIEW / NEEDS-TRIAGE homed to the epic — and `epic dissolve`'s matching precondition; a **terminal** epic refuses `create --epic`, `edit --epic` and `reopen` of a task homed there, `{"code":"terminal"}`, exit 1, while `edit --detach` stays open as the named repair; R16 reports a homed non-terminal task on a verb-closed epic, with `edit --detach` **or** setting the task terminal as its two repairs; and `list --epic SLUG` / `ready --epic SLUG` filter on it | spec:§5, §5.5, §6.2, §6.4, §7 R16 |
+| `role = 'home'` | E-ALINK | one value of the closed `role` vocabulary | marks a work item's narrative home; several are legal for one item. Two behaviours key off it: `link archive` **warns and requires `--force`** when the artifact is a live home, and R13 (advisory) reports OPEN tasks with no live home | no section states an interaction with a work item's status machine, so none is claimed. The stated interaction is with `archived`: "an archived home is history, not a home", and R13 counts live homes only. A future `gc` excludes artifacts whose **role** marks them durable — that list being `report`/`output`/`evidence`/`decision-package`/`adr`, **not** `home` — which §17 states as role and class being independent axes | spec:§5.8, §6.2, §7, §17 |
+| `SELFTRACKED_SKIP=1` | the environment of a commit (E-SKIP, E-HOOKS) | set or unset | bypasses **only** selftracked's own gate in the generated pre-commit; the incumbent hook's own skip conventions are untouched | it does not suppress the record: the skip path **still writes the R15 marker**, which the next write verb or `load` converts into a `gate-skip` events row. It is one of a **three-member** bypass set, and the only member that leaves a marker: `git commit -n` skips the whole chain and writes none, and a commit made while the **binary is absent** exits 0 at the generated pre-commit's first branch, writing none either (this reference §7.5) | spec:§6.2, §7 R15, §9 |
 
 > **Not to be confused.** A status column can carry a non-status. `LABEL`
 > sits in `tasks.status`'s vocabulary and has "no lifecycle"; `parked` is a
@@ -2085,18 +2618,21 @@ text on stdout at exit 0 rather than an error at all `spec:§6.1`,
 
 | Surface | What it exposes | Ordering / caps | Provenance |
 |---|---|---|---|
-| `prime` | The session-start digest: `instance`, `epics_active[]`, `epics_paused[]`, `epics_backlog[]`, `ready[]`, `triage[]`, `in_review[]`, `stale[]`, `totals{}`, `dump_divergence`, `dump_requires_newer_binary`, `migrated`, `sprint_goals[]`, `notices[]` | Backlog-type lists capped at `prime_cap` (default 20): id ASC, `stale[]` path ASC, slug ASC for epic lists. `sprint_goals[]`, `epics_active[]` and `notices[]` are **never capped**. Field order is contractual but stated by reference to the payload struct rather than to the section's own enumeration: `T-8` | spec:§11.1 |
+| `prime` | The session-start digest, fourteen fields: `instance`, `epics_active[]`, `epics_paused[]`, `epics_backlog[]`, `ready[]`, `triage[]`, `in_review[]`, `stale[]`, `dump_divergence`, `dump_requires_newer_binary`, `migrated` (**present only when this invocation migrated**), `sprint_goals[]`, `notices[]`, `totals{}` — listed in an order honouring the two adjacencies §11.1 pins: `instance` is the **first field of the payload struct, immediately before `epics_active[]`**, and `notices[]` sits **immediately after `sprint_goals[]` and before `totals{}`** | Backlog-type lists capped at `prime_cap` (default 20): id ASC, `stale[]` path ASC, slug ASC for epic lists. `sprint_goals[]`, `epics_active[]` and `notices[]` are **never capped**. Field order is contractual, and the two adjacencies above are pinned outright; what is stated by reference to the payload struct rather than by the section's own enumeration is the order of everything else: `T-8` | spec:§11.1 |
 | `prime` human digest | The same content rendered for a human; **explicitly outside the stable contract**, and the place each notice becomes a sentence before its counter line | `instance` is the first token of the first line, before `active epics:` | spec:§11.1 |
 | `show <ref>` | One entity, both link directions: a task or epic lists its linked artifacts (forward), an artifact lists its linked tasks and epics (reverse), a story shows its episodes | Artifacts ordered class → scope → relpath; archived marked `(role, archived)` | spec:§6.2 |
 | `list` / `ready` | The backlog and the ready frontier; `ready` is `v_ready` (OPEN, unparked, every `depends` target terminal) | `ready`: id order, stated for the view itself and in the verb's own row; `list`'s ordering is stated nowhere (`SS-48`) — `v_backlog` carries `ORDER BY id`, but no section ties the verb to the view. v0 has no priority or rank ordering either (a named deferral) | spec:§5, §6.2, §17 |
-| `epic list [--active]` / `epic show SLUG` | Epics, and one epic with its criteria, stories and linked artifacts | Whether terminal epics appear by default is `SS-21`; neither an ordering nor a cap is stated for either surface: `SS-48` | spec:§6.2 |
+| `epic list [--active]` / `epic show SLUG` | Epics, and one epic with its criteria, stories and linked artifacts | Whether terminal epics appear by default is `SS-21`. `epic show`'s **artifact ordering is stated** — class → scope → relpath, archived marked `(role, archived)` — in the same §6.2 clause that states it for `show`; what is stated for neither surface is an ordering over epics, criteria or stories, or any cap: `SS-48` | spec:§6.2 |
 | `log <ref> [--limit N]` | The events trail for one entity — the ratification record, where superseded verdicts survive | Filtered by the `events_entity` index; beyond that filter no ordering is stated for the output (`SS-48`), and `--limit`'s value when the flag is omitted is `SS-41` | spec:§5.9, §6.2 |
-| `state` / `STATE.md` | The generated project state: fixed sections, fixed ordering, **last 10 events** | Deterministic by contract; R1 checks it byte-equals its render | spec:§6.2, §7 |
-| `paths ls` / `config ls` | The dictionary rows; the configuration keys (never the system keys) | neither an ordering nor a cap is stated for either listing: `SS-48` | spec:§6.2 |
-| `stale [--since REF] [--quiet]` | git-changed files ∩ resolved non-ephemeral artifact links of **non-terminal** work | path ASC (deterministic); `--quiet` semantics stated only for `verify` (`SS-29`); the `--since` default when the verb is invoked bare is `SS-42` | spec:§6.2 |
-| `criteria check SLUG` | Executes every `$ `-prefixed criterion and reports; **records** unless the epic is terminal, where it prints that it did not | Stops at the first failure; exits 1 on any failure — stated for the recording path, and whether the terminal-epic report-only path still exits 1 on a failing command is `SS-13` | spec:§6.2 |
-| `verify [--quiet] [--fast]` | Stage 0 (`integrity_check` + `foreign_key_check`) and Stage 1 (R1–R13, R15, R16) | `--fast` = `quick_check` + `foreign_key_check` + **every pure-SQL Stage-1 rule** + R15, and it "skips **only**" the serialization-bound R1 (R14 folded in) and the filesystem/git-bound R2, R3, R5, R11, R13. R16 is named in neither list — the exhaustive skip clause leaves it running, while §7's parenthetical enumeration of the pure-SQL rules the partition admits (R4, R6–R10, R12) leaves it out: `T-16`. Separately, the `--quiet` example line names R13 among fast advisories: `T-6` | spec:§7 |
-| `dump [--stdout]` and the tracked dump | The review surface and the only sync channel; a status flip diffs as two lines, `story done` as three | Fixed table order with `events` last; rows ORDER BY full PK | spec:§8.1, §8.2 |
+| `state` / `STATE.md` | The generated project state: fixed sections, fixed ordering, **last 10 events** | Deterministic by contract; R1 checks it byte-equals its render — one of R1's three conjuncts, the other two being the dump against its regeneration and the **tracked dump's own in-memory round trip** | spec:§6.2, §7 |
+| `paths ls` / `config ls` | The dictionary rows; the configuration keys | neither an ordering nor a cap is stated for either listing (`SS-48`), and whether `config ls` lists the **system** keys too is `SS-58` — §6.2 constrains `config set` ("System meta keys (§5.1) are not settable here") and says nothing about what `ls` prints | spec:§6.2 |
+| `stale [--since REF] [--quiet]` | git-changed files ∩ resolved non-ephemeral artifact links of **non-terminal** work — which statuses that predicate selects is `SS-50` | path ASC (deterministic); `--quiet` semantics stated only for `verify` (`SS-29`); the `--since` default when the verb is invoked bare is `SS-42` | spec:§6.2 |
+| `criteria check SLUG` | Executes every `$ `-prefixed criterion and reports; **records** unless the epic is terminal, where it prints that it did not | Stops at the first failure; **exits 1 on any failure** — a clause of the verb's contract, which the terminal carve-out does not reach, that carve-out being scoped by its own reasoning to persistence. `SS-13` is the neighbouring silence: behaviour on an epic with no runnable criterion at all | spec:§6.2 |
+| `verify [--quiet] [--fast]` | Stage 0 (`integrity_check` + `foreign_key_check`) and Stage 1 (R1–R13, R15, R16); R1 itself is three conjuncts — regenerated dump ≡ tracked file, **tracked file loaded in memory via the driver's Serialize/Deserialize re-dumps byte-equally**, `STATE.md` ≡ its render (R14 folded in) | `--fast` = `quick_check` + `foreign_key_check` + **every pure-SQL Stage-1 rule** + R15, and it "skips **only**" the serialization-bound R1 (R14 folded in) and the filesystem/git-bound R2, R3, R5, R11, R13. R16 is named in neither list — the exhaustive skip clause leaves it running, while §7's parenthetical enumeration of the pure-SQL rules the partition admits (R4, R6–R10, R12) leaves it out: `T-16`. Separately, the `--quiet` example line names R13 among fast advisories: `T-6`. `--quiet`'s one stderr line is printed when the run is **red-free but advisory findings exist** | spec:§7 |
+| `dump [--stdout]` and the tracked dump | The review surface and the only sync channel; a status flip diffs as two lines, `story done` as three, and **`story unblock` as the two-line shape with its resolution prose riding in the events line** | Fixed table order with `events` last; rows ORDER BY full PK | spec:§8.1, §8.2 |
+| `make gates` (this repository only) | Whether an installed generated document still byte-equals the template it ships, over a three-pair data list; it names what it does not compare (`.claude/settings.json`) and why | Byte-for-byte, no tolerance; a red fixture proves it can fail. It runs on no adopted repository, and what it does when one side is **missing** is `SS-44` | spec:§16 |
+| the migration's stderr notice | That this invocation migrated, `vK→vN` — the one surface for a state no verb prints | Always to stderr; **no output-limiting flag suppresses it**, and `prime` reports the same fact as its `migrated` field | spec:§8.6, §11.1 |
+| the post-commit hook's sidecar comparison | The just-committed `dump.sql` blob against the sidecar hash: a mismatch right after a commit means the commit carried a stale dump — "the only in-repo trace" a `git commit -n` bypass leaves | Warn-only; it never fails a commit, the commit having already happened | spec:§9 |
 | `git log -p .selftracked/dump.sql` | The full history of every state change, on any clone | git's own ordering | spec:§12 |
 | `rel tree <id>` / `rel cycles` | The link graph around one task; the cycle report | `relates` queried undirected; no ordering and no cap is stated for either report: `SS-48` | spec:§6.2 |
 
@@ -2124,7 +2660,7 @@ detection rules exist to find.
 
 | Producer | Can produce | Bypasses | Compensating control | Provenance |
 |---|---|---|---|---|
-| `import --file F [--format md-table\|json] [--legacy]` | tasks, epics, stories, worklog rows, path-dictionary rows, and (JSON only) criteria — in **any** status, terminal included. `task_links` sits outside the corpus **only as far as the enumeration reaches**: md-table's five sections are listed exactly and none of them writes a link row, while the JSON reader's set is "every section the importer writes" and is never enumerated (`SS-18`). Within that md-table scope, a `depends` edge on a LABEL row can arrive by raw SQL alone (this reference §5.5.3). Which format applies when `--format` is omitted is `SS-40` | the transition matrices, which gate the UPDATE path only; INSERT paths are "deliberately open for import" | R12 (every terminal state needs an events row) and the per-entity `import` events rows the importer must write | spec:§1.1, §5, §6.2, §10 |
+| `import --file F [--format md-table\|json] [--legacy]` | tasks, epics, stories, worklog rows, path-dictionary rows, and (JSON only) criteria — in **any** status, terminal included. `task_links` sits outside the corpus **only as far as the enumeration reaches**: md-table's five sections are listed exactly and none of them writes a link row, while the JSON reader's set is "every section the importer writes" and is never enumerated (`SS-18`). Within that md-table scope, no enumerated producer can reach a `depends` edge on a LABEL row and the specification names no other that can (this reference §5.5.3). Which format applies when `--format` is omitted is `SS-40` | the transition matrices, which gate the UPDATE path only; INSERT paths are "deliberately open for import" | R12 (every terminal state needs an events row) and the per-entity `import` events rows the importer must write | spec:§1.1, §5, §6.2, §10 |
 | `load [--force]` | an entire database, rebuilt from dump text | every verb-level rule; it is a whole-DB replacement | the §8.5 parser boundary, then Stage-0 plus what §8.5 itself calls "the DB-only rule set of §7 `--fast`", its own parenthetical naming R6–R9 and R12, **before** the atomic rename. That label does not match §7's fast partition, which also admits R4 and R10: `T-17` | spec:§8.3, §8.5 |
 | schema migration (automatic, §8.6) | an entire database at DDL(N) | nothing at the verb level — it is not a verb; but its hydration path is INSERT-based | the INSERT-firing gates bind hydration (serializer PK order; per-epic worklog seq contiguity), then Stage-0 plus the same §8.5 load battery — and the same `T-17` question about what that battery contains — before the rename | spec:§8.5, §8.6 |
 
@@ -2132,7 +2668,10 @@ detection rules exist to find.
 
 | Obligation / refusal | Content | Provenance |
 |---|---|---|
-| Date sourcing, per row, best primary source first | (1) the newest resolvable cited commit's git **author** date — author over committer, so a rebase cannot rewrite worklog chronology, and "newest" because a multi-commit or `a..b` citation dates the increment by its finish; (2) else the row's explicit date field; (3) else the import time | spec:§6.2 |
+| Date sourcing, per row, best primary source first | (1) the newest resolvable cited commit's git **author** date — author over committer, because "a rebase **must not** rewrite worklog chronology", a normative requirement on the choice of field rather than a claim about what git can do; and "newest" because a multi-commit or `a..b` citation dates the increment by its finish; (2) else the row's explicit date field; (3) else the import time | spec:§6.2 |
+| Best-effort honesty about what that buys | The requirement is met only as far as git's own behaviour allows: "plain rebases preserve author dates, squash-merges rewrite them — recovered dates are primary-source approximations". Stated as the limit of the guarantee, beside the guarantee | spec:§6.2 |
+| One dictionary row per (class, scope) | The importer **registers one dictionary row per (class, scope)** — which is why scopes exist at all: real monorepos keep one artifact class in several roots, and the counts line reports the paths inserted | spec:§6.2, §10 |
+| "Slated as a future increment" maps to homing, not to parking | Rows a source corpus marks as slated for later **map to epic homing, not to `park`** — two dimensions this document models separately (this reference §8's `parked` and `tasks.epic` rows), and the obligation says which one carries the meaning | spec:§10 |
 | Git outranks explicit dates | Deliberately: narrative-contaminated date fields are the §5 drift class. When (1) and (2) disagree **on the calendar day (UTC)** the importer warns, git wins, and **both values are recorded** — "the recorded disagreement is the audit trail, not a correction" | spec:§6.2 |
 | Two date bounds, neither computing a date | A date **later than the import moment is refused** (a future date is provably not an event date); a date **earlier than the earliest commit touching the source file is reported, not refused** (an older record can legitimately be transcribed into a new file) | spec:§6.2 |
 | Commit-cell handling | Non-sha placeholder tokens (prose, template leftovers) resolve nothing and become `commits='legacy: …'`; an unresolvable **sha-shaped** token is left **verbatim** instead, so R5 flags it in full `verify` rather than the rewrite masking a typo | spec:§6.2 |
@@ -2144,13 +2683,24 @@ detection rules exist to find.
 | Criteria are JSON-only | `--format json` carries a `criteria` section; `--format md-table` carries none, so an adopter choosing md-table loses epic criteria by choosing the format. Nothing in the counts line reports what a criteria-carrying import inserted: `T-18` | spec:§10 |
 | Reader asymmetry | `--format json` carries "every section the importer writes" — an open set the specification never enumerates, which is why no reader's coverage of the link tables can be settled from the text (`SS-18`); `--format md-table` carries five, enumerated exactly — `paths`, `epics`, `stories`, `tasks`, `worklog` — with lower-case exact headings | spec:§10 |
 | Vocabulary rule | A field the importer accepts carries **the same name as the flag that writes it**; where history left two names, both are accepted and both surfaces' refusals name both. Aliases are "a permanent cost and accumulate" | spec:§6.2, §10 |
-| Re-declaring an epic | Refused `epic-exists`. The remaining seam is the **children-only** corpus: a corpus that omits an epic from its `epics` list but references the slug from a story or task inserts those children under an epic a verb has closed — R16's **ordinary producer**, and because R16 is advisory "the operator's only notice is a line `verify` prints and no commit ever fails on" | spec:§7 |
+| Re-declaring an epic | Refused `epic-exists` — stated inside R16's **verb-closed** scope, as what makes the children-only corpus the seam it describes; whether the same refusal covers an epic in any other status is `SS-59`. The seam itself: a corpus that omits an epic from its `epics` list but references the slug from a story or task inserts those children under an epic a verb has closed — R16's **ordinary producer**, and because R16 is advisory "the operator's only notice is a line `verify` prints and no commit ever fails on" | spec:§7 |
 | Two date regimes in one column | Imported rows' `date` means "when the increment finished (best primary approximation)"; live rows mean "when recorded" | spec:§6.2 |
 | Out of reach in v0 | Task rows have no commits cell, so task dates come from explicit fields or import time; deriving them from the source file's git history was **evaluated and rejected** ("a maintained markdown backlog gets renamed and reformatted, and each sweep resets the apparent age of the lines it touches") | spec:§6.2 |
 | What does not migrate | Prose registries, narrative planning documents, per-file status headers and their index-sync gates; pointers to non-file targets degrade to notes; owner steers recorded only in campaign prose import as task/epic notes, **not** as unblock events, there being no block row to resolve. "The migration is partial *by design*" | spec:§10 |
 | Preconditions on the source | Source inconsistencies (a closed epic whose cards were never flipped) are resolved **before** import — "the close gates here are stricter than hand-kept files, and that strictness is the point" | spec:§10 |
 
 ### 10.2 `load` — the parser is the security boundary
+
+**The step numbers here are this document's, not §8.5's**, and the mapping
+is stated so that a citation of "this reference §10.2 step 4" resolves,
+which no §8.5 step number would. §8.5 numbers
+**four** steps: the byte-equal DDL gate (1), the data-statement grammar
+(2), the loading posture and everything it wraps (3), and the mandated
+fuzzing (4). Rows 1 and 2 below are §8.5's steps 1 and 2 unchanged; rows
+**3–6 decompose its step 3** — the pragma posture, the required-rows
+check, the version stamp, and the pre-rename battery, which §8.5 states as
+one paragraph and this table splits because they fail differently; row 7
+is its step 4.
 
 | Step | Content | Provenance |
 |---|---|---|
@@ -2182,7 +2732,7 @@ text could ground them.
 | Web UI; multi-writer merge; doc-lint for prose files; editing prose documents | Stated v0 non-goals; multi-writer is refused "never, by thesis" | spec:§1.1, §17 |
 | The prose/authoring layer: the three durable-doc rules, the `PO:` prefix convention, DoD-as-a-command | Authoring conventions, prompt-enforced, explicitly **not** schema or verb gates — "no check distinguishes a command from prose" | spec:§2, §6.2, §9 |
 | The harness integration's own configuration (the SessionStart hook JSON) | Modeled only where it touches entity state: the three-branch fallback and what each branch can and cannot report | spec:§11.1 |
-| Filesystem containment against a hostile clone | Out of scope by accepted decision; a finding that assumes a stricter boundary than §1.1/§8.5/§14 is a proposal to change the spec and travels the amendment flow. The same record keeps **two narrower classes in scope**, and this document models both rather than treating the ADR as an exclusion only: repository-supplied values reaching a `git` subprocess as an **option** rather than as data — R5's `git cat-file` over `worklog.commits` and `paths move --with-files`'s `git mv` (this reference §5.4, §6.1.1); `stale --since REF` is not in this enumeration, its value being caller- or hook-supplied rather than repository-supplied (this reference §6.1.2) — and repository-supplied **text entering the database**, bounded by the loader's whitelist and the write-time control-character rule (this reference §2.2, §10.2) | adr:0001 |
+| Filesystem containment against a hostile clone | Out of scope by accepted decision; a finding that assumes a stricter boundary than §1.1/§8.5/§14 is a proposal to change the spec and travels the amendment flow. The same record keeps **two narrower classes in scope**, and this document models both rather than treating the ADR as an exclusion only. Class 1 — **repository-supplied** values reaching a `git` operation as an option rather than as data — covers the two the specification names: R5's `git cat-file` over `worklog.commits` (this reference §5.4) and `paths move --with-files`'s `git mv` over the dictionary's own roots (this reference §6.1.1, §6.3). Class 2 — repository-supplied **text entering the database** — is bounded by the loader's whitelist and the write-time control-character rule (this reference §2.2, §10.2) | adr:0001 |
 
 ## 12. Spec-silent register
 
@@ -2192,36 +2742,48 @@ ratification` by construction, so the third column is **not** a provenance
 mark and carries no `spec:` token: it names where a reader would look and
 find nothing, not a section that answers the question.
 
+One exit exists and is not ratification. Where a later reading finds that
+the specification **does** answer a question filed here — because a
+section this document had not read against it settles it — the entry is
+marked **withdrawn — answered: `<where>`**, naming that section, and its
+text is rewritten to say what the answer is and where it lives. The id is
+kept for numbering stability, its citing cells are rewritten to state the
+answer rather than the silence, and the entry is cited by nothing as
+live. This is the same device the tension register of this reference §13
+carries for its own two exits, and it is declared here because a silence
+that turns out to be filled must leave a trace: a register that quietly
+loses an entry cannot be counted twice and compared.
+
 | Id | The open question | Where the silence sits |
 |---|---|---|
 | SS-1 | The JSON `error.code` token for refusals the specification does not name. The named set is **seven**, and this register states it once so the complement is countable: `busy` (§3.1, where the token is written out as `{"error":{"code":"busy"}}`), `format` (§6.2 `import`), `terminal` (§6.4), `not-found` (§6.1 resolution), `usage` (§3.2, §6.2), `not-closed` (§6.2 `worklog`), `epic-exists` (§7 R16). The count rests on tokens actually written as codes, not on the names of error *classes*: §6.1's exit-2 list reads "(busy, corrupt, usage)", and of those three `corrupt` is named nowhere as a code token — an asymmetry inside one sentence, and the reason this entry counts seven rather than eight. Every other refusal — trigger aborts, CHECK aborts, the WIP index, `rel add`'s refusals, the divergence refusal — carries an unnamed code | §6.1 |
-| SS-2 | What a verb does with a **status self-edge** (`OLD.status = NEW.status`, which every transition trigger permits): no-op, refusal, or a rewrite plus an events row. Scoped to status columns; repeats of non-status operations are `SS-35` | §5, §6.2 |
+| SS-2 | What a verb does with a **status self-edge** (`OLD.status = NEW.status`, which every transition trigger permits): no-op, refusal, or a rewrite plus an events row. Scoped to status columns and to the events row; repeats of non-status operations are `SS-35`, and the **worklog** row a rewriting `story done` self-edge would append is `SS-56`, being neither | §5, §6.2 |
 | SS-3 | `reopen` against a non-terminal task; the catalog gives it the terminal→OPEN role without saying what it does elsewhere | §6.2 |
-| SS-4 | Whether `story ready` is refused on a BLOCKED story — the matrix permits BLOCKED→READY, and the catalog gives that edge to `unblock --resolution` | §5, §6.2 |
+| SS-4 | Whether `story ready` is refused on a BLOCKED story. The matrix permits BLOCKED→READY, and this document assigns that edge to `unblock --resolution` — an assignment **derived from the matrix's shape**, BLOCKED having exactly one non-DISSOLVED out-edge, not stated by the catalog: §6.2's `story` row names the flag and what it records and never names `unblock`'s target status | §5, §6.2 |
 | SS-5 | Whether `story unblock` clears `stories.blocked`, or only moves the status | §6.2 |
 | SS-6 | Whether `story unblock` is refused on a PLANNED or READY story (both edges are matrix-legal) | §5, §6.2 |
-| SS-7 | The verb → `events.event` mapping **as a whole**. Seven fragments are stated and are not silences: `block`/`unblock` write `event='story'`, the reason or resolution riding in `detail` (§5.9, §6.2); `reopen` "logs `reopen`" (§6.2); an auto-unpark on a status transition is events-logged (§5.5); `config set` is events-logged (§6.2); the skip marker is converted into a `gate-skip` events row (§6.2); `import` writes a row per terminal entity plus a per-epic row (§6.2, §10); and R16 discriminates a verb-closed epic by "an `epic` event carrying the close stamp" (§7). What no section gives is the mapping itself — which of the 19 enum values each remaining verb writes, `story ready`/`start`/`done`/`dissolve` among them (this reference §5.3.1), and what `detail` carries where the contract's three named shapes do not reach | §5.9, §6.2 |
+| SS-7 | The verb → `events.event` mapping **as a whole**. **Eight** fragments are stated and are not silences: `block`/`unblock` write `event='story'`, the reason or resolution riding in `detail` (§5.9, §6.2); `reopen` "logs `reopen`" (§6.2); an auto-unpark on a status transition is events-logged (§5.5); the `paths` verbs write instance-scoped `paths` events whose entity carries the affected token verbatim (§5.9, §7 R8); `config set` is events-logged and its events are instance-scoped in the same clause (§5.9, §6.2); the skip marker is converted into a `gate-skip` events row, likewise instance-scoped (§5.9, §6.2); `import` writes a row per terminal entity plus a per-epic row (§6.2, §10); and R16 discriminates a verb-closed epic by "an `epic` event carrying the close stamp" (§7). The `paths` fragment is named symmetrically with the other two instance-scoped families in the same sentence, which is what makes the count eight. What no section gives is the mapping itself — which of the 19 enum values each remaining verb writes, `story ready`/`start`/`done`/`dissolve` among them (this reference §5.3.1), and what `detail` carries where the contract's three named shapes do not reach | §5.9, §6.2 |
 | SS-8 | Whether `parked` survives an `edit`, including `--epic` and `--detach`; only *status transitions* are stated to clear it | §5.5, §6.2 |
 | SS-9 | Which operations bump `tasks.updated_at` | §5.5 |
 | SS-10 | How `story add` allocates the S-id — the verb takes `SLUG` and `--title` only | §6.2 |
 | SS-11 | Which operation inserts the `artifacts` row; `link` is the only candidate producer in the catalog and the specification never says it inserts | §5.8, §6.2 |
 | SS-12 | The refusal shape of `criteria met` on a runnable criterion, and whether any path can correct a criterion's text (no `edit` flag; no delete) | §5.4, §6.2 |
-| SS-13 | `criteria check` on an epic with **no** runnable criterion, and whether the terminal-epic report-only path still exits 1 on a failing command | §6.2 |
-| SS-14 | Whether `epic close` on an already-CLOSED epic is refused; the matrix self-edge is legal and the close gate's `active_verb` condition is satisfied by the verb itself | §5, §6.4 |
+| SS-13 | `criteria check` on an epic with **no** runnable criterion at all: §6.2 states what `check` does with the criteria it finds and never what it does with none. **Not** the exit code on the terminal-epic path — that is stated: "exits 1 on any failure" is a clause of the verb's contract, and the terminal carve-out is scoped by its own reasoning to persistence ("records NOTHING … because persisting would overwrite the acceptance record"), so it does not reach the exit code | §6.2 |
+| SS-14 | The **shape** of `epic close`'s refusal on an already-CLOSED epic — its message, its JSON code, and whether it reads like the BACKLOG refusal. **Not** whether it refuses: §6.2 names the verb's admissible sources exhaustively, "`close` works from ACTIVE or PAUSED", excluding BACKLOG with a reason, so CLOSED is outside the set and the refusal is verb-level. What no section supplies is a mechanism, and the *schema* supplies none: the matrix permits the self-edge and the close gate's `active_verb` condition is satisfied by the verb itself | §5, §6.2, §6.4 |
 | SS-15 | How close condition (2) reads a story with **no** worklog row at all | §6.4 |
 | SS-16 | `paths set` against an existing (class, scope) — re-root, refuse, or duplicate `paths move`; whether `ephemeral`/`note` stay mutable; whether `paths set` creates the root directory the way `init` does | §5.2, §6.2 |
-| SS-17 | `sqlite_sequence` constraints and deletion semantics; the schema declares nothing over it | §5, §8.1 |
+| SS-17 | `sqlite_sequence` constraints and deletion semantics; the schema declares nothing over it. One reading would reach it — §5's schema-gates comment ends "every other table: a BEFORE DELETE refusal trigger", and read literally that covers every table the enumeration omits, this one included. That is the same literal reading `T-1` applies to `meta`; the two differ only in what the reading meets — a *stated* deletion in `meta`'s case, nothing at all here — which is why one is a tension and this is a silence | §5, §8.1 |
 | SS-18 | Whether `import` can create artifacts, artifact links or task links. `--format md-table`'s five sections are enumerated exactly and write none of the three; `--format json` is described only as carrying "every section the importer writes", an open set the specification never enumerates — so for the JSON reader the exclusion cannot be read off the text at all | §6.2, §10 |
 | SS-19 | Whether any verb other than `prime` reports the `instance` field | §11.1 |
 | SS-20 | Whether the close-**provenance** scoping reaches `--corrects` rows on an epic that arrived CLOSED through `import` | §6.4 |
 | SS-21 | Whether default listings (`list`, `epic list`, `epic show`) include terminal entities | §6.2 |
 | SS-22 | What removes `instance.salt`, and whether anything detects its replacement | §11.1 |
-| SS-23 | What `init` does when `instance.salt` already exists | §6.1, §9 |
-| SS-24 | Whether `story done` is refused at the verb level on a non-IN-PROGRESS story (the matrix refuses the transition regardless) | §6.2 |
-| SS-25 | Whether `story block`'s status flip and worklog row are one transaction; atomicity is stated for `done` only | §6.2 |
+| SS-23 | **Withdrawn — answered: §16 with §6.1.** The question was what `init` does to an existing `instance.salt`. §16 states the general property outright — "it does not make `init` overwrite anything (the non-overwrite property is what makes `init` safe to re-run on a live repository)" — and §6.1 removes the case from `init`'s reach in the first place, salt generation at `init` having been considered and **rejected** by name, so the file is `prime`'s alone to create. The citing cell in E-SALT (this reference §7.2.1) states the answer with those anchors instead of citing a silence. The id is kept for numbering stability; nothing cites it as live | (formerly §6.1, §9 — answered at §16) |
+| SS-24 | Whether a **verb-level** IN-PROGRESS requirement exists on `story done` at all. The question is the rule's *existence*, and what turns on it differs by row: where the matrix already refuses the transition — PLANNED, READY, BLOCKED, DISSOLVED — the only open part is which layer speaks first, and the outcome is a refusal either way; on the IN-PROGRESS row the matrix permits the edge, so nothing in that row turns on the answer. No row's outcome changes with it, which is why this is one entry and not five | §6.2 |
+| SS-25 | **Withdrawn — answered: §6.1 with §11.2.** The question was whether `story block`'s status flip and its worklog row are one transaction, on the premise that atomicity is stated for `done` only. §6.1's write-verb sequence states it generally — "transaction (mutate + events)" for every write verb — and §11.2's parenthetical, "`story block` writes the story-side pair; the task moves by its own verb — no transaction spans both", is coherent only if that story-side pair is itself inside one transaction. The premise was false. The citing text in E-STORY (this reference §5.3.1) states the answer with those anchors. The id is kept for numbering stability; nothing cites it as live | (formerly §6.2 — answered at §6.1, §11.2) |
 | SS-26 | The message shape of CHECK aborts generally, and of the `events` no-update/no-delete trigger pair | §5 |
 | SS-27 | Whether `dump` also rewrites `STATE.md`; the hook invokes `dump` and `state` separately while a write verb's tail regenerates both | §6.1, §6.2, §9 |
-| SS-28 | The exit code and JSON code of the §8.4 divergence refusal | §6.1, §8.4 |
+| SS-28 | The exit code and JSON code of **two** refusals this document meets as bare "refuses": the §8.4 divergence refusal, and plain `load`'s refusal of an existing database ("it builds the DB when none exists and refuses any existing one" — §11.1, stated with no code and no exit). §6.1's classes place both at exit 1 by inference only, and neither carries a named token, so both fall into `SS-1`'s complement | §6.1, §8.4, §11.1 |
 | SS-29 | `stale --quiet` semantics; only `verify --quiet` is specified | §6.2, §7 |
 | SS-30 | `init --force` semantics — the flag is in the catalog and defined nowhere | §6.2, §9 |
 | SS-31 | R11 against a **hook location that does not exist**, in either of the two shapes this document meets. (a) A repository with **no `.git` at all**: the effective location is `core.hooksPath` when set, else `.git/hooks`, and neither is there. (b) A `core.hooksPath` still naming `.selftracked/hooks` after that directory was deleted: §7 states the rule as a location that must either *be* `.selftracked/hooks` or *contain* a hook file referencing it, and a dangling path satisfies the first clause by name while holding no hook file at all — so both what R11 reports and what the condition leaves for the host's commits are unstated. The *chained-line* half is **not** a silence: §9's existence guards make both printed lines no-ops after `.selftracked/` is deleted | §7, §9 |
@@ -2231,7 +2793,7 @@ find nothing, not a section that answers the question.
 | SS-35 | What a verb does when asked to **repeat an operation whose effect already holds** — `unpark` on an unparked task, `link archive` on an archived artifact, `link unarchive` on an artifact that is already live, `criteria met` on an already-attested criterion (and whether its evidence is overwritten), `gate skip-mark` with a marker already present. Distinct from `SS-2`, which is about a status column's self-edge reaching the transition trigger; these operations reach no matrix at all | §6.2 |
 | SS-36 | How `criteria add` allocates `seq` — the primary key is `(epic, seq)` and `criteria met SLUG SEQ` requires one, while `criteria add` takes only `SLUG` and the text flag. The mirror of `SS-10` | §5.4, §6.2 |
 | SS-37 | Whether `edit` may rewrite a **terminal story's** fields on a non-terminal epic. §6.4's guard is keyed to the *epic's* status, and §6.2's `edit` row carries no story-status clause | §6.2, §6.4 |
-| SS-38 | The link and relation **edge cases**, and the absence of any status guard over the two removers: `link` naming a `(class, scope, relpath)` that already has an `artifacts` row (the natural key is UNIQUE); `link` re-naming an existing `(task, artifact)` or `(epic, artifact)` pair with a different `--role` (the pair is the primary key and `role` an ordinary column); `unlink` of a link that does not exist; `rel rm` of an edge that does not exist; and whether `rel rm` or `unlink` is conditioned on the task's status at all — §6.2 states no guard for either, at any status, which is an absence rather than a stated permission | §5.8, §6.2 |
+| SS-38 | The link and relation **edge cases**, and the status guards nothing states: `link` naming a `(class, scope, relpath)` that already has an `artifacts` row (the natural key is UNIQUE); `link` re-naming an existing `(task, artifact)` or `(epic, artifact)` pair with a different `--role` (the pair is the primary key and `role` an ordinary column); `unlink` of a link that does not exist; `rel rm` of an edge that does not exist; whether `rel rm` or `unlink` is conditioned on the task's status at all — §6.2 states no guard for either, at any status; and, on the creation side, whether `rel add` guards its **source** endpoint's status, §5.6 stating its refusals for `depends`/`supersedes` **targets** only, so a LABEL or DUPLICATE row may be the source of an edge whose target it could never be. Each is an absence rather than a stated permission | §5.6, §5.8, §6.2 |
 | SS-39 | Whether `paths move` records anything on the **artifact side**. It re-roots the dictionary row and optionally moves files; artifact rows hold class-relative relpaths, so resolution moves with the root — but whether any artifact-side row, event or count reflects the re-rooting is unstated | §5.8, §6.2 |
 | SS-40 | Which reader `import` uses when `--format` is omitted; the signature offers `md-table\|json` and names no default, while the two carry different corpora | §6.2, §10 |
 | SS-41 | The value `log --limit N` takes when the flag is omitted | §6.2 |
@@ -2239,56 +2801,107 @@ find nothing, not a section that answers the question.
 | SS-43 | The naming of the **staging files** all three atomic-rename producers build in, and what becomes of one orphaned by a crash. "Interrupted builds never land" states the safety property, not the cleanup | §8.3, §8.5, §8.6 |
 | SS-44 | What the `make gates` drift step does when an installed copy is **missing** rather than different. §16 states the byte-for-byte comparison, the three-pair list and a red fixture for a planted divergence, none of which covers an absent side. Distinct from `SS-30`, which is `init --force`'s undefined semantics | §16 |
 | SS-45 | Where a configuration key's value comes from before any `config set` writes it. §9's list of what `init` writes seeds the `meta` **system** rows only; §5.1 carries parenthetical values for all three keys (`production_globs 'internal/** cmd/**'`, `idle_days '14'`, `prime_cap '20'`) and §11.1 calls 20 `prime_cap`'s default — but no section says whether the rows are seeded, whether an absent row falls back to a default, or what R10(b) and `prime` read when one is missing | §5.1, §6.2, §9, §11.1 |
-| SS-46 | Whether a **passing** `criteria check` flips a runnable criterion's `met` 0→1. §6.2 states that the check "records pass/fail + timestamp as evidence" and that it "flips `met` 1→0 on a failing re-run"; the opposite direction is stated for `criteria met` alone, which refuses runnable criteria. What R16 later reads as a verb-closed epic's stored `met` therefore has no stated writer on the runnable side | §5.4, §6.2, §7 |
+| SS-46 | Whether a **passing** `criteria check` flips a runnable criterion's `met` `0→1`. §6.2 states that the check "records pass/fail + timestamp as evidence" and that it "flips `met` 1→0 on a failing re-run"; the opposite direction is stated for `criteria met` alone, which refuses runnable criteria — so no sentence names the writer. **Counter-evidence, recorded because it is strong**: that same clause presupposes the flip. A failing "**re-run**" flipping `1→0`, glossed "regressions cannot stay green", requires `met = 1` to be reachable for a runnable criterion, and the only candidate writer on that side is a passing check — `criteria met` being refused there by name. So the reading that no such writer exists survives only on a literal-enumeration test, and this entry is a silence about *wording* rather than about design. `T-20` once carried the consequence as a tension and is **withdrawn — misfiled** for exactly this reason | §5.4, §6.2, §7 |
 | SS-47 | Whether `link unarchive` carries any guard. `link archive` has one — it warns and requires `--force` against a live `home` — and §6.2 states nothing at all for the reverse direction: no `--force`, no warning, no condition on the artifact, its links or their roles | §6.2 |
-| SS-48 | The ordering and any cap of the listing surfaces that state neither. Several **do** state one, which is what makes the rest a silence rather than a convention: `stale` is "ordered path ASC (deterministic)"; the two views carry `ORDER BY id` in their own DDL, and §6.2's `ready` row restates it as "id order"; `state` renders "fixed sections, fixed ordering, last 10 events"; and `prime` caps its backlog-type lists at `prime_cap` in stated orders — id ASC, `stale[]` path ASC, slug ASC for epic lists — while `sprint_goals[]`, `epics_active[]` and `notices[]` are never capped. The surfaces stating neither are `paths ls`, `config ls`, `epic list [--active]`, `epic show`, `log` beyond the entity filter its index serves, and `rel tree` / `rel cycles` — and `list`, whose §6.2 row states nothing: `v_backlog`'s `ORDER BY id` is the **view's** property and no section ties the verb to the view. A dictionary, a key set, an epic list, an events trail or a link graph large enough to need an order or a cap is excluded nowhere | §5, §6.2, §11.1 |
+| SS-48 | The ordering and any cap of the listing surfaces that state neither. Several **do** state one, which is what makes the rest a silence rather than a convention: `stale` is "ordered path ASC (deterministic)"; the two views carry `ORDER BY id` in their own DDL, and §6.2's `ready` row restates it as "id order"; `state` renders "fixed sections, fixed ordering, last 10 events"; and `prime` caps its backlog-type lists at `prime_cap` in stated orders — id ASC, `stale[]` path ASC, slug ASC for epic lists — while `sprint_goals[]`, `epics_active[]` and `notices[]` are never capped. The surfaces stating neither are `paths ls`, `config ls`, `epic list [--active]`, `log` beyond the entity filter its index serves, and `rel tree` / `rel cycles` — and `list`, whose §6.2 row states nothing: `v_backlog`'s `ORDER BY id` is the **view's** property and no section ties the verb to the view. `epic show` is **not** in that set for its artifact list: §6.2 states "ordered class → scope → relpath" for `epic show` in the same clause that states it for `show`. What `epic show` states no order over is its criteria and stories, and no cap over anything. A dictionary, a key set, an epic list, an events trail or a link graph large enough to need an order or a cap is excluded nowhere | §5, §6.2, §11.1 |
 | SS-49 | Whether `state` — the projection re-renderer — runs or refuses while the tracked dump is externally changed. §8.4 states the divergence refusal for a **write verb** and has `dump` running in that very state as the local-DB-is-good recovery; `state` is placed in neither class, and the generated pre-commit invokes it there unconditionally (this reference §7.8) | §6.2, §8.4, §9 |
+| SS-50 | Which statuses `stale`'s predicate **"non-terminal work"** selects. §6.2's `stale` row is the verb's only definition and names no vocabulary, while this document models three separately — tasks (DONE / WONT-DO / DUPLICATE terminal, plus LABEL, which is a marker rather than a lifecycle state), epics (CLOSED / DISSOLVED) and stories (DONE / DISSOLVED). Whether all three are in the predicate's domain, and where LABEL falls, decides the verb's entire selection set | §6.2 |
+| SS-51 | Which door writes the three declared `note` columns on the artifact side — `artifacts.note`, `task_artifacts.note` and `epic_artifacts.note`, the last two commented "free prose describing the link". The only stated producer of those rows is `link`, whose signature is `link <id\|epic:SLUG> <class[@scope]:relpath> --role R` with **no `--note` flag** anywhere in the catalog; `unlink` removes rather than writes. The analogous case, `path_dictionary.note`, has a flag on `paths set` and is registered separately as `SS-16` | §5.8, §6.2 |
+| SS-52 | Three flag payloads whose **destination column is unstated**. `story dissolve --why`: `stories` declares no reason column but `blocked`, whose meaning is the DoR gate. `reopen --why`: §5.9's `detail` contract names "for status transitions the `--note` text" and not `--why`, and nothing says whether the terminal `status_note` the CHECK required survives the move to OPEN, where it no longer does. `create --note N`: the signature carries the flag and no section says which column receives it, `status_note` being the only candidate `tasks` declares. Contrast the two cases that *are* stated — `epic pause --why` into `status_note` by CHECK, and `park --why` into `parked` | §5.5, §5.7, §5.9, §6.2 |
+| SS-53 | Whether the `epic close` gate's condition-(3) `criteria check` run **persists** what the verb persists — the pass/fail evidence, and any `met` write including the `1→0` flip. §6.2 states both for the verb; §6.4 states condition (3) as "`criteria check` passes for every runnable criterion" and names the gate's writes for the **success path only** ("On success, one transaction: status→CLOSED, close_sweep→today, events row"). A failed close persisting a flipped `met` would also sit against §6.4's no-partial-close reading (this reference §5.1.1) | §6.2, §6.4 |
+| SS-54 | Which exit class a **verb-level precondition failure** falls into where the specification does not name one. §6.1 defines 1 as a refusal understood and correctly denied and 2 as environment/infrastructure "(busy, corrupt, usage)"; §3.2 puts usage errors at 2 explicitly; and §6.2 names exactly two verb-level refusals `usage` by that word (`criteria add` with both flags at differing values; a non-`V` `--story` without `--corrects`). Every other verb-level refusal this document renders as `X:verb` — `story start` on a non-READY story, `set-status`'s terminal→OPEN, `rel add`'s cycle and target refusals, `epic dissolve` on an IN-PROGRESS story — is assigned exit 1 by this document's own reading of §6.1's classes, not by a sentence. Distinct from `SS-1`, which is about the JSON code rather than the exit | §3.2, §6.1, §6.2 |
+| SS-55 | What a **write** verb does when it loses a migration race. §8.6 states the outcome for "two same-machine **read** verbs": the loser blocks on the lock, re-checks `user_version` on its own handle after the wait, sees the outcome and proceeds read-only. A write verb that blocked on the same lock has no stated behaviour — it cannot "proceed read-only", and whether it re-checks and proceeds, re-checks and refuses, or re-enters the gate is not said | §8.6 |
+| SS-56 | What a `story done` **self-edge** on an already-DONE story does to the worklog: whether it appends a **second** DONE row. The matrix permits the self-edge, and §6.2 makes the status flip and the DONE row one transaction, so a self-edge that rewrites would carry the row with it. Distinct from `SS-2`, which is scoped to status columns and to the events row, and from `SS-35`, which is about operations reaching no matrix at all: a duplicate worklog row is neither, and R6 counts DONE rows in both directions | §5.7, §6.2 |
+| SS-57 | Which layer speaks first where a **verb guard and a schema gate** both refuse the same call — the precedence question, not either rule's existence. Three sites raise it: `epic create` against an existing slug (the verb's own check versus the PRIMARY KEY); `story start` on a READY story with non-empty `blocked` (the verb's DoR test versus the CHECK); and `criteria met` on a runnable criterion of a terminal epic (the runnable refusal versus the terminal-epic guard). The specification states each rule and never their order, and the order is observable: it decides which message and which code a caller sees | §5, §6.2, §6.4 |
+| SS-58 | The **scope and flag semantics of the two flat listing surfaces**. `config ls`: §6.2 constrains `config set` — "System meta keys (§5.1) are not settable here" — and says nothing about what `ls` prints, so whether the listing covers the system keys is unstated. `list [--status S] [--epic SLUG] [--parked] [--labels]`: §6.2 prints the signature with no note column at all, so what each flag admits is unstated — whether `--labels` is the door back to rows §5.5 hides from `list`, whether `--parked` restricts to parked rows or merely includes them, and whether `--status` accepts more than one value. Distinct from `SS-48`, which is about ordering and caps rather than membership | §5.5, §6.2 |
+| SS-59 | Whether the `epic-exists` refusal of a re-declaring `import` corpus reaches an epic in **any status other than verb-closed**. The token is stated once, inside R16's parenthetical — "a corpus that re-declares the epic is refused `epic-exists`, so the seam is exactly the children-only shape" — and R16's whole scope is epics this tracker closed. §10's importer obligations do not restate it, and §6.2's `import` row does not name the code. So whether a corpus re-declaring a BACKLOG, ACTIVE, PAUSED, import-CLOSED or DISSOLVED epic is refused, and with what, is unstated | §6.2, §7, §10 |
 
 ## 13. Tension register
 
 Points where the two authoritative inputs answer one question in two ways,
 or where a stated rule and a stated mechanism do not fit. **Recorded, not
 resolved**: resolving a real one is an amendment, not a handbook edit.
-An entry can leave this register by one other route, which is not
-resolution: **withdrawn — misfiled**, where a later reading showed the
-tension never existed and the misreading was this document's. Such an entry
-keeps its id for numbering stability, states what the misreading was, and
-is cited by nothing as live.
+Two other routes out exist and neither is resolution. **Withdrawn —
+misfiled**: a later reading showed the tension never existed and the
+misreading was this document's. **Withdrawn — answered: `<where>`**: the
+question was real and a section this document had not read against it
+settles it, named in the mark. An entry leaving by either route keeps its
+id for numbering stability, states what the misreading or the answer was,
+and is cited by nothing as live. The spec-silent register of this
+reference §12 carries the second device for its own entries by the same
+rule.
+
+The **Where it bites** column points at this document, uniformly: each
+pointer names the card by its `E-` id and, where the entry bites in one
+part of that card rather than the whole of it, adds a "this reference §N"
+pointer. Names in that column that carry neither — a rule id, a verb — are
+the specification's own vocabulary, which needs no pointer to be found.
 
 | Id | The tension | Where it bites | Provenance |
 |---|---|---|---|
-| T-1 | The schema-gates comment lists the entity tables that carry a no-DELETE trigger, exempts the link tables explicitly, and then says "every other table: a BEFORE DELETE refusal trigger" — read literally that covers `meta`, whose `active_verb` key must be **deleted** by `epic close` inside its own transaction | E-META deletion semantics; `epic close` | spec:§5, §5.1 |
-| T-2 | **Withdrawn — misfiled.** The reading that raised it was that R9's "present, non-negative, = 0 in schema v1" clause and §8.2's "treated as `0` when the row is absent" answer the absent-row question differently, and therefore describe different populations without saying so. Both govern the **live database**: the serializer reads `meta` from the database it is serializing, so §8.2's tolerance is the serializer refusing to drop events over a row R9 would already have reported red — defence in depth, not two answers. What the specification does leave unreconciled is the **pipeline** those two sections sit in — a rowless database serializing a dump the loader then refuses — which is `T-3`. The id is kept for numbering stability; nothing cites it as live | (formerly R9; the serializer; E-META) | spec:§7, §8.2 |
-| T-3 | A **pipeline** conflict, not two answers to one question: §8.2 has the serializer treat `meta.events_archived_through` as `0` "when the row is absent (a missing row must never drop events)", so a database without the row still serializes a dump; §8.1's serializer contract states no synthesis of a missing `meta` row — it fixes table order, row order by full PK, explicit column lists, one escape form and no PRAGMAs, all over the rows the database holds — so that dump's `meta` lacks the row too; and §8.5 then **refuses** to load a dump whose `meta` lacks it. The tolerance upstream produces output the loader downstream rejects, and no section names the step that would reconcile them | the serializer; `load`; E-META's absent-row invariant | spec:§8.1, §8.2, §8.5 |
-| T-4 | "A dangling home is unrecordable (the artifact must exist to be linked)" versus ephemeral classes being existence-exempt by design — a `home` role on an ephemeral class is both recordable and dangling, and `stale` ignores it | E-ALINK invariants; R3; R13 | spec:§5.8, §6.2 |
+| T-1 | The schema-gates comment lists the entity tables that carry a no-DELETE trigger, exempts the link tables explicitly, and then says "every other table: a BEFORE DELETE refusal trigger" — read literally that covers `meta`, whose `active_verb` key must be **deleted** by `epic close` inside its own transaction. The same literal reading also reaches `sqlite_sequence`, where it meets no stated deletion and is therefore filed as a silence rather than a tension (`SS-17`) | E-META's Deletion field (this reference §6.4); `epic close` | spec:§5, §5.1 |
+| T-2 | **Withdrawn — misfiled.** The reading that raised it was that R9's clause — "`meta.events_archived_through` present, a non-negative integer, and **= 0 in schema v1** — no verb can write it, so any other value is the raw-SQL tamper signature … red" — and §8.2's "treated as `0` when the row is absent" answer the absent-row question differently, and therefore describe different populations without saying so. Both govern the **live database**: the serializer reads `meta` from the database it is serializing, so §8.2's tolerance is the serializer refusing to drop events over a row R9 would already have reported red — defence in depth, not two answers. What the specification does leave unreconciled is the **pipeline** those two sections sit in — a rowless database serializing a dump the loader then refuses — which is `T-3`. The id is kept for numbering stability; nothing cites it as live | (formerly R9; the serializer; E-META) | spec:§7, §8.2 |
+| T-3 | A **pipeline** conflict, not two answers to one question: §8.2 has the serializer treat `meta.events_archived_through` as `0` "when the row is absent (a missing row must never drop events)", so a database without the row still serializes a dump; §8.1's serializer contract states no synthesis of a missing `meta` row — it fixes table order, row order by full PK, explicit column lists, one escape form and no PRAGMAs, all over the rows the database holds — so that dump's `meta` lacks the row too; and §8.5 then **refuses** to load a dump whose `meta` lacks it. The tolerance upstream produces output the loader downstream rejects, and no section names the step that would reconcile them | the serializer; `load`; E-META's absent-row invariant (this reference §6.4) | spec:§8.1, §8.2, §8.5 |
+| T-4 | "A dangling home is unrecordable (the artifact must exist to be linked)" versus ephemeral dictionary rows being existence-exempt by design — a `home` role filed under an ephemeral row is both recordable and dangling, and `stale` ignores it | E-ALINK's invariants (this reference §6.2); R3; R13 | spec:§5.8, §6.2 |
 | T-5 | **Withdrawn — misfiled.** The reading that raised it was that "no side effects on tracker state, with exactly one named exception" is contradicted by the version gate's migration. §6.1's sentence scopes the promise to the verb's own body and discloses the escalation ahead of it, in the same sentence: gate first, "the verb's own body **then** runs `query_only`". So the exception count and the escalation describe different phases and never competed. The id is kept for numbering stability; nothing cites it as live | (formerly `prime` and every read verb; E-DB) | spec:§6.1, §8.6 |
-| T-6 | R13 is listed among the filesystem/git-bound rules `--fast` skips, yet §7's own `--quiet` example line reads `verify: advisory R10, R13 (run 'selftracked verify' for detail)` — the pre-commit path cannot report a rule it does not run | `verify --fast --quiet`; the pre-commit hook | spec:§7 |
-| T-7 | A criterion's text is permanent: `epic_criteria` carries a no-delete trigger and `edit`'s flag set has no criteria flag, so a typo in a criterion — including a runnable one the close gate executes — has no correction path, against `edit`'s stated role as the corrections door | E-CRIT; `epic close` condition (3) | spec:§5, §5.4, §6.2 |
-| T-8 | `prime`'s field order is declared "part of this contract" while the same paragraph admits its own enumeration "has never been in payload order" and directs the reader to the struct instead — the normative order is stated by reference to an artifact this document cannot read | `prime` JSON contract | spec:§11.1 |
-| T-9 | The skip marker is converted by "the next write verb — **or `load`**, which is what runs after a divergence", but plain `load` "refuses any existing" database, and after a divergence one exists; only `load --force` can run there, and that is the branch that discards state | E-SKIP; §8.4 recovery | spec:§6.2, §8.4, §11.1 |
-| T-10 | The task transition matrix permits DONE/WONT-DO/DUPLICATE → OPEN while `set-status` refuses exactly that edge, reserving it for `reopen`. The schema is deliberately looser than the verb, so a raw UPDATE reaches OPEN **without** the `dup_of` and duplicates-link clearing `reopen` performs — which is what R7 then has to catch | E-TASK; R7 | spec:§5, §6.2, §7 |
-| T-11 | §2 defines an epic as "a goal decomposing into ≥2 stories", but the cardinality binds only at the close boundary, so a zero- or one-story ACTIVE epic is legal state and the definition is discovered as a blocker at close time | E-EPIC; close condition (6) | spec:§2, §6.4 |
-| T-12 | `init [--force]` is in the verb catalog; §9 never defines it, and §16 makes non-overwrite "what makes `init` safe to re-run on a live repository" | E-SCAFFOLD | spec:§6.2, §9, §16 |
+| T-6 | R13 is listed among the filesystem/git-bound rules `--fast` skips, yet §7's own `--quiet` example line reads `verify: advisory R10, R13 (run 'selftracked verify' for detail)` — the pre-commit path cannot report a rule it does not run | `verify --fast --quiet` (this reference §9); the pre-commit hook (this reference §7.6) | spec:§7 |
+| T-7 | A criterion's text is permanent: `epic_criteria` carries a no-delete trigger and `edit`'s flag set has no criteria flag, so a typo in a criterion — including a runnable one the close gate executes — has no correction path, against `edit`'s stated role as the corrections door | E-CRIT (this reference §5.2); `epic close` condition (3) | spec:§5, §5.4, §6.2 |
+| T-8 | `prime`'s field order is declared "part of this contract" while the same paragraph admits its own enumeration "has never been in payload order" and directs the reader to the struct instead, so the normative order is stated by reference to an artifact this document cannot read. The tension is **narrower than the whole payload**: §11.1 pins two adjacencies in contract text rather than by struct reference — `instance` is the first field of the payload struct, "immediately before `epics_active[]`", and `notices[]` sits "immediately after `sprint_goals[]` and before `totals{}`". What this entry keeps open is the order of everything else | `prime`'s payload; this reference §9's `prime` row | spec:§11.1 |
+| T-9 | The skip marker is converted by "the next write verb — **or `load`**, which is what runs after a divergence", but plain `load` "refuses any existing" database, and after a divergence one exists; only `load --force` can run there, and that is the branch that discards state | E-SKIP (this reference §7.5); §8.4's recovery | spec:§6.2, §8.4, §11.1 |
+| T-10 | **Withdrawn — misfiled.** The reading that raised it was that the matrix permitting DONE/WONT-DO/DUPLICATE → OPEN while `set-status` refuses that edge is two answers to one question. It is one design, stated: §5's schema-gates comment says "Transition matrices (UPDATE paths). INSERT paths are deliberately open for import (§1.1); **R12 is the compensating detection control**"; §1.1 gives the reason, "prevention is impossible in an embedded database; **detection** is the contract instead"; and §6.2 names the edge's owner, `set-status` refusing terminal→OPEN "(that is `reopen`'s job)". Looseness, owner and controls are all named — R12 for forged terminal state, R7 for the `dup_of`/duplicates-link invariant a raw UPDATE would break. The observation the entry carried, that a raw UPDATE reaches OPEN without `reopen`'s clearing, is true model content and lives in E-TASK's DONE row. The id is kept for numbering stability; nothing cites it as live | (formerly E-TASK's DONE row; R7) | spec:§1.1, §5, §6.2, §7 |
+| T-11 | **Withdrawn — misfiled.** The reading that raised it was that §2's "a goal decomposing into ≥2 stories" and an enforcement binding only at close are two answers. They are one answer with its enforcement point named: close condition (6) reads "§2's 'decomposing into ≥2 stories' **enforced at the boundary where the epic's shape is adjudicated**", with its own reasoning stated beside it (all statuses count — "a DISSOLVED second story must not hold the close hostage"), and the specification's revision history records the owner choosing that boundary (amendment `epic-close-story-cardinality`). What the entry observed — a zero- or one-story ACTIVE epic is legal state until close — is true model content and lives in E-EPIC's invariant (d). The id is kept for numbering stability; nothing cites it as live | (formerly E-EPIC; close condition (6)) | spec:§2, §6.4 |
+| T-12 | `init [--force]` is in the verb catalog; §9 never defines it, and §16 makes non-overwrite "what makes `init` safe to re-run on a live repository" | E-SCAFFOLD's invariants (this reference §7.7) | spec:§6.2, §9, §16 |
 | T-13 | `--legacy`'s scope: §6.2 lists "terminal states insertable" among its relaxations, while §5 and §10 derive terminal insertion from the INSERT path being open on **any** import, and §5's parenthetical says `--legacy` *alone* additionally admits synthesized timestamps | `import`; this reference §8's dimension table | spec:§5, §6.2, §10 |
 | T-14 | §6.4's post-close vocabulary is introduced for "a terminal epic (**CLOSED or DISSOLVED**)" and its closed list names `V-n` rows first — but §5.7's schema comment says the verb "refuses V-rows unless the epic is CLOSED" and §6.2's `worklog` row says "V-N rows (epic must be CLOSED)". A DISSOLVED epic is terminal and not CLOSED, so §6.4's list is over-broad for it by exactly one item; the `--corrects` half of the same list carries no epic-status condition anywhere and is consistent | E-EPIC's post-close rows (this reference §5.1.2); E-WORKLOG; the `not-closed` refusal | spec:§5.7, §6.2, §6.4 |
 | T-15 | §8.6's gate (ii) is stated as "the DB's `user_version` vs N — older triggers migration", with no carve-out for the negative sentinel mark. A `-K` mark is arithmetically older than N, so the stated comparison sends it to migration, while the mark rule in the same section mandates an **exit-2 retryable refusal** naming `load --force`. Both are stated; the step that tells one from the other is implied and never written | E-DB's version gate, the negative-marked row (this reference §7.3.1) | spec:§8.6 |
 | T-16 | Whether R16 runs under `verify --fast`, stated both ways by omission in one passage: the skip clause is exhaustive — `--fast` "skips **only**" the serialization-bound R1 (R14 folded in) and the filesystem/git-bound R2, R3, R5, R11, R13 — and R16 is not among them, which leaves it running; but the parenthetical enumerating the pure-SQL rules the fast partition admits, "(R4, R6–R10, R12)", also omits it, which leaves it out. Same class as `T-6`, and the neighbour of `T-17`, which is about the same partition named from a different section. R16 being advisory, no exit code moves either way: the difference surfaces only in `--quiet`'s one stderr line, which names the advisory rules that ran | `verify --fast [--quiet]`; the pre-commit hook's advisory line; this reference §9's `verify` row | spec:§7 |
 | T-17 | §8.5 calls its pre-rename battery "the DB-only rule set of §7 `--fast`" and enumerates it as **(R6–R9, R12)**, while §7's own fast partition is **R4, R6–R10, R12 plus R15** — R4 named there explicitly as pure-SQL ("R4's correction-row structure check among them, so a malformed correction is caught at the commit boundary") and R10 moved into the partition by a named amendment. So either §8.5's label is loose and its list is the accurate one, or the list is stale against the partition it names; a load or a migration rebuild that skips R4 admits a malformed correction row the commit boundary would have caught. Sibling of `T-16`, which is the same partition read from §7's side | `load`'s step 6 and the §8.6 rebuild (this reference §10, §10.2) | spec:§7, §8.5, §8.6 |
 | T-18 | Every insertable kind has a counter in `import`'s counts line except one: §6.2 fixes the line at five kinds — `path(s)`, `epic(s)`, `story(ies)`, `task(s)`, `worklog row(s)` — and states that the path count was added precisely so no green exit reports all zeros, while §10 gives the JSON reader a `criteria` section whose rows the same line cannot report. A corpus whose only rows are criteria therefore passes the empty-corpus test — which spans "every section the importer writes" — and prints a counts line of five zeros, the exact shape §6.2's reasoning set out to remove | `import`'s counts line; E-CRIT's Creation (this reference §5.2, §10.1) | spec:§6.2, §10 |
-| T-19 | §9's list of what `init` creates names every seeded root, the class READMEs, the ADR template, `PROMPT.md`, `STATE.md`, `AGENTS.md`, the `.claude/` files, the hooks, the `.gitignore` entries and the `meta` system rows — and **no `dump.sql`**. §8.4 nevertheless has the divergence sidecar "written by `init`", and defines that sidecar as the hash of "the last dump this DB produced or loaded". The two statements do not fit: either `init` produces a dump §9 does not mention, or it writes a hash of a dump that does not exist, and no section says which | `init`; E-SIDECAR's Creation (this reference §7.4); the derived pair's Creation (this reference §7.8) | spec:§8.4, §9 |
-| T-20 | R16 reports a verb-closed epic holding "a criterion with stored `met = 0`" and states that **no verb writes that state** there, making the clause a raw-SQL signature of R12's family — but close condition (3) gates a **runnable** criterion on the outcome of a `criteria check` run at close time, not on the stored value, and the only stated `met` write on the runnable side is that check's 1→0 flip (`SS-46`). An epic can therefore pass the gate holding a runnable criterion whose stored `met` never left 0, in which case R16 flags the ordinary close path and names it a forgery signature | R16; `epic close` condition (3); E-CRIT (this reference §5.2.1, §5.2.2) | spec:§6.2, §6.4, §7 |
+| T-19 | **Withdrawn — answered: §9's green-verify clause with §7 R1.** The reading that raised it was that §9's list of what `init` creates names no `dump.sql` while §8.4 has `init` writing the divergence sidecar, defined as the hash of "the last dump this DB produced or loaded" — leaving a disjunction with no section to settle it. §9 settles it: "`init` creates every seeded root (**fresh `init` ⇒ `verify` green**)", and R1 requires the regenerated dump to byte-equal the **tracked** `dump.sql`. A tracker holding no tracked dump cannot be verify-green, so the dump `init` hashes is one `init` produced, and §9's prose enumeration is incomplete rather than in conflict with §8.4. The two Creation fields that had inherited the disjunction now state the derivation (this reference §7.4, §7.8). The id is kept for numbering stability; nothing cites it as live | (formerly `init`; E-SIDECAR's Creation; the derived pair's Creation) | spec:§7, §8.4, §9 |
+| T-20 | **Withdrawn — misfiled.** The reading that raised it was that close condition (3) gates a **runnable** criterion on a check run rather than on the stored value, so an epic could pass the gate with `met` still 0 — the exact state R16 calls a raw-SQL signature — while no verb was stated to write `met = 1` there. The second half does not survive the sentence it rests on: §6.2's "flips `met` **1→0** on a failing **re-run** (regressions cannot stay green)" presupposes that a runnable criterion can hold `met = 1`, and `criteria met` is refused for runnable criteria by name, so the only candidate writer on that side is a passing check. On that reading nothing carries an epic through the gate at `met = 0` and the tension dissolves. What remains is the wording-level silence `SS-46`, which now records this counter-evidence. The id is kept for numbering stability; nothing cites it as live | (formerly R16; `epic close` condition (3); E-CRIT) | spec:§6.2, §6.4, §7 |
+| T-21 | The generated pre-commit regenerates and stages the tracked pair **unconditionally**: past the rc triage it runs `selftracked dump`, then `selftracked state`, then `git add .selftracked/dump.sql STATE.md`, with no divergence check of its own — and `verify --fast` **skips R1**, the one rule that would have compared the pair against its regeneration, so nothing in the chain goes red for a divergence. §8.4 states that "**nothing may overwrite a pulled dump before the divergence is reconciled**", and makes the direction the **operator's** choice deliberately: "a legitimate `load --force` discards rows on purpose, so no row-count comparison can decide it". So in the externally-changed state the shipped hook performs the local-DB-is-good move, on a commit the operator made for an unrelated reason. Both halves are stated and no section names the step that reconciles them | the generated pre-commit (this reference §7.6); the derived pair's externally-changed row (this reference §7.8); §8.4's decision procedure | spec:§7, §8.4, §9 |
 
 ## 14. Using this in phase 2
 
 Three properties make this document diffable against an implementation.
-Every card field and every table cell is either spec-anchored or named as a
-silence, so a divergence is always one of three things: the code contradicts
-a `spec:§N` cell (a defect in one of them), the code decides an `SS-n`
-(which should become a ratified spec sentence, not a silent convention), or
-the code picks a side in a `T-n` (which is an amendment). Cells are citable
-as `E-TASK / DONE × reopen`; the one table that belongs to no card, the
-derived pair of this reference §7.8, is cited as `PAIR / <row> × <event>`
-by the same scheme. And a clean diff over a section proves only
-that the section was checked — this reference §12 and §13 are where this
-document states what it could not settle.
+
+**One: every claim carries a mark, and the mark says what a divergence
+means.** Every card field and every table cell about selftracked's
+behaviour is either spec-anchored or named as a silence, so a behavioural
+divergence is one of three things: the code contradicts a `spec:§N` cell
+(a defect in one of them), the code decides an `SS-n` (which should become
+a ratified spec sentence, not a silent convention), or the code picks a
+side in a `T-n` (which is an amendment). Two further mark forms exist and
+neither can be diffed against code, which is why they are named here
+rather than left to surprise a reader: `convention (this reference §N)`,
+carried by the cell-vocabulary rows of this reference §2, and `— (scope of
+this document)`, carried by the two rows of this reference §11 that record
+what this document chose not to model. Both are declared in this reference
+§1's provenance grammar. A cell bearing either states a rule about this
+document, not about the tool, and code cannot contradict it.
+
+**Two: every cell has an address.** The general form is
+**`this reference §N / <row> [× <column>]`** — the section number, the row
+label verbatim, and the column header verbatim where the table has event
+columns. A card's tables may drop the section number in favour of the
+card's id, which is shorter and unambiguous: `E-TASK / DONE × reopen
+--why`. Two shapes need naming because they do not follow the row × event
+pattern. The transposed table of this reference §5.1.2 has **write classes
+as rows and epic states as columns**, so a cell there is cited
+`this reference §5.1.2 / worklog add --story V-N × CLOSED (by import)`.
+And **thirteen** tables belong to no card, all of them in this reference:
+the cell vocabulary of §2, the dispatcher rules of §2.1, the inventory of
+§3, the derived pair of §7.8, and the tables of §8, §9, §9.1, §10, §10.1,
+§10.2, §11, §12 and §13 — section numbers of **this** document throughout
+that sentence, which is the one place the "this reference §N" prefix is
+carried by a list rather than repeated. All thirteen are cited by the
+general form, `this reference §9 / list / ready`, with one exception that
+keeps a short label of its own: the derived pair is cited
+`PAIR / <row> × <event>`, its rows being states and its columns events
+exactly as a card's are.
+
+**Three: a clean diff proves only that a section was checked.** This
+reference §12 and §13 are where this document states what it could not
+settle, and an audit that reports no divergence without walking them has
+measured its own coverage rather than the code's conformance.
 
