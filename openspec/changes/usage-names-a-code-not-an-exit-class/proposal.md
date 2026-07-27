@@ -72,3 +72,11 @@ re-classification.
   it.
 - The spec-derived reference's two exit-2 cells and `SS-54` are rewritten
   to the ratified rule via the audit's oracle-corrections task.
+
+## Second-pass supporting note (2026-07-27, story S5 — recommendation unchanged)
+
+The second-pass audit widened the empirical survey from two to five
+verb-body `usage` cases (adding `set-status DUPLICATE` without
+`--dup-of`, an import-door case, and `--dup-of` with a `#NN`-form
+value); all five exit 1 uniformly, strengthening the recommended
+branch (ratify the implemented split).

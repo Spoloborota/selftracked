@@ -49,3 +49,14 @@ values and their producer are stated in one place each.
   would dignify a state no verb produces.
 - The spec-derived reference's E-META Creation cell ("and only those")
   and `SS-45` are rewritten via the audit's oracle-corrections task.
+
+## Second-pass addendum (2026-07-27, story S5 — visibly marked, proposal still pending)
+
+The second-pass audit weakens this proposal's second consequence ("no
+fallback path exists or is needed"): on a database whose configuration
+row is absent anyway (hand-crafted, legacy, or raw-SQL-deleted), the
+three keys fail in three uncoordinated ways — the consumers do not
+share a fallback and none is stated anywhere. The amendment should
+either state the three observed behaviours as the contract or add the
+one sentence that unifies them; the audit document carries the
+per-consumer detail.

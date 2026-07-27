@@ -56,3 +56,22 @@ fixture per new row.
   commits are equally ungated in that window.
 - The reference's `SS-31`(b) and E-HOOKS cells are rewritten via the
   audit's oracle-corrections task once accepted.
+
+## Second-pass addendum (2026-07-27, story S5 — visibly marked, proposal still pending)
+
+The second-pass audit adds two facets of the same rule, adjudicated the
+same way (spec gap, fail-open direction):
+
+- **Path-comparison relativity**: R11's location comparison resolves the
+  configured `core.hooksPath` against the process working directory, so
+  a relative value that names the right directory from the repository
+  root can compare unequal (or vice versa) depending on where `verify`
+  runs — `internal/verify/r11.go` (`samePath` and its caller).
+- **Mode-blindness, shared by both predicates**: neither R11 nor
+  `init`'s activation advice tests the executable bit, so a
+  non-executable (0644) hook file counts as an active gate although git
+  will not run it. The rule text should state whether "contains a hook
+  file" requires executability.
+
+Both ride the same amendment; the fixture table gains rows for a
+relative `core.hooksPath` and a non-executable hook.
