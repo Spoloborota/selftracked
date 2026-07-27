@@ -111,12 +111,12 @@ note-less transitions (narrow real scope stated in the task — #115);
 `worklog add` accepts `V-abc`/`V-` shapes R4 then flags red on an
 append-only table (#116); the runnable-criterion classifier's strict `>`
 boundary lets the literal `"$ "` be hand-attested past execution
-(#121); `epic close`'s condition (5) carries a correction-row conjunct
+(#119); `epic close`'s condition (5) carries a correction-row conjunct
 outside the spec's closed exclusion list, and condition (2)'s
 `S[0-9]*` narrowing is unstated and load-bearing via the import door
 (#114); `init`'s activation advice can point `core.hooksPath` away from
 a live incumbent `commit-msg`/`pre-push` hook, disabling the host's own
-gate (#119, security-class).
+gate (#121, security-class).
 
 Task #94 (first pass) was extended rather than duplicated: the
 RowsAffected-unchecked pattern behind its phantom epic events also lives
@@ -180,7 +180,7 @@ their own — see §4.
    terminal epic holding only its create event stays green (proposal
    `r12-names-what-a-matching-event-is`).
 4. Import echoes unbounded corpus text into agent-read refusals (#112).
-5. `init`'s takeover advice can disable a host's incumbent gate (#119).
+5. `init`'s takeover advice can disable a host's incumbent gate (#121).
 6. Carried from the first pass, still pending: R11's fail-open dangling
    `core.hooksPath` (now with two further facets).
 
