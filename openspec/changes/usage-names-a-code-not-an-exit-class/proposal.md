@@ -9,7 +9,7 @@ ratifies.
 Status: **accepted** · ratified 2026-08-09 by the owner (task #100) · applied rev 3.45 (stabilization S6) · raised 2026-07-27 by the phase-2 divergence audit
 (epic `stabilization`, story S3;
 `docs/research/2026-07-27-model-vs-code-divergence-audit.md` §2.2 A-1) ·
-review tier FULL (plan §5, D-EP7) · owner ratification pending.
+review tier FULL (plan §5, D-EP7)
 
 ## Why
 

@@ -9,7 +9,7 @@ Status: **accepted** · ratified 2026-08-09 by the owner (task #100) · applied 
 (epic `stabilization`, story S3;
 `docs/research/2026-07-27-model-vs-code-divergence-audit.md` §2.2 F-2,
 resolving the reference's `SS-31` shape (b)) · review tier FULL (plan §5,
-D-EP7) · owner ratification pending.
+D-EP7)
 
 ## Why
 
