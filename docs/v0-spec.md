@@ -1,6 +1,6 @@
 # selftracked v0 — Specification
 
-Status: **DRAFT, revision 3.52 — for owner review.** Revision history: rev 1 →
+Status: **DRAFT, revision 3.55 — for owner review.** Revision history: rev 1 →
 five-lens adversarial critic round + paper-migration fit analysis + two
 research passes (see `docs/research/`) → rev 2 → second critic round with
 empirical schema testing + delta fit analysis → rev 3 → third (convergence)
@@ -179,8 +179,22 @@ load door validates `meta` against the closed schema-v1 key set,
 refusing an unknown key by name — the audit planted an `active_verb` row
 through it that bricked `epic close` on a UNIQUE constraint — with the
 filter code routed as a task (security-class amendment
-`load-validates-meta-against-a-closed-key-set`, rev 3.52) → this
-revision.
+`load-validates-meta-against-a-closed-key-set`, rev 3.52) → the
+importer's events obligations are restated to match the writer: one row
+per imported task whatever its status, per-epic rows qualified to
+terminal-or-worklogged epics, and the source-map determinism claim
+bounded to a fresh instance (amendment
+`import-events-obligations-match-the-writer`, rev 3.53) → three §8.6
+universals narrow to what the gate does (`load` exempt from the
+persisting-mark refusal, the restore-failure end state named, the
+no-transform floor stated), §8.4's redump heal is sanctioned from read
+verbs, the pragma carve-out counts its three elements and the rebuilt
+database's 0600 mode is stated (amendment
+`migration-gate-edge-cases-are-stated`, rev 3.54) → `config set`'s value
+domain is named: canonical decimal for the two integer keys (code routed
+as a task) and empty `production_globs` stated as the sanctioned opt-out
+of the untraced-production warning (amendment
+`config-validation-names-its-value-domain`, rev 3.55) → this revision.
 
 Markers: **[DECIDED]** — settled by the owner. **[RESOLVED-BY-EVIDENCE]** —
 adopts the verdict of documented research (cited); owner can veto.
@@ -316,10 +330,13 @@ prose documents.
   concurrent read verb can receive `SQLITE_BUSY` for the duration of a write
   verb (including its dump-regeneration tail) — both sides retry within
   `busy_timeout`, and a final BUSY is exit 2 `{"error":{"code":"busy"}}`.
-  One carve-out: the §8.6 **migration-lock connection** uses the base
-  pragmas with fail-fast lock acquisition (`busy_timeout=0`, jittered
+  One carve-out, **three elements** (amendment
+  `migration-gate-edge-cases-are-stated` counts them, because a reader
+  had counted two): the §8.6 **migration-lock connection** uses the base
+  pragmas with (1) fail-fast lock acquisition (`busy_timeout=0`, jittered
   retries at the gate level, the same 5000 ms budget and BUSY-exits-2
-  contract) — SQLite's busy handler holds the SHARED lock it already
+  contract), (2) **no `locking_mode(EXCLUSIVE)`**, and (3) `synchronous`
+  at the driver default — SQLite's busy handler holds the SHARED lock it already
   acquired while waiting, and under `locking_mode(EXCLUSIVE)` even a
   FAILED `BEGIN` keeps that lock until close, so two racing gates
   deadlock or starve permanently (observed empirically at S11);
@@ -914,9 +931,9 @@ prefixed) — stated as an invariant the grammar must preserve.
 | `story` | `add SLUG --title T · ready SLUG SID · start · block --reason · unblock --resolution TEXT · done --commits RANGE --gate G [--review R] · dissolve --why` | The state-writing lifecycle verbs — `start`, `block`, `done`, `dissolve` — each append their worklog episode row (§5.7); `add`, `ready`, and `unblock` do not (no worklog state exists for those transitions) — `unblock`'s durable record is its `story` events row. `start`: READY + DoR + WIP. `done`: `--commits` and `--gate` are required (`--review` optional) — status flip + DONE row are one transaction (no non-atomic path exists). `unblock` requires `--resolution` — **what cleared the block**, recorded verbatim in the same transaction's events row (`event='story'`, detail = the resolution text): when the block was an owner question (the `[BLOCKED: PO decision]` convention), the resolution starts with the literal greppable prefix `PO:` and quotes the verdict — a provisional instruction («try X, revisit if wrong») IS a verdict and is quoted like one; a decision living only in chat does not exist. When the block was external (a dependency, an outage — `block --reason` is not owner-only, §11.3 uses it for any blocker), the resolution states the observed fact that cleared it, no prefix. The `PO:` prefix is an authoring convention (prompt-enforced) and applies wherever an owner verdict is recorded — resolutions, IN-REVIEW exit notes, question-task titles (§12 uses all three): the schema cannot distinguish verdicts from other text, so the prefix is what makes owner ratifications machine-findable in the trail afterward. The literal token is deliberately locale-fixed for greppability; a non-English crew adapts the literal in its prompt config, not per-use. Presence-of-text is verb-enforced only (enforcement map). |
 | `worklog` | `worklog add SLUG --story SID\|V-N --state ST [--corrects N] [--commits] [--gate] [--review] [--note]` | Manual appends are only: `V-N` rows (epic must be CLOSED) and `--corrects N` correction rows (any story; N names an original non-correction row — §5.7; state must match the corrected row; excluded from R6, R10-idle and close-rule-2 accounting — §5.7). Everything else is written by story verbs. Both refusals an agent meets here while trying to record work — the `usage` refusal (exit 1 — a verb-body refusal; the `usage` token names the mistake, §6.1) of a non-`V` `--story` without `--corrects`, and the `not-closed` refusal of a `V-N` row on a non-CLOSED epic — **name the routes that apply in the epic's current state** (amendment `worklog-refusals-name-the-routes`): where a non-terminal story exists, the transition verb that reaches it; where none does (the dead zone), a new story — a **scope change and the owner's call** — or a standalone `create`. Normative about which routes are named, not about wording. No `--date`: rows are dated at append time by the binary — a correction happens when it happens, and a backdating flag would reopen the narrative-date drift class (§5) through a verb. The true historical date of a corrected FACT belongs in the row's `note` as content, sourced per the PROMPT.md provenance rules (git/mtime, never session narrative) — the row's own date stays the append date. |
 | `paths` | `paths ls` · `paths set CLASS[@SCOPE] ROOT [--ephemeral] [--note]` · `paths move CLASS[@SCOPE] NEWROOT [--with-files]` | `--with-files` performs the move via `git mv` when in a git repo (renames AND stages), else plain rename — no red window either way. `set` warns on overlapping roots of the same class only. `set` and `move` (and `import`, the third door) refuse a ROOT that is absolute, `..`-escaping, or `.` — the §5.2 bound (amendment `path-roots-are-bounded-to-the-repository`); a mistyped but in-bound root remains settable again, which is the repair route. |
-| `config` | `config ls` · `config set <production_globs\|idle_days\|prime_cap> VALUE` | The sanctioned editor for configuration keys (closed list in schema v1 — new keys arrive only with schema versions; values validated: `idle_days`/`prime_cap` positive integers, `production_globs` parseable globs; events-logged). System meta keys (§5.1) are not settable here. |
+| `config` | `config ls` · `config set <production_globs\|idle_days\|prime_cap> VALUE` | The sanctioned editor for configuration keys (closed list in schema v1 — new keys arrive only with schema versions; values validated: `idle_days`/`prime_cap` positive integers **in canonical decimal** — a sign or a leading zero is refused, so a stored non-canonical spelling stays a "no verb wrote this" tamper signature for R10's reader (amendment `config-validation-names-its-value-domain`; enforcement routed as a task); `production_globs` parseable globs, where an empty or whitespace-only value is a **sanctioned opt-out** — it disables the post-commit untraced-production warning, that key's single consumer, and the silence is then configuration, not a defect; events-logged). System meta keys (§5.1) are not settable here. |
 | `stale` | `stale [--since REF] [--quiet]` | git-changed files ∩ resolved non-ephemeral artifact links of non-terminal work; output ordered path ASC (deterministic). |
-| `import` | `import --file F [--format md-table\|json] [--legacy]` | Batch creation (tasks, epics, stories, worklog). `--legacy`: synthesized timestamps (events-marked), `commits='legacy: …'` accepted, terminal states insertable. Timestamps are taken **per row from the best primary source, git first**: (1) the newest resolvable cited commit's git **author** date (author over committer — a rebase must not rewrite worklog chronology; "newest" because a multi-commit or `a..b` citation dates the increment by its finish); (2) else the row's explicit date field; (3) else the import time. Git outranks explicit dates deliberately — narrative-contaminated date fields are the §5 drift class, and imported narratives carry it too; when sources (1) and (2) both exist and disagree **on the calendar day (UTC)**, the importer warns and git wins, both values recorded (the modal contamination is exactly an adjacent-day midnight drift, which a "more than N days" threshold would sleep through; the recorded disagreement is the audit trail, not a correction). Best-effort honesty: plain rebases preserve author dates, squash-merges rewrite them — recovered dates are primary-source approximations. Non-sha placeholder tokens in a commits cell (prose like "see commit", template leftovers) resolve nothing and fall through, becoming `commits='legacy: …'`; an unresolvable sha-SHAPED token (a typo) is left verbatim instead — R5 flags it in full `verify`, and rewriting it to `legacy:` would mask the typo. The **per-epic** import events row (§10) carries a compact per-worklog-row source map (one short `seq:source` code per row, worklog seq order — deterministic, so two imports of the same file byte-agree), making date provenance auditable after the fact; a flat batch-time stamp is forbidden (real chronology recoverable from git must not be flattened into one synthetic epoch). Two stated scopes: import rows' `date` means "when the increment finished (best primary approximation)" while live rows mean "when recorded" — one column, two regimes, read uniformly downstream; and task rows have no commits cell at all, so task dates come from explicit fields or import time — task-level narrative contamination is out of git-first's reach in v0 — deriving those dates from the source file's git history was evaluated and rejected: a maintained markdown backlog gets renamed and reformatted, and each sweep resets the apparent age of the lines it touches. What the importer does instead is bound what it cannot derive: **a date later than the import moment is refused** (a future date is provably not an event date, and a session crossing midnight writing tomorrow's date all day is the documented failure this catches), and **a date earlier than the earliest commit touching the source file is reported, not refused** — an older record can legitimately be transcribed into a new file, but the bound it broke is stated rather than absorbed. Neither bound computes a date; they only reject impossible ones. The importer must append worklog rows in ascending per-epic order (the contiguity trigger fires on INSERT) and materialize stories for every referenced id. **A corpus from which no row of any kind was inserted is refused** — `{"code":"format"}`, exit 1 (amendment `an-import-that-inserted-nothing-refuses`). The test is over **every** section the importer writes, path-dictionary rows included and not the four entity counters, so a legitimate paths-only corpus still imports green; the rule sits at the verb, not in a reader, because both readers produce the empty corpus (`md-table` with no recognized heading, `json` decoding `{}`) and a per-parser fix would leave the other standing. The message distinguishes the two reasons a corpus can be empty, since they call for different actions: **nothing recognized** — the file yielded no section the reader knows, so the message names the format used and the headings that format accepts, redirecting a reader who mis-cased a heading or wrote a bare table with none; and **recognized but no rows** — every section found was empty, which for a batch verb whose purpose is insertion is treated as a mistake. The counts line names all five kinds: `imported N path(s), N epic(s), N story(ies), N task(s), N worklog row(s) from F` — the path count is part of the same change because after the refusal lands, a paths-only import is the only remaining green exit whose counts line would otherwise be all zeros. |
+| `import` | `import --file F [--format md-table\|json] [--legacy]` | Batch creation (tasks, epics, stories, worklog). `--legacy`: synthesized timestamps (events-marked), `commits='legacy: …'` accepted, terminal states insertable. Timestamps are taken **per row from the best primary source, git first**: (1) the newest resolvable cited commit's git **author** date (author over committer — a rebase must not rewrite worklog chronology; "newest" because a multi-commit or `a..b` citation dates the increment by its finish); (2) else the row's explicit date field; (3) else the import time. Git outranks explicit dates deliberately — narrative-contaminated date fields are the §5 drift class, and imported narratives carry it too; when sources (1) and (2) both exist and disagree **on the calendar day (UTC)**, the importer warns and git wins, both values recorded (the modal contamination is exactly an adjacent-day midnight drift, which a "more than N days" threshold would sleep through; the recorded disagreement is the audit trail, not a correction). Best-effort honesty: plain rebases preserve author dates, squash-merges rewrite them — recovered dates are primary-source approximations. Non-sha placeholder tokens in a commits cell (prose like "see commit", template leftovers) resolve nothing and fall through, becoming `commits='legacy: …'`; an unresolvable sha-SHAPED token (a typo) is left verbatim instead — R5 flags it in full `verify`, and rewriting it to `legacy:` would mask the typo. The **per-epic** import events row (§10 — one row for each epic that is terminal or received worklog rows, amendment `import-events-obligations-match-the-writer`) carries a compact per-worklog-row source map (one short `seq:source` code per row, worklog seq order — deterministic on a fresh instance, where two imports of the same file byte-agree; seq continues from the instance's high-water, so a re-import into an instance already carrying the epic's rows does not), making date provenance auditable after the fact; a flat batch-time stamp is forbidden (real chronology recoverable from git must not be flattened into one synthetic epoch). Two stated scopes: import rows' `date` means "when the increment finished (best primary approximation)" while live rows mean "when recorded" — one column, two regimes, read uniformly downstream; and task rows have no commits cell at all, so task dates come from explicit fields or import time — task-level narrative contamination is out of git-first's reach in v0 — deriving those dates from the source file's git history was evaluated and rejected: a maintained markdown backlog gets renamed and reformatted, and each sweep resets the apparent age of the lines it touches. What the importer does instead is bound what it cannot derive: **a date later than the import moment is refused** (a future date is provably not an event date, and a session crossing midnight writing tomorrow's date all day is the documented failure this catches), and **a date earlier than the earliest commit touching the source file is reported, not refused** — an older record can legitimately be transcribed into a new file, but the bound it broke is stated rather than absorbed. Neither bound computes a date; they only reject impossible ones. The importer must append worklog rows in ascending per-epic order (the contiguity trigger fires on INSERT) and materialize stories for every referenced id. **A corpus from which no row of any kind was inserted is refused** — `{"code":"format"}`, exit 1 (amendment `an-import-that-inserted-nothing-refuses`). The test is over **every** section the importer writes, path-dictionary rows included and not the four entity counters, so a legitimate paths-only corpus still imports green; the rule sits at the verb, not in a reader, because both readers produce the empty corpus (`md-table` with no recognized heading, `json` decoding `{}`) and a per-parser fix would leave the other standing. The message distinguishes the two reasons a corpus can be empty, since they call for different actions: **nothing recognized** — the file yielded no section the reader knows, so the message names the format used and the headings that format accepts, redirecting a reader who mis-cased a heading or wrote a bare table with none; and **recognized but no rows** — every section found was empty, which for a batch verb whose purpose is insertion is treated as a mistake. The counts line names all five kinds: `imported N path(s), N epic(s), N story(ies), N task(s), N worklog row(s) from F` — the path count is part of the same change because after the refusal lands, a paths-only import is the only remaining green exit whose counts line would otherwise be all zeros. |
 | `dump` / `load` | `dump [--stdout]` · `load [--force]` | §8. |
 | `verify` | `verify [--quiet] [--fast]` | §7. |
 | `prime` | `prime` | §11.1 contract. |
@@ -1212,7 +1229,12 @@ mechanically, not by hope:
   tracked dump **matches** the sidecar → no external change — and if the
   DB's `user_version` is ahead of the tracked dump's header version, that is
   migration-crash residue (crash between the DB swap and its re-dump),
-  healed by re-running the re-dump. Tracked dump **does not match** the
+  healed by re-running the re-dump — a heal the version gate may perform
+  from **any** verb, read verbs included: the gate runs before the verb
+  body, `prime`'s read-only contract (§6.1) binds the body alone, and
+  this sentence is the owner-ratified sanction of that write rather than
+  an editorial aside (amendment `migration-gate-edge-cases-are-stated`;
+  live once a second schema version exists). Tracked dump **does not match** the
   sidecar → regenerate-and-compare as above: equal → crash residue, heal the
   sidecar; different → external change (covering crash-*plus*-pull too) →
   refuse. A migration triggered in the externally-changed state completes
@@ -1285,15 +1307,25 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
   comparisons: (i) the tracked dump's header `schema_version` vs the
   binary's N — newer triggers the forward-only refusal below; then (ii) the
   DB's `user_version` vs N — older triggers migration (`load` on a fresh
-  clone has no DB to gate: (i), then rebuild). A read verb finding
+  clone has no DB to gate: (i), then rebuild — and `load`'s gate skips
+  comparison (ii) **always**, precisely so `load --force` stays reachable
+  as the recovery the persisting-mark refusal below names; a refusal whose
+  named exit is itself gated would be a lock with the key inside). The
+  migrate arm has a stated floor (amendment
+  `migration-gate-edge-cases-are-stated`): a `user_version` for which the
+  binary carries **no transform chain** — a file that is not a selftracked
+  database, or one older than any shipped version — refuses
+  `no-transform`, exit 2, instead of migrating. A read verb finding
   `user_version` behind escalates for the migration only: it drops
   `query_only`, opens the write connection, takes the EXCLUSIVE lock,
   migrates, then reopens read-only — so the first post-upgrade `prime`
   (SessionStart) migrates, not just the first write. Migration: hydrate rows
   (from the live DB, or from an old dump via the versioned whitelist — same
   engine, two sources) → run the transform chain → build a fresh DB from
-  DDL(N) in a temp file (the `load` path: INSERT is open by §1.1, gates
-  arrive whole with the DDL — **and the INSERT-firing gates bind hydration
+  DDL(N) in a temp file, which lands at mode 0600 — the temp-file API's
+  mode, surviving the rename; the same asymmetry the dump's own
+  CreateTemp+rename path carries (the `load` path: INSERT is open by §1.1,
+  gates arrive whole with the DDL — **and the INSERT-firing gates bind hydration
   too**: transforms must emit rows in serializer PK order, and any transform
   that renumbers or splits worklog rows must re-emit each epic's seq
   contiguously, or the rebuild aborts on `worklog_seq_contiguous` — today
@@ -1323,11 +1355,18 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
   own handle after the wait, sees the outcome, and proceeds read-only; a
   BUSY that survives the `busy_timeout` budget exits 2 with a hint that
   another process may be migrating — retry. A persisting mark (a crash
-  between commit and rename, or a swap in flight) makes every verb refuse
-  exit 2 with a retryable message naming `load --force` as the last-resort
-  rebuild; a FAILED rename restores the mark to `K`, so the next verb
+  between commit and rename, or a swap in flight) makes every verb **but
+  `load`** refuse exit 2 with a retryable message naming `load --force` as
+  the last-resort rebuild — `load`'s gate skips the `user_version`
+  comparison so the named recovery stays reachable (amendment
+  `migration-gate-edge-cases-are-stated`); a FAILED rename restores the
+  mark to `K` **when the restore itself succeeds**, so the next verb
   simply re-migrates — never a forced discard (amendment
-  `migration-gate-mechanics`). A welcome simplification: fresh-rebuild
+  `migration-gate-mechanics`). The double failure — rename failed AND the
+  restore write failed — is named rather than left implicit: the file
+  stays marked `-K`, every later verb refuses exit 2, and the refusal's
+  named exit is the `load --force` the restore existed to make
+  unnecessary. A welcome simplification: fresh-rebuild
   sidesteps SQLite's 12-step ALTER recipe entirely.
 - **Forward-only, permanently** (the pg_dump contract): a dump whose
   `schema_version` is newer than the binary is a hard exit-2 refusal naming
@@ -1612,12 +1651,23 @@ migration guide (a v0 deliverable, written generically per the charter):
   worklog rows append in ascending per-epic order; ledger rows that bundle
   several increments are split; a story row is materialized for every S-id
   the worklog references (`V-` rows are exempt by definition); **an `import`
-  events row is written per terminal entity** (each DONE/WONT-DO/DUPLICATE
-  task, each CLOSED/DISSOLVED epic) — R12 matches per entity, so a single
-  batch summary row would leave every imported terminal state red; the
-  per-epic import events row's detail carries the compact per-worklog-row
-  date-source map (§6.2 — which of git/explicit/import-time dated each row),
-  giving worklog rows date provenance without per-row events rows; rows
+  events row is written per imported task, whatever its status** (amendment
+  `import-events-obligations-match-the-writer`) — §5's preamble obliges
+  every imported row to be events-marked, a backdated non-terminal task is
+  otherwise indistinguishable from a genuine old one, and R12 matches per
+  entity, so a single batch summary row would leave every imported
+  terminal state red; **per epic, one row for each epic that is terminal
+  or received worklog rows** (walked in slug order; a single row when both
+  apply; empty detail when a terminal epic received none — not a row per
+  imported epic, and never two) whose detail carries the compact
+  per-worklog-row date-source map (§6.2 — which of git/explicit/import-time
+  dated each row), giving worklog rows date provenance without per-row
+  events rows — R12 is unaffected by the qualification, matching on entity
+  and event and never reading detail; the map's determinism claim is
+  **bounded**: it is keyed on worklog seq, which continues from the
+  instance's existing high-water, so "two imports of the same file
+  byte-agree" holds on a fresh instance and NOT on a re-import into an
+  instance already carrying that epic's rows; rows
   "slated as a future increment" map to epic homing, not to `park`; source
   inconsistencies (e.g. a closed epic whose cards were never flipped) are
   resolved *before* import — the close gates here are stricter than hand-kept
