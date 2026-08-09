@@ -1,6 +1,6 @@
 # selftracked v0 — Specification
 
-Status: **DRAFT, revision 3.44 — for owner review.** Revision history: rev 1 →
+Status: **DRAFT, revision 3.48 — for owner review.** Revision history: rev 1 →
 five-lens adversarial critic round + paper-migration fit analysis + two
 research passes (see `docs/research/`) → rev 2 → second critic round with
 empirical schema testing + delta fit analysis → rev 3 → third (convergence)
@@ -138,7 +138,28 @@ the less precise of the two (rev 3.43) → story S4 landed the last two of
 the eight amendments — `a-tracker-carries-a-name` and
 `resolution-names-the-root-it-found` — in code and fixtures, and with
 them the temporary "where this document runs ahead of the code" notice
-came out, as that notice itself promised (rev 3.44) → this revision.
+came out, as that notice itself promised (rev 3.44) → the owner ratified
+the nineteen pending phase-2 amendment proposals (2026-08-09, task #100)
+and story S6 applies them spec-first, code deliverables routed as tasks:
+the exit-code word `usage` is scoped to the dispatcher's refusal class
+while a verb-body refusal keeps exit 1 whatever JSON `code` token it
+carries (amendment `usage-names-a-code-not-an-exit-class`, rev 3.45) →
+`init`'s seeding sentence names the three configuration keys it has
+always seeded, and the absent-key state is stated as three deliberate,
+uncoordinated behaviours read from the consumers themselves (amendment
+`init-seeds-the-configuration-defaults` with its second-pass addendum,
+rev 3.46) → `init --force` enters §9: refuses on a clone, read-only
+derived-pair regeneration over an existing tracker, scaffold documents
+never overwritten — and the hook scripts stated as the deliberate
+exception the second-pass addendum surfaced, rewritten on every run that
+proceeds (amendment `init-force-is-defined`, rev 3.47) → R11's first
+clause gains the existence condition the audit's security escalation
+demanded — the effective hook location must resolve (against the
+repository root) to a directory holding both generated hooks as
+executable files, and the variant table gains the four
+existence-and-mode rows — code and red fixtures follow as a routed task
+(amendment `r11-requires-the-location-to-exist` with its second-pass
+addendum, rev 3.48) → this revision.
 
 Markers: **[DECIDED]** — settled by the owner. **[RESOLVED-BY-EVIDENCE]** —
 adopts the verdict of documented research (cited); owner can veto.
@@ -401,7 +422,7 @@ source (the clock) is one call away.
 -- active_verb) are written solely by their owning verbs/machinery.
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID;
 -- Configuration keys (production_globs 'internal/** cmd/**', idle_days '14',
--- prime_cap '20') are edited only via `config`. 'active_verb' is
+-- prime_cap '20'; seeded by `init` — §9) are edited only via `config`. 'active_verb' is
 -- transaction-internal: written
 -- and deleted by `epic close` INSIDE its own transaction (crash ⇒ rollback
 -- removes it), and the serializer additionally excludes the key defensively,
@@ -736,7 +757,14 @@ CREATE VIEW v_backlog AS
 - Exit codes: `0` success · `1` refusal (understood and correctly denied —
   includes all SQLITE_CONSTRAINT-family failures AND integrity refusals such
   as linking a nonexistent file) · `2` environment/infrastructure error
-  (busy, corrupt, usage). The constraint-vs-infrastructure split relies on
+  (busy, corrupt, usage). `usage` in that exit-2 class means a malformed
+  **invocation** the dispatcher refuses — arity, an unknown flag, leftover
+  tokens, or a flag value no invocation of the verb could make valid
+  (`stale --since`'s leading-dash guard is this class and already exits 2);
+  a verb-body refusal exits **1** whatever JSON `code` token it carries, and
+  the token `usage` on such a refusal names the caller's mistake, not the
+  exit class (amendment `usage-names-a-code-not-an-exit-class`). The
+  constraint-vs-infrastructure split relies on
   the driver exposing distinguishable result codes — a §16 verification item;
   fallback is matching on the error type/text, encapsulated in one mapper.
 - Write verbs: version gate (§8.6 — every verb begins with it) → check
@@ -828,7 +856,7 @@ prefixed) — stated as an invariant the grammar must preserve.
 
 | Verb | Signature | Notes |
 |---|---|---|
-| `init` | `init [--force]` | §9 |
+| `init` | `init [--force]` | §9 (incl. `--force`) |
 | `create` | `create --title T [--status OPEN\|IN-REVIEW\|NEEDS-TRIAGE (default NEEDS-TRIAGE)] [--note N] [--epic SLUG] [--label] [--json]` | Prints `#NN` (RETURNING). The status alternation **names its default in the signature** (amendment `contract-answers-the-first-hour`): bare `create` lands `NEEDS-TRIAGE` deliberately — an untriaged item's status is unknown and unknown is data — and an alternation that merely lists three statuses reads as if the first were the default, which it is not; the usage string this row is the normative source for carries the same parenthetical. Terminal statuses at creation exist only via `import`. `--label` creates the LABEL marker row. |
 | `show` | `show <ref>` | Any §4 ref; artifacts list their linked tasks/epics (reverse lookup); tasks and epics list their linked artifacts (forward lookup — also in `epic show`, text and `--json`): `class[@scope]:relpath (role)`, archived marked `(role, archived)`, ordered class → scope → relpath; stories show episodes (amendment `show-verbs-print-linked-artifacts`). |
 | `list` | `list [--status S] [--epic SLUG] [--parked] [--labels]` | |
@@ -840,9 +868,9 @@ prefixed) — stated as an invariant the grammar must preserve.
 | `rel` | `rel add <id> <depends\|relates\|supersedes> <id> [--note]` · `rel rm <id> <type> <id>` · `rel tree <id>` · `rel cycles` | No `duplicates` here (single writer of that fact is `set-status`). Refuses cycles and LABEL/DUPLICATE targets. `relates` queried undirected. |
 | `link` | `link <id\|epic:SLUG> <class[@scope]:relpath> --role R` · `unlink …` · `link archive <artifact-ref> [--force]` · `link unarchive <artifact-ref>` | Role from the closed vocabulary. File must exist (exit 1 refusal otherwise) unless class is ephemeral — ephemeral links are existence-exempt by design and `stale` ignores them (stated limitation). `archive` warns and requires `--force` when the artifact is a live `home`. `link` refuses a relpath that does not resolve inside its class(+scope) registered root (no `..` escapes) — root registration is what retention (`gc`, §17) and R3 reason about, so an escaping path would dodge both. |
 | `epic` | `epic create SLUG --goal G` · `activate` · `pause --why` · `dissolve --why` · `show` · `list [--active]` · `close` | Lifecycle per the §5.3 matrix; `close` works from ACTIVE or PAUSED (BACKLOG never ran — dissolve it instead). `dissolve` has close-grade preconditions: refuses while a story is IN-PROGRESS or a task in OPEN/IN-REVIEW/NEEDS-TRIAGE is homed to the epic; PLANNED/READY/BLOCKED stories are auto-DISSOLVED (each getting its DISSOLVED worklog row) in the same transaction. Blocker messages for parked tasks suggest unpark / `edit --detach`. |
-| `criteria` | `criteria add SLUG --text\|--criterion T` · `criteria met SLUG SEQ --evidence E` · `criteria check SLUG` | **One field, one name** (amendment `one-name-for-the-criterion-field`): the criterion text is `text` on **both** doors — the flag and the import corpus's field — and `criterion`, the corpus's historical spelling, stays accepted as an alias on both. `criteria add` accepts `--text` and `--criterion` as **the same flag**, not as a better error: an undefined flag dies in the dispatcher's `flag.Parse` before any verb body runs, so the mistyped spelling cannot be given a message and can only be given a *meaning*. Supplying both with different values is a `usage` refusal, which on the corpus side is what obliges the two decoded fields to distinguish absent from present-and-empty. Both refusals — `criteria add` with neither flag, and the corpus's unknown-field refusal — name the other surface's spelling, for the reader who guesses a third. The column stays `epic_criteria.criterion` under either spelling: the dump's DDL is byte-equal before and after (§8.5), so no dump migrates and no schema version moves. `check` EXECUTES every `$ `-prefixed criterion (cwd = repo root, inherited env, per-command timeout, stop at first failure), records pass/fail + timestamp as evidence, **flips `met` 1→0 on a failing re-run** (regressions cannot stay green), and exits 1 on any failure. On a **terminal** epic `check` runs and reports but records NOTHING — it prints that it did not — because persisting would overwrite the acceptance record the epic was closed on, which no verb can restore and the events trail does not copy (amendment `terminal-epics-refuse-reopening-writes`). `met` is for owner-attested (non-runnable) criteria only. Threat model: runnable criteria are shell commands from repo state — executing them is the same trust decision as running the repo's build/tests or its tracked hooks; a hostile branch already owns those surfaces, so criteria add no new one (§14). |
+| `criteria` | `criteria add SLUG --text\|--criterion T` · `criteria met SLUG SEQ --evidence E` · `criteria check SLUG` | **One field, one name** (amendment `one-name-for-the-criterion-field`): the criterion text is `text` on **both** doors — the flag and the import corpus's field — and `criterion`, the corpus's historical spelling, stays accepted as an alias on both. `criteria add` accepts `--text` and `--criterion` as **the same flag**, not as a better error: an undefined flag dies in the dispatcher's `flag.Parse` before any verb body runs, so the mistyped spelling cannot be given a message and can only be given a *meaning*. Supplying both with different values is a `usage` refusal (exit 1 — a verb-body refusal; the `usage` token names the mistake, §6.1), which on the corpus side is what obliges the two decoded fields to distinguish absent from present-and-empty. Both refusals — `criteria add` with neither flag, and the corpus's unknown-field refusal — name the other surface's spelling, for the reader who guesses a third. The column stays `epic_criteria.criterion` under either spelling: the dump's DDL is byte-equal before and after (§8.5), so no dump migrates and no schema version moves. `check` EXECUTES every `$ `-prefixed criterion (cwd = repo root, inherited env, per-command timeout, stop at first failure), records pass/fail + timestamp as evidence, **flips `met` 1→0 on a failing re-run** (regressions cannot stay green), and exits 1 on any failure. On a **terminal** epic `check` runs and reports but records NOTHING — it prints that it did not — because persisting would overwrite the acceptance record the epic was closed on, which no verb can restore and the events trail does not copy (amendment `terminal-epics-refuse-reopening-writes`). `met` is for owner-attested (non-runnable) criteria only. Threat model: runnable criteria are shell commands from repo state — executing them is the same trust decision as running the repo's build/tests or its tracked hooks; a hostile branch already owns those surfaces, so criteria add no new one (§14). |
 | `story` | `add SLUG --title T · ready SLUG SID · start · block --reason · unblock --resolution TEXT · done --commits RANGE --gate G [--review R] · dissolve --why` | The state-writing lifecycle verbs — `start`, `block`, `done`, `dissolve` — each append their worklog episode row (§5.7); `add`, `ready`, and `unblock` do not (no worklog state exists for those transitions) — `unblock`'s durable record is its `story` events row. `start`: READY + DoR + WIP. `done`: `--commits` and `--gate` are required (`--review` optional) — status flip + DONE row are one transaction (no non-atomic path exists). `unblock` requires `--resolution` — **what cleared the block**, recorded verbatim in the same transaction's events row (`event='story'`, detail = the resolution text): when the block was an owner question (the `[BLOCKED: PO decision]` convention), the resolution starts with the literal greppable prefix `PO:` and quotes the verdict — a provisional instruction («try X, revisit if wrong») IS a verdict and is quoted like one; a decision living only in chat does not exist. When the block was external (a dependency, an outage — `block --reason` is not owner-only, §11.3 uses it for any blocker), the resolution states the observed fact that cleared it, no prefix. The `PO:` prefix is an authoring convention (prompt-enforced) and applies wherever an owner verdict is recorded — resolutions, IN-REVIEW exit notes, question-task titles (§12 uses all three): the schema cannot distinguish verdicts from other text, so the prefix is what makes owner ratifications machine-findable in the trail afterward. The literal token is deliberately locale-fixed for greppability; a non-English crew adapts the literal in its prompt config, not per-use. Presence-of-text is verb-enforced only (enforcement map). |
-| `worklog` | `worklog add SLUG --story SID\|V-N --state ST [--corrects N] [--commits] [--gate] [--review] [--note]` | Manual appends are only: `V-N` rows (epic must be CLOSED) and `--corrects N` correction rows (any story; N names an original non-correction row — §5.7; state must match the corrected row; excluded from R6, R10-idle and close-rule-2 accounting — §5.7). Everything else is written by story verbs. Both refusals an agent meets here while trying to record work — the `usage` refusal of a non-`V` `--story` without `--corrects`, and the `not-closed` refusal of a `V-N` row on a non-CLOSED epic — **name the routes that apply in the epic's current state** (amendment `worklog-refusals-name-the-routes`): where a non-terminal story exists, the transition verb that reaches it; where none does (the dead zone), a new story — a **scope change and the owner's call** — or a standalone `create`. Normative about which routes are named, not about wording. No `--date`: rows are dated at append time by the binary — a correction happens when it happens, and a backdating flag would reopen the narrative-date drift class (§5) through a verb. The true historical date of a corrected FACT belongs in the row's `note` as content, sourced per the PROMPT.md provenance rules (git/mtime, never session narrative) — the row's own date stays the append date. |
+| `worklog` | `worklog add SLUG --story SID\|V-N --state ST [--corrects N] [--commits] [--gate] [--review] [--note]` | Manual appends are only: `V-N` rows (epic must be CLOSED) and `--corrects N` correction rows (any story; N names an original non-correction row — §5.7; state must match the corrected row; excluded from R6, R10-idle and close-rule-2 accounting — §5.7). Everything else is written by story verbs. Both refusals an agent meets here while trying to record work — the `usage` refusal (exit 1 — a verb-body refusal; the `usage` token names the mistake, §6.1) of a non-`V` `--story` without `--corrects`, and the `not-closed` refusal of a `V-N` row on a non-CLOSED epic — **name the routes that apply in the epic's current state** (amendment `worklog-refusals-name-the-routes`): where a non-terminal story exists, the transition verb that reaches it; where none does (the dead zone), a new story — a **scope change and the owner's call** — or a standalone `create`. Normative about which routes are named, not about wording. No `--date`: rows are dated at append time by the binary — a correction happens when it happens, and a backdating flag would reopen the narrative-date drift class (§5) through a verb. The true historical date of a corrected FACT belongs in the row's `note` as content, sourced per the PROMPT.md provenance rules (git/mtime, never session narrative) — the row's own date stays the append date. |
 | `paths` | `paths ls` · `paths set CLASS[@SCOPE] ROOT [--ephemeral] [--note]` · `paths move CLASS[@SCOPE] NEWROOT [--with-files]` | `--with-files` performs the move via `git mv` when in a git repo (renames AND stages), else plain rename — no red window either way. `set` warns on overlapping roots of the same class only. |
 | `config` | `config ls` · `config set <production_globs\|idle_days\|prime_cap> VALUE` | The sanctioned editor for configuration keys (closed list in schema v1 — new keys arrive only with schema versions; values validated: `idle_days`/`prime_cap` positive integers, `production_globs` parseable globs; events-logged). System meta keys (§5.1) are not settable here. |
 | `stale` | `stale [--since REF] [--quiet]` | git-changed files ∩ resolved non-ephemeral artifact links of non-terminal work; output ordered path ASC (deterministic). |
@@ -972,7 +1000,7 @@ Stage 1:
 | R8 | Every `events.entity` resolves (grammar + existence) — except `paths`/`config`/`gate-skip` events, instance-scoped by design: their entity is the affected token verbatim (or, for `gate-skip`, a fixed instance token), skipped by event type |
 | R9 | `sqlite_sequence` ≥ MAX(id) per AUTOINCREMENT table (an absent `sqlite_sequence` row counts as 0; the clause applies only when the table has rows); `meta.events_archived_through` present, a non-negative integer, and **= 0 in schema v1** — no verb can write it, so any other value is the raw-SQL tamper signature (a forged boundary would silently truncate the dump's audit trail with R1 green on both sides) — red. Reserved D7-era clause, inactive while the boundary is 0: `sqlite_sequence(events)` ≥ the boundary |
 | R10 | Advisory, two triggers on an ACTIVE epic (PAUSED/BACKLOG are silent — intentional states). **(a) No home, no window** (amendment `r10-sees-the-window-it-was-meant-to-watch`): no story in a **non-terminal** status — none `PLANNED`, `READY`, `BLOCKED` or `IN-PROGRESS`, i.e. every story terminal or no story at all — reported at once, independent of `idle_days`, because that is the state in which work can be recorded nowhere. Deliberately narrower than (b)'s story clause: a `PLANNED` story is a home (`story ready` → `story start` reaches it with no scope change), and a `BLOCKED` story is the sanctioned PO-absent state (§11.3) where the correct action is to stop. **(b) Idle**: no READY/IN-PROGRESS story and no **non-correction** worklog append in `idle_days` → idle report (correction rows are excluded so an unrelated historical correction cannot reset the idle clock of a genuinely neglected epic — §5.7). One epic yields one line stating whichever facts hold. The non-terminal-story predicate has **one definition**, in `internal/rules`, shared with `prime`'s `no-workable-story` notice (§11.1) — a second hand-written copy of the story-status vocabulary is the drift the shared definition exists to prevent |
-| R11 | Advisory: per-machine gate inactive warning. For each of pre-commit and post-commit, the **effective hook location** (`core.hooksPath` when set, else `.git/hooks`) must either be `.selftracked/hooks` or contain a hook file referencing its `.selftracked/hooks/` counterpart (best-effort textual detection, §9; a reference counts as chained only when it appears OUTSIDE a comment — neither a line starting with `#` nor a reference sitting after an inline `#` on a live line qualifies, since a commented mention otherwise reads as a live chain, and false silence is this rule's fail-open direction); the warning names each unchained hook — covering unset, set-but-unchained, and pre-commit-chained-but-post-commit-not states |
+| R11 | Advisory: per-machine gate inactive warning. For each of pre-commit and post-commit, the **effective hook location** (`core.hooksPath` when set, else `.git/hooks`) must either be `.selftracked/hooks` or contain a hook file referencing its `.selftracked/hooks/` counterpart (best-effort textual detection, §9; a reference counts as chained only when it appears OUTSIDE a comment — neither a line starting with `#` nor a reference sitting after an inline `#` on a live line qualifies, since a commented mention otherwise reads as a live chain, and false silence is this rule's fail-open direction); the warning names each unchained hook — covering unset, set-but-unchained, and pre-commit-chained-but-post-commit-not states. The location satisfies the first clause only if it **exists and holds the expected hook files** (amendment `r11-requires-the-location-to-exist`): "being" `.selftracked/hooks` means **resolving** — against the repository root, wherever `verify` runs — to a directory that contains the generated pre-commit and post-commit as **executable** files, never matching the path string; a location that does not exist, exists without a hook file, or holds one git would not run (no executable bit), is reported per hook exactly like an unchained one, the warning naming what is missing — a dangling `core.hooksPath` still naming `.selftracked/hooks` is the exact condition this rule exists to warn about and must never satisfy it by name |
 | R12 | Terminal-state ⇔ events-trail cross-check: every CLOSED/DISSOLVED epic and DONE/WONT-DO/DUPLICATE task must have a matching events row (or an `import` events row). A terminal state with no trail = the raw-SQL forgery signature (§1.1) — red |
 | R13 | Advisory: OPEN tasks with no **live** `home` link — an archived home is history, not a home: R3 stops checking an archived artifact's existence, so counting one here would let an OPEN task hold a home pointing at a deleted file with no signal anywhere (amendment `r13-counts-live-homes`) |
 | R15 | Advisory: pending `.selftracked/skip-pending` marker (unconverted gate skip) |
@@ -984,7 +1012,14 @@ table**: the canonical chaining line, common hand-edited spellings (quoted
 path, `sh`-prefixed, variable-prefixed), a whole-line `#`-commented reference
 (must NOT match), a live line whose only reference sits in a trailing
 `# comment` (must NOT match — the case a naive line-starts-with-`#` filter
-plus substring search gets wrong), and an unrelated hook (must warn). A
+plus substring search gets wrong), and an unrelated hook (must warn) —
+plus, from `r11-requires-the-location-to-exist` and its second-pass
+addendum, four existence-and-mode rows: a dangling `core.hooksPath` naming
+`.selftracked/hooks` after the directory is gone (must warn), an existing
+`.selftracked/hooks` missing one of the two hook files (must warn, naming
+that hook), a **relative** `core.hooksPath` that names the right directory
+from the repository root (must compare equal wherever `verify` runs), and
+a hook file present without its executable bit (must warn). A
 matcher blind to one accepted
 spelling fails open silently in exactly the state it exists to warn about,
 and an over-eager matcher false-positives on mere mentions — both failure
@@ -1279,7 +1314,18 @@ READMEs, ADR `_template.md`, `PROMPT.md`, `STATE.md`, `AGENTS.md` (a short
 harness-agnostic pointer: the verbs, the rule, `prime`; content specified in
 the implementation plan), `.claude/` files (§11), hooks, and `.gitignore`
 entries, and seeds the `meta` system rows (`schema_version`,
-`events_archived_through` = `0` — §8.2). The class READMEs also name the
+`events_archived_through` = `0` — §8.2) **and the three configuration keys
+at their §5.1 defaults** (`production_globs`, `idle_days`, `prime_cap`) —
+so a configuration key is never absent in a database `init` produced, and
+no reader needs a fallback (amendment
+`init-seeds-the-configuration-defaults`). A database reaching a verb with
+a key absent anyway (raw SQL, a legacy artifact — routes the integrity
+model already classes as tampering) meets three stated, deliberately
+uncoordinated behaviours: R10 reports an infrastructure failure (the rule
+cannot be evaluated), `prime` silently falls back to the seeded
+`prime_cap` default (a read verb never fails on a missing knob), and the
+post-commit hook's untraced-production warning silently disarms (it is
+warn-only best-effort by design). The class READMEs also name the
 recommended **opt-in** classes with
 conventional roots — `runbook`, `guide`, `rfc`, `src`, `external` —
 registered via `paths set` when a project needs them (D14: seed kept minimal,
@@ -1289,6 +1335,24 @@ the cleanup expectation for ephemeral classes (manual until `gc` ships —
 §17), and the generated
 docs recommend periodic `git repack` — a rewritten multi-MB dump leaves one
 full blob per commit between repacks (long-horizon research doc).
+
+**`init --force` re-initializes over an existing tracker** (amendment
+`init-force-is-defined`): on a clone (tracked dump present, no local
+database) it refuses exactly as plain `init` does — the flag does not
+bypass the clone door, `load` is that door; on an existing tracker, where
+plain `init` refuses `exists`, `--force` proceeds by opening the database
+**read-only** and regenerating only the derived pair and the sidecar — no
+entity row is written or dropped. Generated scaffold documents keep
+`init`'s never-overwrite rule with or without the flag: an absent one is
+created, a present one untouched. The **hook scripts are the stated
+exception** (second-pass addendum): `.selftracked/hooks/` is rewritten
+unconditionally on any `init` run that proceeds — they live in
+selftracked's own namespace, never an adopter's, so a refresh keeps them
+current rather than preserving a stale copy; a local edit to a generated
+hook does not survive `--force`. In the externally-diverged state (§8.4)
+`--force` regenerates the pair from the local database — the
+local-DB-is-good recovery direction performed explicitly by an operator,
+not silently by a hook.
 
 PROMPT.md also carries three **operating sections**, each answering a
 question a fresh agent otherwise pays for in its first hour (amendment
