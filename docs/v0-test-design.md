@@ -1366,7 +1366,7 @@ as an event no verb produces.
 | TC-META-37 | E-META / Creation | pending | cli | dump carrying a `meta` key outside the closed schema-v1 set → `load` → hard refusal naming the key, exit 1, database not built | pending #129 |
 | TC-META-38 | E-META / Creation | pending | cli | dump carrying `idle_days = -1` → `load` → hard refusal naming the key and the domain | pending #129 |
 | TC-META-39 | E-META / Creation | pending | cli | dump carrying an unknown key whose name is long and hostile → `load` → the refusal bounds the dump-supplied text, this door being the stated security boundary | pending #129 |
-| TC-META-40 | E-META / Lifetime | contract | cli | crafted dump carrying an `active_verb` row → `load` → today the row is admitted and outlives every transaction, no verb able to remove it; pinned as the security-posture half of the pair | #129, spec:§8.5, audit:second-pass §2.4 |
+| TC-META-40 | E-META / Lifetime | contract | cli | crafted dump carrying an `active_verb` row → `load` → today the row is admitted and outlives every transaction, no verb able to remove it; pinned as the security-posture half of the pair — and on the length dimension the unknown-key text the same door admits (TC-META-39's amendment target) is bounded today only by §8.5's step-3 caps, the capped `sqlite3_limit` values of the load posture this reference §10.2 step 3 tabulates, no other bound existing until #129's refusal lands | #129, spec:§8.5, audit:second-pass §2.4 |
 | TC-META-41 | E-META / Creation | contract | cli | older database → migration to DDL(N) → `PRAGMA user_version` is N and `meta.schema_version` mirrors it | spec:§3.1, spec:§8.6 |
 | TC-META-42 | E-META / Deletion | char | unit | ACTIVE epic meeting the close gate → `epic close` → `active_verb` is deleted inside the transaction; pin that no BEFORE DELETE trigger covers `meta`, against the literal "every other table" reading | T-1 |
 | TC-META-43 | E-META / `active_verb` absent × `epic close` begins | contract | unit | no `active_verb` row → `epic close` starts → the key is present with value `'epic-close'` inside the transaction | spec:§5, spec:§5.1 |
@@ -1438,7 +1438,7 @@ cells that carry them live.
 | TC-EVENT-37 | E-EVENT / Creation | contract | cli | epic receiving several worklog rows → `import` → its event's detail carries the compact per-worklog-row date-source map in worklog seq order | spec:§10 |
 | TC-EVENT-38 | E-EVENT / Creation | contract | cli | one corpus imported twice into two fresh instances → the two epic-event details byte-agree | spec:§10 |
 | TC-EVENT-39 | E-EVENT / Creation | pending | prop | instance already carrying an epic's rows → re-`import` the same corpus → the duplicate-row consequence is closed, so the map's seq keying no longer diverges | pending #130 |
-| TC-EVENT-40 | E-EVENT / Creation | contract | cli | imported corpus of all three shapes → `verify` → R12 matches on entity and event and reads no `detail`, green | spec:§6.2, spec:§7 |
+| TC-EVENT-40 | E-EVENT / Creation | contract | cli | imported corpus of all three shapes → `verify` → R12 matches on entity and event and reads no `detail`, green | spec:§6.2, spec:§7; #135 |
 | TC-EVENT-41 | E-EVENT / Creation | contract | cli | dump carrying events rows → `load` → the rows are re-emitted with their own seq values and no new events are logged for the load; producer detail defers to the reference §10 | spec:§8.5, spec:§8.6 |
 | TC-EVENT-42 | E-EVENT / Deletion | contract | cli | instance with events and `events_archived_through = 0` → `dump` → every row with `seq > 0` is emitted; the boundary is reserved and inactive at v1 | spec:§8.2 |
 | TC-EVENT-43 | E-EVENT / Lifetime | contract | cli | status transition carrying a `--note` → the committed dump carries the `detail` payload verbatim; events are in-dump and permanently published | spec:§8.2, spec:§14 |
@@ -2649,7 +2649,7 @@ and E-DB and are not restated here.
 | TC-LOAD-17 | this reference §10.2 / step 4 (a) | contract | cli | dump whose `meta` omits `events_archived_through` → refused | spec:§8.1, §8.5 |
 | TC-LOAD-18 | this reference §10.2 / step 4 (a) | contract | cli | dump whose `meta.schema_version` row disagrees with the header → refused | spec:§8.1, §8.5 |
 | TC-LOAD-19 | this reference §10.2 / step 4 (b) | pending | cli | dump seating a sixth `meta` key `active_verb` → hard refusal naming the key, bounded | pending #129 |
-| TC-LOAD-20 | this reference §10.2 / step 4 (b) | contract | cli | the same dump on the shipped binary → load succeeds; `epic close` then refuses on the UNIQUE constraint its own INSERT trips, for the row's lifetime, with no verb able to remove it | audit:second-pass §2.4, #129 |
+| TC-LOAD-20 | this reference §10.2 / step 4 (b) | char | cli | the same dump on the shipped binary → load succeeds; `epic close` then refuses on the UNIQUE constraint its own INSERT trips, for the row's lifetime, with no verb able to remove it | audit:second-pass §2.4, #129 |
 | TC-LOAD-21 | this reference §10.2 / step 4 (c) | pending | cli | `idle_days` value outside the domain `config set` enforces → hard refusal naming key and domain | pending #129 |
 | TC-LOAD-22 | this reference §10.2 / step 4 (c) | pending | cli | `prime_cap` value outside its domain → hard refusal naming key and domain | pending #129 |
 | TC-LOAD-23 | this reference §10.2 / step 4 (c) | pending | cli | `production_globs` value outside its domain → hard refusal naming key and domain | pending #129 |
@@ -2757,7 +2757,12 @@ matrices as preconditions and a green `verify` as the invariant, which
 covers pair orderings this enumeration does not name; the fileborne
 machines are excluded from the property model because their events are
 filesystem and git acts no in-process action generator can produce
-honestly (their pairs are the `cli` rows below).
+honestly (their pairs are the `cli` rows below). Those two rows —
+TC-SW-20 and TC-SW-21 — address the property-testing mechanism over the
+reference §3's table-backed machines as a set rather than any single
+oracle cell, and carry an `(umbrella)` mark in their `target` after the
+`this reference §3` anchor: they are the one declared exception to §1's
+cell-address form for the `target` column, and no other row may take it.
 
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
@@ -2778,10 +2783,10 @@ honestly (their pairs are the `cli` rows below).
 | TC-SW-15 | E-EPIC / close, then the post-close write set | contract | cli | `epic close` → `worklog add --story V-1 --state DONE …` succeeds — the V-row door opens exactly at CLOSED; the DISSOLVED side of the same door is pinned by TC-EPIC-122 and TC-WLOG-08, not asserted here | spec:§5.7, §6.2, §6.4 |
 | TC-SW-16 | E-EPIC / close provenance scopes the story-dissolve carve-out | contract | cli | an epic arrived CLOSED via `import` (no close-stamp `epic` event) → the provenance-scoped `story dissolve` carve-out reads the discriminator — behaviour differs from a verb-closed epic per the §8 dimension row | spec:§6.4, §7 R16 |
 | TC-SW-17 | E-TASK / park, then a status transition | contract | unit | `park` an OPEN task → `set-status IN-REVIEW` → `parked` cleared automatically with its events row | spec:§5.5, §6.2 |
-| TC-SW-18 | E-TASK / reopen's auto-unpark emits its event | pending | unit | a parked NEEDS-TRIAGE task moved terminal-and-back scenario per #104's note → `reopen` clears `parked` AND logs the unpark event | pending #104 |
-| TC-SW-19 | the reference §10 / re-import into a carrying instance | char | cli | `import` a corpus → `import` the same corpus again → today the worklog rows duplicate silently (regression twin TC-REG's #130 row asserts the fixed contract; this row pins today's sequence observable) | audit:second-pass; #130 |
-| TC-SW-20 | the table-backed machines under random verb sequences | contract | prop | rapid state machine: random verb sequences over epics/stories/tasks/criteria/links with matrix-derived preconditions → after every action `verify` (full) exits 0 and no matrix-illegal state is reachable | the reference §3; spec:§5, §7 |
-| TC-SW-21 | the property model's shrinking obligation | contract | prop | any TC-SW-20 failure shrinks to a minimal action sequence and replays from the persisted failure file | format authority §5 |
+| TC-SW-18 | E-TASK / reopen's auto-unpark emits its event | char | unit | a parked task carried terminal and then back per #104's note → `reopen --why R` → today `parked` is cleared with **no** `unpark` events row beside the `reopen` row, unlike `set-status`'s auto-unpark; pinned as observed, the fixed contract being asserted by TC-REG-10 | audit:second-pass §2.1; #104 |
+| TC-SW-19 | this reference §10 / re-import into a carrying instance | char | cli | `import` a corpus → `import` the same corpus again → today the worklog rows duplicate silently (the fixed contract is asserted by TC-EVENT-39, the `pending #130` row — #130 is an amendment-routed task and has no §10 regression row; this row pins today's sequence observable) | audit:second-pass; #130 |
+| TC-SW-20 | this reference §3 / the table-backed machines (umbrella) | contract | prop | rapid state machine: random verb sequences over epics/stories/tasks/criteria/links with matrix-derived preconditions → after every action `verify` (full) exits 0 and no matrix-illegal state is reachable | the reference §3; spec:§5, §7 |
+| TC-SW-21 | this reference §3 / the table-backed machines × failure replay (umbrella) | contract | prop | any TC-SW-20 failure shrinks to a minimal action sequence and replays from the persisted failure file | format authority §5 |
 
 ## 12. What is deliberately not covered
 
@@ -2824,8 +2829,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 1: **1561 cases** across 28 section prefixes —
-`contract` 1305, `pending` 48, `char` 179, `regression` 29.
+As of revision 1: **1564 cases** across 28 section prefixes —
+`contract` 1307, `pending` 47, `char` 181, `regression` 29.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -2841,11 +2846,11 @@ As of revision 1: **1561 cases** across 28 section prefixes —
 | TC-META | 55 | TC-OBS | 86 |
 | TC-EVENT | 49 | TC-IMP | 63 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
-| TC-INST | 30 | TC-MIG | 11 |
+| TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 29 | TC-SW | 21 |
 
-The `pending` cases trace to the routed amendment tasks #104, #126,
-#127, #128, #129, #130, #131, #132, #133, #134, #135; the `regression`
+The `pending` cases trace to the routed amendment tasks #126, #127,
+#128, #129, #130, #131, #132, #133, #134, #135; the `regression`
 rows to #93–#98 and #101–#123, one row per task. When one of those tasks
 lands, its `pending`/`regression` cases flip from expected-fail to
 required-pass, and the flip is the landing's acceptance evidence — phase
