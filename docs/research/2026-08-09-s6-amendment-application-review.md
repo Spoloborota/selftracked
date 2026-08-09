@@ -84,9 +84,10 @@ signed all twelve fork resolutions and ruled #136 the strict way —
 the load door validates the three configuration values against
 `config set`'s domain, applied as the owner-directed amendment
 `load-validates-the-configuration-values` (spec rev 3.65), its code
-riding #129 beside the key filter. One row stays open: the accepted
+riding #129 beside the key filter. The last row — the accepted
 residue that the read-verb heal's locking discipline is unstated
-(inert until a second schema version exists).
+(inert until a second schema version exists) — the owner accepted the
+same day, closing the ledger at fourteen of fourteen rows terminal.
 
 ## Where the round's raw material lives
 
