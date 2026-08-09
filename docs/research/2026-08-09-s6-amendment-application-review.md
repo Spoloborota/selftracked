@@ -79,12 +79,14 @@ of the fix diff.
 The independent verifier re-derived all ledger ids against commit
 2037b68: every fix LANDED, and the mandatory deleted-line walk of the
 fix batch found zero fix-loss. Ledger arithmetic by script: 14 rows,
-11 verified-landed, 3 pending the owner — the #136 decision, the
-accepted residue that the read-verb heal's locking discipline stays
-unstated (inert until a second schema version exists), and the
-consolidated list of proposal-internal forks the applier resolved under
-the blanket ratification, which the S6 close report puts to the owner
-for explicit per-fork sign-off.
+11 verified-landed, 3 initially pending the owner. Same day the owner
+signed all twelve fork resolutions and ruled #136 the strict way —
+the load door validates the three configuration values against
+`config set`'s domain, applied as the owner-directed amendment
+`load-validates-the-configuration-values` (spec rev 3.65), its code
+riding #129 beside the key filter. One row stays open: the accepted
+residue that the read-verb heal's locking discipline is unstated
+(inert until a second schema version exists).
 
 ## Where the round's raw material lives
 

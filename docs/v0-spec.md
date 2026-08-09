@@ -1,6 +1,6 @@
 # selftracked v0 — Specification
 
-Status: **DRAFT, revision 3.64 — for owner review.** Revision history: rev 1 →
+Status: **DRAFT, revision 3.65 — for owner review.** Revision history: rev 1 →
 five-lens adversarial critic round + paper-migration fit analysis + two
 research passes (see `docs/research/`) → rev 2 → second critic round with
 empirical schema testing + delta fit analysis → rev 3 → third (convergence)
@@ -241,7 +241,12 @@ discriminator routed to the code task; the two new refusal obligations
 that echo untrusted tokens (unknown section, unknown meta key) are
 bounded; and the §8.5 filter and epic-row precheck carry their inline
 routed-as-a-task markers, §6.1 naming the redump heal among gate writes
-(rev 3.64) → this revision.
+(rev 3.64) → the owner signed the S6 fork resolutions and ruled the
+review's SEC-3 seam closed the strict way: the load door validates the
+three configuration values against `config set`'s §6.2 domain, hard
+refusal naming key and domain, code riding the same task as the key
+filter (owner-directed amendment
+`load-validates-the-configuration-values`, rev 3.65) → this revision.
 
 Markers: **[DECIDED]** — settled by the owner. **[RESOLVED-BY-EVIDENCE]** —
 adopts the verdict of documented research (cited); owner can veto.
@@ -1361,9 +1366,22 @@ mechanically, not by hope:
    key **bounded** — dump-supplied text never reaches a refusal message
    unbounded — like the unknown-table refusal above, because this door
    is the security boundary this section declares and §16's fuzzing
-   mandate exists for (filter routed as a code task). New keys arrive
-   only with schema versions, which is what makes the set closed per
-   version. The build then stamps `PRAGMA
+   mandate exists for (filter routed as a code task). The three
+   configuration **values** are held to the same door (amendment
+   `load-validates-the-configuration-values`, owner-directed from the
+   S6 review): a `production_globs`, `idle_days` or `prime_cap` value
+   outside the domain `config set` enforces (§6.2 — canonical decimal
+   positive integers; parseable globs, the empty opt-out included) is
+   the same hard refusal, naming the key and the domain with the
+   dump-supplied text bounded — otherwise a crafted dump plants a value
+   no verb could have written and R10's tamper argument goes silently
+   void; a legitimately old dump carrying a pre-canonical spelling
+   refuses with the repair named (re-set canonically at the source,
+   re-dump). The two system keys need no value clause here —
+   `schema_version` is checked against the header above,
+   `events_archived_through` is bound by the load battery's R9. New
+   keys arrive only with schema versions, which is what makes the set
+   closed per version. The build then stamps `PRAGMA
    user_version`/`application_id` from the `meta.schema_version` row (the
    dump carries no PRAGMAs, and a freshly built DB defaults to 0 — without
    this stamp the next verb would spuriously re-migrate a current DB) and
