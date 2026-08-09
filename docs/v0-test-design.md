@@ -1,0 +1,2814 @@
+# selftracked v0 — test-case design
+
+Revision 1, 2026-08-09.
+
+Status: this is the **phase-3 deliverable** of epic `stabilization` (story
+S4, epic criterion 4): the test-case design over the state space the
+spec-derived oracle models. It enumerates state and cross-entity
+combinations from exactly these inputs — `docs/v0-entity-state-reference.md`
+(Revision 2, "the reference" below), the two divergence audits
+(`docs/research/2026-07-27-model-vs-code-divergence-audit.md`,
+`docs/research/2026-07-27-divergence-audit-second-pass.md`), and the
+adjudicated defect tasks they filed — with explicit pruning rules, and
+states what it deliberately does not cover. Its format authority for how
+cases will eventually be implemented is
+`docs/research/2026-07-26-go-testing-practices.md`; its coverage-technique
+authority is `docs/research/2026-07-26-entity-lifecycle-modeling-practices.md`
+recommendations 4–5 (0-switch floor with reserved 1-switch escalation;
+pairwise across entity-state factors), which that document assigned to
+phase 3. **This document designs tests; it implements none.** The
+implementation vehicle, ordering and governance are phase 4's to settle.
+
+## 1. How to read this document
+
+**Case identity.** Every case has an id `TC-<SECTION>-<n>`, unique within
+its section table; the section prefixes are fixed in the section headings
+below. A case is one row of one table. Ranges never appear: one row, one
+case.
+
+**Row format.** Every case table carries the same six columns:
+
+| Column | Content |
+|---|---|
+| `id` | `TC-<SECTION>-<n>` |
+| `target` | The cell, rule or claim under test, in the reference's own address scheme (`E-TASK / DONE × reopen`, `this reference §2.1 / leftover tokens`, `PAIR / <row> × <event>`) — or a task id for regression cases |
+| `class` | One of the four case classes below |
+| `vehicle` | The implementation shape the case is designed for: `unit` (table-driven against real SQLite), `cli` (testscript end-to-end, exit codes and messages), `prop` (rapid state-machine / property), `fuzz` (a seed family for the §16-mandated fuzzing) — per the format authority's recommendations 1, 6 and 8 |
+| `case` | Setup → action → expected outcome, terse |
+| `cites` | The provenance the expectation rests on: the reference's cell address is the target column's job, so this column carries what grounds the *expected value* — `spec:§N` as the reference's cell states it, an `SS-n`/`T-n` id, an `audit:` mark, or `#N` for a task |
+
+**The four case classes.**
+
+- `contract` — the expectation is a spec-anchored claim the reference
+  carries with a `spec:§N` mark and the shipped binary is expected to meet
+  today. A failure is a defect in the code or the spec. Refused
+  transitions and refusal shapes are `contract` cases like any other —
+  a refused cell is a cell (the reference §2).
+- `pending` — the expectation is a ratified amendment's contract the code
+  does not yet keep; the reference states both truths and names the routed
+  task. The case asserts the **amended** contract and is expected to fail
+  until its task lands; its `cites` cell names the task (`pending #N`).
+  Where today's behaviour is itself load-bearing (a recovery path, a
+  security posture), a paired `contract` case pins it explicitly; otherwise
+  the pending case stands alone and today's behaviour is not asserted.
+- `char` — characterization: the case pins **observed behaviour** where
+  the reference records a silence (`SS-n`), a tension (`T-n`), or an
+  `audit:` observation, so that phase 4 detects *drift*, not correctness.
+  A `char` case never asserts that the pinned behaviour is right, and a
+  failure is a question for the register entry it cites, not a defect
+  verdict.
+- `regression` — the case is constructed from an adjudicated defect task
+  (#93–#98, #101–#123): it asserts the **fixed** contract the adjudication
+  established and is expected to fail until the fix lands. Every one of
+  the **29** defect tasks in that range — the 28 adjudicated defects the
+  audits count plus the #98 bundle, which the audit's "5 + 23" arithmetic
+  lists but does not count — has exactly one such case in §10: by
+  construction, none omitted.
+
+**The both-truths device, inherited.** The reference (Revision 2) states,
+for every cell whose ratified contract rides an unlanded code task, both
+what the binary does today and what the amendment obliges. This document
+inherits that split as the `contract`/`pending` class pair: no single case
+ever asserts both truths, and no `pending` case is counted as coverage of
+today's behaviour. The paired today-truth case takes the class its own
+anchor gives it: `contract` where the reference states today's behaviour
+with a `spec:§N` mark, `char` where the only anchor is an `audit:`
+observation — an audit-observed today-truth is a drift pin, not a
+contract.
+
+**Citation contract.** Every case cites its oracle row (the `target`
+column, in the reference's §14 address scheme) or its audit finding / task
+id (regression cases). A row missing both is a defect in this document.
+The traceability counts in §13 are computed by script over these columns,
+never by hand.
+
+**What "expected" means for exit codes and messages.** Exit codes are
+asserted literally (`0`/`1`/`2` per the reference §2's contract). Message
+text is asserted only where the reference marks it normative; §6.3-example
+strings are asserted as *topic, not wording* (the reference §2, "§6.3 is
+illustrative"). A case that needs a message merely to disambiguate which
+refusal fired says so in its `case` cell.
+
+## 2. Coverage model and pruning rules
+
+The coverage model is stated as numbered pruning rules P1–P9. Every case
+table below is derived under them, and every deliberate omission in §12
+names the rule that prunes it. The rules are the phase-3 halves of the
+coverage-technique authority's recommendations 4–5, plus the domain rules
+the reference's own structure dictates.
+
+- **P1 — transition-cell coverage, 0-switch floor, no sampling.** Every
+  cell of every transition table in the reference — specified transitions,
+  refused cells, `self` cells, `n/a` cells — gets exactly one case, unless
+  a later rule prunes it by name. Matrix cells are **not** sampled down to
+  representatives: the transition matrices are data (per-pair trigger
+  clauses), a wrong entry is exactly the defect class under test, and a
+  table-driven case per cell is one line each (format authority §3). Entry
+  edges are covered from the Creation fields, per the reference §2's
+  derivation rule; the declared beneath-table lists and the reference §10
+  are in scope by the same rule.
+- **P2 — 1-switch escalation, reserved and named.** Consecutive-pair
+  sequences are enumerated only for the machines where a guard reads
+  history or a prior event arms a later one — the reserve the
+  coverage-technique authority's recommendation 4 grants. The escalated
+  set is fixed in §11: the E-SIDECAR divergence machine, the E-DB version
+  gate and its migration race, the E-SKIP marker's write-then-convert
+  pair, the WIP slot across `story start`/restart, the terminal-epic
+  post-close write set, `reopen`'s auto-unpark chain, and re-`import` into
+  a carrying instance. Everything else stays at the 0-switch floor;
+  order-sensitive bugs deeper than one pair are accepted as uncovered
+  (§12).
+- **P3 — equivalence classes over value domains.** Every value domain the
+  reference declares (status vocabularies, key families, role vocabulary,
+  the `commits` three-form domain, flag payloads, reference forms) is
+  partitioned into equivalence classes; one representative case per class.
+  A partition and its classes are named in the section that uses them.
+- **P4 — boundary values at every declared boundary.** Where a domain has
+  a stated edge, the cases sit on both sides of it: the C0+DEL write gate
+  (`0x1F` refused, `0x20` stored, `0x7E` stored, `0x7F` refused, `0x80`
+  and U+2028 stored — spec:§8.1's deliberate set), `prime_cap` at the cap
+  and cap+1, `idle_days` at 0 and 1, canonical-decimal spellings per the
+  #131 domain, the empty string as the absent-flag sentinel, and the
+  `--limit`/cap edges each listing surface states.
+- **P5 — pairwise across orthogonal dimensions.** The reference §8's
+  dimensions are crossed with entity states by pairwise (2-wise) sampling,
+  not Cartesian product; escalation to 3-wise only where the reference
+  states a three-way coupling (named in §7: `parked` × status × terminal
+  epic; `archived` × `role='home'` × `link archive`; `--legacy` × terminal
+  insertion × events marking). NIST's interaction rule grounds the
+  sampling (coverage-technique authority, recommendation 5); a 4-way-only
+  defect is accepted as uncovered (§12).
+- **P6 — shared rules proven once, sampled per verb.** The dispatcher
+  shape rules (the reference §2.1) and the two every-entity invariants
+  (the reference §2.2) are proven as rules — each against a small set of
+  deliberately different verbs — plus a pairwise sample of (rule × verb)
+  pairs, never the full verb × rule Cartesian. Which verbs represent
+  which shape is fixed in §6.
+- **P7 — live spec-silent entries get characterization only where a
+  covered cell carries them.** A live `SS-n` cited by a transition-table
+  cell, a Creation field or a producer row this document covers gets one
+  `char` case **per carrying cell** — P1's one-case-per-cell floor
+  outranks any one-per-id reading, and a register id cited by several
+  covered cells yields one row at each, the multiplicity declared in the
+  section's preamble. A live `SS-n` that surfaces in no covered cell —
+  register-only silences — is excluded and listed in §12 with its id. No
+  `SS-n` gets a `contract` case: a silence has no contract to assert (the
+  reference §14).
+- **P8 — live tensions are pinned, never resolved.** A live `T-n` gets at
+  most one `char` case **per carrying cell**, pinning the behaviour the
+  binary exhibits at that point of tension, cited to the `T-n`; no case
+  asserts either reading as correct, and no two rows pin the same cell.
+  Tensions unreachable without raw-SQL tampering are excluded and listed
+  in §12.
+- **P9 — out of scope by the reference's own scope table.** Everything
+  the reference §11 excludes stays excluded here: deferred verbs and
+  machinery, `epic reopen` (never), multi-writer, the prose/authoring
+  layer, harness configuration beyond the three-branch fallback, hostile
+  filesystem containment (adr:0001), and any claim about implementation
+  internals the oracle does not model. Fuzzing is designed as seed
+  families only (`fuzz` vehicle rows name the domain and the boundary
+  they seed); the fuzzing campaign itself is §16's mandate and phase 4's
+  work. Performance, concurrency beyond the stated migration races, and
+  platform-specific filesystem semantics are uncovered and say so in §12.
+
+**Vehicle mapping, stated once.** Matrix and trigger cells → `unit`
+(table-driven, real SQLite, never a mock — format authority recommendations
+1–2); verb-surface refusals, exit codes, JSON shapes, hook behaviour →
+`cli` (testscript; binary coverage via `GOCOVERDIR` per recommendation 8);
+the §11 sequence suite and the verb-sequence invariants → `prop`
+(`pgregory.net/rapid` state machine, recommendation 6); parser boundaries →
+`fuzz` seed families (spec:§16). A case's vehicle is a design assignment,
+not an implementation promise; phase 4 may re-vehicle a case with its
+reasons on record.
+
+
+## 3. The work-tracking entities
+
+The five cards of the reference §5 hold the tracker's own subject matter, and
+the two below are the ones the rest of that section leans on: the epic owns the
+terminal guard every other write class is measured against, and the criterion
+owns the close gate's only executable condition. Both carry a transition table
+whose cells this section covers one-for-one under P1, plus the declared
+beneath-table lists the reference §2 admits into derivation.
+
+### 3.1 TC-EPIC — E-EPIC (the reference §5.1)
+
+State space BACKLOG / ACTIVE / PAUSED / CLOSED / DISSOLVED, with CLOSED and
+DISSOLVED terminal and no `epic reopen` (spec:§17, out of scope by P9). The
+reference §5.1.1's event columns are the four lifecycle verbs — `epic
+activate`, `epic pause --why`, `epic close`, `epic dissolve --why` — with the
+entry edges in the Creation field. The reference §5.1.2 is **transposed**:
+write classes are rows, epic states are columns, and CLOSED is split by
+provenance (by verb / by import), so its cells are cited `this reference
+§5.1.2 / <row> × <col>`. Equivalence classes declared for this subsection
+(P3): homed-task statuses partition into `{OPEN, IN-REVIEW, NEEDS-TRIAGE}`
+(blocking, representative OPEN) and `{DONE, WONT-DO, DUPLICATE, LABEL}`
+(non-blocking, representative DONE); story statuses partition into
+`{PLANNED, READY, BLOCKED}` (cascade-eligible), `{IN-PROGRESS}` (dissolve
+blocker) and `{DONE, DISSOLVED}` (terminal); the `commits` domain is
+E-WORKLOG's and only its `legacy:` boundary — named by close condition (5) —
+is exercised here. Boundaries (P4): `prime_cap` at cap and cap+1, `idle_days`
+at 1 with an append inside and outside the window, `status_note` empty versus
+non-empty, and the one-story / two-story edge of close condition (6).
+
+**Creation, deletion and card-level invariants.**
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-EPIC-01 | `E-EPIC / Creation (i)` | contract | cli | no epic with this slug → `epic create SLUG --goal G` → exit 0, row at BACKLOG (schema default), `epic` events row | spec:§5.3, §6.2 |
+| TC-EPIC-02 | `E-EPIC / attributes: goal non-empty` | contract | unit | fresh DB → INSERT an epic with `goal = ''` → CHECK aborts, exit 1, no row | spec:§5.3 |
+| TC-EPIC-03 | `E-EPIC / Creation (i), existing slug` | contract | cli | epic `e` exists → `epic create e --goal G2` → exit 1, `goal` unchanged, no second row | spec:§5.3, §6.2 |
+| TC-EPIC-04 | `E-EPIC / Creation (i), existing slug` | char | cli | epic `e` exists → `epic create e --goal G2` → pin which layer refuses (verb pre-check vs PRIMARY KEY) and the JSON `error.code` emitted | SS-57, SS-1 |
+| TC-EPIC-05 | `E-EPIC / Creation (ii)` | contract | cli | corpus declaring an epic at CLOSED → `import` → row inserted at CLOSED, transition matrix not consulted (INSERT path), events rows written so R12 stays green | spec:§10, §5 |
+| TC-EPIC-06 | `E-EPIC / Creation (iii)` | contract | cli | dump carrying `epics` rows → `load` on a clone, and a `user_version < N` DB → migration rebuild → rows re-seated without walking an entry edge; producer detail deferred to the reference §10 | spec:§8.5, §8.6 |
+| TC-EPIC-07 | `E-EPIC / Deletion` | contract | unit | epic row present → `DELETE FROM epics` on an open handle → BEFORE DELETE trigger aborts, row survives | spec:§5, §1 |
+| TC-EPIC-08 | `E-EPIC / invariant 4(b)` | contract | unit | ACTIVE epic, no `meta.active_verb` row → `UPDATE epics SET status='CLOSED', close_sweep='…'` → `epics_close_gate` aborts with `CLOSED/close_sweep are written only by epic close` | spec:§5, §1.1 |
+| TC-EPIC-09 | `E-EPIC / invariant 4(a)` | contract | unit | ACTIVE epic → `UPDATE epics SET status='PAUSED'` leaving `status_note` empty → CHECK aborts (binds any process, not only the driver) | spec:§5.3 |
+| TC-EPIC-10 | `E-EPIC / attributes: close_sweep cross-field CHECK` | contract | unit | ACTIVE epic → `UPDATE` setting `close_sweep` non-empty while status stays ACTIVE → CHECK aborts | spec:§5.3 |
+| TC-EPIC-11 | `E-EPIC / attributes: close_sweep cross-field CHECK` | contract | unit | fresh DB → INSERT an epic at CLOSED with `close_sweep = ''` → CHECK aborts | spec:§5.3 |
+| TC-EPIC-12 | `E-EPIC / invariant 4(d)` | contract | cli | ACTIVE epic holding exactly one story → `epic pause --why`, `epic activate`, `story add` → all exit 0: a zero/one-story epic is legal state, the ≥2 rule binding only at close | spec:§2, §6.4 |
+
+**The reference §5.1.1 — state transitions.** One case per cell; the two
+`self` cells are `char` because what the verb does with a permitted self-edge
+is `SS-2`.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-EPIC-13 | `E-EPIC / BACKLOG × epic activate` | contract | cli | BACKLOG epic → `epic activate` → exit 0, status ACTIVE | spec:§5.3, §6.2 |
+| TC-EPIC-14 | `E-EPIC / BACKLOG × epic pause --why` | contract | unit | BACKLOG epic → `epic pause --why R` → exit 1, `epics_transition` aborts (`illegal epic transition BACKLOG -> PAUSED`), status unchanged | spec:§5, §5.3 |
+| TC-EPIC-15 | `E-EPIC / BACKLOG × epic close` | contract | cli | BACKLOG epic → `epic close` → exit 1 at the verb, refusal about `close` working from ACTIVE or PAUSED and pointing at dissolve; status unchanged | spec:§6.2, §6.4 |
+| TC-EPIC-16 | `E-EPIC / BACKLOG × epic dissolve --why` | contract | cli | BACKLOG epic, no blocking child → `epic dissolve --why R` → exit 0, status DISSOLVED, `R` in `status_note` | spec:§5.3, §6.2 |
+| TC-EPIC-17 | `E-EPIC / ACTIVE × epic activate` | char | cli | ACTIVE epic → `epic activate` → pin the self-edge outcome: no-op, refusal, or rewrite plus events row | SS-2 |
+| TC-EPIC-18 | `E-EPIC / ACTIVE × epic pause --why` | contract | cli | ACTIVE epic → `epic pause --why R` → exit 0, status PAUSED, `status_note = R` | spec:§5.3, §6.2 |
+| TC-EPIC-19 | `E-EPIC / ACTIVE × epic close` | contract | cli | ACTIVE epic satisfying all six conditions → `epic close` → exit 0 and one transaction: `status→CLOSED`, `close_sweep→today`, one events row | spec:§6.4 |
+| TC-EPIC-20 | `E-EPIC / ACTIVE × epic dissolve --why` | contract | cli | ACTIVE epic, no blocking child → `epic dissolve --why R` → exit 0, DISSOLVED, cascade applied | spec:§6.2, §6.4 |
+| TC-EPIC-21 | `E-EPIC / PAUSED × epic activate` | contract | cli | PAUSED epic → `epic activate` → exit 0, status ACTIVE | spec:§5.3, §6.2 |
+| TC-EPIC-22 | `E-EPIC / PAUSED × epic pause --why` | char | cli | PAUSED epic → `epic pause --why R2` → pin the self-edge outcome, `status_note` rewrite included | SS-2 |
+| TC-EPIC-23 | `E-EPIC / PAUSED × epic close` | contract | cli | PAUSED epic satisfying all six conditions → `epic close` → exit 0, status CLOSED (the epic ran) | spec:§6.2, §6.4 |
+| TC-EPIC-24 | `E-EPIC / PAUSED × epic dissolve --why` | contract | cli | PAUSED epic, no blocking child → `epic dissolve --why R` → exit 0, DISSOLVED, cascade applied | spec:§6.2, §6.4 |
+| TC-EPIC-25 | `E-EPIC / CLOSED × epic activate` | contract | unit | CLOSED epic → `epic activate` → exit 1, matrix abort, status unchanged | spec:§5, §5.3 |
+| TC-EPIC-26 | `E-EPIC / CLOSED × epic pause --why` | contract | unit | CLOSED epic → `epic pause --why R` → exit 1, matrix abort, status unchanged | spec:§5, §5.3 |
+| TC-EPIC-27 | `E-EPIC / CLOSED × epic close` | contract | cli | CLOSED epic → `epic close` → exit 1 at the verb (`close` works from ACTIVE or PAUSED); no schema layer is reached, `close_sweep` unchanged | spec:§6.2, §6.4 |
+| TC-EPIC-28 | `E-EPIC / CLOSED × epic dissolve --why` | pending | cli | CLOSED epic with PLANNED stories → `epic dissolve --why R` → `{"error":{"code":"terminal"}}`, exit 1, refused **before** the story cascade runs | pending #127 |
+| TC-EPIC-29 | `E-EPIC / CLOSED × epic dissolve --why` | contract | cli | CLOSED epic with PLANNED stories → `epic dissolve --why R` → exit 1 and nothing persisted: story statuses, worklog and events identical before and after | spec:§6.4 |
+| TC-EPIC-30 | `E-EPIC / DISSOLVED × epic activate` | contract | unit | DISSOLVED epic → `epic activate` → exit 1, matrix abort, status unchanged | spec:§5, §5.3 |
+| TC-EPIC-31 | `E-EPIC / DISSOLVED × epic pause --why` | contract | unit | DISSOLVED epic → `epic pause --why R` → exit 1, matrix abort, status unchanged | spec:§5, §5.3 |
+| TC-EPIC-32 | `E-EPIC / DISSOLVED × epic close` | contract | cli | DISSOLVED epic → `epic close` → exit 1 at the verb, DISSOLVED being outside `close`'s admissible sources exactly as CLOSED is | spec:§6.2 |
+| TC-EPIC-33 | `E-EPIC / DISSOLVED × epic dissolve --why` | pending | cli | DISSOLVED epic with PLANNED stories → `epic dissolve --why R2` → `{"error":{"code":"terminal"}}`, exit 1, nothing written | pending #127 |
+| TC-EPIC-34 | `E-EPIC / DISSOLVED × epic dissolve --why` | char | cli | DISSOLVED epic with PLANNED stories → `epic dissolve --why R2` → pin today's live write: cascade re-runs and commits — rewritten `status_note`, one further worklog row per re-cascaded story, one further epic events row, no per-story events row | SS-2, #127 |
+| TC-EPIC-35 | `E-EPIC / CLOSED × epic close` | char | cli | CLOSED epic, then DISSOLVED epic → `epic close` on each → pin the refusal's JSON code and message shape, and whether either reads like the BACKLOG refusal | SS-14 |
+
+**`epic close`'s six preconditions** — the first list declared beneath the
+reference §5.1.1's table, in coverage scope by the reference §2. Refusal is
+the complete blocker list, exit 1.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-EPIC-36 | `E-EPIC / epic close condition (1)` | contract | cli | ACTIVE epic, two stories, one PLANNED → `epic close` → exit 1, blocker list names the non-terminal story | spec:§6.4 |
+| TC-EPIC-37 | `E-EPIC / epic close condition (1)` | contract | cli | ACTIVE epic, one DONE and one DISSOLVED story, other conditions met → `epic close` → condition (1) does not appear among blockers | spec:§6.4 |
+| TC-EPIC-38 | `E-EPIC / epic close condition (2)` | contract | cli | ACTIVE epic, DONE story whose last non-correction worklog row is non-terminal → `epic close` → exit 1, blocker names condition (2) | spec:§6.4 |
+| TC-EPIC-39 | `E-EPIC / epic close condition (2)` | contract | cli | same epic with a terminal last non-correction row followed by a `--corrects` row → `epic close` → (2) reads the non-correction row and does not block | spec:§5.7, §6.4 |
+| TC-EPIC-40 | `E-EPIC / epic close condition (2)` | char | cli | ACTIVE epic, terminal story carrying no worklog row at all → `epic close` → pin whether (2) passes, blocks, or errors | SS-15 |
+| TC-EPIC-41 | `E-EPIC / epic close condition (3)` | contract | cli | ACTIVE epic, one runnable criterion whose command exits non-zero → `epic close` → exit 1, the failing criterion listed among the blockers | spec:§6.4 |
+| TC-EPIC-42 | `E-EPIC / epic close condition (3)` | contract | cli | ACTIVE epic, two runnable criteria both failing → `epic close` → only the first is named; the list is complete over conditions, not over criteria | spec:§6.2, §6.4, audit:second-pass §2.3 |
+| TC-EPIC-43 | `E-EPIC / epic close condition (4)` | contract | cli | ACTIVE epic with an OPEN task homed to it, all else met → `epic close` → exit 1, blocker names the task | spec:§6.4 |
+| TC-EPIC-44 | `E-EPIC / epic close condition (4)` | contract | cli | same epic with the task moved to DONE → `epic close` → (4) does not appear among blockers | spec:§6.4 |
+| TC-EPIC-45 | `E-EPIC / epic close condition (5)` | contract | cli | ACTIVE epic, DONE story whose DONE worklog row has empty `commits` → `epic close` → exit 1, blocker names condition (5) | spec:§6.4 |
+| TC-EPIC-46 | `E-EPIC / epic close condition (5)` | contract | cli | same story with `commits` spelled `legacy:` → `epic close` → (5) passes, and the refusal-free path is visibly reached with the `legacy:` form intact | spec:§6.4 |
+| TC-EPIC-47 | `E-EPIC / epic close condition (6)` | contract | cli | ACTIVE epic with exactly one story, all else met → `epic close` → exit 1, blocker names the ≥2-stories condition | spec:§2, §6.4 |
+| TC-EPIC-48 | `E-EPIC / epic close condition (6)` | contract | cli | ACTIVE epic with one DONE and one DISSOLVED story → `epic close` → (6) satisfied: any status counts | spec:§6.4 |
+| TC-EPIC-49 | `E-EPIC / epic close, complete blocker list` | contract | cli | ACTIVE epic failing (1) and (4) at once → `epic close` → one refusal naming both, not the first alone | spec:§6.4 |
+| TC-EPIC-50 | `E-EPIC / epic close, no partial close` | contract | cli | ACTIVE epic failing one condition → `epic close` → status, `close_sweep`, events and `meta.active_verb` all unchanged afterwards | spec:§6.4 |
+
+**`epic dissolve`'s preconditions and story cascade** — the second declared
+list beneath the same table.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-EPIC-51 | `E-EPIC / epic dissolve preconditions` | contract | cli | ACTIVE epic with an IN-PROGRESS story → `epic dissolve --why R` → exit 1, epic and story unchanged | spec:§6.2 |
+| TC-EPIC-52 | `E-EPIC / epic dissolve preconditions` | contract | cli | ACTIVE epic with an IN-REVIEW task homed to it → `epic dissolve --why R` → exit 1, blocker names the task | spec:§6.2 |
+| TC-EPIC-53 | `E-EPIC / epic dissolve preconditions` | contract | cli | ACTIVE epic with a parked OPEN task homed to it → `epic dissolve --why R` → exit 1, blocker message suggests `unpark` / `edit --detach` | spec:§6.2 |
+| TC-EPIC-54 | `E-EPIC / epic dissolve cascade` | contract | cli | ACTIVE epic with one PLANNED, one READY and one BLOCKED story → `epic dissolve --why R` → exit 0, all three DISSOLVED in the same transaction, each with a DISSOLVED worklog row | spec:§6.2 |
+| TC-EPIC-55 | `E-EPIC / epic dissolve cascade` | contract | cli | ACTIVE epic with a DONE and an already-DISSOLVED story → `epic dissolve --why R` → neither is re-written and no extra worklog row appears for them | spec:§6.2 |
+| TC-EPIC-56 | `E-EPIC / epic dissolve preconditions` | contract | cli | ACTIVE epic with an IN-PROGRESS story and a PLANNED story → `epic dissolve --why R` → exit 1 and the PLANNED story is still PLANNED (no half-applied cascade) | spec:§6.2, §6.4 |
+
+**The reference §5.1.2 — writes guarded by epic state.** Transposed table:
+one case per cell, fourteen write classes across six state columns.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-EPIC-57 | `this reference §5.1.2 / criteria add × BACKLOG` | contract | cli | BACKLOG epic → `criteria add SLUG --text T` → exit 0, row stored | spec:§6.4 |
+| TC-EPIC-58 | `this reference §5.1.2 / criteria add × ACTIVE` | contract | cli | ACTIVE epic → `criteria add SLUG --text T` → exit 0, row stored | spec:§6.4 |
+| TC-EPIC-59 | `this reference §5.1.2 / criteria add × PAUSED` | contract | cli | PAUSED epic → `criteria add SLUG --text T` → exit 0, row stored | spec:§6.4 |
+| TC-EPIC-60 | `this reference §5.1.2 / criteria add × CLOSED (by verb)` | contract | cli | verb-closed epic → `criteria add SLUG --text T` → `{"code":"terminal"}`, exit 1, no row | spec:§6.4 |
+| TC-EPIC-61 | `this reference §5.1.2 / criteria add × CLOSED (by import)` | contract | cli | epic imported at CLOSED → `criteria add SLUG --text T` → `{"code":"terminal"}`, exit 1, no row | spec:§6.4 |
+| TC-EPIC-62 | `this reference §5.1.2 / criteria add × DISSOLVED` | contract | cli | DISSOLVED epic → `criteria add SLUG --text T` → `{"code":"terminal"}`, exit 1, no row | spec:§6.4 |
+| TC-EPIC-63 | `this reference §5.1.2 / criteria met × BACKLOG` | contract | cli | BACKLOG epic, attested criterion → `criteria met SLUG SEQ --evidence E` → exit 0, `met=1` | spec:§6.4 |
+| TC-EPIC-64 | `this reference §5.1.2 / criteria met × ACTIVE` | contract | cli | ACTIVE epic, attested criterion → `criteria met SLUG SEQ --evidence E` → exit 0, `met=1` | spec:§6.4 |
+| TC-EPIC-65 | `this reference §5.1.2 / criteria met × PAUSED` | contract | cli | PAUSED epic, attested criterion → `criteria met SLUG SEQ --evidence E` → exit 0, `met=1` | spec:§6.4 |
+| TC-EPIC-66 | `this reference §5.1.2 / criteria met × CLOSED (by verb)` | contract | cli | verb-closed epic, attested criterion → `criteria met …` → `{"code":"terminal"}`, exit 1, `met` unchanged | spec:§6.4 |
+| TC-EPIC-67 | `this reference §5.1.2 / criteria met × CLOSED (by import)` | contract | cli | import-closed epic, attested criterion → `criteria met …` → `{"code":"terminal"}`, exit 1, `met` unchanged | spec:§6.4 |
+| TC-EPIC-68 | `this reference §5.1.2 / criteria met × DISSOLVED` | contract | cli | DISSOLVED epic, attested criterion → `criteria met …` → `{"code":"terminal"}`, exit 1, `met` unchanged | spec:§6.4 |
+| TC-EPIC-69 | `this reference §5.1.2 / criteria check × BACKLOG` | contract | cli | BACKLOG epic with a runnable criterion → `criteria check SLUG` → runs and records the evidence | spec:§6.2 |
+| TC-EPIC-70 | `this reference §5.1.2 / criteria check × ACTIVE` | contract | cli | ACTIVE epic with a runnable criterion → `criteria check SLUG` → runs and records the evidence | spec:§6.2 |
+| TC-EPIC-71 | `this reference §5.1.2 / criteria check × PAUSED` | contract | cli | PAUSED epic with a runnable criterion → `criteria check SLUG` → runs and records the evidence | spec:§6.2 |
+| TC-EPIC-72 | `this reference §5.1.2 / criteria check × CLOSED (by verb)` | contract | cli | verb-closed epic with a runnable criterion → `criteria check SLUG` → runs, records nothing (`evidence`/`met` byte-identical after), prints that it did not | spec:§6.2 |
+| TC-EPIC-73 | `this reference §5.1.2 / criteria check × CLOSED (by import)` | contract | cli | import-closed epic with a runnable criterion → `criteria check SLUG` → same report-only behaviour, no provenance clause applying | spec:§6.2, §7 R16 |
+| TC-EPIC-74 | `this reference §5.1.2 / criteria check × DISSOLVED` | contract | cli | DISSOLVED epic with a runnable criterion → `criteria check SLUG` → runs, records nothing | spec:§6.2 |
+| TC-EPIC-75 | `this reference §5.1.2 / story add × BACKLOG` | contract | cli | BACKLOG epic → `story add SLUG --title T` → exit 0, story at PLANNED | spec:§6.4 |
+| TC-EPIC-76 | `this reference §5.1.2 / story add × ACTIVE` | contract | cli | ACTIVE epic → `story add SLUG --title T` → exit 0, story at PLANNED | spec:§6.4 |
+| TC-EPIC-77 | `this reference §5.1.2 / story add × PAUSED` | contract | cli | PAUSED epic → `story add SLUG --title T` → exit 0, story at PLANNED | spec:§6.4 |
+| TC-EPIC-78 | `this reference §5.1.2 / story add × CLOSED (by verb)` | contract | cli | verb-closed epic → `story add …` → `{"code":"terminal"}`, exit 1, no story | spec:§6.4 |
+| TC-EPIC-79 | `this reference §5.1.2 / story add × CLOSED (by import)` | contract | cli | import-closed epic → `story add …` → `{"code":"terminal"}`, exit 1, no story | spec:§6.4 |
+| TC-EPIC-80 | `this reference §5.1.2 / story add × DISSOLVED` | contract | cli | DISSOLVED epic → `story add …` → `{"code":"terminal"}`, exit 1, no story | spec:§6.4 |
+| TC-EPIC-81 | `this reference §5.1.2 / story transitions × BACKLOG` | contract | cli | BACKLOG epic, PLANNED story → `story ready` → no terminal guard fires; the outcome is E-STORY's | spec:§6.4 |
+| TC-EPIC-82 | `this reference §5.1.2 / story transitions × ACTIVE` | contract | cli | ACTIVE epic, READY story → `story start` → no terminal guard fires; the outcome is E-STORY's | spec:§6.4 |
+| TC-EPIC-83 | `this reference §5.1.2 / story transitions × PAUSED` | contract | cli | PAUSED epic, IN-PROGRESS story → `story block` → no terminal guard fires; the outcome is E-STORY's | spec:§6.4 |
+| TC-EPIC-84 | `this reference §5.1.2 / story transitions × CLOSED (by verb)` | contract | cli | verb-closed epic, story present → each of `ready`, `start`, `block`, `unblock`, `done` → `{"code":"terminal"}`, exit 1 | spec:§6.4 |
+| TC-EPIC-85 | `this reference §5.1.2 / story transitions × CLOSED (by import)` | contract | cli | import-closed epic, story present → the same five verbs → `{"code":"terminal"}`, exit 1 | spec:§6.4 |
+| TC-EPIC-86 | `this reference §5.1.2 / story transitions × DISSOLVED` | contract | cli | DISSOLVED epic, story present → the same five verbs → `{"code":"terminal"}`, exit 1 | spec:§6.4 |
+| TC-EPIC-87 | `this reference §5.1.2 / story dissolve of a non-terminal story × BACKLOG` | contract | cli | BACKLOG epic, PLANNED story → `story dissolve … --why R` → no terminal guard; the outcome is E-STORY's | spec:§6.4 |
+| TC-EPIC-88 | `this reference §5.1.2 / story dissolve of a non-terminal story × ACTIVE` | contract | cli | ACTIVE epic, READY story → `story dissolve … --why R` → no terminal guard; the outcome is E-STORY's | spec:§6.4 |
+| TC-EPIC-89 | `this reference §5.1.2 / story dissolve of a non-terminal story × PAUSED` | contract | cli | PAUSED epic, BLOCKED story → `story dissolve … --why R` → no terminal guard; the outcome is E-STORY's | spec:§6.4 |
+| TC-EPIC-90 | `this reference §5.1.2 / story dissolve of a non-terminal story × CLOSED (by verb)` | contract | cli | verb-closed epic left holding a PLANNED story → `story dissolve … --why R` → exit 0, the named carve-out: story DISSOLVED with its worklog row | spec:§6.4 |
+| TC-EPIC-91 | `this reference §5.1.2 / story dissolve of a non-terminal story × CLOSED (by import)` | contract | cli | import-closed epic holding a PLANNED story → `story dissolve … --why R` → `{"code":"terminal"}`, exit 1: this population never passed the close gate | spec:§6.4 |
+| TC-EPIC-92 | `this reference §5.1.2 / story dissolve of a non-terminal story × DISSOLVED` | contract | cli | DISSOLVED epic holding a PLANNED story → `story dissolve … --why R` → `{"code":"terminal"}`, exit 1 | spec:§6.4 |
+| TC-EPIC-93 | `this reference §5.1.2 / create --epic / edit --epic × BACKLOG` | contract | cli | BACKLOG epic → `create --epic SLUG` and `edit N --epic SLUG` → exit 0, task homed | spec:§6.4 |
+| TC-EPIC-94 | `this reference §5.1.2 / create --epic / edit --epic × ACTIVE` | contract | cli | ACTIVE epic → `create --epic SLUG` and `edit N --epic SLUG` → exit 0, task homed | spec:§6.4 |
+| TC-EPIC-95 | `this reference §5.1.2 / create --epic / edit --epic × PAUSED` | contract | cli | PAUSED epic → `create --epic SLUG` and `edit N --epic SLUG` → exit 0, task homed | spec:§6.4 |
+| TC-EPIC-96 | `this reference §5.1.2 / create --epic / edit --epic × CLOSED (by verb)` | contract | cli | verb-closed epic → `create --epic SLUG` → `{"code":"terminal"}`, exit 1, no task homed | spec:§6.4 |
+| TC-EPIC-97 | `this reference §5.1.2 / create --epic / edit --epic × CLOSED (by import)` | contract | cli | import-closed epic → `edit N --epic SLUG` → `{"code":"terminal"}`, exit 1, homing unchanged | spec:§6.4 |
+| TC-EPIC-98 | `this reference §5.1.2 / create --epic / edit --epic × DISSOLVED` | contract | cli | DISSOLVED epic → `create --epic SLUG` → `{"code":"terminal"}`, exit 1 | spec:§6.4 |
+| TC-EPIC-99 | `this reference §5.1.2 / reopen of a task homed here × BACKLOG` | contract | cli | BACKLOG epic, DONE task homed to it → `reopen N --why R` → exit 0, task OPEN | spec:§6.4 |
+| TC-EPIC-100 | `this reference §5.1.2 / reopen of a task homed here × ACTIVE` | contract | cli | ACTIVE epic, DONE task homed to it → `reopen N --why R` → exit 0, task OPEN | spec:§6.4 |
+| TC-EPIC-101 | `this reference §5.1.2 / reopen of a task homed here × PAUSED` | contract | cli | PAUSED epic, DONE task homed to it → `reopen N --why R` → exit 0, task OPEN | spec:§6.4 |
+| TC-EPIC-102 | `this reference §5.1.2 / reopen of a task homed here × CLOSED (by verb)` | contract | cli | verb-closed epic, DONE task homed to it → `reopen N --why R` → `{"code":"terminal"}`, exit 1, and the refusal names `edit <id> --detach` as the repair | spec:§6.4, §7 R16 |
+| TC-EPIC-103 | `this reference §5.1.2 / reopen of a task homed here × CLOSED (by import)` | contract | cli | import-closed epic, DONE task homed to it → `reopen N --why R` → `{"code":"terminal"}`, exit 1 | spec:§6.4 |
+| TC-EPIC-104 | `this reference §5.1.2 / reopen of a task homed here × DISSOLVED` | contract | cli | DISSOLVED epic, DONE task homed to it → `reopen N --why R` → `{"code":"terminal"}`, exit 1 | spec:§6.4 |
+| TC-EPIC-105 | `this reference §5.1.2 / edit of the epic's goal or a story's fields × BACKLOG` | contract | cli | BACKLOG epic → `edit` the epic's goal, then a story's title → exit 0 both | spec:§6.4 |
+| TC-EPIC-106 | `this reference §5.1.2 / edit of the epic's goal or a story's fields × ACTIVE` | contract | cli | ACTIVE epic → `edit` the epic's goal, then a story's title → exit 0 both | spec:§6.4 |
+| TC-EPIC-107 | `this reference §5.1.2 / edit of the epic's goal or a story's fields × PAUSED` | contract | cli | PAUSED epic → `edit` the epic's goal, then a story's title → exit 0 both | spec:§6.4 |
+| TC-EPIC-108 | `this reference §5.1.2 / edit of the epic's goal or a story's fields × CLOSED (by verb)` | contract | cli | verb-closed epic → `edit` its goal → `{"code":"terminal"}`, exit 1, goal unchanged | spec:§6.4 |
+| TC-EPIC-109 | `this reference §5.1.2 / edit of the epic's goal or a story's fields × CLOSED (by import)` | contract | cli | import-closed epic → `edit` a story's title → `{"code":"terminal"}`, exit 1 | spec:§6.4 |
+| TC-EPIC-110 | `this reference §5.1.2 / edit of the epic's goal or a story's fields × DISSOLVED` | contract | cli | DISSOLVED epic → `edit` its goal → `{"code":"terminal"}`, exit 1 | spec:§6.4 |
+| TC-EPIC-111 | `this reference §5.1.2 / edit --detach × BACKLOG` | contract | cli | BACKLOG epic, task homed to it → `edit N --detach` → exit 0, task unhomed | spec:§6.4 |
+| TC-EPIC-112 | `this reference §5.1.2 / edit --detach × ACTIVE` | contract | cli | ACTIVE epic, task homed to it → `edit N --detach` → exit 0, task unhomed | spec:§6.4 |
+| TC-EPIC-113 | `this reference §5.1.2 / edit --detach × PAUSED` | contract | cli | PAUSED epic, task homed to it → `edit N --detach` → exit 0, task unhomed | spec:§6.4 |
+| TC-EPIC-114 | `this reference §5.1.2 / edit --detach × CLOSED (by verb)` | contract | cli | verb-closed epic, OPEN task homed to it → `edit N --detach` → exit 0: the guard does not fire on a write that removes a violation | spec:§6.4 |
+| TC-EPIC-115 | `this reference §5.1.2 / edit --detach × CLOSED (by import)` | contract | cli | import-closed epic, OPEN task homed to it → `edit N --detach` → exit 0 (the carve-out carries no provenance split) | spec:§6.4 |
+| TC-EPIC-116 | `this reference §5.1.2 / edit --detach × DISSOLVED` | contract | cli | DISSOLVED epic, OPEN task homed to it → `edit N --detach` → exit 0 | spec:§6.4 |
+| TC-EPIC-117 | `this reference §5.1.2 / worklog add --story V-N × BACKLOG` | contract | cli | BACKLOG epic → `worklog add --story V-1 …` → exit 1, code `not-closed`, message naming the routes that apply in this state | spec:§5.7, §6.2 |
+| TC-EPIC-118 | `this reference §5.1.2 / worklog add --story V-N × ACTIVE` | contract | cli | ACTIVE epic → `worklog add --story V-1 …` → exit 1, code `not-closed`, routes named | spec:§5.7, §6.2 |
+| TC-EPIC-119 | `this reference §5.1.2 / worklog add --story V-N × PAUSED` | contract | cli | PAUSED epic → `worklog add --story V-1 …` → exit 1, code `not-closed`, routes named | spec:§5.7, §6.2 |
+| TC-EPIC-120 | `this reference §5.1.2 / worklog add --story V-N × CLOSED (by verb)` | contract | cli | verb-closed epic → `worklog add --story V-1 …` → exit 0, V-row appended (the post-close work vocabulary) | spec:§5.7, §6.2, §6.4 |
+| TC-EPIC-121 | `this reference §5.1.2 / worklog add --story V-N × CLOSED (by import)` | contract | cli | import-closed epic → `worklog add --story V-1 …` → exit 0: the V-row rule reads `status = CLOSED` with no provenance clause | spec:§5.7, §6.2 |
+| TC-EPIC-122 | `this reference §5.1.2 / worklog add --story V-N × DISSOLVED` | char | cli | DISSOLVED epic → `worklog add --story V-1 …` → pin the outcome at the point of tension: `not-closed` refusal (§5.7, §6.2) versus §6.4 listing V-rows for a terminal epic "CLOSED or DISSOLVED" | T-14 |
+| TC-EPIC-123 | `this reference §5.1.2 / worklog add --corrects N × BACKLOG` | contract | cli | BACKLOG epic, story with a worklog row → `worklog add --corrects N …` → exit 0, correction row appended | spec:§5.7, §6.2 |
+| TC-EPIC-124 | `this reference §5.1.2 / worklog add --corrects N × ACTIVE` | contract | cli | ACTIVE epic → `worklog add --corrects N …` → exit 0, correction row appended | spec:§5.7, §6.2 |
+| TC-EPIC-125 | `this reference §5.1.2 / worklog add --corrects N × PAUSED` | contract | cli | PAUSED epic → `worklog add --corrects N …` → exit 0, correction row appended | spec:§5.7, §6.2 |
+| TC-EPIC-126 | `this reference §5.1.2 / worklog add --corrects N × CLOSED (by verb)` | contract | cli | verb-closed epic, terminal story → `worklog add --corrects N …` → exit 0, correction row appended | spec:§5.7, §6.2, §6.4 |
+| TC-EPIC-127 | `this reference §5.1.2 / worklog add --corrects N × CLOSED (by import)` | char | cli | import-closed epic → `worklog add --corrects N …` → pin whether the close-provenance scoping reaches correction rows here | SS-20 |
+| TC-EPIC-128 | `this reference §5.1.2 / worklog add --corrects N × DISSOLVED` | contract | cli | DISSOLVED epic, terminal story → `worklog add --corrects N …` → exit 0: correction rows carry no epic-status clause | spec:§5.7, §6.2, §6.4 |
+| TC-EPIC-129 | `this reference §5.1.2 / link / unlink artifacts × BACKLOG` | contract | cli | BACKLOG epic, artifact present → `link epic:SLUG …` then `unlink` → exit 0 both | spec:§6.4 |
+| TC-EPIC-130 | `this reference §5.1.2 / link / unlink artifacts × ACTIVE` | contract | cli | ACTIVE epic → `link epic:SLUG …` then `unlink` → exit 0 both | spec:§6.4 |
+| TC-EPIC-131 | `this reference §5.1.2 / link / unlink artifacts × PAUSED` | contract | cli | PAUSED epic → `link epic:SLUG …` then `unlink` → exit 0 both | spec:§6.4 |
+| TC-EPIC-132 | `this reference §5.1.2 / link / unlink artifacts × CLOSED (by verb)` | contract | cli | verb-closed epic → `link epic:SLUG …` (a retrospective) → exit 0, link stored | spec:§6.4 |
+| TC-EPIC-133 | `this reference §5.1.2 / link / unlink artifacts × CLOSED (by import)` | contract | cli | import-closed epic → `link epic:SLUG …` → exit 0, link stored | spec:§6.4 |
+| TC-EPIC-134 | `this reference §5.1.2 / link / unlink artifacts × DISSOLVED` | contract | cli | DISSOLVED epic → `link epic:SLUG …` then `unlink` → exit 0 both | spec:§6.4 |
+| TC-EPIC-135 | `this reference §5.1.2 / import re-declaring this epic × BACKLOG` | char | cli | BACKLOG epic, corpus re-declaring the slug in its `epics` list → `import` → pin the outcome and any code emitted | SS-59 |
+| TC-EPIC-136 | `this reference §5.1.2 / import re-declaring this epic × ACTIVE` | char | cli | ACTIVE epic, corpus re-declaring the slug → `import` → pin the outcome and any code emitted | SS-59 |
+| TC-EPIC-137 | `this reference §5.1.2 / import re-declaring this epic × PAUSED` | char | cli | PAUSED epic, corpus re-declaring the slug → `import` → pin the outcome and any code emitted | SS-59 |
+| TC-EPIC-138 | `this reference §5.1.2 / import re-declaring this epic × CLOSED (by verb)` | contract | cli | verb-closed epic, corpus re-declaring the slug → `import` → exit 1, code `epic-exists` | spec:§7 R16 |
+| TC-EPIC-139 | `this reference §5.1.2 / import re-declaring this epic × CLOSED (by import)` | char | cli | import-closed epic, corpus re-declaring the slug → `import` → pin the outcome; R16's sentence is scoped to the verb-closed population | SS-59 |
+| TC-EPIC-140 | `this reference §5.1.2 / import re-declaring this epic × DISSOLVED` | char | cli | DISSOLVED epic, corpus re-declaring the slug → `import` → pin the outcome and any code emitted | SS-59 |
+
+**The reference §5.1.3 — observation.**
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-EPIC-141 | `E-EPIC / observation: epic show` | contract | cli | epic with artifacts across two classes and two scopes, one archived → `epic show SLUG` and `epic show SLUG --json` → artifacts ordered class → scope → relpath, the archived one marked `(role, archived)`, in both renderings | spec:§6.2 |
+| TC-EPIC-142 | `E-EPIC / observation: default listings` | char | cli | CLOSED and DISSOLVED epics present → `epic list` (no flag) and `epic show` on a terminal slug → pin whether terminal entities appear | SS-21 |
+| TC-EPIC-143 | `E-EPIC / observation: listing order and cap` | char | cli | many epics, many epic events → `epic list`, `log epic:SLUG`, `epic show` → pin the ordering and any cap of the epic list, the events trail beyond its entity filter, and `epic show`'s criteria and stories | SS-48 |
+| TC-EPIC-144 | `E-EPIC / observation: log epic:SLUG` | contract | cli | epic with create, activate and close events, plus events of another epic → `log epic:SLUG` → only this epic's trail is returned | spec:§6.2 |
+| TC-EPIC-145 | `E-EPIC / observation: prime` | contract | cli | one ACTIVE (with stories in each status), one PAUSED, one BACKLOG epic → `prime` → three disjoint lists: `epics_active[]` with slug, goal and the story tally `{done, in_progress, planned, ready[], blocked[]}`; `epics_paused[]` and `epics_backlog[]` as slugs only | spec:§11.1 |
+| TC-EPIC-146 | `E-EPIC / observation: prime cap` | contract | cli | `prime_cap = k`, then k and k+1 BACKLOG epics and the same for PAUSED → `prime` → both backlog-type lists hold exactly k entries at the boundary and are truncated at k+1 | spec:§11.1 |
+| TC-EPIC-147 | `E-EPIC / observation: prime cap` | contract | cli | `prime_cap = k`, k+2 ACTIVE epics → `prime` → `epics_active[]` carries all of them: it is never capped | spec:§11.1 |
+| TC-EPIC-148 | `E-EPIC / observation: prime, terminal epics` | contract | cli | one CLOSED and one DISSOLVED epic → `prime` → neither appears in any of the three epic lists | spec:§11.3 |
+| TC-EPIC-149 | `E-EPIC / observation: R10(a)` | contract | cli | ACTIVE epic whose every story is terminal, and a second with no story at all → `verify` → R10 reports both at once, independent of any window | spec:§7 R10 |
+| TC-EPIC-150 | `E-EPIC / observation: R10(a)` | contract | cli | ACTIVE epic holding one PLANNED story, another holding one BLOCKED story → `verify` → trigger (a) fires for neither: a PLANNED story is a home, a BLOCKED story is the sanctioned PO-absent state | spec:§7 R10, §11.3 |
+| TC-EPIC-151 | `E-EPIC / observation: R10(b)` | contract | cli | ACTIVE epic with no READY or IN-PROGRESS story and no non-correction worklog append inside `idle_days` → `verify` → R10 reports it idle | spec:§7 R10 |
+| TC-EPIC-152 | `E-EPIC / observation: R10(b) window boundary` | contract | cli | `idle_days = 1`; one epic whose last non-correction append is inside the window and one whose last is outside it → `verify` → only the second is reported | spec:§7 R10, §5.1 |
+| TC-EPIC-153 | `E-EPIC / observation: R10(b) correction exclusion` | contract | cli | ACTIVE epic idle past the window, then a `--corrects` row appended today → `verify` → still reported: correction rows do not reset the clock | spec:§7 R10, §5.7 |
+| TC-EPIC-154 | `E-EPIC / observation: R10(b), absent idle_days` | contract | unit | database whose `meta.idle_days` row is absent (raw-SQL or legacy artifact) → `verify` → R10 reports an infrastructure failure: the rule cannot be evaluated | spec:§9 |
+| TC-EPIC-155 | `E-EPIC / observation: R10 scope` | contract | cli | PAUSED epic and BACKLOG epic, both with no story and no recent append → `verify` → R10 is silent for both: it is scoped to ACTIVE epics | spec:§7 R10 |
+| TC-EPIC-156 | `E-EPIC / observation: R10 output shape` | contract | cli | ACTIVE epic satisfying both triggers → `verify` → one line for the epic stating whichever facts hold, not one line per trigger | spec:§7 R10 |
+| TC-EPIC-157 | `E-EPIC / observation: R10(a) and prime` | contract | cli | ACTIVE epic with no non-terminal story → `verify` and `prime` → R10 trigger (a) and `prime`'s `no-workable-story` notice select the same epic | spec:§7 R10, §11.1 |
+| TC-EPIC-158 | `E-EPIC / observation: R16 finding 1` | contract | cli | verb-closed epic with an OPEN task still homed to it → `verify` → R16 reports it and names two repairs: `edit <id> --detach` or setting the task terminal | spec:§7 R16 |
+| TC-EPIC-159 | `E-EPIC / observation: R16 finding 2` | contract | cli | verb-closed epic left holding a non-terminal story → `verify` → R16 reports it, naming `story dissolve <slug> <sid> --why …` | spec:§7 R16 |
+| TC-EPIC-160 | `E-EPIC / observation: R16 finding 3` | contract | unit | verb-closed epic whose criterion carries a stored `met = 0` → `verify` → R16 reports it as a raw-SQL signature of R12's family and names no repair | spec:§7 R16 |
+| TC-EPIC-161 | `E-EPIC / observation: R16 scope` | contract | cli | epic imported at CLOSED, holding an OPEN homed task and a non-terminal story → `verify` → R16 stays silent: it never passed this tracker's close gate | spec:§7 R16 |
+| TC-EPIC-162 | `E-EPIC / observation: R16 discriminator` | contract | unit | two CLOSED epics, one with an `epic` event carrying the close stamp and one without → `verify` → R16 re-checks only the first | spec:§7 R16 |
+| TC-EPIC-163 | `E-EPIC / observation: R16 reads met as stored` | contract | cli | verb-closed epic whose runnable criterion stores `met = 1` while its command would now fail → `verify` → R16 is silent and executes nothing | spec:§7 R16 |
+| TC-EPIC-164 | `E-EPIC / observation: R16 ordinary producer` | contract | cli | verb-closed epic; delta corpus omitting it from `epics` but referencing the slug from a story and a task → `import` then `verify` → children inserted, R16 reports, exit code unaffected (advisory) | spec:§7 R16 |
+
+### 3.2 TC-CRIT — E-CRIT (the reference §5.2)
+
+The card's declared states are `unmet` and `met`; the reference §5.2.1's rows
+cross them with a second, **kind** axis — runnable (`'$ '`-prefixed text)
+versus owner-attested — and add one guard row keyed on the *epic's* state, so
+a cell is addressed `E-CRIT / <row> × <column>` with the columns `criteria met
+SEQ --evidence`, `criteria check` — the criterion passes, `criteria check` —
+the criterion fails, and `epic close` gate. Equivalence classes declared here
+(P3): the **kind** domain partitions criterion text into `$ `-prefixed
+(runnable) and everything else (attested); the **evidence** domain partitions
+into empty and non-empty, the CHECK `met = 0 OR evidence <> ''` sitting on
+that edge; the **spelling** domain of the text has two doors, the flag pair
+`--text`/`--criterion` and the corpus field pair, each with the states absent,
+present-and-empty, and present-and-non-empty. Boundaries (P4): `'$ '` against
+`'$'` without the space and against a leading space before it; empty against
+non-empty for both `criterion` and `evidence`.
+
+**Card: creation, deletion, attributes and invariants.**
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-CRIT-01 | `E-CRIT / Creation` | contract | cli | ACTIVE epic → `criteria add SLUG --text T` → exit 0, row stored with `met = 0` and `evidence = ''` | spec:§5.4, §6.2 |
+| TC-CRIT-02 | `E-CRIT / Creation, flag alias` | contract | cli | ACTIVE epic → `criteria add SLUG --criterion T` → exit 0, the same row: `--criterion` is an accepted alias and the column stays `epic_criteria.criterion` | spec:§6.2 |
+| TC-CRIT-03 | `E-CRIT / Creation, refusal (1)` | contract | cli | `criteria add SLUG --text A --criterion B` → exit 1, JSON code `usage`, no row: a verb-body refusal exits 1 whatever token it carries | spec:§6.1, §6.2, audit:first-pass §2.2 (A-1/B-7) |
+| TC-CRIT-04 | `E-CRIT / Creation, refusal (1) boundary` | contract | cli | `criteria add SLUG --text A --criterion A` → the both-flags refusal does not fire (the stated condition is *different* values); one row added | spec:§6.2 |
+| TC-CRIT-05 | `E-CRIT / Creation, refusal (2)` | contract | cli | `criteria add SLUG` with neither flag → exit 1, message naming the other surface's spelling — the corpus field | spec:§6.2 |
+| TC-CRIT-06 | `E-CRIT / Creation, refusal (3)` | contract | cli | JSON corpus whose criteria entry carries an unknown field name → `import --format json` → exit 1, message naming the flag's spelling | spec:§6.2 |
+| TC-CRIT-07 | `E-CRIT / Creation, decoding obligation (4)` | contract | cli | JSON corpus with `text` present-and-empty **and** `criterion` non-empty → `import --format json` → the both-fields refusal fires, so absent is decoded distinctly from present-and-empty | spec:§3.2, §6.2 |
+| TC-CRIT-08 | `E-CRIT / Creation, decoding obligation (4)` | contract | fuzz | seed family over the corpus's two text fields: both absent, one absent, both present-and-empty, one empty one not, both non-empty and equal, both non-empty and different | spec:§3.2, §6.2 |
+| TC-CRIT-09 | `E-CRIT / attributes: criterion non-empty` | contract | unit | INSERT an `epic_criteria` row with `criterion = ''` → CHECK aborts, exit 1 | spec:§5.4, §5 |
+| TC-CRIT-10 | `E-CRIT / attributes: kind carried in the text` | contract | cli | criterion text `$ true` → `criteria check SLUG` → the criterion is executed: it is RUNNABLE | spec:§5.4 |
+| TC-CRIT-11 | `E-CRIT / attributes: kind boundary` | contract | cli | criterion text `$true` (no space after the sigil) → `criteria check SLUG` → not executed; `criteria met` accepts it as owner-attested | spec:§5.4 |
+| TC-CRIT-12 | `E-CRIT / attributes: kind boundary` | contract | cli | criterion text ` $ true` (a leading space before the sigil) → `criteria check SLUG` → not executed; the prefix test is on the text's start | spec:§5.4 |
+| TC-CRIT-13 | `E-CRIT / attributes: kind carried in the text` | contract | fuzz | seed family for the kind classifier: `$ `, `$`, `$\t`, ` $ `, `$$ `, the empty string, and a text whose `$ ` occurs later than position 0 | spec:§5.4 |
+| TC-CRIT-14 | `E-CRIT / invariant 4(a)` | contract | cli | attested criterion at `met = 0` → `criteria met SLUG SEQ --evidence ""` → exit 1, `met` unchanged | spec:§5.4 |
+| TC-CRIT-15 | `E-CRIT / invariant 4(a)` | contract | unit | `UPDATE epic_criteria SET met = 1` leaving `evidence = ''` on an open handle → CHECK aborts: it binds any process | spec:§5.4, §5 |
+| TC-CRIT-16 | `E-CRIT / attributes: FK to epics(slug)` | contract | cli | no epic with this slug → `criteria add SLUG --text T` → exit 1, no row (the DSN pragma has FK enforcement on for every driver connection) | spec:§5.4, §1.1 |
+| TC-CRIT-17 | `E-CRIT / attributes: FK tier` | contract | unit | criterion row written by a connection with `foreign_keys` off, naming a slug no epic holds → `verify` → Stage 0 `foreign_key_check` reports it | spec:§1.1, §7 |
+| TC-CRIT-18 | `E-CRIT / Creation, seq allocation` | char | cli | ACTIVE epic → three `criteria add` calls, then one on a second epic → pin the `seq` values allocated and whether they are per-epic | SS-36 |
+| TC-CRIT-19 | `E-CRIT / Deletion` | contract | unit | criterion row present → `DELETE FROM epic_criteria` → BEFORE DELETE trigger aborts, row survives | spec:§5 |
+| TC-CRIT-20 | `E-CRIT / Deletion, no correction path` | char | cli | criterion holding a typo → `edit` with each of its flags, and a delete attempt → pin that no route rewrites the text and none removes the row | T-7, SS-12 |
+| TC-CRIT-21 | `E-CRIT / unmet, runnable ($ prefix) × criteria met SEQ --evidence` | char | cli | runnable criterion → `criteria met SLUG SEQ --evidence E` → pin the refusal's message and JSON code | SS-12 |
+| TC-CRIT-22 | `E-CRIT / Creation, import` | contract | cli | JSON corpus carrying a `criteria` section under an `epics[]` row → `import --format json` → rows inserted; producer detail deferred to the reference §10 | spec:§10 |
+| TC-CRIT-23 | `E-CRIT / Creation, import` | contract | cli | md-table corpus → `import --format md-table` → no criteria reach the table: the md-table reader carries no `criteria` section at all | spec:§10 |
+| TC-CRIT-24 | `E-CRIT / Creation, whole-database producers` | contract | cli | dump carrying `epic_criteria` rows → `load`, and a behind-version DB → migration rebuild → rows re-seated, bounded by the reference §10 | spec:§8.5, §8.6 |
+| TC-CRIT-25 | `E-CRIT / publication note (§14)` | contract | cli | criterion text carrying a distinctive token → `dump` and `state` → the token appears verbatim in `dump.sql` and in `STATE.md`: `criterion` is a published user-authored field | spec:§14 |
+
+**The reference §5.2.1 — state transitions.** One case per cell; the `n/a`
+cells are cases like any other.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-CRIT-26 | `E-CRIT / unmet, runnable ($ prefix) × criteria met SEQ --evidence` | contract | cli | ACTIVE epic, unmet runnable criterion → `criteria met SLUG SEQ --evidence E` → exit 1, `met` and `evidence` unchanged | spec:§5.4, §6.2 |
+| TC-CRIT-27 | `E-CRIT / unmet, runnable ($ prefix) × criteria check — the criterion passes` | contract | cli | unmet runnable criterion whose command exits 0 → `criteria check SLUG` → the pass and its timestamp are recorded as `evidence` | spec:§6.2 |
+| TC-CRIT-28 | `E-CRIT / unmet, runnable ($ prefix) × criteria check — the criterion passes` | char | cli | same setup → `criteria check SLUG` → pin whether the passing run also flips `met` `0→1` | SS-46 |
+| TC-CRIT-29 | `E-CRIT / unmet, runnable ($ prefix) × criteria check — the criterion fails` | contract | cli | unmet runnable criterion whose command exits non-zero → `criteria check SLUG` → the failure and its timestamp recorded as `evidence`, criterion stays unmet, exit 1 | spec:§6.2 |
+| TC-CRIT-30 | `E-CRIT / unmet, runnable ($ prefix) × epic close gate` | contract | cli | ACTIVE epic otherwise closeable, one unmet runnable criterion whose command exits 0 → `epic close` → closes; flip the command to non-zero → `epic close` → blocked, the criterion among the blockers | spec:§6.4 |
+| TC-CRIT-31 | `E-CRIT / unmet, runnable ($ prefix) × epic close gate` | char | cli | ACTIVE epic, runnable criterion; run a failing `epic close` and then a passing one → pin whether the gate's own run persists evidence or any `met` write | SS-53 |
+| TC-CRIT-32 | `E-CRIT / unmet, attested × criteria met SEQ --evidence` | contract | cli | ACTIVE epic, unmet attested criterion → `criteria met SLUG SEQ --evidence E` → exit 0, `met = 1`, evidence stored | spec:§5.4, §6.2 |
+| TC-CRIT-33 | `E-CRIT / unmet, attested × criteria check — the criterion passes` | contract | cli | unmet attested criterion whose text would exit 0 if run → `criteria check SLUG` → not executed and nothing recorded: `check` executes only `$ `-prefixed criteria | spec:§6.2 |
+| TC-CRIT-34 | `E-CRIT / unmet, attested × criteria check — the criterion fails` | contract | cli | unmet attested criterion whose text would exit non-zero if run → `criteria check SLUG` → not executed, no evidence written, no failure counted | spec:§6.2 |
+| TC-CRIT-35 | `E-CRIT / unmet, attested × epic close gate` | contract | cli | ACTIVE epic otherwise closeable, one attested criterion at `met = 0` → `epic close` → blocked: condition (3) requires `met = 1` for every non-runnable criterion | spec:§6.4 |
+| TC-CRIT-36 | `E-CRIT / met, runnable × criteria met SEQ --evidence` | contract | cli | runnable criterion already at `met = 1` → `criteria met SLUG SEQ --evidence E2` → exit 1, row unchanged | spec:§6.2 |
+| TC-CRIT-37 | `E-CRIT / met, runnable × criteria check — the criterion passes` | contract | cli | runnable criterion at `met = 1`, command exits 0 → `criteria check SLUG` → stays met, `evidence` rewritten with the new pass and timestamp | spec:§6.2 |
+| TC-CRIT-38 | `E-CRIT / met, runnable × criteria check — the criterion fails` | contract | cli | runnable criterion at `met = 1`, command now exits non-zero → `criteria check SLUG` → `met` `1→0`, the failing run and its timestamp recorded as evidence, exit 1 | spec:§6.2 |
+| TC-CRIT-39 | `E-CRIT / met, runnable × epic close gate` | contract | cli | ACTIVE epic otherwise closeable, runnable criterion stored at `met = 1` whose command now fails → `epic close` → blocked: the stored value does not carry it through condition (3) | spec:§6.4 |
+| TC-CRIT-40 | `E-CRIT / met, attested × criteria met SEQ --evidence` | char | cli | attested criterion already at `met = 1` with evidence E → `criteria met SLUG SEQ --evidence E2` → pin the outcome and whether the stored evidence is overwritten | SS-35 |
+| TC-CRIT-41 | `E-CRIT / met, attested × criteria check — the criterion passes` | contract | cli | attested criterion at `met = 1`, text that would exit 0 → `criteria check SLUG` → not executed, evidence untouched | spec:§6.2 |
+| TC-CRIT-42 | `E-CRIT / met, attested × criteria check — the criterion fails` | contract | cli | attested criterion at `met = 1`, text that would exit non-zero → `criteria check SLUG` → not executed, `met` stays 1 | spec:§6.2 |
+| TC-CRIT-43 | `E-CRIT / met, attested × epic close gate` | contract | cli | ACTIVE epic otherwise closeable, attested criterion at `met = 1` with evidence → `epic close` → condition (3) satisfied by this criterion | spec:§6.4 |
+| TC-CRIT-44 | `E-CRIT / any state, epic terminal × criteria met SEQ --evidence` | contract | cli | verb-closed epic, attested criterion at `met = 0` → `criteria met SLUG SEQ --evidence E` → `{"code":"terminal"}`, exit 1, row unchanged | spec:§6.4 |
+| TC-CRIT-45 | `E-CRIT / any state, epic terminal × criteria met SEQ --evidence` | char | cli | terminal epic, **runnable** criterion → `criteria met SLUG SEQ --evidence E` → pin which of the two refusals speaks: the runnable-kind refusal or the terminal-epic guard | SS-57 |
+| TC-CRIT-46 | `E-CRIT / any state, epic terminal × criteria check — the criterion passes` | contract | cli | terminal epic, runnable criterion whose command exits 0 → `criteria check SLUG` → runs, records nothing (`met`/`evidence` byte-identical after), prints that it did not | spec:§6.2 |
+| TC-CRIT-47 | `E-CRIT / any state, epic terminal × criteria check — the criterion fails` | contract | cli | terminal epic, runnable criterion whose command exits non-zero → `criteria check SLUG` → runs, records nothing, prints that it did not, and still exits 1 | spec:§6.2 |
+| TC-CRIT-48 | `E-CRIT / any state, epic terminal × epic close gate` | contract | cli | CLOSED epic, and a DISSOLVED epic, each holding an unmet runnable criterion → `epic close` → exit 1 before any condition-(3) run; the criterion's `met` and `evidence` unchanged | spec:§6.2, §6.4, SS-14 |
+
+**`criteria check`'s run contract, threat model and the no-runnable-criterion
+case** — the list declared beneath the reference §5.2.1's table.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-CRIT-49 | `E-CRIT / criteria check run contract: cwd` | contract | cli | criterion whose command reads a path relative to the repository root; invoke from a subdirectory → `criteria check SLUG` → passes: cwd is the repo root | spec:§6.2 |
+| TC-CRIT-50 | `E-CRIT / criteria check run contract: env` | contract | cli | an exported environment variable in the caller's environment; criterion whose command asserts it → `criteria check SLUG` → passes: the environment is inherited | spec:§6.2 |
+| TC-CRIT-51 | `E-CRIT / criteria check run contract: timeout` | contract | cli | criterion whose command never exits → `criteria check SLUG` → the command is cut off by the per-command timeout and the criterion is recorded as failed, exit 1 (the timeout's value is not asserted) | spec:§6.2 |
+| TC-CRIT-52 | `E-CRIT / criteria check run contract: first failure` | contract | cli | epic with a failing runnable criterion at `seq` 1 and a second runnable criterion whose command writes a marker file → `criteria check SLUG` → marker absent: the second is never executed | spec:§6.2 |
+| TC-CRIT-53 | `E-CRIT / criteria check run contract: exit code` | contract | cli | epic with one failing runnable criterion → `criteria check SLUG` → exit 1 | spec:§6.2 |
+| TC-CRIT-54 | `E-CRIT / criteria check threat model` | contract | cli | criterion text `$ <command writing a file outside .selftracked>` → `criteria check SLUG` → the command runs with the caller's privileges and its effect is visible: the verb claims no containment | spec:§6.2, adr:0001 |
+| TC-CRIT-55 | `E-CRIT / criteria check, no runnable criterion` | char | cli | epic holding only attested criteria, and an epic holding none at all → `criteria check SLUG` → pin the output and the exit code in both | SS-13 |
+
+**The reference §5.2.2 — observation.**
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-CRIT-56 | `E-CRIT / observation: epic show` | contract | cli | epic with one runnable and one attested criterion, one met → `epic show SLUG` → both criteria appear with their `met` state and evidence | spec:§6.2 |
+| TC-CRIT-57 | `E-CRIT / observation: criteria check output` | contract | cli | epic with two runnable criteria, the first passing → `criteria check SLUG` → the output reports the pass/fail outcome of each criterion it reached | spec:§6.2 |
+| TC-CRIT-58 | `E-CRIT / observation: prime.criteria_unmet` | contract | cli | ACTIVE epic with two unmet criteria carrying distinctive text → `prime` → `epics_active[].criteria_unmet` is the count 2 and no criterion text appears anywhere in the payload | spec:§11.1 |
+| TC-CRIT-59 | `E-CRIT / observation: prime.criteria_unmet scope` | contract | cli | PAUSED and BACKLOG epics with unmet criteria → `prime` → their list entries carry slugs only, no `criteria_unmet` field | spec:§11.1 |
+
+
+### 3.3 TC-STORY — E-STORY (the reference §5.3)
+
+The story machine has six states — PLANNED, READY, BLOCKED, IN-PROGRESS,
+DONE, DISSOLVED — and the reference §5.3.1 adds a seventh row keyed on the
+**epic's** terminality, so the terminal-epic guard is a cell rather than a
+condition repeated in every cell above it. The event columns are `story
+ready`, `story start`, `story block --reason`, `story unblock
+--resolution`, `story done --commits --gate`, `story dissolve --why` and
+the `epic dissolve` cascade; every cell above the last row assumes a
+non-terminal epic. Three declared beneath-table lists ride the table and
+are covered as cells are (the reference §2): the events-row mapping, the
+`unblock --resolution` authoring contract, and the revision-2 layering
+note. **P3 partitions used below**: the story-id domain `S[0-9]*` splits
+into {matching with digits, matching with zero digits, non-matching,
+`V-`-reserved}; `title` into {empty, non-empty}; `status` into {the six
+declared values, a seventh}; the `edit` flag set into the four flags
+naming a `stories` column (`--title`, `--dod`, `--consumes`, `--produces`)
+and the flags naming none; the terminal-epic column into its three
+declared provenances (CLOSED by verb, CLOSED by import, DISSOLVED).
+**P7 note**: `SS-2` is cited by five distinct `self` cells, one per verb,
+and each cell keeps its own `char` case under P1 — the pinned behaviour is
+per-verb, not one fact.
+
+**A — Creation, identity and value domains.**
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-STORY-01 | E-STORY / Creation × `story add SLUG --title T` | contract | cli | ACTIVE epic → `story add SLUG --title T` → exit 0, story row at PLANNED by schema default, no worklog row | spec:§5.7, §6.2 |
+| TC-STORY-02 | E-STORY / Creation × S-id allocation | char | cli | epic already holding S1 and S2 → `story add` (the verb takes no S-id) → pin the allocated id | SS-10 |
+| TC-STORY-03 | E-STORY / Creation × bulk producers | contract | cli | corpus declaring one PLANNED and one DONE story → `import` → both rows created in the declared statuses, terminal included; the producer contract, incl. materializing a story row for every S-id the worklog references with `V-` rows exempt, is the reference §10's | spec:§10, this reference §10 |
+| TC-STORY-04 | E-STORY / Attributes × `id` CHECK `S[0-9]*` | contract | unit | insert story id `S1` → accepted; `X1` → CHECK abort, exit 1 | spec:§4 |
+| TC-STORY-05 | E-STORY / Attributes × `id` CHECK, zero-digit boundary | contract | unit | insert story id `S` (pattern admits zero digits) → accepted, pinning the declared edge on the permissive side | spec:§4 |
+| TC-STORY-06 | E-STORY / Identity × `V-` reservation | contract | unit | insert story id `V-1` → refused; `V-<number>` is reserved for post-close validation worklog rows and is never a story id | spec:§4, §5.7 |
+| TC-STORY-07 | E-STORY / Attributes × `title` non-empty CHECK | contract | unit | `title=''` → CHECK abort, exit 1; `title='x'` → accepted (both sides of the declared edge) | spec:§5.7 |
+| TC-STORY-08 | E-STORY / Attributes × `status` vocabulary | contract | unit | each of the six declared statuses inserts; a seventh value → CHECK abort, exit 1 | spec:§5.7 |
+| TC-STORY-09 | E-STORY / Identity × reference grammar | contract | cli | `show epic:SLUG/SID` resolves the story, while `story ready epic:SLUG/S1` — the combined form where the verbs take the split positional pair — is a malformed invocation the dispatcher refuses, exit 2 | spec:§4, §6.2 |
+| TC-STORY-10 | E-STORY / Invariant (a) × `wip_one_per_epic` | contract | unit | epic holding an IN-PROGRESS story → raw UPDATE setting a second story IN-PROGRESS → partial-unique-index abort, exit 1; the index binds any process, not only the verb path | spec:§2, §5.7 |
+| TC-STORY-11 | E-STORY / Publication note (§14) | contract | cli | story with `--dod`, `--consumes` and `--produces` set → `dump` then `state` → all three values appear verbatim in `dump.sql` and `STATE.md` | spec:§14 |
+
+**B — the reference §5.3.1 lifecycle transition table.** One case per cell;
+cells declaring more than one outcome (READY × `start`, the terminal-epic
+row's last two columns) carry one case per declared branch.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-STORY-12 | E-STORY / PLANNED × `story ready` | contract | cli | PLANNED story → `story ready` → exit 0, status READY, and no worklog row appended — no worklog state exists for this transition | spec:§5, §5.7, §6.2 |
+| TC-STORY-13 | E-STORY / PLANNED × `story start` | contract | cli | PLANNED story → `story start` → exit 1 at the verb (`start` requires READY), status unchanged, no worklog row | spec:§5, §5.7, §6.2 |
+| TC-STORY-14 | E-STORY / PLANNED × `story block --reason` | contract | cli | PLANNED story → `story block --reason R` → exit 0, status BLOCKED, a BLOCKED-ON-OWNER worklog row with R in `note`, and a `story` events row carrying R | spec:§5, §5.7, §6.2 |
+| TC-STORY-15 | E-STORY / PLANNED × `story unblock --resolution` | char | cli | PLANNED story (matrix permits PLANNED→READY) → `story unblock --resolution X` → pin whether the verb refuses and with what code | SS-6 |
+| TC-STORY-16 | E-STORY / PLANNED × `story done --commits --gate` | contract | cli | PLANNED story → `story done --commits C --gate G` → exit 1, `wrong-state`, status unchanged, no worklog row | spec:§5, §5.7, §6.2 |
+| TC-STORY-17 | E-STORY / PLANNED × `story dissolve --why` | contract | cli | PLANNED story → `story dissolve --why W` → exit 0, status DISSOLVED, one DISSOLVED worklog row | spec:§5, §5.7, §6.2 |
+| TC-STORY-18 | E-STORY / PLANNED × `story dissolve --why` (flag destination) | char | unit | the same call → pin which column receives `--why`'s text, `stories` declaring no reason column but `blocked` | SS-52 |
+| TC-STORY-19 | E-STORY / PLANNED × `epic dissolve` cascade | contract | cli | ACTIVE epic with a PLANNED story → `epic dissolve` → story DISSOLVED plus a DISSOLVED worklog row, in the same transaction as the epic's own write | spec:§5, §5.7, §6.2 |
+| TC-STORY-20 | E-STORY / READY × `story ready` | char | cli | READY story → `story ready` → pin the verb's handling of the status self-edge the matrix permits (no-op, refusal, or rewrite plus events row) | SS-2 |
+| TC-STORY-21 | E-STORY / READY × `story start` (success branch) | contract | cli | READY story, `blocked` empty, epic's WIP slot free → `story start` → exit 0, IN-PROGRESS plus an IN-PROGRESS worklog row | spec:§5, §5.7, §6.2 |
+| TC-STORY-22 | E-STORY / READY × `story start` (WIP branch) | contract | cli | another story already IN-PROGRESS in the same epic → `story start` → exit 1, JSON code `wip`, message naming the story that holds the slot (topic asserted, not §6.3's wording) | spec:§5.7, §6.2, §6.3 |
+| TC-STORY-23 | E-STORY / READY × `story start` (CHECK branch) | contract | unit | READY story with non-empty `blocked` → `story start` → exit 1; a READY story with a non-empty `blocked` cannot be represented as IN-PROGRESS at all, CHECK `NOT (status = 'IN-PROGRESS' AND blocked <> '')` | spec:§5, §5.7 |
+| TC-STORY-24 | E-STORY / READY × `story start` (layer precedence) | char | cli | the same setup → pin which layer speaks first, the verb's DoR test or the CHECK, by the code and message the caller sees | SS-57 |
+| TC-STORY-25 | E-STORY / READY × `story start` (abort message shape) | char | cli | the same setup, CHECK path reached → pin the abort's message shape, no section stating one | SS-26 |
+| TC-STORY-26 | E-STORY / READY × `story start` (branch reachability) | char | unit | attempt to reach a READY story whose `blocked` is non-empty through verbs → pin whether the field may be non-empty outside BLOCKED at all | SS-32 |
+| TC-STORY-27 | E-STORY / READY × `story block --reason` | contract | cli | READY story → `story block --reason R` → exit 0, BLOCKED, a BLOCKED-ON-OWNER worklog row, a `story` events row | spec:§5, §5.7, §6.2 |
+| TC-STORY-28 | E-STORY / READY × `story unblock --resolution` | char | cli | READY story (matrix self-edge) → `story unblock --resolution X` → pin whether the verb refuses | SS-6 |
+| TC-STORY-29 | E-STORY / READY × `story done --commits --gate` | contract | cli | READY story → `story done --commits C --gate G` → exit 1, `wrong-state`, status unchanged, no worklog row | spec:§5, §5.7, §6.2 |
+| TC-STORY-30 | E-STORY / READY × `story dissolve --why` | contract | cli | READY story → `story dissolve --why W` → exit 0, DISSOLVED plus a DISSOLVED worklog row | spec:§5, §5.7, §6.2 |
+| TC-STORY-31 | E-STORY / READY × `epic dissolve` cascade | contract | cli | ACTIVE epic with a READY story → `epic dissolve` → story DISSOLVED plus a DISSOLVED worklog row | spec:§5, §5.7, §6.2 |
+| TC-STORY-32 | E-STORY / BLOCKED × `story ready` | char | cli | BLOCKED story (matrix permits BLOCKED→READY, the edge this reference assigns to `unblock`) → `story ready` → pin whether the verb refuses | SS-4 |
+| TC-STORY-33 | E-STORY / BLOCKED × `story start` | contract | unit | BLOCKED story → `story start` → exit 1, transition-matrix abort `illegal story transition BLOCKED -> IN-PROGRESS`; DoR also fails while `blocked` is non-empty | spec:§5, §5.7, §6.2 |
+| TC-STORY-34 | E-STORY / BLOCKED × `story block --reason` | char | cli | BLOCKED story → `story block --reason R2` → pin the verb's handling of the self-edge the matrix permits | SS-2 |
+| TC-STORY-35 | E-STORY / BLOCKED × `story unblock --resolution` | contract | cli | BLOCKED story → `story unblock --resolution X` → exit 0, READY, X recorded verbatim in the same transaction's `story` events row, and **no** worklog row appended | spec:§5, §5.7, §6.2 |
+| TC-STORY-36 | E-STORY / BLOCKED × `story unblock --resolution` (`blocked` field) | char | unit | the same call → pin whether `stories.blocked` is cleared or only the status moves | SS-5 |
+| TC-STORY-37 | E-STORY / BLOCKED × `story done --commits --gate` | contract | cli | BLOCKED story → `story done --commits C --gate G` → exit 1, `wrong-state`, no status change, no worklog row | spec:§5, §5.7, §6.2 |
+| TC-STORY-38 | E-STORY / BLOCKED × `story dissolve --why` | contract | cli | BLOCKED story → `story dissolve --why W` → exit 0, DISSOLVED plus a DISSOLVED worklog row | spec:§5, §5.7, §6.2 |
+| TC-STORY-39 | E-STORY / BLOCKED × `epic dissolve` cascade | contract | cli | ACTIVE epic with a BLOCKED story → `epic dissolve` → story DISSOLVED plus a DISSOLVED worklog row | spec:§5, §5.7, §6.2 |
+| TC-STORY-40 | E-STORY / IN-PROGRESS × `story ready` | contract | cli | IN-PROGRESS story → `story ready` → exit 1, `wrong-state`; there is no un-start edge in the matrix behind it either | spec:§5, §5.7, §6.2 |
+| TC-STORY-41 | E-STORY / IN-PROGRESS × `story start` | char | cli | IN-PROGRESS story → `story start` (its own slot) → pin the observed refusal: the verb's WIP pre-query does not exclude the target story, so the story "blocks" its own restart, code `wip` naming itself | audit:first-pass §2.3 (B-2), SS-2 |
+| TC-STORY-42 | E-STORY / IN-PROGRESS × `story block --reason` | contract | cli | IN-PROGRESS story → `story block --reason R` → exit 0, BLOCKED, BLOCKED-ON-OWNER row, `story` event, and the epic's WIP slot freed — a second story can then `start` | spec:§5, §5.7, §6.2, §11.3 |
+| TC-STORY-43 | E-STORY / IN-PROGRESS × `story unblock --resolution` | contract | cli | IN-PROGRESS story → `story unblock --resolution X` → exit 1, `wrong-state`; IN-PROGRESS→READY is absent from the matrix behind it | spec:§5, §5.7, §6.2 |
+| TC-STORY-44 | E-STORY / IN-PROGRESS × `story done --commits --gate` | contract | cli | IN-PROGRESS story → `story done --commits C --gate G` → exit 0, DONE plus a DONE worklog row carrying `commits` | spec:§5, §5.7, §6.2 |
+| TC-STORY-45 | E-STORY / IN-PROGRESS × `story done` (transaction shape) | contract | unit | `story done` whose worklog INSERT aborts (contiguity gate armed) → nothing persists: status still IN-PROGRESS, no worklog row, no events row — no non-atomic path exists | spec:§5.7, §6.2, §11.3 |
+| TC-STORY-46 | E-STORY / IN-PROGRESS × `story done` (`--review` optional) | contract | cli | `story done --commits C --gate G` with `--review` omitted → exit 0, DONE row written with an empty `review` | spec:§6.2 |
+| TC-STORY-47 | E-STORY / IN-PROGRESS × `story done` (verb-level source rule) | char | cli | compare `story done` refusals across PLANNED, READY, BLOCKED and DISSOLVED → pin whether a verb-level IN-PROGRESS requirement exists at all, nothing in the IN-PROGRESS row turning on it | SS-24 |
+| TC-STORY-48 | E-STORY / IN-PROGRESS × `story dissolve --why` | contract | cli | IN-PROGRESS story → `story dissolve --why W` → exit 0, DISSOLVED plus a DISSOLVED worklog row | spec:§5, §5.7, §6.2 |
+| TC-STORY-49 | E-STORY / IN-PROGRESS × `epic dissolve` cascade | contract | cli | ACTIVE epic with an IN-PROGRESS story → `epic dissolve` → exit 1 at the verb, close-grade precondition; nothing persisted for epic or story | spec:§5, §5.7, §6.2, §11.3 |
+| TC-STORY-50 | E-STORY / DONE × `story ready` | contract | cli | DONE story → `story ready` → exit 1, `wrong-state`; DONE→READY absent from the matrix behind it | spec:§5, §6.2 |
+| TC-STORY-51 | E-STORY / DONE × `story start` | contract | unit | DONE story → `story start` → exit 1, transition-matrix abort `illegal story transition DONE -> IN-PROGRESS` | spec:§5, §6.2 |
+| TC-STORY-52 | E-STORY / DONE × `story block --reason` | contract | cli | DONE story → `story block --reason R` → exit 1, `wrong-state`; DONE→BLOCKED absent from the matrix behind it | spec:§5, §6.2 |
+| TC-STORY-53 | E-STORY / DONE × `story unblock --resolution` | contract | cli | DONE story → `story unblock --resolution X` → exit 1, `wrong-state` | spec:§5, §6.2 |
+| TC-STORY-54 | E-STORY / DONE × `story done --commits --gate` | char | cli | DONE story → `story done --commits C2 --gate G2` → pin the verb's handling of the permitted self-edge on the status column and the events row | SS-2 |
+| TC-STORY-55 | E-STORY / DONE × `story done` (second worklog row) | char | unit | the same call → pin whether a **second** DONE worklog row is appended, and whether R6, which counts DONE rows in both directions, then reports | SS-56 |
+| TC-STORY-56 | E-STORY / DONE × `story dissolve --why` | contract | cli | DONE story → `story dissolve --why W` → exit 1, `wrong-state`; DONE→DISSOLVED absent from the matrix behind it | spec:§5, §6.2 |
+| TC-STORY-57 | E-STORY / DONE × `epic dissolve` cascade | contract | cli | ACTIVE epic with one DONE and one PLANNED story → `epic dissolve` → the PLANNED story cascades; the DONE story is untouched and gets no worklog row — the cascade covers PLANNED/READY/BLOCKED only | spec:§5, §6.2; audit:first-pass §2.3 |
+| TC-STORY-58 | E-STORY / DISSOLVED × `story ready` | contract | cli | DISSOLVED story → `story ready` → exit 1, `wrong-state`, the matrix standing behind it | spec:§5, §6.2 |
+| TC-STORY-59 | E-STORY / DISSOLVED × `story start` | contract | unit | DISSOLVED story → `story start` → exit 1, transition-matrix abort `illegal story transition DISSOLVED -> IN-PROGRESS` | spec:§5, §6.2 |
+| TC-STORY-60 | E-STORY / DISSOLVED × `story block --reason` | contract | cli | DISSOLVED story → `story block --reason R` → exit 1, `wrong-state` | spec:§5, §6.2 |
+| TC-STORY-61 | E-STORY / DISSOLVED × `story unblock --resolution` | contract | cli | DISSOLVED story → `story unblock --resolution X` → exit 1, `wrong-state` | spec:§5, §6.2 |
+| TC-STORY-62 | E-STORY / DISSOLVED × `story done --commits --gate` | contract | cli | DISSOLVED story → `story done --commits C --gate G` → exit 1, `wrong-state` from the shared `sources` precheck; DISSOLVED→DONE absent from the matrix behind it | spec:§5, §6.2 |
+| TC-STORY-63 | E-STORY / DISSOLVED × `story dissolve --why` | char | cli | DISSOLVED story → `story dissolve --why W2` → pin the verb's handling of the permitted self-edge | SS-2 |
+| TC-STORY-64 | E-STORY / DISSOLVED × `epic dissolve` cascade | contract | cli | ACTIVE epic with one DISSOLVED and one READY story → `epic dissolve` → only the READY story cascades; the DISSOLVED story receives no further worklog row | spec:§5, §6.2; audit:first-pass §2.3 |
+| TC-STORY-65 | E-STORY / any state, epic terminal × `story ready` | contract | cli | PLANNED story on a CLOSED epic → `story ready` → `{"error":{"code":"terminal"}}`, exit 1, nothing written | spec:§5, §6.4 |
+| TC-STORY-66 | E-STORY / any state, epic terminal × `story start` | contract | cli | READY story on a CLOSED epic → `story start` → `{"error":{"code":"terminal"}}`, exit 1 | spec:§5, §6.4 |
+| TC-STORY-67 | E-STORY / any state, epic terminal × `story block --reason` | contract | cli | READY story on a CLOSED epic → `story block --reason R` → `{"error":{"code":"terminal"}}`, exit 1, no worklog row | spec:§5, §6.4 |
+| TC-STORY-68 | E-STORY / any state, epic terminal × `story unblock --resolution` | contract | cli | BLOCKED story on a CLOSED epic → `story unblock --resolution X` → `{"error":{"code":"terminal"}}`, exit 1 | spec:§5, §6.4 |
+| TC-STORY-69 | E-STORY / any state, epic terminal × `story done --commits --gate` | contract | cli | story on a CLOSED epic → `story done --commits C --gate G` → `{"error":{"code":"terminal"}}`, exit 1, no worklog row | spec:§5, §6.4 |
+| TC-STORY-70 | E-STORY / any state, epic terminal × `story dissolve --why` (verb-closed epic) | contract | cli | non-terminal story on an epic this tracker closed by verb → `story dissolve --why W` → exit 0, DISSOLVED plus a DISSOLVED worklog row — the named carve-out, close conditions (1) and (2) satisfied and (4)–(6) untouched | spec:§5, §6.4 |
+| TC-STORY-71 | E-STORY / any state, epic terminal × `story dissolve --why` (DISSOLVED epic) | contract | cli | non-terminal story on a DISSOLVED epic → `story dissolve --why W` → `{"error":{"code":"terminal"}}`, exit 1 — the epic never passed this tracker's close gate | spec:§5, §6.4 |
+| TC-STORY-72 | E-STORY / any state, epic terminal × `story dissolve --why` (import-CLOSED epic) | contract | cli | non-terminal story on an epic that arrived CLOSED through `import` → `story dissolve --why W` → `{"error":{"code":"terminal"}}`, exit 1 | spec:§5, §6.4 |
+| TC-STORY-73 | E-STORY / any state, epic terminal × `epic dissolve` cascade (from CLOSED) | contract | cli | CLOSED epic holding a story → `epic dissolve` → the story cascade runs first, the following `UPDATE epics` hits the matrix, the whole transaction rolls back: exit 1, nothing persisted | spec:§5, §6.4 |
+| TC-STORY-74 | E-STORY / any state, epic terminal × `epic dissolve` cascade (from DISSOLVED) | contract | cli | DISSOLVED epic holding a previously cascaded story → `epic dissolve` again → today the matrix permits the self-edge, so the cascade re-runs and **commits**: a further DISSOLVED worklog row per re-cascaded story, a rewritten `status_note` and a further epic events row, and no per-story events row | spec:§5, §6.4 |
+| TC-STORY-75 | E-STORY / any state, epic terminal × `epic dissolve` cascade | pending | cli | terminal epic (CLOSED or DISSOLVED) holding a story → `epic dissolve` → the precheck lands ahead of the cascade: `{"error":{"code":"terminal"}}`, exit 1, no worklog row appended in either case | pending #127, spec:§6.4 |
+
+**C — the three declared beneath-table lists (the reference §5.3.1).**
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-STORY-76 | E-STORY / events-row mapping list | contract | cli | `story block --reason R` then `story unblock --resolution X` → two `events` rows with `event='story'`, `detail` carrying R and X respectively | spec:§5.9, §6.2 |
+| TC-STORY-77 | E-STORY / events-row mapping list | char | cli | run `story ready`, `story start`, `story done` and `story dissolve` → pin which of the 19 `events.event` values each writes and what `detail` carries; only `block`/`unblock` are stated | SS-7 |
+| TC-STORY-78 | E-STORY / events-row mapping list (atomicity) | contract | unit | `story block` whose events INSERT aborts → neither the status flip nor the worklog row persists: every write verb's mutation and its events row are one transaction, and the story-side pair sits inside it | spec:§6.1, §11.2 |
+| TC-STORY-79 | E-STORY / `unblock --resolution` contract | contract | cli | BLOCKED story → `story unblock` with `--resolution` omitted → exit 1, verb-enforced only, the schema being unable to see flag text; status unchanged | spec:§6.2 |
+| TC-STORY-80 | E-STORY / `unblock --resolution` contract | contract | cli | block raised by an owner question → `story unblock --resolution "PO: <verdict>"` → exit 0 and the events `detail` holds the literal `PO:` prefix verbatim, greppable, the token being locale-fixed | spec:§6.2 |
+| TC-STORY-81 | E-STORY / `unblock --resolution` contract | contract | cli | block raised by an external dependency → `story unblock --resolution "<observed fact>"` with no prefix → exit 0; the prefix is an authoring discipline, not a verb gate | spec:§6.2 |
+| TC-STORY-82 | E-STORY / layering note | char | cli | drive each of `story ready`, `block`, `unblock`, `done`, `dissolve` into an illegal source status → pin that the shared `sources` precheck answers — JSON `wrong-state`, a message naming the accepted statuses, exit 1 — and that `stories_transition` is never reached | audit:first-pass §2.3 (B-1, B-3–B-6), SS-57 |
+
+**D — the reference §5.3.2, status-preserving `edit`.** Rows are the
+story's status; the guard that decides every cell lives on the epic.
+`--title` is the representative flag for the twelve cells; the other three
+flags naming a `stories` column get their own class representatives.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-STORY-83 | this reference §5.3.2 / PLANNED × `edit`, epic non-terminal | contract | cli | PLANNED story, ACTIVE epic → `edit epic:SLUG/SID --title T2` → exit 0, field rewritten, old and new values logged, status still PLANNED | spec:§6.2, §6.4 |
+| TC-STORY-84 | this reference §5.3.2 / READY × `edit`, epic non-terminal | contract | cli | READY story → `edit … --title T2` → exit 0, field rewritten, status still READY | spec:§6.2, §6.4 |
+| TC-STORY-85 | this reference §5.3.2 / BLOCKED × `edit`, epic non-terminal | contract | cli | BLOCKED story → `edit … --title T2` → exit 0, status still BLOCKED and `blocked` untouched | spec:§6.2, §6.4 |
+| TC-STORY-86 | this reference §5.3.2 / IN-PROGRESS × `edit`, epic non-terminal | contract | cli | IN-PROGRESS story → `edit … --title T2` → exit 0, status still IN-PROGRESS, WIP slot unaffected | spec:§6.2, §6.4 |
+| TC-STORY-87 | this reference §5.3.2 / DONE × `edit`, epic non-terminal | char | cli | DONE story on an ACTIVE epic → `edit … --title T2` → pin whether the verb refuses on a terminal **story**; §6.4's guard is keyed to the epic and §6.2's `edit` row carries no story-status clause | SS-37 |
+| TC-STORY-88 | this reference §5.3.2 / DISSOLVED × `edit`, epic non-terminal | char | cli | DISSOLVED story on an ACTIVE epic → `edit … --title T2` → pin the same question | SS-37 |
+| TC-STORY-89 | this reference §5.3.2 / PLANNED × the same `edit`, epic terminal | contract | cli | PLANNED story on an epic CLOSED by verb → `edit … --title T2` → `{"error":{"code":"terminal"}}`, exit 1, field unchanged | spec:§6.2, §6.4 |
+| TC-STORY-90 | this reference §5.3.2 / PLANNED × the same `edit`, epic terminal | contract | cli | the same call against the column's other two declared provenances — an epic CLOSED by `import`, and a DISSOLVED epic — refuses identically, exit 1 | spec:§6.2, §6.4 |
+| TC-STORY-91 | this reference §5.3.2 / READY × the same `edit`, epic terminal | contract | cli | READY story on a terminal epic → `edit … --title T2` → `{"error":{"code":"terminal"}}`, exit 1 | spec:§6.2, §6.4 |
+| TC-STORY-92 | this reference §5.3.2 / BLOCKED × the same `edit`, epic terminal | contract | cli | BLOCKED story on a terminal epic → `edit … --title T2` → `{"error":{"code":"terminal"}}`, exit 1 | spec:§6.2, §6.4 |
+| TC-STORY-93 | this reference §5.3.2 / IN-PROGRESS × the same `edit`, epic terminal | contract | cli | IN-PROGRESS story on a terminal epic, a state reached only by `import` since `epic close` requires every story terminal and `epic dissolve` refuses while one is IN-PROGRESS → `edit … --title T2` → `{"error":{"code":"terminal"}}`, exit 1 | spec:§6.2, §6.4 |
+| TC-STORY-94 | this reference §5.3.2 / DONE × the same `edit`, epic terminal | contract | cli | DONE story on a terminal epic → `edit … --title T2` → `{"error":{"code":"terminal"}}`, exit 1 | spec:§6.2, §6.4 |
+| TC-STORY-95 | this reference §5.3.2 / DISSOLVED × the same `edit`, epic terminal | contract | cli | DISSOLVED story on a terminal epic → `edit … --title T2` → `{"error":{"code":"terminal"}}`, exit 1 | spec:§6.2, §6.4 |
+| TC-STORY-96 | this reference §5.3.2 / flag set | contract | cli | READY story → `edit … --dod D2` → exit 0, `dod` rewritten, old and new logged, status untouched | spec:§6.2, §5.7 |
+| TC-STORY-97 | this reference §5.3.2 / flag set | contract | cli | READY story → `edit … --consumes C2` → exit 0, `consumes` rewritten, status untouched | spec:§6.2, §5.7 |
+| TC-STORY-98 | this reference §5.3.2 / flag set | contract | cli | READY story → `edit … --produces P2` → exit 0, `produces` rewritten, status untouched | spec:§6.2, §5.7 |
+| TC-STORY-99 | this reference §5.3.2 / flag set (flags naming no `stories` column) | char | cli | READY story → `edit epic:SLUG/SID --goal G`, then `--note N`, then `--epic E`, then `--detach` → pin each outcome; §6.2 states one `edit` row for every reference form and splits no flag set per entity type, while a story's epic is half its primary key | spec:§6.2, §5.7 |
+
+**E — invariants and the reference §5.3.3 observation.**
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-STORY-100 | E-STORY / Invariant (d) | contract | prop | drive a story through `start`, `block`, `unblock`, `done` in sequence → after every step the story's last worklog row is terminal exactly when the story is | spec:§5.7 |
+| TC-STORY-101 | E-STORY / Invariant (e) | contract | unit | DONE story with no DONE worklog row carrying commits → R6 red; a DONE row with commits under a non-DONE story → R6 red; correction rows counted in neither direction | spec:§7 |
+| TC-STORY-102 | this reference §5.3.3 / `show epic:SLUG/SID` | contract | cli | story with three worklog rows → `show epic:SLUG/SID` → the story renders with its episodes | spec:§6.2 |
+| TC-STORY-103 | this reference §5.3.3 / `epic show SLUG` | contract | cli | epic with stories in four statuses → `epic show SLUG` → all four listed | spec:§6.2 |
+| TC-STORY-104 | this reference §5.3.3 / `prime.epics_active[].stories` | contract | cli | ACTIVE epic with one DONE, one IN-PROGRESS, one PLANNED, one READY and one BLOCKED story → `prime` → `stories{done, in_progress, planned, ready[], blocked[]}` reports each in its own field | spec:§11.1 |
+| TC-STORY-105 | this reference §5.3.3 / `prime.epics_active[].stories.planned` | contract | cli | an epic holding three PLANNED stories and an empty epic → `prime` → the two render differently, `planned` being part of the tally deliberately | spec:§11.1 |
+| TC-STORY-106 | this reference §5.3.3 / `prime.sprint_goals[]` | contract | cli | one IN-PROGRESS story on an ACTIVE epic and one on a PAUSED epic → `prime` → both appear as `(epic, story, title)` tuples, the paused epic's in-flight work having this as its one window | spec:§11.1 |
+| TC-STORY-107 | this reference §5.3.3 / `prime.sprint_goals[]` (cap boundary) | contract | cli | `prime_cap` IN-PROGRESS stories, then `prime_cap`+1 → `prime` → both render in full; `sprint_goals[]` is never capped | spec:§11.1 |
+| TC-STORY-108 | this reference §5.3.3 / `prime.notices[]` | contract | cli | ACTIVE epic whose only stories are DONE and DISSOLVED → `prime` → one `no-workable-story` notice; add a PLANNED story → the notice is gone | spec:§11.1 |
+| TC-STORY-109 | this reference §5.3.3 / R10(a) | contract | cli | the same epic → `verify` → R10(a) reports the condition and the exit code is unaffected, the rule being advisory | spec:§7 |
+| TC-STORY-110 | this reference §5.3.3 / default listings | char | cli | epic holding a DISSOLVED story → `list`, `epic list`, `epic show SLUG` → pin whether the DISSOLVED story appears | SS-21 |
+
+### 3.4 TC-WLOG — E-WORKLOG (the reference §5.4)
+
+E-WORKLOG has **no state machine**: a row is written once and never
+changes, so the reference §5.4.1's table has attempted writes as rows —
+any UPDATE, any DELETE — rather than states, and both are `X:check`. What
+is still stateful about the entity is its **write gate** (`(epic, seq)`
+with the BEFORE INSERT trigger `worklog_seq_contiguous`) and its value
+regimes, which is where the boundary and partition cases sit. **P3
+partitions used below**: `state` into the four declared values plus a
+fifth; `commits` into its three declared forms — range, single sha, and
+the `legacy: <why>` escape — plus the non-resolving and the option-shaped
+value; `story` into an existing S-id, a dangling S-id and a `V-<n>` mark;
+`corrects` into NULL, a valid original, and the four refused shapes
+(correction target, other story, larger seq, equal seq, state mismatch).
+**P4 boundaries**: `seq` at `MAX(seq)`, `MAX(seq)+1`, `MAX(seq)+2`, `0`,
+and the first row of an empty epic. The importer's resolved-date ordering
+is named here and derived in the reference §10, per the bulk-producer
+deferral.
+
+**A — the reference §5.4.1, writes against an existing row, and the
+refusals the same subsection declares.**
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-WLOG-01 | E-WORKLOG / any UPDATE, from a verb or a raw connection × the schema | contract | unit | existing worklog row → `UPDATE worklog SET note='x'` on a raw connection → trigger `worklog_no_update` aborts with `worklog is append-only`, exit 1, row unchanged | spec:§5 |
+| TC-WLOG-02 | E-WORKLOG / any DELETE, from a verb or a raw connection × the schema | contract | unit | existing worklog row → `DELETE FROM worklog` on a raw connection → trigger `worklog_no_delete` aborts with the same message, exit 1, row still present | spec:§5 |
+| TC-WLOG-03 | E-WORKLOG / this reference §5.4.1 / `worklog add` never targets a row | contract | cli | original row N → `worklog add … --corrects N` → exit 0 and a **new** row is created; row N is byte-identical afterwards and the new row's `state` equals N's | spec:§5.7 |
+| TC-WLOG-04 | E-WORKLOG / this reference §5.4.1 / `--corrects` names a role | contract | cli | correction row M → `worklog add … --corrects M` → exit 1 at the verb; the target must be an ORIGINAL, non-correction row, so chains cannot form | spec:§5.7 |
+| TC-WLOG-05 | E-WORKLOG / this reference §5.4.1 / `--corrects` no-chains backstop | contract | unit | a correction-of-a-correction planted by raw SQL → `verify` → R4 red, the re-check behind the verb rule | spec:§5.7, §7 |
+| TC-WLOG-06 | E-WORKLOG / this reference §5.4.1 / the `usage` manual-append refusal | contract | cli | CLOSED epic → `worklog add SLUG --story S1 --state DONE …` with no `--corrects` → exit **1**, JSON code `usage`, the word naming the caller's mistake and not the exit class; manual appends are only the V-row and the correction cases | spec:§6.1, §6.2 |
+| TC-WLOG-07 | E-WORKLOG / this reference §5.4.1 / the `not-closed` manual-append refusal | contract | cli | ACTIVE epic holding a non-terminal story → `worklog add SLUG --story V-1 --state DONE …` → exit 1, code `not-closed`, and the message names the route that applies in that state (the transition verb) | spec:§6.2 |
+| TC-WLOG-08 | E-WORKLOG / this reference §5.4.1 / the `not-closed` refusal on a DISSOLVED epic | char | cli | DISSOLVED epic — terminal but not CLOSED — → `worklog add SLUG --story V-1 --state DONE …` → pin the outcome; §6.4's post-close list names `V-n` rows for any terminal epic while §5.7 and §6.2 require CLOSED | T-14 |
+| TC-WLOG-09 | E-WORKLOG / this reference §5.4.1 / no `--date` flag | contract | cli | `worklog add SLUG --story V-1 --state DONE --date 2026-01-01` → the dispatcher refuses the unknown flag, exit 2; rows are dated at append time by the binary | spec:§6.2, §3.2 |
+| TC-WLOG-10 | E-WORKLOG / this reference §5.4.1 / `date`'s two regimes | contract | cli | one imported row and one live row → `show` → the imported row carries the resolved "when the increment finished" date and the live row the append date, both read uniformly downstream | spec:§6.2 |
+| TC-WLOG-11 | E-WORKLOG / this reference §5.4.1 / `worklog.state` is not a status | contract | unit | row at `state='BLOCKED-ON-OWNER'` → any attempt to move it to another declared value → the no-update trigger refuses; the row never transitions, and BLOCKED-ON-OWNER has no story-status twin | spec:§5.7, §11.2 |
+| TC-WLOG-12 | E-WORKLOG / this reference §5.4.1 / transitions with no worklog state | contract | cli | PLANNED story → `story ready`, then BLOCKED story → `story unblock --resolution X` → neither appends a worklog row, there being no worklog state for either transition | spec:§6.2 |
+
+**B — identity and the INSERT-time contiguity gate (P4 boundaries).**
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-WLOG-13 | E-WORKLOG / Identity × `(epic, seq)` | contract | unit | epic already holding seq 3 → insert a second row at seq 3 → PRIMARY KEY abort, exit 1 | spec:§5, §5.7 |
+| TC-WLOG-14 | E-WORKLOG / Creation × `worklog_seq_contiguous` | contract | unit | epic whose MAX(seq) is 4 → insert seq 5 → accepted, seq being `COALESCE(MAX(seq),0)+1` | spec:§5 |
+| TC-WLOG-15 | E-WORKLOG / Creation × `worklog_seq_contiguous` (upper boundary) | contract | unit | the same epic → insert seq 6 → BEFORE INSERT abort with the normative message `worklog seq must be contiguous per epic`, exit 1 | spec:§5, §5.7 |
+| TC-WLOG-16 | E-WORKLOG / Creation × `worklog_seq_contiguous` (empty-epic boundary) | contract | unit | epic with no worklog rows → insert seq 1 → accepted, the COALESCE arm exercised | spec:§5 |
+| TC-WLOG-17 | E-WORKLOG / Creation × `worklog_seq_contiguous` (lower boundary) | contract | unit | epic with no worklog rows → insert seq 0 → abort with the same message, exit 1 | spec:§5 |
+| TC-WLOG-18 | E-WORKLOG / Identity × per-epic scoping | contract | unit | epic A holding seq 1–5 → first insert into epic B at seq 1 → accepted; contiguity is per epic, not global | spec:§5, §5.7 |
+
+**C — value regimes (P3 classes, P4 edges).**
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-WLOG-19 | E-WORKLOG / Attributes × `state` CHECK | contract | unit | each of IN-PROGRESS, DONE, BLOCKED-ON-OWNER and DISSOLVED inserts; a fifth value → CHECK abort, exit 1 | spec:§5, §5.7 |
+| TC-WLOG-20 | E-WORKLOG / Attributes × `commits` (range form) | contract | unit | DONE row with `commits` in the `<sha>..<sha>` form, both ends resolvable → stored, and R5 green | spec:§5.7, §7 |
+| TC-WLOG-21 | E-WORKLOG / Attributes × `commits` (single-sha form) | contract | unit | DONE row with `commits` a single resolvable sha → stored, R5 green | spec:§5.7, §7 |
+| TC-WLOG-22 | E-WORKLOG / Attributes × `commits` (`legacy:` form) | contract | unit | DONE row with `commits` of the form `legacy: <why>` → stored, and R5 does not resolve it — the escape is exempt by name | spec:§5.7, §7 |
+| TC-WLOG-23 | E-WORKLOG / Invariant (f) × R5 | contract | unit | DONE row whose non-`legacy:` `commits` names a sha absent from the repository → `verify` → R5 red | spec:§7 |
+| TC-WLOG-24 | E-WORKLOG / Invariant (f) × adr:0001 | contract | cli | row whose `commits` value is option-shaped (leading `-`, an `=`-bearing long-option spelling, an embedded space) → the `git` subprocess receives it as **data and never as an option**: no flag is interpreted, R5 reports on the value itself | adr:0001, spec:§7 |
+| TC-WLOG-25 | E-WORKLOG / Invariant (f) × adr:0001 (seed family) | contract | fuzz | seed family over the `commits` domain: the three declared forms, an argv separator, leading dashes, embedded whitespace and newlines, at the R5 subprocess boundary | adr:0001, spec:§7 |
+| TC-WLOG-26 | E-WORKLOG / Attributes × `story` (existing S-id) | contract | unit | row naming an existing story of the same epic → accepted, R4 green | spec:§5.7, §7 |
+| TC-WLOG-27 | E-WORKLOG / Attributes × `story` (dangling S-id) | contract | unit | row naming an S-id with no story row → INSERT accepted, the column being FK-free by design → `verify` → R4 red, the guard that replaces the FK | spec:§5, §5.7, §7 |
+| TC-WLOG-28 | E-WORKLOG / Attributes × `story` (`V-<n>` mark) | contract | unit | row on a CLOSED epic naming `V-1` → accepted with no story row present, V-rows having none by definition | spec:§5.7 |
+| TC-WLOG-29 | E-WORKLOG / Attributes × `corrects` (NULL) | contract | unit | ordinary episode row → `corrects` stores NULL, one of the three columns in the whole schema permitted to | spec:§5, §5.7 |
+| TC-WLOG-30 | E-WORKLOG / Invariant (c) × `corrects` (valid) | contract | cli | original DONE row at seq 2 of story S1 → `worklog add … --story S1 --state DONE --corrects 2` → exit 0, correction stored | spec:§5.7 |
+| TC-WLOG-31 | E-WORKLOG / Invariant (c) × `corrects` (other story) | contract | cli | original row of story S1 → `worklog add … --story S2 --corrects <that seq>` → exit 1; the target must be a row of the same story | spec:§5.7 |
+| TC-WLOG-32 | E-WORKLOG / Invariant (c) × `corrects` (seq boundary, above) | contract | cli | `--corrects` naming a row whose seq is **greater** than the new row's would-be seq → exit 1 | spec:§5.7 |
+| TC-WLOG-33 | E-WORKLOG / Invariant (c) × `corrects` (seq boundary, equal) | contract | cli | `--corrects` naming the row that would be its own seq → exit 1; "smaller seq" is strict | spec:§5.7 |
+| TC-WLOG-34 | E-WORKLOG / Invariant (c) × `corrects` (state mismatch) | contract | cli | original row at `state='DONE'` → `worklog add … --state IN-PROGRESS --corrects <its seq>` → exit 1; the correction's state must equal the corrected row's | spec:§5.7 |
+| TC-WLOG-35 | E-WORKLOG / Lifetime × correction volume | contract | cli | twenty corrections of one original row → all accepted, no rule treating N corrections as anomalous, and the dump diff carrying all twenty | spec:§5.7 |
+
+**D — Creation producers and the remaining invariants.**
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-WLOG-36 | E-WORKLOG / Creation (i) | contract | unit | drive `story start`, `story block`, `story dissolve`, `story done` on one story → the appended rows carry IN-PROGRESS, BLOCKED-ON-OWNER, DISSOLVED and DONE-with-commits respectively | spec:§5.7, §6.2 |
+| TC-WLOG-37 | E-WORKLOG / Creation (i), cascade | contract | cli | ACTIVE epic with two non-terminal stories → `epic dissolve` → one DISSOLVED worklog row per auto-dissolved story, seqs contiguous | spec:§5.7, §6.2 |
+| TC-WLOG-38 | E-WORKLOG / Creation (ii) | contract | cli | CLOSED epic → `worklog add SLUG --story V-1 --state DONE …` → exit 0, row appended at the epic's next seq | spec:§6.2 |
+| TC-WLOG-39 | E-WORKLOG / Creation (iii) | contract | cli | DISSOLVED story on an ACTIVE epic → `worklog add … --corrects N` → exit 0; a correction may target any story, terminal ones included | spec:§5.7, §6.2 |
+| TC-WLOG-40 | E-WORKLOG / Creation (iv) and the whole-database producers | contract | cli | corpus carrying worklog episodes → `import` → rows appended under the same contiguity gate; the producer contract — the importer's resolved-date ordering (git-derived, else the explicit date field, else import time, corpus order only as tiebreak) and `load`/the §8.6 rebuild — is the reference §10's | spec:§6.2, §8.5, §8.6, §10, this reference §10 |
+| TC-WLOG-41 | E-WORKLOG / Invariant (b) × a transform | contract | unit | migration transform that renumbers or splits worklog rows and re-emits a gap in one epic's seq run → the rebuild aborts at the contiguity gate | spec:§8.6 |
+| TC-WLOG-42 | E-WORKLOG / Invariant (d) | contract | unit | DONE story whose only DONE-with-commits row is a **correction** → `verify` → R6 red, correction rows being excluded from R6 by name | spec:§5.7, §7 |
+| TC-WLOG-43 | E-WORKLOG / Invariant (e) | contract | unit | `V-` row planted on a non-CLOSED epic by raw SQL → `verify` → R4 red, the re-check behind the verb refusal | spec:§5.7, §7 |
+| TC-WLOG-44 | E-WORKLOG / Publication note (§14) | contract | cli | DONE row with commits and a note → `dump` then `state` → the commit range and the note text are published in `dump.sql` and `STATE.md`, and the SHAs resolve in any clone to git objects carrying author name, email and timestamps | spec:§14 |
+
+**E — the reference §5.4.2 observation.**
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-WLOG-45 | this reference §5.4.2 / `show epic:SLUG/SID` | contract | cli | story with an IN-PROGRESS and a DONE row → `show epic:SLUG/SID` → both episodes render | spec:§6.2 |
+| TC-WLOG-46 | this reference §5.4.2 / the dump | contract | cli | IN-PROGRESS story → `story done --commits C --gate G` → `dump` → a three-line diff against the previous dump: the story row, the worklog row, the events row | spec:§8.2 |
+| TC-WLOG-47 | this reference §5.4.2 / `log` | contract | cli | epic with worklog rows and events rows → `log` → the events trail only; worklog rows are not among its output | spec:§6.2 |
+| TC-WLOG-48 | this reference §5.4.2 / R4, R5, R6 | contract | cli | tracker whose worklog rows satisfy the correction structure, resolve their commits and match their stories' DONE state → `verify` → R4, R5 and R6 all green, the three being the worklog's integrity readers | spec:§7 |
+
+
+### 3.5 TC-TASK — E-TASK (the reference §5.5)
+
+The state space is the seven values of the `status` CHECK — OPEN, IN-REVIEW,
+NEEDS-TRIAGE, DONE, WONT-DO, DUPLICATE, LABEL — of which LABEL is a marker
+rather than a lifecycle state and is named in no clause of `tasks_transition`
+in either direction. The event columns are the eight of the reference §5.5.1
+(`set-status` into each of the seven statuses, plus `reopen --why`) and the
+nine status-preserving operations of the reference §5.5.2 (`park --why`,
+`unpark`, the six `edit` field flags as one column, `edit --epic`,
+`edit --detach`, `rel add` as target, `rel rm`, `link`, `unlink`). Per P1
+each of the 56 + 63 cells is exactly one row below; where a cell states a
+guard as well as an outcome (a required `--note`, a required `--dup-of`, the
+terminal-epic branch), the cell's row asserts the outcome and the guard's own
+partition sits in the terminal-guard table or the value-domain table that
+follows. P3 partitions declared here and used below: the `status_note`
+domain at the `status NOT IN ('DONE','WONT-DO') OR status_note <> ''` CHECK
+— {flag absent}, {empty string}, {non-empty} — with DUPLICATE as the far side
+of the CHECK's two-status scope; the `--dup-of` target domain — {a
+non-DUPLICATE task}, {a DUPLICATE task}, {the task itself}, {a nonexistent
+id}, {flag absent}; the `create --status` domain — {OPEN, IN-REVIEW,
+NEEDS-TRIAGE}, {DONE, WONT-DO, DUPLICATE}, {LABEL}, {absent}; the reference
+form — {`#NN`}, {bare integer}, with `"#14"` the JSON rendering; and `title`
+at its non-empty CHECK. P4 boundaries: the empty string as the absent-flag
+sentinel, a one-character title and note, and `prime_cap` at the cap and
+cap+1.
+
+**Table 1 — the reference §5.5.1 transition matrix, cell by cell (P1).**
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-TASK-01 | E-TASK / OPEN × `set-status … OPEN` | char | cli | OPEN task → `set-status <id> OPEN` → pin what the verb does with the matrix-permitted self-edge (no-op, refusal, or rewrite plus events row) and its exit code | `SS-2` |
+| TC-TASK-02 | E-TASK / OPEN × `… IN-REVIEW` | contract | unit | OPEN task → `set-status <id> IN-REVIEW` → status IN-REVIEW, exit 0 | `spec:§5`, `spec:§6.2` |
+| TC-TASK-03 | E-TASK / OPEN × `… NEEDS-TRIAGE` | contract | unit | OPEN task → `set-status <id> NEEDS-TRIAGE` → status NEEDS-TRIAGE, exit 0 | `spec:§5`, `spec:§6.2` |
+| TC-TASK-04 | E-TASK / OPEN × `… DONE --note` | contract | unit | OPEN task → `set-status <id> DONE --note "closed by X"` → status DONE, note stored, exit 0 | `spec:§5`, `spec:§5.5`, `spec:§6.2` |
+| TC-TASK-05 | E-TASK / OPEN × `… WONT-DO --note` | contract | unit | OPEN task → `set-status <id> WONT-DO --note "superseded"` → status WONT-DO, exit 0 | `spec:§5`, `spec:§5.5`, `spec:§6.2` |
+| TC-TASK-06 | E-TASK / OPEN × `… DUPLICATE --dup-of` | contract | unit | OPEN task plus a canonical OPEN task C → `set-status <id> DUPLICATE --dup-of C` → status DUPLICATE, `dup_of` = C, exactly one `duplicates` link row | `spec:§5.5`, `spec:§5.6` |
+| TC-TASK-07 | E-TASK / OPEN × `… LABEL` | contract | unit | OPEN task → `set-status <id> LABEL` → `tasks_transition` aborts (`illegal status transition OPEN -> LABEL`), exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-08 | E-TASK / OPEN × `reopen --why` | char | cli | OPEN task → `reopen <id> --why r` → pin the outcome: the matrix permits OPEN→OPEN and `reopen`'s stated domain is terminal only, so nothing in the schema refuses | `SS-3` |
+| TC-TASK-09 | E-TASK / IN-REVIEW × `set-status … OPEN` | contract | cli | IN-REVIEW task → `set-status <id> OPEN --note "verdict"` → status OPEN, exit 0 | `spec:§5`, `spec:§6.2` |
+| TC-TASK-10 | E-TASK / IN-REVIEW × `… IN-REVIEW` | char | cli | IN-REVIEW task → `set-status <id> IN-REVIEW` with no `--note` → pin verb behaviour on the self-edge; `tasks_inreview_exit_note` must not fire (IN-REVIEW is absent from its NEW-status list) | `SS-2`, `spec:§5` |
+| TC-TASK-11 | E-TASK / IN-REVIEW × `… NEEDS-TRIAGE` | contract | cli | IN-REVIEW task → `set-status <id> NEEDS-TRIAGE --note "verdict"` → status NEEDS-TRIAGE, exit 0 | `spec:§5`, `spec:§6.2` |
+| TC-TASK-12 | E-TASK / IN-REVIEW × `… DONE --note` | contract | cli | IN-REVIEW task → `set-status <id> DONE --note "approved, closed"` → status DONE; the one note serves as verdict and closure reason and is written as both | `spec:§5`, `spec:§6.2` |
+| TC-TASK-13 | E-TASK / IN-REVIEW × `… WONT-DO --note` | contract | cli | IN-REVIEW task → `set-status <id> WONT-DO --note "rejected"` → status WONT-DO, same double duty | `spec:§5`, `spec:§6.2` |
+| TC-TASK-14 | E-TASK / IN-REVIEW × `… DUPLICATE --dup-of` | contract | cli | IN-REVIEW task, canonical C → `set-status <id> DUPLICATE --note "verdict" --dup-of C` → status DUPLICATE; both flags required | `spec:§5`, `spec:§5.6`, `spec:§6.2` |
+| TC-TASK-15 | E-TASK / IN-REVIEW × `… LABEL` | contract | unit | IN-REVIEW task → `set-status <id> LABEL --note "v"` → the *transition* refusal fires (`illegal status transition IN-REVIEW -> LABEL`), not the note one, regardless of trigger order; exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-16 | E-TASK / IN-REVIEW × `reopen --why` | char | cli | IN-REVIEW task → `reopen <id> --why r` → pin the outcome; the catalog gives `reopen` no non-terminal role | `SS-3` |
+| TC-TASK-17 | E-TASK / NEEDS-TRIAGE × `set-status … OPEN` | contract | unit | NEEDS-TRIAGE task → `set-status <id> OPEN` → status OPEN, exit 0 | `spec:§5`, `spec:§6.2` |
+| TC-TASK-18 | E-TASK / NEEDS-TRIAGE × `… IN-REVIEW` | contract | unit | NEEDS-TRIAGE task → `set-status <id> IN-REVIEW` → status IN-REVIEW, exit 0 | `spec:§5`, `spec:§6.2` |
+| TC-TASK-19 | E-TASK / NEEDS-TRIAGE × `… NEEDS-TRIAGE` | char | cli | NEEDS-TRIAGE task → `set-status <id> NEEDS-TRIAGE` → pin verb behaviour on the self-edge and the exit code | `SS-2` |
+| TC-TASK-20 | E-TASK / NEEDS-TRIAGE × `… DONE --note` | contract | unit | NEEDS-TRIAGE task → `set-status <id> DONE --note n` → status DONE, exit 0 | `spec:§5`, `spec:§6.2` |
+| TC-TASK-21 | E-TASK / NEEDS-TRIAGE × `… WONT-DO --note` | contract | unit | NEEDS-TRIAGE task → `set-status <id> WONT-DO --note n` → status WONT-DO, exit 0 | `spec:§5`, `spec:§6.2` |
+| TC-TASK-22 | E-TASK / NEEDS-TRIAGE × `… DUPLICATE --dup-of` | contract | unit | NEEDS-TRIAGE task, canonical C → `set-status <id> DUPLICATE --dup-of C` → status DUPLICATE, `dup_of` = C, `duplicates` link written | `spec:§5`, `spec:§5.6`, `spec:§6.2` |
+| TC-TASK-23 | E-TASK / NEEDS-TRIAGE × `… LABEL` | contract | unit | NEEDS-TRIAGE task → `set-status <id> LABEL` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-24 | E-TASK / NEEDS-TRIAGE × `reopen --why` | char | cli | NEEDS-TRIAGE task → `reopen <id> --why r` → pin the outcome | `SS-3` |
+| TC-TASK-25 | E-TASK / DONE × `set-status … OPEN` | contract | cli | DONE task → `set-status <id> OPEN` → verb-level refusal, exit 1; message asserted as topic only (it points at `reopen --why`), §6.3 being illustrative | `spec:§6.2`, `spec:§6.3` |
+| TC-TASK-26 | E-TASK / DONE × `… IN-REVIEW` | contract | unit | DONE task → `set-status <id> IN-REVIEW` → matrix abort, exit 1 | `spec:§5` |
+| TC-TASK-27 | E-TASK / DONE × `… NEEDS-TRIAGE` | contract | unit | DONE task → `set-status <id> NEEDS-TRIAGE` → matrix abort, exit 1 | `spec:§5` |
+| TC-TASK-28 | E-TASK / DONE × `… DONE --note` | char | cli | DONE task → `set-status <id> DONE --note n` → pin verb behaviour on the self-edge (rewrite of `status_note`? second events row?) | `SS-2` |
+| TC-TASK-29 | E-TASK / DONE × `… WONT-DO --note` | contract | unit | DONE task → `set-status <id> WONT-DO --note n` → matrix abort, exit 1 | `spec:§5` |
+| TC-TASK-30 | E-TASK / DONE × `… DUPLICATE --dup-of` | contract | unit | DONE task → `set-status <id> DUPLICATE --dup-of C` → matrix abort, exit 1 | `spec:§5` |
+| TC-TASK-31 | E-TASK / DONE × `… LABEL` | contract | unit | DONE task → `set-status <id> LABEL` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-32 | E-TASK / DONE × `reopen --why` | contract | cli | DONE task homed to a non-terminal epic → `reopen <id> --why r` → status OPEN, a `reopen` events row; `dup_of` was NULL by the DUPLICATE CHECK and no `duplicates` link is touched | `spec:§5.5`, `spec:§5.6`, `spec:§6.2` |
+| TC-TASK-33 | E-TASK / WONT-DO × `set-status … OPEN` | contract | cli | WONT-DO task → `set-status <id> OPEN` → verb-level refusal, exit 1; **no** message shape asserted — §6.3's string names the DONE edge only | `spec:§6.2`, `audit:second-pass §6` |
+| TC-TASK-34 | E-TASK / WONT-DO × `… IN-REVIEW` | contract | unit | WONT-DO task → `set-status <id> IN-REVIEW` → matrix abort, exit 1 | `spec:§5` |
+| TC-TASK-35 | E-TASK / WONT-DO × `… NEEDS-TRIAGE` | contract | unit | WONT-DO task → `set-status <id> NEEDS-TRIAGE` → matrix abort, exit 1 | `spec:§5` |
+| TC-TASK-36 | E-TASK / WONT-DO × `… DONE --note` | contract | unit | WONT-DO task → `set-status <id> DONE --note n` → matrix abort, exit 1 | `spec:§5` |
+| TC-TASK-37 | E-TASK / WONT-DO × `… WONT-DO --note` | char | cli | WONT-DO task → `set-status <id> WONT-DO --note n` → pin verb behaviour on the self-edge | `SS-2` |
+| TC-TASK-38 | E-TASK / WONT-DO × `… DUPLICATE --dup-of` | contract | unit | WONT-DO task → `set-status <id> DUPLICATE --dup-of C` → matrix abort, exit 1 | `spec:§5` |
+| TC-TASK-39 | E-TASK / WONT-DO × `… LABEL` | contract | unit | WONT-DO task → `set-status <id> LABEL` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-40 | E-TASK / WONT-DO × `reopen --why` | contract | cli | WONT-DO task on a non-terminal epic → `reopen <id> --why r` → status OPEN, `reopen` events row, nothing to clear on the `dup_of` side | `spec:§5.5`, `spec:§5.6`, `spec:§6.2` |
+| TC-TASK-41 | E-TASK / DUPLICATE × `set-status … OPEN` | contract | cli | DUPLICATE task → `set-status <id> OPEN` → verb-level refusal, exit 1; no message shape asserted | `spec:§6.2`, `audit:second-pass §6` |
+| TC-TASK-42 | E-TASK / DUPLICATE × `… IN-REVIEW` | contract | unit | DUPLICATE task → `set-status <id> IN-REVIEW` → matrix abort, exit 1 | `spec:§5` |
+| TC-TASK-43 | E-TASK / DUPLICATE × `… NEEDS-TRIAGE` | contract | unit | DUPLICATE task → `set-status <id> NEEDS-TRIAGE` → matrix abort, exit 1 | `spec:§5` |
+| TC-TASK-44 | E-TASK / DUPLICATE × `… DONE --note` | contract | unit | DUPLICATE task → `set-status <id> DONE --note n` → matrix abort, exit 1 | `spec:§5` |
+| TC-TASK-45 | E-TASK / DUPLICATE × `… WONT-DO --note` | contract | unit | DUPLICATE task → `set-status <id> WONT-DO --note n` → matrix abort, exit 1 | `spec:§5` |
+| TC-TASK-46 | E-TASK / DUPLICATE × `… DUPLICATE --dup-of` | char | cli | DUPLICATE task with `dup_of` = C → `set-status <id> DUPLICATE --dup-of C2` → pin verb behaviour on the self-edge, including whether `dup_of` and the `duplicates` link are rewritten | `SS-2` |
+| TC-TASK-47 | E-TASK / DUPLICATE × `… LABEL` | contract | unit | DUPLICATE task → `set-status <id> LABEL` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-48 | E-TASK / DUPLICATE × `reopen --why` | contract | cli | DUPLICATE task with `dup_of` = C and its `duplicates` link, non-terminal epic → `reopen <id> --why r` → status OPEN, `dup_of` NULL, the `duplicates` link removed, `reopen` events row | `spec:§5.5`, `spec:§5.6`, `spec:§6.2` |
+| TC-TASK-49 | E-TASK / LABEL × `set-status … OPEN` | contract | unit | LABEL row → `set-status <id> OPEN` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-50 | E-TASK / LABEL × `… IN-REVIEW` | contract | unit | LABEL row → `set-status <id> IN-REVIEW` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-51 | E-TASK / LABEL × `… NEEDS-TRIAGE` | contract | unit | LABEL row → `set-status <id> NEEDS-TRIAGE` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-52 | E-TASK / LABEL × `… DONE --note` | contract | unit | LABEL row → `set-status <id> DONE --note n` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-53 | E-TASK / LABEL × `… WONT-DO --note` | contract | unit | LABEL row → `set-status <id> WONT-DO --note n` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-54 | E-TASK / LABEL × `… DUPLICATE --dup-of` | contract | unit | LABEL row → `set-status <id> DUPLICATE --dup-of C` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-55 | E-TASK / LABEL × `… LABEL` | char | cli | LABEL row → `set-status <id> LABEL` → pin verb behaviour on the self-edge the matrix's status-agnostic `OLD.status = NEW.status` clause admits without naming LABEL | `SS-2` |
+| TC-TASK-56 | E-TASK / LABEL × `reopen --why` | char | cli | LABEL row → `reopen <id> --why r` → exit 1; pin which layer speaks (a verb precheck vs `illegal status transition`) and the code token, LABEL being neither terminal nor a matrix `NEW.status` | `SS-3` |
+| TC-TASK-57 | E-TASK / §5.5.1 closure statement (LABEL named in no clause) | contract | unit | tasks in all seven statuses → every `set-status` UPDATE into and out of LABEL → refused in both directions; LABEL is entered only at creation, so the LABEL row is a closed component of the machine | `spec:§5`, `spec:§5.5`, `spec:§6.2` |
+
+**Table 2 — the reference §5.5.2 status-preserving events, cell by cell (P1).**
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-TASK-58 | E-TASK / OPEN × `park --why` | contract | cli | OPEN task appearing in `ready` → `park <id> --why r` → `parked` = r, status still OPEN, task absent from `ready` | `spec:§5.5`, `spec:§6.2` |
+| TC-TASK-59 | E-TASK / OPEN × `unpark` | contract | cli | parked OPEN task → `unpark <id>` → `parked` empty, task back in `ready`, status unchanged | `spec:§5.5`, `spec:§6.2` |
+| TC-TASK-60 | E-TASK / OPEN × `edit` field flags (all six) | contract | cli | OPEN task → `edit <id> --title T2` → title rewritten, old and new values logged on the `edit` event, status untouched | `spec:§6.2` |
+| TC-TASK-61 | E-TASK / OPEN × `edit --epic SLUG` | contract | cli | OPEN task, ACTIVE epic E → `edit <id> --epic E` → `epic` = E, old→new logged, status untouched | `spec:§6.2` |
+| TC-TASK-62 | E-TASK / OPEN × `edit --detach` | contract | cli | OPEN task homed to a non-terminal epic → `edit <id> --detach` → `epic` NULL, event logged | `spec:§6.2` |
+| TC-TASK-63 | E-TASK / OPEN × `rel add` (as target of depends/supersedes) | contract | cli | tasks A and B (B OPEN) → `rel add A depends B` → edge created, exit 0 | `spec:§5.6`, `spec:§6.2` |
+| TC-TASK-64 | E-TASK / OPEN × `rel rm` (removing such an edge) | char | cli | edge A depends B with B OPEN → `rel rm A depends B`, then repeat on the now-absent edge → pin both: no status guard at OPEN, and the missing-edge outcome | `SS-38` |
+| TC-TASK-65 | E-TASK / OPEN × `link` | contract | cli | OPEN task, an existing file under a non-ephemeral class → `link <id> class:relpath --role home` → link created, exit 0; the same call for a missing file → exit 1, refusal about a file not found (topic, not wording) | `spec:§6.2`, `spec:§6.3` |
+| TC-TASK-66 | E-TASK / OPEN × `unlink` | char | cli | linked OPEN task → `unlink` the link, then `unlink` it again → pin both: no status guard at OPEN, and the missing-link outcome | `SS-38` |
+| TC-TASK-67 | E-TASK / IN-REVIEW × `park --why` | contract | unit | IN-REVIEW task → `park <id> --why r` → CHECK `parked = '' OR status IN ('OPEN','NEEDS-TRIAGE')` aborts, exit 1 | `spec:§5.5` |
+| TC-TASK-68 | E-TASK / IN-REVIEW × `unpark` | char | cli | IN-REVIEW task (unparkable by construction) → `unpark <id>` → pin what the verb does when the effect already holds | `SS-35` |
+| TC-TASK-69 | E-TASK / IN-REVIEW × `edit` field flags (all six) | contract | cli | IN-REVIEW task → `edit <id> --title T2` → field rewritten, old→new logged, status untouched | `spec:§6.2` |
+| TC-TASK-70 | E-TASK / IN-REVIEW × `edit --epic SLUG` | contract | cli | IN-REVIEW task, ACTIVE epic E → `edit <id> --epic E` → re-homed, status untouched | `spec:§6.2` |
+| TC-TASK-71 | E-TASK / IN-REVIEW × `edit --detach` | contract | cli | homed IN-REVIEW task → `edit <id> --detach` → `epic` NULL | `spec:§6.2` |
+| TC-TASK-72 | E-TASK / IN-REVIEW × `rel add` (as target) | contract | cli | target task in IN-REVIEW → `rel add A depends B` → allowed; IN-REVIEW is in neither refused status | `spec:§5.6` |
+| TC-TASK-73 | E-TASK / IN-REVIEW × `rel rm` | char | cli | edge whose target is IN-REVIEW → `rel rm` → pin: no status guard here either | `SS-38` |
+| TC-TASK-74 | E-TASK / IN-REVIEW × `link` | contract | cli | IN-REVIEW task, existing file → `link` → allowed; missing file → exit 1 | `spec:§6.2`, `spec:§6.3` |
+| TC-TASK-75 | E-TASK / IN-REVIEW × `unlink` | char | cli | IN-REVIEW task → `unlink` an existing and then a nonexistent link → pin both | `SS-38` |
+| TC-TASK-76 | E-TASK / NEEDS-TRIAGE × `park --why` | contract | cli | NEEDS-TRIAGE task in `prime.triage[]` → `park <id> --why r` → `parked` = r, status still NEEDS-TRIAGE, task leaves the triage queue | `spec:§5.5`, `spec:§6.2` |
+| TC-TASK-77 | E-TASK / NEEDS-TRIAGE × `unpark` | contract | cli | parked NEEDS-TRIAGE task → `unpark <id>` → `parked` cleared, status unchanged | `spec:§5.5`, `spec:§6.2` |
+| TC-TASK-78 | E-TASK / NEEDS-TRIAGE × `edit` field flags | contract | cli | NEEDS-TRIAGE task → `edit <id> --title T2` → rewritten and logged, status untouched | `spec:§6.2` |
+| TC-TASK-79 | E-TASK / NEEDS-TRIAGE × `edit --epic SLUG` | contract | cli | NEEDS-TRIAGE task → `edit <id> --epic E` (E ACTIVE) → re-homed | `spec:§6.2` |
+| TC-TASK-80 | E-TASK / NEEDS-TRIAGE × `edit --detach` | contract | cli | homed NEEDS-TRIAGE task → `edit <id> --detach` → `epic` NULL | `spec:§6.2` |
+| TC-TASK-81 | E-TASK / NEEDS-TRIAGE × `rel add` (as target) | contract | cli | target in NEEDS-TRIAGE → `rel add A depends B` → allowed | `spec:§5.6` |
+| TC-TASK-82 | E-TASK / NEEDS-TRIAGE × `rel rm` | char | cli | edge whose target is NEEDS-TRIAGE → `rel rm`, then a nonexistent edge → pin both | `SS-38` |
+| TC-TASK-83 | E-TASK / NEEDS-TRIAGE × `link` | contract | cli | NEEDS-TRIAGE task → `link` an existing file → allowed; missing file → exit 1 | `spec:§6.2`, `spec:§6.3` |
+| TC-TASK-84 | E-TASK / NEEDS-TRIAGE × `unlink` | char | cli | NEEDS-TRIAGE task → `unlink` present then absent link → pin both | `SS-38` |
+| TC-TASK-85 | E-TASK / DONE × `park --why` | contract | unit | DONE task → `park <id> --why r` → the `parked` CHECK aborts, exit 1 | `spec:§5.5` |
+| TC-TASK-86 | E-TASK / DONE × `unpark` | char | cli | DONE task → `unpark <id>` → pin the repeat-of-an-already-holding-effect outcome | `SS-35` |
+| TC-TASK-87 | E-TASK / DONE × `edit` field flags | contract | cli | DONE task → `edit <id> --title T2` → rewritten and logged; `edit` never touches statuses | `spec:§6.2` |
+| TC-TASK-88 | E-TASK / DONE × `edit --epic SLUG` | contract | cli | DONE task, ACTIVE epic E → `edit <id> --epic E` → re-homed, status still DONE | `spec:§6.2` |
+| TC-TASK-89 | E-TASK / DONE × `edit --detach` | contract | cli | DONE task homed to an epic → `edit <id> --detach` → `epic` NULL | `spec:§6.2` |
+| TC-TASK-90 | E-TASK / DONE × `rel add` (as target) | contract | cli | target task in DONE → `rel add A depends B` → **allowed**; the refusal names DUPLICATE and LABEL only | `spec:§5.6` |
+| TC-TASK-91 | E-TASK / DONE × `rel rm` | char | cli | edge whose target is DONE → `rel rm`, then a nonexistent edge → pin both | `SS-38` |
+| TC-TASK-92 | E-TASK / DONE × `link` | contract | cli | DONE task → `link` an existing file → allowed; missing file → exit 1 | `spec:§6.2`, `spec:§6.3` |
+| TC-TASK-93 | E-TASK / DONE × `unlink` | char | cli | DONE task → `unlink` present then absent link → pin both | `SS-38` |
+| TC-TASK-94 | E-TASK / WONT-DO × `park --why` | contract | unit | WONT-DO task → `park <id> --why r` → CHECK aborts, exit 1 | `spec:§5.5` |
+| TC-TASK-95 | E-TASK / WONT-DO × `unpark` | char | cli | WONT-DO task → `unpark <id>` → pin the outcome | `SS-35` |
+| TC-TASK-96 | E-TASK / WONT-DO × `edit` field flags | contract | cli | WONT-DO task → `edit <id> --title T2` → rewritten and logged, status untouched | `spec:§6.2` |
+| TC-TASK-97 | E-TASK / WONT-DO × `edit --epic SLUG` | contract | cli | WONT-DO task → `edit <id> --epic E` (E ACTIVE) → re-homed | `spec:§6.2` |
+| TC-TASK-98 | E-TASK / WONT-DO × `edit --detach` | contract | cli | homed WONT-DO task → `edit <id> --detach` → `epic` NULL | `spec:§6.2` |
+| TC-TASK-99 | E-TASK / WONT-DO × `rel add` (as target) | contract | cli | target in WONT-DO → `rel add A supersedes B` → allowed, as for DONE | `spec:§5.6` |
+| TC-TASK-100 | E-TASK / WONT-DO × `rel rm` | char | cli | edge whose target is WONT-DO → `rel rm`, then a nonexistent edge → pin both | `SS-38` |
+| TC-TASK-101 | E-TASK / WONT-DO × `link` | contract | cli | WONT-DO task → `link` an existing file → allowed; missing file → exit 1 | `spec:§6.2`, `spec:§6.3` |
+| TC-TASK-102 | E-TASK / WONT-DO × `unlink` | char | cli | WONT-DO task → `unlink` present then absent link → pin both | `SS-38` |
+| TC-TASK-103 | E-TASK / DUPLICATE × `park --why` | contract | unit | DUPLICATE task → `park <id> --why r` → CHECK aborts, exit 1 | `spec:§5.5` |
+| TC-TASK-104 | E-TASK / DUPLICATE × `unpark` | char | cli | DUPLICATE task → `unpark <id>` → pin the outcome | `SS-35` |
+| TC-TASK-105 | E-TASK / DUPLICATE × `edit` field flags | contract | cli | DUPLICATE task → `edit <id> --title T2` → rewritten and logged, status untouched | `spec:§6.2` |
+| TC-TASK-106 | E-TASK / DUPLICATE × `edit --epic SLUG` | contract | cli | DUPLICATE task → `edit <id> --epic E` (E ACTIVE) → re-homed | `spec:§6.2` |
+| TC-TASK-107 | E-TASK / DUPLICATE × `edit --detach` | contract | cli | homed DUPLICATE task → `edit <id> --detach` → `epic` NULL | `spec:§6.2` |
+| TC-TASK-108 | E-TASK / DUPLICATE × `rel add` (as target) | contract | cli | target in DUPLICATE → `rel add A depends B` → verb-level refusal, exit 1 (a DUPLICATE target masks its canonical) | `spec:§5.6`, `spec:§6.2` |
+| TC-TASK-109 | E-TASK / DUPLICATE × `rel rm` | char | cli | an existing edge whose target is DUPLICATE (created before the target became one) → `rel rm` → pin: no status guard on removal | `SS-38` |
+| TC-TASK-110 | E-TASK / DUPLICATE × `link` | contract | cli | DUPLICATE task → `link` an existing file → allowed; missing file → exit 1 | `spec:§6.2`, `spec:§6.3` |
+| TC-TASK-111 | E-TASK / DUPLICATE × `unlink` | char | cli | DUPLICATE task → `unlink` present then absent link → pin both | `SS-38` |
+| TC-TASK-112 | E-TASK / LABEL × `park --why` | contract | unit | LABEL row → `park <id> --why r` → CHECK aborts, exit 1 | `spec:§5.5` |
+| TC-TASK-113 | E-TASK / LABEL × `unpark` | char | cli | LABEL row → `unpark <id>` → pin the outcome | `SS-35` |
+| TC-TASK-114 | E-TASK / LABEL × `edit` field flags | contract | cli | LABEL row → `edit <id> --title T2` → rewritten and logged, status still LABEL | `spec:§6.2` |
+| TC-TASK-115 | E-TASK / LABEL × `edit --epic SLUG` | contract | cli | LABEL row → `edit <id> --epic E` (E ACTIVE) → re-homed | `spec:§6.2` |
+| TC-TASK-116 | E-TASK / LABEL × `edit --detach` | contract | cli | homed LABEL row → `edit <id> --detach` → `epic` NULL | `spec:§6.2` |
+| TC-TASK-117 | E-TASK / LABEL × `rel add` (as target) | contract | cli | target is a LABEL row → `rel add A depends B` → verb-level refusal, exit 1 (a LABEL can never become terminal) | `spec:§5.6`, `spec:§6.2` |
+| TC-TASK-118 | E-TASK / LABEL × `rel rm` | char | cli | an existing edge whose target is a LABEL row → `rel rm` → pin: no status guard on removal | `SS-38` |
+| TC-TASK-119 | E-TASK / LABEL × `link` | contract | cli | LABEL row → `link` an existing file → allowed; missing file → exit 1 | `spec:§6.2`, `spec:§6.3` |
+| TC-TASK-120 | E-TASK / LABEL × `unlink` | char | cli | LABEL row → `unlink` present then absent link → pin both | `SS-38` |
+
+**Table 3 — what the reference §5.5.2 states beneath its table, and the
+`parked` and `edit` rules the cells rest on.**
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-TASK-121 | E-TASK / §5.5.2 note on `parked` and `edit` | char | cli | parked OPEN task → `edit <id> --title T2`, then `edit <id> --epic E`, then `edit <id> --detach` → pin whether `parked` survives each; only status transitions are stated to clear it | `SS-8` |
+| TC-TASK-122 | E-TASK / §5.5.2 note on `updated_at` | char | cli | task touched by `park`, `unpark`, `link`, `rel add` and `set-status` in turn → pin which operations bump `updated_at` | `SS-9` |
+| TC-TASK-123 | E-TASK / OPEN × `edit` field flags (flag-presence boundary) | contract | cli | OPEN task with a non-empty title → `edit <id> --title ""` → the flag counts as not given: nothing set, nothing cleared | `spec:§6.1`, `spec:§6.2` |
+| TC-TASK-124 | E-TASK / OPEN × `edit` field flags (`no-change`) | contract | cli | OPEN task with title T → `edit <id> --title T` → refused `no-change`, exit 1 | `spec:§6.1`, `spec:§6.2` |
+| TC-TASK-125 | E-TASK / OPEN × `edit --detach` (stated exemption) | contract | cli | already-unhomed OPEN task → `edit <id> --detach` → succeeds and logs an `edit` event with empty old and new values — the stated exemption from `no-change` | `spec:§6.1`, `spec:§6.2`, `SS-35` |
+| TC-TASK-126 | E-TASK / invariant (d) — auto-unpark | contract | cli | parked OPEN task → `set-status <id> IN-REVIEW` → `parked` cleared automatically and the clearing is events-logged | `spec:§5.5` |
+| TC-TASK-127 | E-TASK / invariant (d) — close-out | contract | cli | parked OPEN task → `set-status <id> DONE --note n` → succeeds: the transition clears `parked` first, so the `parked` CHECK is never tripped on close-out | `spec:§5.5` |
+| TC-TASK-128 | E-TASK / OPEN × `park --why` (payload destination) | contract | cli | OPEN task → `park <id> --why r` → the `--why` text lands in the `parked` column, the CHECK being what states it (contrast `SS-52`'s three unstated destinations) | `spec:§5.5`, `spec:§6.2` |
+
+**Table 4 — the terminal-epic guard cells (`spec:§6.4`).** A terminal epic is
+CLOSED or DISSOLVED; the guard renders `{"error":{"code":"terminal"}}`, exit 1.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-TASK-129 | E-TASK / OPEN × `edit --epic SLUG` (terminal target) | contract | cli | OPEN task, CLOSED epic E → `edit <id> --epic E` → `terminal` code, exit 1 | `spec:§6.4` |
+| TC-TASK-130 | E-TASK / OPEN × `edit --epic SLUG` (terminal target) | contract | cli | OPEN task, DISSOLVED epic E → `edit <id> --epic E` → `terminal` code, exit 1 | `spec:§6.4` |
+| TC-TASK-131 | E-TASK / OPEN × `edit --detach` (terminal home) | contract | cli | OPEN task homed to a CLOSED epic → `edit <id> --detach` → allowed, exit 0 — detach is explicitly permitted from a terminal epic | `spec:§6.4` |
+| TC-TASK-132 | E-TASK / DONE × `reopen --why` (terminal home) | contract | cli | DONE task homed to a CLOSED epic → `reopen <id> --why r` → `terminal` code, exit 1; the refusal names `edit <id> --detach` as the repair | `spec:§6.4` |
+| TC-TASK-133 | E-TASK / WONT-DO × `reopen --why` (terminal home) | contract | cli | WONT-DO task homed to a terminal epic → `reopen <id> --why r` → `terminal` code, exit 1 | `spec:§6.4` |
+| TC-TASK-134 | E-TASK / DUPLICATE × `reopen --why` (terminal home) | contract | cli | DUPLICATE task homed to a terminal epic → `reopen <id> --why r` → `terminal` code, exit 1, and neither `dup_of` nor the `duplicates` link is cleared | `spec:§5.6`, `spec:§6.4` |
+
+**Table 5 — Creation, identity and lifetime (the reference §5.5 fields 1, 5,
+6, 7).** The `create --status` partition is the one declared in the preamble;
+bulk creation defers to the reference §10 by a single row (P1).
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-TASK-135 | E-TASK / Creation | contract | cli | empty tracker → `create --title T` → task lands **NEEDS-TRIAGE**, the stated default, and the verb prints `#NN` | `spec:§6.2` |
+| TC-TASK-136 | E-TASK / Creation | contract | cli | `create --title T --status OPEN` → status OPEN | `spec:§6.2` |
+| TC-TASK-137 | E-TASK / Creation | contract | cli | `create --title T --status IN-REVIEW` → status IN-REVIEW | `spec:§6.2` |
+| TC-TASK-138 | E-TASK / Creation | contract | cli | `create --title T --status NEEDS-TRIAGE` → status NEEDS-TRIAGE (explicit spelling of the default) | `spec:§6.2` |
+| TC-TASK-139 | E-TASK / Creation (terminal class) | contract | cli | `create --title T --status DONE` → refused; terminal statuses at creation exist only via `import` | `spec:§6.2` |
+| TC-TASK-140 | E-TASK / Creation (terminal class) | contract | cli | `create --title T --status WONT-DO` → refused, same reason | `spec:§6.2` |
+| TC-TASK-141 | E-TASK / Creation (terminal class) | contract | cli | `create --title T --status DUPLICATE` → refused, same reason (and `create` offers no `--dup-of`) | `spec:§5.5`, `spec:§6.2` |
+| TC-TASK-142 | E-TASK / Creation (LABEL class) | contract | cli | `create --title T --status LABEL` → refused; LABEL is outside the signature's enumerated set and `--label` is its only door | `spec:§5.5`, `spec:§6.2` |
+| TC-TASK-143 | E-TASK / Creation (`--label`) | contract | cli | `create --title T --label` → a LABEL marker row is created, exit 0 | `spec:§5.5`, `spec:§6.2` |
+| TC-TASK-144 | E-TASK / Lifetime (LABEL is reachable exactly once) | contract | cli | LABEL row created by `create --label` → every later `set-status` attempt (Table 1) → the row never leaves LABEL; the marker has no lifecycle | `spec:§5`, `spec:§5.5` |
+| TC-TASK-145 | E-TASK / Creation (`--epic`) | contract | cli | ACTIVE epic E → `create --title T --epic E` → task homed to E | `spec:§6.2` |
+| TC-TASK-146 | E-TASK / Creation (`--note`) | char | cli | `create --title T --note N` → pin which column receives N (`status_note` is the only candidate the table declares) | `SS-52` |
+| TC-TASK-147 | E-TASK / Identity (AUTOINCREMENT) | contract | unit | tasks created to id N, the highest terminal-closed → `create` again → the new id is N+1 and no earlier id is ever reused | `spec:§4`, `spec:§5.5` |
+| TC-TASK-148 | E-TASK / Identity (reference form) | contract | cli | task `#14` → `show #14` and `show 14` → both resolve the same task, the bare integer being accepted because an unquoted `#` starts a shell comment | `spec:§4` |
+| TC-TASK-149 | E-TASK / Identity (JSON rendering) | contract | cli | task 14 → any JSON payload naming it → the id renders as the string `"#14"`, never a bare integer | `spec:§4` |
+| TC-TASK-150 | E-TASK / Identity (reference form) | contract | fuzz | seed family over the `<ref>` positional: `#14`, `14`, `#`, `#0`, a leading-zero spelling, a non-numeric remainder, an over-long digit run | `spec:§4` |
+| TC-TASK-151 | E-TASK / Creation (bulk producers) | contract | cli | one case deferring to the reference §10: `import`, `load` and the §8.6 migration rebuild reach `tasks` without walking `create`, and their per-producer enumeration lives there | `spec:§6.2`, `spec:§8.5`, `spec:§8.6` |
+| TC-TASK-152 | E-TASK / invariant (e) — import events obligation | contract | cli | corpus carrying one terminal and one non-terminal task → `import` → **one `import` events row per imported task, whatever its status** | `spec:§10` |
+| TC-TASK-153 | E-TASK / invariant (e) — R12 matching event | pending | cli | DONE task whose only events row is a bare row under the entity's event name, with no detail recording the transition into DONE → `verify` → R12 red, "matching" meaning the detail records the transition into the current terminal status | `pending #135` |
+| TC-TASK-154 | E-TASK / Publication note (§14) | contract | cli | task created with a distinctive `title`, `status_note` and `parked` reason → `dump` and `state` → all three texts appear in the tracked pair, permanently thereafter | `spec:§14` |
+| TC-TASK-155 | E-TASK / Deletion | contract | unit | any task row → a raw `DELETE FROM tasks` → the BEFORE DELETE refusal trigger aborts; no verb offers deletion, WONT-DO being the disposal route | `spec:§5`, `spec:§5.5` |
+
+**Table 6 — value domains (P3) and their boundaries (P4).**
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-TASK-156 | E-TASK / `status_note` domain — flag absent | contract | cli | OPEN task → `set-status <id> DONE` with no `--note` → the CHECK `status NOT IN ('DONE','WONT-DO') OR status_note <> ''` aborts, exit 1 (refusal topic only; the message defect is task #96's regression case) | `spec:§5.5`, `spec:§6.3` |
+| TC-TASK-157 | E-TASK / `status_note` domain — empty string | contract | cli | OPEN task → `set-status <id> DONE --note ""` → refused; the empty string is the absent-flag sentinel and cannot satisfy `status_note <> ''` | `spec:§5.5` |
+| TC-TASK-158 | E-TASK / `status_note` domain — minimal non-empty | contract | cli | OPEN task → `set-status <id> DONE --note "x"` → accepted, exit 0: one character is on the permitted side of the boundary | `spec:§5.5` |
+| TC-TASK-159 | E-TASK / `status_note` domain — WONT-DO side | contract | cli | OPEN task → `set-status <id> WONT-DO` with no `--note` → CHECK aborts, exit 1 | `spec:§5.5` |
+| TC-TASK-160 | E-TASK / `status_note` domain — DUPLICATE is outside the CHECK | contract | cli | OPEN task, canonical C → `set-status <id> DUPLICATE --dup-of C` with **no** `--note` → accepted: the CHECK names DONE and WONT-DO only | `spec:§5.5` |
+| TC-TASK-161 | E-TASK / `title` CHECK — empty | contract | cli | `create --title ""` → the non-empty `title` CHECK aborts, exit 1 | `spec:§5.5` |
+| TC-TASK-162 | E-TASK / `title` CHECK — minimal non-empty | contract | cli | `create --title "x"` → accepted, exit 0 | `spec:§5.5` |
+| TC-TASK-163 | E-TASK / `--dup-of` domain — a DUPLICATE target | contract | cli | task D already DUPLICATE → `set-status <id> DUPLICATE --dup-of D` → verb-level refusal, exit 1 (no chains or cycles), and R7 re-checks the same rule | `spec:§5.5`, `spec:§7` |
+| TC-TASK-164 | E-TASK / `--dup-of` domain — the task itself | contract | unit | task N → `set-status N DUPLICATE --dup-of N` → the CHECK `dup_of IS NULL OR dup_of <> id` aborts, exit 1 | `spec:§5.5` |
+| TC-TASK-165 | E-TASK / `--dup-of` domain — a nonexistent id | contract | cli | no task 9999 → `set-status <id> DUPLICATE --dup-of 9999` → exit 1; `dup_of` is a FK to `tasks(id)` and that is the stated gate | `spec:§5.5` |
+| TC-TASK-166 | E-TASK / `--dup-of` domain — flag absent | contract | cli | OPEN task → `set-status <id> DUPLICATE` → the **verb** refuses first, exit 1, JSON code `usage`, with a composed message; the CHECK `(status='DUPLICATE') = (dup_of IS NOT NULL)` is the backstop that binds any other process | `spec:§5.5`, `audit:first-pass §2.3 (C-4)` |
+| TC-TASK-167 | E-TASK / invariant (c) — exit-note trigger message | contract | cli | IN-REVIEW task → `set-status <id> OPEN` with no `--note` → exit 1 with the trigger's own text, `leaving IN-REVIEW requires the owner verdict in --note` (the schema gives this trigger its message, so it is not §6.3-illustrative) | `spec:§5` |
+| TC-TASK-168 | E-TASK / §2 `X:check` token as it lands on a task | char | cli | DONE task → `park <id> --why r` → pin the message shape and JSON code of a task CHECK abort, which no section states | `SS-26` |
+
+**Table 7 — observation (the reference §5.5.3).** `ready` is the `v_ready`
+view: OPEN, unparked, every `depends` target in DONE/WONT-DO/DUPLICATE, id
+ASC. The P3 partition over the view's terminal set is {DONE, WONT-DO,
+DUPLICATE} accepted against {OPEN, IN-REVIEW, NEEDS-TRIAGE, LABEL} not; the
+P4 boundaries are `prime_cap` at the cap and cap+1.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-TASK-169 | E-TASK / §5.5.3 — LABEL hidden from `list` | contract | cli | a LABEL row and an OPEN task → `list` → the LABEL row is absent; `v_backlog` excludes it by its own `WHERE status <> 'LABEL'` | `spec:§5`, `spec:§5.5` |
+| TC-TASK-170 | E-TASK / §5.5.3 — LABEL hidden from `ready` | contract | cli | a LABEL row → `ready` → absent | `spec:§5`, `spec:§5.5` |
+| TC-TASK-171 | E-TASK / §5.5.3 — `ready` admits OPEN only | contract | cli | IN-REVIEW and NEEDS-TRIAGE tasks with no dependencies → `ready` → neither appears | `spec:§6.2` |
+| TC-TASK-172 | E-TASK / §5.5.3 — `ready` excludes parked | contract | cli | parked OPEN task → `ready` → absent; `unpark` then `ready` → present | `spec:§6.2` |
+| TC-TASK-173 | E-TASK / §5.5.3 — `depends` target OPEN | contract | cli | A OPEN depends on B OPEN → `ready` → A absent | `spec:§6.2` |
+| TC-TASK-174 | E-TASK / §5.5.3 — `depends` target DONE | contract | cli | A OPEN depends on B DONE → `ready` → A present | `spec:§6.2` |
+| TC-TASK-175 | E-TASK / §5.5.3 — `depends` target WONT-DO | contract | cli | A OPEN depends on B WONT-DO → `ready` → A present | `spec:§6.2` |
+| TC-TASK-176 | E-TASK / §5.5.3 — `depends` target DUPLICATE | contract | cli | A OPEN depends on B, B then set DUPLICATE → `ready` → A present | `spec:§6.2` |
+| TC-TASK-177 | E-TASK / §5.5.3 — `depends` target NEEDS-TRIAGE | contract | cli | A OPEN depends on B NEEDS-TRIAGE → `ready` → A absent (boundary of the view's terminal set) | `spec:§6.2` |
+| TC-TASK-178 | E-TASK / §5.5.3 — `depends` target IN-REVIEW | contract | cli | A OPEN depends on B IN-REVIEW → `ready` → A absent | `spec:§6.2` |
+| TC-TASK-179 | E-TASK / §5.5.3 note — a `depends` edge onto a LABEL row | contract | cli | LABEL row L → `rel add A depends L` → refused, so no enumerated producer can create the permanent-suppression state; LABEL is not in `v_ready`'s terminal set | `spec:§5`, `spec:§5.6`, `spec:§6.2` |
+| TC-TASK-180 | E-TASK / §5.5.3 — `ready` ordering | contract | cli | several ready tasks created out of id order → `ready` → id ASC | `spec:§6.2` |
+| TC-TASK-181 | E-TASK / §5.5.3 — `ready --epic` | contract | cli | ready tasks in two epics → `ready --epic E` → only E's | `spec:§6.2` |
+| TC-TASK-182 | E-TASK / §5.5.3 — `list --status` | char | cli | tasks in several statuses → `list --status OPEN` → pin what the flag admits, and whether more than one value is accepted | `SS-58` |
+| TC-TASK-183 | E-TASK / §5.5.3 — `list --parked` | char | cli | parked and unparked tasks → `list --parked` → pin whether the flag restricts to parked rows or merely includes them | `SS-58` |
+| TC-TASK-184 | E-TASK / §5.5.3 — `list --labels` | char | cli | a LABEL row → `list --labels` → pin whether the flag is the door back to the rows §5.5 hides | `SS-58` |
+| TC-TASK-185 | E-TASK / §5.5.3 — `list` ordering | char | cli | tasks created out of order → `list` → pin the order; `v_backlog`'s `ORDER BY id` is the view's property and no section ties the verb to it | `SS-48` |
+| TC-TASK-186 | E-TASK / §5.5.3 — `list` default membership | char | cli | one OPEN and one DONE task → bare `list` → pin whether terminal tasks appear by default | `SS-21` |
+| TC-TASK-187 | E-TASK / §5.5.3 — `show <ref>` artifact lines | contract | cli | task with two links → `show #NN` → each artifact rendered `class[@scope]:relpath (role)` | `spec:§6.2` |
+| TC-TASK-188 | E-TASK / §5.5.3 — `show <ref>` archived marking | contract | cli | task with an archived link → `show #NN` → that line reads `(role, archived)` | `spec:§6.2` |
+| TC-TASK-189 | E-TASK / §5.5.3 — `show <ref>` artifact ordering | contract | cli | task with links across two classes, two scopes and several relpaths → `show #NN` → ordered class → scope → relpath | `spec:§6.2` |
+| TC-TASK-190 | E-TASK / §5.5.3 — `log <ref>` | contract | cli | task with several events → `log #NN` → the task's events, filtered to that entity | `spec:§6.2` |
+| TC-TASK-191 | E-TASK / §5.5.3 — `log --limit N` | contract | cli | task with five events → `log #NN --limit 2` → two rows | `spec:§6.2` |
+| TC-TASK-192 | E-TASK / §5.5.3 — `prime.triage[]` | contract | cli | NEEDS-TRIAGE and OPEN tasks → `prime` → `triage[]` carries the NEEDS-TRIAGE queue only | `spec:§6.2`, `spec:§11.1` |
+| TC-TASK-193 | E-TASK / §5.5.3 — `prime.in_review[]` | contract | cli | an IN-REVIEW task → `prime` → it appears in `in_review[]` | `spec:§6.2`, `spec:§11.1` |
+| TC-TASK-194 | E-TASK / §5.5.3 — `prime.ready[]` | contract | cli | a ready and a parked OPEN task → `prime` → only the ready one is in `ready[]` | `spec:§6.2`, `spec:§11.1` |
+| TC-TASK-195 | E-TASK / §5.5.3 — `prime_cap` at the cap | contract | cli | exactly `prime_cap` (default 20) ready tasks → `prime` → `ready[]` holds 20 and `totals` reports 20 | `spec:§11.1` |
+| TC-TASK-196 | E-TASK / §5.5.3 — `prime_cap` at cap+1 | contract | cli | 21 ready tasks → `prime` → `ready[]` holds 20, `totals` reports 21, and `totals{}` is the authoritative count | `spec:§11.1` |
+| TC-TASK-197 | E-TASK / §5.5.3 — capped-list order | contract | cli | 21 ready tasks created out of id order → `prime` → the capped list is the first 20 in id ASC | `spec:§11.1` |
+| TC-TASK-198 | E-TASK / §5.5.3 — `totals.parked` | contract | cli | three parked tasks → `prime` → `totals` carries a `parked` count of 3 | `spec:§11.1` |
+| TC-TASK-199 | E-TASK / §5.5.3 — R13 | contract | cli | OPEN task with no `home` link → `verify` → R13 reports it, advisory | `spec:§7` |
+| TC-TASK-200 | E-TASK / §5.5.3 — R13, archived home | contract | cli | OPEN task whose only `home` link is archived → `verify` → R13 still reports it; an archived home does not count | `spec:§7` |
+
+### 3.6 TC-TLINK — E-TLINK (the reference §5.6)
+
+E-TLINK is **not stateful**: a link row exists or it does not, so there is no
+transition table and no `self`/`n/a` cell to cover. Coverage is over the
+composite identity `(from_task, to_task, type)`, the four-value `type`
+domain, the three creation refusals — two verb-level (`X:verb`, exit 1) and
+one schema-level (`X:check`) — the four invariants, the two deletion routes,
+and the reference §5.6.1's two reports. P3 partitions declared here: the
+`type` domain — {`depends`, `supersedes`} (cycle-guarded and target-guarded),
+{`relates`} (symmetric and unguarded), {`duplicates`} (not offered by `rel`
+at all), {a value outside the four} (CHECK on `type`); and the
+`depends`/`supersedes` **target-status** domain — {LABEL, DUPLICATE} refused
+against {OPEN, IN-REVIEW, NEEDS-TRIAGE, DONE, WONT-DO} accepted, whose
+task-side cells are TC-TASK-63/72/81/90/99/108/117. P4 boundaries: the third
+component of the primary key (same pair, different type), the self-link at
+the `from_task <> to_task` CHECK, and the type-scope edge where `relates`
+sits opposite the two guarded types. Per P7 the SS-38 edge-case cluster —
+`rel rm` of an edge that does not exist, and the unguarded **source**
+endpoint — is pinned by `char` cases, never asserted.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-TLINK-01 | E-TLINK / Identity — composite PK | contract | unit | `rel add A depends B` → repeat the same call → the second is refused by the PRIMARY KEY on `(from_task, to_task, type)`, a `X:check` abort, exit 1 | `spec:§5.6` |
+| TC-TLINK-02 | E-TLINK / Identity — PK third component | contract | cli | `rel add A depends B` then `rel add A relates B` → both accepted; two rows exist for the same ordered pair | `spec:§5.6` |
+| TC-TLINK-03 | E-TLINK / `type` domain — `depends` | contract | cli | tasks A, B → `rel add A depends B` → row created with `type='depends'`, exit 0 | `spec:§5.6`, `spec:§6.2` |
+| TC-TLINK-04 | E-TLINK / `type` domain — `relates` | contract | cli | tasks A, B → `rel add A relates B` → row created with `type='relates'`, exit 0 | `spec:§5.6`, `spec:§6.2` |
+| TC-TLINK-05 | E-TLINK / `type` domain — `supersedes` | contract | cli | tasks A, B → `rel add A supersedes B` → row created with `type='supersedes'`, exit 0 | `spec:§5.6`, `spec:§6.2` |
+| TC-TLINK-06 | E-TLINK / invariant (b) — `rel` does not offer `duplicates` | contract | cli | tasks A, B → `rel add A duplicates B` → refused, exit 1; the type is written only by `set-status --dup-of` | `spec:§5.6`, `spec:§6.2` |
+| TC-TLINK-07 | E-TLINK / invariant (b) — removal is `reopen`'s alone | contract | cli | a `duplicates` row written by `set-status --dup-of` → `rel rm A duplicates B` → refused, exit 1; `rel` offers the type in neither direction | `spec:§5.6`, `spec:§6.2` |
+| TC-TLINK-08 | E-TLINK / `type` domain — outside the four | contract | cli | tasks A, B → `rel add A blocks B` → refused, exit 1; the CHECK on `type` is the stated backstop behind whatever layer speaks first | `spec:§5.6` |
+| TC-TLINK-09 | E-TLINK / Creation — `--note` | contract | cli | tasks A, B → `rel add A relates B --note "why"` → the note is stored on the row | `spec:§6.2` |
+| TC-TLINK-10 | E-TLINK / Creation — bulk producers | contract | cli | one case deferring to the reference §10: `load` and the §8.6 migration rebuild reach `task_links` as whole-database producers; their enumeration lives there | `spec:§8.5`, `spec:§8.6` |
+| TC-TLINK-11 | E-TLINK / Creation — the importer's reach | char | cli | corpus carrying task relations → `import --format md-table` and `import --format json` → pin whether either creates a `task_links` row; md-table's five sections write none and the JSON reader's set is never enumerated | `SS-18` |
+| TC-TLINK-12 | E-TLINK / refusal 3 — self-link | contract | unit | task A → `rel add A depends A` → the table's own `CHECK (from_task <> to_task)` aborts, exit 1; a schema gate, so it binds any process and not only the verb path | `spec:§5`, `spec:§5.6` |
+| TC-TLINK-13 | E-TLINK / Attributes — FK on `to_task` | contract | cli | no task 9999 → `rel add A depends 9999` → exit 1; both endpoints are FKs to `tasks(id)` | `spec:§5.6` |
+| TC-TLINK-14 | E-TLINK / Attributes — FK on `from_task` | contract | cli | no task 9999 → `rel add 9999 depends B` → exit 1 | `spec:§5.6` |
+| TC-TLINK-15 | E-TLINK / invariant (a) — `relates` stored once | contract | cli | `rel add A relates B` → `dump` → exactly one `task_links` row, not a mirrored pair | `spec:§5.6` |
+| TC-TLINK-16 | E-TLINK / invariant (a) — queried both directions | contract | cli | `rel add A relates B` → `rel tree B` → the edge to A appears; the traversal queries `relates` undirected | `spec:§5.6`, `spec:§6.2` |
+| TC-TLINK-17 | E-TLINK / invariant (a) — `show` side | contract | cli | `rel add A relates B` → `show #B` → the relation to A appears | `spec:§5.6`, `spec:§6.2` |
+| TC-TLINK-18 | E-TLINK / invariant (b) — the only writer | contract | cli | tasks A, C → `set-status A DUPLICATE --dup-of C` → exactly one `duplicates` row A→C exists | `spec:§5.6` |
+| TC-TLINK-19 | E-TLINK / invariant (b) — the only remover | contract | cli | the state of TC-TLINK-18 → `reopen A --why r` → the `duplicates` row is gone and no other verb removed it | `spec:§5.6`, `spec:§6.2` |
+| TC-TLINK-20 | E-TLINK / invariant (c) — R7 after the write | contract | cli | the state of TC-TLINK-18 → `verify` → R7 green: `duplicates` and `dup_of` agree one-to-one | `spec:§7` |
+| TC-TLINK-21 | E-TLINK / invariant (c) — R7 across a reopen | contract | cli | the state of TC-TLINK-19 → `verify` → R7 green: `dup_of` NULL and no `duplicates` row survives | `spec:§7` |
+| TC-TLINK-22 | E-TLINK / invariant (d) — two-node `depends` cycle | contract | cli | `rel add A depends B` → `rel add B depends A` → refused, exit 1 | `spec:§5.6`, `spec:§6.2` |
+| TC-TLINK-23 | E-TLINK / invariant (d) — three-node `depends` cycle | contract | cli | `rel add A depends B`, `rel add B depends C` → `rel add C depends A` → refused, exit 1 | `spec:§5.6`, `spec:§6.2` |
+| TC-TLINK-24 | E-TLINK / invariant (d) — `supersedes` cycle | contract | cli | `rel add A supersedes B` → `rel add B supersedes A` → refused, exit 1 | `spec:§5.6`, `spec:§6.2` |
+| TC-TLINK-25 | E-TLINK / invariant (d) — `relates` is outside the guard | contract | cli | `rel add A relates B` → `rel add B relates A` → the cycle guard names `depends`/`supersedes` only, so the second call meets no cycle refusal (the PK still distinguishes the ordered pairs) | `spec:§5.6` |
+| TC-TLINK-26 | E-TLINK / invariant (d) — mixed-type cycle | contract | cli | `rel add A depends B` → `rel add B supersedes A` → best-effort expectation: refused, the guard covering the combined `depends`/`supersedes` subgraph | `spec:§5.6`, `spec:§6.2` |
+| TC-TLINK-27 | E-TLINK / invariant (d) — `rel cycles` on an acyclic graph | contract | cli | a `depends` chain A→B→C → `rel cycles` → empty report, exit 0 | `spec:§6.2` |
+| TC-TLINK-28 | E-TLINK / invariant (d) — `rel cycles` reports what `rel add` refused | contract | cli | a dump carrying a `depends` cycle → `load` → `rel cycles` → the cycle is reported; the verb refuses to create one, the report is the detection half | `spec:§5.6`, `spec:§6.2`, `spec:§8.5` |
+| TC-TLINK-29 | E-TLINK / refusal 2 — `depends` onto a LABEL target | contract | cli | LABEL row L → `rel add A depends L` → verb-level refusal, exit 1 ("a LABEL can never become terminal") | `spec:§5.6`, `spec:§6.2` |
+| TC-TLINK-30 | E-TLINK / refusal 2 — `supersedes` onto a LABEL target | contract | cli | LABEL row L → `rel add A supersedes L` → verb-level refusal, exit 1 | `spec:§5.6`, `spec:§6.2` |
+| TC-TLINK-31 | E-TLINK / refusal 2 — `depends` onto a DUPLICATE target | contract | cli | DUPLICATE task D → `rel add A depends D` → verb-level refusal, exit 1 ("masks its canonical") | `spec:§5.6`, `spec:§6.2` |
+| TC-TLINK-32 | E-TLINK / refusal 2 — `supersedes` onto a DUPLICATE target | contract | cli | DUPLICATE task D → `rel add A supersedes D` → verb-level refusal, exit 1 | `spec:§5.6`, `spec:§6.2` |
+| TC-TLINK-33 | E-TLINK / refusal 2 — `relates` onto a LABEL target | contract | cli | LABEL row L → `rel add A relates L` → accepted; §5.6 states the refusal for `depends`/`supersedes` targets only | `spec:§5.6` |
+| TC-TLINK-34 | E-TLINK / refusal 2 — `relates` onto a DUPLICATE target | contract | cli | DUPLICATE task D → `rel add A relates D` → accepted, same scope limit | `spec:§5.6` |
+| TC-TLINK-35 | E-TLINK / the source endpoint's absent guard | char | cli | LABEL row L → `rel add L depends B` → pin the outcome; §5.6 states no condition on the source endpoint's status, so a LABEL row may be the source of an edge whose target it could never be | `SS-38` |
+| TC-TLINK-36 | E-TLINK / the source endpoint's absent guard | char | cli | DUPLICATE task D → `rel add D supersedes B` → pin the outcome, same absence | `SS-38` |
+| TC-TLINK-37 | E-TLINK / `rel rm` of an edge that does not exist | char | cli | no edge between A and B → `rel rm A depends B` → pin the outcome and its exit code | `SS-38` |
+| TC-TLINK-38 | E-TLINK / the two verb-level refusals' code token | char | cli | the calls of TC-TLINK-22 and TC-TLINK-29 → pin the JSON `error.code` each carries; neither is in the specification's named set of seven | `SS-1` |
+| TC-TLINK-39 | E-TLINK / Deletion — no delete trigger on the link tables | contract | unit | one `task_links` row → a raw `DELETE` of it → succeeds, where the same statement against an entity table aborts; the link tables are exempt deliberately | `spec:§5` |
+| TC-TLINK-40 | E-TLINK / Deletion — `rel rm` and the events trail | contract | cli | edge A depends B → `rel rm A depends B` → the row is gone and the `rel` events row remains as its audit history | `spec:§5`, `spec:§6.2` |
+| TC-TLINK-41 | E-TLINK / Lifetime | contract | cli | edge created by `rel add` and a `duplicates` row created by `set-status --dup-of` → neither expires nor is swept; each survives until `rel rm` or `reopen` respectively | `spec:§5.6`, `spec:§6.2` |
+| TC-TLINK-42 | E-TLINK / §5.6.1 — `rel tree` on an isolated task | contract | cli | task with no edges → `rel tree <id>` → empty tree, exit 0 | `spec:§6.2` |
+| TC-TLINK-43 | E-TLINK / §5.6.1 — `rel tree` traversal | contract | cli | A depends B, C supersedes A, A relates D → `rel tree A` → all three edges reachable, `relates` traversed undirected | `spec:§5.6`, `spec:§6.2` |
+| TC-TLINK-44 | E-TLINK / §5.6.1 — ordering and cap | char | cli | a task with many edges and a graph with several cycles → `rel tree` and `rel cycles` → pin the order rows come back in and whether either report caps; neither states one | `SS-48` |
+| TC-TLINK-45 | E-TLINK / `type` positional parsing | contract | fuzz | seed family over the `<type>` positional: the four values, case variants, a leading/trailing space, the empty string, and a value outside the CHECK | `spec:§5.6` |
+
+
+## 4. The supporting entities
+
+The six cards of the reference §6 — the artifact, its two link tables, the
+path dictionary, the `meta` row, the event row and the `sqlite_sequence`
+row. Two of them are stateful and carry a transition table (E-ART's
+live/archived machine with its live-`home` split, E-META's `active_verb`
+key); the other four are enumerated from their Creation, Invariants,
+Deletion, Lifetime and Observation fields under P1, with their value
+domains partitioned under P3/P4. One reading is declared here rather than
+left implicit: where a single `SS-n` **enumerates several distinct
+operations** (SS-16, SS-35, SS-38) and more than one of them is carried by
+a cell or field this section covers, each covered operation gets its own
+`char` row — P1's per-cell floor outranks P7's one-case allowance, which
+governs an `SS-n` reached through a single cell.
+
+### 4.1 TC-ART — E-ART (the reference §6.1)
+
+State space: `live` (`archived=0`) and `archived` (`archived=1`), with
+`live` split on whether the artifact is a live `home` of some work item —
+a property of an E-ALINK row's `role`, carried in this table because §6.2
+keys `link archive`'s `--force` requirement on it. Event columns: `link
+archive <ref>`, `link archive --force`, `link unarchive <ref>`, `unlink`,
+`paths move` re-roots the class, and `file deleted on disk` — the last an
+event no verb produces, declared in the card's own preamble.
+P3 partitions used below. **Reference form**: `CLASS:RELPATH` (default
+scope) versus `CLASS@SCOPE:RELPATH`, plus the non-ref third class the
+dispatch invariant needs — a bare token the §4 grammar cannot produce.
+**Containment**: a relpath resolving inside the class(+scope) root; a
+relpath escaping it with `..`; a relpath reaching outside through a
+symlink under a non-ephemeral class; the same under an ephemeral class.
+**Class existence-exemption**: non-ephemeral (file must exist at link
+time, R3 checks it) versus ephemeral (existence-exempt, `stale` ignores).
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-ART-01 | E-ART / live (`archived=0`), not a `home` × `link archive <ref>` | contract | cli | artifact linked with a non-`home` role → `link archive <ref>` → `archived=1`, exit 0 | spec:§6.2 |
+| TC-ART-02 | E-ART / live (`archived=0`), not a `home` × `link archive --force` | contract | cli | same artifact → `link archive --force` → `archived=1`, exit 0; the flag changes nothing where no live `home` exists | spec:§6.2 |
+| TC-ART-03 | E-ART / live (`archived=0`), not a `home` × `link unarchive <ref>` | char | cli | live artifact, no `home` link → `link unarchive <ref>` → pin exit code, message and whether an events row is written for a repeat whose effect already holds | SS-35 |
+| TC-ART-04 | E-ART / live (`archived=0`), not a `home` × `unlink` | contract | cli | task linked to a live artifact → `unlink` → link row gone, artifact row present and `archived=0` | spec:§5.8, spec:§6.2 |
+| TC-ART-05 | E-ART / live (`archived=0`), not a `home` × `paths move` re-roots the class | contract | unit | artifact under class root R → `paths move CLASS NEWROOT` → artifact row unchanged and still live; its class-relative relpath now resolves under NEWROOT | spec:§5.8, spec:§6.2 |
+| TC-ART-06 | E-ART / live (`archived=0`), not a `home` × file deleted on disk | contract | cli | live artifact of a non-ephemeral class, file removed → `verify` → R3 red | spec:§7 |
+| TC-ART-07 | E-ART / live, is a live `home` of a task or epic × `link archive <ref>` | contract | cli | artifact is the live `home` of an OPEN task → `link archive <ref>` → refused with a warning naming the `--force` requirement, exit 1, `archived` unchanged | spec:§6.2 |
+| TC-ART-08 | E-ART / live, is a live `home` of a task or epic × `link archive --force` | contract | cli | same setup → `link archive --force` → `archived=1`, exit 0 | spec:§6.2 |
+| TC-ART-09 | E-ART / live, is a live `home` of a task or epic × `link unarchive <ref>` | char | cli | live artifact carrying a live `home` link → `link unarchive <ref>` → pin the repeat's outcome; the `home` role makes no stated difference in this direction | SS-35 |
+| TC-ART-10 | E-ART / live, is a live `home` of a task or epic × `unlink` | contract | cli | task with a `home` link to a live artifact → `unlink` → link row removed, artifact row untouched and still live | spec:§5.8, spec:§6.2 |
+| TC-ART-11 | E-ART / live, is a live `home` of a task or epic × `paths move` re-roots the class | contract | unit | live `home` artifact → `paths move CLASS NEWROOT` → row stays live, relpath resolves under NEWROOT | spec:§6.2 |
+| TC-ART-12 | E-ART / live, is a live `home` of a task or epic × file deleted on disk | contract | cli | live `home` of an OPEN task, non-ephemeral class, file removed → `verify` → R3 red and R13 silent, the home still counting as live | spec:§7 |
+| TC-ART-13 | E-ART / archived (`archived=1`) × `link archive <ref>` | contract | cli | archived artifact carrying no live `home` link → `link archive <ref>` → no-op success, exit 0, `archived` stays 1 | spec:§6.2, audit:first-pass §2.3 (D-1) |
+| TC-ART-14 | E-ART / archived (`archived=1`) × `link archive <ref>` | contract | cli | archived artifact that still carries a live `home` link → `link archive <ref>` → re-refuses `live-home`, exit 1; the guard keys on the links, not on the artifact's state | spec:§6.2, audit:first-pass §2.3 (D-1) |
+| TC-ART-15 | E-ART / archived (`archived=1`) × `link archive --force` | char | cli | archived artifact → `link archive --force` → pin the repeat's exit code and whether an events row is written | SS-35 |
+| TC-ART-16 | E-ART / archived (`archived=1`) × `link unarchive <ref>` | contract | cli | archived artifact → `link unarchive <ref>` → `archived=0`, exit 0 | spec:§6.2 |
+| TC-ART-17 | E-ART / archived (`archived=1`) × `link unarchive <ref>` | char | cli | archived artifact that is the `home` of a DONE task → `link unarchive <ref>` → pin that no `--force`, no warning and no status condition applies in this direction | SS-47 |
+| TC-ART-18 | E-ART / archived (`archived=1`) × `unlink` | contract | cli | archived artifact with a link → `unlink` → link row removed, artifact row stays `archived=1` | spec:§5.8, spec:§6.2 |
+| TC-ART-19 | E-ART / archived (`archived=1`) × `paths move` re-roots the class | contract | unit | archived artifact → `paths move CLASS NEWROOT` → row stays archived, relpath resolves under NEWROOT | spec:§6.2 |
+| TC-ART-20 | E-ART / archived (`archived=1`) × file deleted on disk | contract | cli | archived artifact of a non-ephemeral class, file removed → `verify` → R3 does not check it, no red | spec:§7 |
+| TC-ART-21 | E-ART / live (`archived=0`), not a `home` × `paths move` re-roots the class | char | unit | artifact under class root → `paths move CLASS NEWROOT` → pin whether any artifact-side row, event or count records the re-rooting | SS-39 |
+| TC-ART-22 | E-ART / Creation | contract | cli | no `path_dictionary` row for `(class, scope)` → `link <id> class:rel --role evidence` → composite FK refusal, exit 1, no `artifacts` row | spec:§5, spec:§5.8 |
+| TC-ART-23 | E-ART / Creation | char | cli | registered class, file present → `link <id> class:rel --role evidence` → pin that the `artifacts` row is inserted by this verb, with `archived=0` and `scope=''` for a default-scope class | SS-11 |
+| TC-ART-24 | E-ART / Creation | contract | cli | registered non-ephemeral class, file absent → `link` → exit 1, message on the topic of the missing file (§6.3 illustrative, topic not wording) | spec:§6.2 |
+| TC-ART-25 | E-ART / Creation | contract | cli | registered ephemeral class, file absent → `link` → accepted, exit 0; the link is existence-exempt by design | spec:§6.2 |
+| TC-ART-26 | E-ART / Creation | char | cli | `(class, scope, relpath)` already holds an `artifacts` row → `link` naming it again → pin the outcome against the UNIQUE natural key | SS-38 |
+| TC-ART-27 | E-ART / Creation | char | cli | `import` corpus in each of `md-table` and `json` form → pin whether artifacts, artifact links or task links are created | SS-18 |
+| TC-ART-28 | E-ART / Creation | contract | cli | dump carrying `artifacts` rows → `load` into an empty instance → rows present with their explicit ids; the producer enumeration itself defers to the reference §10 | spec:§8.5, spec:§8.6 |
+| TC-ART-29 | E-ART / Invariants (b) | contract | cli | registered class root `docs/research` → `link <id> research:../../etc/passwd --role evidence` → containment refusal, exit 1, no row | spec:§6.2, spec:§7 |
+| TC-ART-30 | E-ART / Invariants (b) | contract | cli | same root, relpath resolving inside it → `link` → accepted, exit 0 (the accepted side of the containment edge) | spec:§6.2, spec:§7 |
+| TC-ART-31 | E-ART / Invariants (b) | pending | cli | class registered with an absolute root, artifact inside it → `link` → the root is resolved against the repository root, the one base R2, R3 and `link` share, and containment is computed on it | pending #128 |
+| TC-ART-32 | E-ART / Invariants (b) | contract | cli | class registered with an absolute root that exists → `verify` → today R2/R3 join it onto the repository root while `link` joins it bare, so an existing root can be reported missing; pinned as the recovery-path half of the pair | #128, spec:§6.2, spec:§7 |
+| TC-ART-33 | E-ART / Invariants (b) | contract | fuzz | seed family over the relpath domain at the `link` door: `..` segments, absolute forms, `.` segments, empty, trailing separators, encoded separators, symlink targets | spec:§6.2, spec:§16 |
+| TC-ART-34 | E-ART / Invariants (b) | contract | cli | non-ephemeral class root containing a symlink that points outside → `link` through it → refused; the same shape under an ephemeral class → the symlink layer does not run | spec:§6.2, adr:0001 |
+| TC-ART-35 | E-ART / Invariants (c) | contract | cli | ephemeral-class artifact, `archived=0`, file removed → `verify` → R3 green; R3 reads non-archived artifacts of non-ephemeral classes only | spec:§7 |
+| TC-ART-36 | E-ART / Invariants (d) | contract | cli | `link archive <ref>` and `link unarchive <ref>` with a `#`-prefixed, a numeric and a `class:`-prefixed ref → the keyword branch is taken unambiguously in each | spec:§4, spec:§6.2 |
+| TC-ART-37 | E-ART / Invariants (d) | contract | cli | a class literally registered as `archive` → `link archive archive:notes.md` → the second token parses as a §4 ref, not as the bare keyword; the grammar cannot produce the bare token | spec:§4, spec:§6.2 |
+| TC-ART-38 | E-ART / Deletion | contract | unit | `artifacts` row present → raw `DELETE FROM artifacts` → BEFORE DELETE refusal trigger aborts, SQLITE_CONSTRAINT family, exit 1 | spec:§5 |
+| TC-ART-39 | E-ART / Attributes & constraints | char | unit | every door that writes an `artifacts` row → pin that `artifacts.note` is never written, `link` carrying no `--note` flag; same silence covers `task_artifacts.note` and `epic_artifacts.note` | SS-51 |
+| TC-ART-40 | this reference §6.1.2 / `show <ref>` | contract | cli | artifact linked to two tasks and one epic → `show <artifact ref>` → reverse lookup lists all three | spec:§6.2 |
+| TC-ART-41 | this reference §6.1.2 / `show <ref>` | contract | cli | task with artifacts across two classes and two scopes, one archived → `show <id>` → forward list ordered class → scope → relpath, the archived one marked `(role, archived)` | spec:§6.2 |
+| TC-ART-42 | this reference §6.1.2 / `show <ref>` | contract | cli | epic with linked artifacts → `epic show SLUG` and `epic show SLUG --json` → both carry the forward list in the same order | spec:§6.2 |
+| TC-ART-43 | this reference §6.1.2 / `stale` | contract | cli | git-changed files overlapping resolved non-ephemeral links of non-terminal work → `stale --since REF` → exactly the intersection, ordered path ASC, deterministic across runs | spec:§6.2 |
+| TC-ART-44 | this reference §6.1.2 / `stale` | contract | cli | git-changed file linked only through an ephemeral-class row → `stale --since REF` → not listed | spec:§6.2 |
+| TC-ART-45 | this reference §6.1.2 / `stale` | char | cli | one changed file linked from work in each terminal and non-terminal status of all three vocabularies → `stale` → pin which statuses the predicate selects | SS-50 |
+| TC-ART-46 | this reference §6.1.2 / `stale` | char | cli | `stale` invoked bare → pin the `--since` default the verb applies | SS-42 |
+| TC-ART-47 | this reference §6.1.2 / `stale` | char | cli | `stale --quiet` with a non-empty and with an empty result → pin output and exit code | SS-29 |
+| TC-ART-48 | this reference §6.1.2 / `stale` | contract | cli | stale set larger than `prime_cap` → `prime` → `prime.stale[]` carries the same set, capped | spec:§11.1 |
+
+### 4.2 TC-ALINK — E-ALINK (the reference §6.2)
+
+Not stateful: a link row exists or it does not, so the cases come from the
+card's Creation, Invariants, Deletion, Lifetime and Observation fields.
+P3 partition over the `role` closed vocabulary: (a) `home`, the one role a
+guard and a rule read (`link archive --force`, R13); (b) the nine other
+declared roles — `origin-research`, `evidence`, `grounding`,
+`decision-package`, `adr`, `workdir`, `output`, `report`, `run` —
+indistinguishable to every stated rule; (c) any value outside the
+vocabulary, which the CHECK refuses. P4 sits on the flag payload: the
+empty string as the absent-flag sentinel, and a case-variant spelling.
+SS-18 and SS-51 are carried here too and are pinned once, at TC-ART-27 and
+TC-ART-39.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-ALINK-01 | E-ALINK / Creation | contract | cli | task and registered artifact path → `link <id> research:doc.md --role home` → `task_artifacts` row `(task, artifact, role='home')`, exit 0 | spec:§5.8, spec:§6.2 |
+| TC-ALINK-02 | E-ALINK / Attributes & constraints | contract | cli | same setup → `--role evidence` → accepted; representative of the nine non-`home` roles | spec:§5.8 |
+| TC-ALINK-03 | E-ALINK / Attributes & constraints | contract | unit | `--role reviewer`, outside the closed vocabulary → CHECK aborts, SQLITE_CONSTRAINT family, exit 1 | spec:§5.8 |
+| TC-ALINK-04 | E-ALINK / Attributes & constraints | contract | cli | `link <id> research:doc.md --role ""` → refused; the empty string is the absent-flag sentinel and `--role` is required | spec:§5.8, spec:§6.2 |
+| TC-ALINK-05 | E-ALINK / Attributes & constraints | contract | unit | `--role HOME` → CHECK aborts; the vocabulary is the literal token set | spec:§5.8 |
+| TC-ALINK-06 | E-ALINK / Invariants (a) | contract | cli | one task, two distinct artifacts → `link` each `--role home` → both accepted; several `home` roles are legal for one work item | spec:§5.8 |
+| TC-ALINK-07 | E-ALINK / Creation | char | cli | `(task, artifact)` pair already exists with `role='evidence'` → `link` the same pair `--role report` → pin the outcome; the pair is the primary key and `role` an ordinary column | SS-38 |
+| TC-ALINK-08 | E-ALINK / Deletion | char | cli | no link between the named task and artifact → `unlink <id> research:doc.md` → pin exit code and message | SS-38 |
+| TC-ALINK-09 | E-ALINK / Attributes & constraints | contract | cli | `link 9999 research:doc.md --role evidence` with no task 9999 → integrity refusal, exit 1 | spec:§5, spec:§6.1 |
+| TC-ALINK-10 | E-ALINK / Attributes & constraints | contract | cli | `link epic:no-such-slug research:doc.md --role adr` → integrity refusal, exit 1 | spec:§5, spec:§6.1 |
+| TC-ALINK-11 | E-ALINK / Attributes & constraints | contract | cli | orphan `task_artifacts` row planted by raw SQL → `verify` → Stage 0's `foreign_key_check` reports it | spec:§1.1, spec:§7 |
+| TC-ALINK-12 | E-ALINK / Invariants (b) | char | cli | artifact under an ephemeral dictionary row, file never created → `link <id> … --role home` → pin that the `home` is recordable and dangling, R3 silent and `stale` ignoring it | T-4 |
+| TC-ALINK-13 | E-ALINK / Invariants (c) | contract | cli | `link` given a story reference → refused; `link` takes `<id / epic:SLUG>` only and `story_artifacts` is a named deferral | spec:§5.8, spec:§17 |
+| TC-ALINK-14 | E-ALINK / Deletion | contract | cli | existing link → `unlink <id> research:doc.md` → row gone, exit 0, artifact row untouched | spec:§6.2 |
+| TC-ALINK-15 | E-ALINK / Deletion | contract | unit | link row present → raw `DELETE FROM task_artifacts` → succeeds; the link tables carry no delete trigger | spec:§5 |
+| TC-ALINK-16 | E-ALINK / Lifetime | contract | cli | CLOSED epic → `link epic:SLUG research:doc.md --role report` → accepted, exit 0 | spec:§6.4 |
+| TC-ALINK-17 | E-ALINK / Lifetime | contract | cli | task with links → move it to DONE → link rows unchanged and still readable through `show` | spec:§6.4 |
+| TC-ALINK-18 | E-ALINK / Creation | contract | cli | dump carrying `task_artifacts` and `epic_artifacts` rows → `load` → both tables restored; the producer enumeration defers to the reference §10 | spec:§8.5, spec:§8.6 |
+| TC-ALINK-19 | this reference §6.2.1 / R13 | contract | cli | OPEN task with one live `home` link → `verify` → R13 green | spec:§7 |
+| TC-ALINK-20 | this reference §6.2.1 / R13 | contract | cli | OPEN task whose only `home` link points at an archived artifact → `verify` → R13 counts it home-less and reports | spec:§7 |
+| TC-ALINK-21 | this reference §6.2.1 / `show` | contract | cli | link created with a role → `show <id>` and `epic show SLUG` → the role is printed on the link row | spec:§6.2 |
+
+### 4.3 TC-PATH — E-PATH (the reference §6.3)
+
+Not stateful in status terms; the mutable field is `root`, and the card's
+cases come from its Creation, Invariants, Deletion and Observation fields
+plus the `paths move` clause. P3 partitions. **Class/scope token
+domain**: a seeded non-ephemeral default-scope class (`research`); a
+seeded ephemeral class (`run`); an unseeded documented opt-in class
+(`src`); an explicitly scoped registration (`CLASS@SCOPE`); a second scope
+of an already-registered class. **Root domain (P4, the §5.2 bound)**:
+refused side — absolute, `..`-escaping, and the bare `.`; accepted side —
+an ordinary repo-relative root, and a root nested under another class's
+root. The bound's enforcement at the three writing doors is routed as
+task #128, so those rows are `pending`; two paired `contract` rows pin
+today's truth where the reference states it and it is load-bearing.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-PATH-01 | E-PATH / Creation | contract | cli | fresh repository → `init` → five default-scope rows: `research → docs/research`, `adr → docs/decisions`, `workdir → work`, `run → work/runs`, `report → work/reports` | spec:§9, spec:§5.2 |
+| TC-PATH-02 | E-PATH / Creation | contract | cli | after `init` → `paths ls` → `workdir` and `run` are `ephemeral=1`, the other three `ephemeral=0` | spec:§5.2, spec:§9 |
+| TC-PATH-03 | E-PATH / Creation | contract | cli | fresh `init` → every seeded root exists on disk and `verify` is green | spec:§9, spec:§7 |
+| TC-PATH-04 | E-PATH / Creation | contract | cli | after `init` → `paths ls` has no `runbook`, `guide`, `rfc`, `src` or `external` row; the five opt-in classes are documented, not seeded | spec:§9, spec:§5.2 |
+| TC-PATH-05 | E-PATH / Creation | contract | cli | `paths set src src` → row `(src, '')` with root `src`, exit 0 | spec:§5.2, spec:§6.2 |
+| TC-PATH-06 | E-PATH / Creation | contract | cli | `paths set research@team docs/research/team` → a scoped row beside the seeded default-scope one, both present | spec:§5.2 |
+| TC-PATH-07 | E-PATH / Creation | contract | cli | `paths set scratch work/scratch --ephemeral --note "…"` → row with `ephemeral=1` and the note stored | spec:§5.2, spec:§6.2 |
+| TC-PATH-08 | E-PATH / Attributes & constraints | contract | cli | one class with an ephemeral scope and a non-ephemeral scope → `link` a missing file under each → refused under the non-ephemeral scope, accepted under the ephemeral one | spec:§5.2, spec:§6.2 |
+| TC-PATH-09 | E-PATH / Attributes & constraints | contract | unit | raw UPDATE setting `ephemeral=2` → CHECK aborts, exit 1 | spec:§5.2 |
+| TC-PATH-10 | E-PATH / Attributes & constraints | pending | cli | `paths set notes /var/tmp/notes` → refused as an absolute root, exit 1, no row written | pending #128 |
+| TC-PATH-11 | E-PATH / Attributes & constraints | pending | cli | `paths set notes ../outside` → refused as a `..`-escaping root, exit 1 | pending #128 |
+| TC-PATH-12 | E-PATH / Attributes & constraints | pending | cli | `paths set notes .` → refused as the bare `.` that would make the class root the whole repository | pending #128 |
+| TC-PATH-13 | E-PATH / Attributes & constraints | pending | cli | registered class → `paths move research /var/tmp/x` → refused as absolute, root unchanged | pending #128 |
+| TC-PATH-14 | E-PATH / Attributes & constraints | pending | cli | registered class → `paths move research ../outside` → refused as escaping, root unchanged | pending #128 |
+| TC-PATH-15 | E-PATH / Attributes & constraints | pending | cli | registered class → `paths move research .` → refused as the bare `.`, root unchanged | pending #128 |
+| TC-PATH-16 | E-PATH / Creation | pending | cli | `import` corpus registering a class at an absolute root → refused at the import door, exit 1, no path row | pending #128 |
+| TC-PATH-17 | E-PATH / Creation | pending | cli | `import` corpus registering a class at a `..`-escaping root → refused, no path row | pending #128 |
+| TC-PATH-18 | E-PATH / Creation | pending | cli | `import` corpus registering a class at the bare `.` → refused, no path row | pending #128 |
+| TC-PATH-19 | E-PATH / Attributes & constraints | contract | cli | `paths set notes docs/notes` → accepted, exit 0, row stores the repo-relative root verbatim (accepted side of the bound) | spec:§5.2 |
+| TC-PATH-20 | E-PATH / Invariants (c) | contract | cli | `run → work/runs` nested under `workdir → work` → `paths set` accepted with no warning; different classes nesting is normal | spec:§5.2 |
+| TC-PATH-21 | E-PATH / Attributes & constraints | contract | cli | today's half of the bound: `paths set notes /var/tmp/notes` → accepted and functional, the door cleaning the value and applying the control-character gate only; pinned as the security-posture half of the pair | #128, spec:§5.2 |
+| TC-PATH-22 | E-PATH / Attributes & constraints | contract | cli | today's half of the base: class at an absolute root that exists → `link` under it and `verify` → the two resolve the root differently, so R2 can report an existing root as missing | #128, spec:§6.2, spec:§7 |
+| TC-PATH-23 | E-PATH / Attributes & constraints | pending | fuzz | seed family over the root value domain at the three writing doors: absolute forms, `..` segments, `.`, empty, whitespace, trailing separators, control characters | pending #128, spec:§16 |
+| TC-PATH-24 | E-PATH / Invariants (b) | contract | cli | registered root deleted from disk → `verify` → R2 red, resolved against the repository root | spec:§7 R2 |
+| TC-PATH-25 | E-PATH / Invariants (b) | pending | cli | root outside the §5.2 bound present in the dictionary → `verify` → R2 reports it as out-of-bound rather than resolving it | pending #128 |
+| TC-PATH-26 | E-PATH / Invariants (c) | contract | cli | `paths set research@a docs/research` then `paths set research@b docs/research/sub` → warning on the overlap, exit 0, both rows written; a warning, not a refusal | spec:§5.2 |
+| TC-PATH-27 | E-PATH / not stateful in status terms | contract | cli | class with artifacts, inside a git repository → `paths move CLASS NEWROOT --with-files` → files renamed via `git mv` and staged, row re-rooted, `verify` green | spec:§6.2 |
+| TC-PATH-28 | E-PATH / not stateful in status terms | contract | cli | same class outside a git repository → `paths move CLASS NEWROOT --with-files` → plain rename, row re-rooted, no red window | spec:§6.2 |
+| TC-PATH-29 | E-PATH / not stateful in status terms | contract | cli | same class → `paths move CLASS NEWROOT` without the flag → row re-roots, files stay; `verify` → R2 red on the new root and R3 red on every non-archived artifact of the non-ephemeral class | spec:§6.2, spec:§7 |
+| TC-PATH-30 | E-PATH / not stateful in status terms | contract | cli | `paths move CLASS --weird-root --with-files` where the new root begins with `-` → the root reaches `git mv` as data, never as an option | adr:0001 |
+| TC-PATH-31 | E-PATH / Creation | contract | cli | corpus naming two classes and one extra scope → `import` → one row per `(class, scope)`, and the counts line names the path count; the producer detail defers to the reference §10 | spec:§6.2, spec:§10 |
+| TC-PATH-32 | E-PATH / Creation | contract | cli | dump carrying `path_dictionary` rows → `load` into an empty instance → rows restored; producer detail defers to the reference §10 | spec:§8.5, spec:§8.6 |
+| TC-PATH-33 | E-PATH / Creation | char | cli | `(class, scope)` already registered → `paths set` it again at a different root → pin whether it re-roots, refuses, or duplicates `paths move` without `--with-files` | SS-16 |
+| TC-PATH-34 | E-PATH / Creation | char | cli | registered row → `paths set` it again with `--ephemeral` and a new `--note` → pin whether either field is mutable afterwards | SS-16 |
+| TC-PATH-35 | E-PATH / Creation | char | cli | `paths set notes docs/notes` where `docs/notes` does not exist → pin whether the root directory is created as `init` does | SS-16 |
+| TC-PATH-36 | E-PATH / Deletion | contract | unit | registered row → raw `DELETE FROM path_dictionary` → BEFORE DELETE refusal trigger aborts, exit 1 | spec:§5 |
+| TC-PATH-37 | this reference §6.3.1 / `paths ls` | contract | cli | seeded instance plus two added rows → `paths ls` → every registered row printed with its root and ephemeral flag | spec:§6.2 |
+| TC-PATH-38 | this reference §6.3.1 / `paths ls` | char | cli | many registered rows → `paths ls` → pin the ordering and whether any cap applies | SS-48 |
+
+### 4.4 TC-META — E-META (the reference §6.4)
+
+Two populations, and only one key has states. P3 partition over the key
+domain: (a) the three configuration keys `production_globs`, `idle_days`,
+`prime_cap`, settable through `config set` and events-logged; (b) the
+three system keys `schema_version`, `events_archived_through`,
+`active_verb`, written solely by their owning machinery and not settable;
+(c) any key outside the closed schema-v1 set. P4 sits on the value
+domains: the canonical-decimal spelling of `idle_days`/`prime_cap`
+(refused — a sign, a leading zero, a non-positive value; accepted — a bare
+positive decimal), the empty and whitespace-only `production_globs` as
+the sanctioned opt-out, `prime_cap` at the cap and cap+1, and `idle_days`
+at the R10(b) window edge and one day past it. The canonical check rides
+task #131 and the load-door filter rides #129, so those rows are
+`pending`. §6.4.1's table has rows `active_verb absent` / `active_verb
+present` and four event columns, the third — `crash mid-close` — declared
+as an event no verb produces.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-META-01 | E-META / Creation | contract | cli | fresh repository → `init` → five `meta` rows: `schema_version`, `events_archived_through = 0`, and `production_globs`, `idle_days`, `prime_cap` at their §5.1 defaults | spec:§9 |
+| TC-META-02 | E-META / Creation | contract | cli | seeded instance → `config set idle_days 7` → row updated and one `config` event written in the same transaction | spec:§6.2, spec:§5.9 |
+| TC-META-03 | E-META / Attributes & constraints | contract | cli | `config set schema_version 2` → refused, exit 1, row unchanged; system keys are not settable here | spec:§5.1, spec:§6.2 |
+| TC-META-04 | E-META / Attributes & constraints | contract | cli | `config set active_verb epic-close` → refused, exit 1, no row created | spec:§5.1, spec:§6.2 |
+| TC-META-05 | E-META / Attributes & constraints | contract | cli | `config set events_archived_through 1` → refused, exit 1, row still 0 | spec:§5.1, spec:§6.2 |
+| TC-META-06 | E-META / Attributes & constraints | contract | cli | `config set some_new_key 1` → refused; the configuration list is closed in schema v1 | spec:§6.2 |
+| TC-META-07 | E-META / Attributes & constraints | contract | cli | `config set idle_days 5` → accepted, exit 0, value stored as `5` (accepted side of the decimal domain) | spec:§6.2 |
+| TC-META-08 | E-META / Attributes & constraints | pending | cli | `config set idle_days +5` → refused as non-canonical, exit 1, row unchanged | pending #131 |
+| TC-META-09 | E-META / Attributes & constraints | pending | cli | `config set idle_days 007` → refused as a leading-zero spelling, exit 1 | pending #131 |
+| TC-META-10 | E-META / Attributes & constraints | contract | cli | `config set idle_days 0` → refused; the domain is positive integers | spec:§6.2 |
+| TC-META-11 | E-META / Attributes & constraints | contract | cli | `config set prime_cap -1` → refused, exit 1 | spec:§6.2 |
+| TC-META-12 | E-META / Attributes & constraints | pending | cli | `config set prime_cap +7` → refused as non-canonical | pending #131 |
+| TC-META-13 | E-META / Attributes & constraints | pending | cli | `config set prime_cap 007` → refused as a leading-zero spelling | pending #131 |
+| TC-META-14 | E-META / Attributes & constraints | contract | cli | `config set prime_cap 7` → accepted, value stored as `7` | spec:§6.2 |
+| TC-META-15 | E-META / Attributes & constraints | pending | fuzz | seed family over the canonical-decimal domain: signs, leading zeros, surrounding whitespace, `_` separators, non-ASCII digits, values past 64-bit range | pending #131, spec:§16 |
+| TC-META-16 | E-META / Attributes & constraints | contract | cli | `config set production_globs ""` → accepted; the empty value is the sanctioned opt-out and the post-commit untraced-commit warning is disarmed | spec:§6.2, spec:§9 |
+| TC-META-17 | E-META / Attributes & constraints | contract | cli | `config set production_globs "   "` → accepted as the same opt-out, warning disarmed | spec:§6.2 |
+| TC-META-18 | E-META / Attributes & constraints | contract | cli | `config set production_globs` with an unparseable glob list → refused, exit 1, row unchanged | spec:§6.2 |
+| TC-META-19 | E-META / Attributes & constraints | contract | cli | `production_globs` matching `docs/**`, commit touching `docs/x.md` with neither `#NN` nor an epic slug in its message → post-commit yellow untraced-commit warning | spec:§9 |
+| TC-META-20 | E-META / Attributes & constraints | contract | cli | same commit whose message carries `#12` → post-commit silent | spec:§9 |
+| TC-META-21 | E-META / Attributes & constraints | contract | cli | same commit whose message carries an epic slug → post-commit silent | spec:§9 |
+| TC-META-22 | E-META / Attributes & constraints | contract | cli | `idle_days = 3`, task last touched exactly 3 days ago → `verify` → R10(b) at the window edge | spec:§7 R10 |
+| TC-META-23 | E-META / Attributes & constraints | contract | cli | `idle_days = 3`, task last touched 4 days ago → `verify` → R10(b) reports it | spec:§7 R10 |
+| TC-META-24 | E-META / Attributes & constraints | contract | cli | `prime_cap = N` with exactly N items in a backlog-type list → `prime` → all N printed | spec:§11.1 |
+| TC-META-25 | E-META / Attributes & constraints | contract | cli | `prime_cap = N` with N+1 items → `prime` → the list holds N | spec:§11.1 |
+| TC-META-26 | E-META / Invariants (b) | contract | cli | `events_archived_through` set to 1 by raw SQL → `verify` → R9 red; no verb can write it, so any non-zero value is the tamper signature | spec:§7 |
+| TC-META-27 | E-META / Invariants (b) | contract | cli | `events_archived_through` set to `-1` by raw SQL → `verify` → R9 red; the value must be a non-negative integer and present | spec:§7 |
+| TC-META-28 | E-META / Invariants (c) | contract | cli | database carrying an `active_verb` row → `dump` → the serialized `meta` excludes the key defensively; `active_verb` never reaches a dump | spec:§5.1 |
+| TC-META-29 | E-META / Invariants (d) | contract | unit | any instance → read `meta.schema_version` and `PRAGMA user_version` → the two agree | spec:§3.1 |
+| TC-META-30 | E-META / Invariants (d) | contract | cli | dump whose header version disagrees with its `meta.schema_version` row → `load` → hard refusal, the header being normative | spec:§8.1, spec:§8.5 |
+| TC-META-31 | E-META / Invariants (e) | contract | cli | instance with a salt → `config ls` and the tracked dump → no `meta` key carries the salt; it is never a `meta` row | spec:§11.1 |
+| TC-META-32 | E-META / Creation | contract | cli | `idle_days` row removed by raw SQL → `verify` → R10 reports an infrastructure failure | spec:§9 |
+| TC-META-33 | E-META / Creation | contract | cli | `prime_cap` row removed by raw SQL → `prime` → falls back silently to the seeded default, no warning | spec:§9 |
+| TC-META-34 | E-META / Creation | contract | cli | `production_globs` row removed by raw SQL → commit touching production paths → the post-commit warning silently disarms | spec:§9 |
+| TC-META-35 | E-META / Creation | contract | cli | dump whose `meta` lacks `schema_version` → `load` → hard refusal naming the missing row, exit 1 | spec:§8.5 |
+| TC-META-36 | E-META / Creation | contract | cli | dump whose `meta` lacks `events_archived_through` → `load` → hard refusal naming the missing row | spec:§8.5 |
+| TC-META-37 | E-META / Creation | pending | cli | dump carrying a `meta` key outside the closed schema-v1 set → `load` → hard refusal naming the key, exit 1, database not built | pending #129 |
+| TC-META-38 | E-META / Creation | pending | cli | dump carrying `idle_days = -1` → `load` → hard refusal naming the key and the domain | pending #129 |
+| TC-META-39 | E-META / Creation | pending | cli | dump carrying an unknown key whose name is long and hostile → `load` → the refusal bounds the dump-supplied text, this door being the stated security boundary | pending #129 |
+| TC-META-40 | E-META / Lifetime | contract | cli | crafted dump carrying an `active_verb` row → `load` → today the row is admitted and outlives every transaction, no verb able to remove it; pinned as the security-posture half of the pair | #129, spec:§8.5, audit:second-pass §2.4 |
+| TC-META-41 | E-META / Creation | contract | cli | older database → migration to DDL(N) → `PRAGMA user_version` is N and `meta.schema_version` mirrors it | spec:§3.1, spec:§8.6 |
+| TC-META-42 | E-META / Deletion | char | unit | ACTIVE epic meeting the close gate → `epic close` → `active_verb` is deleted inside the transaction; pin that no BEFORE DELETE trigger covers `meta`, against the literal "every other table" reading | T-1 |
+| TC-META-43 | E-META / `active_verb` absent × `epic close` begins | contract | unit | no `active_verb` row → `epic close` starts → the key is present with value `'epic-close'` inside the transaction | spec:§5, spec:§5.1 |
+| TC-META-44 | E-META / `active_verb` absent × `epic close` commits | contract | unit | no `active_verb` row → no close transaction commits without having written the key first; the cell is `n/a` by construction | spec:§5.1 |
+| TC-META-45 | E-META / `active_verb` absent × crash mid-close | contract | cli | no `active_verb` row → process killed before any close began → the key is still absent, nothing to roll back | spec:§5.1 |
+| TC-META-46 | E-META / `active_verb` absent × any close-stamping UPDATE without it | contract | unit | no `active_verb` row → raw UPDATE stamping `CLOSED`/`close_sweep` → `epics_close_gate` aborts, `CLOSED/close_sweep are written only by epic close`, exit 1 | spec:§5, spec:§5.1 |
+| TC-META-47 | E-META / `active_verb` present × `epic close` begins | pending | cli | dump seating an `active_verb` row → `load` refuses it at the door, so this state is not entered and a later `epic close` runs normally | pending #129 |
+| TC-META-48 | E-META / `active_verb` present × `epic close` begins | contract | cli | `active_verb` row seated through today's load door → `epic close` → refuses on the UNIQUE constraint its own INSERT trips, and keeps refusing for the row's lifetime; pinned as the recovery-path half of the pair | #129, spec:§8.5, audit:second-pass §2.4 |
+| TC-META-49 | E-META / `active_verb` present × `epic close` commits | contract | unit | `active_verb` written by a running close → the close commits → the key is absent, deleted in the same transaction | spec:§5.1 |
+| TC-META-50 | E-META / `active_verb` present × crash mid-close | contract | cli | `active_verb` written by a running close → process killed before commit → the key is absent, the rollback having removed it | spec:§5.1 |
+| TC-META-51 | E-META / `active_verb` present × any close-stamping UPDATE without it | contract | unit | `active_verb` present inside the close transaction → the close's own stamping UPDATE → `epics_close_gate` passes; the sanctioned window | spec:§5, spec:§5.1 |
+| TC-META-52 | this reference §6.4.2 / `config ls` | char | cli | seeded instance → `config ls` → pin whether the listing is scoped to the three configuration keys or covers the system keys too | SS-58 |
+| TC-META-53 | this reference §6.4.2 / `config ls` | char | cli | seeded instance → `config ls` → pin the ordering and whether any cap applies | SS-48 |
+| TC-META-54 | this reference §6.4.2 / observation | contract | cli | instance at schema v1 → `dump` header and `prime` after a migration → `schema_version` surfaces in the header and in `prime.migrated` as `vK→vN` | spec:§8.1, spec:§11.1 |
+| TC-META-55 | this reference §6.4.2 / observation | contract | cli | instance at schema v1 → `verify` → `events_archived_through` surfaces only through R9, no verb printing the row | spec:§7 |
+
+### 4.5 TC-EVENT — E-EVENT (the reference §6.5)
+
+Not stateful: a row is written once and never changes, so every UPDATE and
+DELETE is a trigger abort. The P1 cells here are the two immutability
+triggers, the closed 19-value `event` enum, R8's three instance-scoped
+exemptions, the `detail` shape contracts, and `import`'s three restated
+obligations. P3 partition over the `event` domain: the 19 enum members
+versus any value outside them. P4 sits on two edges: the C0+DEL write gate
+as it reaches `detail` (`0x1F` refused, `0x20` stored, `0x7E` stored,
+`0x7F` refused, `0x80` stored, U+2028 stored), and the `edit` detail
+prefix bound on both sides. SS-7's whole-mapping silence gets one `char`
+row; the fragments the reference names as stated are asserted where the
+cells that carry them live.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-EVENT-01 | E-EVENT / Attributes & constraints | contract | unit | insert one row for each of the 19 enum values → all accepted; the enum is `create`, `edit`, `set-status`, `reopen`, `park`, `unpark`, `rel`, `link`, `unlink`, `archive`, `unarchive`, `story`, `worklog`, `criteria`, `epic`, `paths`, `config`, `import`, `gate-skip` | spec:§5.9 |
+| TC-EVENT-02 | E-EVENT / Attributes & constraints | contract | unit | insert an `events` row with `event='promote'` → CHECK aborts, SQLITE_CONSTRAINT family, exit 1 | spec:§5.9 |
+| TC-EVENT-03 | E-EVENT / Invariants (a) | char | unit | trigger the `events` no-update and no-delete pair → pin the message text of each; the schema gives it no stated shape | SS-26 |
+| TC-EVENT-04 | E-EVENT / Invariants (a) | contract | unit | existing events row → raw `UPDATE events SET detail=…` → trigger aborts, exit 1, row unchanged | spec:§5, spec:§6.1 |
+| TC-EVENT-05 | E-EVENT / Invariants (a) | contract | unit | existing events row → raw `DELETE FROM events` → trigger aborts, exit 1, row present | spec:§5, spec:§6.1 |
+| TC-EVENT-06 | E-EVENT / Creation | char | cli | one invocation of each write verb → pin the `events.event` value each writes; the mapping as a whole is stated only in fragments | SS-7 |
+| TC-EVENT-07 | E-EVENT / Attributes & constraints | contract | cli | any write verb → the row's `at` is ISO-8601 UTC, and no write verb's signature accepts a caller-supplied timestamp | spec:§5 |
+| TC-EVENT-08 | E-EVENT / Attributes & constraints | contract | cli | corpus whose rows carry no timestamps → `import` → the synthesized timestamps are themselves events-marked | spec:§6.2 |
+| TC-EVENT-09 | E-EVENT / Attributes & constraints | contract | cli | note payload containing `0x1F` → the write is refused, no events row | spec:§8.1 |
+| TC-EVENT-10 | E-EVENT / Attributes & constraints | contract | cli | note payload containing `0x20` → accepted, stored verbatim in `detail` | spec:§8.1 |
+| TC-EVENT-11 | E-EVENT / Attributes & constraints | contract | cli | note payload containing `0x7E` → accepted, stored verbatim | spec:§8.1 |
+| TC-EVENT-12 | E-EVENT / Attributes & constraints | contract | cli | note payload containing `0x7F` (DEL) → refused, no events row | spec:§8.1 |
+| TC-EVENT-13 | E-EVENT / Attributes & constraints | contract | cli | note payload containing `0x80` → accepted, stored verbatim | spec:§8.1 |
+| TC-EVENT-14 | E-EVENT / Attributes & constraints | contract | cli | note payload containing U+2028 → accepted, stored verbatim | spec:§8.1 |
+| TC-EVENT-15 | E-EVENT / Attributes & constraints | contract | fuzz | seed family over the `detail` write gate: the C0 range, DEL, C1 range, U+2028/U+2029, lone surrogates, overlong encodings, embedded NUL | spec:§8.1, spec:§16 |
+| TC-EVENT-16 | E-EVENT / Attributes & constraints | contract | cli | any instance → `dump` → the emitted DDL carries `events_entity ON events(entity)`; the index is canonical and rides in every dump | spec:§5.9 |
+| TC-EVENT-17 | E-EVENT / Invariants (b) | contract | cli | events row whose `entity` names a task that does not exist → `verify` → R8 red on grammar-and-existence | spec:§5.9, spec:§7 |
+| TC-EVENT-18 | E-EVENT / Invariants (b) | contract | cli | `paths set` writes an instance-scoped `paths` event whose entity carries the dictionary token verbatim → `verify` → R8 skips it by event type, green | spec:§5.9, spec:§7 |
+| TC-EVENT-19 | E-EVENT / Invariants (b) | contract | cli | `config set` writes a `config` event whose entity carries the configuration key verbatim → `verify` → R8 skips it by event type, green | spec:§5.9, spec:§7 |
+| TC-EVENT-20 | E-EVENT / Invariants (b) | contract | cli | a gate skip writes a `gate-skip` event carrying the fixed instance token → `verify` → R8 skips it by event type, green | spec:§5.9, spec:§7 |
+| TC-EVENT-21 | E-EVENT / Invariants (c) | contract | cli | `set-status` with `--note "text"` → the events row's `detail` carries the note text verbatim | spec:§5.9 |
+| TC-EVENT-22 | E-EVENT / Invariants (c) | contract | cli | `story block --reason "text"` → a `story` event whose `detail` carries the reason verbatim | spec:§5.9, spec:§6.2 |
+| TC-EVENT-23 | E-EVENT / Invariants (c) | contract | cli | `story unblock --resolution "text"` → a `story` event whose `detail` carries the resolution verbatim | spec:§5.9, spec:§6.2 |
+| TC-EVENT-24 | E-EVENT / Invariants (c) | contract | cli | `edit` changing two fields with long values → `detail` names the changed fields and carries `old→new` bounded to the stated prefix, marked `'…'` | spec:§5.9 |
+| TC-EVENT-25 | E-EVENT / Invariants (c) | contract | cli | `edit` whose new value is shorter than the bound → `detail` carries it whole, unmarked | spec:§5.9 |
+| TC-EVENT-26 | E-EVENT / Invariants (c) | contract | cli | `edit` whose new value sits exactly at the bound and one character past it → unmarked at the bound, truncated and marked past it | spec:§5.9 |
+| TC-EVENT-27 | E-EVENT / Invariants (c) | contract | cli | one field edited twice within a session → only the bounded prefix of the intermediate value survives in `events`; the full value is in neither the row nor a committed dump | spec:§5.9 |
+| TC-EVENT-28 | E-EVENT / Invariants (d) | contract | cli | two `set-status` calls with different notes → both notes survive in `events` while `status_note` holds only the last | spec:§5.9 |
+| TC-EVENT-29 | E-EVENT / Creation | contract | cli | write verb whose mutation is refused → no events row is left behind; mutation and events row share one transaction | spec:§6.1 |
+| TC-EVENT-30 | E-EVENT / Creation | contract | unit | write verb that succeeds → exactly one events row committed with the mutation, in the same transaction | spec:§6.1 |
+| TC-EVENT-31 | E-EVENT / Creation | contract | cli | corpus of tasks in mixed statuses → `import` → one events row per imported task, terminal and non-terminal alike | spec:§6.2, spec:§10 |
+| TC-EVENT-32 | E-EVENT / Creation | contract | cli | corpus with a backdated OPEN task → `import` → the task is events-marked, so it is distinguishable from a genuine old one | spec:§10 |
+| TC-EVENT-33 | E-EVENT / Creation | contract | cli | corpus with three epics, two of them terminal or worklog-receiving → `import` → one row for each of those two, walked in slug order | spec:§10 |
+| TC-EVENT-34 | E-EVENT / Creation | contract | cli | epic that is both terminal and worklog-receiving → `import` → a single row, never two | spec:§10 |
+| TC-EVENT-35 | E-EVENT / Creation | contract | cli | terminal epic that received no worklog rows → `import` → one row with empty detail | spec:§10 |
+| TC-EVENT-36 | E-EVENT / Creation | contract | cli | non-terminal epic that received no worklog rows → `import` → no epic row for it; the obligation is not a row per imported epic | spec:§10 |
+| TC-EVENT-37 | E-EVENT / Creation | contract | cli | epic receiving several worklog rows → `import` → its event's detail carries the compact per-worklog-row date-source map in worklog seq order | spec:§10 |
+| TC-EVENT-38 | E-EVENT / Creation | contract | cli | one corpus imported twice into two fresh instances → the two epic-event details byte-agree | spec:§10 |
+| TC-EVENT-39 | E-EVENT / Creation | pending | prop | instance already carrying an epic's rows → re-`import` the same corpus → the duplicate-row consequence is closed, so the map's seq keying no longer diverges | pending #130 |
+| TC-EVENT-40 | E-EVENT / Creation | contract | cli | imported corpus of all three shapes → `verify` → R12 matches on entity and event and reads no `detail`, green | spec:§6.2, spec:§7 |
+| TC-EVENT-41 | E-EVENT / Creation | contract | cli | dump carrying events rows → `load` → the rows are re-emitted with their own seq values and no new events are logged for the load; producer detail defers to the reference §10 | spec:§8.5, spec:§8.6 |
+| TC-EVENT-42 | E-EVENT / Deletion | contract | cli | instance with events and `events_archived_through = 0` → `dump` → every row with `seq > 0` is emitted; the boundary is reserved and inactive at v1 | spec:§8.2 |
+| TC-EVENT-43 | E-EVENT / Lifetime | contract | cli | status transition carrying a `--note` → the committed dump carries the `detail` payload verbatim; events are in-dump and permanently published | spec:§8.2, spec:§14 |
+| TC-EVENT-44 | this reference §6.5.1 / `log <ref>` | contract | cli | entity with more events than N → `log <ref> --limit N` → at most N rows, all for that entity | spec:§6.2 |
+| TC-EVENT-45 | this reference §6.5.1 / `log <ref>` | char | cli | `log <ref>` invoked without `--limit` → pin the number of rows returned | SS-41 |
+| TC-EVENT-46 | this reference §6.5.1 / `log <ref>` | char | cli | entity with events written out of seq order relative to `at` → `log <ref>` → pin the output ordering | SS-48 |
+| TC-EVENT-47 | this reference §6.5.1 / `STATE.md` | contract | cli | instance with more than ten events → `state` → `STATE.md`'s events section carries the last ten | spec:§6.2 |
+| TC-EVENT-48 | this reference §6.5.1 / the dump's tail | contract | cli | one status flip → `dump` → the diff against the previous dump is two lines, the state row and the events row | spec:§8.2 |
+| TC-EVENT-49 | this reference §6.5.1 / R12 | contract | cli | terminal task whose matching events row is missing → `verify` → R12 red | spec:§7 |
+
+### 4.6 TC-SEQ — E-SEQ (the reference §6.6)
+
+Not stateful, store-internal, and reachable through no verb: the cases
+come from the card's Invariants (R9's two clauses), Creation (SQLite on
+first insert, and `load`'s explicit-id mechanism), Lifetime (never
+serialized) and Observation (R9 only). P4 sits on R9's comparison: seq
+below, equal to and above `MAX(id)`, plus the absent-row-counts-as-0 edge
+against both an empty and a non-empty table. SS-17 is the card's one live
+silence and gets a single `char` row; the same literal reading as it
+applies to `meta` is pinned at TC-META-42 under `T-1`.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-SEQ-01 | E-SEQ / Identity | contract | unit | fresh instance → insert one row into each of `tasks`, `artifacts`, `events` → one `sqlite_sequence` row per table, keyed by table name | spec:§4, spec:§5 |
+| TC-SEQ-02 | E-SEQ / Purpose | contract | unit | create three tasks → `sqlite_sequence(tasks)` is 3 and does not fall back on any later operation; the high-water is never reused | spec:§4 |
+| TC-SEQ-03 | E-SEQ / Invariants | contract | cli | `sqlite_sequence(tasks)` equal to `MAX(tasks.id)` → `verify` → R9 green at the boundary | spec:§7 |
+| TC-SEQ-04 | E-SEQ / Invariants | contract | cli | `sqlite_sequence(tasks)` set below `MAX(tasks.id)` by raw SQL → `verify` → R9 red | spec:§7 |
+| TC-SEQ-05 | E-SEQ / Invariants | contract | cli | `sqlite_sequence(tasks)` above `MAX(tasks.id)` → `verify` → R9 green | spec:§7 |
+| TC-SEQ-06 | E-SEQ / Invariants | contract | cli | empty `artifacts` table with no `sqlite_sequence` row → `verify` → R9 green; the clause applies only when the table has rows | spec:§7 |
+| TC-SEQ-07 | E-SEQ / Invariants | contract | cli | `artifacts` holding rows while its `sqlite_sequence` row is removed by raw SQL → `verify` → R9 red, the absent row counting as 0 | spec:§7 |
+| TC-SEQ-08 | E-SEQ / Invariants | contract | cli | `events_archived_through = 0` and events present → `verify` → R9's second clause, `sqlite_sequence(events)` ≥ the boundary, is satisfied and never red at v1 | spec:§7 |
+| TC-SEQ-09 | E-SEQ / Attributes & constraints | char | unit | raw INSERT of a nonsense pair and raw DELETE of a row in `sqlite_sequence` → pin what happens; the schema declares neither a CHECK nor a delete trigger over it | SS-17 |
+| TC-SEQ-10 | E-SEQ / Creation | contract | cli | dump whose `tasks` rows carry explicit ids up to K → `load` → `sqlite_sequence(tasks)` is K without the dump carrying sequence data | spec:§8.1 |
+| TC-SEQ-11 | E-SEQ / Lifetime | contract | cli | instance with all three AUTOINCREMENT tables populated → `dump` → the dump contains no `sqlite_sequence` statement of any form | spec:§8.1 |
+| TC-SEQ-12 | E-SEQ / Creation | contract | cli | older database with populated tables → migration rebuild → the fresh DB's high-water marks match, being set through the `load` path; producer detail defers to the reference §10 | spec:§8.6 |
+| TC-SEQ-13 | E-SEQ / not stateful | contract | cli | dump with `events_archived_through = 0` and live events rows → `load` → the events high-water is `max(boundary, MAX(live seq))`, which at v1 is `MAX(live seq)` | spec:§8.2 |
+| TC-SEQ-14 | this reference §6.6.1 / observation | contract | cli | populated instance → every read verb's output → no surface prints a sequence value; R9 is the only reader | spec:§7 |
+
+
+## 5. The instance and its local files
+
+The five cards below are where the tracker meets the filesystem, so their
+machines are moved by events **no verb produces** — a `cp`-class copy, a
+directory rename, a `git pull`, a crash between two writes, a commit made
+with `-n` — and each such column is a P1 cell like any other, with the
+vehicle stated honestly (`cli` for nearly all of them: the event is staged
+by the test script, the assertion is on the next verb's exit code and
+output). Four of the five are **fileborne** in the reference §2's sense —
+`absent` is a row of the machine, not a pre-state — so their entry edges
+may arrive as table cells rather than only from the Creation field; the
+Creation fields are still walked, because a producer named there and
+absent from the table (E-DB's `init`, E-SIDECAR's `init`) has no cell to
+be covered by. Bulk production by `import`, `load` and the migration
+rebuild is **not** enumerated here: those cases belong to §9, and the rows
+below stop at the machines' states and gates.
+
+### 5.1 TC-INST — E-INSTANCE (the reference §7.1)
+
+State space: four rows — `no tracker in the working directory`,
+`tracker present, digest computable`, `tracker present, path unresolvable`,
+`tracker present, salt unreadable or unwritable`. Six event columns, of
+which three are events no verb produces (`cp`-class copy of the tree,
+directory moved or renamed, `.selftracked/` deleted), declared in the
+card's own preamble per the reference §2. E-INSTANCE is **table-backed in
+the strict sense** — it is not in the reference §2's fileborne list — so
+its entry edges come from Creation only.
+
+**P3 partition — what the upward resolution walk meets** (three classes,
+declared by the row-1 × `prime` cell): (a) no tracker anywhere up the
+tree; (b) a readable ancestor holding one; (c) an ancestor candidate the
+walk cannot read. **P3 partition — the digest domain**: present (twelve
+characters over `[0-9a-f]`) versus omitted; the reference states no third
+form, and "omitted" is the only stated failure value.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-INST-01 | E-INSTANCE / Creation | contract | cli | empty directory → `init` → `.selftracked/` exists and an instance exists; no identity value has been materialized yet | spec:§9 |
+| TC-INST-02 | E-INSTANCE / Creation | contract | cli | tracker with no salt → `prime` → identity value materialized, `prime` being the one read verb permitted to create the salt | spec:§6.1, spec:§11.1 |
+| TC-INST-03 | E-INSTANCE / Attributes & constraints | contract | cli | tracker → `prime` → `instance` is exactly twelve characters over the alphabet `[0-9a-f]` (leading 48 bits of the digest) | spec:§11.1 |
+| TC-INST-04 | E-INSTANCE / no tracker in the working directory × `prime` | contract | cli | directory with no tracker and none up the tree → `prime` → exit 1, code `not-found`, the present message verbatim including its `init` advice | spec:§6.1, spec:§9 |
+| TC-INST-05 | E-INSTANCE / no tracker in the working directory × `prime` | contract | cli | working directory whose ancestor holds a tracker → `prime` → exit 1, code `not-found`, message names that root relative to the working directory and does not mention `init` | spec:§6.1, spec:§9 |
+| TC-INST-06 | E-INSTANCE / no tracker in the working directory × `prime` | contract | cli | ancestor candidate made unreadable → `prime` → candidate treated as absent, walk stops there, the present message stands, no permission error surfaced, exit code still 1 | spec:§6.1, spec:§9 |
+| TC-INST-07 | E-INSTANCE / no tracker in the working directory × any other verb | contract | cli | no tracker → a write verb (`task create`) → the same `not-found` refusal; the resolution rule binds every verb, not `prime` alone | spec:§6.1 |
+| TC-INST-08 | E-INSTANCE / no tracker in the working directory × verb run from a subdirectory | contract | cli | tracker at the repository root, verb run from a subdirectory that holds none → verb refuses and never operates on the ancestor tracker (a named deferral, not a refusal on merit) | spec:§6.1, spec:§9 |
+| TC-INST-09 | E-INSTANCE / no tracker in the working directory × `cp`-class copy of the tree | contract | cli | tree with no tracker → `cp -a` the tree → the copy still has no tracker; the state is unchanged and no verb behaves differently in it | spec:§9 |
+| TC-INST-10 | E-INSTANCE / no tracker in the working directory × directory moved or renamed | contract | cli | tree with no tracker → rename its directory → nothing changes; the state does not depend on the path | spec:§9 |
+| TC-INST-11 | E-INSTANCE / no tracker in the working directory × `.selftracked/` deleted | contract | cli | no tracker present → nothing to delete; assert this row is the landing place of the other rows' deletions, i.e. after deleting a live `.selftracked/` a verb produces exactly the row-1 refusal | spec:§6.1, spec:§9 |
+| TC-INST-12 | E-INSTANCE / tracker present, digest computable × `prime` | contract | cli | live tracker → `prime` → `instance` is the first field of the JSON payload, immediately before `epics_active[]`, and the first token of the first line of the human digest | spec:§11.1 |
+| TC-INST-13 | E-INSTANCE / tracker present, digest computable × any other verb | char | cli | live tracker → each non-`prime` verb → pin whether any of them emits an `instance` field (the reference records the question as open) | SS-19 |
+| TC-INST-14 | E-INSTANCE / tracker present, digest computable × verb run from a subdirectory | contract | cli | live tracker at the root, verb run from a subdirectory → the refusal carries no digest; no salt file is created or read by the walk | spec:§6.1, spec:§11.1 |
+| TC-INST-15 | E-INSTANCE / tracker present, digest computable × `cp`-class copy of the tree | contract | cli | `prime` on the source, record the digest → `cp -a` the tree elsewhere → `prime` in the copy reports a different digest (salt travels, path half differs); a copy never reports itself as its source | spec:§2, spec:§11.1 |
+| TC-INST-16 | E-INSTANCE / tracker present, digest computable × `cp`-class copy of the tree | contract | cli | source with a configured remote → `cp -a` → the copy's `git remote -v` is the source's remote verbatim; contrast a local `git clone`, whose `origin` is the source path | spec:§10, spec:§11.1 |
+| TC-INST-17 | E-INSTANCE / tracker present, digest computable × directory moved or renamed | contract | cli | `prime`, record the digest → rename the containing directory → `prime` reports a different digest; the value is explicitly not stable under a move | spec:§11.1 |
+| TC-INST-18 | E-INSTANCE / tracker present, digest computable × `.selftracked/` deleted | contract | cli | live tracker → delete `.selftracked/` → the instance does not remain in this row; the next verb lands in row 1's refusal | spec:§11.1 |
+| TC-INST-19 | E-INSTANCE / tracker present, path unresolvable × `prime` | contract | cli | tracker whose containing path cannot be physically resolved → `prime` → the `instance` field is omitted; assert specifically that no unsalted digest and no digest over an unresolved path is emitted | spec:§11.1 |
+| TC-INST-20 | E-INSTANCE / tracker present, path unresolvable × any other verb | contract | cli | same setup → a non-`prime` verb → nothing to omit, since no other verb carries the field; the verb's own output is unaffected | spec:§11.1 |
+| TC-INST-21 | E-INSTANCE / tracker present, path unresolvable × verb run from a subdirectory | contract | cli | same setup, verb run from a subdirectory with no tracker → the row-1 refusal, carrying no digest, as in the computable row | spec:§11.1 |
+| TC-INST-22 | E-INSTANCE / tracker present, path unresolvable × `cp`-class copy of the tree | contract | cli | same setup → `cp -a` → the copy's own resolvability decides which row it is in; the source's unresolvability does not travel | spec:§11.1 |
+| TC-INST-23 | E-INSTANCE / tracker present, path unresolvable × directory moved or renamed | contract | cli | same setup → rename → resolvability is re-decided at the new path, not inherited | spec:§11.1 |
+| TC-INST-24 | E-INSTANCE / tracker present, path unresolvable × `.selftracked/` deleted | contract | cli | same setup → delete `.selftracked/` → the next verb lands in row 1, not in an unresolvable-path state | spec:§11.1 |
+| TC-INST-25 | E-INSTANCE / tracker present, salt unreadable or unwritable × `prime` | contract | cli | read-only checkout (or an unwritable `.selftracked/`) → `prime` → `instance` omitted, no fallback digest, exit unchanged; consumers may treat the field as optional | spec:§11.1 |
+| TC-INST-26 | E-INSTANCE / tracker present, salt unreadable or unwritable × any other verb | contract | cli | same setup → a non-`prime` verb → no field to omit and no salt access attempted | spec:§11.1 |
+| TC-INST-27 | E-INSTANCE / tracker present, salt unreadable or unwritable × verb run from a subdirectory | contract | cli | same setup, verb run from a subdirectory with no tracker → the row-1 refusal, carrying no digest | spec:§11.1 |
+| TC-INST-28 | E-INSTANCE / tracker present, salt unreadable or unwritable × `cp`-class copy of the tree | contract | cli | same setup → `cp -a` → the copy's own salt readability decides its row | spec:§11.1 |
+| TC-INST-29 | E-INSTANCE / tracker present, salt unreadable or unwritable × directory moved or renamed | contract | cli | same setup → rename → readability is re-decided at the new path | spec:§11.1 |
+| TC-INST-30 | E-INSTANCE / tracker present, salt unreadable or unwritable × `.selftracked/` deleted | contract | cli | same setup → delete `.selftracked/` → the next verb lands in row 1 | spec:§11.1 |
+
+### 5.2 TC-SALT — E-SALT (the reference §7.2)
+
+State space: three rows — `absent`, `present`, `present but
+unreadable/unwritable`. Five event columns, of which two are events no
+verb produces (`git` operations over the working tree, a `cp`-class copy),
+declared in the card's own preamble per the reference §2. E-SALT is
+**fileborne**: `absent` is a row, so the one entry edge into `present`
+arrives as the `absent × prime` cell rather than only from Creation.
+
+**P3 partition — salt readability** (three classes, and they are the
+rows): absent, readable, present-but-inaccessible. The card declares no
+value domain over the salt's bytes beyond "a random per-tracker value from
+a cryptographic random source", so the value cases below are distinctness
+cases, not boundary cases.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-SALT-01 | E-SALT / absent × `prime` | contract | cli | tracker with no `instance.salt` → `prime` → the file is created and a digest is reported; the generated value comes from a cryptographic random source | spec:§6.1, spec:§11.1 |
+| TC-SALT-02 | E-SALT / absent × `init` | contract | cli | empty directory → `init` → no `instance.salt` is written; salt creation at `init` was explicitly rejected | spec:§6.1 |
+| TC-SALT-03 | E-SALT / absent × any other verb | contract | cli | tracker with no salt → a write verb, then a non-`prime` read verb → no salt file appears and no `instance` field is emitted | spec:§6.1, spec:§11.1 |
+| TC-SALT-04 | E-SALT / absent × `git` operations | contract | cli | tracker with no salt → commit, then clone the repository → the clone has no salt; the file is gitignored and cannot arrive by `git` | spec:§9, spec:§11.1 |
+| TC-SALT-05 | E-SALT / absent × `cp`-class copy | contract | cli | tracker with no salt → `cp -a` the tree → the copy also has no salt; there is no file to copy, so the copy starts in this same row | spec:§11.1 |
+| TC-SALT-06 | E-SALT / present × `prime` | contract | cli | tracker with a salt → `prime` twice → the file is read, not rewritten, and the digest is identical across both runs at the same physical path | spec:§11.1 |
+| TC-SALT-07 | E-SALT / present × `init` | contract | cli | tracker with a salt → re-run `init` (and `init --force`) → the salt file's bytes and mtime are unchanged; the non-overwrite property is what makes `init` safe to re-run | spec:§6.1, spec:§16 |
+| TC-SALT-08 | E-SALT / present × any other verb | contract | cli | tracker with a salt → a write verb and a non-`prime` read verb → the salt file's bytes are unchanged; the file belongs to `prime` alone | spec:§6.1, spec:§11.1 |
+| TC-SALT-09 | E-SALT / present × `git` operations | contract | cli | tracker with a salt → `git add -A` and commit → `git ls-files` does not list `.selftracked/instance.salt` and `git status --short` is clean; it is never committed and never pulled | spec:§9, spec:§11.1 |
+| TC-SALT-10 | E-SALT / present × `cp`-class copy | contract | cli | tracker with a salt → `cp -a` the tree → the copy's salt is byte-identical, yet `prime` in the copy reports a different digest, the path half differing | spec:§11.1 |
+| TC-SALT-11 | E-SALT / present but unreadable/unwritable × `prime` | contract | cli | salt file made unreadable → `prime` → the `instance` field is omitted with no fallback digest, and no replacement salt is written | spec:§6.1, spec:§11.1, spec:§16 |
+| TC-SALT-12 | E-SALT / present but unreadable/unwritable × `init` | contract | cli | same setup → `init` (and `init --force`) → the file is untouched, neither read nor rewritten | spec:§6.1, spec:§16 |
+| TC-SALT-13 | E-SALT / present but unreadable/unwritable × any other verb | contract | cli | same setup → a write verb and a non-`prime` read verb → both succeed; neither attempts to read the salt | spec:§6.1, spec:§11.1 |
+| TC-SALT-14 | E-SALT / present but unreadable/unwritable × `git` operations | contract | cli | same setup → commit and clone → the file is still untracked; inaccessibility changes nothing about its git status | spec:§9, spec:§11.1 |
+| TC-SALT-15 | E-SALT / present but unreadable/unwritable × `cp`-class copy | contract | cli | same setup → `cp -a` → the file and its mode travel; the copy's own readability decides its row | spec:§11.1, spec:§16 |
+| TC-SALT-16 | E-SALT / Deletion | char | cli | `prime`, record the digest → delete `instance.salt` → `prime` again → pin that a fresh salt is generated, that the digest for the same path differs, and that nothing reports the replacement | SS-22 |
+| TC-SALT-17 | E-SALT / Attributes & constraints | contract | cli | two trackers created on one machine, each primed → their salts differ and their digests differ; the value is per-tracker, not per-machine | spec:§11.1 |
+| TC-SALT-18 | E-SALT / Invariants (a) | contract | cli | `prime` on a fresh tracker → no `meta` row holds the salt and the tracked `dump.sql` contains no occurrence of the salt's bytes | spec:§11.1 |
+| TC-SALT-19 | E-SALT / Invariants (b) | contract | cli | clean working tree with no salt → `prime` → `git status --short` is still empty; no database write, no dump rewrite, no `STATE.md` change | spec:§6.1, spec:§11.1 |
+
+### 5.3 TC-DB — E-DB (the reference §7.3)
+
+State space of the **version gate**: five rows — `absent (fresh clone)`,
+`current`, `behind`, `ahead`, `negative-marked`. Eight event columns: the
+four gate outcomes, the migration's two rename outcomes, and two events no
+verb produces (a crash between commit and rename, a second verb arriving
+during the swap), declared in the card's own preamble per the reference
+§2. E-DB is **fileborne** (`absent` is a row), but the two producers that
+reach `current` from `absent` — `init` and `load`'s build — appear in the
+Creation field and in no column, so they carry their own cases.
+
+**P3/P4 partition — the `user_version` domain.** The three gate-(ii)
+columns partition it wherever a database exists, so the rows *are* the
+partition and its boundary set: no `user_version` at all (absent), `N-1`
+(behind), `N` (current), `N+1` (ahead), and the negative sentinel `-K`,
+which is arithmetically below N yet is not the `< N` class. **P3
+partition — hydration source** (declared by the `behind × user_version <
+N` cell, "same engine, two sources"): the live database, or an old dump
+via the versioned whitelist. Reachability note: v0 ships schema version 1
+and "the first transform is written when version 2 exists", so every
+migration-step column is exercised against a synthetic version-2 fixture
+binary, not against a shipped transform.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-DB-01 | E-DB / absent (fresh clone) × gate (i): dump header newer than N | contract | cli | fresh clone whose tracked dump header is newer than N → `load` → exit 2, refusal naming the required upgrade; inside the SessionStart chain the static error JSON's hint names the upgrade path | spec:§8.5, spec:§8.6 |
+| TC-DB-02 | E-DB / absent (fresh clone) × gate (i): dump header newer than N | contract | cli | same clone → `prime` → the carve-out: exit **1**, code `not-found`, message names `init`, nothing names an upgrade, and no `dump_requires_newer_binary` field is emitted | spec:§8.6, spec:§11.1 |
+| TC-DB-03 | E-DB / absent (fresh clone) × gate (ii): `user_version` < N | contract | cli | fresh clone, no database → any verb → no `< N` comparison is made; `load` takes gate (i) then rebuilds | spec:§8.6 |
+| TC-DB-04 | E-DB / absent (fresh clone) × gate (ii): `user_version` = N | contract | cli | same setup → no `= N` comparison is made, there being no `user_version` to read | spec:§8.6 |
+| TC-DB-05 | E-DB / absent (fresh clone) × gate (ii): `user_version` > N | contract | cli | same setup → no `> N` comparison is made, for the same reason | spec:§8.6 |
+| TC-DB-06 | E-DB / absent (fresh clone) × migration commits, rename succeeds | contract | cli | fresh clone → `load` → the state reaches `current` by `load`'s own build, not by a migration rename; no migration notice is printed | spec:§8.3, spec:§8.6 |
+| TC-DB-07 | E-DB / absent (fresh clone) × migration commits, rename fails | contract | cli | same setup → no migration runs, so no rename can fail; a failed `load` build leaves no database behind | spec:§8.3, spec:§8.6 |
+| TC-DB-08 | E-DB / absent (fresh clone) × crash between commit and rename | contract | cli | same setup, `load` interrupted mid-build → no sentinel mark exists to persist and no partial database lands; the row is still `absent` | spec:§8.3, spec:§8.6 |
+| TC-DB-09 | E-DB / absent (fresh clone) × a second verb arrives during the swap | contract | cli | fresh clone, two verbs racing `load` → there is no migration swap to arrive during; assert the loser's outcome is `load`'s own contention path, not the gate's | spec:§8.6 |
+| TC-DB-10 | E-DB / current (`user_version` = N) × gate (i): dump header newer than N | contract | cli | `user_version` = N, tracked dump header > N → any write verb → exit 2, forward-only refusal, and it repeats on every retry (permanent, not retryable) | spec:§8.6 |
+| TC-DB-11 | E-DB / current (`user_version` = N) × gate (i): dump header newer than N | contract | cli | same setup → `prime` → the condition is reported non-fatally as `dump_requires_newer_binary`, exit 0 | spec:§11.1 |
+| TC-DB-12 | E-DB / current (`user_version` = N) × gate (ii): `user_version` < N | contract | cli | `user_version` = N → the `< N` branch never fires; assert no migration notice on stderr for any verb | spec:§8.6 |
+| TC-DB-13 | E-DB / current (`user_version` = N) × gate (ii): `user_version` = N | contract | cli | `user_version` = N, dump header = N → any verb → the gate passes and the verb proceeds, exit 0 | spec:§8.6 |
+| TC-DB-14 | E-DB / current (`user_version` = N) × gate (ii): `user_version` > N | contract | cli | `user_version` = N → the `> N` branch never fires; no forward-only refusal is emitted | spec:§8.6 |
+| TC-DB-15 | E-DB / current (`user_version` = N) × migration commits, rename succeeds | contract | cli | current database → any verb → no migration is triggered, so no rename occurs and `prime` reports no `migrated` field | spec:§8.6 |
+| TC-DB-16 | E-DB / current (`user_version` = N) × migration commits, rename fails | contract | cli | current database → no migration, so no rename to fail; the database file is never replaced | spec:§8.6 |
+| TC-DB-17 | E-DB / current (`user_version` = N) × crash between commit and rename | contract | cli | current database, verb killed mid-run → no sentinel mark is written, so no negative mark can appear; the next verb proceeds normally | spec:§3.1, spec:§8.6 |
+| TC-DB-18 | E-DB / current (`user_version` = N) × a second verb arrives during the swap | contract | cli | current database, two concurrent verbs → no swap exists to arrive during; contention resolves by the ordinary lock path, not by the migration gate | spec:§3.1, spec:§8.6 |
+| TC-DB-19 | E-DB / behind (`user_version` < N) × gate (i): dump header newer than N | contract | cli | `user_version` = N-1 **and** tracked dump header > N → any verb → the dump check runs first and refuses exit 2; no migration is attempted | spec:§8.6 |
+| TC-DB-20 | E-DB / behind (`user_version` < N) × gate (ii): `user_version` < N | contract | cli | `user_version` = N-1, dump header = N → a write verb → hydrate from the live database, run the transform chain, build a fresh DDL(N) database in a temp file, run Stage 0 plus the §8.5 battery, rename atomically, then reopen on a write connection | spec:§8.6 |
+| TC-DB-21 | E-DB / behind (`user_version` < N) × gate (ii): `user_version` < N | contract | cli | fresh clone whose tracked dump sits below N → `load` → the same engine hydrates from the **old dump via the versioned whitelist** instead of from a live database | spec:§8.6 |
+| TC-DB-22 | E-DB / behind (`user_version` < N) × gate (ii): `user_version` < N | contract | cli | `user_version` = N-1 → a **read** verb → it drops `query_only`, takes the EXCLUSIVE lock, migrates, then reopens read-only for its own body | spec:§6.1, spec:§8.6 |
+| TC-DB-23 | E-DB / behind (`user_version` < N) × gate (ii): `user_version` = N | contract | cli | `user_version` = N-1 → the `= N` branch never fires; the verb does not proceed without migrating | spec:§8.6 |
+| TC-DB-24 | E-DB / behind (`user_version` < N) × gate (ii): `user_version` > N | contract | cli | `user_version` = N-1 → the `> N` branch never fires; no forward-only refusal is emitted | spec:§8.6 |
+| TC-DB-25 | E-DB / behind (`user_version` < N) × migration commits, rename succeeds | contract | cli | `user_version` = N-1, sidecar arm finds no external change → migration completes → state is `current`, the dump is re-serialized with the current serializer and the sidecar is updated | spec:§8.4, spec:§8.6 |
+| TC-DB-26 | E-DB / behind (`user_version` < N) × migration commits, rename succeeds | contract | cli | `user_version` = N-1, tracked dump changed externally before the swap → migration completes → state is `current` but the migration stays **DB-side only**: the tracked dump and the sidecar are untouched | spec:§8.4, spec:§8.6 |
+| TC-DB-27 | E-DB / behind (`user_version` < N) × migration commits, rename fails | contract | cli | `user_version` = N-1, rename made to fail → the mark is restored to K and the state is `behind`; the next verb simply re-migrates and nothing is discarded | spec:§8.6 |
+| TC-DB-28 | E-DB / behind (`user_version` < N) × crash between commit and rename | contract | cli | crash injected after commit and before rename, sentinel mark **persisting** → the state is `negative-marked` and the next verb meets the mark rule | spec:§8.6 |
+| TC-DB-29 | E-DB / behind (`user_version` < N) × crash between commit and rename | contract | cli | same crash, sentinel mark **not durable** (`synchronous` at the driver default) → the state is still `behind` and the next verb re-migrates; the loss is safe by design | spec:§3.1, spec:§8.6 |
+| TC-DB-30 | E-DB / behind (`user_version` < N) × a second verb arrives during the swap | contract | prop | two same-machine **read** verbs racing the escalation → the loser blocks on the lock, re-checks `user_version` on its own handle, sees the completed migration and proceeds read-only | spec:§8.6 |
+| TC-DB-31 | E-DB / behind (`user_version` < N) × a second verb arrives during the swap | char | prop | a **write** verb that loses the same race → pin what it does after the wait (re-check and proceed, re-check and refuse, or re-enter the gate); the reference records no stated outcome | SS-55 |
+| TC-DB-32 | E-DB / ahead (`user_version` > N) × gate (i): dump header newer than N | contract | cli | `user_version` = N+1 **and** dump header > N → any verb → the gate-(i) refusal fires first, exit 2, forward-only | spec:§8.6 |
+| TC-DB-33 | E-DB / ahead (`user_version` > N) × gate (ii): `user_version` < N | contract | cli | `user_version` = N+1 → the `< N` branch never fires; no migration is attempted | spec:§8.6 |
+| TC-DB-34 | E-DB / ahead (`user_version` > N) × gate (ii): `user_version` = N | contract | cli | `user_version` = N+1 → the `= N` branch never fires; the verb does not proceed | spec:§8.6 |
+| TC-DB-35 | E-DB / ahead (`user_version` > N) × gate (ii): `user_version` > N | contract | cli | `user_version` = N+1, dump header = N → any verb → fails closed with the forward-only refusal, exit 2; no schema this binary has not seen is operated on | spec:§8.6 |
+| TC-DB-36 | E-DB / ahead (`user_version` > N) × migration commits, rename succeeds | contract | cli | `user_version` = N+1 → the refusal is terminal for this binary, so no migration runs and no rename occurs | spec:§8.6 |
+| TC-DB-37 | E-DB / ahead (`user_version` > N) × migration commits, rename fails | contract | cli | `user_version` = N+1 → no migration, so no rename to fail; the database file is never replaced | spec:§8.6 |
+| TC-DB-38 | E-DB / ahead (`user_version` > N) × crash between commit and rename | contract | cli | `user_version` = N+1, verb killed mid-run → no migration commit exists to crash between, so no negative mark appears | spec:§8.6 |
+| TC-DB-39 | E-DB / ahead (`user_version` > N) × a second verb arrives during the swap | contract | cli | `user_version` = N+1, two concurrent verbs → both meet the same terminal refusal; there is no swap to arrive during | spec:§8.6 |
+| TC-DB-40 | E-DB / negative-marked (`-K`) × gate (i): dump header newer than N | contract | cli | `user_version` = `-K` **and** dump header > N → any verb → gate (i) refuses first, exit 2, forward-only; gate (i) reads no `user_version` at all | spec:§8.6 |
+| TC-DB-41 | E-DB / negative-marked (`-K`) × gate (ii): `user_version` < N | contract | cli | `user_version` = `-K`, dump header = N → any verb other than `load` → exit 2 retryable refusal naming `load --force`, not a migration | spec:§8.6 |
+| TC-DB-42 | E-DB / negative-marked (`-K`) × gate (ii): `user_version` < N | contract | cli | same setup → `load` (and `load --force`) → the gate skips comparison (ii) entirely, so the named recovery stays reachable | spec:§8.6 |
+| TC-DB-43 | E-DB / negative-marked (`-K`) × gate (ii): `user_version` < N | char | cli | `-K` versus an ordinary `K < N` on otherwise identical databases → pin the observable discriminator (which value routes to the mark refusal and which to migration); the step that tells them apart is implied, never written | T-15 |
+| TC-DB-44 | E-DB / negative-marked (`-K`) × gate (ii): `user_version` = N | contract | cli | `user_version` = `-K` → the `= N` branch never fires; schema versions start at 1, so a negative mark is never equal to N | spec:§8.6 |
+| TC-DB-45 | E-DB / negative-marked (`-K`) × gate (ii): `user_version` > N | contract | cli | `user_version` = `-K` → the `> N` branch never fires; a negative mark is never above N | spec:§8.6 |
+| TC-DB-46 | E-DB / negative-marked (`-K`) × migration commits, rename succeeds | contract | cli | marked (superseded) file, migration's rename completes → the marked file is replaced by the DDL(N) build and the state is `current` | spec:§8.6 |
+| TC-DB-47 | E-DB / negative-marked (`-K`) × migration commits, rename fails | contract | cli | marked file, rename made to fail → the mark is restored to K and the state is `behind`; the next verb re-migrates, never a forced discard | spec:§8.6 |
+| TC-DB-48 | E-DB / negative-marked (`-K`) × crash between commit and rename | contract | cli | mark persisting after a crash → every verb refuses exit 2 with a retryable message naming `load --force` as the last-resort rebuild | spec:§8.6 |
+| TC-DB-49 | E-DB / negative-marked (`-K`) × a second verb arrives during the swap | contract | cli | swap in flight, a second verb arrives and its BUSY survives the `busy_timeout` budget → exit 2 with a hint that another process may be migrating, advising retry | spec:§3.1, spec:§8.6 |
+| TC-DB-50 | E-DB / this reference §7.3.1, declared list 1 (migration notices) | contract | cli | any binary → `selftracked migrate` → rejected as an unknown verb; migration is automatic and no user-facing command exists | spec:§8.6 |
+| TC-DB-51 | E-DB / this reference §7.3.1, declared list 1 (migration notices) | contract | cli | migration triggered under every output-limiting flag the verb accepts → the notice line appears on stderr every time; no flag suppresses it | spec:§8.6 |
+| TC-DB-52 | E-DB / this reference §7.3.1, declared list 1 (migration notices) | contract | cli | migration triggered by `prime` → its JSON additionally carries `"migrated": "vK→vN"` | spec:§8.6 |
+| TC-DB-53 | E-DB / this reference §7.3.1, declared list 2 (hydration obligations) | contract | unit | transform emitting rows out of serializer PK order → the rebuild's INSERT-firing gates abort; ordered emission of the same rows succeeds | spec:§8.6 |
+| TC-DB-54 | E-DB / this reference §7.3.1, declared list 2 (hydration obligations) | contract | unit | transform that renumbers worklog rows leaving a gap in an epic's seq → rebuild aborts on `worklog_seq_contiguous`; the contiguous re-emission of the same rows succeeds | spec:§8.6 |
+| TC-DB-55 | E-DB / Creation | contract | unit | empty directory → `init` → the database is stamped `application_id` = the project magic and `user_version` = N | spec:§3.1, spec:§9 |
+| TC-DB-56 | E-DB / Creation | contract | unit | same database → the schema version is mirrored in `meta`, matching `user_version` | spec:§3.1 |
+| TC-DB-57 | E-DB / Creation | contract | cli | fresh clone, `load` interrupted mid-build → no `db.sqlite` lands; the build is a temp file renamed atomically only on success | spec:§8.3 |
+| TC-DB-58 | E-DB / Deletion | contract | cli | live database with local rows, tracked dump that fails a §8.5 gate → `load --force` → refuses before anything local is replaced; the database's rows are unchanged and the discard is the last step, not the first (the gate battery itself is §9's) | spec:§8.3, spec:§8.5 |
+| TC-DB-59 | E-DB / Attributes & constraints | contract | unit | fresh database → every one of the twelve declared tables is `STRICT` | spec:§5 |
+| TC-DB-60 | E-DB / Attributes & constraints | contract | unit | fresh database → exactly nine tables are `WITHOUT ROWID`: `meta`, `path_dictionary`, `epics`, `epic_criteria`, `task_links`, `stories`, `worklog`, `task_artifacts`, `epic_artifacts` | spec:§5 |
+| TC-DB-61 | E-DB / Attributes & constraints | contract | unit | fresh database → exactly three tables keep a rowid — `tasks`, `artifacts`, `events` — each declaring `INTEGER PRIMARY KEY AUTOINCREMENT`, which is why E-SEQ has three rows | spec:§5 |
+| TC-DB-62 | E-DB / Attributes & constraints | contract | unit | any pooled connection → `foreign_keys` = 1, `recursive_triggers` = 1, `trusted_schema` = 0, `busy_timeout` = 5000, `_dqs` = 0 | spec:§3.1 |
+| TC-DB-63 | E-DB / Attributes & constraints | contract | unit | a write verb's connection → `locking_mode` = EXCLUSIVE and `synchronous` = FULL, in addition to the base pragmas | spec:§3.1 |
+| TC-DB-64 | E-DB / Attributes & constraints | contract | unit | a read verb's connection → `query_only` = 1 for the verb's own body | spec:§3.1 |
+| TC-DB-65 | E-DB / Attributes & constraints | contract | unit | a write verb → `PRAGMA optimize` runs at the end of its connection's life | spec:§3.1 |
+| TC-DB-66 | E-DB / Attributes & constraints | contract | unit | any connection → `journal_mode` is the default rollback journal and never `wal`; no `-wal` file appears beside the database | spec:§3.1 |
+| TC-DB-67 | E-DB / Invariants (a) | contract | prop | write verb holding a connection → the exclusive OS lock is taken at the first write and held until the connection closes, excluding other processes from that point | spec:§3.1 |
+| TC-DB-68 | E-DB / Invariants (a) | contract | prop | read verb concurrent with a write verb including its dump-regeneration tail → it retries within `busy_timeout`; a final BUSY is exit 2 with `{"error":{"code":"busy"}}` | spec:§3.1 |
+| TC-DB-69 | E-DB / Invariants (b) | contract | unit | the §8.6 migration-lock connection → `busy_timeout` = 0, with jittered retries at the gate level inside the same 5000 ms budget, and a final BUSY exits 2 | spec:§3.1 |
+| TC-DB-70 | E-DB / Invariants (b) | contract | unit | the same connection → `locking_mode` is **not** EXCLUSIVE, so a failed `BEGIN` does not hold the SHARED lock until close | spec:§3.1 |
+| TC-DB-71 | E-DB / Invariants (b) | contract | unit | the same connection → `synchronous` is at the driver default, the sentinel mark being its one durable write and its loss on crash being safe | spec:§3.1 |
+| TC-DB-72 | E-DB / Invariants (c) | contract | unit | a connection opened without the DSN pragmas → CHECKs, the WIP unique index, STRICT typing and NOT NULL still bind, while foreign keys do not; FKs bind per-connection and the rest bind any process | spec:§1.1 |
+
+### 5.4 TC-SIDE — E-SIDECAR (the reference §7.4)
+
+State space of the **divergence machine** — the state of a triple
+(database, tracked `dump.sql`, sidecar): four rows —
+`sidecar matches the tracked dump`,
+`sidecar does not match, regeneration from the DB equals the tracked file`,
+`sidecar does not match, regeneration differs`, `sidecar absent`. Eight
+event columns, of which two are events no verb produces (`git pull` /
+checkout / hand edit of the tracked dump, a crash between a dump write and
+the sidecar update), declared in the card's own preamble per the reference
+§2; the write-verb column is named at the verb's **start**, so a refusal
+is one of the event's outcomes. E-SIDECAR is **fileborne**, but the
+entries into `absent` sit in the Creation field, no verb removing a
+sidecar.
+
+**The dump-presence dimension**, declared in the card's preamble and part
+of coverage derivation, is crossed with the four rows by **P5** pairwise
+sampling rather than doubling the table: arm (1) an absent sidecar refuses
+outright; arm (2) an absent tracked dump is its own refusal whose recovery
+re-derives the dump from the database; when both are missing the sidecar
+arm wins. **P3 partition — the operator's recovery direction** (declared
+by the beneath-table list): tracked dump is the good side; local database
+is the good side; both sides hold unique work, where the recipe stops.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-SIDE-01 | E-SIDECAR / sidecar matches the tracked dump × a write verb starts | contract | cli | matching triple → a write verb → no external change is found, the verb proceeds, and its dump-regeneration tail rewrites the sidecar, leaving `matching` | spec:§8.3, spec:§8.4 |
+| TC-SIDE-02 | E-SIDECAR / sidecar matches the tracked dump × a write verb starts | contract | cli | matching triple whose database `user_version` is ahead of the tracked dump's header version (migration-crash residue) → re-running the re-dump heals it; the verb is not refused for it | spec:§8.4, spec:§8.6 |
+| TC-SIDE-03 | E-SIDECAR / sidecar matches the tracked dump × `prime` | contract | cli | matching triple → `prime` → `"dump_divergence": false`, read-only, and the triple is unchanged afterwards | spec:§11.1 |
+| TC-SIDE-04 | E-SIDECAR / sidecar matches the tracked dump × `dump` | contract | cli | matching triple → `dump` → the dump is re-serialized and the sidecar rewritten, leaving `matching` | spec:§8.3, spec:§8.4 |
+| TC-SIDE-05 | E-SIDECAR / sidecar matches the tracked dump × `load` | char | cli | matching triple with a database present → plain `load` → pin the refusal's exit code and JSON `code`; the reference records both as unstated | SS-28 |
+| TC-SIDE-06 | E-SIDECAR / sidecar matches the tracked dump × `load --force` | contract | cli | matching triple → `load --force` with a parsing dump → the divergence summary is printed first, local database state is discarded, and the sidecar records the loaded dump, leaving `matching` | spec:§8.3, spec:§8.5 |
+| TC-SIDE-07 | E-SIDECAR / sidecar matches the tracked dump × a migration completes | contract | cli | matching triple, migration completes → the dump is re-serialized with the current serializer and the sidecar updated, leaving `matching` | spec:§8.4, spec:§8.6 |
+| TC-SIDE-08 | E-SIDECAR / sidecar matches the tracked dump × `git pull` / checkout / hand edit of the tracked dump | contract | cli | matching triple → hand-edit the tracked dump → the state is `mismatched-and-differing`: the tracked file moved while neither sidecar nor database did | spec:§8.4 |
+| TC-SIDE-09 | E-SIDECAR / sidecar matches the tracked dump × crash between a dump write and the sidecar update | contract | cli | matching triple, write verb killed after the dump and `STATE.md` are written and before the sidecar hash → the state is `mismatched-but-regeneration-equal` | spec:§8.3, spec:§8.4 |
+| TC-SIDE-10 | E-SIDECAR / sidecar does not match, regeneration from the DB equals the tracked file × a write verb starts | contract | cli | crash residue in place → a write verb → it heals the sidecar and proceeds, leaving `matching`; no refusal | spec:§8.4 |
+| TC-SIDE-11 | E-SIDECAR / sidecar does not match, regeneration from the DB equals the tracked file × `prime` | contract | cli | same state → `prime` → the comparison runs read-only and the triple is unchanged; the reported flag is whatever the comparison yields, and nothing is written | spec:§8.4, spec:§11.1 |
+| TC-SIDE-12 | E-SIDECAR / sidecar does not match, regeneration from the DB equals the tracked file × `dump` | contract | cli | same state → `dump` → re-serializes and rewrites the sidecar, leaving `matching` | spec:§8.3, spec:§8.4 |
+| TC-SIDE-13 | E-SIDECAR / sidecar does not match, regeneration from the DB equals the tracked file × `load` | contract | cli | same state, a database exists → plain `load` → refuses and the triple stands unchanged | spec:§11.1 |
+| TC-SIDE-14 | E-SIDECAR / sidecar does not match, regeneration from the DB equals the tracked file × `load --force` | contract | cli | same state → `load --force` with a parsing dump → local database state is discarded and the sidecar records the loaded dump, leaving `matching` | spec:§8.3, spec:§8.5 |
+| TC-SIDE-15 | E-SIDECAR / sidecar does not match, regeneration from the DB equals the tracked file × a migration completes | contract | cli | same state, migration completes → the sidecar arm alone was snapshotted before the swap, so the migration stays DB-side only and the triple stands | spec:§8.4, spec:§8.6 |
+| TC-SIDE-16 | E-SIDECAR / sidecar does not match, regeneration from the DB equals the tracked file × `git pull` / checkout / hand edit of the tracked dump | contract | cli | same state → a pull rewrites the tracked dump → the state becomes `mismatched-and-differing` (the crash-plus-pull compound) | spec:§8.4 |
+| TC-SIDE-17 | E-SIDECAR / sidecar does not match, regeneration from the DB equals the tracked file × crash between a dump write and the sidecar update | contract | cli | same state, a second interruption in the same window → the state is unchanged; it is defined by the comparison, not by how often it was reached | spec:§8.3, spec:§8.4 |
+| TC-SIDE-18 | E-SIDECAR / sidecar does not match, regeneration differs × a write verb starts | contract | cli | tracked dump changed under the database → a write verb → it refuses before writing anything and the triple stands; nothing overwrites the pulled dump | spec:§8.4 |
+| TC-SIDE-19 | E-SIDECAR / sidecar does not match, regeneration differs × a write verb starts | pending | cli | same setup → the refusal's text names **both** recovery directions and the test that selects between them | pending #132 |
+| TC-SIDE-20 | E-SIDECAR / sidecar does not match, regeneration differs × `prime` | contract | cli | same state → `prime` → `"dump_divergence": true`, exit 0, read-only and safe while diverged | spec:§11.1 |
+| TC-SIDE-21 | E-SIDECAR / sidecar does not match, regeneration differs × `dump` | contract | cli | same state → `dump` → the sanctioned local-database-is-good recovery: the dump is re-derived from the database and the sidecar rewritten, leaving `matching` | spec:§8.3, spec:§8.4 |
+| TC-SIDE-22 | E-SIDECAR / sidecar does not match, regeneration differs × `load` | contract | cli | same state, a database exists → plain `load` → refuses and the triple stands | spec:§11.1 |
+| TC-SIDE-23 | E-SIDECAR / sidecar does not match, regeneration differs × `load --force` | contract | cli | same state, local database holding rows the dump lacks → `load --force` with a parsing dump → those rows are gone and the sidecar records the loaded dump, leaving `matching`; total loss in this direction is the specified outcome, not a defect | spec:§8.3, spec:§8.5 |
+| TC-SIDE-24 | E-SIDECAR / sidecar does not match, regeneration differs × a migration completes | contract | cli | same state, migration completes → DB-side only: the tracked dump is not written and the triple stands | spec:§8.4, spec:§8.6 |
+| TC-SIDE-25 | E-SIDECAR / sidecar does not match, regeneration differs × `git pull` / checkout / hand edit of the tracked dump | contract | cli | same state → a further external rewrite → the state is unchanged; the tracked file still differs from the regeneration | spec:§8.4 |
+| TC-SIDE-26 | E-SIDECAR / sidecar does not match, regeneration differs × crash between a dump write and the sidecar update | contract | cli | same state → `dump` (the only producer that reaches a dump write here) interrupted before the sidecar hash → the state becomes `mismatched-but-regeneration-equal` | spec:§8.3, spec:§8.4 |
+| TC-SIDE-27 | E-SIDECAR / sidecar absent × a write verb starts | contract | cli | database present, sidecar deleted, tracked dump present → a write verb → it refuses outright and does **not** fall through to the regenerate-and-compare; nothing is written | spec:§8.4 |
+| TC-SIDE-28 | E-SIDECAR / sidecar absent × a write verb starts | pending | cli | same setup → the refusal names the same two-direction recovery choice as the external-change refusal, never a bare "run `load`" | pending #132 |
+| TC-SIDE-29 | E-SIDECAR / sidecar absent × `prime` | contract | cli | sidecar absent → `prime` → the state is treated as divergent and reported as such, read-only | spec:§8.4, spec:§11.1 |
+| TC-SIDE-30 | E-SIDECAR / sidecar absent × `dump` | contract | cli | sidecar absent, database present → `dump` → re-serializes and writes the sidecar, leaving `matching` | spec:§8.3, spec:§8.4 |
+| TC-SIDE-31 | E-SIDECAR / sidecar absent × `load` | contract | cli | fresh clone: no database, no sidecar → `load` → the database is built and the sidecar written, leaving `matching` | spec:§8.3, spec:§8.5 |
+| TC-SIDE-32 | E-SIDECAR / sidecar absent × `load` | contract | cli | sidecar absent but a database exists → plain `load` → refuses and the triple stands | spec:§11.1 |
+| TC-SIDE-33 | E-SIDECAR / sidecar absent × `load --force` | contract | cli | sidecar absent, database present → `load --force` with a parsing dump → local state is discarded and the sidecar records the loaded dump, leaving `matching` | spec:§8.3, spec:§8.5 |
+| TC-SIDE-34 | E-SIDECAR / sidecar absent × a migration completes | contract | cli | sidecar absent, migration completes → the sidecar arm finds no match, so the migration stays DB-side only and no sidecar is created | spec:§8.4, spec:§8.6 |
+| TC-SIDE-35 | E-SIDECAR / sidecar absent × `git pull` / checkout / hand edit of the tracked dump | contract | cli | sidecar absent → a pull rewrites the tracked dump → the sidecar is still absent and the state is still divergent, whatever the dump does | spec:§8.4 |
+| TC-SIDE-36 | E-SIDECAR / sidecar absent × crash between a dump write and the sidecar update | contract | cli | sidecar absent, a dump write interrupted before the sidecar step → the sidecar is still absent; the step that did not run is the one that would have created it | spec:§8.3, spec:§8.4 |
+| TC-SIDE-37 | E-SIDECAR / this reference §7.4.1, dump-presence dimension | contract | cli | sidecar present, tracked `dump.sql` deleted → a write verb → the arm-(2) refusal fires, distinct from the absent-sidecar refusal, and nothing is written | spec:§8.4 |
+| TC-SIDE-38 | E-SIDECAR / this reference §7.4.1, dump-presence dimension | contract | cli | both sidecar and tracked dump deleted → a write verb → the **sidecar** arm wins; the message is arm (1)'s, not arm (2)'s | spec:§8.4 |
+| TC-SIDE-39 | E-SIDECAR / this reference §7.4.1, dump-presence dimension | pending | cli | absent tracked dump → the arm-(2) refusal names both recovery directions and the selecting test, its own recovery being `selftracked dump` | pending #132 |
+| TC-SIDE-40 | E-SIDECAR / this reference §7.4.1, dump-presence dimension | contract | cli | sidecar present, tracked dump deleted → `selftracked dump` → the dump is re-derived from the database and the sidecar updated, leaving `matching` | spec:§8.4 |
+| TC-SIDE-41 | E-SIDECAR / this reference §7.4.1, declared list (the refusal's normative content) | contract | cli | tracked dump is the good side (another machine's state arrived by pull) → `load --force`, then re-apply the unsynced local writes through verbs → the triple ends `matching` and the re-applied work is present | spec:§8.4 |
+| TC-SIDE-42 | E-SIDECAR / this reference §7.4.1, declared list (the refusal's normative content) | contract | cli | local database is the good side (working-tree dump clobbered) → `dump`, then `verify`, then the bookkeeping commit staging the tracked pair → nothing is discarded, and the divergence is unresolved on the git side until that commit lands | spec:§8.4 |
+| TC-SIDE-43 | E-SIDECAR / this reference §7.4.1, declared list (the refusal's normative content) | contract | cli | diverged tracker → the selecting test runs on the shipped surface alone: `git log -1 --stat -- .selftracked/dump.sql`, `git status --short .selftracked/dump.sql`, and `prime` for what the database holds; no new verb or flag is required | spec:§8.4 |
+| TC-SIDE-44 | E-SIDECAR / this reference §7.4.1, declared list (the refusal's normative content) | pending | cli | both sides hold work that exists nowhere else → the refusal stops at the two-writer accident and presents neither branch as safe | pending #132 |
+| TC-SIDE-45 | E-SIDECAR / this reference §7.4.1, declared list (the refusal's normative content) | contract | cli | a true two-writer accident → it surfaces loudly as a textual merge conflict in `dump.sql` or a duplicate-PK `load` failure; no auto-merge driver is shipped or configured for the path | spec:§8.4 |
+| TC-SIDE-46 | E-SIDECAR / Creation | contract | cli | empty directory → `init` → both the tracked `dump.sql` and the sidecar exist, the triple is `matching`, and `verify` is green | spec:§7, spec:§8.4, spec:§9 |
+| TC-SIDE-47 | E-SIDECAR / Creation | contract | cli | committed tracker → clone it → the clone has no `dump.hash` at all, the file being gitignored, so it starts in `absent` | spec:§8.4, spec:§9 |
+| TC-SIDE-48 | E-SIDECAR / Invariants (b) | contract | prop | database `behind` **and** the tracked dump externally changed → a verb → the §8.6 version gate runs first and the §8.4 comparison second, so the compare always runs the current serializer against a current-schema database | spec:§8.4, spec:§8.6 |
+| TC-SIDE-49 | E-SIDECAR / Invariants (c) | contract | cli | write verb run without committing → the sidecar matches the working-tree dump, not the committed blob; it is legitimately one commit ahead of HEAD and is not the `as of dump <sha12>` anchor | spec:§8.4, spec:§9 |
+| TC-SIDE-50 | E-SIDECAR / Observation (this reference §7.4.2) | contract | prop | write verb on a diverged tracker → the sidecar check fires between the version gate and the acquisition of the EXCLUSIVE connection; no exclusive lock is taken before the refusal | spec:§6.1, spec:§8.4 |
+| TC-SIDE-51 | E-SIDECAR / Observation (this reference §7.4.2) | contract | cli | state `mismatched-but-regeneration-equal` → `verify` → R1 is green, taking no sidecar input; only the sidecar reveals this state | spec:§7 |
+| TC-SIDE-52 | E-SIDECAR / Observation (this reference §7.4.2) | contract | cli | commit made with the pre-commit bypassed so a stale `dump.sql` blob lands → the generated post-commit hook compares that blob against the sidecar and warns; this is the only in-repo trace of the bypass | spec:§9 |
+| TC-SIDE-53 | E-SIDECAR / sidecar matches the tracked dump × crash between a dump write and the sidecar update, then a write verb starts | contract | prop | matching → crash in the tail → next write verb → the sidecar is healed and the verb proceeds, ending `matching`; the pair is the reserved 1-switch sequence | spec:§8.3, spec:§8.4 |
+| TC-SIDE-54 | E-SIDECAR / sidecar matches the tracked dump × `git pull`, then a write verb starts | contract | prop | matching → pull rewrites the tracked dump → next write verb → refusal, and the triple is byte-identical to before the attempt | spec:§8.4 |
+| TC-SIDE-55 | E-SIDECAR / sidecar does not match, regeneration differs × a migration completes, then `dump` | contract | prop | differing → migration completes DB-side only → `dump` → the dump is re-derived with the current serializer and the sidecar rewritten, ending `matching` | spec:§8.4, spec:§8.6 |
+
+### 5.5 TC-SKIP — E-SKIP (the reference §7.5)
+
+State space: two rows — `absent`, `pending`; presence of
+`.selftracked/skip-pending` is the whole payload. Six event columns, of
+which two are events no verb produces (a commit with `-n`, a commit made
+with the binary absent), declared in the card's own preamble per the
+reference §2. E-SKIP is **fileborne**, so the entry edge
+`absent × gate skip-mark → pending` arrives as a cell.
+
+**P3 partition — the bypass set** (invariant 4, three members):
+`SELFTRACKED_SKIP=1`, which bypasses only selftracked's own gate and still
+writes the marker; `git commit -n`, which skips the whole chain and writes
+none; and an absent binary, where the generated pre-commit's first branch
+exits 0 before any gate.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-SKIP-01 | E-SKIP / absent × `gate skip-mark` | contract | cli | no marker → `gate skip-mark` → `.selftracked/skip-pending` exists, exit 0, and no database row is written | spec:§6.2 |
+| TC-SKIP-02 | E-SKIP / absent × the next write verb | contract | cli | no marker → a write verb → nothing to convert; no `gate-skip` events row is appended | spec:§5.9, spec:§6.2 |
+| TC-SKIP-03 | E-SKIP / absent × `load` | contract | cli | no marker → `load` → nothing to convert; no `gate-skip` events row is appended | spec:§6.2 |
+| TC-SKIP-04 | E-SKIP / absent × `verify` / `verify --fast` | contract | cli | no marker → `verify` and `verify --fast` → R15 is silent; no advisory finding is reported | spec:§7 |
+| TC-SKIP-05 | E-SKIP / absent × a commit with `-n` | contract | cli | no marker → `git commit -n` → still no marker; the whole hook chain is skipped so nothing runs to write one | spec:§9 |
+| TC-SKIP-06 | E-SKIP / absent × a commit with the binary absent | contract | cli | no marker, `selftracked` not on `PATH` → commit → still no marker: the hook runs but its first branch exits 0 before the skip path | spec:§9 |
+| TC-SKIP-07 | E-SKIP / pending × `gate skip-mark` | char | cli | marker present → `gate skip-mark` again → pin the exit code and output of a repeat whose effect already holds, and that the marker is unchanged | SS-35 |
+| TC-SKIP-08 | E-SKIP / pending × the next write verb | contract | cli | marker present → a write verb → the marker is gone and exactly one `gate-skip` events row exists | spec:§5.9, spec:§6.2 |
+| TC-SKIP-09 | E-SKIP / pending × `load` | contract | cli | marker present, `load` able to run → the marker is converted the same way, and the conversion being a write, its tail regenerates the derived pair including `STATE.md` | spec:§6.2, spec:§8.5 |
+| TC-SKIP-10 | E-SKIP / pending × `load` | char | cli | marker present **and** a database exists (the post-divergence situation the cell describes) → plain `load` → pin what happens, plain `load` refusing any existing database while the cell names it as a converter | T-9 |
+| TC-SKIP-11 | E-SKIP / pending × `verify` / `verify --fast` | contract | cli | marker present → `verify` and `verify --fast` → R15 reports the pending marker in both partitions, and the exit code is unaffected by the advisory finding | spec:§7 |
+| TC-SKIP-12 | E-SKIP / pending × a commit with `-n` | contract | cli | marker present → `git commit -n` → the marker is still present; nothing in the skipped chain converts it | spec:§9 |
+| TC-SKIP-13 | E-SKIP / pending × a commit with the binary absent | contract | cli | marker present, binary off `PATH` → commit → the marker is still present; the first branch converts and removes nothing | spec:§9 |
+| TC-SKIP-14 | E-SKIP / Creation | contract | cli | pre-commit skip path where `gate skip-mark` fails → the hook prints `selftracked: WARNING could not record skip marker` and still exits 0, so the commit proceeds | spec:§6.2, spec:§9 |
+| TC-SKIP-15 | E-SKIP / Invariants (a) | contract | cli | `SELFTRACKED_SKIP=1 git commit` → selftracked's own gate does not run, and the marker **is** written | spec:§9 |
+| TC-SKIP-16 | E-SKIP / Invariants (a) | contract | cli | incumbent pre-commit hook present alongside the generated one, `SELFTRACKED_SKIP=1` → the incumbent's own skip conventions are untouched and it still runs | spec:§9 |
+| TC-SKIP-17 | E-SKIP / Invariants (b) | contract | cli | `git commit -n` landing a stale `dump.sql` → no marker exists afterwards, and the post-commit warn-only comparison is the only in-repo trace of the bypass | spec:§9 |
+| TC-SKIP-18 | E-SKIP / Invariants (c) | contract | cli | `selftracked` not on `PATH` → commit → exactly one stderr line, "binary not installed — gate skipped (install to enable)", exit 0, no gate run and no marker written | spec:§9 |
+| TC-SKIP-19 | E-SKIP / Invariants (d) | contract | cli | marker written on one machine, repository committed and cloned → the clone has no marker, the file being gitignored; a skip followed by nothing is visible only where it happened | spec:§6.2, spec:§9 |
+| TC-SKIP-20 | E-SKIP / Attributes & constraints | contract | cli | marker converted by a write verb → the `gate-skip` events row carries the fixed instance token (it has no entity) and records its moment in `detail` | spec:§5.9 |
+| TC-SKIP-21 | E-SKIP / Observation (this reference §7.5.2) | contract | cli | marker present, run otherwise red-free → `verify --quiet` → one stderr line naming the advisory rules that fired, not their instances | spec:§7 |
+| TC-SKIP-22 | E-SKIP / Observation (this reference §7.5.2) | contract | cli | marker present **and** a red finding → `verify --quiet` → the advisory line is not printed; it is conditioned on a red-free run, not unconditional | spec:§7 |
+| TC-SKIP-23 | E-SKIP / absent × `gate skip-mark`, then the next write verb | contract | prop | no marker → `gate skip-mark` → a write verb → the marker exists after the first step and is gone after the second, with exactly one `gate-skip` events row; the reserved 1-switch write-then-convert pair | spec:§5.9, spec:§6.2 |
+
+
+### 5.6 TC-HOOKS — E-HOOKS (the reference §7.6)
+
+Activation is the state and no verb moves it: the reference §7.6.1's table
+carries five activation states (hooksPath at `.selftracked/hooks`; incumbent
+location with both hooks chained; incumbent with pre-commit chained only;
+incumbent with neither chained or hooksPath unset; a reference present only
+inside a comment) against four events, two of which no verb produces (a
+commit, `.selftracked/` deleted) and two of which touch activation without
+moving it (R11 in a full `verify`, an `init` re-run). Entry edges come from
+Creation — `init` generates the pair. The declared beneath-table list is
+R11's detection contract: its two fixtured failure directions and its one
+stated residual.
+
+**P3 partitions used here.** (i) *Chaining spelling* — a reference outside a
+comment (chained) / a reference on a line starting `#` (not chained) / a
+reference after an inline `#` on a live line (not chained); the two
+non-chained classes are the P4 boundary pair around "outside a comment".
+(ii) *pre-commit rc triage* — `rc = 0` (green), `rc = 1` (RED), any other
+non-zero (verify did not complete, not bypassable); the binary-absent branch
+sits **before** the triage and is its own class. (iii) *post-commit warning
+input* — a commit touching `meta.production_globs` paths × a message
+carrying `#NN` / carrying an epic slug / carrying neither; plus the
+non-production-path class, `production_globs` being the warning's whole
+input. (iv) *R11 hook-location resolution* (the #126 contract) — resolves to
+a directory holding both hooks executable / does not exist / exists without a
+hook file / holds a non-executable hook / matches by path string but
+resolves elsewhere against the repository root.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-HOOKS-01 | `E-HOOKS / Creation` | contract | cli | fresh tracker → `init` → `.selftracked/hooks/` holds a generated `pre-commit` and `post-commit` | spec:§9 |
+| TC-HOOKS-02 | `E-HOOKS / hooksPath points at .selftracked/hooks × R11 (verify, full runs only)` | contract | cli | `core.hooksPath` set to `.selftracked/hooks`, both hooks present and executable → `verify` → R11 silent for both hooks | spec:§7 R11 |
+| TC-HOOKS-03 | `E-HOOKS / hooksPath points at .selftracked/hooks × a commit` | contract | cli | same activation, binary on `PATH` → `git commit` → the generated gate runs (verify gate + staged refresh) | spec:§9 |
+| TC-HOOKS-04 | `E-HOOKS / hooksPath points at .selftracked/hooks × a commit` | contract | cli | same activation, `command -v selftracked` fails → `git commit` → one stderr line ("binary not installed — gate skipped"), hook exits 0, commit succeeds, no gate runs, no R15 marker written | spec:§9 |
+| TC-HOOKS-05 | `E-HOOKS / hooksPath points at .selftracked/hooks × init re-run` | contract | cli | same activation → `init` re-run → prints no takeover command (the §9 disjunction's first disjunct holds: `core.hooksPath` is set) | spec:§9 |
+| TC-HOOKS-06 | `E-HOOKS / hooksPath points at .selftracked/hooks × .selftracked/ deleted` | pending | cli | `core.hooksPath` still naming `.selftracked/hooks` after the directory is deleted → `verify` → warns **per hook**, naming what is missing, exactly like an unchained one | pending #126; spec:§7 R11 (rev 3.48) |
+| TC-HOOKS-07 | `E-HOOKS / hooksPath points at .selftracked/hooks × .selftracked/ deleted` | char | cli | same state, shipped binary → `verify` → R11 compares the path lexically and stays silent; today's fail-open posture, pinned so the hole is visible until #126 lands | audit:second-pass §2.2; audit:first-pass §2.2 (F-2); #126 |
+| TC-HOOKS-08 | `E-HOOKS / incumbent location, both hooks chained (references outside a comment) × R11 (verify, full runs only)` | contract | cli | incumbent `.git/hooks` pre-commit and post-commit each reference their `.selftracked/hooks/` counterpart outside a comment → `verify` → silent | spec:§7 R11 |
+| TC-HOOKS-09 | `E-HOOKS / incumbent location, both hooks chained (references outside a comment) × a commit` | contract | cli | same → `git commit` → the incumbent runs and its chained lines invoke the generated pair | spec:§9 |
+| TC-HOOKS-10 | `E-HOOKS / incumbent location, both hooks chained (references outside a comment) × init re-run` | contract | cli | same → `init` re-run → prints no takeover command (second disjunct: the incumbent hook location is non-empty) | spec:§9 |
+| TC-HOOKS-11 | `E-HOOKS / incumbent location, both hooks chained (references outside a comment) × .selftracked/ deleted` | contract | cli | same, then `.selftracked/` deleted → `git commit` → both chained lines are no-ops via their existence guards; the commit succeeds, no 127 | spec:§9, spec:§16 |
+| TC-HOOKS-12 | `E-HOOKS / incumbent location, pre-commit chained, post-commit not × R11 (verify, full runs only)` | contract | cli | incumbent pre-commit chained, post-commit not → `verify` → warns, naming the unchained post-commit hook | spec:§7 R11 |
+| TC-HOOKS-13 | `E-HOOKS / §7.6.1 mirror-image state (post-commit chained, pre-commit not)` | contract | cli | incumbent post-commit chained, pre-commit not → `verify` → warns, naming the unchained pre-commit hook, by the same for-each clause | spec:§7 R11 |
+| TC-HOOKS-14 | `E-HOOKS / incumbent location, pre-commit chained, post-commit not × a commit` | contract | cli | same → `git commit` → the pre-commit gate runs; the post-commit warnings never fire | spec:§9 |
+| TC-HOOKS-15 | `E-HOOKS / incumbent location, pre-commit chained, post-commit not × init re-run` | contract | cli | same → `init` re-run → no takeover command (incumbent location non-empty) | spec:§9 |
+| TC-HOOKS-16 | `E-HOOKS / incumbent location, pre-commit chained, post-commit not × .selftracked/ deleted` | contract | cli | same, then `.selftracked/` deleted → `git commit` → the guarded chained line is a no-op, commit succeeds | spec:§9 |
+| TC-HOOKS-17 | `E-HOOKS / incumbent location, neither chained (or hooksPath unset) × R11 (verify, full runs only)` | contract | cli | incumbent hooks present, neither referencing the generated pair → `verify` → warns, naming each unchained hook | spec:§7 R11 |
+| TC-HOOKS-18 | `E-HOOKS / incumbent location, neither chained (or hooksPath unset) × a commit` | contract | cli | same → `git commit` → no selftracked gate runs at all; no staged refresh, no untraced-commit warning | spec:§9 |
+| TC-HOOKS-19 | `E-HOOKS / incumbent location, neither chained (or hooksPath unset) × init re-run` | contract | cli | `core.hooksPath` unset, incumbent location **non-empty** → `init` re-run → prints the chaining recipe covering both hooks, no takeover command | spec:§9 |
+| TC-HOOKS-20 | `E-HOOKS / incumbent location, neither chained (or hooksPath unset) × init re-run` | contract | cli | `core.hooksPath` unset **and** the incumbent hook location empty — neither disjunct holds → `init` re-run → prints the takeover command | spec:§9 |
+| TC-HOOKS-21 | `E-HOOKS / incumbent location, neither chained (or hooksPath unset) × .selftracked/ deleted` | contract | cli | same, then `.selftracked/` deleted → `git commit` → unchanged; nothing selftracked runs and nothing fails | spec:§9 |
+| TC-HOOKS-22 | `E-HOOKS / a reference present only inside a comment × R11 (verify, full runs only)` | contract | unit | incumbent hook whose only reference sits on a line starting `#` → R11's matcher → not chained, warns | spec:§7 R11 |
+| TC-HOOKS-23 | `E-HOOKS / a reference present only inside a comment × R11 (verify, full runs only)` | contract | unit | incumbent hook whose only reference follows an inline `#` on an otherwise live line → R11's matcher → not chained, warns (boundary partner of TC-HOOKS-08's outside-a-comment reference) | spec:§7 R11 |
+| TC-HOOKS-24 | `E-HOOKS / a reference present only inside a comment × a commit` | contract | cli | same → `git commit` → no gate runs | spec:§9 |
+| TC-HOOKS-25 | `E-HOOKS / a reference present only inside a comment × init re-run` | contract | cli | same → `init` re-run → no takeover command (incumbent location non-empty) | spec:§9 |
+| TC-HOOKS-26 | `E-HOOKS / a reference present only inside a comment × .selftracked/ deleted` | contract | cli | same, then `.selftracked/` deleted → `git commit` → unchanged, no 127 | spec:§9 |
+| TC-HOOKS-27 | `E-HOOKS / §7.6.1 detection contract — fixtured direction 1` | contract | unit | incumbent hook chaining the counterpart in an accepted spelling the matcher might miss → R11 → silent; the red fixture proves a blind matcher cannot fail open in the state the rule exists to warn about | spec:§7 R11 |
+| TC-HOOKS-28 | `E-HOOKS / §7.6.1 detection contract — fixtured direction 2` | contract | unit | incumbent hook carrying a mere mention of `.selftracked/hooks/` that is no invocation (commented / documentation line) → R11 → warns; the red fixture proves an over-eager matcher cannot false-positive | spec:§7 R11 |
+| TC-HOOKS-29 | `E-HOOKS / §7.6.1 (R11 is advisory)` | contract | cli | any warning state above, all other rules green → `verify` → exit 0; the R11 warning never affects the exit code | spec:§7 |
+| TC-HOOKS-30 | `E-HOOKS / §7.6.2 Observation` | contract | cli | any warning state above → `verify --fast` → R11 not evaluated, no warning; the same tree under a full `verify` warns | spec:§7 |
+| TC-HOOKS-31 | `E-HOOKS / §7.6.1 (R11's unresolvable location, shape (a))` | char | cli | `init` in a working directory with **no `.git` at all** → `verify` → pins the observed answer: R5's precondition error aborts the whole run, `{"code":"error"}`, exit 2 | SS-31 shape (a); audit:first-pass §2.3 (F-3) |
+| TC-HOOKS-32 | `E-HOOKS / field 3 (rc triage)` | contract | cli | hooks activated, tree with a RED verify finding → `git commit` → `rc = 1` is RED, the commit is refused | spec:§9 |
+| TC-HOOKS-33 | `E-HOOKS / field 3 (rc triage)` | contract | cli | hooks activated, `verify` exits non-zero for a non-RED reason (environment class) → `git commit` → refused as "verify did not complete", not bypassable as RED | spec:§9 |
+| TC-HOOKS-34 | `E-HOOKS / field 3 (rc triage)` | contract | cli | hooks activated, green verify, then `dump` (or `state`, or `git add`) fails → `git commit` → the commit is aborted, nothing staged half-way | spec:§9 |
+| TC-HOOKS-35 | `E-HOOKS / field 2 (post-commit warning)` | contract | cli | commit touching a `meta.production_globs` path, message carrying neither `#NN` nor an epic slug → post-commit → warns about the untraced commit | spec:§9 |
+| TC-HOOKS-36 | `E-HOOKS / field 2 (post-commit warning)` | contract | cli | same paths, message carrying `#NN` → post-commit → silent | spec:§9 |
+| TC-HOOKS-37 | `E-HOOKS / field 2 (post-commit warning)` | contract | cli | same paths, message carrying an epic slug → post-commit → silent | spec:§9 |
+| TC-HOOKS-38 | `E-HOOKS / field 2 (post-commit warning)` | contract | cli | commit touching **no** `production_globs` path, message carrying neither marker → post-commit → silent; the configuration key is the warning's whole input | spec:§9 |
+| TC-HOOKS-39 | `E-HOOKS / field 2 (post-commit warning)` | contract | cli | commit that carried a stale dump → post-commit → warns about the stale dump | spec:§9 |
+| TC-HOOKS-40 | `E-HOOKS / invariant 4(a)` | contract | cli | `init` on a fresh repository → the activation instructions carry the trust warning (repo-tracked hooks execute on your machine — enable only on repos you trust); topic, not wording | spec:§9, spec:§14 |
+| TC-HOOKS-41 | `E-HOOKS / invariant 4(c)` | contract | cli | `init` where the incumbent location is non-empty → the printed pre-commit chaining line propagates the exit status (`… \|\| exit $?`); pasting it into an incumbent and running a RED tree refuses the commit | spec:§9 |
+| TC-HOOKS-42 | `E-HOOKS / invariant 4(c)` | contract | cli | same recipe → the post-commit line is placed **at the top** of the incumbent, so an incumbent with an early `exit` still reaches it | spec:§9 |
+| TC-HOOKS-43 | `E-HOOKS / invariant 4(d)` | contract | cli | same recipe → both printed lines carry an existence guard around their `.selftracked/hooks/` counterpart | spec:§9 |
+| TC-HOOKS-44 | `E-HOOKS / invariant 4(d)` | contract | cli | chained incumbent, generated hook present but **non-executable** → `git commit` → the guard treats it as absent, the line is a no-op, the commit succeeds | spec:§9 |
+| TC-HOOKS-45 | `E-HOOKS / invariant 4(e)` | contract | cli | same recipe → both lines invoke the generated script as a **subprocess**, never `source`, so the script's internal `exit` cannot terminate the incumbent hook | spec:§9 |
+| TC-HOOKS-46 | `E-HOOKS / §7.6.1 (R11 existence condition, #126 fixture 2)` | pending | cli | `core.hooksPath` resolving to a directory that exists but holds **no** hook file → `verify` → warns per hook, naming what is missing | pending #126; spec:§7 R11 (rev 3.48) |
+| TC-HOOKS-47 | `E-HOOKS / §7.6.1 (R11 mode condition, #126 fixture 3)` | pending | cli | `core.hooksPath` resolving to a directory holding a **non-executable** generated hook → `verify` → warns for that hook; git would not run it, so it does not satisfy the rule | pending #126; spec:§7 R11 (rev 3.48) |
+| TC-HOOKS-48 | `E-HOOKS / §7.6.1 (R11 relativity condition, #126 fixture 4)` | pending | cli | `core.hooksPath` whose string is `.selftracked/hooks` but which does not resolve, **against the repository root**, to the generated directory (verify invoked from a subdirectory) → `verify` → warns; the rule never matches by path string | pending #126; spec:§7 R11 (rev 3.48) |
+
+### 5.7 TC-SCAF — E-SCAFFOLD (the reference §7.7)
+
+The reference §7.7.1's states are **per member**, not per card: `absent`,
+`present, identical to its template`, `present, drifted from its template`,
+against five events, three of which no verb produces (a hand edit, a
+template edit upstream, `make gates`' installed-copy drift step). Entry
+edges are cells, this card being fileborne (the reference §2). The
+`make gates` column is scoped to one step of that target and, inside it, to
+the pair list.
+
+**P3 partition over the card's members** (the drift detector is what the
+classes differ in): (i) **pair-list templated** — `PROMPT.md`, the skill
+file, the rule file: the only three the drift step compares; (ii)
+**templated but off the list** — `AGENTS.md`, the class-contract READMEs,
+the ADR `_template.md`: drift undetected rather than tolerated; (iii)
+**excluded by name with a stated reason** — `.claude/settings.json`; (iv)
+**untemplated** — the seeded roots: the three-state space collapses to
+present/absent. P4 boundary on the drift step: byte-identical versus a
+one-byte difference, the comparison having no tolerance.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-SCAF-01 | `E-SCAFFOLD / absent × init` | contract | cli | fresh repository, no scaffold document present → `init` → each member of the declared identity is generated `→ present` | spec:§9 |
+| TC-SCAF-02 | `E-SCAFFOLD / absent × init --force` | contract | cli | existing tracker with one scaffold document deleted → `init --force` → the absent document is created, exactly as without the flag | spec:§9, spec:§16 |
+| TC-SCAF-03 | `E-SCAFFOLD / absent × a hand edit` | contract | cli | member absent → attempt the event → `n/a`: a hand edit needs a file to edit, and creating one by hand is not `init`'s path; the resulting file is judged by the identical/drifted rows | spec:§9 |
+| TC-SCAF-04 | `E-SCAFFOLD / absent × a template edit upstream` | contract | unit | member absent, its template edited upstream → the installed-copy state is unchanged: `n/a`, there being no installed copy to move | spec:§16 |
+| TC-SCAF-05 | `E-SCAFFOLD / absent × make gates — its installed-copy drift step` | char | cli | pair-list document deleted from the installed copy → run the drift step → pin what a byte-for-byte comparison does with a **missing** side; §16 covers only a planted difference | SS-44 |
+| TC-SCAF-06 | `E-SCAFFOLD / present, identical to its template × init` | contract | cli | scaffold document present and byte-identical → `init` (proceeding run) → untouched, mtime and bytes unchanged | spec:§9, spec:§16 |
+| TC-SCAF-07 | `E-SCAFFOLD / present, identical to its template × init --force` | contract | cli | same → `init --force` on an existing tracker → untouched; the never-overwrite rule holds with the flag | spec:§9 (rev 3.47) |
+| TC-SCAF-08 | `E-SCAFFOLD / present, identical to its template × a hand edit` | contract | cli | identical member → one byte edited by hand → `→ drifted`; the next drift step run fails on it if it is on the pair list | spec:§16 |
+| TC-SCAF-09 | `E-SCAFFOLD / present, identical to its template × a template edit upstream` | contract | unit | identical member, its template edited upstream → `→ drifted`, the installed copy standing still | spec:§16 |
+| TC-SCAF-10 | `E-SCAFFOLD / present, identical to its template × make gates — its installed-copy drift step` | contract | cli | all three pair-list documents byte-identical to their templates → the drift step → exits 0 | spec:§16 |
+| TC-SCAF-11 | `E-SCAFFOLD / present, drifted from its template × init` | contract | cli | drifted member → `init` → untouched; `init` overwrites nothing | spec:§9, spec:§16 |
+| TC-SCAF-12 | `E-SCAFFOLD / present, drifted from its template × init --force` | contract | cli | drifted member → `init --force` → untouched; the flag is not a re-sync path and §16 ships none | spec:§9 (rev 3.47), spec:§16 |
+| TC-SCAF-13 | `E-SCAFFOLD / present, drifted from its template × a hand edit` | contract | cli | drifted member → a further hand edit → stays drifted | spec:§16 |
+| TC-SCAF-14 | `E-SCAFFOLD / present, drifted from its template × a template edit upstream` | contract | unit | drifted member → template edited again upstream → stays drifted | spec:§16 |
+| TC-SCAF-15 | `E-SCAFFOLD / present, drifted from its template × make gates — its installed-copy drift step` | contract | cli | one pair-list document differs from its template → the drift step → **fails**, naming the pair | spec:§16 |
+| TC-SCAF-16 | `E-SCAFFOLD / present, drifted from its template × make gates — its installed-copy drift step` | contract | cli | pair-list document differing by exactly one byte (a trailing newline) → the drift step → fails; boundary partner of TC-SCAF-10, the comparison having no tolerance | spec:§16 |
+| TC-SCAF-17 | `E-SCAFFOLD / present, identical to its template × init --force` (hook rider) | contract | cli | `.selftracked/hooks/pre-commit` edited locally → any `init` run that proceeds (with or without `--force`) → the hook pair is rewritten unconditionally and the local edit does not survive; the stated exception to never-overwrite | spec:§9 (rev 3.47); audit:second-pass §2.2 |
+| TC-SCAF-18 | `E-SCAFFOLD / invariant 4(a) — init --force on a clone` | contract | cli | fresh clone: tracked `dump.sql` present, no local database → `init --force` → refuses exactly as plain `init` does; the flag does not bypass the clone door, `load` is that door | spec:§9 (rev 3.47) |
+| TC-SCAF-19 | `E-SCAFFOLD / invariant 4(a) — plain init on an existing tracker` | contract | cli | existing tracker (local database present) → `init` → refuses `exists` | spec:§9 |
+| TC-SCAF-20 | `E-SCAFFOLD / invariant 4(a) — init --force on an existing tracker` | contract | cli | existing tracker → `init --force` → proceeds, opens the database **read-only**, regenerates only the derived pair and the sidecar; no entity row written and none dropped (row counts and `sqlite_sequence` unchanged) | spec:§9 (rev 3.47) |
+| TC-SCAF-21 | `E-SCAFFOLD / invariant 4(a) — init --force while externally diverged` | contract | cli | tracker in the §8.4 externally-changed state → `init --force` → regenerates the pair from the local database; the local-DB-is-good recovery performed explicitly by an operator | spec:§9 (rev 3.47); audit:first-pass §2.2 (F-1) |
+| TC-SCAF-22 | `E-SCAFFOLD / invariant 4(b)` | contract | cli | fresh `init` on an empty repository → `verify` → green, every seeded root created | spec:§5.2, spec:§9 |
+| TC-SCAF-23 | `E-SCAFFOLD / §7.7.1 (member class ii)` | contract | cli | `AGENTS.md` (or a class README, or the ADR `_template.md`) edited away from its template → the drift step → still exits 0; their drift is undetected, not tolerated | spec:§16 |
+| TC-SCAF-24 | `E-SCAFFOLD / §7.7.1 (member class iii)` | contract | cli | `.claude/settings.json` differing from its template → the drift step → exits 0; excluded by name with a stated reason | spec:§16 |
+| TC-SCAF-25 | `E-SCAFFOLD / §7.7.1 (member class iv)` | contract | cli | a seeded root → the drift step compares nothing; its only states are present and absent, no `identical`/`drifted` distinction arising | spec:§9, spec:§16 |
+| TC-SCAF-26 | `E-SCAFFOLD / §7.7.2 Observation` | contract | cli | a seeded root deleted → `verify` → red on R2, every path root being required to exist | spec:§7 |
+| TC-SCAF-27 | `E-SCAFFOLD / §7.7.2 Observation` | contract | cli | a seeded root deleted with an artifact filed under it → `verify` → R3 red as well as R2 | spec:§7 |
+| TC-SCAF-28 | `E-SCAFFOLD / §7.7.2 Observation` | contract | cli | any scaffold document present → every `--json` read surface → none prints a scaffold file's content; no verb reads it | spec:§9, spec:§16 |
+| TC-SCAF-29 | `E-SCAFFOLD / field 3 (§14's rule reaches this text)` | contract | cli | `init` → generated `PROMPT.md` states the two fallback invocations **as shapes**, never as literal paths (no absolute machine path in the file) | spec:§9, spec:§14 |
+| TC-SCAF-30 | `E-SCAFFOLD / field 2 (PROMPT.md)` | contract | cli | `init` → `PROMPT.md` carries the verb catalog and the §11.2 rule | spec:§9 |
+| TC-SCAF-31 | `E-SCAFFOLD / field 2 (PROMPT.md operating sections)` | contract | cli | `init` → `PROMPT.md` carries the three operating sections: running the tool, the terminal refusal class and its routes, the language of what you write | spec:§9 |
+| TC-SCAF-32 | `E-SCAFFOLD / field 2 (PROMPT.md operating sections)` | contract | cli | `init` → `PROMPT.md`'s terminal-refusal section **quotes** §6.4 rather than paraphrasing it | spec:§9, spec:§6.4 |
+| TC-SCAF-33 | `E-SCAFFOLD / field 2 (PROMPT.md operating sections)` | contract | cli | `init` → `PROMPT.md`'s language section states one language per repository with English as the shipped **default, not a prohibition**, and no verb gates it | spec:§9 |
+| TC-SCAF-34 | `E-SCAFFOLD / field 2 (PROMPT.md authoring rules)` | contract | cli | `init` → `PROMPT.md` carries the three durable-doc authoring rules: prose never duplicates DB-enumerable state; a DB-derived number is anchored `as of dump <sha12>` against the last **committed** dump; event dates and date-bearing filenames come from the system clock | spec:§9 |
+| TC-SCAF-35 | `E-SCAFFOLD / field 2 (AGENTS.md)` | contract | cli | `init` → `AGENTS.md` is a short harness-agnostic pointer naming the verbs, the rule and `prime` | spec:§9 |
+| TC-SCAF-36 | `E-SCAFFOLD / field 2 (class-contract READMEs)` | contract | cli | `init` → the class-contract READMEs name the five recommended **opt-in** classes (`runbook`, `guide`, `rfc`, `src`, `external`), registered via `paths set`, plus the Keep-a-Changelog `CHANGELOG.md` convention | spec:§9 |
+| TC-SCAF-37 | `E-SCAFFOLD / field 2 (work/ README)` | contract | cli | `init` → the `work/` README states the cleanup expectation for ephemeral classes: manual until `gc` ships | spec:§9, spec:§17 |
+| TC-SCAF-38 | `E-SCAFFOLD / field 2 (generated docs collectively)` | contract | cli | `init` → the generated docs recommend periodic `git repack`, a rewritten multi-MB dump leaving one full blob per commit | spec:§9 |
+| TC-SCAF-39 | `E-SCAFFOLD / field 2 (skill file)` | contract | cli | `init` → the skill file states the working loop in order: `prime` → backlog refinement while `totals.triage > 0` → pick from `ready` → `story start` → work → commit → `story done` → `epic close` → bookkeeping commit | spec:§11.3 |
+| TC-SCAF-40 | `E-SCAFFOLD / field 2 (skill file)` | contract | cli | `init` → the skill file's `dump_divergence` step says stop and reconcile, pointing at the contract's two branches and §8.4's test rather than reaching for `load --force` | spec:§11.3 |
+| TC-SCAF-41 | `E-SCAFFOLD / field 2 (skill file)` | contract | cli | `init` → the skill file states the drift rule: a new idea is `create` + park, one command, scoped to work discovered while a story is in progress, with its work-classification rule | spec:§11.3 |
+| TC-SCAF-42 | `E-SCAFFOLD / field 2 (skill file)` | contract | cli | `init` → the skill file states the terminal-epic branch and the PO-absent branch (every story blocked and `in_review` non-empty → stop; open questions become IN-REVIEW tasks; `story block --reason` the in-progress blocker; never answer PO questions) | spec:§11.3 |
+| TC-SCAF-43 | `E-SCAFFOLD / field 2 (skill file)` | contract | cli | `init` → the skill file's pick step honours `sprint_goals` when choosing from `ready` | spec:§11.3 |
+| TC-SCAF-44 | `E-SCAFFOLD / field 1 (.gitignore entries)` | contract | cli | repository with an existing `.gitignore` → `init` → the entries are **appended** to the host file, its prior content intact | spec:§9 |
+| TC-SCAF-45 | `E-SCAFFOLD / field 1 (.gitignore entries)` | contract | cli | the appended `.gitignore` entries edited by hand → the drift step → exits 0; the entries have no template counterpart and the gate does not reach them | spec:§9, spec:§16 |
+| TC-SCAF-46 | `E-SCAFFOLD / invariant 4(c) (scoping)` | contract | cli | all three pair-list documents identical but a build/vet/test/lint step failing → `make gates` → red without a drift finding; the target's exit code is not a drift verdict, and the drift step reports separately | spec:§16 |
+
+### 5.8 TC-PAIR — the derived pair (the reference §7.8)
+
+`dump.sql` and `STATE.md` are not entities but the **pair** has freshness
+states — `fresh`, `stale`, `externally changed` — against eight events: a
+write verb starting, `dump`, `state`, the pre-commit hook, `load`, a
+migration's re-serialize step, a `git` operation that rewrites the working
+tree, and `verify`'s R1. Two of the eight are produced by neither a verb nor
+an internal action or are not verbs (the git operation, the pre-commit
+hook), declared per the reference §2. Cells are addressed
+`PAIR / <row> × <event>` per the reference §14. Creation is `init`, which
+writes the first `STATE.md` render and the initial `dump.sql`.
+
+**P3/P4 domains used here.** (i) *`load`'s door* — no database (fresh clone,
+the only pair plain `load` meets) / a database exists (refused, code and exit
+`SS-28`) / `load --force` (the rebuild route). (ii) *R1's conjunct-2 gate* —
+DB-only rules (R6–R9, R12) clean / at least one violating, the boundary being
+whether the round trip runs at all. (iii) *migration re-serialize* — the
+§8.4 sidecar arm, snapshotted before the swap, finding no external change /
+finding one. (iv) *staging-file patterns* — the four producer names, each a
+distinct case for the generated ignore set (#133). (v) *dump header* — a
+write that creates an entity (high-water bumps) / a write that creates none
+(header byte-identical).
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-PAIR-01 | `PAIR / Creation` | contract | cli | empty repository → `init` → a tracked `dump.sql` and a first `STATE.md` render exist alongside the seeded roots, hooks and `.gitignore` entries | spec:§7, spec:§8.4, spec:§9 |
+| TC-PAIR-02 | `PAIR / Creation` | contract | cli | fresh `init` → `verify` → R1 green, the regenerated dump byte-equalling the tracked one, and the sidecar holds the hash of that dump | spec:§7 R1, spec:§8.4, spec:§9 |
+| TC-PAIR-03 | `PAIR / fresh (both equal their regeneration) × a write verb starts` | contract | cli | fresh pair → any write verb → stays fresh: the tail regenerates `dump.sql` **and** `STATE.md`, then updates the sidecar | spec:§8.3 |
+| TC-PAIR-04 | `PAIR / fresh (both equal their regeneration) × dump` | contract | cli | fresh pair → `dump` → the dump half is rewritten byte-identically | spec:§8.1, spec:§8.3 |
+| TC-PAIR-05 | `PAIR / fresh (both equal their regeneration) × dump` | char | cli | fresh pair, `STATE.md` touched to a distinguishable render → `dump` → pin whether the verb also re-renders `STATE.md` | SS-27 |
+| TC-PAIR-06 | `PAIR / fresh (both equal their regeneration) × state` | contract | cli | fresh pair → `state` → the `STATE.md` half is rewritten identically; the dump half untouched, regenerating `STATE.md` being the verb's whole stated content | spec:§6.2, spec:§11.1 |
+| TC-PAIR-07 | `PAIR / fresh (both equal their regeneration) × pre-commit hook` | contract | cli | fresh pair, hooks activated, green verify → `git commit` → both halves regenerated and staged, with the staged-refresh line echoed (topic, not wording) | spec:§9 |
+| TC-PAIR-08 | `PAIR / fresh (both equal their regeneration) × load` | contract | cli | fresh clone: tracked dump present, **no** database → `load` → builds the DB from the tracked dump and writes the sidecar; dump ≡ DB by construction | spec:§8.5 |
+| TC-PAIR-09 | `PAIR / fresh (both equal their regeneration) × load` | contract | cli | fresh pair with a database present → plain `load` → refuses; it builds the DB when none exists and refuses any existing one | spec:§11.1 |
+| TC-PAIR-10 | `PAIR / fresh (both equal their regeneration) × load` | char | cli | same refusal → pin its exit code and JSON `error.code`, neither stated | SS-28 |
+| TC-PAIR-11 | `PAIR / fresh (both equal their regeneration) × load` | contract | cli | fresh clone whose tracked `STATE.md` does not match the loaded DB → `load` → §8.5's step list renders no `STATE.md`, so it stays unmatched; the next **full** `verify` goes red at R1 | spec:§7 R1, spec:§8.5 |
+| TC-PAIR-12 | `PAIR / fresh (both equal their regeneration) × load` | contract | cli | fresh clone with a **pending gate-skip marker** → `load` → the marker is converted into a `gate-skip` events row; that write's tail regenerates the pair, `STATE.md` included | spec:§5.9, spec:§8.5 |
+| TC-PAIR-13 | `PAIR / fresh (both equal their regeneration) × migration re-serialize` | contract | cli | fresh pair, DB at version K, sidecar arm finding no external change → run the migration → the **dump half** is rewritten; the `STATE.md` half stays where it was | spec:§8.6 |
+| TC-PAIR-14 | `PAIR / fresh (both equal their regeneration) × git pull / checkout / hand edit` | contract | cli | fresh pair → a git operation rewriting the tracked `dump.sql` → `→ externally changed` | spec:§8.4 |
+| TC-PAIR-15 | `PAIR / fresh (both equal their regeneration) × R1` | contract | cli | fresh pair, every DB-only rule (R6–R9, R12) clean → `verify` → R1 green on all three conjuncts | spec:§7 R1 (rev 3.59) |
+| TC-PAIR-16 | `PAIR / fresh (both equal their regeneration) × R1` | contract | cli | fresh pair with a DB-only rule violating → `verify` → conjunct 2 skipped entirely, the parse step included; conjuncts 1 and 3 still run | spec:§7 R1 (rev 3.59) |
+| TC-PAIR-17 | `PAIR / stale (a crash between DB commit and the render, or a session's pending writes) × a write verb starts` | contract | cli | stale pair → any write verb → `→ fresh`; the next write regenerates them | spec:§8.3 |
+| TC-PAIR-18 | `PAIR / stale (a crash between DB commit and the render, or a session's pending writes) × dump` | contract | cli | stale pair → `dump` → the dump half `→ fresh`; whether the `STATE.md` half moves is the silence TC-PAIR-05 pins | spec:§8.3 |
+| TC-PAIR-19 | `PAIR / stale (a crash between DB commit and the render, or a session's pending writes) × state` | contract | cli | stale pair → `state` → the `STATE.md` half `→ fresh`, the dump half untouched | spec:§6.2, spec:§11.1 |
+| TC-PAIR-20 | `PAIR / stale (a crash between DB commit and the render, or a session's pending writes) × pre-commit hook` | contract | cli | stale pair, hooks activated → `git commit` → `→ fresh`, the hook running both verbs | spec:§9 |
+| TC-PAIR-21 | `PAIR / stale (a crash between DB commit and the render, or a session's pending writes) × load` | contract | cli | stale pair (a database exists by definition) → plain `load` → refuses; neither half moves | spec:§11.1 |
+| TC-PAIR-22 | `PAIR / stale (a crash between DB commit and the render, or a session's pending writes) × load` | contract | cli | stale pair → `load --force` → the DB is rebuilt from the tracked dump, the dump half equal by construction, the `STATE.md` half still unrendered by §8.5's step list | spec:§8.5 |
+| TC-PAIR-23 | `PAIR / stale (a crash between DB commit and the render, or a session's pending writes) × migration re-serialize` | contract | cli | stale pair, sidecar arm finding no external change → migration runs → the dump half is rewritten, the `STATE.md` half stays stale, and the pair **stays in the stale row** | spec:§8.4, spec:§8.6 |
+| TC-PAIR-24 | `PAIR / stale (a crash between DB commit and the render, or a session's pending writes) × migration re-serialize` | contract | cli | stale pair, sidecar arm finding an external change → migration runs → it stays DB-side, writing neither half; both halves stale | spec:§8.4, spec:§8.6 |
+| TC-PAIR-25 | `PAIR / stale (a crash between DB commit and the render, or a session's pending writes) × git pull / checkout / hand edit` | contract | cli | stale pair → a git operation rewriting the tracked dump → `→ externally changed` | spec:§8.4 |
+| TC-PAIR-26 | `PAIR / stale (a crash between DB commit and the render, or a session's pending writes) × R1` | contract | cli | stale pair → full `verify` → **red**, reporting a dirty dump | spec:§7 R1 |
+| TC-PAIR-27 | `PAIR / externally changed (the divergence case) × a write verb starts` | contract | cli | tracked dump rewritten under the tracker → any write verb → refused **before any write**, the refusal naming both recoveries and the selecting test | spec:§8.4 |
+| TC-PAIR-28 | `PAIR / externally changed (the divergence case) × dump` | contract | cli | divergent state → `dump` → runs: re-derives the dump from the database and rewrites the sidecar, the sanctioned local-DB-is-good recovery | spec:§8.4 |
+| TC-PAIR-29 | `PAIR / externally changed (the divergence case) × state` | char | cli | divergent state → `state` → pin whether it runs or refuses, and with what code and exit | SS-49 |
+| TC-PAIR-30 | `PAIR / externally changed (the divergence case) × pre-commit hook` | char | cli | divergent state, hooks activated → `git commit` → pin the observed chain: `verify --fast` skips R1, no red rc arises, and `dump`/`state`/`git add` run unconditionally, performing the local-DB-is-good move the operator never chose | T-21; spec:§8.4 |
+| TC-PAIR-31 | `PAIR / externally changed (the divergence case) × pre-commit hook` | contract | cli | divergent state, `dump` (or `state`, or `git add`) made to fail → `git commit` → the commit aborts; a divergence itself is not one of those failures | spec:§9 |
+| TC-PAIR-32 | `PAIR / externally changed (the divergence case) × load` | char | cli | divergent state → plain `load` → pin the refusal (a database exists by definition of this state), the seam between "`load` is what runs after a divergence" and plain `load` refusing any existing DB | T-9; SS-28 |
+| TC-PAIR-33 | `PAIR / externally changed (the divergence case) × load` | contract | cli | divergent state, the tracked dump being the good side → `load --force` → the local DB state is discarded once the dump parses, the sidecar then records the loaded dump | spec:§8.4, spec:§8.5 |
+| TC-PAIR-34 | `PAIR / externally changed (the divergence case) × migration re-serialize` | contract | cli | divergent state, DB at an older version → migration → completes **DB-side only**, writing neither half; nothing overwrites a pulled dump before reconciliation | spec:§8.4, spec:§8.6 |
+| TC-PAIR-35 | `PAIR / externally changed (the divergence case) × git pull / checkout / hand edit` | contract | cli | divergent state → a further external rewrite → stays externally changed | spec:§8.4 |
+| TC-PAIR-36 | `PAIR / externally changed (the divergence case) × R1` | contract | cli | divergent state → full `verify` → **red** | spec:§7 R1 |
+| TC-PAIR-37 | `PAIR / dump header` | contract | unit | tracker with tasks and artifacts → `dump` → the header is exactly **one** comment line carrying `schema_version` plus the tasks/artifacts id high-water | spec:§8.1 |
+| TC-PAIR-38 | `PAIR / dump header` | contract | unit | write that creates no entity (a status change) → `dump` → the header line is byte-identical; events/worklog seq never appear in it | spec:§8.1, spec:§8.2 |
+| TC-PAIR-39 | `PAIR / dump header` | contract | unit | write that creates an entity (`create`) → `dump` → the high-water bumps, adding exactly one more line to the diff | spec:§8.2 |
+| TC-PAIR-40 | `PAIR / §2.2 invariant — dates` | contract | cli | any write verb → the dump diff → every serialized date is binary-generated; no verb accepts a `--date` flag | spec:§5, spec:§6.2 |
+| TC-PAIR-41 | `PAIR / §2.2 invariant — dates` | contract | cli | `import`'s backfill door → the dump diff → synthesized timestamps appear and are **events-marked**; the one exception to the previous case | spec:§5, spec:§6.2 |
+| TC-PAIR-42 | `PAIR / §2.2 invariant — control characters` | contract | fuzz | seed family over serialized text values at the dump-grammar boundary: single quotes (the serializer's only escape, doubled), U+2028, and bytes ≥ 0x80 → round trip through `dump` and `load` → byte-stable, no escape machinery beyond quote doubling | spec:§8.1, spec:§8.5 |
+| TC-PAIR-43 | `PAIR / §2.2 invariant — control characters` | contract | cli | a value carrying a C0 control character → the write verb → refused at the write boundary, so no control character ever reaches the dump | spec:§8.1 |
+| TC-PAIR-44 | `PAIR / staging note — write-verb tail` | contract | cli | write verb interrupted mid-tail → inspect the tree → no half-written `dump.sql` or `STATE.md`; the render goes to a temp file and lands by atomic rename | spec:§8.3 |
+| TC-PAIR-45 | `PAIR / staging note — load` | contract | cli | `load` interrupted mid-build → inspect the tree → the previous database is intact; the new DB is built in a temp file and renamed atomically | spec:§8.5 |
+| TC-PAIR-46 | `PAIR / staging note — migration` | contract | cli | migration whose final rename fails → next verb → the sentinel mark is back at `K` and the migration is re-run | spec:§8.6 |
+| TC-PAIR-47 | `PAIR / staging note — .gitignore coverage` | pending | cli | `init` → the generated `.gitignore` covers `.selftracked/db.sqlite.load-*`; `git status` after planting one shows nothing untracked | pending #133; spec:§9 (rev 3.57) |
+| TC-PAIR-48 | `PAIR / staging note — .gitignore coverage` | pending | cli | `init` → the generated `.gitignore` covers `.selftracked/dump.sql.tmp-*`; a planted orphan is ignored | pending #133; spec:§9 (rev 3.57) |
+| TC-PAIR-49 | `PAIR / staging note — .gitignore coverage` | pending | cli | `init` → the generated `.gitignore` covers `STATE.md.tmp-*` at the repository root; a planted orphan is ignored | pending #133; spec:§9 (rev 3.57) |
+| TC-PAIR-50 | `PAIR / staging note — .gitignore coverage` | pending | cli | `init` → the generated `.gitignore` covers `.selftracked/instance.salt.tmp-*`; a planted orphan is ignored — the fourth producer the prose had not counted | pending #133; spec:§9 (rev 3.57) |
+| TC-PAIR-51 | `PAIR / staging note — orphan inertness` | contract | cli | one orphan planted under each of the four staging patterns → `verify`, `prime`, a write verb → all unaffected and `verify` green; no producer re-reads a staging path and no verb sweeps one | spec:§9 (rev 3.57) |
+| TC-PAIR-52 | `PAIR / staging note — producer count` | contract | cli | run each of the four producers (`load`/migration rebuild, the dump serializer, the state renderer, the salt producer) under an interruption → each stages under its own documented name before renaming | spec:§8.3, spec:§8.5, spec:§8.6, spec:§9 |
+| TC-PAIR-53 | `PAIR / §7.8 bounding property — state trails git by one commit` | contract | cli | write verb, no commit → compare `HEAD`'s `.selftracked/dump.sql` with the working tree → they differ; the refreshed dump rides in the **next** commit | spec:§8.3, spec:§11.3 |
+| TC-PAIR-54 | `PAIR / §7.8 bounding property — R1 in --fast` | contract | cli | stale pair → `verify --fast` → R1 not evaluated, no dirty-dump finding; the same tree under a full `verify` goes red | spec:§7 |
+| TC-PAIR-55 | `PAIR / §7.8 closing silences` | char | cli | fresh pair → `dump --stdout` → pin whether the sidecar is updated | SS-33 |
+
+
+## 6. The dispatcher and the shared invariants
+
+The reference §2.1 and §2.2 are the only two places the oracle states a rule
+that binds **every** verb, so they are covered as rules rather than
+per-verb. P6 governs throughout: each rule is proven against a small set of
+deliberately different verbs, and the (rule × verb) sample below is an
+each-choice covering set — every rule appears at least once, every
+representative verb appears at least once — escalated only to the pairs the
+reference's own text names (the subverb arity inheritance, the two repeated-flag
+consequences the audit measured, and the corrected two-directional arity
+mechanism). The full 6 × 6 Cartesian is never enumerated.
+
+**The six representative verbs, fixed here.** `prime` — a no-positional,
+no-flag read verb. `list [--status S] [--epic SLUG] [--parked] [--labels]` —
+a flag-only read verb. `create --title T [--note N] [--epic SLUG]` — a
+flag-heavy write verb with no positional. `criteria met SLUG SEQ` — a
+two-positional write verb. `epic create SLUG --goal G` / `epic pause --why` —
+a subverb pair whose second member elides its leading positional in §6.2's
+table and therefore inherits it from the first-listed sibling.
+`log <ref> [--limit N]` — a positional-then-flag read verb.
+
+**The sampled (rule × verb) pairs.** R1 × {`criteria met`, `epic pause`,
+`prime`}; R2 × {`prime`, `list`, `create`}; R3 × {`log`, `epic create`,
+`paths set`}; R4 × {`list`, `log`, `criteria met`}; R5 × {`create`,
+`epic pause`, `criteria met`}; R6 × {`list`, `create`, `epic create`}.
+Eighteen pairs of a possible thirty-six; the eighteen unsampled pairs are
+pruned by P6 and named in §12 by rule id.
+
+### 6.1 TC-DISP — the six shape rules (the reference §2.1)
+
+The rules bind before any verb body runs, so every expectation here is an
+exit code plus an output shape, never an entity state. Two exit classes are
+in play and the section keeps them apart deliberately: a **dispatcher**
+refusal is exit 2 with a JSON error object, and every **verb-body** refusal
+is exit 1 whatever JSON `code` token it carries — §6.1's scoping of the word
+`usage` (rev 3.45), which the last row of the R4 block pins as the contrast
+case. P3 partition for R3: the six positional domains the rule enumerates —
+ids, slugs, S-ids, statuses, refs, roots — of which refs, slugs and roots are
+sampled as representatives, the other three being the same shape.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-DISP-01 | this reference §2.1 / Statically known positional arity | contract | cli | tracker with one epic → `criteria met SLUG` (one positional short of `SLUG SEQ`) → exit 2, JSON error object, no index panic and no partial write | spec:§3.2, §6.2 |
+| TC-DISP-02 | this reference §2.1 / Statically known positional arity | contract | cli | `criteria met SLUG SEQ EXTRA` → exit 2, JSON error object; the extra token is refused, never silently consumed | spec:§3.2, §6.2 |
+| TC-DISP-03 | this reference §2.1 / Statically known positional arity | char | cli | instrument the two directions separately: too-few refuses **before** the FlagSet parses (no flag-parse side effect observable), too-many refuses **after** parsing via the leftover guard — pin the order | audit:second-pass §4 |
+| TC-DISP-04 | this reference §2.1 / Statically known positional arity | contract | cli | `epic pause --why R` with no SLUG → exit 2: the eliding sibling takes the same leading positional as its first-listed sibling `epic create SLUG` | spec:§6.2 |
+| TC-DISP-05 | this reference §2.1 / Statically known positional arity | contract | cli | `epic pause SLUG --why R` → parses as arity-valid (the pair's static count is 1) and reaches the verb body | spec:§6.2 |
+| TC-DISP-06 | this reference §2.1 / Statically known positional arity | contract | cli | `prime SLUG` — one positional against a statically-zero-positional verb → exit 2, JSON error object | spec:§3.2 |
+| TC-DISP-07 | this reference §2.1 / Leftover tokens refused | contract | cli | `prime extra` → non-empty `fs.Args()` after the parse → usage error, exit 2; the token is never dropped | spec:§3.2 |
+| TC-DISP-08 | this reference §2.1 / Leftover tokens refused | contract | cli | `list --status OPEN stray` → exit 2; contrast with TC-DISP-21, where a repeat leaves nothing over and is not refused | spec:§3.2 |
+| TC-DISP-09 | this reference §2.1 / Leftover tokens refused | contract | cli | `create --title T extra` (flag-heavy, zero-positional write verb) → exit 2, and no task row is inserted | spec:§3.2 |
+| TC-DISP-10 | this reference §2.1 / A `-`-leading token is never a positional | contract | cli | ref domain: `log --limit 5 #14` (flags mistakenly first) → the first positional would be `--limit` → usage error, exit 2, not a ref lookup of the string `--limit` | spec:§3.2 |
+| TC-DISP-11 | this reference §2.1 / A `-`-leading token is never a positional | contract | cli | slug domain: `epic create --goal G my-slug` → exit 2; the slug domain admits no leading `-` so the flag is never popped as the positional | spec:§3.2 |
+| TC-DISP-12 | this reference §2.1 / A `-`-leading token is never a positional | contract | cli | root domain: `paths set --ephemeral research docs/research` → exit 2 (`--ephemeral` in the CLASS position) | spec:§3.2 |
+| TC-DISP-13 | this reference §2.1 / A `-`-leading token is never a positional | contract | cli | boundary, other side: the same three invocations with the positionals first and the flags after → parse succeeds, exit 0 or a verb-body outcome, never exit 2 | spec:§3.2 |
+| TC-DISP-14 | this reference §2.1 / Parse and usage errors are JSON, exit 2 | contract | cli | `list --nosuch` → exit 2, exactly one JSON error object on the error stream, and **nothing** written by the flag package itself (output discarded, `Usage` suppressed) | spec:§3.2 |
+| TC-DISP-15 | this reference §2.1 / Parse and usage errors are JSON, exit 2 | contract | cli | `log #14 --limit abc` — a flag value no invocation could make valid → parse error wrapped into the standard JSON error object, exit 2 | spec:§3.2 |
+| TC-DISP-16 | this reference §2.1 / Parse and usage errors are JSON, exit 2 | contract | cli | contrast: a **verb-body** refusal of `criteria met` carrying the JSON code `usage` → exit **1**, not 2 — the token names the caller's mistake, not the exit class | spec:§6.1 |
+| TC-DISP-17 | this reference §2.1 / Parse and usage errors are JSON, exit 2 | contract | cli | every exit-2 dispatcher refusal above emits the `{"error":{"code","message"}}` shape, with `--json` and without it | spec:§6.1, §3.2 |
+| TC-DISP-18 | this reference §2.1 / A help request is not an error | contract | cli | `create -h` → the verb's usage line on **stdout**, exit **0**, and no JSON error object anywhere | spec:§3.2 |
+| TC-DISP-19 | this reference §2.1 / A help request is not an error | contract | cli | `epic pause --help` → the (verb, subverb) pair's usage line on stdout, exit 0 | spec:§3.2 |
+| TC-DISP-20 | this reference §2.1 / A help request is not an error | char | cli | rule-interaction probe: `criteria met -h` with zero positionals — the too-few check runs before the parse that would raise `flag.ErrHelp` — pin which of exit 2 and exit 0 the caller sees | audit:second-pass §4 |
+| TC-DISP-21 | this reference §2.1 / A repeated scalar flag is last-wins, and undetected | contract | cli | `list --status OPEN --status DONE` → the **DONE** rows, exit 0; no usage error is raised | spec:§3.2 |
+| TC-DISP-22 | this reference §2.1 / A repeated scalar flag is last-wins, and undetected | contract | cli | `create --title first --title second` → exactly one task inserted, its title `second`, exit 0 | spec:§3.2 |
+| TC-DISP-23 | this reference §2.1 / A repeated scalar flag is last-wins, and undetected | contract | cli | `epic create SLUG --goal a --goal b` → the epic's goal is `b`, exit 0 — the rule holds on a subverb as on a bare verb | spec:§3.2 |
+| TC-DISP-24 | this reference §2.1 / A repeated scalar flag is last-wins, and undetected | contract | cli | structural claim: the repeat leaves `fs.Args()` empty, so TC-DISP-07's leftover guard cannot see it — assert exit 0 and an empty leftover set on TC-DISP-21's invocation | spec:§3.2 |
+
+### 6.2 TC-DISP — invariant 1, dates are the binary's (the reference §2.2)
+
+The invariant has one positive form (`created_at`/`updated_at`/`at`/
+`worklog.date` never appear in a signature) and one negative form (no write
+verb carries `--date`). Both are proven as rules over a P6 sample of write
+verbs: `create`, `set-status`, `worklog add`, `story done`. The one backfill
+door — `import`, where a row's date may derive from cited commits or an
+explicit date field on any import, `--legacy` alone additionally admitting
+synthesized timestamps — is **named here and tested in §9** with the bulk
+producers; §7's `--legacy` rows cover only its dimension crosses.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-DISP-25 | this reference §2.2 / invariant 1 | contract | cli | `create --title T --date 2020-01-01` → unknown flag → exit 2, JSON error object, no row inserted | spec:§5, §6.2 |
+| TC-DISP-26 | this reference §2.2 / invariant 1 | contract | cli | the same probe over the sampled write verbs `set-status`, `worklog add`, `story done`: `--date` is an unknown flag on each → exit 2 | spec:§5, §6.2 |
+| TC-DISP-27 | this reference §2.2 / invariant 1 | contract | cli | `-h` on each sampled write verb → the usage line names no `--date`, `--created-at`, `--at` or `--updated-at` flag | spec:§5, §6.2 |
+| TC-DISP-28 | this reference §2.2 / invariant 1 | contract | unit | two writes in one test run → every persisted `created_at`/`updated_at`/`at` is ISO-8601 UTC and monotone against the process clock, never a caller-supplied string | spec:§5 |
+| TC-DISP-29 | this reference §2.2 / invariant 1 | contract | cli | E-WORKLOG's stated consequence: a wrong-dated worklog row has no date-editing door — the correction route is a `--corrects` row, whose own date is the binary's | spec:§5, §5.7 |
+
+### 6.3 TC-DISP — invariant 2, C0 and DEL never enter the store (the reference §2.2)
+
+P4 partition over the codepoint domain, exactly as §8.1 names the set
+(`r < 0x20 || r == 0x7f`), with a case on both sides of both edges: **0x1F
+refused**, **0x20 stored**, **0x7E stored**, **0x7F refused**, **0x80
+stored**, **U+2028 stored**. TAB (0x09) and LF (0x0A) are carried as separate
+refused-class representatives because they are the two C0 members a
+first-pass author most plausibly special-cases. The boundary table runs
+against one column (`tasks.title` via `create --title`); the two decisive
+edges are then sampled across four further text columns per P6 —
+`epics.goal` (`epic create --goal`), `tasks.parked` (`park --why`),
+`epic_criteria.text` (`criteria add --text`), `stories.blocked` (`story block
+--reason`) — plus one **positional-carried** column, `meta.value` via `config
+set`, since every other representative arrives on a flag. The two doors found
+not passing the gate at all — the `paths`/`link` leading positionals — are
+task **#105** and belong to §10; they are deliberately not used as
+representatives here and are not duplicated.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-DISP-30 | this reference §2.2 / invariant 2 | contract | unit | `create --title` with `\x1f` embedded → refused at the write boundary, exit 1, no row inserted | spec:§8.1 |
+| TC-DISP-31 | this reference §2.2 / invariant 2 | contract | unit | `create --title` with `\x20` (SPACE) embedded → stored verbatim, exit 0 | spec:§8.1 |
+| TC-DISP-32 | this reference §2.2 / invariant 2 | contract | unit | `create --title` with `\x7e` (`~`) embedded → stored verbatim, exit 0 | spec:§8.1 |
+| TC-DISP-33 | this reference §2.2 / invariant 2 | contract | unit | `create --title` with `\x7f` (DEL) embedded → refused, exit 1, no row inserted | spec:§8.1 |
+| TC-DISP-34 | this reference §2.2 / invariant 2 | contract | unit | `create --title` with U+0080 (C1) embedded → **stored**: the gate is C0+DEL, not `Cc` at large | spec:§8.1 |
+| TC-DISP-35 | this reference §2.2 / invariant 2 | contract | unit | `create --title` with U+2028 embedded → **stored** as ordinary text | spec:§8.1 |
+| TC-DISP-36 | this reference §2.2 / invariant 2 | contract | unit | refused-class representatives: TAB (0x09) and LF (0x0A) in `--title` → refused, exit 1 — no C0 member is exempted | spec:§8.1 |
+| TC-DISP-37 | this reference §2.2 / invariant 2 | contract | cli | column sample, refused side: `\x1f` into `epic create --goal`, `park --why`, `criteria add --text`, `story block --reason` → refused on each, exit 1 | spec:§8.1 |
+| TC-DISP-38 | this reference §2.2 / invariant 2 | contract | cli | column sample, stored side: U+0080 into the same four columns → stored on each, exit 0 | spec:§8.1 |
+| TC-DISP-39 | this reference §2.2 / invariant 2 | contract | cli | positional-carried column: `config set` writing a configuration key whose **value** carries `\x1f` → refused, exit 1; the same value with U+0080 → stored | spec:§8.1, §6.2 |
+| TC-DISP-40 | this reference §2.2 / invariant 2 | contract | cli | grammar-preservation claim: a title holding U+2028 and U+0080 → `dump` → the dump is still one line per row, and a `load` of it round-trips byte-equally | spec:§8.1 |
+| TC-DISP-41 | this reference §2.2 / invariant 2 | char | cli | the gate's refusal carries a JSON `error.code` the specification never names — pin the token the binary emits | SS-1 |
+| TC-DISP-42 | this reference §2.2 / invariant 2 | contract | unit | the escape contract behind the gate: a title holding a single quote → stored, and the dump escapes it by doubling only, no backslash form | spec:§8.1 |
+| TC-DISP-43 | this reference §2.2 / invariant 2 | contract | fuzz | seed family for the §16 campaign: the write-gate domain seeded at `\x00`, `\x1f`, `\x20`, `\x7e`, `\x7f`, U+0080, U+2028, U+2029 and an invalid UTF-8 byte, over `create --title` — property: a value is refused exactly when it holds a codepoint below `\x20` or equal to `\x7f`, and every stored value survives a dump/load round trip | spec:§8.1, §16 |
+
+## 7. Orthogonal dimensions — the pairwise plan
+
+P5 governs this section: the reference §8's sixteen dimension rows crossed
+with entity states by 2-wise sampling, escalated to 3-wise only at the three
+couplings the reference states. The sampling rule is stated here so that the
+pruning is auditable rather than asserted.
+
+**Factor A — the dimension**, sixteen levels, the reference §8's rows in
+order: D1 `parked`, D2 `blocked` (the reason text), D3 `archived`, D4
+`ephemeral`, D5 runnable vs owner-attested, D6 `corrects`, D7 `V-<n>` in
+`worklog.story`, D8 close provenance, D9 `LABEL`, D10 key family, D11
+`--legacy`, D12 ephemeral-class link exemption, D13 `commits = 'legacy: …'`,
+D14 `tasks.epic` (homing), D15 `role = 'home'`, D16 `SELFTRACKED_SKIP=1`.
+
+**Factor B — the state of the coupled machine**, collapsed into equivalence
+classes by P3: task `non-terminal` {OPEN, NEEDS-TRIAGE, IN-REVIEW} /
+`terminal` {DONE, WONT-DO, DUPLICATE} / `LABEL`; epic `BACKLOG` / `live`
+{ACTIVE, PAUSED} / `terminal` {CLOSED, DISSOLVED} / `CLOSED (by import)`;
+story `pre-start` {PLANNED, READY} / `IN-PROGRESS` / `BLOCKED` / `terminal`
+{DONE, DISSOLVED}; artifact `live` / `archived`; dictionary row `ephemeral=0`
+/ `ephemeral=1`.
+
+**The sampled pair list.** For each dimension the sampled pairs are exactly
+the interactions the reference's own **"Interaction with the status machine"**
+and **"What it modifies"** columns state, one pair per stated interaction,
+plus the register entry (`SS-n`/`T-n`) each row carries. Where the column
+explicitly declines to claim an interaction — D3 `archived` × status, D4
+`ephemeral` × status, D15 `role='home'` × status — **no pair is sampled**:
+there is no contract to assert and no register entry to pin, and P5 prunes
+them by name (§12). The resulting list, dimension by dimension: D1 ×
+{OPEN/NEEDS-TRIAGE, other statuses, any transition, `ready`}; D2 ×
+{IN-PROGRESS, `pre-start`, BLOCKED}; D3 × {R3, R13, `link archive`, listing};
+D4 × {`link` write check, `stale`, sibling scope}; D5 × {`criteria check`,
+`criteria met`, close condition (3) both kinds}; D6 × {corrected row's state,
+original-row target, R6, R10's idle clock, close condition (2), CLOSED (by
+import)}; D7 × {CLOSED, non-CLOSED, DISSOLVED, R4}; D8 × {verb-closed,
+CLOSED (by import), R16, `story dissolve`}; D9 × {`list`, `ready`,
+`v_backlog`, matrix entry, matrix exit, self-edge}; D10 × {configuration key,
+system key, `active_verb`}; D11 × {timestamps, `commits`, terminal insertion};
+D12 × {`home` role, `stale`}; D13 × {three forms, close condition (5), R5};
+D14 × {close condition (4), `epic dissolve`, terminal epic, `edit --detach`,
+R16, `list --epic`}; D15 × {R13, live vs archived home}; D16 × {the generated
+pre-commit, the R15 marker, the three-member bypass set}.
+
+**The three 3-wise escalations**, named by P5 and enumerated here: (A)
+`parked` × status × terminal epic — TC-DIM-06, TC-DIM-07; (B) `archived` ×
+`role='home'` × `link archive` — TC-DIM-28, TC-DIM-29, TC-DIM-30; (C)
+`--legacy` × terminal insertion × events marking — TC-DIM-68, TC-DIM-69,
+TC-DIM-70.
+
+Cells of the per-entity transition tables are P1's and are covered in the
+entity sections; this section asserts only what the reference §8's rows
+state. The bulk producer behind D11 is §9's; only its dimension crosses
+appear here.
+
+### 7.1 TC-DIM — work-item dimensions (the reference §8)
+
+D1 `parked`, D2 `blocked`, D9 `LABEL`, D14 `tasks.epic`. Two of the three
+3-wise escalations touch this subsection; (A) sits here. `parked`'s
+`prime`-triage half is task **#97** and is covered once in §10 — the rows
+below assert only the `ready` half.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-DIM-01 | this reference §8 / `parked` | contract | unit | `park --why R` on an OPEN task and on a NEEDS-TRIAGE task → accepted, `parked` non-empty, status unchanged | spec:§5.5, §6.2 |
+| TC-DIM-02 | this reference §8 / `parked` | contract | unit | `park --why R` on an IN-REVIEW task → the CHECK constraining `parked` to OPEN and NEEDS-TRIAGE refuses (`X:check`), exit 1 | spec:§5.5 |
+| TC-DIM-03 | this reference §8 / `parked` | contract | unit | parked OPEN task → any status transition → `parked` cleared automatically and the clear is events-logged | spec:§5.5 |
+| TC-DIM-04 | this reference §8 / `parked` | contract | cli | parked OPEN task → `ready` → the task is absent from the frontier; `unpark` → it returns | spec:§5.5, §6.2 |
+| TC-DIM-05 | this reference §8 / `parked` | char | cli | whether `parked` survives an `edit` — including `--epic` and `--detach` — is unstated; pin what the binary does | SS-8 |
+| TC-DIM-06 | this reference §8 / `parked` × E-TASK status × terminal epic | contract | cli | 3-wise (A): parked OPEN task homed to a CLOSED epic → `set-status … DONE` → `{"error":{"code":"terminal"}}`, exit 1; `parked` is **unchanged**, the auto-clear never running | spec:§6.4, §5.5 |
+| TC-DIM-07 | this reference §8 / `parked` × E-TASK status × terminal epic | contract | cli | 3-wise (A): the same task → `edit <id> --detach` → accepted, the named repair; the task leaves the epic and the terminal guard no longer applies | spec:§6.2, §6.4 |
+| TC-DIM-08 | this reference §8 / `blocked` (the reason text) | contract | unit | `story block --reason R` → one transaction: status → BLOCKED and `stories.blocked` = R | spec:§11.2, §6.1 |
+| TC-DIM-09 | this reference §8 / `blocked` (the reason text) | contract | unit | direct write of IN-PROGRESS with non-empty `blocked` → the CHECK refuses (`X:check`), exit 1 | spec:§2, §5.7 |
+| TC-DIM-10 | this reference §8 / `blocked` (the reason text) | char | cli | `story start` on a READY story with non-empty `blocked`: the DoR gate and the CHECK both refuse — pin which message and which code the caller sees | SS-57 |
+| TC-DIM-11 | this reference §8 / `blocked` (the reason text) | char | cli | whether `story unblock` clears `stories.blocked` or only moves the status — pin the column's value after `unblock --resolution` | SS-5 |
+| TC-DIM-12 | this reference §8 / `blocked` (the reason text) | char | unit | whether `blocked` can be non-empty while the status is not BLOCKED — pin whether any door produces that state | SS-32 |
+| TC-DIM-13 | this reference §8 / `LABEL` | contract | cli | a LABEL row → `list` and `ready` → hidden from both; `v_backlog` excludes it by the view's own `WHERE` | spec:§5.5 |
+| TC-DIM-14 | this reference §8 / `LABEL` | contract | unit | `set-status <open-id> LABEL` → LABEL is named in no clause of the matrix → `X:matrix`, `illegal status transition OPEN -> LABEL`, exit 1 | spec:§5, §5.5 |
+| TC-DIM-15 | this reference §8 / `LABEL` | contract | unit | `set-status <label-id> OPEN` → `X:matrix`, exit 1: a LABEL row can be neither entered nor left after creation | spec:§5, §5.5 |
+| TC-DIM-16 | this reference §8 / `LABEL` | char | unit | the one pair the trigger accepts is the status-agnostic self-edge `LABEL → LABEL` — pin whether the verb no-ops, refuses, or rewrites plus events row | SS-2 |
+| TC-DIM-17 | this reference §8 / `LABEL` | char | cli | what `list --labels` admits — and whether `--parked` restricts to parked rows or merely includes them — is unstated; pin the membership each flag produces | SS-58 |
+| TC-DIM-18 | this reference §8 / `tasks.epic` (homing) | contract | cli | epic with one task in each of OPEN, IN-REVIEW, NEEDS-TRIAGE → `epic close` → condition (4) refuses, exit 1 | spec:§6.4 |
+| TC-DIM-19 | this reference §8 / `tasks.epic` (homing) | contract | cli | the same fixture → `epic dissolve` → the matching precondition refuses, exit 1 | spec:§6.4 |
+| TC-DIM-20 | this reference §8 / `tasks.epic` (homing) | contract | cli | CLOSED epic → `create --epic SLUG` → `{"error":{"code":"terminal"}}`, exit 1, no row inserted | spec:§6.4 |
+| TC-DIM-21 | this reference §8 / `tasks.epic` (homing) | contract | cli | CLOSED epic, DONE task homed there → `reopen --why W` → `{"error":{"code":"terminal"}}`, exit 1 | spec:§6.4 |
+| TC-DIM-22 | this reference §8 / `tasks.epic` (homing) | contract | cli | the same task → `edit <id> --detach` → accepted; the repair stays open through the terminal guard | spec:§6.2, §6.4 |
+| TC-DIM-23 | this reference §8 / `tasks.epic` (homing) | contract | cli | verb-closed epic with a homed OPEN task → `verify` → R16 reports it, with `edit --detach` or setting the task terminal named as the two repairs; advisory, exit unchanged | spec:§7 R16 |
+| TC-DIM-24 | this reference §8 / `tasks.epic` (homing) | contract | cli | `list --epic SLUG` and `ready --epic SLUG` → only tasks homed to SLUG; an unhomed task (NULL — absence is the meaning) appears in neither | spec:§5, §6.2 |
+
+### 7.2 TC-DIM — artifact and dictionary dimensions (the reference §8)
+
+D3 `archived`, D4 `ephemeral`, D12 the ephemeral-class link exemption, D15
+`role = 'home'`. Escalation (B) sits here. Three dimension × status crosses
+are pruned by P5, the reference declining to claim them (see §12).
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-DIM-25 | this reference §8 / `archived` | contract | cli | artifact whose file is deleted, then archived → `verify` → R3 stops checking its existence, no finding | spec:§5.8, §7 |
+| TC-DIM-26 | this reference §8 / `archived` | contract | cli | OPEN task whose only `home` artifact is archived → `verify` → R13 reports it as having no live home | spec:§7 |
+| TC-DIM-27 | this reference §8 / `archived` | contract | cli | archived artifact → `show` on the task that links it → the artifact is still listed and still linked, marked `(role, archived)` | spec:§6.2 |
+| TC-DIM-28 | this reference §8 / `archived` × `role='home'` × `link archive` | contract | cli | 3-wise (B): artifact carrying a **live `home`** link → `link archive <ref>` without `--force` → warns and refuses, exit 1 | spec:§5.8, §6.2 |
+| TC-DIM-29 | this reference §8 / `archived` × `role='home'` × `link archive` | contract | cli | 3-wise (B): the same artifact → `link archive <ref> --force` → archived; the `home` link survives, and R13 stops counting it as a home | spec:§6.2, §7 |
+| TC-DIM-30 | this reference §8 / `archived` × `role='home'` × `link archive` | char | cli | 3-wise (B): `link archive` on an **already-archived** artifact still carrying a live `home` — recorded as re-refusing `live-home` rather than no-op success; pin it | SS-35, audit:first-pass §2.3 (D-1) |
+| TC-DIM-31 | this reference §8 / `archived` | char | cli | `link unarchive` carries no stated guard at all — no `--force`, no warning, no condition on the artifact or its roles; pin what it accepts | SS-47 |
+| TC-DIM-32 | this reference §8 / `ephemeral` | contract | cli | dictionary row with `ephemeral=1` → `link` naming a relpath under it that does not exist → accepted, the write-time existence check being suspended | spec:§5.2, §6.2 |
+| TC-DIM-33 | this reference §8 / `ephemeral` | contract | cli | the same link, file present and git-changed → `stale` → ignored, ephemeral links being outside the intersection | spec:§6.2 |
+| TC-DIM-34 | this reference §8 / `ephemeral` | contract | unit | one class, two scopes: `research@a` ephemeral, `research@b` not → the exemption applies to `@a` only, the property being the `(class, scope)` row's | spec:§5.2 |
+| TC-DIM-35 | this reference §8 / ephemeral-class link exemption | char | cli | `home` role filed under an ephemeral row → recordable **and** dangling, against the "a dangling home is unrecordable" claim; pin what R3, R13 and `stale` each report | T-4 |
+| TC-DIM-36 | this reference §8 / `role = 'home'` | contract | cli | OPEN task with no `home` link at all → `verify` → R13 reports it (advisory); adding a live `home` clears the finding | spec:§5.8, §7 |
+| TC-DIM-37 | this reference §8 / `role = 'home'` | contract | cli | several `home` links on one work item → all legal, none refused; R13 counts live ones only | spec:§5.8, §7 |
+
+### 7.3 TC-DIM — worklog and criteria dimensions (the reference §8)
+
+D5 runnable vs owner-attested, D6 `corrects`, D7 `V-<n>`, D13
+`commits = 'legacy: …'`. Two P3/P4 partitions are declared here. **The
+runnable prefix**: a criterion is runnable iff its text carries the `'$ '`
+prefix — classes {`$ cmd` runnable, `$cmd` not runnable (no space),
+` $ cmd` not runnable (leading space), `cmd` not runnable}, boundaries on
+both sides of the prefix. **The `commits` three-form domain** §5.7 declares
+in the column's own schema comment: `'<sha>'`, `'<sha>..<sha>'`,
+`'legacy: <why>'`, with a fourth form as the outside-the-domain boundary.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-DIM-38 | this reference §8 / runnable vs owner-attested | contract | unit | criterion text `$ true` → `criteria check SLUG` executes it and records pass as evidence | spec:§5.4, §6.2 |
+| TC-DIM-39 | this reference §8 / runnable vs owner-attested | contract | unit | boundaries on the prefix: `$cmd` (no space) and ` $ cmd` (leading space) → **not** runnable, neither executed by `check` | spec:§5.4 |
+| TC-DIM-40 | this reference §8 / runnable vs owner-attested | contract | cli | `criteria met SLUG SEQ` against a **runnable** criterion → refused (`X:verb`), exit 1: `met` is for owner-attested criteria only | spec:§6.2 |
+| TC-DIM-41 | this reference §8 / runnable vs owner-attested | char | cli | the refusal **shape** of `criteria met` on a runnable criterion — message and JSON code — is unstated; pin it | SS-12 |
+| TC-DIM-42 | this reference §8 / runnable vs owner-attested | contract | cli | close condition (3), runnable half: epic whose runnable criterion fails a fresh check → `epic close` refuses, exit 1 | spec:§6.4 |
+| TC-DIM-43 | this reference §8 / runnable vs owner-attested | contract | cli | close condition (3), attested half: epic whose only criterion is attested with `met=0` → `epic close` refuses; with `met=1` → the condition passes | spec:§6.4 |
+| TC-DIM-44 | this reference §8 / `corrects` | contract | unit | `worklog add --corrects N` whose state differs from row N's state → refused: a correction's state must equal the corrected row's | spec:§5.7 |
+| TC-DIM-45 | this reference §8 / `corrects` | contract | unit | `worklog add --corrects N` where N is itself a correction row → refused: the target must be an original row | spec:§5.7 |
+| TC-DIM-46 | this reference §8 / `corrects` | contract | cli | correction rows are excluded **by name** from R6 → a correction of a DONE row does not double the DONE count R6 checks | spec:§7 |
+| TC-DIM-47 | this reference §8 / `corrects` | contract | cli | correction rows are excluded from R10's idle clock → appending one does not reset `idle_days` | spec:§7 |
+| TC-DIM-48 | this reference §8 / `corrects` | contract | cli | correction rows are excluded from close condition (2) → an epic whose only new rows are corrections still closes | spec:§6.4 |
+| TC-DIM-49 | this reference §8 / `corrects` × close provenance | char | cli | whether the close-provenance scoping reaches `--corrects` rows on an epic that arrived CLOSED through `import` — pin whether such a row is admitted | SS-20 |
+| TC-DIM-50 | this reference §8 / `V-<n>` in `worklog.story` | contract | cli | `worklog add --story V-1` on a **CLOSED** epic → accepted; the row is FK-free by design and no `stories` row is required | spec:§5.7, §6.2 |
+| TC-DIM-51 | this reference §8 / `V-<n>` in `worklog.story` | contract | cli | the same on an ACTIVE epic → the `not-closed` refusal, exit 1 | spec:§6.2 |
+| TC-DIM-52 | this reference §8 / `V-<n>` in `worklog.story` | char | cli | a **DISSOLVED** epic is terminal and not CLOSED: §6.4's post-close list admits `V-n` there while §5.7 and §6.2 require CLOSED — pin which the binary applies | T-14 |
+| TC-DIM-53 | this reference §8 / `V-<n>` in `worklog.story` | contract | cli | R4 is the guard behind the FK-free design → `verify` reports a structurally malformed `V-n` row | spec:§7 |
+| TC-DIM-54 | this reference §8 / `commits = 'legacy: …'` | contract | unit | the three-form domain, one representative each: `'<sha>'`, `'<sha>..<sha>'`, `'legacy: why'` → all three accepted by the column | spec:§5.7 |
+| TC-DIM-55 | this reference §8 / `commits = 'legacy: …'` | contract | unit | boundary outside the domain: a fourth form (neither a sha, a range, nor `legacy: …`) → refused by the column's declared domain, exit 1 | spec:§5.7 |
+| TC-DIM-56 | this reference §8 / `commits = 'legacy: …'` | contract | cli | close condition (5) accepts `legacy:` **visibly** → an epic whose worklog carries only `legacy:` rows closes, and the acceptance is reported rather than silent | spec:§6.4 |
+| TC-DIM-57 | this reference §8 / `commits = 'legacy: …'` | contract | cli | R5 skips `legacy:` by name and checks only non-`legacy:` commits through `git cat-file` → a `legacy:` row with an unresolvable why is green; a `'<sha>'` row naming a nonexistent object is red | spec:§7 |
+
+### 7.4 TC-DIM — instance and producer dimensions (the reference §8)
+
+D8 close provenance, D10 key family, D11 `--legacy`, D16
+`SELFTRACKED_SKIP=1`. Escalation (C) sits here. D16's P3 partition is the
+**three-member bypass set** the reference names: `SELFTRACKED_SKIP=1` (the
+only member that leaves a marker), `git commit -n` (whole chain skipped, no
+marker), and a commit made while the **binary is absent** (exit 0 at the
+generated pre-commit's first branch, no marker). The marker's
+write-then-convert **pair** is P2's 1-switch escalation and belongs to the
+sequence suite; only the write half is asserted here.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-DIM-58 | this reference §8 / close provenance | contract | cli | epic closed by `epic close` → the discriminator is an `epic` event carrying the close stamp; `epics.status` reads CLOSED either way | spec:§6.4, §7 |
+| TC-DIM-59 | this reference §8 / close provenance | contract | cli | epic that arrived CLOSED via `import` → the `story dissolve` carve-out does **not** apply, that epic never having passed this tracker's close gate | spec:§6.4 |
+| TC-DIM-60 | this reference §8 / close provenance | contract | cli | R16's population is verb-closed epics only → an import-CLOSED epic with a homed OPEN task raises no R16 finding | spec:§7 R16 |
+| TC-DIM-61 | this reference §8 / close provenance | char | cli | whether the `epic-exists` refusal of a re-declaring corpus reaches an epic in any status other than verb-closed — pin BACKLOG, ACTIVE, import-CLOSED and DISSOLVED | SS-59 |
+| TC-DIM-62 | this reference §8 / key family | contract | cli | a **configuration** key (e.g. `prime_cap`) → `config set` writes it, events-logged, instance-scoped | spec:§5.1, §6.2 |
+| TC-DIM-63 | this reference §8 / key family | contract | cli | a **system** key → `config set` refuses ("System meta keys (§5.1) are not settable here"), exit 1 | spec:§6.2 |
+| TC-DIM-64 | this reference §8 / key family | contract | unit | `active_verb` is transaction-scoped and **serializer-excluded** → a dump taken while no verb runs carries no `active_verb` row | spec:§5.1, §8.1 |
+| TC-DIM-65 | this reference §8 / `--legacy` | contract | cli | `import --file F --legacy` admitting a synthesized timestamp → accepted, and the imported rows are **events-marked** | spec:§5, §6.2 |
+| TC-DIM-66 | this reference §8 / `--legacy` | contract | cli | plain `import --file F` (no `--legacy`) carrying a synthesized timestamp → not admitted; a row's date derives from cited commits or an explicit date field instead | spec:§5, §6.2 |
+| TC-DIM-67 | this reference §8 / `--legacy` | contract | cli | `import --file F --legacy` writing `commits='legacy: why'` → accepted; the same value on a plain import → the relaxation is `--legacy`'s | spec:§6.2, §10 |
+| TC-DIM-68 | this reference §8 / `--legacy` × terminal insertion × events marking | contract | cli | 3-wise (C): **plain** `import` inserting a DONE task → succeeds, the matrices gating the UPDATE path only; its events row carries no `--legacy` mark | spec:§5, §10 |
+| TC-DIM-69 | this reference §8 / `--legacy` × terminal insertion × events marking | contract | cli | 3-wise (C): `import --legacy` inserting a DONE task with a synthesized timestamp → succeeds and the row is events-marked | spec:§5, §6.2, §10 |
+| TC-DIM-70 | this reference §8 / `--legacy` × terminal insertion × events marking | char | cli | 3-wise (C): §6.2 lists terminal insertion among `--legacy`'s relaxations while §5 and §10 make it open on **any** import — pin which reading the binary implements | T-13 |
+| TC-DIM-71 | this reference §8 / `SELFTRACKED_SKIP=1` | contract | cli | commit with `SELFTRACKED_SKIP=1` → selftracked's own gate in the generated pre-commit is bypassed; an incumbent hook chained behind it still runs by its own conventions | spec:§6.2, §9 |
+| TC-DIM-72 | this reference §8 / `SELFTRACKED_SKIP=1` | contract | cli | the same commit → the **R15 marker is still written**: the bypass does not suppress the record | spec:§7 R15, §9 |
+| TC-DIM-73 | this reference §8 / `SELFTRACKED_SKIP=1` | contract | cli | bypass-set member 2: `git commit -n` → the whole chain is skipped and **no** marker is written | spec:§9 |
+| TC-DIM-74 | this reference §8 / `SELFTRACKED_SKIP=1` | contract | cli | bypass-set member 3: commit made while the **binary is absent** → the generated pre-commit exits 0 at its first branch, no marker written | spec:§9 |
+
+## 8. The observation surfaces
+
+The reference §9's eighteen surface rows and §9.1's reading rules. One case
+per surface contract — the field-order pins, the caps, and the orderings the
+specification actually states — with the `SS-48`/`SS-58` family pinned as
+`char` at each surface whose cell carries it, and `T-6`, `T-8` and `T-16`
+pinned once each per P8. Two adjudicated defects are §10's and are not
+duplicated here: **#97** (`triage[]`/`totals.triage` counting parked
+NEEDS-TRIAGE tasks) and **#108** (an ignored `--json`).
+
+Two P4 partitions are declared for this section. **`prime_cap`**: cases at
+the cap (exactly `prime_cap` rows) and at cap+1 (one more), against both a
+capped list and a never-capped one. **`state`'s event window**: exactly 10
+events and 11 events.
+
+### 8.1 TC-OBS — `prime` and its human digest (the reference §9)
+
+`prime` is the only surface whose **field order** is contractual, and the
+oracle pins exactly two adjacencies outright while leaving the rest stated by
+reference to a payload struct — `T-8`, pinned once below and never resolved.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-OBS-01 | this reference §9 / `prime` | contract | cli | `prime --json` on a seeded tracker → the payload carries exactly the fourteen named fields, `migrated` excepted per TC-OBS-03 | spec:§11.1 |
+| TC-OBS-02 | this reference §9 / `prime` | contract | cli | field-order pin 1: `instance` is the **first** field of the payload, immediately before `epics_active[]` | spec:§11.1 |
+| TC-OBS-03 | this reference §9 / `prime` | contract | cli | field-order pin 2: `notices[]` sits immediately after `sprint_goals[]` and immediately before `totals{}` | spec:§11.1 |
+| TC-OBS-04 | this reference §9 / `prime` | contract | cli | `migrated` is **absent** on an invocation that did not migrate and **present** on the one that did | spec:§11.1, §8.6 |
+| TC-OBS-05 | this reference §9 / `prime` | char | cli | the order of every field other than the two pinned adjacencies is stated by struct reference only — pin the emitted order so drift is detectable | T-8 |
+| TC-OBS-06 | this reference §9 / `prime` | contract | cli | cap boundary: exactly `prime_cap` (default 20) backlog rows → all 20 returned; `totals{}` reads 20 | spec:§11.1 |
+| TC-OBS-07 | this reference §9 / `prime` | contract | cli | cap boundary + 1: 21 backlog rows → 20 returned, `totals{}` reads **21** — the list is a capped sample, the total is authoritative | spec:§11.1 |
+| TC-OBS-08 | this reference §9 / `prime` | contract | cli | `config set prime_cap 5` → the capped lists return 5, the cap following the configuration key rather than the literal 20 | spec:§11.1, §5.1 |
+| TC-OBS-09 | this reference §9 / `prime` | contract | cli | never-capped lists: 21 active epics, 21 `sprint_goals[]` entries and 21 notices → **all** returned, no truncation | spec:§11.1 |
+| TC-OBS-10 | this reference §9 / `prime` | contract | cli | orderings: backlog-type lists id ASC, `stale[]` path ASC, epic lists slug ASC — fixtures inserted in a different order than they must be emitted | spec:§11.1 |
+| TC-OBS-11 | this reference §9 / `prime` human digest | contract | cli | `prime` without `--json` → `instance` is the first token of the first line, before `active epics:` | spec:§11.1 |
+| TC-OBS-12 | this reference §9 / `prime` human digest | contract | cli | each notice is rendered as a sentence **before** its counter line; the digest is otherwise outside the stable contract and nothing else about it is asserted | spec:§11.1 |
+
+### 8.2 TC-OBS — the entity read surfaces (the reference §9)
+
+`show`, `list`/`ready`, `epic list`/`epic show`, `log`, `paths ls`/`config ls`,
+`rel tree`/`rel cycles`. This is where `SS-48` lives: several surfaces state
+an ordering and the rest state none, which is what makes the remainder a
+silence rather than a convention. Each silent surface gets its own `char`
+row; `epic show`'s artifact list is **not** among them, its ordering being
+stated.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-OBS-13 | this reference §9 / `show <ref>` | contract | cli | task with linked artifacts → `show` lists them (forward direction) | spec:§6.2 |
+| TC-OBS-14 | this reference §9 / `show <ref>` | contract | cli | artifact ref → `show` lists the tasks **and** epics that link it (reverse direction) | spec:§6.2 |
+| TC-OBS-15 | this reference §9 / `show <ref>` | contract | cli | story ref → `show` lists its episodes | spec:§6.2 |
+| TC-OBS-16 | this reference §9 / `show <ref>` | contract | cli | artifacts ordered class → scope → relpath, with the fixture inserted in the reverse of that order | spec:§6.2 |
+| TC-OBS-17 | this reference §9 / `show <ref>` | contract | cli | an archived artifact is marked `(role, archived)` in the listing | spec:§6.2 |
+| TC-OBS-18 | this reference §9 / `list` / `ready` | contract | cli | `ready` is `v_ready`: OPEN, unparked, every `depends` target terminal → a task with one non-terminal `depends` target is absent; with all targets terminal it appears | spec:§5, §6.2 |
+| TC-OBS-19 | this reference §9 / `list` / `ready` | contract | cli | `ready` emits id order, stated for the view and restated in the verb's row | spec:§5, §6.2 |
+| TC-OBS-20 | this reference §9 / `list` / `ready` | char | cli | `list`'s own ordering is stated nowhere — `v_backlog`'s `ORDER BY id` is the view's property and no section ties the verb to it; pin what `list` emits | SS-48 |
+| TC-OBS-21 | this reference §9 / `list` / `ready` | char | cli | whether the default `list`, `epic list` and `epic show` include **terminal** entities is unstated; pin each surface's default | SS-21 |
+| TC-OBS-22 | this reference §9 / `epic list [--active]` / `epic show SLUG` | contract | cli | `epic show SLUG` artifact ordering **is** stated — class → scope → relpath, archived marked `(role, archived)` — asserted against a reverse-ordered fixture | spec:§6.2 |
+| TC-OBS-23 | this reference §9 / `epic list [--active]` / `epic show SLUG` | char | cli | no ordering over epics, and none over `epic show`'s criteria or stories, and no cap over anything — pin what each emits | SS-48 |
+| TC-OBS-24 | this reference §9 / `log <ref> [--limit N]` | contract | cli | `log <ref>` returns the events of **that entity only**, the `events_entity` index filter being the stated contract | spec:§5.9, §6.2 |
+| TC-OBS-25 | this reference §9 / `log <ref> [--limit N]` | contract | cli | an entity whose verdict was superseded → both the superseded and the current verdict appear: the trail is the ratification record | spec:§5.9 |
+| TC-OBS-26 | this reference §9 / `log <ref> [--limit N]` | contract | cli | `--limit 1` against an entity with three events → exactly one row | spec:§6.2 |
+| TC-OBS-27 | this reference §9 / `log <ref> [--limit N]` | char | cli | the value `--limit` takes when the flag is **omitted** is unstated — pin the row count against an entity with many events | SS-41 |
+| TC-OBS-28 | this reference §9 / `log <ref> [--limit N]` | char | cli | beyond the entity filter no ordering is stated for `log`'s output — pin the emitted order | SS-48 |
+| TC-OBS-29 | this reference §9 / `paths ls` / `config ls` | contract | cli | `paths ls` lists the dictionary rows, each with its `(class, scope)`, root and `ephemeral` flag | spec:§6.2 |
+| TC-OBS-30 | this reference §9 / `paths ls` / `config ls` | char | cli | whether `config ls` lists the **system** keys as well as the configuration keys is unstated — §6.2 constrains `config set` and says nothing about `ls`; pin the key set | SS-58 |
+| TC-OBS-31 | this reference §9 / `paths ls` / `config ls` | char | cli | neither an ordering nor a cap is stated for either listing — pin both surfaces' emitted order against a multi-row fixture | SS-48 |
+| TC-OBS-32 | this reference §9 / `rel tree <id>` / `rel cycles` | contract | cli | `relates` is queried **undirected**: an edge stored A→B is returned by `rel tree` rooted at B as well as at A | spec:§6.2 |
+| TC-OBS-33 | this reference §9 / `rel tree <id>` / `rel cycles` | contract | cli | a cycle among `relates` edges → `rel cycles` reports it; an acyclic graph → empty report | spec:§6.2 |
+| TC-OBS-34 | this reference §9 / `rel tree <id>` / `rel cycles` | char | cli | no ordering and no cap is stated for either report — pin both against a fixture large enough to show an order | SS-48 |
+
+### 8.3 TC-OBS — the checking surfaces (the reference §9)
+
+`stale`, `criteria check`, `verify` and the `make gates` drift step. `verify`
+carries the most contract of any surface here — R1's three conjuncts with the
+second one **gated**, and `--fast`'s two-sided partition — and it carries two
+of the three tensions this section pins, `T-6` and `T-16`.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-OBS-35 | this reference §9 / `stale [--since REF] [--quiet]` | contract | cli | git-changed files ∩ resolved non-ephemeral artifact links of non-terminal work → only files satisfying **both** halves are reported | spec:§6.2 |
+| TC-OBS-36 | this reference §9 / `stale [--since REF] [--quiet]` | contract | cli | output ordered path ASC, deterministic across two runs on the same fixture | spec:§6.2 |
+| TC-OBS-37 | this reference §9 / `stale [--since REF] [--quiet]` | char | cli | which statuses "non-terminal work" selects is unstated across three vocabularies, LABEL included — pin the selection set | SS-50 |
+| TC-OBS-38 | this reference §9 / `stale [--since REF] [--quiet]` | char | cli | the `--since` default when `stale` is invoked bare is unstated (the hook passes `--since HEAD` explicitly, which states the hook's choice) — pin the verb's | SS-42 |
+| TC-OBS-39 | this reference §9 / `stale [--since REF] [--quiet]` | char | cli | `stale --quiet` semantics are stated only for `verify` — pin what `--quiet` suppresses and what it still prints | SS-29 |
+| TC-OBS-40 | this reference §9 / `criteria check SLUG` | contract | cli | epic with two runnable criteria, the first failing → the run **stops at the first failure** and the second is not executed | spec:§6.2 |
+| TC-OBS-41 | this reference §9 / `criteria check SLUG` | contract | cli | any failure → **exit 1**, and pass/fail plus timestamp is recorded as evidence on a non-terminal epic | spec:§6.2 |
+| TC-OBS-42 | this reference §9 / `criteria check SLUG` | contract | cli | terminal epic → the run happens, **records nothing**, prints that it did not, and still exits 1 on a failure: the carve-out is scoped to persistence | spec:§6.2, §6.4 |
+| TC-OBS-43 | this reference §9 / `criteria check SLUG` | char | cli | an epic with **no runnable criterion at all** is unstated — pin the output and the exit code | SS-13 |
+| TC-OBS-44 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | Stage 0 is `integrity_check` + `foreign_key_check`; a database failing either is reported before any Stage-1 rule runs | spec:§7 |
+| TC-OBS-45 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | Stage 1 runs R1–R13, R15 and R16 on a full `verify`; each rule id is reachable in the output | spec:§7 |
+| TC-OBS-46 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | R1's conjuncts 1 and 3 **always run**: a tracked dump differing from its regeneration is red, and a `STATE.md` differing from its render is red, on any database | spec:§7 R1 |
+| TC-OBS-47 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | R1's conjunct 2 gate, closed side: with a DB-only rule (R6–R9, R12) reporting a violation → the Serialize/Deserialize round trip is **skipped entirely, parse step included** | spec:§7 R1 |
+| TC-OBS-48 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | R1's conjunct 2 gate, open side: with every DB-only rule green → the round trip runs and a tracked dump that violates the load grammar is reported | spec:§7 R1 |
+| TC-OBS-49 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | the accepted consequence: a load-grammar-violating dump stays unreported for exactly as long as a DB-only violation stands, and is reported on the next clean run — detection delayed, never lost | spec:§7 R1 |
+| TC-OBS-50 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | `--fast` = `quick_check` + `foreign_key_check` + every pure-SQL Stage-1 rule + R15, and skips **only** R1, R2, R3, R5, R11 and R13 | spec:§7 |
+| TC-OBS-51 | this reference §9 / `verify [--quiet] [--fast]` | char | cli | whether R16 runs under `--fast` is stated both ways by omission in one passage — pin it via `--quiet`'s stderr line, which names the advisory rules that ran | T-16 |
+| TC-OBS-52 | this reference §9 / `verify [--quiet] [--fast]` | char | cli | `--fast` skips R13 while §7's own `--quiet` example line names R13 among the advisories it prints — pin what `verify --fast --quiet` actually names | T-6 |
+| TC-OBS-53 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | `--quiet` prints **exactly one** stderr line when the run is red-free but advisory findings exist; with no advisories and no reds it prints none | spec:§7 |
+| TC-OBS-54 | this reference §9 / `make gates` — the installed-copy drift step | contract | cli | byte-for-byte with no tolerance over the three-pair data list; a planted one-byte divergence is red | spec:§16 |
+| TC-OBS-55 | this reference §9 / `make gates` — the installed-copy drift step | contract | cli | the step names what it does **not** compare (`.claude/settings.json`) and a divergence there is not reported | spec:§16 |
+| TC-OBS-56 | this reference §9 / `make gates` — the installed-copy drift step | contract | cli | the drift step is **one step inside** `make gates` — the target also loads build/vet/test, the red fixtures, lint, govulncheck and the e2e suite — so the target's exit code is not a drift verdict | spec:§16 |
+| TC-OBS-57 | this reference §9 / `make gates` — the installed-copy drift step | char | cli | what the comparison does when one side is **missing** rather than different is unstated — pin the outcome for an absent installed copy | SS-44 |
+
+### 8.4 TC-OBS — the file, dump and history surfaces (the reference §9)
+
+`state`/`STATE.md`, `dump` and the tracked dump, the migration's stderr
+notice, the post-commit sidecar comparison, and `git log -p`. These are the
+surfaces whose contract is a byte sequence rather than a field set, so the
+cases assert determinism and diff shape.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-OBS-58 | this reference §9 / `state` / `STATE.md` | contract | cli | fixed sections in a fixed order; two renders of the same database are byte-identical | spec:§6.2 |
+| TC-OBS-59 | this reference §9 / `state` / `STATE.md` | contract | cli | event-window boundary: exactly 10 events → all 10 rendered; 11 events → the **last 10** only | spec:§6.2 |
+| TC-OBS-60 | this reference §9 / `state` / `STATE.md` | contract | cli | R1's third conjunct: a hand-edited `STATE.md` no longer byte-equals its render → `verify` red, and this conjunct runs even when conjunct 2 is gated shut | spec:§7 R1 |
+| TC-OBS-61 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | unit | fixed table order with `events` **last**, and rows `ORDER BY` the full primary key — asserted against a fixture inserted in a different order | spec:§8.1 |
+| TC-OBS-62 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | cli | a status flip diffs as **two** lines against the previous dump | spec:§8.2 |
+| TC-OBS-63 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | cli | `story done` diffs as **three** lines | spec:§8.2 |
+| TC-OBS-64 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | cli | `story unblock` diffs as the **two-line** shape, its resolution prose riding in the events line rather than in a third line | spec:§8.2 |
+| TC-OBS-65 | this reference §9 / `dump [--stdout]` and the tracked dump | char | cli | whether `dump --stdout` updates the divergence sidecar is unstated — pin the sidecar's value before and after | SS-33 |
+| TC-OBS-66 | this reference §9 / `dump [--stdout]` and the tracked dump | char | cli | whether `dump` also rewrites `STATE.md` is unstated (the hook invokes `dump` and `state` separately) — pin `STATE.md`'s mtime and content across a bare `dump` | SS-27 |
+| TC-OBS-67 | this reference §9 / the migration's stderr notice | contract | cli | an invocation that migrates prints `vK→vN` to **stderr**; one that does not prints nothing | spec:§8.6 |
+| TC-OBS-68 | this reference §9 / the migration's stderr notice | contract | cli | **no output-limiting flag suppresses it**: the notice still appears under `--json` and under `--quiet` | spec:§8.6 |
+| TC-OBS-69 | this reference §9 / the migration's stderr notice | contract | cli | `prime`'s `migrated` field and the stderr notice report the same migration on the same invocation | spec:§8.6, §11.1 |
+| TC-OBS-70 | this reference §9 / the post-commit hook's sidecar comparison | contract | cli | a commit carrying a stale `dump.sql` → the post-commit hook warns on the blob/sidecar mismatch — the only in-repo trace a `git commit -n` bypass leaves | spec:§9 |
+| TC-OBS-71 | this reference §9 / the post-commit hook's sidecar comparison | contract | cli | warn-only: the comparison never fails a commit, the commit having already happened — exit 0 with the warning present | spec:§9 |
+| TC-OBS-72 | this reference §9 / `git log -p .selftracked/dump.sql` | contract | cli | a fresh clone → `git log -p .selftracked/dump.sql` reproduces every state change in git's own ordering, with no local database present | spec:§12 |
+
+### 8.5 TC-OBS — the reading rules (the reference §9.1)
+
+The eleven rules that are easy to get wrong. Two are excluded here and named
+in the trailer: the `totals.triage`/`triage[]` row is task **#97** and belongs
+to §10, and `T-5` is **withdrawn — misfiled** so P8 gives it no case (its
+underlying rule, `prime` being read-only except for the salt while any verb
+may migrate, is asserted below as an ordinary contract). P3 partition for the
+reference-form rule: `#14` (the JSON rendering), `14` (the bare integer the
+CLI also accepts), `epic:SLUG`, `SLUG/SID`.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-OBS-73 | this reference §9.1 / `totals{}` is the authoritative count | contract | cli | with more rows than `prime_cap`, `totals{}` reports the true counts while the lists carry capped samples | spec:§11.1 |
+| TC-OBS-74 | this reference §9.1 / `totals{}` is the authoritative count | contract | cli | `parked` has **no separate scalar**: it is a `totals` member and appears nowhere else in the payload | spec:§11.1 |
+| TC-OBS-75 | this reference §9.1 / `criteria_unmet` is a count, never criterion text | contract | cli | an epic with two unmet criteria → `criteria_unmet` is the integer 2; no criterion text appears in the payload | spec:§11.1 |
+| TC-OBS-76 | this reference §9.1 / `criteria_unmet` is a count, never criterion text | contract | cli | `prime` carries exactly two prose-class fields — the epic `goal` line and the story `title` in `sprint_goals[]` entries — and no third | spec:§11.1 |
+| TC-OBS-77 | this reference §9.1 / `notices[]` entries are typed `{code, epic}` | contract | cli | a notice renders as `{code, epic}`, never prose; v0 emits exactly one code, `no-workable-story` | spec:§11.1 |
+| TC-OBS-78 | this reference §9.1 / `notices[]` entries are typed `{code, epic}` | contract | cli | notices are ordered code ASC then epic ASC, deterministic across two runs on a multi-notice fixture | spec:§11.1 |
+| TC-OBS-79 | this reference §9.1 / A terminal epic appears in none of `prime`'s epic lists at all | contract | cli | a CLOSED epic and a DISSOLVED epic → absent from `epics_active[]`, `epics_paused[]` **and** `epics_backlog[]` | spec:§9, §11.3 |
+| TC-OBS-80 | this reference §9.1 / A `sprint_goals[]` entry can belong to a PAUSED epic | contract | cli | PAUSED epic with an IN-PROGRESS story → its `sprint_goals[]` entry is present, while `ready[]`/`blocked[]` nest under `epics_active[]` only | spec:§11.1 |
+| TC-OBS-81 | this reference §9.1 / Advisory findings never affect the exit code | contract | cli | a run whose only findings are R10, R11, R13, R15 and R16 → exit 0 | spec:§7 |
+| TC-OBS-82 | this reference §9.1 / Advisory findings never affect the exit code | contract | cli | `--quiet` on that run → one stderr line naming the advisory **rules**, not their instances | spec:§7 |
+| TC-OBS-83 | this reference §9.1 / Note, verdict, reason and DoD text never ride in `prime` | contract | cli | a task with a note, a story with a DoD and a blocked story with a reason → none of those strings appears in `prime`'s payload; each is reachable via `show`/`log` | spec:§11.1 |
+| TC-OBS-84 | this reference §9.1 / JSON renders tasks as `"#14"` | contract | cli | JSON output renders a task id as the string `"#14"`; the CLI accepts `14`, `#14`, `epic:SLUG` and `SLUG/SID` as refs, an unquoted `#` starting a shell comment | spec:§4 |
+| TC-OBS-85 | this reference §9.1 / `prime` is read-only except for creating the salt | contract | cli | `prime` on a tracker with no salt → the salt is created and nothing else is written; the verb's own body is otherwise read-only | spec:§6.1, §11.1 |
+| TC-OBS-86 | this reference §9.1 / `prime` is read-only except for creating the salt | contract | cli | the version gate escalates ahead of the body: a read verb against an older `user_version` migrates, then runs its body `query_only` | spec:§6.1, §8.6 |
+
+
+## 9. The bulk producers
+
+Three producers create state without walking the per-entity machines: `import`,
+`load` and the §8.6 schema migration. The reference §2 admits its §10 table into
+coverage derivation on the same footing as a transition table and every Creation
+field defers to it, so this section carries the cases the entity sections do not
+restate. Its three tables are P1 cells throughout: the producer table's three
+rows (§10, four content columns), the twenty obligation rows of §10.1, and the
+seven step rows of §10.2 — refusals included, a refused cell being a cell.
+
+Two boundaries with neighbouring sections are named once here. **Sequences** —
+re-`import` into an instance already carrying an epic's worklog rows, and the
+E-DB version gate's migration race — are P2 escalations and live in §11; every
+case below is 0-switch, and the events-determinism case is therefore stated on
+fresh instances only. **Adjudicated defects** on this surface — #109
+(materialized stories' status and their absence from the counts line), #117
+(the placeholder→`legacy:` conversion firing only on DONE rows), #123 (an `a..b`
+citation resolving only its right endpoint), #112 (corpus-supplied tokens echoed
+unbounded into refusals) and #130 (duplicate rows on re-import) — carry their
+regression cases in §10 and are not duplicated here; the cases below assert only
+the obligation-row halves those tasks do not own.
+
+### 9.1 TC-IMP — import (the reference §10.1)
+
+The state space is a source corpus and the rows it inserts; the "events" are the
+importer's own steps — date resolution, ordering, materialization, events
+marking, the counts line, and the two refusal doors. Equivalence-class
+partitions used below, named per P3. **D1, the date-source ladder** (§10.1 row
+1): {git-derived from the newest resolvable cited commit's author date; the
+row's explicit date field; the import time}. **D2, the commit cell** (row 7):
+{resolvable sha; sha-shaped but unresolvable; non-sha placeholder token}. **D3,
+git-vs-explicit agreement** (row 5): {same UTC calendar day; different UTC
+calendar day}. **D4, corpus emptiness** (rows 10–11): {no row of any kind; paths
+only; entity rows present; unknown or mis-cased heading}. **D5, reader** (row
+14): {`md-table`, five enumerated lower-case sections; `json`, an open set}.
+P4 boundaries sit on both sides of the two date bounds — the import moment and
+the earliest commit touching the source file — each with its git-derived exempt
+counterpart.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-IMP-01 | this reference §10 / `import --file F [--format md-table\|json] [--legacy]` × Can produce | contract | cli | corpus declaring a DONE task, a WONT-DO task and a CLOSED epic → `import` → all three inserted in terminal status, exit 0 (matrices gate the UPDATE path only) | spec:§1.1, §5, §10 |
+| TC-IMP-02 | this reference §10 / `import --file F …` × Can produce | char | cli | one corpus per reader carrying artifact, artifact-link and task-link shaped sections → import → pin, per reader, which of the three tables receives rows | SS-18 |
+| TC-IMP-03 | this reference §10 / `import --file F …` × Can produce | char | cli | corpus parseable by exactly one reader, `--format` omitted → import → pin which reader runs and the exit | SS-40 |
+| TC-IMP-04 | this reference §10 / `import --file F …` × Can produce | char | cli | corpus inserting a DONE task **without** `--legacy` → import → pin whether terminal insertion is admitted outside `--legacy` | T-13 |
+| TC-IMP-05 | this reference §10 / `import --file F …` × Compensating control | contract | cli | terminal task imported with the importer's `import` events row present → `verify` R12 → clean, exit 0 | spec:§7 R12 |
+| TC-IMP-06 | this reference §10 / `import --file F …` × Compensating control | pending | cli | imported DONE task whose only events row is a bare `create` → `verify` R12 → flagged (matching needs a row whose detail records the transition into the current terminal status) | pending #135 |
+| TC-IMP-07 | this reference §10 / `import --file F …` × Compensating control | pending | cli | corpus whose `stories` section declares a DONE story and writes no events row → `verify` R12 → the story is in scope and is flagged | pending #135 |
+| TC-IMP-08 | this reference §10.1 / Date sourcing, per row, best primary source first | contract | cli | worklog row citing one resolvable sha whose author and committer dates differ → import → row date is the **author** date | spec:§6.2 |
+| TC-IMP-09 | this reference §10.1 / Date sourcing, per row, best primary source first | contract | cli | row with no commit cell and an explicit date field → import → row date is the explicit field (ladder step 2) | spec:§6.2 |
+| TC-IMP-10 | this reference §10.1 / Date sourcing, per row, best primary source first | contract | cli | row with neither commit nor explicit date → import → row date is the import time (ladder step 3) | spec:§6.2 |
+| TC-IMP-11 | this reference §10.1 / Best-effort honesty about what that buys | contract | cli | row citing a squash-merge commit whose author date was rewritten → import → the rewritten author date is taken as written, no compensation applied | spec:§6.2 |
+| TC-IMP-12 | this reference §10.1 / One dictionary row per (class, scope) | contract | cli | corpus listing two paths sharing one (class, scope) → import → exactly one dictionary row | spec:§6.2, §10 |
+| TC-IMP-13 | this reference §10.1 / One dictionary row per (class, scope) | contract | cli | corpus listing one class under two scopes → import → two dictionary rows, counts line reports the paths inserted | spec:§6.2, §10 |
+| TC-IMP-14 | this reference §10.1 / "Slated as a future increment" maps to homing, not to parking | contract | cli | corpus row marked slated for a later increment → import → `tasks.epic` set to the homing epic and `parked` stays 0 | spec:§10 |
+| TC-IMP-15 | this reference §10.1 / Git outranks explicit dates | contract | cli | resolvable commit and explicit date field on the same UTC calendar day → import → no warning, exit 0 | spec:§6.2 |
+| TC-IMP-16 | this reference §10.1 / Git outranks explicit dates | contract | cli | commit author date 23:50 UTC day D, explicit field 00:10 UTC day D+1 (boundary) → import → warning emitted, git date wins, both values recorded | spec:§6.2 |
+| TC-IMP-17 | this reference §10.1 / Two date bounds, neither computing a date — and both scoped to what the importer could not derive | contract | cli | explicit date field exactly equal to the import moment → import → accepted, exit 0 | spec:§6.2 |
+| TC-IMP-18 | this reference §10.1 / Two date bounds, neither computing a date … | contract | cli | explicit date field one second after the import moment → import → refused | spec:§6.2 |
+| TC-IMP-19 | this reference §10.1 / Two date bounds, neither computing a date … | contract | cli | explicit date field exactly equal to the earliest commit touching F → import → accepted, nothing reported | spec:§6.2 |
+| TC-IMP-20 | this reference §10.1 / Two date bounds, neither computing a date … | contract | cli | explicit date field one day before the earliest commit touching F → import → **reported, not refused**, row inserted, exit 0 | spec:§6.2 |
+| TC-IMP-21 | this reference §10.1 / Two date bounds, neither computing a date … | contract | cli | clock-skewed commit whose author date is after the import moment, cited by a row → import → git-derived date exempt from the future bound, accepted | spec:§6.2; audit:second-pass §2.3 |
+| TC-IMP-22 | this reference §10.1 / Two date bounds, neither computing a date … | contract | cli | cited commit older than the earliest commit touching F (a copied-in file) → import → git-derived date exempt from the lower bound, nothing reported | spec:§6.2; audit:second-pass §2.3 |
+| TC-IMP-23 | this reference §10.1 / Two date bounds, neither computing a date … | contract | cli | row falling through to the import-time fallback → import → neither bound fires, exit 0 | spec:§6.2 |
+| TC-IMP-24 | this reference §10.1 / Commit-cell handling | contract | cli | DONE row whose commit cell holds a non-sha placeholder (template leftover prose) → import → `commits='legacy: …'` | spec:§6.2 |
+| TC-IMP-25 | this reference §10.1 / Commit-cell handling | contract | cli | DONE row whose commit cell holds a sha-shaped but unresolvable token → import → stored **verbatim**; full `verify` R5 flags it | spec:§6.2 |
+| TC-IMP-26 | this reference §10.1 / Ordering and materialization | contract | unit | one epic's episodes listed in descending resolved-date order in the corpus → import → `seq` assigned in ascending resolved-date order, corpus order discarded | spec:§6.2 (rev 3.60), §10 |
+| TC-IMP-27 | this reference §10.1 / Ordering and materialization | contract | unit | two episodes of one epic resolving to the same date → import → corpus order decides their relative `seq`, and only theirs | spec:§6.2 (rev 3.60) |
+| TC-IMP-28 | this reference §10.1 / Ordering and materialization | contract | unit | multi-epic corpus → import → each epic's `seq` run is contiguous and the contiguity trigger fires clean on INSERT | spec:§6.2, §10 |
+| TC-IMP-29 | this reference §10.1 / Ordering and materialization | contract | cli | worklog referencing `S-7` with no `stories` row for it → import → a story row for S-7 exists afterwards | spec:§6.2, §10 |
+| TC-IMP-30 | this reference §10.1 / Ordering and materialization | contract | cli | worklog referencing `V-2` → import → no story row is materialized for it | spec:§6.2, §10 |
+| TC-IMP-31 | this reference §10.1 / Ordering and materialization | contract | cli | one ledger row bundling three increments → import → three worklog rows | spec:§6.2, §10 |
+| TC-IMP-32 | this reference §10.1 / Events obligations | contract | unit | corpus of one BACKLOG task and one DONE task → import → one `import` events row per imported task, both | spec:§6.2, §10 (rev 3.53) |
+| TC-IMP-33 | this reference §10.1 / Events obligations | contract | unit | epic that is terminal **and** received worklog rows → import → exactly one epic `import` events row, never two | spec:§6.2, §10 (rev 3.53) |
+| TC-IMP-34 | this reference §10.1 / Events obligations | contract | unit | terminal epic that received no worklog rows → import → one epic row with empty detail | spec:§6.2, §10 (rev 3.53) |
+| TC-IMP-35 | this reference §10.1 / Events obligations | contract | unit | non-terminal epic that received no worklog rows → import → no epic `import` events row | spec:§6.2, §10 (rev 3.53) |
+| TC-IMP-36 | this reference §10.1 / Events obligations | contract | unit | three qualifying epics with unsorted slugs in the corpus → import → their rows appear in slug order | spec:§6.2, §10 (rev 3.53) |
+| TC-IMP-37 | this reference §10.1 / Events obligations | contract | unit | epic receiving worklog rows from all three ladder classes → import → detail carries the per-row date-source map in worklog `seq` order | spec:§6.2, §10 (rev 3.53) |
+| TC-IMP-38 | this reference §10.1 / Events obligations | contract | unit | same corpus → import → detail is a per-row map, not a single flat batch-time stamp | spec:§6.2, §10 (rev 3.53) |
+| TC-IMP-39 | this reference §10.1 / Events obligations | contract | cli | one file imported into two **fresh** instances → the two epic rows' details byte-agree (the determinism claim's stated bound) | spec:§6.2, §10 (rev 3.53) |
+| TC-IMP-40 | this reference §10.1 / Events obligations | contract | unit | imported terminal task whose `import` events row carries an arbitrary detail payload → `verify` R12 → clean; matching reads entity and event only | spec:§7 R12, §6.2 |
+| TC-IMP-41 | this reference §10.1 / Empty-corpus refusal | contract | cli | corpus from which no row of any kind is inserted → import → `{"code":"format"}`, exit 1 | spec:§6.2 |
+| TC-IMP-42 | this reference §10.1 / Empty-corpus refusal | contract | cli | paths-only corpus (boundary: zero on all four entity counters) → import → exit 0, green | spec:§6.2 |
+| TC-IMP-43 | this reference §10.1 / Empty-corpus refusal | contract | cli | JSON corpus of one `epics[]` row carrying only `criteria` → import → not empty, exit 0 (the test spans every section the importer writes) | spec:§6.2 |
+| TC-IMP-44 | this reference §10.1 / The refusal message distinguishes two causes — and a third case never reaches it | contract | cli | bare table with no heading at all → import → refusal names the format in use and the headings that format accepts | spec:§6.2 |
+| TC-IMP-45 | this reference §10.1 / The refusal message distinguishes two causes … | contract | cli | every recognized section present but empty → import → refusal says "recognized but no rows", distinguishable from the nothing-recognized message | spec:§6.2 |
+| TC-IMP-46 | this reference §10.1 / The refusal message distinguishes two causes … | pending | cli | md-table corpus with a mis-cased heading `Tasks` → import → reader-level `format` refusal naming the unknown section (bounded), the format in use, and the accepted headings | pending #134 |
+| TC-IMP-47 | this reference §10.1 / The refusal message distinguishes two causes … | contract | cli | corpus that is both unknown-headed and otherwise empty → import → the reader-level refusal fires first, before the verb-level empty-corpus test | spec:§6.2 (rev 3.61) |
+| TC-IMP-48 | this reference §10.1 / Counts line | contract | cli | corpus inserting all five kinds → import → `imported N path(s), N epic(s), N story(ies), N task(s), N worklog row(s) from F`, counts matching the rows | spec:§6.2 |
+| TC-IMP-49 | this reference §10.1 / Counts line | char | cli | JSON corpus of one epic carrying criteria → import → pin the green exit and the counts line reporting `1 epic(s)` and nothing of the criteria inserted | T-18 |
+| TC-IMP-50 | this reference §10.1 / Criteria are JSON-only | contract | cli | JSON corpus with `criteria` nested under an `epics[]` row → import → criteria rows inserted, exit 0 | spec:§10 |
+| TC-IMP-51 | this reference §10.1 / Criteria are JSON-only | contract | cli | md-table corpus carrying a `criteria` heading → import → refused; md-table's section set has no criteria section | spec:§10, §6.2 |
+| TC-IMP-52 | this reference §10.1 / Reader asymmetry | contract | cli | md-table corpora exercising each of `paths`, `epics`, `stories`, `tasks`, `worklog` with exact lower-case headings → import → all five accepted, and no sixth heading is | spec:§10 |
+| TC-IMP-53 | this reference §10.1 / Vocabulary rule | contract | cli | corpus field named after the flag that writes it → import → accepted; the same field under a non-flag name → refused | spec:§6.2, §10 |
+| TC-IMP-54 | this reference §10.1 / Vocabulary rule | contract | cli | a field history left two names for → import under each name → both accepted, and the refusal on both surfaces names both | spec:§6.2, §10 |
+| TC-IMP-55 | this reference §10.1 / Re-declaring an epic | contract | cli | corpus re-declaring an epic this tracker closed by verb → import → `epic-exists`, exit 1 | spec:§7 |
+| TC-IMP-56 | this reference §10.1 / Re-declaring an epic | char | cli | corpora re-declaring a BACKLOG, ACTIVE, PAUSED, import-CLOSED and DISSOLVED epic → import → pin each outcome and its code | SS-59 |
+| TC-IMP-57 | this reference §10.1 / Re-declaring an epic | contract | cli | children-only corpus referencing a verb-closed epic's slug → import → children inserted, exit 0; `verify` prints R16's advisory line and still exits 0 | spec:§7 |
+| TC-IMP-58 | this reference §10.1 / Two date regimes in one column | contract | cli | import a worklog row with a resolvable commit, then `worklog add` a live row → the imported row's date is the resolved increment-finish date, the live row's is the record time | spec:§6.2 |
+| TC-IMP-59 | this reference §10.1 / Out of reach in v0 | contract | cli | task rows in a source file with a long git history → import → task dates come from the explicit field or the import time, never from the file's git history | spec:§6.2 |
+| TC-IMP-60 | this reference §10.1 / What does not migrate | contract | cli | corpus pointer to a non-file target → import → degrades to a note; no path-dictionary or artifact row | spec:§10 |
+| TC-IMP-61 | this reference §10.1 / What does not migrate | contract | cli | owner steer recorded in campaign prose → import → lands as a task/epic note and **no** unblock events row is written | spec:§10 |
+| TC-IMP-62 | this reference §10.1 / What does not migrate | contract | cli | corpus carrying a prose registry, a narrative planning document and per-file status headers with index-sync gates → import → nothing is inserted for any of the three | spec:§10 |
+| TC-IMP-63 | this reference §10.1 / Preconditions on the source | contract | cli | corpus whose closed epic still carries non-terminal task cards → import → inserted as given, no reconciliation by the importer; the inconsistency surfaces only at `verify` | spec:§10 |
+
+### 9.2 TC-LOAD — load (the reference §10.2)
+
+`load` is a whole-database replacement, so the "state" is a dump text and the
+"events" are §10.2's seven steps in their stated order: the byte-equal DDL gate
+(1), the grammar whitelist (2), the loading posture (3), `meta` validation in
+three parts (4), the version stamp and load guard (5), Stage-0 plus the pre-rename
+battery (6), and §16's mandated fuzzing (7). Two P3 partitions are used.
+**S1, statement shape** at step 2: {conforming `INSERT` into a known table with
+the exact column list and literal tokens; a non-`INSERT` statement verb; an
+expression or function token inside `VALUES`; an unknown table; a known table
+with a wrong column list}. **S2, `meta` content** at step 4: {the schema-v1 five,
+well-formed; a required row missing; a row disagreeing with the header; a key
+outside the five; a value outside the domain `config set` enforces}. Parts (b)
+and (c) of step 4 ride task **#129** and are not in the shipped binary, so each
+is a `pending` case; both carry a paired `contract` case because the reference
+states today's truth and it is a security posture — the door that admits the
+planted row is what bricks `epic close` and what voids R10's tamper argument.
+`T-17`, which step 6 carries, is pinned once in §9.3 per P8. `--force`'s own
+semantics (the divergence recovery, the persisting-mark exit) belong to E-SIDECAR
+and E-DB and are not restated here.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-LOAD-01 | this reference §10 / `load [--force]` × Bypasses | contract | cli | dump whose rows sit in statuses no matrix path reaches from the live DB → `load` → whole DB replaced, no transition trigger fires, exit 0 | spec:§8.3, §8.5 |
+| TC-LOAD-02 | this reference §10.2 / step 1 | contract | cli | dump whose DDL block byte-equals the compiled-in canonical DDL for the header's version → parsing proceeds to step 2 | spec:§8.5 |
+| TC-LOAD-03 | this reference §10.2 / step 1 | contract | cli | DDL block differing from canonical by one whitespace character → refused; "not 'look valid', byte-equal" | spec:§8.5 |
+| TC-LOAD-04 | this reference §10.2 / step 1 | contract | cli | DDL block with a transition trigger's body relaxed → refused, unloadable | spec:§8.5 |
+| TC-LOAD-05 | this reference §10.2 / step 1 | contract | cli | DDL block with a CHECK body widened → refused, unloadable | spec:§8.5 |
+| TC-LOAD-06 | this reference §10.2 / the dump header's `schema_version` is normative | contract | cli | dump header naming version k with a `meta.schema_version` row naming j≠k → DDL(k)/whitelist(k) are selected before parsing and the disagreement is caught at step 4(a); the `meta` row never steers the parser | spec:§8.1 |
+| TC-LOAD-07 | this reference §10.2 / step 2 | contract | unit | `INSERT INTO <known table> (<exact column list>) VALUES (<literal tokens>)` → accepted by the whitelist | spec:§8.5 |
+| TC-LOAD-08 | this reference §10.2 / step 2 | contract | cli | a `PRAGMA` statement in the data region → hard refusal, **exit 2** | spec:§8.5 |
+| TC-LOAD-09 | this reference §10.2 / step 2 | contract | cli | an `ATTACH` statement in the data region → hard refusal, exit 2 | spec:§8.5 |
+| TC-LOAD-10 | this reference §10.2 / step 2 | contract | cli | arithmetic expression `1+1` as a `VALUES` token → hard refusal, exit 2 (no expression grammar at all) | spec:§8.5 |
+| TC-LOAD-11 | this reference §10.2 / step 2 | contract | cli | function call or sub-`SELECT` as a `VALUES` token → hard refusal, exit 2 | spec:§8.5 |
+| TC-LOAD-12 | this reference §10.2 / step 2 | contract | cli | `INSERT` into a table the schema does not define → hard refusal, exit 2 | spec:§8.5 |
+| TC-LOAD-13 | this reference §10.2 / step 2 | contract | cli | known table with the column list reordered, truncated or extended → hard refusal, exit 2 | spec:§8.5 |
+| TC-LOAD-14 | this reference §10.2 / step 2 | contract | cli | a non-`INSERT` statement verb (`UPDATE`, `DELETE`, `INSERT OR REPLACE`) in the data region → hard refusal, exit 2 | spec:§8.5 |
+| TC-LOAD-15 | this reference §10.2 / step 3 | contract | unit | observe the loading connection → `trusted_schema=OFF`, `cell_size_check=ON`, `mmap_size=0` and the capped `sqlite3_limit` values are in force | spec:§8.5 |
+| TC-LOAD-16 | this reference §10.2 / step 4 (a) | contract | cli | dump whose `meta` omits `schema_version` → refused (a missing row passes the grammar whitelist, so the check is explicit) | spec:§8.1, §8.5 |
+| TC-LOAD-17 | this reference §10.2 / step 4 (a) | contract | cli | dump whose `meta` omits `events_archived_through` → refused | spec:§8.1, §8.5 |
+| TC-LOAD-18 | this reference §10.2 / step 4 (a) | contract | cli | dump whose `meta.schema_version` row disagrees with the header → refused | spec:§8.1, §8.5 |
+| TC-LOAD-19 | this reference §10.2 / step 4 (b) | pending | cli | dump seating a sixth `meta` key `active_verb` → hard refusal naming the key, bounded | pending #129 |
+| TC-LOAD-20 | this reference §10.2 / step 4 (b) | contract | cli | the same dump on the shipped binary → load succeeds; `epic close` then refuses on the UNIQUE constraint its own INSERT trips, for the row's lifetime, with no verb able to remove it | audit:second-pass §2.4, #129 |
+| TC-LOAD-21 | this reference §10.2 / step 4 (c) | pending | cli | `idle_days` value outside the domain `config set` enforces → hard refusal naming key and domain | pending #129 |
+| TC-LOAD-22 | this reference §10.2 / step 4 (c) | pending | cli | `prime_cap` value outside its domain → hard refusal naming key and domain | pending #129 |
+| TC-LOAD-23 | this reference §10.2 / step 4 (c) | pending | cli | `production_globs` value outside its domain → hard refusal naming key and domain | pending #129 |
+| TC-LOAD-24 | this reference §10.2 / step 4 (c) | pending | cli | legitimately old dump carrying a pre-canonical spelling of a config value → refusal naming the repair | pending #129 |
+| TC-LOAD-25 | this reference §10.2 / step 4 (c) | contract | cli | any of the above on the shipped binary → the value loads unrefused, so a dump can seat a value no verb could have written and R10's tamper argument is void | spec:§8.5 (rev 3.65), #129 |
+| TC-LOAD-26 | this reference §10.2 / step 5 | contract | cli | successful load → `PRAGMA user_version` and `application_id` are stamped from the `meta.schema_version` row | spec:§8.5 |
+| TC-LOAD-27 | this reference §10.2 / step 5 | contract | cli | the verb immediately after a successful load → no migration notice on stderr, no re-migration | spec:§8.5, §8.6 |
+| TC-LOAD-28 | this reference §10.2 / step 5 | contract | cli | successful load → the §8.2 load guard is applied to the built database | spec:§8.5, §8.2 |
+| TC-LOAD-29 | this reference §10.2 / step 6 | contract | cli | dump whose build fails Stage-0 (`integrity_check` / `foreign_key_check`) → refused; the atomic rename never happens and the incumbent DB is unchanged | spec:§8.5 |
+| TC-LOAD-30 | this reference §10.2 / step 6 | contract | cli | dump carrying a boundary forgery R6–R9 catch → refused before the rename | spec:§8.5 |
+| TC-LOAD-31 | this reference §10.2 / step 6 | contract | cli | dump carrying a trail-less terminal state R12 catches → refused before the rename | spec:§8.5 |
+| TC-LOAD-32 | this reference §10.2 / step 6 | contract | cli | any step-6 refusal → the temp build is discarded and the original database file is byte-identical afterwards | spec:§8.5 |
+| TC-LOAD-33 | this reference §10.2 / step 7 | contract | fuzz | seed family **DDL-block mutations** — byte flips inside the canonical block, whitespace insertion and removal, trigger and CHECK body edits, statement reordering, truncation at each statement boundary; seeds step 1's byte-equality boundary | spec:§8.5, §16, adr:0001 |
+| TC-LOAD-34 | this reference §10.2 / step 7 | contract | fuzz | seed family **grammar-shape mutations** — statement-verb substitution, expression and function tokens in `VALUES`, unknown and renamed tables, column-list permutation and truncation, quoting/escape and literal-form variants, nesting and length extremes; seeds step 2's whitelist boundary | spec:§8.5, §16 |
+| TC-LOAD-35 | this reference §10.2 / step 7 | contract | fuzz | seed family **meta key/value mutations** — keys outside the schema-v1 five, duplicated and missing required keys, header/row version disagreement, out-of-domain and pre-canonical values for the three config keys; seeds step 4's three parts | spec:§8.5, §16 |
+
+### 9.3 TC-MIG — the schema migration (the reference §10 row 3)
+
+The migration is not a verb, so it bypasses nothing at the verb level; what binds
+it is the INSERT-firing gates on hydration (serializer PK order; per-epic worklog
+`seq` contiguity), then Stage-0 plus the same §8.5 load battery, then the atomic
+rename. Hydration has two declared sources — the live DB, or an old dump through
+the versioned whitelist. v0 ships schema version 1 and the transform machinery is
+policy ("the first transform is written when version 2 exists"), so every case
+below is designed against a synthetic DDL(2) plus transform fixture; that is why
+the vehicle is `unit` throughout. The E-DB version-gate matrix (this reference
+§7.3.1) and the migration race are covered by their own section and by §11's P2
+set, not here. `T-17` — §8.5's battery label naming R6–R9 and R12 against §7's
+fast partition, which also admits R4 and R10 — is pinned once, here, for both
+producers that carry it.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-MIG-01 | this reference §10 / schema migration (automatic, §8.6) × Bypasses | contract | unit | rows in terminal statuses hydrated into the DDL(N) build → no transition matrix is consulted (the hydration path is INSERT-based), rebuild succeeds | spec:§8.5, §8.6 |
+| TC-MIG-02 | this reference §10 / schema migration (automatic, §8.6) × Can produce | contract | unit | migration from version 1 to a synthetic version 2 → the renamed file is a database at DDL(2) carrying every hydrated row | spec:§8.6 |
+| TC-MIG-03 | this reference §10 / schema migration (automatic, §8.6) × Compensating control | contract | unit | hydration sourced from the live DB → rows emitted in serializer PK order → the INSERT-firing gates pass | spec:§8.6 |
+| TC-MIG-04 | this reference §10 / schema migration (automatic, §8.6) × Compensating control | contract | unit | hydration sourced from an old dump through the versioned whitelist (the fresh-clone path where the tracked dump sits below N) → same gates, rebuild succeeds | spec:§8.6 |
+| TC-MIG-05 | this reference §10 / schema migration (automatic, §8.6) × Compensating control | contract | unit | transform emitting rows out of serializer PK order → the rebuild aborts on the INSERT-firing gate | spec:§8.6 |
+| TC-MIG-06 | this reference §10 / schema migration (automatic, §8.6) × Compensating control | contract | unit | transform renumbering worklog rows and leaving a gap in one epic's `seq` → rebuild aborts on `worklog_seq_contiguous` | spec:§8.6 |
+| TC-MIG-07 | this reference §10 / schema migration (automatic, §8.6) × Compensating control | contract | unit | transform splitting one worklog row into two with each epic's `seq` re-emitted contiguously → rebuild passes | spec:§8.6 |
+| TC-MIG-08 | this reference §10 / schema migration (automatic, §8.6) × Compensating control | contract | unit | hydrated build failing Stage-0 → abort before the atomic rename, the original database untouched | spec:§8.5, §8.6 |
+| TC-MIG-09 | this reference §10 / schema migration (automatic, §8.6) × Compensating control | contract | unit | hydrated build carrying a boundary forgery R6–R9 catches → abort before the rename | spec:§8.5, §8.6 |
+| TC-MIG-10 | this reference §10 / schema migration (automatic, §8.6) × Compensating control | contract | unit | hydrated build carrying a trail-less terminal state R12 catches → abort before the rename | spec:§8.5, §8.6 |
+| TC-MIG-11 | this reference §10 / schema migration (automatic, §8.6) × Compensating control | char | unit | hydrated build carrying both a malformed correction row (R4) and an R10 violation → pin which of the two, if either, the pre-rename battery catches, for the migration and for `load` step 6 alike | T-17 |
+
+
+## 10. Regression cases — the adjudicated defects
+
+This section is derived by construction, not by selection: **one case per
+adjudicated defect task, none omitted**. The population is the tasks the two
+phase-2 divergence audits filed and the coordinator adjudicated — the first
+pass's five code bugs plus its minor-wart bundle (#93–#98) and the second
+pass's twenty-three (#101–#123), enumerated in `audit:first-pass §2.1`/`§2.3`
+and `audit:second-pass §2.1`. Rows are ordered by task id; every row is class
+`regression` and asserts the **fixed** contract the adjudication established,
+so every one is expected to fail until its task lands. Where a task's note
+leaves the fix *shape* open — a ruling, an amendment, or an owner call still
+owed — the case asserts the defect's **absence** (the observable that was
+wrong no longer occurs) and names whose decision fixes the rest; it never
+invents a contract the note does not state. #98 is a bundle task and carries
+one checklist case over its ten items, cited to `#98` as a whole.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-REG-01 | `#93` — `E-TASK / DUPLICATE × set-status … DUPLICATE --dup-of`; E-TASK invariant (b) | regression | cli | task A DUPLICATE `--dup-of B` → `set-status A DUPLICATE --dup-of C` → exactly one `duplicates` edge (A→C) and `dup_of = C`, `verify` green on R7; re-affirming the **same** target no longer surfaces a raw `UNIQUE constraint failed: task_links…` abort | `#93`, `audit:first-pass §2.1 (C-1)`, `spec:§5.6`, `spec:§7 R7` |
+| TC-REG-02 | `#94` — `E-EVENT / §6.5 invariant (b)` (R8); `E-EPIC / BACKLOG × epic activate`, `× epic pause --why`, `× epic dissolve --why` | regression | cli | no such epic slug / no such task id → `epic activate`, `epic pause`, `epic dissolve`, `park`, `unpark` and `config set` each refuse `not-found` at exit 1 with **no** events row written (the RowsAffected sweep, not the one function), and `verify` stays R8-green with no later exit-2 death | `#94`, `audit:first-pass §2.1 (E-2)`, `audit:second-pass §2.1`, `spec:§7 R8` |
+| TC-REG-03 | `#95` — `E-STORY / §5.3.2 / PLANNED × edit … --title` (epic non-terminal) | regression | cli | story on a non-terminal epic → `edit epic:SLUG/SID --title X --dod Y` → `--title` is not silently dropped: it is either applied and logged old→new, or refused naming `--title`; exit 0 never leaves the title unchanged without a word | `#95`, `audit:first-pass §2.1 (B-8)`, `spec:§6.2` |
+| TC-REG-04 | `#96` — `E-TASK / OPEN × set-status … DONE --note` and `× … WONT-DO --note` | regression | cli | OPEN task → `set-status <id> DONE` with no `--note` → exit 1, code `constraint`, and a **composed** message on the topic §6.3 illustrates (the missing closure note); no raw driver CHECK text and no SQLite extended code in `message` | `#96`, `audit:first-pass §2.1 (C-2)`, `spec:§6.2`, `spec:§6.3` |
+| TC-REG-05 | `#97` — `this reference §9.1 / totals.triage counts parked NEEDS-TRIAGE tasks`; `§9 / prime` | regression | cli | NEEDS-TRIAGE task, then `park --why R` → `prime --json` → the task is absent from `triage[]` **and** uncounted by `totals.triage` (parked leaves `ready` AND the triage queue), while `totals.parked` counts it | `#97`, `audit:first-pass §2.1 (H-1)`, `spec:§6.2`, `spec:§11.1` |
+| TC-REG-06 | `#98` — bundle; the ten surfaces the task names (no single oracle cell) | regression | cli | one checklist case, all ten items: (1) `story start` on an IN-PROGRESS story is not refused by a WIP message naming that same story; (2) `list --status A,B` does not silently match nothing at exit 0; (3) a repeated gate skip-mark does not silently overwrite the recorded moment; (4) `link archive` on an already-archived live `home` refuses readably; (5) `r11.go`'s "never fails the run" comment matches the no-git abort path (source check); (6) `load --force` prints its discarding summary only **after** the dump parses; (7) a whitespace-only `--resolution`/`--reason` is refused; (8) the use-`reopen` message uses one reference form throughout; (9) the overlap warning names every overlapping root, not only the first; (10) `normalizeGit`'s unparseable-date refusal is reachable or gone (source check) | `#98`, `audit:first-pass §2.3`, `audit:second-pass §2.1` |
+| TC-REG-07 | `#101` — `this reference §5.1.2 / worklog add --story V-N × CLOSED (by verb) / CLOSED (by import) / DISSOLVED`; `E-WORKLOG / §5.4.1 manual-append refusals` | regression | cli | CLOSED and DISSOLVED epics → `worklog add SLUG --story S1 --state DONE` (no `--corrects`), and on DISSOLVED `worklog add SLUG --story V-1` → each refusal names only routes the terminal-epic guard admits: no `story add`, no story transition, and no self-referential `worklog add --story V-N`; exit 1 | `#101`, `audit:second-pass §2.1`, `spec:§6.2`, `spec:§6.4` |
+| TC-REG-08 | `#102` — `E-STORY / §5.3.2 / PLANNED × edit …`; `E-EVENT / §6.5 invariant (c)` | regression | unit | story with a non-empty `dod` → `edit epic:SLUG/SID --dod new` → the `edit` events detail reads `dod: old→new` with **both** operands present and each bounded, as the epic-goal and task paths already emit; status untouched; same for `--consumes`/`--produces` | `#102`, `audit:second-pass §2.1`, `spec:§5.9`, `spec:§6.2` |
+| TC-REG-09 | `#103` — `E-TASK / OPEN × set-status … DUPLICATE --dup-of`; `this reference §9.1 / JSON renders tasks as "#14"` | regression | cli | canonical task reference → `set-status <id> DUPLICATE --dup-of '#14'` is accepted exactly as `--dup-of 14` (the value reaches `ref.Parse`), and the dup-chain refusal's printed `#NN` is a token the same flag accepts — the round trip closes | `#103`, `audit:second-pass §2.1`, `spec:§4`, `spec:§6.2` |
+| TC-REG-10 | `#104` — `E-TASK / DONE × reopen --why`; E-TASK invariant (d) | regression | unit | a terminal task row whose `parked` is non-empty (the branch exercised directly) → `reopen --why R` → an `unpark` events row with detail "auto-cleared by status transition" is appended beside the `reopen` row, mirroring `set-status` | `#104`, `audit:second-pass §2.1`, `spec:§5.5`, `spec:§6.2` |
+| TC-REG-11 | `#105` — `this reference §2.2 / invariant 2`; `E-PATH / Creation (paths set, paths move)`; `E-TASK / §5.5.2 × link` | regression | cli | `paths set 'cls<TAB>' work`, `paths move 'cls<LF>@s' work`, `link <id> 'doc:a<DEL>.md' --role evidence` → each refused at write time on the §8.1 set (`0x1F` and `0x7F` refused; `0x20`, `0x7E`, `0x80` and U+2028 stored), exit 1, nothing reaching `path_dictionary`, `artifacts` or `events`, and the tracked dump still parses under the §8.5 grammar | `#105`, `audit:second-pass §2.1`, `spec:§8.1` |
+| TC-REG-12 | `#106` — `E-EVENT / §6.5 invariant (b)` (R8 and its three-event exemption) | regression | unit | linked artifact reachable as `doc:./note.md` → `link archive <id> 'doc:./note.md'`, plus `config set idle_days 7` and `paths set research docs/research` → `events.entity` carries the **canonical** token in each case (the cleaned relpath as a §4 reference; the bare key; the bare `CLASS[@SCOPE]`), the value riding in `detail`; R8 resolves every non-exempt row and a lookup by the row's own token retrieves its history | `#106`, `audit:second-pass §2.1`, `spec:§5.9`, `spec:§7 R8` |
+| TC-REG-13 | `#107` — `E-EVENT / §6.5 invariant (c)`; `PAIR / fresh × a write verb starts` | regression | unit | an `edit` value whose multi-byte rune straddles the 40-byte edit prefix → the detail is cut at the **preceding rune boundary**; the regenerated `dump.sql` and `STATE.md` are valid UTF-8 (the serializer fixture carrying a `detail` value), and `import`'s identifier refusals bound the same way | `#107`, `audit:second-pass §2.1`, `spec:§8.1`, `spec:§5.9` |
+| TC-REG-14 | `#108` — `this reference §9 / preamble` (every verb carries `--json`) | regression | cli | for every verb the registry gives `--json` → a **successful** run with `--json` writes a document that parses as JSON on stdout at exit 0, in the per-verb shape #108's amendment states; the flag is never accepted and ignored | `#108`, `audit:second-pass §2.1`, `spec:§6.1` |
+| TC-REG-15 | `#109` — `this reference §10.1 / Ordering and materialization`; `§10.1 / Counts line` | regression | cli | md-table corpus whose worklog carries a DONE row with non-empty `commits` for a story the `stories` section omits → `import` materializes that story with the status its worklog rows imply (not the constant PLANNED), `verify` is green on R6, `load` accepts the dump the same import refreshed, and the counts line reports **rows inserted** including materialized stories, per the one-sentence clarification the fix lands | `#109`, `audit:second-pass §2.1`, `spec:§6.2`, `spec:§7 R6` |
+| TC-REG-16 | `#110` — `this reference §9 / show <ref>` | regression | cli | epic with one linked artifact → `show epic:SLUG` lists it forward as `class[@scope]:relpath (role)`, archived marked `(role, archived)`, ordered class → scope → relpath, and `show epic:SLUG --json` carries an `artifacts` key (empty slice, never nil, when there are none) | `#110`, `audit:second-pass §2.1`, `spec:§6.2` |
+| TC-REG-17 | `#111` — `this reference §9 / stale [--since REF] [--quiet]`; `this reference §2` exit-code contract | regression | cli | git not executable in the sandboxed environment → `stale` exits **2** (environment/infrastructure), not 1: nothing was denied and the verb produced no answer; a git process that ran and rejected a caller-supplied revision keeps whatever class #111's §6.1 amendment assigns it | `#111`, `audit:second-pass §2.1`, `spec:§6.1` |
+| TC-REG-18 | `#112` — `this reference §10.1 / Two date bounds, neither computing a date`; `§10.1 / The refusal message distinguishes two causes` (bounded echo) | regression | cli | corpus carrying a long printable task title, a long epic slug and a long story id → the refusals from `validateTerminal` (epic slug, task title, story epic+id) and `validateFutureIncrement` (task title) each echo the offending value **bounded** and quoted, exactly as `refuseIdentifier` already does, and a test pins the bound | `#112`, `audit:second-pass §2.1`, `audit:second-pass §2.4 (4)` |
+| TC-REG-19 | `#113` — `this reference §2 / X:check` (`SS-26`); `E-ALINK / Creation (link)` | regression | cli | `link` with an out-of-vocabulary `--role`, a duplicate `(task, artifact)` pair, and a dangling task/artifact FK → all three stay exit 1 with code `constraint`, and all three carry the message shape #113's ruling fixes for this class — applied identically to the four observed shapes (embedded DDL newlines and indentation, the appended extended code, a PRIMARY KEY reported as "UNIQUE constraint failed", an FK text naming neither side) | `#113`, `SS-26`, `audit:second-pass §2.1`, `spec:§6.1` |
+| TC-REG-20 | `#114` — `E-EPIC / epic close preconditions (5)` and `(2)` (the list declared beneath §5.1.1) | regression | cli | epic whose only DONE-with-commits witness for a DONE story is a **correction** row, and an epic whose trailing worklog row for a `V-` story is non-terminal → `epic close` decides each per the reconciled text (condition (5)'s correction qualifier dropped or added to §5.7's exclusion list; condition (2)'s story domain named); the blocker list's **content** is asserted, its emission order is not — no document states one | `#114`, `audit:second-pass §2.1`, `spec:§6.4`, `spec:§5.7` |
+| TC-REG-21 | `#115` — `E-TASK / Creation (--note; SS-52)` × `set-status` without `--note` | regression | cli | `create --title T --note N` → `set-status <id> OPEN` with no `--note` → N still exists on the events trail (the create event carrying it, or the transition logging the superseded note); asserted over the four unguarded targets — OPEN, NEEDS-TRIAGE, DUPLICATE and the IN-REVIEW self-edge | `#115`, `audit:second-pass §2.1`, `spec:§6.2`, `spec:§5.9` |
+| TC-REG-22 | `#116` — `E-WORKLOG / §5.4.1 manual-append refusals`; `this reference §5.1.2 / worklog add --story V-N × CLOSED (by verb)` | regression | cli | CLOSED epic → `worklog add SLUG --story V-abc --state DONE` and `--story V-` → refused at exit 1 on R4's `V-[0-9]+` shape with no row appended, while `--story V-1` is still accepted; `verify --fast` and the commit gate stay green (the table being append-only, no row may be admitted that R4 then flags) | `#116`, `audit:second-pass §2.1`, `spec:§7 R4`, `spec:§5.7` |
+| TC-REG-23 | `#117` — `this reference §10.1 / Commit-cell handling` | regression | cli | corpus with (a) a non-DONE row whose commit cell is a placeholder token and (b) a DONE row whose cell is a bare `legacy:` → the discarded cell text is at least warned on stderr as the unresolvable-sha case is, and the `legacy:` value stored is never the bare prefix (the empty reason defaulted, as the placeholder branch already does), so R5's skip-by-name does not hide an unexplained prefix; the DONE-only narrowing holds only as far as #117's §6.2 amendment writes it | `#117`, `audit:second-pass §2.1`, `spec:§6.2` |
+| TC-REG-24 | `#118` — `E-PATH / Creation (paths set CLASS[@SCOPE] ROOT)`; `SS-16` | regression | cli | `paths set 'cls@' work`, `paths set 'cls@a:b' work`, and `paths move CLASS <its current root>` → the empty-but-present scope and the colon-inside-scope are refused exactly as the artifact-reference parser refuses them (exit 1, no row written, no event, the seeded default row untouched), and the current-root move behaves the same with and without `--with-files` rather than refusing `exists` on one path and writing a self-referential `X -> X` event on the other; the re-set semantics of an existing `(class, scope)` are whatever SS-16's amendment settles | `#118`, `audit:second-pass §2.1`, `spec:§5.2`, `spec:§6.2` |
+| TC-REG-25 | `#119` — `E-CRIT / unmet, runnable ('$ ' prefix) × criteria met SEQ --evidence`; `E-EPIC / epic close precondition (3)` | regression | cli | criterion whose entire text is the two characters `$ ` → it is no longer attestable past execution: either the classifier reads it as runnable (so `criteria met` refuses it and condition (3) executes rather than reading `met=1`) or `criteria add` refuses the empty command — whichever #119 settles; the exit-0 hand-attestation no longer occurs | `#119`, `audit:second-pass §2.1`, `spec:§6.2`, `spec:§6.4` |
+| TC-REG-26 | `#120` — `E-CRIT / unmet, attested × criteria met SEQ --evidence` | regression | unit | criterion lookup against a corrupt or busy database → exit **2** in the environment/infrastructure class carrying the driver failure, never the `not-found` refusal; a genuinely absent SEQ still refuses `not-found` at exit 1 | `#120`, `audit:second-pass §2.1`, `spec:§6.1` |
+| TC-REG-27 | `#121` — `E-HOOKS / incumbent location, neither chained (or hooksPath unset) × init re-run`; E-HOOKS invariant (b) | regression | cli | host repository whose only incumbent hook is `commit-msg` (then `prepare-commit-msg`, then `pre-push`) → `init` prints the **chaining recipe covering both hooks** and never the `core.hooksPath` takeover command, the takeover printing only where `core.hooksPath` is unset **and** the incumbent hook location is empty; following the printed advice disables no host gate | `#121`, `audit:second-pass §2.1`, `audit:second-pass §2.4 (5)`, `spec:§9` |
+| TC-REG-28 | `#122` — `this reference §5.1.2 / criteria check × CLOSED (by verb) / CLOSED (by import) / DISSOLVED` | regression | cli | terminal epic (all three provenances) carrying one runnable criterion → `criteria check SLUG` records **nothing**: no `criteria` events row, no `dump.sql`/`STATE.md`/sidecar regeneration, and it prints that it did not, while still exiting 1 on a failing criterion — unless the owner's ruling on #122 amends the §6.2 sentence instead | `#122`, `audit:second-pass §2.1`, `spec:§6.2`, `spec:§6.4` |
+| TC-REG-29 | `#123` — `this reference §10.1 / Date sourcing, per row, best primary source first` | regression | cli | corpus row citing `a..b` where `b` is unresolvable and `a` resolves, and a second row whose range is written newest-to-oldest → the row is dated by the newest **resolvable** cited commit's author date rather than falling through to the explicit date, and a calendar-day (UTC) disagreement warns with both values recorded | `#123`, `audit:second-pass §2.1`, `spec:§6.2` |
+
+
+## 11. The sequence suite — the 1-switch escalations
+
+P2 grants consecutive-pair coverage only to the machines where a guard
+reads history or a prior event arms a later one; this section is that
+reserve, enumerated. Everything not listed here stays at the 0-switch
+floor of §§3–9. Two umbrella property rows close the section: the rapid
+state-machine model (format authority, recommendation 6) exercises random
+verb sequences against the table-backed machines with the transition
+matrices as preconditions and a green `verify` as the invariant, which
+covers pair orderings this enumeration does not name; the fileborne
+machines are excluded from the property model because their events are
+filesystem and git acts no in-process action generator can produce
+honestly (their pairs are the `cli` rows below).
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-SW-01 | E-SIDECAR / matching × external dump edit, then a write verb | contract | cli | commit a good pair → edit tracked `dump.sql` externally → any write verb refuses the divergence; `dump` then regenerates the pair (local-DB-is-good recovery, an operator act) → the next write verb succeeds | spec:§8.4 |
+| TC-SW-02 | E-SIDECAR / divergence refusal message names both directions | pending | cli | same setup as TC-SW-01 → the refusal names both recovery directions and the selecting git test | pending #132 |
+| TC-SW-03 | E-SIDECAR / absent × write verb, then `init --force` | contract | cli | delete `.selftracked/dump.hash` → a write verb refuses outright (the first pre-comparison arm) → `init --force` regenerates the derived pair and sidecar from the read-only DB → the write verb succeeds | spec:§8.4 (rev 3.56), spec:§9 (rev 3.47) |
+| TC-SW-04 | E-SIDECAR / tracked dump absent × write verb | contract | cli | delete tracked `dump.sql` with the sidecar present → the write verb's refusal is the second pre-comparison arm's own message, distinct from TC-SW-03's | spec:§8.4 (rev 3.56) |
+| TC-SW-05 | E-SIDECAR / pulled-dump-is-good recovery, then the skip marker | contract | cli | diverged state with a skip marker pending → `load --force` (the pulled-dump-is-good recovery) → the database is rebuilt and the marker is converted into its `gate-skip` events row; plain `load`'s behaviour in this state is pinned by TC-SKIP-10 and TC-PAIR-32, not asserted here | spec:§6.2, §7 R15, §8.4 |
+| TC-SW-06 | E-DB / behind × any verb, then the same verb again | contract | cli | open a v(N−1) database → any verb migrates first (stderr `vK→vN`, `prime.migrated` present) → the same verb re-run migrates nothing and prints no notice | spec:§8.6, §11.1 |
+| TC-SW-07 | E-DB / negative-marked × verb, then `load --force` | contract | cli | a `-K`-marked database → any verb refuses exit 2, retryable, naming `load --force` → `load --force` rebuilds → the verb succeeds | spec:§8.6 |
+| TC-SW-08 | E-DB / the gate's (ii) comparison against the mark | char | unit | a `-K` mark is arithmetically older than N: pin that the gate refuses rather than migrating — the step §8.6 implies and never writes | T-15 |
+| TC-SW-09 | E-DB / two read verbs race the migration | contract | prop | two same-machine read verbs on a behind database → the loser blocks on the lock, re-checks `user_version` on its own handle, proceeds read-only without a second migration | spec:§8.6 |
+| TC-SW-10 | E-DB / a write verb loses the same race | char | prop | same race with a write verb losing → pin what it does (re-check and proceed, refuse, or re-enter the gate) — the stated behaviour covers read verbs only | SS-55 |
+| TC-SW-11 | E-SKIP / pending × next write verb | contract | cli | `SELFTRACKED_SKIP=1 git commit` writes the marker → the next write verb converts it into a `gate-skip` events row and removes the file → `verify` reports nothing pending | spec:§7 R15, §9 |
+| TC-SW-12 | E-SKIP / the two traceless bypasses | contract | cli | `git commit -n` (whole chain skipped) and a commit with the binary absent (first-branch exit 0) → no marker, no `gate-skip` event — the absence asserted by events count before/after | spec:§9; the reference §7.5 |
+| TC-SW-13 | E-STORY / WIP slot across two stories | contract | cli | `story start` S1 → `story start` S2 refuses `wip` naming S1 → `story done` S1 → `story start` S2 succeeds | spec:§5.7, §6.2 |
+| TC-SW-14 | E-STORY / the WIP self-block | char | cli | `story start` S1 → `story start` S1 again → the pre-query does not exclude the target story, so S1 "blocks" its own restart — pinned as observed | audit:first-pass §2.3 (B-2), SS-57 |
+| TC-SW-15 | E-EPIC / close, then the post-close write set | contract | cli | `epic close` → `worklog add --story V-1 --state DONE …` succeeds — the V-row door opens exactly at CLOSED; the DISSOLVED side of the same door is pinned by TC-EPIC-122 and TC-WLOG-08, not asserted here | spec:§5.7, §6.2, §6.4 |
+| TC-SW-16 | E-EPIC / close provenance scopes the story-dissolve carve-out | contract | cli | an epic arrived CLOSED via `import` (no close-stamp `epic` event) → the provenance-scoped `story dissolve` carve-out reads the discriminator — behaviour differs from a verb-closed epic per the §8 dimension row | spec:§6.4, §7 R16 |
+| TC-SW-17 | E-TASK / park, then a status transition | contract | unit | `park` an OPEN task → `set-status IN-REVIEW` → `parked` cleared automatically with its events row | spec:§5.5, §6.2 |
+| TC-SW-18 | E-TASK / reopen's auto-unpark emits its event | pending | unit | a parked NEEDS-TRIAGE task moved terminal-and-back scenario per #104's note → `reopen` clears `parked` AND logs the unpark event | pending #104 |
+| TC-SW-19 | the reference §10 / re-import into a carrying instance | char | cli | `import` a corpus → `import` the same corpus again → today the worklog rows duplicate silently (regression twin TC-REG's #130 row asserts the fixed contract; this row pins today's sequence observable) | audit:second-pass; #130 |
+| TC-SW-20 | the table-backed machines under random verb sequences | contract | prop | rapid state machine: random verb sequences over epics/stories/tasks/criteria/links with matrix-derived preconditions → after every action `verify` (full) exits 0 and no matrix-illegal state is reachable | the reference §3; spec:§5, §7 |
+| TC-SW-21 | the property model's shrinking obligation | contract | prop | any TC-SW-20 failure shrinks to a minimal action sequence and replays from the persisted failure file | format authority §5 |
+
+## 12. What is deliberately not covered
+
+Every omission below names the pruning rule that makes it deliberate.
+An omission this table does not name is a defect in this document, not a
+decision.
+
+| Not covered | Rule | Why |
+|---|---|---|
+| T-3's pipeline (a rowless `meta.events_archived_through` serialized, then refused by `load`) | P8 | the initiating state is unreachable without raw-SQL tampering; the loader-side refusal is covered as TC-LOAD contract cases |
+| The withdrawn register entries — SS-23/25/30/34/43/45/54, T-2/5/10/11/12/19/20 | P7, P8 | not live; where a withdrawal ratified an answer, that answer is covered as `contract` cases (e.g. `init --force` at TC-SCAF-17…21, the staging patterns at TC-PAIR-52, the seeding at TC-META rows) |
+| Order-sensitive defects deeper than one consecutive pair | P2 | the 1-switch reserve covers the named machines only; TC-SW-20's property model reaches deeper orderings probabilistically, not exhaustively |
+| Interactions of three or more orthogonal dimensions beyond the three named 3-wise escalations | P5 | NIST interaction rule; a 4-way-only defect escapes this design |
+| The 18 unsampled dispatcher (rule × verb) pairs; the id / S-id / status positional domains under the `-`-leading rule | P6 | shared rules are proven as rules plus a pairwise sample, never the verb × rule Cartesian |
+| The E-INSTANCE resolution walk's stat/no-read/no-write bounds paragraph | P1 | it sits outside the reference §2's declared beneath-table lists, so coverage derivation cannot admit it; filed as a register candidate in #138 |
+| The fuzzing campaign over the load parser | P9 | §16's mandate and phase 4's work; this design ships seed families only (TC-LOAD-33/34/35, TC-DISP-43, TC-PATH and TC-META seed rows) |
+| Hostile-clone filesystem containment, incl. symlinked-ancestor traversal | P9 | adr:0001 places it out of scope; the two in-scope classes it keeps are covered (TC-ART/TC-PATH git-argument cases, the C0+DEL gate rows) |
+| Multi-writer merge, the web UI, doc-lint for prose, the prose/authoring layer, harness configuration beyond the three-branch fallback | P9 | the reference §11's stated v0 non-goals and exclusions |
+| Deferred verbs and machinery: `search`, `stats`, `events archive`, `gc`'s sweep and durable-role list, `redact`, `story move`/`split`, priority ordering, MCP, preupdate-hook auto-events, story-level artifact links, the `external` class's indirection | P9 | named deferrals with no v0 state; the two reserved boundaries that do bind v0 are covered (R9's zero boundary, the load high-water guard) |
+| `epic reopen` | P9 | not deferred — never (spec:§5, §17); its absence is asserted by TC-EPIC refusal rows rather than covered as a verb |
+| The POSIX-sh hook scripts on non-POSIX shells; platform-specific filesystem semantics | P9 | §9 states the hooks are exercised on POSIX runners; nothing platform-conditional is modeled by the reference |
+| R11's quoted-`#`-in-a-live-string residual | P9 | the reference §7.6.1 states it as an accepted residual; there is no contract to assert |
+| Performance and latency; concurrency beyond the stated same-machine migration races | P9 | the reference models neither; SS-55's write-verb race is pinned (TC-DB-31), deeper interleavings are not enumerated |
+| The amendment-flow halves of #103, #108, #109, #111, #113, #114, #116, #117, #118 | P9 | their regression rows (§10) assert only the adjudicated halves; the halves awaiting a ruling have no contract yet to assert |
+| `criteria check`'s per-command timeout duration | P9 | unstated; TC-CRIT-51 asserts termination-and-failure and no duration |
+| Slug kebab-case spelling, `met ∈ {0,1}` enforcement | P9 | no gate is modeled by the reference for either |
+| `sqlite_sequence` deletion semantics beyond the covered SS-17 pin | P7 | the schema declares nothing; SS-17 carries the question |
+
+Register coverage, stated for §14-style honesty: all 52 live `SS-n`
+entries are cited by at least one case row; of the 14 live `T-n` entries,
+13 are pinned and T-3 is the one deliberate exclusion above. The
+withdrawn entries are cited by no case as live. Questions this design met
+that sit in neither register are not silently absorbed: they are filed as
+task #138, a register-candidates record in the tracker.
+
+## 13. Traceability
+
+Counts are computed by `scripts/check-test-design.py` (the S4 gate: the
+document exists, is English-only, every case row is six-cell with a
+non-empty target and an allowed provenance pattern, and no case id
+repeats). Never recount by hand; re-run the script.
+
+As of revision 1: **1561 cases** across 28 section prefixes —
+`contract` 1305, `pending` 48, `char` 179, `regression` 29.
+
+| Prefix | Cases | Prefix | Cases |
+|---|---|---|---|
+| TC-EPIC | 164 | TC-SALT | 19 |
+| TC-CRIT | 59 | TC-DB | 72 |
+| TC-STORY | 110 | TC-SIDE | 55 |
+| TC-WLOG | 48 | TC-SKIP | 23 |
+| TC-TASK | 200 | TC-HOOKS | 48 |
+| TC-TLINK | 45 | TC-SCAF | 46 |
+| TC-ART | 48 | TC-PAIR | 55 |
+| TC-ALINK | 21 | TC-DISP | 43 |
+| TC-PATH | 38 | TC-DIM | 74 |
+| TC-META | 55 | TC-OBS | 86 |
+| TC-EVENT | 49 | TC-IMP | 63 |
+| TC-SEQ | 14 | TC-LOAD | 35 |
+| TC-INST | 30 | TC-MIG | 11 |
+| TC-REG | 29 | TC-SW | 21 |
+
+The `pending` cases trace to the routed amendment tasks #104, #126,
+#127, #128, #129, #130, #131, #132, #133, #134, #135; the `regression`
+rows to #93–#98 and #101–#123, one row per task. When one of those tasks
+lands, its `pending`/`regression` cases flip from expected-fail to
+required-pass, and the flip is the landing's acceptance evidence — phase
+4 wires that mechanism.
