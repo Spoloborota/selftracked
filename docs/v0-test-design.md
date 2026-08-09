@@ -35,7 +35,7 @@ case.
 | `class` | One of the four case classes below |
 | `vehicle` | The implementation shape the case is designed for: `unit` (table-driven against real SQLite), `cli` (testscript end-to-end, exit codes and messages), `prop` (rapid state-machine / property), `fuzz` (a seed family for the §16-mandated fuzzing) — per the format authority's recommendations 1, 6 and 8 |
 | `case` | Setup → action → expected outcome, terse |
-| `cites` | The provenance the expectation rests on: the reference's cell address is the target column's job, so this column carries what grounds the *expected value* — `spec:§N` as the reference's cell states it, an `SS-n`/`T-n` id, an `audit:` mark, or `#N` for a task |
+| `cites` | The provenance the expectation rests on: the reference's cell address is the target column's job, so this column carries what grounds the *expected value*. The admitted grounds are exactly the set the S4 gate's `CITES_OK` accepts, enumerated here so that prose and gate cannot diverge: `spec:§N` as the reference's cell states it; an `SS-n`/`T-n` id; an `audit:` mark; `#N` for a task, or `pending #N` for the amendment task a `pending` case rides; `adr:0001` for a claim the accepted decision record grounds; `the reference §N` for a claim grounded in the oracle's own conventions rather than in a spec clause; the two authority forms, `format authority §N` and `coverage-technique authority`; and, for a claim resting on a stated `convention` or on the `scope of this document`, those two forms. A `contract` case additionally needs its `spec:§N` anchor per its class definition below, whichever other grounds it carries |
 
 **The four case classes.**
 
@@ -106,7 +106,17 @@ the reference's own structure dictates.
   table-driven case per cell is one line each (format authority §3). Entry
   edges are covered from the Creation fields, per the reference §2's
   derivation rule; the declared beneath-table lists and the reference §10
-  are in scope by the same rule.
+  are in scope by the same rule. The admitted sources are wider than those
+  three devices, and are named here so that no cell is pruned for sitting
+  outside them: besides **Creation**, this document derives cases from the
+  cards' other stated fields — **Invariants**, **Attributes &
+  constraints**, **Deletion**, **Lifetime**, **Observation** — and from
+  normative prose printed directly beneath a transition table where a
+  covered cell rests on it (the E-TASK `parked`/`updated_at` notes beneath
+  the reference §5.5.2; the E-INSTANCE resolution walk's bounds beneath the
+  reference §7.1.1). What is admitted here is admitted everywhere: prose
+  that states what a covered cell promises is part of that cell's
+  expectation, not free prose around it.
 - **P2 — 1-switch escalation, reserved and named.** Consecutive-pair
   sequences are enumerated only for the machines where a guard reads
   history or a prior event arms a later one — the reserve the
@@ -1054,7 +1064,14 @@ component of the primary key (same pair, different type), the self-link at
 the `from_task <> to_task` CHECK, and the type-scope edge where `relates`
 sits opposite the two guarded types. Per P7 the SS-38 edge-case cluster —
 `rel rm` of an edge that does not exist, and the unguarded **source**
-endpoint — is pinned by `char` cases, never asserted.
+endpoint — is pinned by `char` cases, never asserted. Its declared
+multiplicity over `E-TLINK / the source endpoint's absent guard` is **two**:
+one representative per status class the target-side guard refuses, LABEL
+(TC-TLINK-35) and DUPLICATE (TC-TLINK-36), the two classes the target-status
+partition above names — the question being whether the same status is
+refused in the source position, which one representative cannot answer for
+both. The `rel rm` half is a different cell and carries one row
+(TC-TLINK-37).
 
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
@@ -1240,7 +1257,14 @@ refused side — absolute, `..`-escaping, and the bare `.`; accepted side —
 an ordinary repo-relative root, and a root nested under another class's
 root. The bound's enforcement at the three writing doors is routed as
 task #128, so those rows are `pending`; two paired `contract` rows pin
-today's truth where the reference states it and it is load-bearing.
+today's truth where the reference states it and it is load-bearing. Per P7
+the declared multiplicity of `SS-16` over `E-PATH / Creation` is **three**:
+the register entry bundles three distinct questions the reference states in
+one breath — whether a repeat `paths set` re-roots, refuses or duplicates
+`paths move` without `--with-files`; whether `ephemeral` and `note` stay
+mutable afterwards; and whether `paths set` creates the root directory as
+`init` does — and each gets its own `char` row (TC-PATH-33, TC-PATH-34,
+TC-PATH-35), none asserting a contract.
 
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
@@ -1273,7 +1297,7 @@ today's truth where the reference states it and it is load-bearing.
 | TC-PATH-27 | E-PATH / not stateful in status terms | contract | cli | class with artifacts, inside a git repository → `paths move CLASS NEWROOT --with-files` → files renamed via `git mv` and staged, row re-rooted, `verify` green | spec:§6.2 |
 | TC-PATH-28 | E-PATH / not stateful in status terms | contract | cli | same class outside a git repository → `paths move CLASS NEWROOT --with-files` → plain rename, row re-rooted, no red window | spec:§6.2 |
 | TC-PATH-29 | E-PATH / not stateful in status terms | contract | cli | same class → `paths move CLASS NEWROOT` without the flag → row re-roots, files stay; `verify` → R2 red on the new root and R3 red on every non-archived artifact of the non-ephemeral class | spec:§6.2, spec:§7 |
-| TC-PATH-30 | E-PATH / not stateful in status terms | contract | cli | `paths move CLASS --weird-root --with-files` where the new root begins with `-` → the root reaches `git mv` as data, never as an option | adr:0001 |
+| TC-PATH-30 | E-PATH / not stateful in status terms | contract | cli | `paths move CLASS --weird-root --with-files` where the new root begins with `-` → the root reaches `git mv` as data, never as an option | spec:§6.2, adr:0001 |
 | TC-PATH-31 | E-PATH / Creation | contract | cli | corpus naming two classes and one extra scope → `import` → one row per `(class, scope)`, and the counts line names the path count; the producer detail defers to the reference §10 | spec:§6.2, spec:§10 |
 | TC-PATH-32 | E-PATH / Creation | contract | cli | dump carrying `path_dictionary` rows → `load` into an empty instance → rows restored; producer detail defers to the reference §10 | spec:§8.5, spec:§8.6 |
 | TC-PATH-33 | E-PATH / Creation | char | cli | `(class, scope)` already registered → `paths set` it again at a different root → pin whether it re-roots, refuses, or duplicates `paths move` without `--with-files` | SS-16 |
@@ -1521,6 +1545,9 @@ form, and "omitted" is the only stated failure value.
 | TC-INST-28 | E-INSTANCE / tracker present, salt unreadable or unwritable × `cp`-class copy of the tree | contract | cli | same setup → `cp -a` → the copy's own salt readability decides its row | spec:§11.1 |
 | TC-INST-29 | E-INSTANCE / tracker present, salt unreadable or unwritable × directory moved or renamed | contract | cli | same setup → rename → readability is re-decided at the new path | spec:§11.1 |
 | TC-INST-30 | E-INSTANCE / tracker present, salt unreadable or unwritable × `.selftracked/` deleted | contract | cli | same setup → delete `.selftracked/` → the next verb lands in row 1 | spec:§11.1 |
+| TC-INST-31 | E-INSTANCE / the resolution walk's stated bounds — physical walk, stops at the root | contract | cli | no tracker anywhere up the tree → a verb run from a deep subdirectory → the walk ascends real parent directories only, stats each candidate, stops at the filesystem root and refuses once; it neither ascends past the root nor re-visits a candidate | spec:§6.1, adr:0001 |
+| TC-INST-32 | E-INSTANCE / the resolution walk's stated bounds — stat only, no read, no write | contract | unit | an ancestor holding a populated `.selftracked/` (database, dump, salt) → resolve from a subdirectory beneath it → the walk opens no database, parses no dump and reads no file content: no `-wal`/`-shm` companion appears, no salt file is created, and no file under the candidate's tree is written | spec:§6.1, adr:0001 |
+| TC-INST-33 | E-INSTANCE / the resolution walk's stated bounds — symlinked ancestor traversed | contract | cli | an ancestor whose `.selftracked` is a symlink to a directory elsewhere → a verb run beneath it → the walk traverses it and resolves that ancestor rather than treating the symlink as absent; the containment question the traversal raises stays out of scope by P9 (adr:0001 does not defend against a repository-supplied symlink) | spec:§6.1, adr:0001 |
 
 ### 5.2 TC-SALT — E-SALT (the reference §7.2)
 
@@ -2021,22 +2048,30 @@ each-choice covering set — every rule appears at least once, every
 representative verb appears at least once — escalated only to the pairs the
 reference's own text names (the subverb arity inheritance, the two repeated-flag
 consequences the audit measured, and the corrected two-directional arity
-mechanism). The full 6 × 6 Cartesian is never enumerated.
+mechanism). The full 6 × 7 Cartesian is never enumerated.
 
-**The six representative verbs, fixed here.** `prime` — a no-positional,
+**The seven representative verbs, fixed here.** `prime` — a no-positional,
 no-flag read verb. `list [--status S] [--epic SLUG] [--parked] [--labels]` —
 a flag-only read verb. `create --title T [--note N] [--epic SLUG]` — a
 flag-heavy write verb with no positional. `criteria met SLUG SEQ` — a
 two-positional write verb. `epic create SLUG --goal G` / `epic pause --why` —
 a subverb pair whose second member elides its leading positional in §6.2's
 table and therefore inherits it from the first-listed sibling.
-`log <ref> [--limit N]` — a positional-then-flag read verb.
+`log <ref> [--limit N]` — a positional-then-flag read verb. `paths set
+CLASS[@SCOPE] ROOT [--ephemeral] [--note N]` — a two-positional write verb
+whose leading positional carries a class token and whose second carries a
+root, the shape the `-`-leading rule's root domain needs. This roster fixes
+the verbs of the (rule × verb) sample over the reference §2.1's six shape
+rules and is the only roster the denominator below counts; the two reference
+§2.2 invariants declare their own write-verb and column samples in §6.2 and
+§6.3, which are neither part of this roster nor counted against it.
 
 **The sampled (rule × verb) pairs.** R1 × {`criteria met`, `epic pause`,
 `prime`}; R2 × {`prime`, `list`, `create`}; R3 × {`log`, `epic create`,
 `paths set`}; R4 × {`list`, `log`, `criteria met`}; R5 × {`create`,
 `epic pause`, `criteria met`}; R6 × {`list`, `create`, `epic create`}.
-Eighteen pairs of a possible thirty-six; the eighteen unsampled pairs are
+Eighteen pairs of a possible forty-two — the six shape rules R1–R6 crossed
+with the seven representatives above; the twenty-four unsampled pairs are
 pruned by P6 and named in §12 by rule id.
 
 ### 6.1 TC-DISP — the six shape rules (the reference §2.1)
@@ -2481,10 +2516,13 @@ case below is 0-switch, and the events-determinism case is therefore stated on
 fresh instances only. **Adjudicated defects** on this surface — #109
 (materialized stories' status and their absence from the counts line), #117
 (the placeholder→`legacy:` conversion firing only on DONE rows), #123 (an `a..b`
-citation resolving only its right endpoint), #112 (corpus-supplied tokens echoed
-unbounded into refusals) and #130 (duplicate rows on re-import) — carry their
-regression cases in §10 and are not duplicated here; the cases below assert only
-the obligation-row halves those tasks do not own.
+citation resolving only its right endpoint) and #112 (corpus-supplied tokens
+echoed unbounded into refusals) — carry their regression cases in §10 and are
+not duplicated here; the cases below assert only the obligation-row halves those
+tasks do not own. **#130** (duplicate rows on re-import) is not one of them: it
+falls outside §10's stated population (#93–#98, #101–#123), so it carries no
+regression case there, and its fixed contract is asserted by the `pending` row
+TC-EVENT-39 alone.
 
 ### 9.1 TC-IMP — import (the reference §10.1)
 
@@ -2757,8 +2795,8 @@ decision.
 | The withdrawn register entries — SS-23/25/30/34/43/45/54, T-2/5/10/11/12/19/20 | P7, P8 | not live; where a withdrawal ratified an answer, that answer is covered as `contract` cases (e.g. `init --force` at TC-SCAF-17…21, the staging patterns at TC-PAIR-52, the seeding at TC-META rows) |
 | Order-sensitive defects deeper than one consecutive pair | P2 | the 1-switch reserve covers the named machines only; TC-SW-20's property model reaches deeper orderings probabilistically, not exhaustively |
 | Interactions of three or more orthogonal dimensions beyond the three named 3-wise escalations | P5 | NIST interaction rule; a 4-way-only defect escapes this design |
-| The 18 unsampled dispatcher (rule × verb) pairs; the id / S-id / status positional domains under the `-`-leading rule | P6 | shared rules are proven as rules plus a pairwise sample, never the verb × rule Cartesian |
-| The E-INSTANCE resolution walk's stat/no-read/no-write bounds paragraph | P1 | it sits outside the reference §2's declared beneath-table lists, so coverage derivation cannot admit it; filed as a register candidate in #138 |
+| The three dimension × status crosses §7 declines to sample: D3 `archived` × status, D4 `ephemeral` × status, D15 `role='home'` × status | P5 | the reference §8's rows for these three dimensions explicitly decline to claim an interaction with the status machine, so there is no contract to assert and no register entry to pin |
+| The 24 unsampled dispatcher (rule × verb) pairs; the id / S-id / status positional domains under the `-`-leading rule | P6 | shared rules are proven as rules plus a pairwise sample, never the verb × rule Cartesian |
 | The fuzzing campaign over the load parser | P9 | §16's mandate and phase 4's work; this design ships seed families only (TC-LOAD-33/34/35, TC-DISP-43, TC-PATH and TC-META seed rows) |
 | Hostile-clone filesystem containment, incl. symlinked-ancestor traversal | P9 | adr:0001 places it out of scope; the two in-scope classes it keeps are covered (TC-ART/TC-PATH git-argument cases, the C0+DEL gate rows) |
 | Multi-writer merge, the web UI, doc-lint for prose, the prose/authoring layer, harness configuration beyond the three-branch fallback | P9 | the reference §11's stated v0 non-goals and exclusions |
