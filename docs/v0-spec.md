@@ -1,6 +1,6 @@
 # selftracked v0 — Specification
 
-Status: **DRAFT, revision 3.48 — for owner review.** Revision history: rev 1 →
+Status: **DRAFT, revision 3.52 — for owner review.** Revision history: rev 1 →
 five-lens adversarial critic round + paper-migration fit analysis + two
 research passes (see `docs/research/`) → rev 2 → second critic round with
 empirical schema testing + delta fit analysis → rev 3 → third (convergence)
@@ -159,7 +159,28 @@ repository root) to a directory holding both generated hooks as
 executable files, and the variant table gains the four
 existence-and-mode rows — code and red fixtures follow as a routed task
 (amendment `r11-requires-the-location-to-exist` with its second-pass
-addendum, rev 3.48) → this revision.
+addendum, rev 3.48) → `epic dissolve` joins §6.4's terminal refusal
+list — the audit proved the DISSOLVED self-edge re-ran the cascade and
+committed durable rows — with the precheck routed as a code task, and the
+`set-status` self-edge stated as deliberately outside the list (amendment
+`epic-dissolve-on-a-terminal-epic-is-stated`, rev 3.49) → §6.1 states
+the flag-presence convention (empty string = absent-flag sentinel;
+clearing travels a dedicated route) and the `edit` row states per-flag
+repeat semantics — value flags refuse `no-change`, `--detach` is the
+idempotent-repair exemption (amendment
+`edit-flag-presence-and-no-change-are-stated`, rev 3.50) → the
+path-dictionary root is bounded to the repository at all three writing
+doors (`paths set`/`paths move`/`import` refuse absolute, `..`-escaping
+and `.` roots), every consumer resolves it against the repository root,
+and `link`'s non-ephemeral-only symlink resolution is stated as ADR
+0001's scope — enforcement code routed as a task (security-class
+amendment `path-roots-are-bounded-to-the-repository`, rev 3.51) → the
+load door validates `meta` against the closed schema-v1 key set,
+refusing an unknown key by name — the audit planted an `active_verb` row
+through it that bricked `epic close` on a UNIQUE constraint — with the
+filter code routed as a task (security-class amendment
+`load-validates-meta-against-a-closed-key-set`, rev 3.52) → this
+revision.
 
 Markers: **[DECIDED]** — settled by the owner. **[RESOLVED-BY-EVIDENCE]** —
 adopts the verdict of documented research (cited); owner can veto.
@@ -426,7 +447,11 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT RO
 -- transaction-internal: written
 -- and deleted by `epic close` INSIDE its own transaction (crash ⇒ rollback
 -- removes it), and the serializer additionally excludes the key defensively,
--- so it can never reach a dump even if a bug leaks it.
+-- so it can never reach a dump even if a bug leaks it. The INBOUND
+-- direction is guarded too: `load` refuses any meta key outside the
+-- closed schema-v1 set, `active_verb` included (§8.5 item 3, amendment
+-- `load-validates-meta-against-a-closed-key-set`) — outbound exclusion
+-- alone left the key plantable through the load door.
 
 -- 5.2 path_dictionary: (class, scope) → repo-relative root
 -- [RESOLVED-BY-EVIDENCE: docs/research/2026-07-18-design-forks-evidence.md D1].
@@ -437,6 +462,16 @@ CREATE TABLE path_dictionary (
   note  TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (class, scope)
 ) STRICT, WITHOUT ROWID;
+-- "Repo-relative" is ENFORCED at every door that writes this column
+-- (amendment `path-roots-are-bounded-to-the-repository`): `paths set`,
+-- `paths move` and `import` all refuse (exit 1) a root that is absolute,
+-- escapes the repository after cleaning (a leading `..` segment), or
+-- cleans to `.` — the whole-repository root would make the class's R3
+-- check a duplicate of R2 and let the root itself be filed as an
+-- artifact. The stored form is cleaned, forward-slash, and every
+-- consumer resolves it against the repository root; a row violating the
+-- bound (raw SQL, a legacy artifact) is an integrity finding for R2, not
+-- a resolvable path.
 -- init seed (default scope; init CREATES every root so a fresh repo verifies
 -- green): research→docs/research · adr→docs/decisions · workdir→work (ephemeral)
 -- · run→work/runs (ephemeral) · report→work/reports. Additional classes/scopes
@@ -767,6 +802,13 @@ CREATE VIEW v_backlog AS
   constraint-vs-infrastructure split relies on
   the driver exposing distinguishable result codes — a §16 verification item;
   fallback is matching on the error type/text, encapsulated in one mapper.
+- **Flag presence** (amendment `edit-flag-presence-and-no-change-are-stated`):
+  an optional string flag counts as **given** only when its value is
+  non-empty — the empty string is the absent-flag sentinel, so an explicit
+  `--flag ""` neither sets nor clears anything and a refusal for a missing
+  flag reads it as not given. Clearing a stored field therefore always
+  travels a dedicated route (e.g. `set-status` without `--note` blanks the
+  note), never an empty value.
 - Write verbs: version gate (§8.6 — every verb begins with it) → check
   dump-divergence sidecar (§8.4) → EXCLUSIVE connection →
   transaction (mutate + events) → commit → regenerate `dump.sql` + `STATE.md`
@@ -864,14 +906,14 @@ prefixed) — stated as an invariant the grammar must preserve.
 | `set-status` | `set-status <id> <STATUS> [--note] [--dup-of <id>]` | Matrix-checked. Refuses terminal→OPEN (that is `reopen`'s job). `DUPLICATE --dup-of` also writes the duplicates link. Any transition **out of IN-REVIEW** requires `--note` carrying the owner's verdict — the ratification record for the question the task existed to ask; non-emptiness is trigger-backed (`tasks_inreview_exit_note`), and when the exit goes straight to DONE/WONT-DO the one note serves both duties (verdict + closure reason) — write it as both. An IN-REVIEW flagged in error exits with a note SAYING that («flagged in error — no question was pending»): the note explains the exit, it never fabricates a verdict. The column holds the latest note; superseded verdicts survive verbatim in the events trail (§5.9). Story-side counterpart: `story unblock --resolution`. |
 | `reopen` | `reopen <id> --why TEXT` | The sanctioned terminal→OPEN path; clears dup_of + link; logs `reopen`. |
 | `park` / `unpark` | `park <id> --why TEXT` · `unpark <id>` | Deferral with reason; parked tasks leave `ready` AND the `prime` triage queue but keep their status (OPEN or NEEDS-TRIAGE). Any status transition auto-unparks (logged). |
-| `edit` | `edit <ref> [--title] [--goal] [--note] [--dod] [--consumes] [--produces] [--epic SLUG\|--detach]` | Corrections/re-homing; old→new logged. Never statuses. |
+| `edit` | `edit <ref> [--title] [--goal] [--note] [--dod] [--consumes] [--produces] [--epic SLUG\|--detach]` | Corrections/re-homing; old→new logged. Never statuses. Flag semantics (amendment `edit-flag-presence-and-no-change-are-stated`): a **value flag** counts as given only when its value is non-empty (the empty string is the absent-flag sentinel — §6.1), and refuses `no-change` when every given flag equals the stored value; an explicit `--note ""` therefore does not clear the note — clearing travels `set-status` without `--note`, which blanks it. **`--detach` is the stated exemption**: it is an idempotent repair path (the repair the terminal-epic `reopen` refusal names — §6.4), so a repeat detach on an already-unhomed task exits 0 and appends its `edit epic: →` event with empty old and new rather than refusing. |
 | `rel` | `rel add <id> <depends\|relates\|supersedes> <id> [--note]` · `rel rm <id> <type> <id>` · `rel tree <id>` · `rel cycles` | No `duplicates` here (single writer of that fact is `set-status`). Refuses cycles and LABEL/DUPLICATE targets. `relates` queried undirected. |
-| `link` | `link <id\|epic:SLUG> <class[@scope]:relpath> --role R` · `unlink …` · `link archive <artifact-ref> [--force]` · `link unarchive <artifact-ref>` | Role from the closed vocabulary. File must exist (exit 1 refusal otherwise) unless class is ephemeral — ephemeral links are existence-exempt by design and `stale` ignores them (stated limitation). `archive` warns and requires `--force` when the artifact is a live `home`. `link` refuses a relpath that does not resolve inside its class(+scope) registered root (no `..` escapes) — root registration is what retention (`gc`, §17) and R3 reason about, so an escaping path would dodge both. |
-| `epic` | `epic create SLUG --goal G` · `activate` · `pause --why` · `dissolve --why` · `show` · `list [--active]` · `close` | Lifecycle per the §5.3 matrix; `close` works from ACTIVE or PAUSED (BACKLOG never ran — dissolve it instead). `dissolve` has close-grade preconditions: refuses while a story is IN-PROGRESS or a task in OPEN/IN-REVIEW/NEEDS-TRIAGE is homed to the epic; PLANNED/READY/BLOCKED stories are auto-DISSOLVED (each getting its DISSOLVED worklog row) in the same transaction. Blocker messages for parked tasks suggest unpark / `edit --detach`. |
+| `link` | `link <id\|epic:SLUG> <class[@scope]:relpath> --role R` · `unlink …` · `link archive <artifact-ref> [--force]` · `link unarchive <artifact-ref>` | Role from the closed vocabulary. File must exist (exit 1 refusal otherwise) unless class is ephemeral — ephemeral links are existence-exempt by design and `stale` ignores them (stated limitation). `archive` warns and requires `--force` when the artifact is a live `home`. `link` refuses a relpath that does not resolve inside its class(+scope) registered root (no `..` escapes) — root registration is what retention (`gc`, §17) and R3 reason about, so an escaping path would dodge both. Containment resolves the root against the **repository root**, the same base R2/R3 use (amendment `path-roots-are-bounded-to-the-repository`), and additionally resolves **symlinks** for non-ephemeral classes only — a stated asymmetry: ephemeral links are already existence-exempt, and ADR 0001 is the authority on that layer's scope. |
+| `epic` | `epic create SLUG --goal G` · `activate` · `pause --why` · `dissolve --why` · `show` · `list [--active]` · `close` | Lifecycle per the §5.3 matrix; `close` works from ACTIVE or PAUSED (BACKLOG never ran — dissolve it instead). `dissolve` has close-grade preconditions: refuses while a story is IN-PROGRESS or a task in OPEN/IN-REVIEW/NEEDS-TRIAGE is homed to the epic; PLANNED/READY/BLOCKED stories are auto-DISSOLVED (each getting its DISSOLVED worklog row) in the same transaction; on a **terminal** epic `dissolve` refuses `terminal` before the cascade runs (§6.4, amendment `epic-dissolve-on-a-terminal-epic-is-stated`). Blocker messages for parked tasks suggest unpark / `edit --detach`. |
 | `criteria` | `criteria add SLUG --text\|--criterion T` · `criteria met SLUG SEQ --evidence E` · `criteria check SLUG` | **One field, one name** (amendment `one-name-for-the-criterion-field`): the criterion text is `text` on **both** doors — the flag and the import corpus's field — and `criterion`, the corpus's historical spelling, stays accepted as an alias on both. `criteria add` accepts `--text` and `--criterion` as **the same flag**, not as a better error: an undefined flag dies in the dispatcher's `flag.Parse` before any verb body runs, so the mistyped spelling cannot be given a message and can only be given a *meaning*. Supplying both with different values is a `usage` refusal (exit 1 — a verb-body refusal; the `usage` token names the mistake, §6.1), which on the corpus side is what obliges the two decoded fields to distinguish absent from present-and-empty. Both refusals — `criteria add` with neither flag, and the corpus's unknown-field refusal — name the other surface's spelling, for the reader who guesses a third. The column stays `epic_criteria.criterion` under either spelling: the dump's DDL is byte-equal before and after (§8.5), so no dump migrates and no schema version moves. `check` EXECUTES every `$ `-prefixed criterion (cwd = repo root, inherited env, per-command timeout, stop at first failure), records pass/fail + timestamp as evidence, **flips `met` 1→0 on a failing re-run** (regressions cannot stay green), and exits 1 on any failure. On a **terminal** epic `check` runs and reports but records NOTHING — it prints that it did not — because persisting would overwrite the acceptance record the epic was closed on, which no verb can restore and the events trail does not copy (amendment `terminal-epics-refuse-reopening-writes`). `met` is for owner-attested (non-runnable) criteria only. Threat model: runnable criteria are shell commands from repo state — executing them is the same trust decision as running the repo's build/tests or its tracked hooks; a hostile branch already owns those surfaces, so criteria add no new one (§14). |
 | `story` | `add SLUG --title T · ready SLUG SID · start · block --reason · unblock --resolution TEXT · done --commits RANGE --gate G [--review R] · dissolve --why` | The state-writing lifecycle verbs — `start`, `block`, `done`, `dissolve` — each append their worklog episode row (§5.7); `add`, `ready`, and `unblock` do not (no worklog state exists for those transitions) — `unblock`'s durable record is its `story` events row. `start`: READY + DoR + WIP. `done`: `--commits` and `--gate` are required (`--review` optional) — status flip + DONE row are one transaction (no non-atomic path exists). `unblock` requires `--resolution` — **what cleared the block**, recorded verbatim in the same transaction's events row (`event='story'`, detail = the resolution text): when the block was an owner question (the `[BLOCKED: PO decision]` convention), the resolution starts with the literal greppable prefix `PO:` and quotes the verdict — a provisional instruction («try X, revisit if wrong») IS a verdict and is quoted like one; a decision living only in chat does not exist. When the block was external (a dependency, an outage — `block --reason` is not owner-only, §11.3 uses it for any blocker), the resolution states the observed fact that cleared it, no prefix. The `PO:` prefix is an authoring convention (prompt-enforced) and applies wherever an owner verdict is recorded — resolutions, IN-REVIEW exit notes, question-task titles (§12 uses all three): the schema cannot distinguish verdicts from other text, so the prefix is what makes owner ratifications machine-findable in the trail afterward. The literal token is deliberately locale-fixed for greppability; a non-English crew adapts the literal in its prompt config, not per-use. Presence-of-text is verb-enforced only (enforcement map). |
 | `worklog` | `worklog add SLUG --story SID\|V-N --state ST [--corrects N] [--commits] [--gate] [--review] [--note]` | Manual appends are only: `V-N` rows (epic must be CLOSED) and `--corrects N` correction rows (any story; N names an original non-correction row — §5.7; state must match the corrected row; excluded from R6, R10-idle and close-rule-2 accounting — §5.7). Everything else is written by story verbs. Both refusals an agent meets here while trying to record work — the `usage` refusal (exit 1 — a verb-body refusal; the `usage` token names the mistake, §6.1) of a non-`V` `--story` without `--corrects`, and the `not-closed` refusal of a `V-N` row on a non-CLOSED epic — **name the routes that apply in the epic's current state** (amendment `worklog-refusals-name-the-routes`): where a non-terminal story exists, the transition verb that reaches it; where none does (the dead zone), a new story — a **scope change and the owner's call** — or a standalone `create`. Normative about which routes are named, not about wording. No `--date`: rows are dated at append time by the binary — a correction happens when it happens, and a backdating flag would reopen the narrative-date drift class (§5) through a verb. The true historical date of a corrected FACT belongs in the row's `note` as content, sourced per the PROMPT.md provenance rules (git/mtime, never session narrative) — the row's own date stays the append date. |
-| `paths` | `paths ls` · `paths set CLASS[@SCOPE] ROOT [--ephemeral] [--note]` · `paths move CLASS[@SCOPE] NEWROOT [--with-files]` | `--with-files` performs the move via `git mv` when in a git repo (renames AND stages), else plain rename — no red window either way. `set` warns on overlapping roots of the same class only. |
+| `paths` | `paths ls` · `paths set CLASS[@SCOPE] ROOT [--ephemeral] [--note]` · `paths move CLASS[@SCOPE] NEWROOT [--with-files]` | `--with-files` performs the move via `git mv` when in a git repo (renames AND stages), else plain rename — no red window either way. `set` warns on overlapping roots of the same class only. `set` and `move` (and `import`, the third door) refuse a ROOT that is absolute, `..`-escaping, or `.` — the §5.2 bound (amendment `path-roots-are-bounded-to-the-repository`); a mistyped but in-bound root remains settable again, which is the repair route. |
 | `config` | `config ls` · `config set <production_globs\|idle_days\|prime_cap> VALUE` | The sanctioned editor for configuration keys (closed list in schema v1 — new keys arrive only with schema versions; values validated: `idle_days`/`prime_cap` positive integers, `production_globs` parseable globs; events-logged). System meta keys (§5.1) are not settable here. |
 | `stale` | `stale [--since REF] [--quiet]` | git-changed files ∩ resolved non-ephemeral artifact links of non-terminal work; output ordered path ASC (deterministic). |
 | `import` | `import --file F [--format md-table\|json] [--legacy]` | Batch creation (tasks, epics, stories, worklog). `--legacy`: synthesized timestamps (events-marked), `commits='legacy: …'` accepted, terminal states insertable. Timestamps are taken **per row from the best primary source, git first**: (1) the newest resolvable cited commit's git **author** date (author over committer — a rebase must not rewrite worklog chronology; "newest" because a multi-commit or `a..b` citation dates the increment by its finish); (2) else the row's explicit date field; (3) else the import time. Git outranks explicit dates deliberately — narrative-contaminated date fields are the §5 drift class, and imported narratives carry it too; when sources (1) and (2) both exist and disagree **on the calendar day (UTC)**, the importer warns and git wins, both values recorded (the modal contamination is exactly an adjacent-day midnight drift, which a "more than N days" threshold would sleep through; the recorded disagreement is the audit trail, not a correction). Best-effort honesty: plain rebases preserve author dates, squash-merges rewrite them — recovered dates are primary-source approximations. Non-sha placeholder tokens in a commits cell (prose like "see commit", template leftovers) resolve nothing and fall through, becoming `commits='legacy: …'`; an unresolvable sha-SHAPED token (a typo) is left verbatim instead — R5 flags it in full `verify`, and rewriting it to `legacy:` would mask the typo. The **per-epic** import events row (§10) carries a compact per-worklog-row source map (one short `seq:source` code per row, worklog seq order — deterministic, so two imports of the same file byte-agree), making date provenance auditable after the fact; a flat batch-time stamp is forbidden (real chronology recoverable from git must not be flattened into one synthetic epoch). Two stated scopes: import rows' `date` means "when the increment finished (best primary approximation)" while live rows mean "when recorded" — one column, two regimes, read uniformly downstream; and task rows have no commits cell at all, so task dates come from explicit fields or import time — task-level narrative contamination is out of git-first's reach in v0 — deriving those dates from the source file's git history was evaluated and rejected: a maintained markdown backlog gets renamed and reformatted, and each sweep resets the apparent age of the lines it touches. What the importer does instead is bound what it cannot derive: **a date later than the import moment is refused** (a future date is provably not an event date, and a session crossing midnight writing tomorrow's date all day is the documented failure this catches), and **a date earlier than the earliest commit touching the source file is reported, not refused** — an older record can legitimately be transcribed into a new file, but the bound it broke is stated rather than absorbed. Neither bound computes a date; they only reject impossible ones. The importer must append worklog rows in ascending per-epic order (the contiguity trigger fires on INSERT) and materialize stories for every referenced id. **A corpus from which no row of any kind was inserted is refused** — `{"code":"format"}`, exit 1 (amendment `an-import-that-inserted-nothing-refuses`). The test is over **every** section the importer writes, path-dictionary rows included and not the four entity counters, so a legitimate paths-only corpus still imports green; the rule sits at the verb, not in a reader, because both readers produce the empty corpus (`md-table` with no recognized heading, `json` decoding `{}`) and a per-parser fix would leave the other standing. The message distinguishes the two reasons a corpus can be empty, since they call for different actions: **nothing recognized** — the file yielded no section the reader knows, so the message names the format used and the headings that format accepts, redirecting a reader who mis-cased a heading or wrote a bare table with none; and **recognized but no rows** — every section found was empty, which for a batch verb whose purpose is insertion is treated as a mistake. The counts line names all five kinds: `imported N path(s), N epic(s), N story(ies), N task(s), N worklog row(s) from F` — the path count is part of the same change because after the refusal lands, a paths-only import is the only remaining green exit whose counts line would otherwise be all zeros. |
@@ -928,9 +970,21 @@ validation = `V-n` rows.
 A terminal epic (CLOSED or DISSOLVED) then **refuses the writes that would
 re-open a close condition**: `criteria add`, `criteria met`, `story add`,
 every story transition, `create --epic`, `edit --epic`, `reopen` of a task
-homed there, and `edit` of the epic's goal or a story's fields — each
-`{"code":"terminal"}`, exit 1 (amendment
-`terminal-epics-refuse-reopening-writes`). The post-close vocabulary is a closed
+homed there, `edit` of the epic's goal or a story's fields, and **`epic
+dissolve` itself** — each `{"code":"terminal"}`, exit 1 (amendments
+`terminal-epics-refuse-reopening-writes`,
+`epic-dissolve-on-a-terminal-epic-is-stated`). The dissolve entry closes a
+hole the second-pass audit proved live: no precheck stood before the
+cascade, so `epic dissolve` on a DISSOLVED epic re-ran the story cascade
+and committed a rewritten `status_note`, a further worklog row per
+re-cascaded story and a further epic events row (from CLOSED the §5.3
+matrix trigger already aborted the transaction — cascade run, then rolled
+back, nothing persisted, exit 1). The precheck lands as a routed code
+task and runs before the cascade, making the refusal uniform across both
+terminal statuses. One neighbouring self-edge is stated as deliberately
+**outside** this list (second-pass rider): `set-status` to a task's
+current status, on a task homed to a terminal epic, remains a harmless
+note rewrite whose history the events trail keeps. The post-close vocabulary is a closed
 list (unnumbered on purpose — it has grown twice, and a numeral in this
 sentence has already gone stale once): `V-n` rows, `--corrects` correction
 rows, and artifact links (a retrospective attached to a closed epic breaks
@@ -991,8 +1045,8 @@ Stage 1:
 | # | Rule |
 |---|---|
 | R1 | Dump regenerated from DB byte-equals tracked `dump.sql`; tracked dump loaded (in-memory, via driver Serialize/Deserialize) re-dumps byte-equally; STATE.md byte-equals its render (R14 folded here) |
-| R2 | Every path root exists |
-| R3 | Every non-archived artifact of a non-ephemeral class resolves |
+| R2 | Every path root exists — resolved against the repository root, the one resolution base every consumer of `path_dictionary.root` shares (amendment `path-roots-are-bounded-to-the-repository`); a root outside the §5.2 bound is reported here as out-of-bound, never resolved |
+| R3 | Every non-archived artifact of a non-ephemeral class resolves — against the same repository-root base |
 | R4 | `worklog.story` ∈ stories(epic) or `V-[0-9]+` (V only on CLOSED epics); `corrects` targets an existing smaller seq of the same story, the target is itself a **non-correction** row (the no-chains backstop — same shape as R7's dup-chain rule), AND the correction's state equals the corrected row's state (the verb-level rules, §5.7/§6.2, re-checked here) |
 | R5 | Non-`legacy:` commits resolve via `git cat-file` |
 | R6 | DONE story ⇔ DONE worklog row with commits, both directions (correction rows excluded from the count) |
@@ -1192,8 +1246,20 @@ mechanically, not by hope:
    `mmap_size=0`, capped `sqlite3_limit` values. `load` refuses a dump whose
    `meta` lacks the `schema_version` or `events_archived_through` rows (a
    *missing* row passes the grammar whitelist, so this is an explicit
-   required-rows check) or whose `schema_version` row disagrees with the
-   header (§8.1). The build then stamps `PRAGMA
+   required-rows check), whose `schema_version` row disagrees with the
+   header (§8.1), or — amendment
+   `load-validates-meta-against-a-closed-key-set` — whose `meta` carries
+   **any key outside the closed schema-v1 set** (`schema_version`,
+   `events_archived_through`, `production_globs`, `idle_days`,
+   `prime_cap`): the grammar whitelist constrains statement *shape*, not
+   key *vocabulary*, and without this check the door admitted a crafted
+   `active_verb` row — transaction-internal by §5.1, excluded by the
+   serializer, so unreachable by any verb and undumpable once in — that
+   made `epic close` refuse on a UNIQUE constraint for the row's
+   lifetime. Fail-closed: an unknown key is a hard refusal naming the
+   key, like the unknown-table refusal above, because this door is the
+   boundary §10.2 claims it is. New keys arrive only with schema
+   versions, which is what makes the set closed per version. The build then stamps `PRAGMA
    user_version`/`application_id` from the `meta.schema_version` row (the
    dump carries no PRAGMAs, and a freshly built DB defaults to 0 — without
    this stamp the next verb would spuriously re-migrate a current DB) and
