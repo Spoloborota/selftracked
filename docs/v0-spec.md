@@ -1,6 +1,6 @@
 # selftracked v0 — Specification
 
-Status: **DRAFT, revision 3.55 — for owner review.** Revision history: rev 1 →
+Status: **DRAFT, revision 3.59 — for owner review.** Revision history: rev 1 →
 five-lens adversarial critic round + paper-migration fit analysis + two
 research passes (see `docs/research/`) → rev 2 → second critic round with
 empirical schema testing + delta fit analysis → rev 3 → third (convergence)
@@ -194,7 +194,24 @@ database's 0600 mode is stated (amendment
 domain is named: canonical decimal for the two integer keys (code routed
 as a task) and empty `production_globs` stated as the sanctioned opt-out
 of the untraced-production warning (amendment
-`config-validation-names-its-value-domain`, rev 3.55) → this revision.
+`config-validation-names-its-value-domain`, rev 3.55) → §8.4 states the
+two arms that precede the sidecar comparison (absent sidecar refuses
+outright; absent tracked dump is a distinct refusal; sidecar tested
+first) and obliges the divergence refusals to name both recovery
+directions — message alignment routed as a task (amendment
+`divergence-refusals-state-both-directions`, rev 3.56) → §9 names the
+four staging-file patterns the atomic-rename producers write, obliges
+the generated ignore set to cover them all (template update routed as a
+task) and states the crash orphan's disposition, closing SS-43
+(amendment `staging-files-are-gitignored`, rev 3.57) → §8.1's
+"control characters" is named as deliberately C0 plus DEL — the
+dump-grammar-preserving set — rather than the whole Cc category
+(amendment `the-control-character-gate-names-its-set`, rev 3.58) → R1's
+second conjunct is stated as gated while any DB-only rule fails, parse
+step included, with the delayed-detection consequence named — moving the
+deviation out of the code comment where non-negotiable 1 forbids it to
+live (amendment `r1s-second-conjunct-gate-is-stated`, rev 3.59) → this
+revision.
 
 Markers: **[DECIDED]** — settled by the owner. **[RESOLVED-BY-EVIDENCE]** —
 adopts the verdict of documented research (cited); owner can veto.
@@ -1061,7 +1078,7 @@ Stage 1:
 
 | # | Rule |
 |---|---|
-| R1 | Dump regenerated from DB byte-equals tracked `dump.sql`; tracked dump loaded (in-memory, via driver Serialize/Deserialize) re-dumps byte-equally; STATE.md byte-equals its render (R14 folded here) |
+| R1 | Dump regenerated from DB byte-equals tracked `dump.sql`; tracked dump loaded (in-memory, via driver Serialize/Deserialize) re-dumps byte-equally; STATE.md byte-equals its render (R14 folded here). The second conjunct is **gated, as implemented** (amendment `r1s-second-conjunct-gate-is-stated`): it is skipped entirely — parse step included — while any DB-only rule (R6–R9, R12) reports a violation, because the loader re-runs those rules and would re-name the same violation as an unhelpful "does not rebuild"; conjuncts 1 and 3 always run. Named consequence, accepted: a tracked dump that violates the load grammar goes unreported for exactly as long as a DB-only violation stands — `verify` is already red on that violation, so detection is delayed to the next clean run, never lost |
 | R2 | Every path root exists — resolved against the repository root, the one resolution base every consumer of `path_dictionary.root` shares (amendment `path-roots-are-bounded-to-the-repository`); a root outside the §5.2 bound is reported here as out-of-bound, never resolved |
 | R3 | Every non-archived artifact of a non-ephemeral class resolves — against the same repository-root base |
 | R4 | `worklog.story` ∈ stories(epic) or `V-[0-9]+` (V only on CLOSED epics); `corrects` targets an existing smaller seq of the same story, the target is itself a **non-correction** row (the no-chains backstop — same shape as R7's dup-chain rule), AND the correction's state equals the corrected row's state (the verb-level rules, §5.7/§6.2, re-checked here) |
@@ -1123,7 +1140,13 @@ R9 sanity-checks the live DB instead. Full DDL verbatim from the single
 compiled-in source; fixed table order with `events` last; rows ORDER BY full
 PK (`events` bounded below by the archive boundary — §8.2); explicit column
 lists; single-quote doubling as the only escape (control
-characters refused at write time); NULL emitted only for `tasks.dup_of`,
+characters refused at write time — **deliberately C0 plus DEL**,
+`r < 0x20 || r == 0x7f`, and not the whole Unicode Cc category: the
+gate's one job is that data can never break the one-line-per-row dump
+grammar, every codepoint that could is in C0, and the C1 range and
+U+2028/U+2029 pass through as the ordinary text they are to this
+serializer — amendment `the-control-character-gate-names-its-set`); NULL
+emitted only for `tasks.dup_of`,
 `tasks.epic` and `worklog.corrects` — the three columns §5 permits to store
 it; no PRAGMAs ever.
 
@@ -1225,7 +1248,22 @@ mechanically, not by hope:
   every write verb's dump-regeneration tail, and by `dump` and `load`. The
   §8.6 version gate runs **before** this comparison, so the
   regenerate-and-compare always runs the current serializer against a
-  current-schema DB. The decision procedure is sidecar-anchored and total:
+  current-schema DB. Two arms precede the comparison and are stated, in
+  test order (amendment `divergence-refusals-state-both-directions`):
+  an **absent sidecar refuses outright** — it never falls through to the
+  regenerate-and-compare, because without the anchor the compare cannot
+  distinguish crash residue from external change — and since a write verb
+  reaches this arm only when a database exists (where plain `load`
+  refuses — §11.1), the recovery it names is the same two-direction
+  choice as the external-change refusal below, not a bare "run load";
+  then an **absent tracked dump** is its own distinct refusal, whose
+  recovery re-derives the dump from the database (`selftracked dump`) —
+  when both artifacts are missing, the sidecar arm wins. Whether the
+  shipped refusal texts match these sentences is a code question that
+  follows the spec, and the divergence refusals — this pair and the
+  external-change one — name **both** directions and the selecting test
+  (second-pass rider; message alignment routed as a task). The decision
+  procedure is then sidecar-anchored and total:
   tracked dump **matches** the sidecar → no external change — and if the
   DB's `user_version` is ahead of the tracked dump's header version, that is
   migration-crash residue (crash between the DB swap and its re-dump),
@@ -1405,6 +1443,21 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
 ├── STATE.md            # GENERATED (deterministic; R14)
 └── PROMPT.md           # agent instruction generated by init
 ```
+
+Four atomic-rename producers additionally write **staging files** beside
+their targets, named here so the ignore set can be audited against them
+(amendment `staging-files-are-gitignored`, closing SS-43):
+`.selftracked/db.sqlite.load-*` (`load`/migration rebuild),
+`.selftracked/dump.sql.tmp-*` (the dump serializer),
+`STATE.md.tmp-*` at the repository root (the state renderer), and
+`.selftracked/instance.salt.tmp-*` (the salt producer — a call site the
+prose had not counted). The generated `.gitignore` is **required to cover
+every staging pattern**, not to catch some by prefix accident (template
+update routed as a task). A crash orphan under these names is inert —
+gitignored, read by nothing, swept by no verb — and its removal is
+manual until `gc` ships (§17); what makes it safe to ignore is that every
+producer opens a fresh `CreateTemp` name and none ever re-reads a
+staging path.
 
 The tree's `<repo>/` is the **process's working directory** — the
 precondition the diagram has always implied and never stated (amendment
