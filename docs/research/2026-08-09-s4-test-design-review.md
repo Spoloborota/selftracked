@@ -68,7 +68,7 @@ door's length dimension.
 ## Fixes and verification
 
 Fixes landed as two targeted batches by a separate fixer agent (commits
-1e61417, 059cd2a), each finding against a readiness criterion written at
+255041b, 095f2fc), each finding against a readiness criterion written at
 adjudication, before any fix. An independent fresh verifier re-derived
 every fix from the current tree against its criterion: 15/15 LANDED,
 both duplicates discharged via their primaries, all 28 deleted lines of

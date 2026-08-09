@@ -5,8 +5,8 @@ nineteen phase-2 amendment proposals the owner ratified the same day
 (task #100; the ratification also settled #91, whose own amendment is
 tracked by #125 and is not part of this story). Application was
 spec-first per the project's flow: `docs/v0-spec.md` moved revision
-3.44 → 3.63 in five commits (2228f1b, e6b080c, 55d31e1, 0ebd0f2,
-a981a73), one revision per amendment, and every code deliverable was
+3.44 → 3.63 in five commits (58617be, a53ec65, 351c696, 8bbbd92,
+5c945a5), one revision per amendment, and every code deliverable was
 routed as a tracker task rather than landed silently: #126 (R11
 existence/relativity/mode), #127 (`epic dissolve` terminal precheck),
 #128 (path-root bounds at three doors), #129 (`load` closed meta key
@@ -28,7 +28,7 @@ diff), code-factual claims (every implementation assertion in the added
 spec text re-derived from the Go source), and the standing
 security-and-leak lens. Findings were adjudicated by the coordinating
 agent into a per-finding ledger, fixed as one targeted batch (spec rev
-3.64, commit 2037b68), and the batch was verified by an independent
+3.64, commit d518fc7), and the batch was verified by an independent
 fresh verifier that re-derived every fix and walked every deleted line
 of the fix diff.
 
@@ -77,7 +77,7 @@ of the fix diff.
 ## Verification
 
 The independent verifier re-derived all ledger ids against commit
-2037b68: every fix LANDED, and the mandatory deleted-line walk of the
+d518fc7: every fix LANDED, and the mandatory deleted-line walk of the
 fix batch found zero fix-loss. Ledger arithmetic by script: 14 rows,
 11 verified-landed, 3 initially pending the owner. Same day the owner
 signed all twelve fork resolutions and ruled #136 the strict way —

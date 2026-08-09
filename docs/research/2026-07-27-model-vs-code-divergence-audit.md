@@ -4,7 +4,7 @@ Date: 2026-07-27. Story: `stabilization` S3 (phase 2 of the epic's
 ratified phasing; DoD owner-ratified 2026-07-27). Inputs: the oracle
 `docs/v0-entity-state-reference.md` at its revision 1 (2026-07-26), the
 specification `docs/v0-spec.md` at revision 3.44, and the implementation
-built from the working tree at commit `79837cb4ec04` (`make binaries`).
+built from the working tree at commit `b472f3a3748a` (`make binaries`).
 Method per the story's DoD: for each entity card and transition table,
 compare modeled behaviour to the code; for every live `SS-n` spec-silent
 entry, record the code's actual answer (a ratification candidate, never an
@@ -325,7 +325,7 @@ register itself) carry the code's actual answer. Each is a ratification
 candidate for a future spec sentence, never an automatic defect; the two
 that resolved as defects (SS-34) or amendment material (SS-45, SS-30,
 SS-31, SS-54) say so. File references are to the state at commit
-`79837cb4ec04`.
+`b472f3a3748a`.
 
 | Id | The code's answer | Evidence |
 |---|---|---|
