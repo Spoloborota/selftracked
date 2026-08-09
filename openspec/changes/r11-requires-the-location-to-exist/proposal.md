@@ -5,7 +5,7 @@ Code change required on acceptance: `internal/verify/r11.go` (the
 `samePath` lexical fallback) plus a red fixture for the dangling-path
 state. Security-class per the critic protocol §8 (a detection control
 that fails open), escalated to the owner accordingly.
-Status: **proposed** · raised 2026-07-27 by the phase-2 divergence audit
+Status: **accepted** · ratified 2026-08-09 by the owner (task #100) · raised 2026-07-27 by the phase-2 divergence audit
 (epic `stabilization`, story S3;
 `docs/research/2026-07-27-model-vs-code-divergence-audit.md` §2.2 F-2,
 resolving the reference's `SS-31` shape (b)) · review tier FULL (plan §5,

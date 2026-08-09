@@ -1,6 +1,6 @@
 # Change: epic dissolve's cascade runs before any terminal-status precheck
 
-Status: **proposed** · raised 2026-07-27 by the phase-2 second-pass
+Status: **accepted** · ratified 2026-08-09 by the owner (task #100) · raised 2026-07-27 by the phase-2 second-pass
 divergence audit (epic `stabilization`, story S5; the second-pass audit
 document under docs/research/ carries the finding and its adjudication)
 · review tier FULL (plan §5, D-EP7) · owner ratification pending.
