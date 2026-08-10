@@ -131,10 +131,10 @@ design cases flipped and a FULL review each. Order and rationale:
 
 | # | Task | Why this position |
 |---|---|---|
-| 1 | #129 — `load` refuses `meta` keys outside the closed schema-v1 set | The load door is §10.2's stated security boundary; everything else trusts what it admits |
+| 1 | #129 — `load` refuses `meta` keys outside the closed schema-v1 set | The load door is the stated security boundary — `docs/v0-spec.md` §8.5 ("Loading untrusted dumps") declares it, and the oracle carries it as its own §10.2 heading (`docs/v0-entity-state-reference.md`); everything else trusts what it admits |
 | 2 | #128 — path-root bound at `paths set`/`move` and `import`; one resolution base | The second untrusted-input door; a root escaping the repository defeats the sandbox every other rule assumes |
 | 3 | #126 — R11 existence/relativity/mode check + four red fixtures | The hook chain is the gate that runs everything else; its fail-open is the audit's oldest standing escalation |
-| 4 | #135 — R12 widened matching-event predicate, terminal stories covered | Closes the forged-terminal-state detection gap; depends on nothing above but is detection, not prevention — hence after the two doors and the gate |
+| 4 | #135 — R12 widened matching-event predicate (facet a); the terminal-stories discriminator (facet b) is decision-gated | Closes the forged-terminal-state detection gap; depends on nothing above but is detection, not prevention — hence after the two doors and the gate. Facet (a) — correlating the matching event with the terminal transition — is queued as written and lands in S2. Facet (b) — the DISSOLVED-without-ledger discriminator — is the design question the task's own note routes to the owner: it goes as an IN-REVIEW task at S2's start, and only facet (b)'s case flips wait for that ruling; facet (a)'s do not |
 | 5 | #127 — `epic dissolve` terminal-epic precheck before the cascade | Fail-open write on a terminal epic; smallest blast radius of the five |
 
 **Batch B2 — security-adjacent surface (tier FULL).** #121 (`init`'s
@@ -172,12 +172,30 @@ positionals missing the §8.1 control-character gate), #111 (`stale`'s
 git-not-executable exit class), #114 (close condition 5's conjunct and
 condition 2's `S[0-9]*` narrowing — with its spec-alignment half), #115
 (`status_note` rewritten on note-less transitions), #118 (`paths set`
-scope-token validation: empty scope, colon-in-scope), #119 (the runnable
-classifier's strict-`>` boundary), #120 (`criteria met` swallowing driver
-errors into `not-found`), #131 (canonical decimal for `idle_days`/
-`prime_cap`), #132 (the three divergence refusals naming both directions
-and the selecting test), #133 (gitignore template covering all four
-staging patterns).
+scope-token validation: empty scope, colon-in-scope — its `SS-16` re-set
+half is decision-gated, below), #119 (the runnable classifier's
+strict-`>` boundary — decision-gated, below), #120 (`criteria met`
+swallowing driver errors into `not-found`), #131 (canonical decimal for
+`idle_days`/`prime_cap`), #132 (the three divergence refusals naming
+both directions and the selecting test), #133 (gitignore template
+covering all four staging patterns).
+
+**Decision-gated inside B5.** Two of B5's tasks carry an open question
+in their own notes and take #113's treatment. #118 splits: the
+scope-token validation half (empty-but-present scope, colon-inside-scope,
+and the current-root `paths move` asymmetry) is queued as written, while
+the re-set semantics of an existing `(class, scope)` — the reference's
+open question `SS-16`, which no task owns today — need a spec sentence
+through the amendment flow before code lands on them; that half rides an
+amendment proposal opened at S6's start and joins #118's landing if it is
+accepted while B5 is open, else it slots into B6. #119's note ends in an
+undecided fork (`>=` plus an empty-command refusal at `criteria add`, or
+state the boundary as it stands); that ruling goes to the owner at S6's
+start and precedes the code, which implements whichever branch is ruled.
+Because each case's expected value turns on the ruling as well as on the
+fix, the design's `TC-REG-24` (#118) and `TC-REG-25` (#119) stay in the
+expected-fail manifest (§5) until **both** the ruling and the dependent
+fix have landed.
 
 **Batch B6 — surface consistency and minor warts (tier MEDIUM — gates
 plus a single fresh-context reviewer pass).** #97 (parked NEEDS-TRIAGE rows in
