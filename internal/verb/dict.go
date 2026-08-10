@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/pathroot"
 )
 
 const (
@@ -102,13 +103,40 @@ func pathsLS(e *cli.Env) error {
 	})
 }
 
+// boundRoot is the one validation every door that writes
+// `path_dictionary.root` runs: §5.2's control-character gate plus the
+// repo-relative bound the amendment `path-roots-are-bounded-to-the-repository`
+// added — absolute, `..`-escaping and bare-`.` roots are refused (exit 1) —
+// and it returns the cleaned, forward-slash form to store.
+//
+// The control-character gate runs FIRST and keeps its own code: a root
+// carrying a control byte must be named as that, not as a bound violation,
+// and the refusal must not echo the bytes. The bound refusals do echo the
+// root — bounded, because `import` reaches this function with a
+// corpus-supplied value.
+//
+// A leading-dash root never arrives here: the dispatcher refuses a `-token`
+// as a positional before the verb runs (§3.2 (a)), so this function neither
+// tests for it nor names it.
+func boundRoot(raw string) (string, error) {
+	if err := validateText("ROOT", raw); err != nil {
+		return "", err
+	}
+	root, err := pathroot.Check(raw)
+	if err != nil {
+		return "", refuse("containment", "ROOT %s %s", pathroot.Quote(raw), err)
+	}
+
+	return root, nil
+}
+
 func pathsSet(e *cli.Env, pos []string, ephemeral bool, note string) error {
 	class, scope, err := classScope(pos[0])
 	if err != nil {
 		return err
 	}
-	root := filepath.ToSlash(filepath.Clean(pos[1]))
-	if err := validateText("ROOT", root); err != nil {
+	root, err := boundRoot(pos[1])
+	if err != nil {
 		return err
 	}
 	if err := validateText("--note", note); err != nil {
@@ -176,8 +204,8 @@ func pathsMove(e *cli.Env, pos []string, withFiles bool) error {
 	if err != nil {
 		return err
 	}
-	newRoot := filepath.ToSlash(filepath.Clean(pos[1]))
-	if err := validateText("ROOT", newRoot); err != nil {
+	newRoot, err := boundRoot(pos[1])
+	if err != nil {
 		return err
 	}
 	var oldRoot string

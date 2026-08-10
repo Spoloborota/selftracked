@@ -1,0 +1,21 @@
+# TC-PATH-10 (E-PATH / Attributes & constraints): `paths set` refuses an
+# absolute ROOT. §5.2 calls the column a repo-relative root and the
+# amendment `path-roots-are-bounded-to-the-repository` makes every writing
+# door enforce it — before the landing this value was cleaned, control-char
+# gated, and stored, so an absolute root was accepted and functional.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 1 selftracked paths set notes /var/tmp/notes
+stderr '"code":"containment"'
+stderr 'ROOT .*/var/tmp/notes.* is absolute'
+
+# No row written: the refusal precedes the transaction.
+expectexit 0 selftracked paths ls
+! stdout 'notes'
+! grep 'path_dictionary .* VALUES ..notes' .selftracked/dump.sql
+
+# The instance is untouched by the refusal.
+expectexit 0 selftracked verify
+stdout '0 violation'

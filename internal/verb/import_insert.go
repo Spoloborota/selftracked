@@ -343,13 +343,23 @@ func (im *importer) insertPaths(ctx context.Context, tx *sql.Tx, paths []pathRow
 		if exists {
 			return refuse("path-exists", "path (%s, %s) already exists in the instance", p.Class, p.Scope)
 		}
+		// The import door writes the same column `paths set` does, so it
+		// runs the same validation (amendment
+		// `path-roots-are-bounded-to-the-repository`): before it, this
+		// INSERT took the corpus value uncleaned and unchecked, which made
+		// a corpus the one route by which an absolute or escaping root
+		// entered the dictionary.
+		root, err := boundRoot(p.Root)
+		if err != nil {
+			return err
+		}
 		eph := int64(0)
 		if p.Ephemeral {
 			eph = 1
 		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES (?, ?, ?, ?, ?)`,
-			p.Class, p.Scope, p.Root, eph, p.Note); err != nil {
+			p.Class, p.Scope, root, eph, p.Note); err != nil {
 			return err //nolint:wrapcheck // constraint codes ride to the mapper
 		}
 	}

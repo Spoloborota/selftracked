@@ -16,6 +16,7 @@ import (
 
 	"github.com/Spoloborota/selftracked/internal/dump"
 	"github.com/Spoloborota/selftracked/internal/load"
+	"github.com/Spoloborota/selftracked/internal/pathroot"
 	"github.com/Spoloborota/selftracked/internal/rules"
 	"github.com/Spoloborota/selftracked/internal/schema"
 	"github.com/Spoloborota/selftracked/internal/state"
@@ -152,7 +153,10 @@ func reloadRedump(ctx context.Context, tracked []byte) (*rules.Violation, error)
 	return nil, nil
 }
 
-// r2 is §7's path-root rule: every root in the dictionary exists on disk.
+// r2 is §7's path-root rule: every root in the dictionary exists on disk,
+// resolved against the repository root — the one base every consumer of the
+// column shares. A root outside §5.2's bound is reported as out-of-bound
+// instead, never resolved.
 func r2(ctx context.Context, db *sql.DB, dir string) ([]rules.Violation, error) {
 	base := filepath.Dir(dir) // roots resolve relative to the repo root, dir's parent
 	rows, err := db.QueryContext(ctx, `SELECT class, scope, root FROM path_dictionary`)
@@ -165,6 +169,22 @@ func r2(ctx context.Context, db *sql.DB, dir string) ([]rules.Violation, error) 
 		var class, scope, root string
 		if err := rows.Scan(&class, &scope, &root); err != nil {
 			return nil, fmt.Errorf("R2: %w", err)
+		}
+		// A row outside §5.2's bound is an integrity finding in its own
+		// right, never a path to resolve (amendment
+		// `path-roots-are-bounded-to-the-repository`): the three writing
+		// doors refuse such a root, so one present here arrived by raw SQL
+		// or as a legacy artifact, and reporting it as "does not exist"
+		// would name the symptom of the demoting join instead of the
+		// violation. The echo is bounded — the value is dump-supplied.
+		if bound := pathroot.Bound(root); bound != nil {
+			out = append(out, rules.Violation{
+				Rule: "R2",
+				Message: fmt.Sprintf("path root %s (%s) is out-of-bound: it %s",
+					pathroot.Quote(root), classScope(class, scope), bound),
+			})
+
+			continue
 		}
 		if _, err := os.Stat(filepath.Join(base, root)); err != nil {
 			out = append(out, rules.Violation{

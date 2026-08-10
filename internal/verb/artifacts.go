@@ -200,12 +200,25 @@ func containedPath(art ref.Ref, root string, ephemeral int64) (string, error) {
 // registered root: the lexical check alone lets a symlink inside the
 // root point anywhere (found by the S5b close review), and retention and
 // R3 reason about the root.
+//
+// The root is joined onto the REPOSITORY ROOT — the one base R2 and R3
+// already use (internal/verify/rules_fs.go). Joining it bare, as this
+// function did before the amendment
+// `path-roots-are-bounded-to-the-repository`, gave the column two
+// resolution semantics: for an absolute root the join here reached the
+// absolute location while R2/R3's join demoted it to a relative path, so
+// `verify` reported as missing a root `link` had just resolved. Since the
+// three writing doors refuse an out-of-bound root, only a legacy row (raw
+// SQL, a loaded dump) can still hold one — and it now resolves the same
+// way everywhere, which is what makes R2's out-of-bound report the single
+// account of it.
 func realFileUnderRoot(art ref.Ref, root, clean string) error {
-	full := filepath.Join(root, clean)
+	base := rootedAtRepo(root)
+	full := filepath.Join(base, clean)
 	if _, err := os.Stat(full); err != nil {
 		return refuse("not-found", "file not found: %s", full)
 	}
-	realRoot, err := filepath.EvalSymlinks(root)
+	realRoot, err := filepath.EvalSymlinks(base)
 	if err != nil {
 		return fmt.Errorf("resolve root: %w", err)
 	}
@@ -220,6 +233,18 @@ func realFileUnderRoot(art ref.Ref, root, clean string) error {
 			art.Rel, art.Class)
 	}
 	return nil
+}
+
+// rootedAtRepo resolves a dictionary root against the repository root, the
+// base every consumer of `path_dictionary.root` shares (§5.2, §6.2, §7 R2).
+// The repository root is the tracker directory's parent, which is how
+// internal/verify computes the same base; a verb runs with the repository
+// root as its working directory, so the relative form is the whole
+// resolution. The join is what bounds a legacy absolute root: `filepath.Join`
+// cleans, so `Join(".", "/var/tmp/x")` is the repo-relative `var/tmp/x` and
+// never the absolute location.
+func rootedAtRepo(root string) string {
+	return filepath.Join(filepath.Dir(instanceDir), root)
 }
 
 // lookupArtifactID finds an existing artifacts row by reference.

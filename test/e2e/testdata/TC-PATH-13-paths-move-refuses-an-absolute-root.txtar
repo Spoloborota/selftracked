@@ -1,0 +1,20 @@
+# TC-PATH-13 (E-PATH / Attributes & constraints): `paths move` refuses an
+# absolute NEWROOT and leaves the row as it was. This door writes the same
+# column `paths set` does, and before the amendment it ran only the
+# control-character gate.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 1 selftracked paths move research /var/tmp/x
+stderr '"code":"containment"'
+stderr 'ROOT .*/var/tmp/x.* is absolute'
+
+# Root unchanged, and no move note on stderr: the refusal precedes the
+# transaction, so nothing was moved and nothing was said about files.
+expectexit 0 selftracked paths ls
+stdout 'research -> docs/research'
+! stderr 'files stayed at'
+
+expectexit 0 selftracked verify
+stdout '0 violation'

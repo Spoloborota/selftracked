@@ -1,0 +1,33 @@
+# TC-PATH-18 (E-PATH / Creation): the `import` door refuses a corpus root
+# that is the bare `.` — including the empty string, which cleans to it.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 1 selftracked import --file dot.json --format json
+stderr '"code":"containment"'
+stderr 'is the repository itself'
+
+expectexit 0 selftracked paths ls
+! stdout 'whole'
+
+expectexit 1 selftracked import --file empty.json --format json
+stderr 'is the repository itself'
+expectexit 0 selftracked paths ls
+! stdout 'blank'
+
+expectexit 0 selftracked verify
+stdout '0 violation'
+
+-- dot.json --
+{
+  "paths": [
+    {"class": "whole", "scope": "", "root": ".", "ephemeral": false, "note": ""}
+  ]
+}
+-- empty.json --
+{
+  "paths": [
+    {"class": "blank", "scope": "", "root": "", "ephemeral": false, "note": ""}
+  ]
+}

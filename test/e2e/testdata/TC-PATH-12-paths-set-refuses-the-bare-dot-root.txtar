@@ -1,0 +1,26 @@
+# TC-PATH-12 (E-PATH / Attributes & constraints): `paths set` refuses the
+# bare `.`. §5.2 states the lower bound and why it exists: the
+# whole-repository root would make the class's R3 check a duplicate of R2
+# and let the root itself be filed as an artifact.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 1 selftracked paths set notes .
+stderr '"code":"containment"'
+stderr 'ROOT .*\..* is the repository itself'
+
+# Every spelling that cleans to `.` is the same refusal, the empty string
+# included — an empty ROOT is not a missing argument, it is the whole
+# repository written another way.
+expectexit 1 selftracked paths set notes ./
+stderr 'is the repository itself'
+expectexit 1 selftracked paths set notes docs/..
+stderr 'is the repository itself'
+expectexit 1 selftracked paths set notes ''
+stderr 'is the repository itself'
+
+expectexit 0 selftracked paths ls
+! stdout 'notes'
+expectexit 0 selftracked verify
+stdout '0 violation'

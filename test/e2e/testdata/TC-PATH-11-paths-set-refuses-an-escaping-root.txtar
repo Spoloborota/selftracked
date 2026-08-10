@@ -1,0 +1,22 @@
+# TC-PATH-11 (E-PATH / Attributes & constraints): `paths set` refuses a
+# ROOT that leaves the repository after cleaning. `..` is the shape the
+# artifact relpath has always been guarded against (§6.2); the root, which
+# retention and R3 reason about, was not.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 1 selftracked paths set notes ../outside
+stderr '"code":"containment"'
+stderr 'ROOT .*\.\./outside.* escapes the repository'
+
+expectexit 0 selftracked paths ls
+! stdout 'notes'
+
+# A root that escapes only after cleaning is the same refusal: the bound is
+# judged on the cleaned form, not on the spelling.
+expectexit 1 selftracked paths set notes docs/../../outside
+stderr 'escapes the repository'
+
+expectexit 0 selftracked verify
+stdout '0 violation'

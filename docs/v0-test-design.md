@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 2, 2026-08-10.
+Revision 3, 2026-08-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -21,6 +21,9 @@ implementation vehicle, ordering and governance are phase 4's to settle.
 Revision 2 records phase 4's first landing, task **#129**: the nine `pending`
 rows the load door's amendments carried are `contract`, and the four paired
 rows that pinned the pre-fix door are re-pointed at the amended contract.
+Revision 3 records the second, task **#128**: the twelve `pending` rows of
+the path-root bound are `contract`, and the three paired rows that pinned
+the pre-fix doors and the pre-fix resolution base travel with them.
 
 ## 1. How to read this document
 
@@ -1190,8 +1193,8 @@ time, R3 checks it) versus ephemeral (existence-exempt, `stale` ignores).
 | TC-ART-28 | E-ART / Creation | contract | cli | dump carrying `artifacts` rows → `load` into an empty instance → rows present with their explicit ids; the producer enumeration itself defers to the reference §10 | spec:§8.5, spec:§8.6 |
 | TC-ART-29 | E-ART / Invariants (b) | contract | cli | registered class root `docs/research` → `link <id> research:../../etc/passwd --role evidence` → containment refusal, exit 1, no row | spec:§6.2, spec:§7 |
 | TC-ART-30 | E-ART / Invariants (b) | contract | cli | same root, relpath resolving inside it → `link` → accepted, exit 0 (the accepted side of the containment edge) | spec:§6.2, spec:§7 |
-| TC-ART-31 | E-ART / Invariants (b) | pending | cli | class registered with an absolute root, artifact inside it → `link` → the root is resolved against the repository root, the one base R2, R3 and `link` share, and containment is computed on it | pending #128 |
-| TC-ART-32 | E-ART / Invariants (b) | contract | cli | class registered with an absolute root that exists → `verify` → today R2/R3 join it onto the repository root while `link` joins it bare, so an existing root can be reported missing; pinned as the recovery-path half of the pair | #128, spec:§6.2, spec:§7 |
+| TC-ART-31 | E-ART / Invariants (b) | contract | cli | class registered with an absolute root — reachable only as a legacy row since the three writing doors refuse one — artifact inside it → `link` → the root is resolved against the repository root, the one base R2, R3 and `link` share, and containment is computed on it, so a name existing only at the absolute location is not found | spec:§6.2, spec:§5.2 (rev 3.51), #128 |
+| TC-ART-32 | E-ART / Invariants (b) | contract | cli | class registered with an absolute root that exists → `verify` → the row is reported as out-of-bound by R2, not as a missing directory, and `link` resolves it against the same base, so the two can no longer disagree about it; the recovery-path half of the pair, re-pointed at the amended contract when #128 landed | #128, spec:§6.2, spec:§7 |
 | TC-ART-33 | E-ART / Invariants (b) | contract | fuzz | seed family over the relpath domain at the `link` door: `..` segments, absolute forms, `.` segments, empty, trailing separators, encoded separators, symlink targets | spec:§6.2, spec:§16 |
 | TC-ART-34 | E-ART / Invariants (b) | contract | cli | non-ephemeral class root containing a symlink that points outside → `link` through it → refused; the same shape under an ephemeral class → the symlink layer does not run | spec:§6.2, adr:0001 |
 | TC-ART-35 | E-ART / Invariants (c) | contract | cli | ephemeral-class artifact, `archived=0`, file removed → `verify` → R3 green; R3 reads non-archived artifacts of non-ephemeral classes only | spec:§7 |
@@ -1258,9 +1261,12 @@ seeded ephemeral class (`run`); an unseeded documented opt-in class
 of an already-registered class. **Root domain (P4, the §5.2 bound)**:
 refused side — absolute, `..`-escaping, and the bare `.`; accepted side —
 an ordinary repo-relative root, and a root nested under another class's
-root. The bound's enforcement at the three writing doors is routed as
-task #128, so those rows are `pending`; two paired `contract` rows pin
-today's truth where the reference states it and it is load-bearing. Per P7
+root. The bound's enforcement at the three writing doors landed with task
+#128, so those rows are `contract`; the two paired rows that pinned the
+pre-fix truth where the reference states it and it is load-bearing
+(TC-PATH-21, TC-PATH-22) were re-pointed at that landing under the
+acceptance wiring's paired-case clause (docs/v0-refactoring-testing-spec.md
+§5), as was E-ART's TC-ART-32. Per P7
 the declared multiplicity of `SS-16` over `E-PATH / Creation` is **three**:
 the register entry bundles three distinct questions the reference states in
 one breath — whether a repeat `paths set` re-roots, refuses or duplicates
@@ -1280,22 +1286,22 @@ TC-PATH-35), none asserting a contract.
 | TC-PATH-07 | E-PATH / Creation | contract | cli | `paths set scratch work/scratch --ephemeral --note "…"` → row with `ephemeral=1` and the note stored | spec:§5.2, spec:§6.2 |
 | TC-PATH-08 | E-PATH / Attributes & constraints | contract | cli | one class with an ephemeral scope and a non-ephemeral scope → `link` a missing file under each → refused under the non-ephemeral scope, accepted under the ephemeral one | spec:§5.2, spec:§6.2 |
 | TC-PATH-09 | E-PATH / Attributes & constraints | contract | unit | raw UPDATE setting `ephemeral=2` → CHECK aborts, exit 1 | spec:§5.2 |
-| TC-PATH-10 | E-PATH / Attributes & constraints | pending | cli | `paths set notes /var/tmp/notes` → refused as an absolute root, exit 1, no row written | pending #128 |
-| TC-PATH-11 | E-PATH / Attributes & constraints | pending | cli | `paths set notes ../outside` → refused as a `..`-escaping root, exit 1 | pending #128 |
-| TC-PATH-12 | E-PATH / Attributes & constraints | pending | cli | `paths set notes .` → refused as the bare `.` that would make the class root the whole repository | pending #128 |
-| TC-PATH-13 | E-PATH / Attributes & constraints | pending | cli | registered class → `paths move research /var/tmp/x` → refused as absolute, root unchanged | pending #128 |
-| TC-PATH-14 | E-PATH / Attributes & constraints | pending | cli | registered class → `paths move research ../outside` → refused as escaping, root unchanged | pending #128 |
-| TC-PATH-15 | E-PATH / Attributes & constraints | pending | cli | registered class → `paths move research .` → refused as the bare `.`, root unchanged | pending #128 |
-| TC-PATH-16 | E-PATH / Creation | pending | cli | `import` corpus registering a class at an absolute root → refused at the import door, exit 1, no path row | pending #128 |
-| TC-PATH-17 | E-PATH / Creation | pending | cli | `import` corpus registering a class at a `..`-escaping root → refused, no path row | pending #128 |
-| TC-PATH-18 | E-PATH / Creation | pending | cli | `import` corpus registering a class at the bare `.` → refused, no path row | pending #128 |
+| TC-PATH-10 | E-PATH / Attributes & constraints | contract | cli | `paths set notes /var/tmp/notes` → refused as an absolute root, exit 1, no row written | spec:§5.2 (rev 3.51), #128 |
+| TC-PATH-11 | E-PATH / Attributes & constraints | contract | cli | `paths set notes ../outside` → refused as a `..`-escaping root, exit 1; a root that escapes only after cleaning is the same refusal | spec:§5.2 (rev 3.51), #128 |
+| TC-PATH-12 | E-PATH / Attributes & constraints | contract | cli | `paths set notes .` → refused as the bare `.` that would make the class root the whole repository; every spelling that cleans to `.`, the empty string included, is the same refusal | spec:§5.2 (rev 3.51), #128 |
+| TC-PATH-13 | E-PATH / Attributes & constraints | contract | cli | registered class → `paths move research /var/tmp/x` → refused as absolute, root unchanged | spec:§5.2 (rev 3.51), spec:§6.2, #128 |
+| TC-PATH-14 | E-PATH / Attributes & constraints | contract | cli | registered class → `paths move research ../outside` → refused as escaping, root unchanged, `--with-files` included — the bound precedes the transaction that would rename the directory | spec:§5.2 (rev 3.51), spec:§6.2, #128 |
+| TC-PATH-15 | E-PATH / Attributes & constraints | contract | cli | registered class → `paths move research .` → refused as the bare `.`, root unchanged | spec:§5.2 (rev 3.51), spec:§6.2, #128 |
+| TC-PATH-16 | E-PATH / Creation | contract | cli | `import` corpus registering a class at an absolute root → refused at the import door, exit 1, no path row and no other row of the batch | spec:§5.2 (rev 3.51), spec:§6.2, #128 |
+| TC-PATH-17 | E-PATH / Creation | contract | cli | `import` corpus registering a class at a `..`-escaping root → refused, no path row; an in-bound corpus root imports and is stored CLEANED, the door having skipped the cleaning too | spec:§5.2 (rev 3.51), spec:§6.2, #128 |
+| TC-PATH-18 | E-PATH / Creation | contract | cli | `import` corpus registering a class at the bare `.`, or at the empty string that cleans to it → refused, no path row | spec:§5.2 (rev 3.51), spec:§6.2, #128 |
 | TC-PATH-19 | E-PATH / Attributes & constraints | contract | cli | `paths set notes docs/notes` → accepted, exit 0, row stores the repo-relative root verbatim (accepted side of the bound) | spec:§5.2 |
 | TC-PATH-20 | E-PATH / Invariants (c) | contract | cli | `run → work/runs` nested under `workdir → work` → `paths set` accepted with no warning; different classes nesting is normal | spec:§5.2 |
-| TC-PATH-21 | E-PATH / Attributes & constraints | contract | cli | today's half of the bound: `paths set notes /var/tmp/notes` → accepted and functional, the door cleaning the value and applying the control-character gate only; pinned as the security-posture half of the pair | #128, spec:§5.2 |
-| TC-PATH-22 | E-PATH / Attributes & constraints | contract | cli | today's half of the base: class at an absolute root that exists → `link` under it and `verify` → the two resolve the root differently, so R2 can report an existing root as missing | #128, spec:§6.2, spec:§7 |
-| TC-PATH-23 | E-PATH / Attributes & constraints | pending | fuzz | seed family over the root value domain at the three writing doors: absolute forms, `..` segments, `.`, empty, whitespace, trailing separators, control characters | pending #128, spec:§16 |
+| TC-PATH-21 | E-PATH / Attributes & constraints | contract | cli | the security posture the pair pinned: an out-of-bound root is now reachable at no writing door, so a dictionary row carrying one is provably the product of tampering outside every verb (raw SQL, a loaded dump) rather than of a door that cleaned the value and applied the control-character gate only; the security-posture half of the pair, re-pointed at the amended contract when #128 landed | #128, spec:§5.2 (rev 3.51) |
+| TC-PATH-22 | E-PATH / Attributes & constraints | contract | cli | the base the pair pinned: class at an absolute root that exists → `link` under it and `verify` → both resolve the root against the repository root, so the value `link` accepts and the value R2 judges are the same one and an existing root is never reported missing by a difference of base; re-pointed at the amended contract when #128 landed | #128, spec:§6.2, spec:§7 |
+| TC-PATH-23 | E-PATH / Attributes & constraints | contract | fuzz | seed family over the root value domain at the three writing doors: absolute forms, `..` segments, `.`, empty, whitespace, trailing separators, control characters; the three doors must answer alike and the stored value must be in bound and cleaned | spec:§5.2 (rev 3.51), spec:§16, #128 |
 | TC-PATH-24 | E-PATH / Invariants (b) | contract | cli | registered root deleted from disk → `verify` → R2 red, resolved against the repository root | spec:§7 R2 |
-| TC-PATH-25 | E-PATH / Invariants (b) | pending | cli | root outside the §5.2 bound present in the dictionary → `verify` → R2 reports it as out-of-bound rather than resolving it | pending #128 |
+| TC-PATH-25 | E-PATH / Invariants (b) | contract | cli | root outside the §5.2 bound present in the dictionary → `verify` → R2 reports it as out-of-bound rather than resolving it, naming which of the three shapes it is, and creating the demoted path does not clear the finding | spec:§7 R2, spec:§5.2 (rev 3.51), #128 |
 | TC-PATH-26 | E-PATH / Invariants (c) | contract | cli | `paths set research@a docs/research` then `paths set research@b docs/research/sub` → warning on the overlap, exit 0, both rows written; a warning, not a refusal | spec:§5.2 |
 | TC-PATH-27 | E-PATH / not stateful in status terms | contract | cli | class with artifacts, inside a git repository → `paths move CLASS NEWROOT --with-files` → files renamed via `git mv` and staged, row re-rooted, `verify` green | spec:§6.2 |
 | TC-PATH-28 | E-PATH / not stateful in status terms | contract | cli | same class outside a git repository → `paths move CLASS NEWROOT --with-files` → plain rename, row re-rooted, no red window | spec:§6.2 |
@@ -2842,8 +2848,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 2: **1564 cases** across 28 section prefixes —
-`contract` 1316, `pending` 38, `char` 181, `regression` 29.
+As of revision 3: **1564 cases** across 28 section prefixes —
+`contract` 1328, `pending` 26, `char` 181, `regression` 29.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -2863,9 +2869,9 @@ As of revision 2: **1564 cases** across 28 section prefixes —
 | TC-REG | 29 | TC-SW | 21 |
 
 The `pending` cases trace to the routed amendment tasks #126, #127,
-#128, #130, #131, #132, #133, #134, #135 (#129 landed, its nine rows now
-`contract`); the `regression` rows to #93–#98 and #101–#123, one row per
-task. When one of those tasks
+#130, #131, #132, #133, #134, #135 (#129 landed, its nine rows now
+`contract`; #128 landed, its twelve now `contract` too); the `regression`
+rows to #93–#98 and #101–#123, one row per task. When one of those tasks
 lands, its `pending`/`regression` cases flip from expected-fail to
 required-pass, and the flip is the landing's acceptance evidence — phase
 4 wires that mechanism.

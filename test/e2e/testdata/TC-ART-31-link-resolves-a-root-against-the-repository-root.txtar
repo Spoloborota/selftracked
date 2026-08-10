@@ -1,0 +1,45 @@
+# TC-ART-31 (E-ART / Invariants (b)): a class registered with an absolute
+# root — reachable only as a legacy row now that the three writing doors
+# refuse one — has its root resolved by `link` against the REPOSITORY ROOT,
+# the one base R2, R3 and `link` share, and containment is computed on it.
+#
+# Before the amendment `path-roots-are-bounded-to-the-repository`, `link`
+# joined the root bare while R2/R3 joined it onto the repository root: for
+# an absolute root the two reached different directories, so `verify` could
+# report as missing a root `link` had just resolved. The join now demotes an
+# absolute root to a repo-relative one everywhere, which is what makes the
+# out-of-bound report the single account of such a row.
+
+exec git init
+expectexit 0 selftracked init
+
+pathrow legacy '' /var/tmp/e2e-legacy-root
+expectexit 0 selftracked load --force
+expectexit 0 selftracked create --title 'holds the link'
+
+# The file that exists INSIDE the repository at the demoted path is the one
+# `link` finds.
+mkdir var/tmp/e2e-legacy-root
+cp inside.md var/tmp/e2e-legacy-root/inside.md
+expectexit 0 selftracked link 1 legacy:inside.md --role evidence
+stdout 'linked #?1 legacy:inside.md'
+
+# A name that exists only at the ABSOLUTE location is not found: the root
+# was never resolved there. The diagnostic names the repo-relative path it
+# did try, so the reader can see which base was used.
+expectexit 1 selftracked link 1 legacy:absent.md --role evidence
+stderr '"code":"not-found"'
+stderr 'file not found: var/tmp/e2e-legacy-root/absent.md'
+! stderr 'file not found: /var'
+
+# And `verify` speaks about the same row: R3 resolves the artifact under the
+# same base `link` used, so the link it just accepted is not reported
+# missing; R2 reports the row itself as out-of-bound, which is the finding.
+expectexit 1 selftracked verify
+stdout 'R2: path root .* is out-of-bound'
+stdout '1 violation'
+! stdout 'FAIL R3'
+! stdout 'FAIL R1'
+
+-- inside.md --
+the artifact the link resolves to

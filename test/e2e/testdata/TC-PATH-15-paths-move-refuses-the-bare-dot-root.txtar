@@ -1,0 +1,17 @@
+# TC-PATH-15 (E-PATH / Attributes & constraints): `paths move` refuses the
+# bare `.` as a NEWROOT, root unchanged.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 1 selftracked paths move research .
+stderr '"code":"containment"'
+stderr 'is the repository itself'
+
+expectexit 1 selftracked paths move research docs/..
+stderr 'is the repository itself'
+
+expectexit 0 selftracked paths ls
+stdout 'research -> docs/research'
+expectexit 0 selftracked verify
+stdout '0 violation'

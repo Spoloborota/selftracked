@@ -1,0 +1,42 @@
+# TC-PATH-25 (E-PATH / Invariants (b)): a root outside §5.2's bound, present
+# in the dictionary, is reported by R2 as out-of-bound rather than resolved.
+# Since the three writing verbs refuse such a root, the only way in is
+# tampering outside every verb — here a crafted dump — which is exactly the
+# provenance §5.2 names ("raw SQL, a legacy artifact").
+#
+# Why the distinction matters: R2 joins the root onto the repository root,
+# so an absolute root is demoted to a relative path and the stat fails.
+# Reporting that as "does not exist" would name the symptom of the join and
+# send the reader to create a directory, when the row itself is the defect.
+
+exec git init
+expectexit 0 selftracked init
+
+pathrow legacy '' /var/tmp/legacy
+expectexit 0 selftracked load --force
+
+expectexit 1 selftracked verify
+stdout 'R2: path root .*/var/tmp/legacy.* \(legacy\) is out-of-bound: it is absolute'
+! stdout 'does not exist'
+
+# Creating the demoted path does NOT clear the finding: the row is judged
+# on the bound, not on what happens to be on disk.
+mkdir var/tmp/legacy
+expectexit 1 selftracked verify
+stdout 'is out-of-bound'
+
+# The other two shapes report their own reason, so the message names what
+# is wrong with the row rather than that something is.
+expectexit 0 selftracked load --force
+pathrow escaper '' ../outside
+pathrow whole '' .
+expectexit 0 selftracked load --force
+expectexit 1 selftracked verify
+stdout 'R2: path root .*\.\./outside.* \(escaper\) is out-of-bound: it escapes the repository'
+stdout 'R2: path root .*\..* \(whole\) is out-of-bound: it is the repository itself'
+
+# Three findings and nothing else: the crafted dump is otherwise clean, so
+# the fixture cannot pass on some other rule going red.
+stdout '3 violation'
+! stdout 'FAIL R1'
+! stdout 'FAIL R3'

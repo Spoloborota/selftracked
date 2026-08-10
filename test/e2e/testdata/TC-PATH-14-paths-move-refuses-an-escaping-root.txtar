@@ -1,0 +1,21 @@
+# TC-PATH-14 (E-PATH / Attributes & constraints): `paths move` refuses a
+# `..`-escaping NEWROOT, root unchanged.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 1 selftracked paths move research ../outside
+stderr '"code":"containment"'
+stderr 'escapes the repository'
+
+expectexit 0 selftracked paths ls
+stdout 'research -> docs/research'
+
+# --with-files does not buy a second opinion: the bound is checked before
+# the transaction that would have renamed the directory.
+expectexit 1 selftracked paths move research ../outside --with-files
+stderr 'escapes the repository'
+exists docs/research
+
+expectexit 0 selftracked verify
+stdout '0 violation'

@@ -1,0 +1,32 @@
+# TC-PATH-16 (E-PATH / Creation): the `import` door refuses a corpus that
+# registers a class at an absolute root. This door was the weakest of the
+# three: it INSERTed the corpus value uncleaned and unchecked, so a corpus
+# was the one route by which an absolute root entered the dictionary
+# (amendment `path-roots-are-bounded-to-the-repository`).
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 1 selftracked import --file absolute.json --format json
+stderr '"code":"containment"'
+stderr 'ROOT .*/var/tmp/notes.* is absolute'
+
+# No path row, and the corpus's other rows did not land either: the whole
+# batch is one transaction.
+expectexit 0 selftracked paths ls
+! stdout 'notes'
+expectexit 0 selftracked list
+! stdout 'imported task'
+
+expectexit 0 selftracked verify
+stdout '0 violation'
+
+-- absolute.json --
+{
+  "paths": [
+    {"class": "notes", "scope": "", "root": "/var/tmp/notes", "ephemeral": false, "note": ""}
+  ],
+  "tasks": [
+    {"title": "imported task", "date": "2026-08-10"}
+  ]
+}

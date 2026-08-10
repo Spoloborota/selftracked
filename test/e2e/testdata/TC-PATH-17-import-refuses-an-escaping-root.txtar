@@ -1,0 +1,37 @@
+# TC-PATH-17 (E-PATH / Creation): the `import` door refuses a corpus root
+# that escapes the repository after cleaning.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 1 selftracked import --file escaping.json --format json
+stderr '"code":"containment"'
+stderr 'escapes the repository'
+
+expectexit 0 selftracked paths ls
+! stdout 'notes'
+expectexit 0 selftracked verify
+stdout '0 violation'
+
+# The accepted side, through the same door and the same corpus shape: an
+# in-bound root imports, and it is STORED CLEANED — the door that skipped
+# the bound skipped the cleaning too, so a trailing separator used to reach
+# the column verbatim and give one directory two spellings.
+expectexit 0 selftracked import --file inbound.json --format json
+stdout 'imported 1 path'
+expectexit 0 selftracked paths ls
+stdout 'notes -> docs/notes'
+! stdout 'docs/notes/'
+
+-- escaping.json --
+{
+  "paths": [
+    {"class": "notes", "scope": "", "root": "docs/../../outside", "ephemeral": false, "note": ""}
+  ]
+}
+-- inbound.json --
+{
+  "paths": [
+    {"class": "notes", "scope": "", "root": "docs/./notes/", "ephemeral": false, "note": ""}
+  ]
+}

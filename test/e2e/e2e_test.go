@@ -20,6 +20,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -131,6 +132,7 @@ func TestScripts(t *testing.T) {
 			"expectexit": expectExit,
 			"gitsha":     gitSHA,
 			"metaline":   metaLine,
+			"pathrow":    pathRow,
 		},
 	})
 }
@@ -230,9 +232,61 @@ func metaLine(ts *testscript.TestScript, neg bool, args []string) {
 	ts.Check(os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600))
 }
 
+// pathRow plants a `path_dictionary` row in the tracked dump, in the
+// serializer's own sort position, so a following `load --force` seats it
+// without turning R1 red for an ordering reason.
+//
+// It exists because since the amendment
+// `path-roots-are-bounded-to-the-repository` the three writing verbs refuse
+// an out-of-bound root, so a scenario that needs a legacy one — the row R2
+// reports and the root `link` must resolve against the repository root —
+// can only arrive by tampering outside every verb. That is the state the
+// rule exists to report, and a dump is the reproducible way to reach it.
+//
+// Usage: `pathrow CLASS SCOPE ROOT`. The row is non-ephemeral with an empty
+// note; an ephemeral variant would need a fourth argument no scenario asks
+// for yet.
+func pathRow(ts *testscript.TestScript, neg bool, args []string) {
+	const pathRowArgs = 3
+	if neg || len(args) != pathRowArgs {
+		ts.Fatalf("usage: pathrow <class> <scope> <root>")
+	}
+	line := pathInsertHead + sqlQuote(args[0]) + ", " + sqlQuote(args[1]) + ", " +
+		sqlQuote(args[2]) + ", 0, '');"
+
+	path := ts.MkAbs(filepath.Join(".selftracked", "dump.sql"))
+	text, err := os.ReadFile(path)
+	ts.Check(err)
+	lines := strings.Split(strings.TrimSuffix(string(text), "\n"), "\n")
+
+	// The serializer emits this table's rows sorted, one per line; the new
+	// row goes after the last existing row that sorts before it, which for
+	// the seeded dictionary is a plain string comparison of whole lines.
+	at := -1
+	for i, l := range lines {
+		if !strings.HasPrefix(l, pathInsertHead) {
+			continue
+		}
+		if at < 0 {
+			at = i
+		}
+		if l < line {
+			at = i + 1
+		}
+	}
+	if at < 0 {
+		ts.Fatalf("pathrow: the dump holds no path_dictionary rows to sort against")
+	}
+	lines = slices.Insert(lines, at, line)
+	ts.Check(os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600))
+}
+
 // metaInsertHead is the serializer's `meta` statement head: one line per
 // row, which is what makes line surgery on a dump well defined.
 const metaInsertHead = "INSERT INTO meta (key, value) VALUES ("
+
+// pathInsertHead is the same for `path_dictionary`.
+const pathInsertHead = "INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ("
 
 func sqlQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
