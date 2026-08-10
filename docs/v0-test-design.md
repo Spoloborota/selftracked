@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 11, 2026-08-10.
+Revision 12, 2026-08-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -33,9 +33,10 @@ correlates the matching events row with the terminal transition, so
 `TC-EPIC-165` is added for the forged-epic fixture and `TC-IMP-06` is
 `contract`; the two rows that read `detail` into the import provenance row
 (`TC-EVENT-40`, `TC-IMP-40`) are re-pointed at the amended contract.
-`TC-TASK-153` stays `pending` — the task half's detail correlation has no
-detail to read (§5.9 fixes a `set-status` row's detail as the `--note` text)
-— and facet (b)'s `TC-IMP-07` moves to the owner's design-ruling task.
+`TC-TASK-153` stayed `pending` at that revision — the task half's detail
+correlation has no detail to read (§5.9 fixes a `set-status` row's detail as
+the `--note` text) — and facet (b)'s `TC-IMP-07` moved to the owner's
+design-ruling task; revision 12 records both as `contract` on the rulings.
 Revision 6 records the fifth, task **#127**: `epic dissolve`'s terminal-epic
 precheck now stands ahead of the cascade, so the three `pending` rows
 (`TC-EPIC-28`, `TC-EPIC-33`, `TC-STORY-75`) are `contract`; the four rows
@@ -85,6 +86,19 @@ unknown-heading refusal the same three parts the empty-corpus refusal
 carries — the section bounded, the format, the closed heading vocabulary —
 so `TC-IMP-46` turns from `pending` to `contract`. No row is added or
 removed, and §13's counts are recomputed by the script.
+Revision 12 records the tenth landing, the R12 code change carrying both
+owner design rulings: `r12-story-half-names-its-discriminator` (**#142**)
+and `r12-scopes-detail-correlation-to-epics` (**#146**). `TC-IMP-07` turns
+from `pending` to `contract` on the ruled pair — the lawful stories-only
+legacy corpus stays `verify`-green because §10's per-epic obligation
+widened with the rule to cover an epic that received terminal story rows,
+and the trail-less DISSOLVED story is refused at `load`'s pre-rename
+battery, which is the only door left once no lawful import produces the
+shape. `TC-TASK-153` turns `contract` on the ratified existence test, and
+its vehicle moves from `cli` to `unit` to sit beside `TC-IMP-06`, the
+sibling row of the same rule: the code already satisfied it, so the row is
+a ratification pin against silent widening and not a red-to-green proof.
+No row is added or removed, and §13's counts are recomputed by the script.
 
 ## 1. How to read this document
 
@@ -1052,7 +1066,7 @@ bulk creation defers to the reference §10 by a single row (P1).
 | TC-TASK-150 | E-TASK / Identity (reference form) | contract | fuzz | seed family over the `<ref>` positional: `#14`, `14`, `#`, `#0`, a leading-zero spelling, a non-numeric remainder, an over-long digit run | `spec:§4` |
 | TC-TASK-151 | E-TASK / Creation (bulk producers) | contract | cli | one case deferring to the reference §10: `import`, `load` and the §8.6 migration rebuild reach `tasks` without walking `create`, and their per-producer enumeration lives there | `spec:§6.2`, `spec:§8.5`, `spec:§8.6` |
 | TC-TASK-152 | E-TASK / invariant (e) — import events obligation | contract | cli | corpus carrying one terminal and one non-terminal task → `import` → **one `import` events row per imported task, whatever its status** | `spec:§10` |
-| TC-TASK-153 | E-TASK / invariant (e) — R12 matching event | pending | cli | DONE task whose only events row is a bare row under the entity's event name, with no detail recording the transition into DONE → `verify` → R12 red, "matching" meaning the detail records the transition into the current terminal status | `pending #146` |
+| TC-TASK-153 | E-TASK / invariant (e) — R12 matching event | contract | unit | the ratified existence test: a DONE task with **no** `set-status` and no `import` events row at all → `verify` → R12 red; the paired arm pins the stated residue — a DONE task whose only trail is a bare `set-status` row passes, the detail correlation being scoped to epics | `spec:§7 R12` (rev 3.69), amendment `r12-scopes-detail-correlation-to-epics`, `#146` |
 | TC-TASK-154 | E-TASK / Publication note (§14) | contract | cli | task created with a distinctive `title`, `status_note` and `parked` reason → `dump` and `state` → all three texts appear in the tracked pair, permanently thereafter | `spec:§14` |
 | TC-TASK-155 | E-TASK / Deletion | contract | unit | any task row → a raw `DELETE FROM tasks` → the BEFORE DELETE refusal trigger aborts; no verb offers deletion, WONT-DO being the disposal route | `spec:§5`, `spec:§5.5` |
 
@@ -2638,7 +2652,7 @@ counterpart.
 | TC-IMP-04 | this reference §10 / `import --file F …` × Can produce | char | cli | corpus inserting a DONE task **without** `--legacy` → import → pin whether terminal insertion is admitted outside `--legacy` | T-13 |
 | TC-IMP-05 | this reference §10 / `import --file F …` × Compensating control | contract | cli | terminal task imported with the importer's `import` events row present → `verify` R12 → clean, exit 0 | spec:§7 R12 |
 | TC-IMP-06 | this reference §10 / `import --file F …` × Compensating control | contract | unit | DONE task whose only events row is a bare `create` → `verify` R12 → flagged: a `create` row is the entity's creation, never its transition, so it satisfies neither reading of "matching" | spec:§7 R12 (rev 3.63), #135 |
-| TC-IMP-07 | this reference §10 / `import --file F …` × Compensating control | pending | cli | corpus whose `stories` section declares a DONE story and writes no events row → `verify` R12 → the story is in scope and is flagged | pending #142 |
+| TC-IMP-07 | this reference §10 / `import --file F …` × Compensating control | contract | cli | the ruled pair: (i) `--legacy` corpus whose `stories` section declares a DISSOLVED story in a non-terminal epic with no worklog rows → `import` writes the epic's `import` events row (§10's obligation, widened to "received terminal story rows") → `verify` green; (ii) a dump carrying a DISSOLVED story with neither discriminator → `load` refused at §8.5's pre-rename battery, exit 2, R12 named | spec:§7 R12, spec:§10 (rev 3.70), amendment `r12-story-half-names-its-discriminator`, #142 |
 | TC-IMP-08 | this reference §10.1 / Date sourcing, per row, best primary source first | contract | cli | worklog row citing one resolvable sha whose author and committer dates differ → import → row date is the **author** date | spec:§6.2 |
 | TC-IMP-09 | this reference §10.1 / Date sourcing, per row, best primary source first | contract | cli | row with no commit cell and an explicit date field → import → row date is the explicit field (ladder step 2) | spec:§6.2 |
 | TC-IMP-10 | this reference §10.1 / Date sourcing, per row, best primary source first | contract | cli | row with neither commit nor explicit date → import → row date is the import time (ladder step 3) | spec:§6.2 |
@@ -2926,8 +2940,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 11: **1567 cases** across 28 section prefixes —
-`contract` 1344, `pending` 11, `char` 183, `regression` 29.
+As of revision 12: **1567 cases** across 28 section prefixes —
+`contract` 1346, `pending` 9, `char` 183, `regression` 29.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -2947,14 +2961,16 @@ As of revision 11: **1567 cases** across 28 section prefixes —
 | TC-REG | 29 | TC-SW | 21 |
 
 The `pending` cases trace to the routed amendment tasks
-#132, #133 and to the owner design rulings #142 and #146 (#129 landed,
+#132, #133 (#129 landed,
 its nine rows now `contract`; #128 landed, its twelve now `contract` too;
 #126 landed, its four with them; #135's facet (a) landed, TC-IMP-06 with
-it, while its facet (b) row waits on #142 and TC-TASK-153 on #146; #127
+it; #127
 landed, its three now `contract`; #131 landed, its five — the four
 `config set` refusals and the canonical-decimal fuzz row — with them; #130
 landed, its one, TC-EVENT-39, with them; #134 landed, its one, TC-IMP-46,
-with them);
+with them; the owner design rulings #142 and #146 landed as one R12 code
+change, #135's facet (b) row TC-IMP-07 with the first and TC-TASK-153 with
+the second);
 the `regression` rows to #93–#98 and #101–#123, one row per task. When one of those tasks
 lands, its `pending`/`regression` cases flip from expected-fail to
 required-pass, and the flip is the landing's acceptance evidence — phase

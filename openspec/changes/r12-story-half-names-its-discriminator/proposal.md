@@ -45,6 +45,18 @@ residue — leaves the one story-level forgery signature undetected while
 the epic and task halves are watched, and the asymmetry would be in the
 control's coverage rather than in what it can implement.
 
+**The import-side half discovered at landing time (spec rev 3.70).** The
+"by the same §10 obligation" claim above did not hold as written: the
+importer wrote the per-epic import events row only for epics that are
+terminal or received worklog rows, so a stories-only `--legacy` corpus
+declaring a DISSOLVED story into a non-terminal, non-worklogged epic
+imported lawfully and then went red under the new story half (probed
+empirically before the fix). The obligation is therefore widened as this
+amendment's import-side half: the importer writes the row also for every
+epic that **received a terminal story row** (§10 and §6.2's `import` row,
+rev 3.70; `epicEvents` in `internal/verb/import_insert.go`), which is what
+makes the discriminator's lawful-corpus arm true.
+
 Code is **routed to the R12 code landing** — the next commit of this same
 story, which also carries the `r12-scopes-detail-correlation-to-epics`
 rule-text comment re-wording. TC-IMP-07's flip rides that landing.

@@ -133,6 +133,7 @@ func TestScripts(t *testing.T) {
 			"gitsha":     gitSHA,
 			"metaline":   metaLine,
 			"pathrow":    pathRow,
+			"storyrow":   storyRow,
 		},
 	})
 }
@@ -317,12 +318,58 @@ func pathRow(ts *testscript.TestScript, neg bool, args []string) {
 	ts.Check(os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600))
 }
 
+// storyRow crafts a dump: it REPLACES the `stories` row of (epic, id) in the
+// tracked .selftracked/dump.sql with the given title and status, the other
+// columns empty — the shape `story add` leaves.
+//
+// It exists because R12's story half (amendment
+// `r12-story-half-names-its-discriminator`) reports a DISSOLVED story that
+// carries neither its own DISSOLVED worklog row nor the epic's `import` row,
+// and no verb can produce that: `story dissolve` appends the row in the same
+// transaction, and the importer owes the epic its row. The state the rule
+// exists to report is therefore reachable only by tampering outside every
+// verb, and a dump is the reproducible way to reach it.
+//
+// Replacing an EXISTING row rather than seating a new one keeps the
+// serializer's own sort position, and the command refuses when the row is
+// absent so a scenario cannot silently assert against a no-op.
+//
+// Usage: `storyrow <epic> <id> <title> <status>`.
+func storyRow(ts *testscript.TestScript, neg bool, args []string) {
+	const storyRowArgs = 4
+	if neg || len(args) != storyRowArgs {
+		ts.Fatalf("usage: storyrow <epic> <id> <title> <status>")
+	}
+	head := storyInsertHead + sqlQuote(args[0]) + ", " + sqlQuote(args[1]) + ", "
+	line := head + sqlQuote(args[2]) + ", " + sqlQuote(args[3]) + ", '', '', '', '');"
+
+	path := ts.MkAbs(filepath.Join(".selftracked", "dump.sql"))
+	text, err := os.ReadFile(path)
+	ts.Check(err)
+	lines := strings.Split(strings.TrimSuffix(string(text), "\n"), "\n")
+	replaced := false
+	for i, l := range lines {
+		if strings.HasPrefix(l, head) {
+			lines[i], replaced = line, true
+
+			break
+		}
+	}
+	if !replaced {
+		ts.Fatalf("storyrow: the dump carries no %s/%s row", args[0], args[1])
+	}
+	ts.Check(os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600))
+}
+
 // metaInsertHead is the serializer's `meta` statement head: one line per
 // row, which is what makes line surgery on a dump well defined.
 const metaInsertHead = "INSERT INTO meta (key, value) VALUES ("
 
 // pathInsertHead is the same for `path_dictionary`.
 const pathInsertHead = "INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ("
+
+// storyInsertHead is the same for `stories`.
+const storyInsertHead = "INSERT INTO stories (epic, id, title, status, dod, consumes, produces, blocked) VALUES ("
 
 func sqlQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", "''") + "'"

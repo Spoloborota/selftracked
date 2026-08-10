@@ -1174,6 +1174,74 @@ func TestImportExistingEpicAndPathRefuse(t *testing.T) {
 	}
 }
 
+// ---- #142: an epic that received terminal story rows takes an import row ----
+
+// TestImportEventsPerTerminalStory pins §10's third obligation arm (rev 3.70,
+// amendment `r12-story-half-names-its-discriminator`). R12's story half
+// matches a DISSOLVED story through its own DISSOLVED worklog row or through
+// the epic's `import` events row, and the explicit `stories` section is the
+// one lawful producer of a terminal story with NO worklog row at all — so
+// without this row the corpus the ruling declares lawful imports green and
+// leaves the instance R12-red, which assertDBGreen is here to catch.
+//
+// Both shapes are driven in their own instance, because the epic reaches the
+// writer by two routes: declared in the same corpus, and already present with
+// the corpus carrying stories alone. In neither is the epic terminal and in
+// neither does it receive a worklog row, so the other two arms cannot account
+// for the row. The "never two" clause is per batch and is asserted as such:
+// one corpus, one row for the epic it names.
+func TestImportEventsPerTerminalStory(t *testing.T) {
+	cases := []struct {
+		name   string
+		before string // an earlier corpus, or empty
+		corpus string
+	}{
+		{
+			name: "declared-in-the-same-corpus",
+			corpus: `{"epics":[{"slug":"e","goal":"g"}],
+			          "stories":[{"epic":"e","id":"S1","title":"t","status":"DISSOLVED"}]}`,
+		},
+		{
+			name:   "stories-only-into-an-epic-already-in-the-instance",
+			before: `{"epics":[{"slug":"e","goal":"g"}]}`,
+			corpus: `{"stories":[{"epic":"e","id":"S1","title":"t","status":"DISSOLVED"}]}`,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := gitRepo(t)
+			seedInstance(t, dir)
+			if c.before != "" {
+				if err := importOnce(t, dir, c.before, true); err != nil {
+					t.Fatalf("seeding corpus: %v", err)
+				}
+				// The epic alone owes no row: not terminal, no worklog
+				// rows, no terminal story yet.
+				db := openInstance(t, dir)
+				if n := queryString(t, db,
+					`SELECT COUNT(*) FROM events WHERE event='import' AND entity LIKE 'epic:%'`); n != "0" {
+					t.Fatalf("a bare non-terminal epic owes no import row, got %s", n)
+				}
+			}
+			if err := importOnce(t, dir, c.corpus, true); err != nil {
+				t.Fatalf("import: %v", err)
+			}
+			db := openInstance(t, dir)
+			if n := queryString(t, db,
+				`SELECT COUNT(*) FROM events WHERE event='import' AND entity='epic:e'`); n != "1" {
+				t.Fatalf("want exactly one epic import events row, got %s", n)
+			}
+			// Empty detail: the epic received no worklog rows, so there is
+			// no date-source map to carry.
+			if got := queryString(t, db,
+				`SELECT detail FROM events WHERE event='import' AND entity='epic:e'`); got != "" {
+				t.Fatalf("a worklog-free epic's row carries no source map, got %q", got)
+			}
+			assertDBGreen(t, db)
+		})
+	}
+}
+
 // ---- T2: a single summary events row leaves other terminal tasks R12-red ----
 
 func TestImportEventsPerTerminalNegative(t *testing.T) {

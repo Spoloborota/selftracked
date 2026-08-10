@@ -1,0 +1,63 @@
+# TC-IMP-07 (#142): R12's story half, as the owner ruled it (amendment
+# `r12-story-half-names-its-discriminator`). A DISSOLVED story matches through
+# either its OWN terminal worklog row — `story dissolve` appends one, and
+# `epic dissolve`'s cascade appends one per auto-dissolved story — or the
+# epic's `import` events row, matched on entity and event alone. A DISSOLVED
+# story with neither is red.
+#
+# The case is the PAIR, because the symmetry is what makes the rule safe in
+# both directions and neither leg alone shows it:
+#
+# (i) the lawful legacy corpus stays green. Its explicit `stories` section is
+#     the one producer of a terminal story with no worklog row at all
+#     (`--legacy` gates the status, not the ledger) — and §10's obligation,
+#     widened by this same amendment to "terminal, received worklog rows, or
+#     received terminal story rows", makes the importer write the epic's
+#     `import` row, which is what the story then matches on;
+#
+# (ii) the trail-less DISSOLVED story is refused. Because (i) holds, no lawful
+#     import produces the red shape, so it is planted the way every other
+#     verb-unreachable state is: by editing the tracked dump and offering it
+#     at §8.5's door. R12 is in the DB-only battery that door runs before its
+#     atomic rename, so the forgery never becomes a database — exit 2, the
+#     rule named, and the incumbent instance still answering.
+
+exec git init
+expectexit 0 selftracked init
+
+# --- (i) the lawful legacy corpus ---
+# A non-terminal epic, no worklog rows, and a DISSOLVED story declared
+# outright: the shape that would have gone red without the widened obligation.
+expectexit 0 selftracked import --file legacy.json --format json --legacy
+stdout '1 story\(ies\)'
+stdout '0 worklog row\(s\)'
+
+# The obligation the story matches on: one `import` row for the epic, and the
+# epic is neither terminal nor worklogged — it is here for the story alone.
+grep 'INSERT INTO events .*''epic:legacy'', ''import''' .selftracked/dump.sql
+expectexit 0 selftracked verify
+stdout '0 violation'
+
+# --- (ii) the forgery the rule exists to catch ---
+# A story a verb made, flipped to DISSOLVED in the tracked dump by a writer
+# who went around the verbs. The `story add` events row is a creation, not a
+# dissolution, and neither discriminator is present.
+expectexit 0 selftracked epic create forged --goal 'an epic a verb made'
+expectexit 0 selftracked story add forged --title 'a story a verb made'
+storyrow forged S1 'a story a verb made' DISSOLVED
+grep 'INSERT INTO stories .*''forged'', ''S1'', ''a story a verb made'', ''DISSOLVED''' .selftracked/dump.sql
+
+expectexit 2 selftracked load --force
+stderr '"code":"refused"'
+stderr 'R12: DISSOLVED story forged/S1 has no dissolution trail'
+
+# Nothing was built from the crafted dump: the incumbent database is the one
+# the verbs wrote, and its story is still PLANNED.
+expectexit 0 selftracked epic show forged
+stdout 'stories: S1 \[PLANNED\] a story a verb made'
+
+-- legacy.json --
+{
+  "epics": [{"slug": "legacy", "goal": "a non-terminal epic from a legacy corpus"}],
+  "stories": [{"epic": "legacy", "id": "S1", "title": "an abandoned story", "status": "DISSOLVED"}]
+}

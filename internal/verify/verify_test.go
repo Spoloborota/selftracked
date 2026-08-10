@@ -525,6 +525,18 @@ func TestDBRulesRoutedToRed(t *testing.T) {
 			h.exec(`INSERT INTO events (at, entity, event, detail)
 			        VALUES ('d','epic:e','epic','close: 2026-01-02')`)
 		}},
+		{name: "R12-dissolved-story-with-no-dissolution-trail", rule: "R12", seed: func(h *harness) {
+			// TC-IMP-07, the story half's forgery signature (amendment
+			// `r12-story-half-names-its-discriminator`): a raw write flipped
+			// the story to DISSOLVED and left neither of the two rows a
+			// lawful producer leaves — the story's own DISSOLVED worklog row
+			// (`story dissolve`, and `epic dissolve`'s cascade) nor the
+			// epic's `import` row (§10's obligation).
+			h.exec(`INSERT INTO epics (slug, goal, status, created_at)
+			        VALUES ('e','g','ACTIVE','d')`)
+			h.exec(`INSERT INTO stories (epic, id, title, status)
+			        VALUES ('e','S1','t','DISSOLVED')`)
+		}},
 		{name: "R12-imported-terminal-task-with-only-a-create-row", rule: "R12", seed: func(h *harness) {
 			// TC-IMP-06: a `create` row is the entity's creation, not its
 			// transition, so a DONE task holding nothing else is red — the
@@ -603,15 +615,31 @@ func TestR12MatchingEventGreen(t *testing.T) {
 			        ('d','#1','set-status','the closing note'),
 			        ('d','#1','edit','note: the closing note→the rewritten note')`)
 		}},
-		{name: "legacy-imported DISSOLVED story", seed: func(h *harness) {
-			// Terminal stories are outside R12's shipped predicate: the
-			// discriminator between a rowless forgery and a lawful legacy
-			// corpus is an open design question (spec:§7 R12), so a story
-			// with no events row and no ledger row stays green.
+		{name: "verb-dissolved story", seed: func(h *harness) {
+			// The story half's first discriminator (amendment
+			// `r12-story-half-names-its-discriminator`): `story dissolve`
+			// appends the story's own DISSOLVED worklog row, and `epic
+			// dissolve`'s cascade appends one per auto-dissolved story.
 			h.exec(`INSERT INTO epics (slug, goal, status, created_at)
 			        VALUES ('e','g','ACTIVE','d')`)
 			h.exec(`INSERT INTO stories (epic, id, title, status)
 			        VALUES ('e','S1','t','DISSOLVED')`)
+			h.exec(`INSERT INTO worklog (epic, seq, story, date, state, note)
+			        VALUES ('e',1,'S1','d','DISSOLVED','why')`)
+		}},
+		{name: "legacy-imported DISSOLVED story", seed: func(h *harness) {
+			// The second discriminator: `import`'s explicit `stories`
+			// section is a lawful producer of a terminal story with no
+			// worklog row at all (`--legacy` gates the status, not the
+			// ledger), and the corpus carries the epic's `import` row by
+			// §10's obligation — matched on entity and event alone, its
+			// detail never read, exactly as the epic half matches it.
+			h.exec(`INSERT INTO epics (slug, goal, status, created_at)
+			        VALUES ('e','g','ACTIVE','d')`)
+			h.exec(`INSERT INTO stories (epic, id, title, status)
+			        VALUES ('e','S1','t','DISSOLVED')`)
+			h.exec(`INSERT INTO events (at, entity, event, detail)
+			        VALUES ('d','epic:e','import','')`)
 		}},
 	}
 	for _, c := range cases {
@@ -629,6 +657,81 @@ func TestR12MatchingEventGreen(t *testing.T) {
 			}
 		})
 	}
+}
+
+// --- R12's story half: the discriminator and the boundary it does not cross
+// (amendment `r12-story-half-names-its-discriminator`, spec:§7 R12) ---
+
+// TestR12StoryHalfNamesTheTraillessStory asserts the message, not merely the
+// rule name: R12 emits three distinguishable findings and presence alone
+// would not say which fired. The DONE case is the boundary — a DONE story
+// with no ledger is R6's finding, bidirectionally cross-checked there, and
+// R12 must leave it alone or the two rules would double-report one defect.
+func TestR12StoryHalfNamesTheTraillessStory(t *testing.T) {
+	t.Parallel()
+	t.Run("dissolved-with-neither-discriminator", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t)
+		h.exec(`INSERT INTO epics (slug, goal, status, created_at) VALUES ('e','g','ACTIVE','d')`)
+		h.exec(`INSERT INTO stories (epic, id, title, status) VALUES ('e','S1','t','DISSOLVED')`)
+		h.regen()
+		got := rulesNamed(h.verify(false).Red, "R12")
+		want := []string{"DISSOLVED story e/S1 has no dissolution trail"}
+		if !slices.Equal(got, want) {
+			t.Fatalf("R12 messages = %v; want %v", got, want)
+		}
+	})
+	t.Run("done-story-with-no-trail-belongs-to-R6", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t)
+		h.exec(`INSERT INTO epics (slug, goal, status, created_at) VALUES ('e','g','ACTIVE','d')`)
+		h.exec(`INSERT INTO stories (epic, id, title, status) VALUES ('e','S1','t','DONE')`)
+		h.regen()
+		rep := h.verify(false)
+		mustRed(t, rep, "R6")
+		if got := rulesNamed(rep.Red, "R12"); len(got) != 0 {
+			t.Fatalf("the DONE half stays R6's; R12 said %v", got)
+		}
+	})
+}
+
+// TestR12TaskHalfIsTheExistenceTest is TC-TASK-153 as the owner ratified it
+// (amendment `r12-scopes-detail-correlation-to-epics`): the detail
+// correlation is scoped to EPICS, so the task half asks only whether a
+// `set-status` or `import` row exists for the entity at all. Both arms are
+// pinned because the contract is the pair — the shipped code already
+// satisfies them, so this is a ratification pin against silent widening,
+// not a red-to-green proof.
+func TestR12TaskHalfIsTheExistenceTest(t *testing.T) {
+	t.Parallel()
+	t.Run("no-events-row-at-all-is-red", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t)
+		h.exec(`INSERT INTO tasks (title, status, status_note, created_at, updated_at)
+		        VALUES ('t','DONE','closed','d','d')`)
+		h.regen()
+		got := rulesNamed(h.verify(false).Red, "R12")
+		want := []string{"terminal task #1 has no events trail"}
+		if !slices.Equal(got, want) {
+			t.Fatalf("R12 messages = %v; want %v", got, want)
+		}
+	})
+	t.Run("a-bare-set-status-row-passes-the-stated-residue", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t)
+		// §5.9 fixes a `set-status` row's detail as the `--note` text
+		// verbatim, so no task events row records the status the task moved
+		// into and there is nothing to correlate against. The residue the
+		// spec accepts and states: a forger who also wrote this row passes.
+		h.exec(`INSERT INTO tasks (title, status, status_note, created_at, updated_at)
+		        VALUES ('t','DONE','the closing note','d','d')`)
+		h.exec(`INSERT INTO events (at, entity, event, detail)
+		        VALUES ('d','#1','set-status','the closing note')`)
+		h.regen()
+		if got := rulesNamed(h.verify(false).Red, "R12"); len(got) != 0 {
+			t.Fatalf("the task half is the existence test; R12 said %v", got)
+		}
+	})
 }
 
 // --- R10 advisory: the homeless trigger, the idle report, and the

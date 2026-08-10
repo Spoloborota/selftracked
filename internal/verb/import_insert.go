@@ -322,8 +322,9 @@ func validateAll(field string, values ...string) error {
 // transaction (so the contiguity trigger, terminal-INSERT allowance and the
 // CHECKs bind exactly as for a live write) and returns the events rows — one
 // per imported task (the terminal ones R12 requires, plus the INV-056/440
-// backfill marks), one per epic that is terminal or received worklog rows,
-// the latter carrying the date-source map (INV-264/265/447).
+// backfill marks), one per epic that is terminal, received worklog rows or
+// received terminal story rows, the worklogged ones carrying the date-source
+// map (INV-264/265/447).
 func (im *importer) insert(ctx context.Context, tx *sql.Tx,
 	c corpus, episodes []resolvedEpisode, tasks []resolvedTask,
 ) ([]Event, error) {
@@ -344,7 +345,7 @@ func (im *importer) insert(ctx context.Context, tx *sql.Tx,
 	if err != nil {
 		return nil, err
 	}
-	return append(taskEvents, epicEvents(c.Epics, sourceMap)...), nil
+	return append(taskEvents, epicEvents(c.Epics, c.Stories, sourceMap)...), nil
 }
 
 func (im *importer) insertPaths(ctx context.Context, tx *sql.Tx, paths []pathRow) error {
@@ -830,15 +831,33 @@ func maxSeq(ctx context.Context, tx *sql.Tx, epic string) (int64, error) {
 }
 
 // epicEvents emits one import events row per epic that is terminal (R12's
-// per-entity trail) or received worklog rows (its source map). A terminal
-// epic that also received rows gets a single row carrying the map; a
-// terminal epic with no rows gets an empty-detail marker; the union is
-// walked in slug order so the batch is deterministic.
-func epicEvents(epics []epicRow, sourceMap map[string][]string) []Event {
+// per-entity trail), received worklog rows (its source map), or received a
+// terminal story row. An epic matching several of the three gets a single
+// row, carrying the map when it has one; an epic with no worklog rows gets
+// an empty-detail marker; the union is walked in slug order so the batch is
+// deterministic.
+//
+// The terminal-story clause is R12's story half (amendment
+// `r12-story-half-names-its-discriminator`, §10): a DISSOLVED story matches
+// through its own DISSOLVED worklog row or through the epic's import row,
+// and the explicit `stories` section is the one lawful producer of a
+// terminal story with NO worklog row at all — `--legacy` gates the status,
+// not the ledger. Without this clause a stories-only legacy corpus imported
+// green and left `verify` R12-red on the state the door had just written
+// (probed empirically before the clause landed).
+func epicEvents(epics []epicRow, stories []storyRow, sourceMap map[string][]string) []Event {
 	need := map[string]bool{}
 	for _, e := range epics {
 		if epicTerminal[e.Status] {
 			need[e.Slug] = true
+		}
+	}
+	// The corpus's explicit stories only: a materialized story's epic
+	// received the worklog rows that materialized it, so it is already in
+	// the source map below.
+	for _, s := range stories {
+		if storyTerminal[s.Status] {
+			need[s.Epic] = true
 		}
 	}
 	for slug := range sourceMap {

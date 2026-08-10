@@ -291,8 +291,8 @@ func boundaryViolation(ctx context.Context, db *sql.DB) ([]Violation, error) {
 	return nil, nil
 }
 
-// r12: every terminal epic and task has a matching events row (or an
-// import one) — a terminal state with no trail is the forgery signature.
+// r12: every terminal epic, task and DISSOLVED story has a matching trail
+// — a terminal state with no trail is the forgery signature.
 //
 // What makes a row MATCHING is defined by §7 R12 (amendment
 // `r12-names-what-a-matching-event-is`): a row of the entity's transition
@@ -304,17 +304,32 @@ func boundaryViolation(ctx context.Context, db *sql.DB) ([]Violation, error) {
 // are read through the fragments in epics.go, which hold them once.
 //
 // An `import` row matches on entity and event alone, its detail never read:
-// §10's importer obligation writes one row per imported task and one per
-// terminal-or-worklogged epic, and that row's detail carries the date-source
-// map, not a transition.
+// §10's importer obligation writes one row per imported task and one per epic
+// that is terminal, received worklog rows, or received terminal story rows,
+// and that row's detail carries the date-source map, not a transition.
 //
-// The task half stays the existence test. A task's transition event is
+// The detail correlation is SCOPED TO EPICS and the task half is the
+// EXISTENCE TEST — the ratified contract, not a lag (amendment
+// `r12-scopes-detail-correlation-to-epics`). A task's transition event is
 // `set-status`, whose detail §5.9 fixes as the `--note` text VERBATIM, so no
 // task events row records the status it moved into and there is nothing to
-// correlate against; every verb-closed task closed without a note would go
-// red under a literal reading. That residue is reported, not decided here.
-// Terminal stories are outside this function for the reason §7 R12 states:
-// the DISSOLVED-without-ledger discriminator is an open design question.
+// correlate against; the literal reading is unimplementable rather than
+// merely unlanded, and no rewrite can retrofit an append-only history. The
+// residue is accepted and stated: a forged terminal task whose only trail is
+// a bare `set-status` row — a row the forger also wrote — passes here.
+//
+// The story half names its discriminator (amendment
+// `r12-story-half-names-its-discriminator`). The DONE half stays R6's, which
+// already cross-checks it bidirectionally against a DONE worklog row with
+// commits, so this function must not touch DONE stories or the two rules
+// would double-report one defect. A DISSOLVED story matches through either
+// its OWN terminal worklog row — `story dissolve` appends one, and `epic
+// dissolve`'s cascade appends one per auto-dissolved story — or the epic's
+// `import` row, the same entity-and-event match the epic half uses. The
+// symmetry is what makes it safe both ways: a lawful legacy corpus carries
+// the epic's import row by §10's obligation (whose "or received terminal
+// story rows" clause exists for exactly the stories-only corpus), while a
+// raw-SQL writer who flips a story to DISSOLVED writes neither row.
 func r12(ctx context.Context, db *sql.DB) ([]Violation, error) {
 	var out []Violation
 	rows, err := db.QueryContext(ctx, `
@@ -351,8 +366,27 @@ func r12(ctx context.Context, db *sql.DB) ([]Violation, error) {
 	if err != nil {
 		return nil, fmt.Errorf("R12: %w", err)
 	}
-	return collect(rows, out, "R12",
+	out, err = collect(rows, out, "R12",
 		"terminal epic %v has no events row recording the transition into %v")
+	if err != nil {
+		return nil, err
+	}
+	// The story half: DISSOLVED only, and the two discriminators the doc
+	// comment names. The import row is matched on entity and event alone —
+	// its detail carries the date-source map, never a transition.
+	rows, err = db.QueryContext(ctx, `
+		SELECT s.epic, s.id FROM stories s
+		WHERE s.status = 'DISSOLVED'
+		  AND NOT EXISTS (
+			SELECT 1 FROM worklog w
+			WHERE w.epic = s.epic AND w.story = s.id AND w.state = 'DISSOLVED')
+		  AND NOT EXISTS (
+			SELECT 1 FROM events ev
+			WHERE ev.entity = 'epic:' || s.epic AND ev.event = 'import')`)
+	if err != nil {
+		return nil, fmt.Errorf("R12: %w", err)
+	}
+	return collect(rows, out, "R12", "DISSOLVED story %v/%v has no dissolution trail")
 }
 
 // collect drains a 1- or 2-column violation query into messages.
