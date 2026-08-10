@@ -1,0 +1,75 @@
+# TC-REG-18 (#112): `import`'s terminal and future_increment refusals BOUND
+# the corpus-supplied value they echo, exactly as `refuseIdentifier` already
+# does. A refusal is read by the agent (or the operator rehearsing a
+# migration) that ran the import, so a door that pastes an arbitrary corpus
+# payload into its own diagnostic has made the report the payload. The bound
+# is the same 40-rune cut the events trail uses; the value rides `%q` so a
+# hostile identifier cannot re-render the line.
+
+exec git init
+expectexit 0 selftracked init
+
+# (1) validateFutureIncrement: the task title.
+expectexit 1 selftracked import --file future.json --format json
+stderr '"code":"usage"'
+stderr 'is a future_increment but names no epic'
+stderr 'z{40}…'
+! stderr 'z{41}'
+! stderr 'DROP-TABLE'
+
+# (2) validateTerminal, the epic slug.
+expectexit 1 selftracked import --file epic.json --format json
+stderr '"code":"legacy-required"'
+stderr 'is terminal \(CLOSED\)'
+stderr 'a{40}…'
+! stderr 'a{41}'
+! stderr 'drop-table'
+
+# (3) validateTerminal, the task title.
+expectexit 1 selftracked import --file task.json --format json
+stderr '"code":"legacy-required"'
+stderr 'is terminal \(DONE\)'
+stderr 'z{40}…'
+! stderr 'z{41}'
+! stderr 'DROP-TABLE'
+
+# (4) validateTerminal, the story's epic AND its id — both bounded, and both
+# quoted: this site formatted them with %s, dropping the escaping half of the
+# two-part defence.
+expectexit 1 selftracked import --file story.json --format json
+stderr '"code":"legacy-required"'
+stderr 'story \\"a{40}…\\"/\\"S1{39}…\\" is terminal \(DONE\)'
+! stderr 'a{41}'
+! stderr '1{40}'
+! stderr 'drop-table'
+
+# Four refusals, nothing inserted.
+expectexit 0 selftracked list
+! stdout 'zzzz'
+expectexit 0 selftracked verify
+stdout '0 violation'
+
+-- future.json --
+{
+  "tasks": [
+    {"title": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-DROP-TABLE-tasks", "status": "OPEN", "future_increment": true}
+  ]
+}
+-- epic.json --
+{
+  "epics": [
+    {"slug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-drop-table-tasks", "goal": "g", "status": "CLOSED"}
+  ]
+}
+-- task.json --
+{
+  "tasks": [
+    {"title": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-DROP-TABLE-tasks", "status": "DONE", "note": "closed: shipped"}
+  ]
+}
+-- story.json --
+{
+  "stories": [
+    {"epic": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-drop-table-tasks", "id": "S11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "title": "t", "status": "DONE"}
+  ]
+}

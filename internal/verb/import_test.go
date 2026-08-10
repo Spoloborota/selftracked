@@ -1227,3 +1227,74 @@ func TestImportReimportOntoExistingStory(t *testing.T) {
 		t.Fatalf("A7: an explicit story collision must refuse cleanly, got %v", err)
 	}
 }
+
+// ---- TC-REG-18 (#112): refusal messages bound what they echo ----
+
+// TestImportRefusalsBoundTheValuesTheyEcho pins the bound at the four sibling
+// refusals that skipped it. `refuseIdentifier` states the convention — the
+// value rides `%q` AND goes through `bounded`, because the reader of a
+// refusal is the agent (or the rehearsing operator) that ran the import, and
+// a door echoing an arbitrary corpus payload into that context has made the
+// report the payload. A comment on one function is not a convention; this
+// test is what keeps the other four from drifting back.
+func TestImportRefusalsBoundTheValuesTheyEcho(t *testing.T) {
+	const tail = "-payload"
+	long := strings.Repeat("z", 200) + tail
+	slug := strings.Repeat("a", 200) + tail
+	storyID := "S" + strings.Repeat("1", 200)
+	// bounded keeps editPrefix runes and appends the ellipsis.
+	cut := func(s string) string { return string([]rune(s)[:editPrefix]) + "…" }
+
+	cases := []struct {
+		name string
+		body func() error
+		want []string
+	}{{
+		name: "future_increment names the task",
+		body: (&corpus{Tasks: []taskRowIn{
+			{Title: long, Status: statusOpen, FutureIncrement: true},
+		}}).validateFutureIncrement,
+		want: []string{`task "` + cut(long) + `" is a future_increment`},
+	}, {
+		name: "terminal epic names the slug",
+		body: (&corpus{Epics: []epicRow{
+			{Slug: slug, Goal: "g", Status: epicClosed},
+		}}).validateTerminal,
+		want: []string{`epic "` + cut(slug) + `" is terminal (CLOSED)`},
+	}, {
+		name: "terminal task names the title",
+		body: (&corpus{Tasks: []taskRowIn{
+			{Title: long, Status: statusDone},
+		}}).validateTerminal,
+		want: []string{`task "` + cut(long) + `" is terminal (DONE)`},
+	}, {
+		name: "terminal story names the epic and the id",
+		body: (&corpus{Stories: []storyRow{
+			{Epic: slug, ID: storyID, Title: "t", Status: storyDone},
+		}}).validateTerminal,
+		want: []string{`story "` + cut(slug) + `"/"` + cut(storyID) + `" is terminal (DONE)`},
+	}}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.body()
+			if err == nil {
+				t.Fatal("the corpus must be refused")
+			}
+			msg := err.Error()
+			for _, want := range tc.want {
+				if !strings.Contains(msg, want) {
+					t.Fatalf("message must read %q, got %q", want, msg)
+				}
+			}
+			if strings.Contains(msg, tail) {
+				t.Fatalf("the bound must drop the payload tail, got %q", msg)
+			}
+			if strings.Contains(msg, strings.Repeat("z", editPrefix+1)) ||
+				strings.Contains(msg, strings.Repeat("a", editPrefix+1)) ||
+				strings.Contains(msg, strings.Repeat("1", editPrefix)) {
+				t.Fatalf("the echo exceeds the %d-rune bound: %q", editPrefix, msg)
+			}
+		})
+	}
+}

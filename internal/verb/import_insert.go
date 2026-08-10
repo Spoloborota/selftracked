@@ -107,10 +107,15 @@ func (c *corpus) validateCriterionText() error {
 // validateFutureIncrement requires a future_increment task to name the epic it
 // is homed to, so the field gates a real check rather than sitting inert
 // (INV-448).
+//
+// The title rides `%q` and `bounded` for the reason `refuseIdentifier` states
+// below: every corpus-supplied value this file echoes is bounded, and a title
+// is gated only by §8.1's control-char check, so arbitrary printable prose of
+// any length would otherwise reach the refusal verbatim.
 func (c *corpus) validateFutureIncrement() error {
 	for _, t := range c.Tasks {
 		if t.FutureIncrement && t.Epic == "" {
-			return refuse("usage", "task %q is a future_increment but names no epic", t.Title)
+			return refuse("usage", "task %q is a future_increment but names no epic", bounded(t.Title))
 		}
 	}
 	return nil
@@ -218,21 +223,27 @@ func refuseIdentifier(where, what, value, rule string) error {
 
 // validateTerminal is the without-legacy relaxation gate: a terminal epic,
 // task or story is a historical record only --legacy admits.
+//
+// Each identifying value rides `%q` and `bounded`, on `refuseIdentifier`'s
+// reasoning below. The status is neither: it is one of the closed sets at
+// the head of this file, so it carries nothing the corpus chose.
 func (c *corpus) validateTerminal() error {
 	for _, e := range c.Epics {
 		if epicTerminal[e.Status] {
-			return refuse("legacy-required", "epic %q is terminal (%s); a terminal INSERT needs --legacy", e.Slug, e.Status)
+			return refuse("legacy-required", "epic %q is terminal (%s); a terminal INSERT needs --legacy",
+				bounded(e.Slug), e.Status)
 		}
 	}
 	for _, t := range c.Tasks {
 		if taskTerminal[t.Status] {
-			return refuse("legacy-required", "task %q is terminal (%s); a terminal INSERT needs --legacy", t.Title, t.Status)
+			return refuse("legacy-required", "task %q is terminal (%s); a terminal INSERT needs --legacy",
+				bounded(t.Title), t.Status)
 		}
 	}
 	for _, s := range c.Stories {
 		if storyTerminal[s.Status] {
-			return refuse("legacy-required", "story %s/%s is terminal (%s); a terminal INSERT needs --legacy",
-				s.Epic, s.ID, s.Status)
+			return refuse("legacy-required", "story %q/%q is terminal (%s); a terminal INSERT needs --legacy",
+				bounded(s.Epic), bounded(s.ID), s.Status)
 		}
 	}
 	return nil
