@@ -143,6 +143,16 @@ var githookNames = map[string]struct{}{
 // direction: the chaining recipe is correct advice whether or not the
 // incumbent currently carries its bit, whereas a wrongly printed takeover
 // disables a gate that one `chmod` away is live.
+//
+// The name is case-folded before the lookup for the same reason. On a
+// case-insensitive filesystem — macOS APFS by default, and Windows — git
+// opens its hooks by their canonical lower-case path and the OS resolves
+// that to a file stored as `Pre-Commit`, so the cased file IS a live gate
+// while an exact-string lookup is blind to it. On a case-SENSITIVE
+// filesystem the same file is not dispatched by git, so folding suppresses
+// a takeover that would have been safe there: the fold over-suppresses in
+// that direction, which is the fail-safe one — suppression only downgrades
+// the advice to the chaining recipe, and can never disable a gate.
 func hasIncumbentHook(dir string) bool {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -155,7 +165,7 @@ func hasIncumbentHook(dir string) bool {
 		if e.IsDir() {
 			continue
 		}
-		if _, ok := githookNames[e.Name()]; ok {
+		if _, ok := githookNames[strings.ToLower(e.Name())]; ok {
 			return true
 		}
 	}

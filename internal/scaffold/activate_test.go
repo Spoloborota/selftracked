@@ -193,6 +193,101 @@ func TestActivationNonHookFilesAreNotIncumbents(t *testing.T) {
 	}
 }
 
+// TestActivationCasedIncumbentHookSuppressesTakeover pins the case-folding
+// the probe applies before the lookup (#121 follow-up). On a case-insensitive
+// filesystem — macOS APFS by default, and Windows — a hook stored as
+// `Pre-Commit` is opened and dispatched by git through its canonical
+// lower-case path, so it is a LIVE gate that an unfolded exact-string lookup
+// cannot see; init would then print the takeover that disables it.
+//
+// The fold is unconditional, and deliberately so: on a case-SENSITIVE
+// filesystem `Pre-Commit` is not dispatched by git, so folding suppresses a
+// takeover that would in fact have been safe there. That is the stated
+// fail-safe direction — suppression only ever downgrades the advice to the
+// chaining recipe, which is correct on both filesystems, and can never
+// disable a gate. The assertion below therefore holds on either filesystem
+// and needs no case-sensitivity probe.
+//
+// Empirical confirmation route for the live behaviour this pins (run outside
+// the test, on a case-insensitive volume — confirm with
+// `diskutil info / | grep -i "Case-sensitive"`): in a scratch repo write
+// `.git/hooks/Pre-Commit` mode 0755, run `selftracked init`, and observe that
+// the chaining recipe prints rather than the takeover command; committing in
+// that repo shows git executing the cased file, which is what makes the
+// takeover unsafe there.
+func TestActivationCasedIncumbentHookSuppressesTakeover(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	gitInit(t, root)
+	hooks := filepath.Join(root, ".git", "hooks")
+	if err := os.WriteFile(filepath.Join(hooks, "Pre-Commit"),
+		[]byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out := hookActivation(context.Background(), root)
+	if strings.Contains(out, "git config core.hooksPath .selftracked/hooks") {
+		t.Errorf("a cased incumbent hook must suppress the takeover:\n%s", out)
+	}
+	if !strings.Contains(out, "|| exit $?") {
+		t.Errorf("expected the chaining recipe with a cased incumbent hook:\n%s", out)
+	}
+}
+
+// TestActivationSymlinkedIncumbentHookSuppressesTakeover pins the claim the
+// probe's mode-blindness makes in passing: a symlink carrying a hook name
+// counts as an incumbent. `DirEntry.Type()` reports ModeSymlink and never
+// ModeDir, so the `IsDir` skip does not fire and the name matches — including
+// for a DANGLING symlink, which git would not execute. That is the fail-safe
+// direction (chaining advice is harmless; a wrongly printed takeover is not),
+// and it was previously asserted only by comment.
+func TestActivationSymlinkedIncumbentHookSuppressesTakeover(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	gitInit(t, root)
+	hooks := filepath.Join(root, ".git", "hooks")
+	if err := os.Symlink(filepath.Join(root, "no-such-target"), filepath.Join(hooks, "pre-rebase")); err != nil {
+		t.Skipf("symlinks unavailable on this filesystem: %v", err)
+	}
+	out := hookActivation(context.Background(), root)
+	if strings.Contains(out, "git config core.hooksPath .selftracked/hooks") {
+		t.Errorf("a symlinked incumbent hook must suppress the takeover:\n%s", out)
+	}
+	if !strings.Contains(out, "|| exit $?") {
+		t.Errorf("expected the chaining recipe with a symlinked incumbent hook:\n%s", out)
+	}
+}
+
+// TestActivationUnreadableHooksDirSuppressesTakeover pins the probe's
+// non-ErrNotExist branch: a hook location that exists but cannot be listed
+// leaves the question "does a gate live here?" unanswered, and an unanswered
+// question must not print the takeover that would disable one. Without this
+// case an edit inverting that boolean goes green.
+func TestActivationUnreadableHooksDirSuppressesTakeover(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("running as root: mode 000 does not deny reads")
+	}
+	root := t.TempDir()
+	gitInit(t, root)
+	hooks := filepath.Join(root, ".git", "hooks")
+	if err := os.Chmod(hooks, 0o000); err != nil {
+		t.Skipf("chmod unsupported on this filesystem: %v", err)
+	}
+	// Registered after t.TempDir's own cleanup, so it runs BEFORE the
+	// directory removal that mode 000 would otherwise defeat.
+	t.Cleanup(func() { _ = os.Chmod(hooks, 0o700) })
+	if _, err := os.ReadDir(hooks); err == nil {
+		t.Skip("chmod 000 did not deny listing on this filesystem")
+	}
+	out := hookActivation(context.Background(), root)
+	if strings.Contains(out, "git config core.hooksPath .selftracked/hooks") {
+		t.Errorf("an unreadable hook location must suppress the takeover:\n%s", out)
+	}
+	if !strings.Contains(out, "|| exit $?") {
+		t.Errorf("expected the chaining recipe for an unreadable hook location:\n%s", out)
+	}
+}
+
 // TestActivationMissingHooksDirPrintsTakeover pins the ErrNotExist branch:
 // a hook location that does not exist holds no incumbent, so the disjunct
 // is false and the takeover prints.
