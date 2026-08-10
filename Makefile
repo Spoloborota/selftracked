@@ -94,6 +94,15 @@ check-copies: ## Fail when an installed generated document drifts from its templ
 	./scripts/check-installed-copies-fixture.sh
 	./scripts/check-installed-copies.sh
 
+# The design gate and the expected-fail manifest are one arithmetic: the same
+# parse that recomputes §13's counts is the one that says which case ids a
+# manifest entry may name. Running it with --manifest keeps the two files from
+# drifting apart — an id with no design row, or one outliving a DONE task,
+# fails here rather than at the landing that trips over it.
+.PHONY: check-test-design
+check-test-design: ## Recompute the test design's counts and assert the expected-fail manifest
+	python3 scripts/check-test-design.py --manifest test/expected-fail.txt
+
 .PHONY: probe-gofix
 probe-gofix: ## Re-prove the undocumented `go fix -diff` exit-code behaviour
 	./scripts/probe-gofix.sh
@@ -105,7 +114,7 @@ probe-gofix: ## Re-prove the undocumented `go fix -diff` exit-code behaviour
 # SessionStart hook run bin/selftracked off PATH, and a gates run is the
 # natural moment the working binary must match the code it just proved.
 .PHONY: gates
-gates: build vet test lint fix-check vuln check-pins check-copies test-e2e binaries ## Everything a stage close needs
+gates: build vet test lint fix-check vuln check-pins check-copies check-test-design test-e2e binaries ## Everything a stage close needs
 
 .PHONY: clean
 clean: ## Remove build output
