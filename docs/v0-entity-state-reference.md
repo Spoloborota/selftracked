@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 5, 2026-08-10.
+Revision 6, 2026-08-10.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -94,6 +94,41 @@ renumbered. The specification made the same pass in the same stage (its
 rev 3.66, task #147) and it changed no contract — the derivation base
 above is still the ratified set through rev 3.65, and this pass adds no
 claim that a specification sentence or a landed commit does not carry.
+
+**Revision 6** applies the S6-opening amendment-application landing, so
+the specification this document is read against is now **revision 3.69**.
+Nine amendments land there, all accepted by delegated ruling under the PO
+#139 autonomous regime and overridable until push; this pass carries the
+consequential cells for all nine.
+The cells changed: **E-TLINK**'s invariants (b) and (d) — the DUPLICATE
+re-affirmation replacing the edge inside `set-status`'s own transaction
+(`duplicate-reaffirm-replaces-the-edge`, landed by **#93**), and
+acyclicity read **per link type** (`cycle-scope-is-stated`);
+**E-WORKLOG**'s producer list, its invariant (c) and §5.4.1 — the third
+manual-append refusal (`--corrects` on a V-row) and the smaller-seq
+clause re-homed from the verb to the insert
+(`worklog-add-prose-matches-the-verb`) — and its `commits` attribute,
+whose three-form domain is now gated at both writing doors
+(`worklog-commits-shape-is-gated`); **E-STORY**'s Creation and §10's
+producer rows — a materialized story taking the status its own ledger
+implies, the `wip` refusal of a second mid-flight story, the DONE-only
+`legacy:` conversion with its loud bounded drop, and the
+worklog-implied terminal story placed outside the `--legacy` relaxation
+(`import-prose-matches-the-landed-door`, landed by **#109**/**#117** in
+1091648); **E-EPIC**'s and **E-TASK**'s R12 invariants and §10.1's
+`import` row — the detail correlation scoped to epics with the task
+half's residue accepted (`r12-scopes-detail-correlation-to-epics`,
+**#146**) and the DISSOLVED-story discriminator named
+(`r12-story-half-names-its-discriminator`, **#142**); and **§7**'s R11
+passage — the chaining clause's executable-bit condition
+(`chaining-clause-requires-executability`). Two register entries leave by
+the register's own device, `SS-64` and `SS-65` **withdrawn — answered**,
+and `SS-26`'s contract half is ratified while its entry stays live on the
+unlanded code. Where an amendment routes its code, the cell says so and
+keeps today's binary beside tomorrow's obligation in the revision-2 form:
+the R12 story predicate, R11's chaining mode check, the `commits` shape
+gate and the composed constraint messages are all unlanded at this
+revision. No `SS-n` or `T-n` id is added, deleted or renumbered.
 
 **Provenance grammar.** Every row of every table carries a mark, and a
 claim without one is a defect in this document. **Seven** forms are in use
@@ -609,12 +644,20 @@ and by nothing in the other `spec:§5`.
    one the binary now applies to epics — a terminal epic matches only
    through a row whose detail stamps the transition into its current
    status, and the create-only forgery this cell names is red (landed by
-   **#135** facet (a)) `spec:§7 R12`. What §1.1's "R12 is the
+   **#135** facet (a)) `spec:§7 R12`. The two questions that stood beside
+   it are **ruled** (rev 3.69): the detail correlation is **scoped to
+   epics**, so this card's cell is the rule's full statement rather than
+   one half of it, while the **task** half is the existence test with its
+   forged-bare-row residue accepted in the rule text (amendment
+   `r12-scopes-detail-correlation-to-epics`, owner ruling on **#146**);
+   and terminal **stories** gain a half of their own — a DISSOLVED story
+   matches through its own terminal worklog row or the epic's `import`
+   events row, DONE stories staying R6's (amendment
+   `r12-story-half-names-its-discriminator`, owner ruling on **#142**),
+   the predicate routed to the R12 code landing. What §1.1's "R12 is the
    compensating detection control" and §5's deliberate-raw-SQL-writer
-   clause still over-promise is narrower and sits outside this card: the
-   **task** half's correlation and the **terminal-story** coverage,
-   carried by the owner questions **#146** and **#142** — §7 said so in
-   its own words of the wider gap `audit:second-pass §2.4`.
+   clause over-promise is now bounded to that one stated residue — §7 said
+   so in its own words of the wider gap `audit:second-pass §2.4`.
 5. **Creation** — two verb-set entry edges, both landing outside the
    transition table by this reference §2's rule that a **table-backed**
    entity's entry edges live here, plus the bulk producers.
@@ -1007,7 +1050,17 @@ document's `spec:§6.2`, `spec:§6.4`, `spec:§7`.
    allocation is the tool's (`SS-10`). Also by `import`, in any status
    including terminal ones, and the importer **must materialize a story
    row for every S-id the worklog references** (`V-` rows exempt by
-   definition) `spec:§10`. `load` and the §8.6 migration rebuild reach
+   definition) **in the status that story's last episode implies** —
+   resolved-date order with corpus order as the tiebreak; DONE, DISSOLVED
+   and IN-PROGRESS settle it, a trailing BLOCKED-ON-OWNER row does not
+   (`story unblock` appends nothing, so that row is equally the signature
+   of a BLOCKED story and of an unblocked one) and falls to the **PLANNED
+   floor** `spec:§6.2`, `spec:§10` (rev 3.69, amendment
+   `import-prose-matches-the-landed-door`, landed by task **#109** in
+   1091648; revision 5 knew only the constant PLANNED). A corpus whose
+   worklog leaves **two** of an epic's stories mid-flight is refused
+   `wip`, both ids named — `wip_one_per_epic` admits one, and the door
+   speaks rather than the partial index `spec:§6.2`. `load` and the §8.6 migration rebuild reach
    `stories` as whole-database producers, bounded by this reference §10
    rather than restated here `spec:§8.5`, `spec:§8.6`.
 6. **Deletion** — impossible; `stories` is an entity table with a BEFORE
@@ -1162,7 +1215,15 @@ in default listings is `SS-21`.
    instead, the one column here deliberately outside the FK tier);
    `date`; `state` ∈ {IN-PROGRESS,
    DONE, BLOCKED-ON-OWNER, DISSOLVED} (CHECK); `commits`
-   (`'<sha>..<sha>'` | `'<sha>'` | `'legacy: <why>'`); `gate`; `review`;
+   (`'<sha>..<sha>'` | `'<sha>'` | `'legacy: <why>'` — a domain that is
+   **gated at write time** at both writing doors, `story done --commits`
+   and `worklog add --commits`, an out-of-form value being a verb-body
+   `usage` refusal at exit 1, grammar-checked only and never resolved
+   against the repository, R5 keeping the resolution obligation post-hoc;
+   enforcement routed as a code task, so no layer screens shape today
+   beyond non-emptiness and §8.1's control-character gate `spec:§5.7`,
+   `spec:§6.2`, rev 3.69, amendment `worklog-commits-shape-is-gated`);
+   `gate`; `review`;
    `corrects` (NULL normally — one of the three columns in the whole
    schema permitted to store NULL); `note` `spec:§5`, `spec:§5.7`.
    **Publication note (§14):** `commits` carries a de-anonymization
@@ -1179,8 +1240,15 @@ in default listings is `SS-21`.
    worklog rows must re-emit each epic's seq contiguously or the rebuild
    aborts `spec:§8.6`; (c) `corrects` must name an **original**
    (non-correction) row of the same story, with a smaller seq, and the
-   correction's `state` must equal the corrected row's state — verb-level
-   rules re-checked by R4; chains therefore cannot form and "what a
+   correction's `state` must equal the corrected row's state — of which
+   the original-row and matching-state clauses are the verb-level rules
+   re-checked by R4, while the **smaller-seq** clause is enforced by the
+   **insert mechanism**, an appended row's `seq` being the epic's
+   `MAX(seq)+1` so that no verb call can name a target that is not
+   smaller; R4 checks it as a rule about the table, which a raw-SQL or
+   migration-produced row can violate where a verb cannot `spec:§7 R4`
+   (rev 3.69, amendment `worklog-add-prose-matches-the-verb`; revision 5
+   called the whole set verb-level). Chains therefore cannot form and "what a
    correction means never recurses" `spec:§5.7`, `spec:§7`; (d) correction
    rows are excluded **by name** from R6, from R10's idle clock, and from
    close condition (2) `spec:§5.7`; (e) `V-` rows exist only on CLOSED
@@ -1203,7 +1271,10 @@ in default listings is `SS-21`.
    episode row"; `epic dissolve`'s cascade appends a DISSOLVED row per
    auto-dissolved story `spec:§5.7`, `spec:§6.2`. (ii) `worklog add SLUG
    --story V-N --state ST …` on a CLOSED epic. (iii) `worklog add …
-   --corrects N` on any story, terminal ones included. Manual appends are
+   --corrects N` on any story, terminal ones included — but **not** on a
+   `V-` row, which is a post-close validation row and has nothing to
+   correct, so the two flags are never combined `spec:§6.2` (rev 3.69,
+   amendment `worklog-add-prose-matches-the-verb`). Manual appends are
    **only** those two cases `spec:§6.2`. (iv) `import`, which must append
    rows in ascending per-epic order precisely because the contiguity
    trigger fires on INSERT — an order it **produces, not inherits**:
@@ -1245,8 +1316,12 @@ itself a correction is `X:verb` — the target must be an ORIGINAL
 (non-correction) row, re-checked by R4 as the no-chains backstop
 `spec:§5.7`, `spec:§7`.
 
-Two manual-append refusals are normative about **what they name**, not
-about wording: the `usage` refusal of a non-`V` `--story` without
+The verb carries **three** refusals, not two, and every one of them is a
+verb-body refusal at **exit 1** whatever JSON `code` token it names
+`spec:§6.2` (rev 3.69, amendment `worklog-add-prose-matches-the-verb`;
+revision 5 and its predecessors named two). Two of them are normative
+about **what they name**, not about wording: the `usage` refusal of a
+non-`V` `--story` without
 `--corrects` — an ordinary `X:verb` cell at **exit 1**, §6.2's word
 `usage` naming the caller's mistake and the JSON `code`, never the exit
 class, which §6.1 scopes to the dispatcher's malformed invocations
@@ -1256,7 +1331,10 @@ a `V-N` row on a non-CLOSED epic, exit 1, each naming the routes that
 apply in the epic's current state — the
 transition verb where a non-terminal story exists; a new story (a scope
 change and the owner's call) or a standalone `create` where none does
-`spec:§6.2`. There is **no `--date` flag**: rows are dated at append time
+`spec:§6.2`. The **third** names no routes: `--corrects` **on a V-row** is
+a `usage` refusal at exit 1, a V-row being a post-close validation row
+with nothing to correct — the combination this document's own §5.4
+producer list had implied was legal `spec:§6.2`. There is **no `--date` flag**: rows are dated at append time
 by the binary, and the true historical date of a corrected fact belongs in
 the row's `note` as content `spec:§6.2`.
 
@@ -1322,19 +1400,25 @@ are the integrity readers `spec:§7`.
    the parked-CHECK on close-out, and parking never outlives
    triage/completion" `spec:§5.5`; (e) every terminal task
    (DONE/WONT-DO/DUPLICATE) must have a matching events row or an
-   `import` events row — R12, red `spec:§7`. "Matching" is defined as of
-   rev 3.63 and revision 1 could not say what it meant: the row's
-   **detail must record the transition into the task's current terminal
+   `import` events row — R12, red `spec:§7`. Rev 3.63 defined "matching" as
+   a row whose **detail records the transition into the current terminal
    status**, a bare row under the entity's event name not being enough
-   `spec:§7 R12` (amendment `r12-names-what-a-matching-event-is`). The
-   shipped predicate is still the existence test **here**, and since
-   **#135**'s widening landed for epics only that is the stated residue
-   rather than a lag: a task's transition event is `set-status`, whose
+   (amendment `r12-names-what-a-matching-event-is`) — and **rev 3.69
+   scopes that definition to epics**, so it is no longer this card's
+   reading. The
+   existence test **here** is the rule's own contract as of rev 3.69, not
+   a lag: the detail correlation is **scoped to epics** and the task half
+   is the existence test — a terminal task with no `set-status` and no
+   `import` events row at all is red — because the literal reading is
+   unimplementable, a task's transition event being `set-status`, whose
    detail §5.9 fixes as the `--note` text verbatim `spec:§5.9`, so no
    task events row carries the status it moved into and a literal
-   correlation would redden every verb-closed task closed without a note.
-   Which contract gives way — R12's task clause or §5.9's detail — is the
-   owner question **#146**. On the import side the obligation is now stated wider than
+   correlation would redden every verb-closed task closed without a note,
+   with no rewrite able to retrofit an append-only history. The **residue
+   is accepted and stated in the rule**: a forged terminal task whose only
+   trail is a bare `set-status` row passes `spec:§7 R12` (amendment
+   `r12-scopes-detail-correlation-to-epics`, owner ruling on **#146**;
+   revision 5 carried the question as open). On the import side the obligation is now stated wider than
    "per terminal entity": **one `import` events row per imported task,
    whatever its status**, since §5's preamble obliges every imported row
    to be events-marked and a backdated non-terminal task would otherwise
@@ -1505,10 +1589,22 @@ table records.
 4. **Invariants** — (a) `relates` is **symmetric**: stored once, queried
    in both directions by every verb `spec:§5.6`; (b) `duplicates` is
    written **only** by `set-status --dup-of` and removed **only** by
-   `reopen` — `rel` does not offer the type `spec:§5.6`; (c) `duplicates`
+   `reopen` — `rel` does not offer the type — with **one maintenance
+   route inside the writing verb itself**: `set-status DUPLICATE --dup-of`
+   on a task already DUPLICATE **replaces** the edge, delete plus insert
+   in the same transaction, so exactly one edge per DUPLICATE task ever
+   exists and a same-target repeat is a clean self-edge rather than a raw
+   PRIMARY KEY abort; no other verb gains deletion rights and `reopen`
+   stays the only remover outside re-affirmation `spec:§5.6` (rev 3.69,
+   amendment `duplicate-reaffirm-replaces-the-edge`, landed by task
+   **#93**); (c) `duplicates`
    ⇔ `dup_of`, one-to-one, re-checked by R7 `spec:§7`; (d) no cycles in
    `depends`/`supersedes`, refused by `rel add` and reported by `rel
-   cycles` `spec:§5.6`, `spec:§6.2`.
+   cycles` — **per link type**: each of the two graphs is acyclic on its
+   own, a loop mixing the types is a legal state, and `rel cycles` reports
+   per-type cycles only `spec:§5.6`, `spec:§6.2` (rev 3.69, amendment
+   `cycle-scope-is-stated`; revision 5 read the invariant as a union
+   claim, which `SS-64` had filed as the silence).
 5. **Creation** — `rel add <id> <depends|relates|supersedes> <id>
    [--note]`; `set-status … DUPLICATE --dup-of` for the fourth type
    `spec:§6.2`. Whether `import` can create task links is `SS-18`, the
@@ -2658,6 +2754,21 @@ task **#126**, so the binary now reports the dangling location per hook
 `spec:§7 R11`; the silence those two audits met is what their marks
 record `audit:first-pass §2.2 (F-2)`, `audit:second-pass §2.2`.
 
+**The chaining clause now carries the same mode condition** (rev 3.69,
+security-class amendment `chaining-clause-requires-executability`): a hook
+file at the effective location chains its `.selftracked/hooks/`
+counterpart only if it is itself a file git would run — an executable bit
+— and a wrapper referencing the counterpart without one is reported per
+hook exactly like an unchained one, the warning naming the missing mode.
+The variant table gains a fifth existence-and-mode row for it. **The
+binary does not keep that contract yet**: `hookFinding`'s chaining branch
+reads the file and asks only whether it references the counterpart, never
+the mode, so an incumbent location holding two non-executable chaining
+wrappers returns zero findings while git runs neither — the fail-open
+state the rule exists to close, pinned as today's silence by the test
+design's `TC-HOOKS-49` and routed as a code task with the re-pin
+`spec:§7 R11`.
+
 #### 7.6.1 State transitions — activation
 
 **No cell below carries a `→ X`, and that is the finding, not an
@@ -3022,7 +3133,7 @@ and not all of them are columns on the entity named.
 | close **provenance** | E-EPIC | closed by this tracker's verb vs arrived CLOSED via `import` | scopes the `story dissolve` carve-out and R16's population: an imported-CLOSED epic "never passed this tracker's close gate either" | invisible in `epics.status`, which reads `CLOSED` either way; the discriminator is an `epic` event carrying the close stamp | spec:§6.4, §7 |
 | `LABEL` | E-TASK | a status value that is not a lifecycle state | a reserved marker id, **hidden from `list` and `ready`** and excluded from `v_backlog` by that view's own `WHERE`; what `--labels` admits is not stated (`SS-58`) | it is **named in no clause** of the transition matrix, so it can be neither entered nor left after creation; the one pair the trigger accepts is the status-agnostic `OLD.status = NEW.status` self-edge, which names no status at all — a status column carrying a non-status | spec:§5, §5.5 |
 | key family | E-META | configuration vs system | configuration keys are the only ones `config set` writes; system keys are written solely by their owning verbs and machinery | `active_verb` is additionally transaction-scoped and serializer-excluded | spec:§5.1, §6.2 |
-| `--legacy` | `import` (input mode) | flag | admits synthesized timestamps (events-marked) and `commits='legacy: …'` | terminal states are insertable **on any import** because the matrices gate the UPDATE path only, so `--legacy` is not what unlocks them — but §6.2 lists terminal-state insertion among `--legacy`'s relaxations: `T-13` | spec:§5, §6.2, §10 |
+| `--legacy` | `import` (input mode) | flag | admits synthesized timestamps (events-marked) and `commits='legacy: …'` | terminal states are insertable **on any import** because the matrices gate the UPDATE path only, so `--legacy` is not what unlocks them — but §6.2 lists terminal-state insertion among `--legacy`'s relaxations: `T-13`. A **worklog-implied terminal story** is explicitly outside the relaxation (rev 3.69, amendment `import-prose-matches-the-landed-door`): its evidence rides its own episodes, whose commits R5 checks against real git history, so a DONE episode citing no resolvable range is refused `legacy-required` exactly as a live one would be — the relaxation reaches the cell, never the derived status | spec:§5, §6.2, §10 |
 | ephemeral-class link exemption | E-ALINK | derived from the class | suspends the write-time file-existence check | crosses the "a dangling home is unrecordable" claim: `T-4` | spec:§5.8, §6.2 |
 | `commits = 'legacy: …'` | E-WORKLOG (a value regime of one column) | the `legacy: <why>` form, alongside `'<sha>'` and `'<sha>..<sha>'` — the three-form domain §5.7 declares in the column's own schema comment | records done work whose commit range is unrecoverable — what `import --legacy` writes where a historical record cites no resolvable sha | it never blocks closure: close condition (5) accepts it **visibly** ("`legacy:` passes, visibly"), and R5 skips it by name, checking only non-`legacy:` commits through `git cat-file`. The stated design intent is that such rows are "visible and accepted by R6/close rather than blocking closure forever" | spec:§5.7, §6.4, §7, §10 |
 | `tasks.epic` (homing) | E-TASK | a nullable FK to `epics(slug)`; **absence is the meaning** — one of the three columns §5 permits to store NULL | which epic's gates a task passes through, and whether it counts against them at all | six stated consequences, all keyed on the epic rather than on the task's own status: it gates `epic close` condition (4) — no task in OPEN / IN-REVIEW / NEEDS-TRIAGE homed to the epic — and `epic dissolve`'s matching precondition; a **terminal** epic refuses `create --epic`, `edit --epic` and `reopen` of a task homed there, `{"code":"terminal"}`, exit 1, while `edit --detach` stays open as the named repair; R16 reports a homed non-terminal task on a verb-closed epic, with `edit --detach` **or** setting the task terminal as its two repairs; and `list --epic SLUG` / `ready --epic SLUG` filter on it | spec:§5, §5.5, §6.2, §6.4, §7 R16 |
@@ -3096,7 +3207,7 @@ detection rules exist to find.
 
 | Producer | Can produce | Bypasses | Compensating control | Provenance |
 |---|---|---|---|---|
-| `import --file F [--format md-table\|json] [--legacy]` | tasks, epics, stories, worklog rows, path-dictionary rows, and (JSON only) criteria — in **any** status, terminal included. `task_links` sits outside the corpus **only as far as the enumeration reaches**: md-table's five sections are listed exactly and none of them writes a link row, while the JSON reader's set is "every section the importer writes" and is never enumerated (`SS-18`). Within that md-table scope, no enumerated producer can reach a `depends` edge on a LABEL row and the specification names no other that can (this reference §5.5.3). Which format applies when `--format` is omitted is `SS-40` | the transition matrices, which gate the UPDATE path only; INSERT paths are "deliberately open for import" | R12 — whose "matching" is now defined as a row of the entity's transition event **whose detail records the transition into the current terminal status**, a bare `create` row not qualifying, with terminal stories brought into scope on the honest boundary that `import`'s explicit `stories` section is a lawful producer of a rowless terminal story (rev 3.63, the boundary corrected at rev 3.64 by the S6 review; the predicate widening landed by task **#135** for **epics** — a terminal epic matches only through a row whose detail stamps the transition into its current status — while the task half keeps the per-entity existence test pending the owner question **#146** and terminal stories pending **#142**) — plus the `import` events rows the importer must write, now one **per imported task** and one per terminal-or-worklogged **epic** (rev 3.53) | spec:§1.1, §5, §6.2, §7 R12, §10 |
+| `import --file F [--format md-table\|json] [--legacy]` | tasks, epics, stories, worklog rows, path-dictionary rows, and (JSON only) criteria — in **any** status, terminal included. `task_links` sits outside the corpus **only as far as the enumeration reaches**: md-table's five sections are listed exactly and none of them writes a link row, while the JSON reader's set is "every section the importer writes" and is never enumerated (`SS-18`). Within that md-table scope, no enumerated producer can reach a `depends` edge on a LABEL row and the specification names no other that can (this reference §5.5.3). Which format applies when `--format` is omitted is `SS-40` | the transition matrices, which gate the UPDATE path only; INSERT paths are "deliberately open for import" | R12 — whose "matching" is now defined as a row of the entity's transition event **whose detail records the transition into the current terminal status**, a bare `create` row not qualifying, with terminal stories brought into scope on the honest boundary that `import`'s explicit `stories` section is a lawful producer of a rowless terminal story (rev 3.63, the boundary corrected at rev 3.64 by the S6 review; the predicate widening landed by task **#135** for **epics** — a terminal epic matches only through a row whose detail stamps the transition into its current status — while rev 3.69 rules the two open halves: the detail correlation is **scoped to epics**, the task half being the existence test with its forged-bare-row residue accepted in the rule text (**#146**, amendment `r12-scopes-detail-correlation-to-epics`), and terminal stories gain their discriminator — a DISSOLVED story matches through its own terminal worklog row or the epic's `import` events row, DONE stories staying R6's (**#142**, amendment `r12-story-half-names-its-discriminator`), the predicate routed to the R12 code landing) — plus the `import` events rows the importer must write, now one **per imported task** and one per terminal-or-worklogged **epic** (rev 3.53) | spec:§1.1, §5, §6.2, §7 R12, §10 |
 | `load [--force]` | an entire database, rebuilt from dump text | every verb-level rule; it is a whole-DB replacement | the §8.5 parser boundary, then Stage-0 plus what §8.5 itself calls "the DB-only rule set of §7 `--fast`", its own parenthetical naming R6–R9 and R12, **before** the atomic rename. That label does not match §7's fast partition, which also admits R4 and R10: `T-17` | spec:§8.3, §8.5 |
 | schema migration (automatic, §8.6) | an entire database at DDL(N) | nothing at the verb level — it is not a verb; but its hydration path is INSERT-based | the INSERT-firing gates bind hydration (serializer PK order; per-epic worklog seq contiguity), then Stage-0 plus the same §8.5 load battery — and the same `T-17` question about what that battery contains — before the rename | spec:§8.5, §8.6 |
 
@@ -3110,8 +3221,8 @@ detection rules exist to find.
 | "Slated as a future increment" maps to homing, not to parking | Rows a source corpus marks as slated for later **map to epic homing, not to `park`** — two dimensions this document models separately (this reference §8's `parked` and `tasks.epic` rows), and the obligation says which one carries the meaning | spec:§10 |
 | Git outranks explicit dates | Deliberately: narrative-contaminated date fields are the §5 drift class. When (1) and (2) disagree **on the calendar day (UTC)** the importer warns, git wins, and **both values are recorded** — "the recorded disagreement is the audit trail, not a correction" | spec:§6.2 |
 | Two date bounds, neither computing a date — **and both scoped to what the importer could not derive** | A date **later than the import moment is refused** (a future date is provably not an event date); a date **earlier than the earliest commit touching the source file is reported, not refused** (an older record can legitimately be transcribed into a new file). The scope revision 1 did not state: §6.2 introduces the pair as what the importer does "instead" — "bound what it cannot derive" — so the bounds apply to the **explicit date field and the import-time fallback**, and a **git-derived** date is exempt from both. That exemption is deliberate, not an oversight: a date read from a commit's author field is the primary source the bounds exist to protect, and the code comment and §6.2's sentence agree | spec:§6.2; audit:second-pass §2.3 |
-| Commit-cell handling | Non-sha placeholder tokens (prose, template leftovers) resolve nothing and become `commits='legacy: …'`; an unresolvable **sha-shaped** token is left **verbatim** instead, so R5 flags it in full `verify` rather than the rewrite masking a typo | spec:§6.2 |
-| Ordering and materialization | Worklog rows are appended in ascending per-epic order (the contiguity trigger fires on INSERT) — an order the importer **produces, not inherits**: within each epic the resolved episodes are **re-sorted by resolved date** (git-derived, else the explicit date field, else import time) before `seq` is assigned, and **corpus order survives only as the tiebreak** between rows resolving to the same date. Revision 1 read the ascending-order sentence as a shape of the output, which is true of the seq column and conceals that corpus order is discarded as the primary key. A story row is materialized for every S-id the worklog references, `V-` rows exempt by definition; ledger rows bundling several increments are split | spec:§6.2 (rev 3.60, amendment `import-worklog-ordering-is-an-operation`), §10 |
+| Commit-cell handling | Non-sha placeholder tokens (prose, template leftovers) resolve nothing and become `commits='legacy: …'`; an unresolvable **sha-shaped** token is left **verbatim** instead, so R5 flags it in full `verify` rather than the rewrite masking a typo. The conversion is **DONE-only and needs `--legacy`** (without it the row is refused `legacy-required`); a placeholder cell on a row in **any other state** stores no commits value and its text is **dropped with a bounded stderr warning** naming row, cell and state — never silently, nothing downstream being able to report a value no column holds. A bare `legacy:` prefix is canonicalised from the row's own `legacy_reason`, else the documented default, R5 skipping every `legacy:`-prefixed cell by name | spec:§6.2 (rev 3.69, amendment `import-prose-matches-the-landed-door`, landed by task **#117** in 1091648) |
+| Ordering and materialization | Worklog rows are appended in ascending per-epic order (the contiguity trigger fires on INSERT) — an order the importer **produces, not inherits**: within each epic the resolved episodes are **re-sorted by resolved date** (git-derived, else the explicit date field, else import time) before `seq` is assigned, and **corpus order survives only as the tiebreak** between rows resolving to the same date. Revision 1 read the ascending-order sentence as a shape of the output, which is true of the seq column and conceals that corpus order is discarded as the primary key. A story row is materialized for every S-id the worklog references, `V-` rows exempt by definition, **in the status that story's last episode implies** — same order key; DONE, DISSOLVED and IN-PROGRESS settle it, a trailing BLOCKED-ON-OWNER row falls to the PLANNED floor — and the counts line's `N story(ies)` reports declared and materialized rows alike; a corpus leaving **two** of an epic's stories mid-flight is refused `wip`, both ids named. Ledger rows bundling several increments are split | spec:§6.2 (rev 3.60, amendment `import-worklog-ordering-is-an-operation`; rev 3.69, amendment `import-prose-matches-the-landed-door`), §10 |
 | Events obligations | Three, restated at rev 3.53 to match what the writer owes; revision 1 transcribed the pre-amendment sentence. (1) An `import` events row **per imported task, whatever its status** — not per terminal task: §5's preamble obliges every imported row to be events-marked, and a backdated non-terminal task would otherwise be indistinguishable from a genuine old one. (2) **Per epic, one row for each epic that is terminal or received worklog rows** — slug order, a single row when both apply, empty detail when a terminal epic received none; not a row per imported epic, and never two. Its detail carries the compact per-worklog-row date-source map in worklog seq order. (3) That map's determinism is **bounded to a fresh instance**: it is keyed on worklog seq, which continues from the instance's high-water, so "two imports of the same file byte-agree" holds on a fresh instance and not on a re-import into an instance already carrying the epic's rows. R12 is unaffected throughout, matching on entity and event and never reading detail. A flat batch-time stamp is forbidden | spec:§6.2, §10 (rev 3.53, amendment `import-events-obligations-match-the-writer`) |
 | Empty-corpus refusal | A corpus from which **no row of any kind** was inserted is refused: `{"code":"format"}`, exit 1. The test spans **every** section the importer writes, path-dictionary rows included and not the four entity counters, so a legitimate paths-only corpus still imports green; the rule sits at the verb because both readers produce the empty corpus | spec:§6.2 |
 | The refusal message distinguishes two causes — **and a third case never reaches it** | **Nothing recognized** — naming the format used and the headings that format accepts, which serves a reader who wrote a bare table with no heading; **recognized but no rows** — every section found was empty. The case revision 1 folded into the first is a **mis-cased or otherwise unknown heading**: the md-table reader refuses it inside the reader, before the verb-level empty-corpus test runs, and §6.2 now names that reader-level `format` refusal as the stated home for the mistake — owing the same contract, naming the unknown section (**bounded**, a corpus-supplied token never reaching a refusal message unbounded), the format in use, and the headings that format accepts. The message is routed as task **#134**, the shipped one naming neither format nor vocabulary | spec:§6.2 (rev 3.61, amendment `unknown-section-refusals-name-the-vocabulary`) |
@@ -3236,7 +3347,7 @@ register by either.
 | SS-23 | **Withdrawn — answered: §16 with §6.1.** The question was what `init` does to an existing `instance.salt`. §16 states the general property outright — "it does not make `init` overwrite anything (the non-overwrite property is what makes `init` safe to re-run on a live repository)" — and §6.1 removes the case from `init`'s reach in the first place, salt generation at `init` having been considered and **rejected** by name, so the file is `prime`'s alone to create. The citing cell in E-SALT (this reference §7.2.1) states the answer with those anchors instead of citing a silence. The id is kept for numbering stability; nothing cites it as live | (formerly §6.1, §9 — answered at §16) |
 | SS-24 | Whether a **verb-level** IN-PROGRESS requirement exists on `story done` at all. The question is the rule's *existence*, and what turns on it differs by row: where the matrix already refuses the transition — PLANNED, READY, BLOCKED, DISSOLVED — the only open part is which layer speaks first, and the outcome is a refusal either way; on the IN-PROGRESS row the matrix permits the edge, so nothing in that row turns on the answer. No row's outcome changes with it, which is why this is one entry and not five. **The code's answer** (`audit:first-pass §4`): effectively yes at the verb layer — `story done`'s `sources=[IN-PROGRESS]` refuses every other source `wrong-state` before the matrix would speak | §6.2 |
 | SS-25 | **Withdrawn — answered: §6.1 with §11.2.** The question was whether `story block`'s status flip and its worklog row are one transaction, on the premise that atomicity is stated for `done` only. §6.1's write-verb sequence states it generally — "transaction (mutate + events)" for every write verb — and §11.2's parenthetical, "`story block` writes the story-side pair; the task moves by its own verb — no transaction spans both", is coherent only if that story-side pair is itself inside one transaction. The premise was false. The citing text in E-STORY (this reference §5.3.1) states the answer with those anchors. The id is kept for numbering stability; nothing cites it as live | (formerly §6.2 — answered at §6.1, §11.2) |
-| SS-26 | The message shape of CHECK aborts generally, and of the `events` no-update/no-delete trigger pair. **The code's answer** (`audit:first-pass §4`), in three parts. (1) The `events` pair's message is `'events is append-only'` for both triggers. (2) The generic CHECK-abort shape, answered empirically: the driver's own text rides to the caller verbatim — `constraint failed: CHECK constraint failed: <predicate source text> (<extended code>)` — with JSON code `constraint` and exit 1, the multi-line predicate source echoed newlines and indentation included (probed on the `epic_artifacts` role CHECK) (`audit:second-pass §3`). (3) The story DoR CHECK's abort, the first pass's one stated unfilled gap, was captured: `constraint failed: CHECK constraint failed: NOT (status = 'IN-PROGRESS' AND blocked <> '') (275)`, code `constraint`, exit 1 — and, correcting the first pass, the state **is** reachable: not through the verbs and not through either import reader, but through the §8.5 `load` door, whose whitelist admits a `stories` row carrying a non-empty `blocked` alongside a non-IN-PROGRESS status (`audit:second-pass §3` — whose compressed line says "alongside IN-PROGRESS", a slip its own underlying finding corrects, the CHECK forbidding exactly that pair; the reconciliation is recorded in the fold-in record the revision note names). From a BLOCKED source the matrix trigger speaks first instead — `illegal story transition BLOCKED -> IN-PROGRESS (1811)` | §5 |
+| SS-26 | The message shape of CHECK aborts generally, and of the `events` no-update/no-delete trigger pair. **The code's answer** (`audit:first-pass §4`), in three parts. (1) The `events` pair's message is `'events is append-only'` for both triggers. (2) The generic CHECK-abort shape, answered empirically: the driver's own text rides to the caller verbatim — `constraint failed: CHECK constraint failed: <predicate source text> (<extended code>)` — with JSON code `constraint` and exit 1, the multi-line predicate source echoed newlines and indentation included (probed on the `epic_artifacts` role CHECK) (`audit:second-pass §3`). (3) The story DoR CHECK's abort, the first pass's one stated unfilled gap, was captured: `constraint failed: CHECK constraint failed: NOT (status = 'IN-PROGRESS' AND blocked <> '') (275)`, code `constraint`, exit 1 — and, correcting the first pass, the state **is** reachable: not through the verbs and not through either import reader, but through the §8.5 `load` door, whose whitelist admits a `stories` row carrying a non-empty `blocked` alongside a non-IN-PROGRESS status (`audit:second-pass §3` — whose compressed line says "alongside IN-PROGRESS", a slip its own underlying finding corrects, the CHECK forbidding exactly that pair; the reconciliation is recorded in the fold-in record the revision note names). From a BLOCKED source the matrix trigger speaks first instead — `illegal story transition BLOCKED -> IN-PROGRESS (1811)`. **The contract half is now ratified** (rev 3.69, amendment `constraint-refusals-compose-their-messages`, owner ruling on task **#113**): a constraint-class refusal carries a message **composed by the tool**, naming the entities and the conflict, and the driver's raw text is not surfaced — exit codes and JSON codes unchanged. The observations above stay recorded as what the binary does until the routed code lands (the artifact-link class first, the other pass-through sites as their batches touch them); the entry stays live on that gap alone | §5, §6.1 |
 | SS-27 | Whether `dump` also rewrites `STATE.md`; the hook invokes `dump` and `state` separately while a write verb's tail regenerates both. **The code's answer** (`audit:first-pass §4`): no — `dump` writes `dump.sql` and its sidecar only, and `STATE.md` is `state`'s alone; the write-verb tail regenerates both, but the two verbs do not cross | §6.1, §6.2, §9 |
 | SS-28 | The exit code and JSON code of **two** refusals this document meets as bare "refuses": the §8.4 divergence refusal, and plain `load`'s refusal of an existing database ("it builds the DB when none exists and refuses any existing one" — §11.1, stated with no code and no exit). §6.1's classes place both at exit 1 by inference only, and neither carries a named token, so both fall into `SS-1`'s complement. **The code's answer** (`audit:first-pass §4`): both exit 1 — the divergence refusal carries `diverged`, and plain `load` against an existing database carries `exists` | §6.1, §8.4, §11.1 |
 | SS-29 | `stale --quiet` semantics; only `verify --quiet` is specified. **The code's answer** (`audit:first-pass §4`): `stale --quiet` is silent at exit 0 when the tree is clean, and prints `{"code":"stale","message":"N stale artifact(s)"}` at exit 1 when it is not | §6.2, §7 |
@@ -3274,8 +3385,8 @@ register by either.
 | SS-61 | `criteria add` given `--text` and `--criterion` **both present with identical values**. §6.2 states the refusal for differing values only; whether an equal pair is accepted — and, if so, which spelling the value is attributed to for downstream quoting (the §8.1 control-character refusal names the flag) — is unstated | §6.2 |
 | SS-62 | Which layer refuses `create --status` with a value outside the stated three-value domain (a terminal status, or an unknown one): §6.1's exit-2 dispatcher class ("a flag value no invocation of the verb could make valid") or a verb-body refusal at exit 1. "Terminal statuses at creation exist only via `import`" names no layer, no code and no exit, and the two candidate classes differ in all three | §6.1, §6.2 |
 | SS-63 | `rel add` of an already-existing `(from, type, to)` edge: verb pre-check or PRIMARY KEY abort — which layer speaks, with what code and message, and whether a differing `--note` re-roots the stored note or is discarded. §5.6's stated refusals are cycles and LABEL/DUPLICATE targets only, and E-TLINK's Identity states the composite key without a re-add clause; the message-shape half belongs to the same raw-driver constraint class #113 resolves for `SS-26` | §5.6, §6.2 |
-| SS-64 | Whether the `depends`/`supersedes` acyclicity invariant is computed **per link type or over the union** of both types. "Refuses cycles (depends/supersedes)" does not say whether the two directed types form one graph or two, R7 covers `duplicates` chains only, and no `verify` rule covers these two types at all — so the legality of a mixed-type loop (`A depends B`, `B supersedes A`), and whether `rel cycles` would report one, is unstated | §5.6, §6.2, §7 |
-| SS-65 | The enforcement layer of the worklog `commits` three-form domain (`<sha>` \| `<sha>..<sha>` \| `legacy: <why>`). The domain lives in the column's own schema comment, §6.2's `story` row requires only presence and its `worklog` row never constrains shape, and no CHECK or verb validation is stated — so whether an out-of-form value is refused at write time, or surfaces only post-hoc through R5 against an **append-only** table (leaving no correction path but a `--corrects` row R5 does not read as superseding), is unstated | §5.7, §6.2, §7 |
+| SS-64 | Whether the `depends`/`supersedes` acyclicity invariant is computed **per link type or over the union** of both types. "Refuses cycles (depends/supersedes)" does not say whether the two directed types form one graph or two, R7 covers `duplicates` chains only, and no `verify` rule covers these two types at all — so the legality of a mixed-type loop (`A depends B`, `B supersedes A`), and whether `rel cycles` would report one, is unstated. **Withdrawn — answered: §5.6/§6.2 (rev 3.69, amendment `cycle-scope-is-stated`).** Acyclicity is computed **per link type**: each graph is acyclic on its own, a mixed-type loop is a legal state, and `rel cycles` reports per-type cycles only. The id is kept for numbering stability; nothing cites it as live | §5.6, §6.2, §7 |
+| SS-65 | The enforcement layer of the worklog `commits` three-form domain (`<sha>` \| `<sha>..<sha>` \| `legacy: <why>`). The domain lives in the column's own schema comment, §6.2's `story` row requires only presence and its `worklog` row never constrains shape, and no CHECK or verb validation is stated — so whether an out-of-form value is refused at write time, or surfaces only post-hoc through R5 against an **append-only** table (leaving no correction path but a `--corrects` row R5 does not read as superseding), is unstated. **Withdrawn — answered: §5.7/§6.2 (rev 3.69, amendment `worklog-commits-shape-is-gated`).** Both writing doors refuse an out-of-form value at write time as a verb-body `usage` refusal at exit 1, grammar-checked only and never resolved against the repository — R5 keeps the resolution obligation post-hoc; enforcement is routed as a code task. The id is kept for numbering stability; nothing cites it as live | §5.7, §6.2, §7 |
 | SS-66 | Which layer speaks on a `config set` VALUE that violates the key's stated value domain **while also starting with `-`** — §3.2's leading-dash positional guard (exit 2, dispatcher) and §6.2's value-domain refusal (verb body) both claim it and no order is stated. A sibling of `SS-57`, at the dispatcher/verb boundary rather than the verb/schema one | §3.2, §6.2 |
 
 ## 13. Tension register

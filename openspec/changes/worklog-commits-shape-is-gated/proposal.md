@@ -1,9 +1,9 @@
 # Change: the worklog commits three-form domain is gated at write time
 
-Status: **proposed** · raised 2026-08-10 by task #138 (register candidates
+Status: **accepted** · raised 2026-08-10 by task #138 (register candidates
 from the phase-3 design; evidence in
 docs/research/2026-08-10-138-register-candidates.md, item 6) · files the
-silence as SS-65 · review tier FULL (plan §5)
+silence as SS-65 · review tier FULL (plan §5) · accepted by delegated ruling under the PO #139 autonomous regime 2026-08-10, overridable until push · applied to the spec the same day
 
 ## Proposal
 

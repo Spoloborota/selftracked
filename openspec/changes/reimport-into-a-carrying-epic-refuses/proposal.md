@@ -4,10 +4,10 @@ Target: `docs/v0-spec.md` §6.2 (the `import` row — one new refusal) and the
 source-map determinism qualification in the §10 import-events prose;
 revision 3.67 → 3.68. `internal/verb/import_insert.go` — the refusal in the
 worklog insert path, before any row is written. New red fixture. No schema
-change. Status: **proposed** · raised 2026-08-10 by task #130 under epic
+change. Status: **accepted** · raised 2026-08-10 by task #130 under epic
 `hardening`, story S5 (batch B4) · review tier **MEDIUM** (phase-4 spec §3)
 · accepted by delegated ruling under the PO #139 autonomous regime
-2026-08-10, overridable until push.
+2026-08-10, overridable until push · applied to the spec at rev 3.68.
 
 ## Why
 

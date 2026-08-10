@@ -1,13 +1,13 @@
 # Change: R11's chaining clause requires the wrapper to be executable
 
-Status: **proposed** · raised 2026-08-10 by the close critic round of epic
+Status: **accepted** · raised 2026-08-10 by the close critic round of epic
 `hardening` story S2 (finding C-3), with the round's empirical
 confirmation · continues the addendum of amendment
 `r11-requires-the-location-to-exist` (proposal.md:70-74, "mode-blindness,
 shared by both predicates"), which the ratified rule narrowed to one
 predicate · security-class per the critic protocol §8 (a detection
 control that fails open), escalated to the owner accordingly · review
-tier FULL (plan §5)
+tier FULL (plan §5) · accepted by delegated ruling under the PO #139 autonomous regime 2026-08-10, overridable until push · applied to the spec the same day
 
 ## Proposal
 

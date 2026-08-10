@@ -1,7 +1,7 @@
 # Change: a DUPLICATE re-affirmation replaces the duplicates edge — set-status maintains its own link
 
-Status: **proposed** · raised 2026-08-10 by hardening S4 (task #93's
-landing) · review tier FULL (security-and-leak lens rode the S4 close)
+Status: **accepted** · raised 2026-08-10 by hardening S4 (task #93's
+landing) · review tier FULL (security-and-leak lens rode the S4 close) · accepted by delegated ruling under the PO #139 autonomous regime 2026-08-10, overridable until push · applied to the spec the same day
 
 ## Proposal
 
