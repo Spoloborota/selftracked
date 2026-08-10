@@ -15,9 +15,11 @@ package scratch
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -116,30 +118,46 @@ func (i *Instance) WriteFile(rel, content string) {
 	require.NoError(i.t, os.WriteFile(path, []byte(content), fileMode))
 }
 
-// catalog builds the shipped registry exactly as cmd/selftracked does: a
-// suite must meet the verbs a caller meets, never a fixture set.
-func catalog(t *testing.T) *cli.Registry {
-	t.Helper()
-
+// Catalog builds the shipped registry exactly as cmd/selftracked does: a
+// suite must meet the verbs a caller meets, never a fixture set. It is
+// exported for the suites that cannot use Instance because they are not
+// driven by a *testing.T — the property suite builds one tracker per
+// GENERATED scenario, outside any single test's TempDir/Chdir lifetime, and
+// a second copy of this list is how two harnesses start disagreeing about
+// what the catalog is.
+func Catalog() (*cli.Registry, error) {
 	r := &cli.Registry{}
 	base := []cli.Verb{dump.Verb(), load.Verb(), verify.Verb(), scaffold.Verb()}
 	all := make([]cli.Verb, 0, len(base)+len(verb.Verbs()))
 	all = append(all, base...)
 	all = append(all, verb.Verbs()...)
 	for _, v := range all {
-		require.NoError(t, r.Register(v))
+		if err := r.Register(v); err != nil {
+			return nil, err //nolint:wrapcheck // the registry's own error is the whole diagnosis
+		}
 	}
+
+	return r, nil
+}
+
+// catalog is Catalog with the *testing.T assertion the Instance API uses.
+func catalog(t *testing.T) *cli.Registry {
+	t.Helper()
+
+	r, err := Catalog()
+	require.NoError(t, err)
 
 	return r
 }
 
-// seedGitRepo gives the scratch instance the one git fact `stale` needs: a
-// repository with a commit, so `git diff --name-only HEAD` resolves. Signing
-// is switched off explicitly — the machine running the suite may sign by
-// default, and a scratch commit must not need a key.
-func seedGitRepo(t *testing.T, dir string) {
-	t.Helper()
-
+// SeedGitRepo gives a scratch directory the git facts the tracker's rules
+// need: a repository with one commit, so `git diff --name-only HEAD`
+// resolves for `stale` and R5 can resolve a cited sha. Signing is switched
+// off explicitly — the machine running the suite may sign by default, and a
+// scratch commit must not need a key. Exported for the same reason Catalog
+// is; it returns the head sha, which is the one revision a generated
+// worklog row can cite and have R5 resolve.
+func SeedGitRepo(dir string) (string, error) {
 	const config = "config"
 	for _, argv := range [][]string{
 		{"init", "--quiet"},
@@ -150,7 +168,25 @@ func seedGitRepo(t *testing.T, dir string) {
 	} {
 		cmd := exec.Command("git", argv...) //nolint:gosec,noctx // fixed argv, no user input
 		cmd.Dir = dir
-		out, err := cmd.CombinedOutput()
-		require.NoErrorf(t, err, "git %v: %s", argv, out)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return "", fmt.Errorf("git %v: %w: %s", argv, err, out)
+		}
 	}
+	head := exec.Command("git", "rev-parse", "HEAD") //nolint:noctx // fixed argv, no user input
+	head.Dir = dir
+	out, err := head.Output()
+	if err != nil {
+		return "", fmt.Errorf("git rev-parse HEAD: %w", err)
+	}
+
+	return strings.TrimSpace(string(out)), nil
+}
+
+// seedGitRepo is SeedGitRepo with the *testing.T assertion the Instance API
+// uses; the sha is unused there.
+func seedGitRepo(t *testing.T, dir string) {
+	t.Helper()
+
+	_, err := SeedGitRepo(dir)
+	require.NoError(t, err)
 }

@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 18, 2026-08-10.
+Revision 19, 2026-08-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -184,6 +184,18 @@ and only its message changes, and `normalizeGit`'s error loses its §6.1
 refusal class rather than becoming reachable. Both ids leave
 `test/expected-fail.txt`, which the flip empties. No row is added or removed,
 and §13's counts are recomputed by the script.
+Revision 19 records the seventeenth landing, S8's property and mutation
+suites: `TC-SW-20` and `TC-SW-21` now have their `prop` vehicle
+(`test/prop`, pgregory.net/rapid), and `TC-SW-21`'s replay contract is
+driven against rapid's own persistence machinery. One row is edited to say
+what landed rather than what was expected: `TC-SW-20`'s invariant CADENCE is
+now stated — the pure-SQL `verify --fast` partition after every action and
+the full `verify` at the end of every generated sequence, instead of a full
+run per action. The change is a cadence, not a weakening: the full-only
+rules are functions of the final state, the write pipeline regenerates the
+tracked dump after every action, and the split is what keeps the suite
+inside a gate's budget (measured: ~30x per invocation). No row is added or
+removed, no class changes, and §13's counts are recomputed by the script.
 
 ## 1. How to read this document
 
@@ -2978,7 +2990,7 @@ cell-address form for the `target` column, and no other row may take it.
 | TC-SW-17 | E-TASK / park, then a status transition | contract | unit | `park` an OPEN task → `set-status IN-REVIEW` → `parked` cleared automatically with its events row | spec:§5.5, §6.2 |
 | TC-SW-18 | E-TASK / reopen's auto-unpark emits its event | char | unit | a parked terminal task — a row the `parked` CHECK forbids, so it is planted rather than driven — → `reopen --why R` → an `unpark` events row carrying "auto-cleared by status transition" is appended beside the `reopen` row, the same observable `set-status`'s auto-unpark produces. Re-pinned when #104 landed; the silent clearing this row pinned before — `parked` emptied with no `unpark` row — is the closed gap, and the contract half is TC-REG-10 | audit:second-pass §2.1; #104 |
 | TC-SW-19 | this reference §10 / re-import into a carrying instance | char | cli | `import` a corpus → `import` a corpus supplying worklog rows for the same epic again → the second import is refused `worklog-exists` and appends nothing, so the epic's seq high-water is the one the first import left. Re-pinned when #130 landed; the silent duplication this row pinned before — every row appended a second time, contiguous and `verify`-green — is the closed gap, and the contract half is TC-EVENT-39 (#130 is an amendment-routed task and has no §10 regression row) | audit:second-pass; #130 |
-| TC-SW-20 | this reference §3 / the table-backed machines (umbrella) | contract | prop | rapid state machine: random verb sequences over epics/stories/tasks/criteria/links with matrix-derived preconditions → after every action `verify` (full) exits 0 and no matrix-illegal state is reachable | the reference §3; spec:§5, §7 |
+| TC-SW-20 | this reference §3 / the table-backed machines (umbrella) | contract | prop | rapid state machine: random verb sequences over epics/stories/tasks/criteria/links with matrix-derived preconditions → after every action the pure-SQL `verify --fast` partition is green and no matrix-illegal state is reachable, and the FULL `verify` exits 0 at the end of every generated sequence. The split cadence is the landed one and is measured rather than assumed: a full run rebuilds the database from the tracked dump (R1 check 2) and shells out to git (R5), which the write pipeline's own per-action dump regeneration makes redundant mid-sequence — the reasoning is recorded at `test/prop/prop_test.go`'s package comment | the reference §3; spec:§5, §7 |
 | TC-SW-21 | this reference §3 / the table-backed machines × failure replay (umbrella) | contract | prop | any TC-SW-20 failure shrinks to a minimal action sequence and replays from the persisted failure file | format authority §5 |
 
 ## 12. What is deliberately not covered

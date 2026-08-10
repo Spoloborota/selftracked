@@ -13,6 +13,7 @@ require (
 	github.com/rogpeppe/go-internal v1.15.0
 	github.com/stretchr/testify v1.11.1
 	modernc.org/sqlite v1.54.0
+	pgregory.net/rapid v1.3.0
 )
 
 require (
