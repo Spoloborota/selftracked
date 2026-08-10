@@ -34,6 +34,19 @@ func ClosedByVerbSQL(slugExpr string) string {
 		  AND ev.detail LIKE 'close:%')`
 }
 
+// dissolvedByVerbSQL is the DISSOLVED counterpart: an `epic` events row
+// carrying the dissolve stamp. R12's epic half is its only consumer — R16
+// and the §6.4 carve-out both ask about closure — so it stays unexported,
+// but the stamp literal keeps one home here beside its sibling rather than
+// a second copy inside a rule. The SECURITY CONTRACT above binds this
+// function identically: slugExpr is interpolated as SQL text and is never
+// a value.
+func dissolvedByVerbSQL(slugExpr string) string {
+	return `EXISTS (SELECT 1 FROM events ev
+		WHERE ev.entity = 'epic:' || ` + slugExpr + ` AND ev.event = 'epic'
+		  AND ev.detail LIKE 'dissolve:%')`
+}
+
 // EpicClosedByVerb answers ClosedByVerbSQL for one epic, over the same
 // fragment the rules use. A missing epic answers false: absence of a close
 // event is exactly what the predicate reports, and the caller's own

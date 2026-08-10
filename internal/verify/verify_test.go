@@ -431,6 +431,41 @@ func TestDBRulesRoutedToRed(t *testing.T) {
 			h.exec(`INSERT INTO epics (slug, goal, status, close_sweep, created_at)
 			        VALUES ('e','g','CLOSED','swept','d')`)
 		}},
+		{name: "R12-forged-terminal-epic-create-only-trail", rule: "R12", seed: func(h *harness) {
+			// TC-EPIC-165, the amendment's own fixture: `epic create`,
+			// `epic close` and `epic dissolve` all ride the one event name
+			// `epic`, so an epic forged CLOSED by raw SQL used to pass on
+			// the strength of its create row alone. The row must record the
+			// transition into the status the epic is IN (spec:§7 R12).
+			h.exec(`INSERT INTO epics (slug, goal, status, close_sweep, created_at)
+			        VALUES ('e','g','CLOSED','2026-01-02','d')`)
+			h.exec(`INSERT INTO events (at, entity, event, detail)
+			        VALUES ('d','epic:e','epic','create: g')`)
+		}},
+		{name: "R12-forged-dissolved-epic-create-only-trail", rule: "R12", seed: func(h *harness) {
+			// The DISSOLVED half of the same forgery.
+			h.exec(`INSERT INTO epics (slug, goal, status, status_note, created_at)
+			        VALUES ('e','g','DISSOLVED','why','d')`)
+			h.exec(`INSERT INTO events (at, entity, event, detail)
+			        VALUES ('d','epic:e','epic','create: g')`)
+		}},
+		{name: "R12-terminal-epic-carries-the-other-stamp", rule: "R12", seed: func(h *harness) {
+			// Correlation, not mere stamp presence: a DISSOLVED epic whose
+			// only `epic` row records a close is red, and the reverse too.
+			h.exec(`INSERT INTO epics (slug, goal, status, status_note, created_at)
+			        VALUES ('e','g','DISSOLVED','why','d')`)
+			h.exec(`INSERT INTO events (at, entity, event, detail)
+			        VALUES ('d','epic:e','epic','close: 2026-01-02')`)
+		}},
+		{name: "R12-imported-terminal-task-with-only-a-create-row", rule: "R12", seed: func(h *harness) {
+			// TC-IMP-06: a `create` row is the entity's creation, not its
+			// transition, so a DONE task holding nothing else is red — the
+			// task half's half of the create-only forgery.
+			h.exec(`INSERT INTO tasks (title, status, status_note, created_at, updated_at)
+			        VALUES ('t','DONE','closed','d','d')`)
+			h.exec(`INSERT INTO events (at, entity, event, detail)
+			        VALUES ('d','#1','create','t')`)
+		}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -439,6 +474,91 @@ func TestDBRulesRoutedToRed(t *testing.T) {
 			c.seed(h)
 			h.regen()
 			mustRed(t, h.verify(false), c.rule)
+		})
+	}
+}
+
+// --- R12: what the widened matching-event predicate must NOT flag ---
+
+// TestR12MatchingEventGreen is the red cases' other half: every lawful
+// producer of a terminal state stays green, so the widening detects the
+// forgery signature and not the verbs. Each fixture is the state a lawful
+// producer leaves behind, seeded raw because the point is the stored shape,
+// not the verb that wrote it.
+func TestR12MatchingEventGreen(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		seed func(h *harness)
+	}{
+		{name: "verb-closed epic", seed: func(h *harness) {
+			// `epic close` writes `close: <date>` (internal/verb/epics.go).
+			h.exec(`INSERT INTO epics (slug, goal, status, close_sweep, created_at)
+			        VALUES ('e','g','CLOSED','2026-01-02','d')`)
+			h.exec(`INSERT INTO events (at, entity, event, detail) VALUES
+			        ('d','epic:e','epic','create: g'),
+			        ('d','epic:e','epic','close: 2026-01-02')`)
+		}},
+		{name: "verb-dissolved epic", seed: func(h *harness) {
+			// `epic dissolve --why` writes `dissolve: <why>`.
+			h.exec(`INSERT INTO epics (slug, goal, status, status_note, created_at)
+			        VALUES ('e','g','DISSOLVED','why','d')`)
+			h.exec(`INSERT INTO events (at, entity, event, detail) VALUES
+			        ('d','epic:e','epic','create: g'),
+			        ('d','epic:e','epic','dissolve: why')`)
+		}},
+		{name: "imported terminal epic", seed: func(h *harness) {
+			// The importer's row matches on entity and event alone: its
+			// detail carries the date-source map, never a transition (§10).
+			h.exec(`INSERT INTO epics (slug, goal, status, close_sweep, created_at)
+			        VALUES ('e','g','CLOSED','2026-01-02','d')`)
+			h.exec(`INSERT INTO events (at, entity, event, detail)
+			        VALUES ('d','epic:e','import','1:field 2:derived')`)
+		}},
+		{name: "imported terminal task", seed: func(h *harness) {
+			h.exec(`INSERT INTO tasks (title, status, status_note, created_at, updated_at)
+			        VALUES ('t','DONE','from the corpus','d','d')`)
+			h.exec(`INSERT INTO events (at, entity, event, detail)
+			        VALUES ('d','#1','import','import DONE (date:field)')`)
+		}},
+		{name: "verb-closed task whose note was later edited", seed: func(h *harness) {
+			// The task half stays the existence test, and this is why:
+			// §5.9 fixes a `set-status` row's detail as the `--note` text
+			// VERBATIM — the target status is nowhere in it — and `edit
+			// --note` (internal/verb/tasks.go:972) rewrites the stored note
+			// afterwards under a different event, its own detail bounded.
+			// So neither the status nor the current note can be correlated.
+			h.exec(`INSERT INTO tasks (title, status, status_note, created_at, updated_at)
+			        VALUES ('t','DONE','the rewritten note','d','d')`)
+			h.exec(`INSERT INTO events (at, entity, event, detail) VALUES
+			        ('d','#1','create','t'),
+			        ('d','#1','set-status','the closing note'),
+			        ('d','#1','edit','note: the closing note→the rewritten note')`)
+		}},
+		{name: "legacy-imported DISSOLVED story", seed: func(h *harness) {
+			// Terminal stories are outside R12's shipped predicate: the
+			// discriminator between a rowless forgery and a lawful legacy
+			// corpus is an open design question (spec:§7 R12), so a story
+			// with no events row and no ledger row stays green.
+			h.exec(`INSERT INTO epics (slug, goal, status, created_at)
+			        VALUES ('e','g','ACTIVE','d')`)
+			h.exec(`INSERT INTO stories (epic, id, title, status)
+			        VALUES ('e','S1','t','DISSOLVED')`)
+		}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			h := newHarness(t)
+			c.seed(h)
+			h.regen()
+			rep := h.verify(false)
+			if hasRule(rep.Red, "R12") {
+				t.Fatalf("R12 must not fire on a lawful terminal state; red=%v", rep.Red)
+			}
+			if len(rep.Red) != 0 {
+				t.Fatalf("the fixture is lawful state; red=%v", rep.Red)
+			}
 		})
 	}
 }

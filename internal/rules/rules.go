@@ -293,6 +293,28 @@ func boundaryViolation(ctx context.Context, db *sql.DB) ([]Violation, error) {
 
 // r12: every terminal epic and task has a matching events row (or an
 // import one) — a terminal state with no trail is the forgery signature.
+//
+// What makes a row MATCHING is defined by §7 R12 (amendment
+// `r12-names-what-a-matching-event-is`): a row of the entity's transition
+// event whose detail records the transition into the entity's CURRENT
+// terminal status. Mere existence of a row under the entity's event name
+// does not match, because for an epic `create`, `close` and `dissolve` all
+// ride the one event name `epic` — so an epic forged CLOSED by raw SQL,
+// holding nothing but its `epic create` row, is red here. The two stamps
+// are read through the fragments in epics.go, which hold them once.
+//
+// An `import` row matches on entity and event alone, its detail never read:
+// §10's importer obligation writes one row per imported task and one per
+// terminal-or-worklogged epic, and that row's detail carries the date-source
+// map, not a transition.
+//
+// The task half stays the existence test. A task's transition event is
+// `set-status`, whose detail §5.9 fixes as the `--note` text VERBATIM, so no
+// task events row records the status it moved into and there is nothing to
+// correlate against; every verb-closed task closed without a note would go
+// red under a literal reading. That residue is reported, not decided here.
+// Terminal stories are outside this function for the reason §7 R12 states:
+// the DISSOLVED-without-ledger discriminator is an open design question.
 func r12(ctx context.Context, db *sql.DB) ([]Violation, error) {
 	var out []Violation
 	rows, err := db.QueryContext(ctx, `
@@ -307,15 +329,30 @@ func r12(ctx context.Context, db *sql.DB) ([]Violation, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The stamp clauses are correlated with e.status, so a CLOSED epic
+	// carrying only a dissolve stamp (and the reverse) is red too: the row
+	// must record the transition into the status the epic is IN.
+	//
+	// Both concatenated operands are the epics.go fragments applied to a
+	// SOURCE LITERAL — no value, no input, nothing derived from either
+	// reaches the SQL text, and the query takes no arguments. gosec cannot
+	// see that across the call, so the exemption is stated here rather than
+	// by inlining a second copy of the stamps, which is the drift those
+	// fragments exist to prevent (the same exemption R16 carries).
+	//nolint:gosec // G202: operands are package-level SQL fragments over source literals
 	rows, err = db.QueryContext(ctx, `
-		SELECT e.slug FROM epics e
-		WHERE e.status IN ('CLOSED','DISSOLVED') AND NOT EXISTS (
+		SELECT e.slug, e.status FROM epics e
+		WHERE e.status IN ('CLOSED','DISSOLVED')
+		  AND NOT EXISTS (
 			SELECT 1 FROM events ev
-			WHERE ev.entity = 'epic:' || e.slug AND ev.event IN ('epic','import'))`)
+			WHERE ev.entity = 'epic:' || e.slug AND ev.event = 'import')
+		  AND NOT (e.status = 'CLOSED'    AND `+ClosedByVerbSQL(`e.slug`)+`)
+		  AND NOT (e.status = 'DISSOLVED' AND `+dissolvedByVerbSQL(`e.slug`)+`)`)
 	if err != nil {
 		return nil, fmt.Errorf("R12: %w", err)
 	}
-	return collect(rows, out, "R12", "terminal epic %v has no events trail")
+	return collect(rows, out, "R12",
+		"terminal epic %v has no events row recording the transition into %v")
 }
 
 // collect drains a 1- or 2-column violation query into messages.

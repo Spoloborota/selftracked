@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 4, 2026-08-10.
+Revision 5, 2026-08-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -28,6 +28,14 @@ Revision 4 records the third, task **#126**: R11's four `pending` rows —
 the existence, mode and relativity conditions of the effective hook
 location — are `contract`, and the `char` row that pinned the pre-fix
 lexical comparison is re-pinned on the answered register entry.
+Revision 5 records the fourth, task **#135** facet (a): R12's epic half now
+correlates the matching events row with the terminal transition, so
+`TC-EPIC-165` is added for the forged-epic fixture and `TC-IMP-06` is
+`contract`; the two rows that read `detail` into the import provenance row
+(`TC-EVENT-40`, `TC-IMP-40`) are re-pointed at the amended contract.
+`TC-TASK-153` stays `pending` — the task half's detail correlation has no
+detail to read (§5.9 fixes a `set-status` row's detail as the `--note` text)
+— and facet (b)'s `TC-IMP-07` moves to the owner's design-ruling task.
 
 ## 1. How to read this document
 
@@ -430,6 +438,7 @@ one case per cell, fourteen write classes across six state columns.
 | TC-EPIC-162 | `E-EPIC / observation: R16 discriminator` | contract | unit | two CLOSED epics, one with an `epic` event carrying the close stamp and one without → `verify` → R16 re-checks only the first | spec:§7 R16 |
 | TC-EPIC-163 | `E-EPIC / observation: R16 reads met as stored` | contract | cli | verb-closed epic whose runnable criterion stores `met = 1` while its command would now fail → `verify` → R16 is silent and executes nothing | spec:§7 R16 |
 | TC-EPIC-164 | `E-EPIC / observation: R16 ordinary producer` | contract | cli | verb-closed epic; delta corpus omitting it from `epics` but referencing the slug from a story and a task → `import` then `verify` → children inserted, R16 reports, exit code unaffected (advisory) | spec:§7 R16 |
+| TC-EPIC-165 | `E-EPIC / invariant (e) — R12 matching event` | contract | unit | epic forged into a terminal status by raw SQL, holding nothing but its `epic create` row → `verify` → R12 red: `create`, `close` and `dissolve` share the one event name `epic`, so matching reads the detail's stamp and correlates it with the status the epic is IN — a close stamp on a DISSOLVED epic (and the reverse) is red too, while an `import` row matches on entity and event alone | spec:§7 R12 (rev 3.63), #135 |
 
 ### 3.2 TC-CRIT — E-CRIT (the reference §5.2)
 
@@ -993,7 +1002,7 @@ bulk creation defers to the reference §10 by a single row (P1).
 | TC-TASK-150 | E-TASK / Identity (reference form) | contract | fuzz | seed family over the `<ref>` positional: `#14`, `14`, `#`, `#0`, a leading-zero spelling, a non-numeric remainder, an over-long digit run | `spec:§4` |
 | TC-TASK-151 | E-TASK / Creation (bulk producers) | contract | cli | one case deferring to the reference §10: `import`, `load` and the §8.6 migration rebuild reach `tasks` without walking `create`, and their per-producer enumeration lives there | `spec:§6.2`, `spec:§8.5`, `spec:§8.6` |
 | TC-TASK-152 | E-TASK / invariant (e) — import events obligation | contract | cli | corpus carrying one terminal and one non-terminal task → `import` → **one `import` events row per imported task, whatever its status** | `spec:§10` |
-| TC-TASK-153 | E-TASK / invariant (e) — R12 matching event | pending | cli | DONE task whose only events row is a bare row under the entity's event name, with no detail recording the transition into DONE → `verify` → R12 red, "matching" meaning the detail records the transition into the current terminal status | `pending #135` |
+| TC-TASK-153 | E-TASK / invariant (e) — R12 matching event | pending | cli | DONE task whose only events row is a bare row under the entity's event name, with no detail recording the transition into DONE → `verify` → R12 red, "matching" meaning the detail records the transition into the current terminal status | `pending #146` |
 | TC-TASK-154 | E-TASK / Publication note (§14) | contract | cli | task created with a distinctive `title`, `status_note` and `parked` reason → `dump` and `state` → all three texts appear in the tracked pair, permanently thereafter | `spec:§14` |
 | TC-TASK-155 | E-TASK / Deletion | contract | unit | any task row → a raw `DELETE FROM tasks` → the BEFORE DELETE refusal trigger aborts; no verb offers deletion, WONT-DO being the disposal route | `spec:§5`, `spec:§5.5` |
 
@@ -1453,7 +1462,7 @@ cells that carry them live.
 | TC-EVENT-37 | E-EVENT / Creation | contract | cli | epic receiving several worklog rows → `import` → its event's detail carries the compact per-worklog-row date-source map in worklog seq order | spec:§10 |
 | TC-EVENT-38 | E-EVENT / Creation | contract | cli | one corpus imported twice into two fresh instances → the two epic-event details byte-agree | spec:§10 |
 | TC-EVENT-39 | E-EVENT / Creation | pending | prop | instance already carrying an epic's rows → re-`import` the same corpus → the duplicate-row consequence is closed, so the map's seq keying no longer diverges | pending #130 |
-| TC-EVENT-40 | E-EVENT / Creation | contract | cli | imported corpus of all three shapes → `verify` → R12 matches on entity and event and reads no `detail`, green | spec:§6.2, spec:§7; #135 |
+| TC-EVENT-40 | E-EVENT / Creation | contract | cli | imported corpus of all three shapes → `verify` → R12 matches the `import` rows on entity and event, reading no `detail`, green — the detail correlation the amendment defines binds the entity's own transition event, never the import provenance row | spec:§6.2, spec:§7 R12 (rev 3.63); #135 |
 | TC-EVENT-41 | E-EVENT / Creation | contract | cli | dump carrying events rows → `load` → the rows are re-emitted with their own seq values and no new events are logged for the load; producer detail defers to the reference §10 | spec:§8.5, spec:§8.6 |
 | TC-EVENT-42 | E-EVENT / Deletion | contract | cli | instance with events and `events_archived_through = 0` → `dump` → every row with `seq > 0` is emitted; the boundary is reserved and inactive at v1 | spec:§8.2 |
 | TC-EVENT-43 | E-EVENT / Lifetime | contract | cli | status transition carrying a `--note` → the committed dump carries the `detail` payload verbatim; events are in-dump and permanently published | spec:§8.2, spec:§14 |
@@ -2567,8 +2576,8 @@ counterpart.
 | TC-IMP-03 | this reference §10 / `import --file F …` × Can produce | char | cli | corpus parseable by exactly one reader, `--format` omitted → import → pin which reader runs and the exit | SS-40 |
 | TC-IMP-04 | this reference §10 / `import --file F …` × Can produce | char | cli | corpus inserting a DONE task **without** `--legacy` → import → pin whether terminal insertion is admitted outside `--legacy` | T-13 |
 | TC-IMP-05 | this reference §10 / `import --file F …` × Compensating control | contract | cli | terminal task imported with the importer's `import` events row present → `verify` R12 → clean, exit 0 | spec:§7 R12 |
-| TC-IMP-06 | this reference §10 / `import --file F …` × Compensating control | pending | cli | imported DONE task whose only events row is a bare `create` → `verify` R12 → flagged (matching needs a row whose detail records the transition into the current terminal status) | pending #135 |
-| TC-IMP-07 | this reference §10 / `import --file F …` × Compensating control | pending | cli | corpus whose `stories` section declares a DONE story and writes no events row → `verify` R12 → the story is in scope and is flagged | pending #135 |
+| TC-IMP-06 | this reference §10 / `import --file F …` × Compensating control | contract | unit | DONE task whose only events row is a bare `create` → `verify` R12 → flagged: a `create` row is the entity's creation, never its transition, so it satisfies neither reading of "matching" | spec:§7 R12 (rev 3.63), #135 |
+| TC-IMP-07 | this reference §10 / `import --file F …` × Compensating control | pending | cli | corpus whose `stories` section declares a DONE story and writes no events row → `verify` R12 → the story is in scope and is flagged | pending #142 |
 | TC-IMP-08 | this reference §10.1 / Date sourcing, per row, best primary source first | contract | cli | worklog row citing one resolvable sha whose author and committer dates differ → import → row date is the **author** date | spec:§6.2 |
 | TC-IMP-09 | this reference §10.1 / Date sourcing, per row, best primary source first | contract | cli | row with no commit cell and an explicit date field → import → row date is the explicit field (ladder step 2) | spec:§6.2 |
 | TC-IMP-10 | this reference §10.1 / Date sourcing, per row, best primary source first | contract | cli | row with neither commit nor explicit date → import → row date is the import time (ladder step 3) | spec:§6.2 |
@@ -2601,7 +2610,7 @@ counterpart.
 | TC-IMP-37 | this reference §10.1 / Events obligations | contract | unit | epic receiving worklog rows from all three ladder classes → import → detail carries the per-row date-source map in worklog `seq` order | spec:§6.2, §10 (rev 3.53) |
 | TC-IMP-38 | this reference §10.1 / Events obligations | contract | unit | same corpus → import → detail is a per-row map, not a single flat batch-time stamp | spec:§6.2, §10 (rev 3.53) |
 | TC-IMP-39 | this reference §10.1 / Events obligations | contract | cli | one file imported into two **fresh** instances → the two epic rows' details byte-agree (the determinism claim's stated bound) | spec:§6.2, §10 (rev 3.53) |
-| TC-IMP-40 | this reference §10.1 / Events obligations | contract | unit | imported terminal task whose `import` events row carries an arbitrary detail payload → `verify` R12 → clean; matching reads entity and event only | spec:§7 R12, §6.2 |
+| TC-IMP-40 | this reference §10.1 / Events obligations | contract | unit | imported terminal task whose `import` events row carries an arbitrary detail payload → `verify` R12 → clean; for an `import` row matching reads entity and event only | spec:§7 R12, §6.2 |
 | TC-IMP-41 | this reference §10.1 / Empty-corpus refusal | contract | cli | corpus from which no row of any kind is inserted → import → `{"code":"format"}`, exit 1 | spec:§6.2 |
 | TC-IMP-42 | this reference §10.1 / Empty-corpus refusal | contract | cli | paths-only corpus (boundary: zero on all four entity counters) → import → exit 0, green | spec:§6.2 |
 | TC-IMP-43 | this reference §10.1 / Empty-corpus refusal | contract | cli | JSON corpus of one `epics[]` row carrying only `criteria` → import → not empty, exit 0 (the test spans every section the importer writes) | spec:§6.2 |
@@ -2856,12 +2865,12 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 4: **1564 cases** across 28 section prefixes —
-`contract` 1332, `pending` 22, `char` 181, `regression` 29.
+As of revision 5: **1565 cases** across 28 section prefixes —
+`contract` 1334, `pending` 21, `char` 181, `regression` 29.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
-| TC-EPIC | 164 | TC-SALT | 19 |
+| TC-EPIC | 165 | TC-SALT | 19 |
 | TC-CRIT | 59 | TC-DB | 72 |
 | TC-STORY | 110 | TC-SIDE | 55 |
 | TC-WLOG | 48 | TC-SKIP | 23 |
@@ -2877,8 +2886,11 @@ As of revision 4: **1564 cases** across 28 section prefixes —
 | TC-REG | 29 | TC-SW | 21 |
 
 The `pending` cases trace to the routed amendment tasks #127, #130, #131,
-#132, #133, #134, #135 (#129 landed, its nine rows now `contract`; #128
-landed, its twelve now `contract` too; #126 landed, its four with them);
+#132, #133, #134, #135 and to the owner design ruling #142 (#129 landed,
+its nine rows now `contract`; #128 landed, its twelve now `contract` too;
+#126 landed, its four with them; #135's facet (a) landed, TC-IMP-06 with
+it, while its facet (b) row waits on #142 and TC-TASK-153 waits on the
+task half's detail contract);
 the `regression` rows to #93–#98 and #101–#123, one row per task. When one of those tasks
 lands, its `pending`/`regression` cases flip from expected-fail to
 required-pass, and the flip is the landing's acceptance evidence — phase
