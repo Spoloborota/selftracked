@@ -352,9 +352,14 @@ func assertStructural(t *testing.T, db *sql.DB) {
 	if order != "S1,S1,V-1,S2" {
 		t.Fatalf("INV-269/443: want S1,S1,V-1,S2 by date, got %s", order)
 	}
-	// INV-270/445: S9 materialized PLANNED; V-1 exempt (no story row).
-	if got := queryString(t, db, `SELECT status FROM stories WHERE epic='live-epic' AND id='S9'`); got != storyPlanned {
-		t.Fatalf("INV-270: S9 should be materialized PLANNED, got %s", got)
+	// INV-270/445: S9 materialized, V-1 exempt (no story row). The status is
+	// the one its only episode implies — an IN-PROGRESS worklog row is what
+	// `story start` writes, so the story it materializes is IN-PROGRESS, not
+	// the constant PLANNED this assertion pinned before #109. The pairing
+	// matters: with the constant, the same fixture's DONE episodes would
+	// materialize PLANNED stories and assertDBGreen above would go red on R6.
+	if got := queryString(t, db, `SELECT status FROM stories WHERE epic='live-epic' AND id='S9'`); got != storyInProgress {
+		t.Fatalf("INV-270/#109: S9 should be materialized IN-PROGRESS (its episode's state), got %s", got)
 	}
 	if n := queryString(t, db, `SELECT COUNT(*) FROM stories WHERE epic='done-epic' AND id='V-1'`); n != "0" {
 		t.Fatalf("INV-445: a V-row must not materialize a story, got %s", n)
@@ -387,6 +392,122 @@ func assertStructural(t *testing.T, db *sql.DB) {
 		t.Fatalf("INV-452: import must synthesize no story events, got %s", n)
 	}
 	assertEventsPerTerminal(t, db)
+}
+
+// TestImportMaterializedWIPIsNamed covers the refusal #109's derivation made
+// reachable, and the two neighbouring cases that must NOT be refused. It is
+// unit support for the TC-REG-15 landing rather than a case of its own: the
+// design row asserts the derivation, this pins the one state the derivation
+// can ask the schema for and not get.
+//
+// `wip_one_per_epic` admits a single IN-PROGRESS story per epic, so a corpus
+// whose worklog leaves two of an epic's stories mid-flight describes an
+// instance that cannot exist. It is refused by name — the same `wip` code
+// `story start` uses, both ids in the message — never by the partial index's
+// raw driver string; §10 puts source inconsistencies on the corpus author.
+func TestImportMaterializedWIPIsNamed(t *testing.T) {
+	t.Run("two-mid-flight-stories-in-one-epic-refused", func(t *testing.T) {
+		dir := gitRepo(t)
+		err := importFile(t, dir, `{
+			"epics":[{"slug":"e","goal":"g"}],
+			"worklog":[
+				{"epic":"e","story":"S1","state":"IN-PROGRESS","date":"2026-01-02"},
+				{"epic":"e","story":"S2","state":"IN-PROGRESS","date":"2026-01-03"}
+			]}`, true)
+		if err == nil {
+			t.Fatal("two IN-PROGRESS stories in one epic must be refused, not written")
+		}
+		var coded *cli.CodedError
+		if !errors.As(err, &coded) || coded.Code != "wip" {
+			t.Fatalf("want the named `wip` refusal, got %v", err)
+		}
+		for _, want := range []string{"S1", "S2", `"e"`} {
+			if !strings.Contains(err.Error(), want) {
+				t.Fatalf("the refusal must name %s, got %q", want, err.Error())
+			}
+		}
+		if strings.Contains(err.Error(), "UNIQUE constraint") {
+			t.Fatalf("the partial index must not speak the message, got %q", err.Error())
+		}
+	})
+
+	t.Run("one-per-epic-across-two-epics-is-fine", func(t *testing.T) {
+		dir := gitRepo(t)
+		if err := importFile(t, dir, `{
+			"epics":[{"slug":"a","goal":"g"},{"slug":"b","goal":"g"}],
+			"worklog":[
+				{"epic":"a","story":"S1","state":"IN-PROGRESS","date":"2026-01-02"},
+				{"epic":"b","story":"S1","state":"IN-PROGRESS","date":"2026-01-03"}
+			]}`, true); err != nil {
+			t.Fatalf("the WIP limit is per epic, not per import: %v", err)
+		}
+	})
+
+	t.Run("a-finished-story-frees-the-slot", func(t *testing.T) {
+		dir := gitRepo(t)
+		// S1's trailing row is DONE, so it materializes DONE and holds no WIP
+		// slot — the derivation reads the LAST row, not any row.
+		if err := importFile(t, dir, `{
+			"epics":[{"slug":"e","goal":"g"}],
+			"worklog":[
+				{"epic":"e","story":"S1","state":"IN-PROGRESS","date":"2026-01-02"},
+				{"epic":"e","story":"S1","state":"DONE","commits":"legacy: before git","date":"2026-01-03"},
+				{"epic":"e","story":"S2","state":"IN-PROGRESS","date":"2026-01-04"}
+			]}`, true); err != nil {
+			t.Fatalf("a story whose last row is DONE holds no WIP slot: %v", err)
+		}
+		db := openInstance(t, dir)
+		if got := queryString(t, db, `SELECT status FROM stories WHERE epic='e' AND id='S1'`); got != storyDone {
+			t.Fatalf("S1's last row is DONE, so the story is DONE, got %s", got)
+		}
+		if got := queryString(t, db, `SELECT status FROM stories WHERE epic='e' AND id='S2'`); got != storyInProgress {
+			t.Fatalf("S2's only row is IN-PROGRESS, got %s", got)
+		}
+		assertDBGreen(t, db)
+	})
+
+	t.Run("last-is-by-resolved-date-not-corpus-order", func(t *testing.T) {
+		dir := gitRepo(t)
+		// The DONE row is listed FIRST and dated LAST. seq is assigned by
+		// resolved date (amendment `import-worklog-ordering-is-an-operation`),
+		// so the story is DONE — reading corpus order would leave it
+		// IN-PROGRESS and put R6 red on a row this door wrote.
+		if err := importFile(t, dir, `{
+			"epics":[{"slug":"e","goal":"g"}],
+			"worklog":[
+				{"epic":"e","story":"S1","state":"DONE","commits":"legacy: before git","date":"2026-01-09"},
+				{"epic":"e","story":"S1","state":"IN-PROGRESS","date":"2026-01-02"}
+			]}`, true); err != nil {
+			t.Fatalf("import: %v", err)
+		}
+		db := openInstance(t, dir)
+		if got := queryString(t, db, `SELECT status FROM stories WHERE epic='e' AND id='S1'`); got != storyDone {
+			t.Fatalf("the last row by resolved date is DONE, got %s", got)
+		}
+		assertDBGreen(t, db)
+	})
+
+	t.Run("a-trailing-block-row-claims-nothing", func(t *testing.T) {
+		dir := gitRepo(t)
+		// BLOCKED-ON-OWNER does not settle the status: `story unblock` moves
+		// BLOCKED -> READY without appending a row, so the trailing row is
+		// equally the signature of a blocked story and an unblocked one.
+		if err := importFile(t, dir, `{
+			"epics":[{"slug":"e","goal":"g"}],
+			"worklog":[
+				{"epic":"e","story":"S1","state":"IN-PROGRESS","date":"2026-01-02"},
+				{"epic":"e","story":"S1","state":"BLOCKED-ON-OWNER","date":"2026-01-03","note":"waiting"}
+			]}`, true); err != nil {
+			t.Fatalf("import: %v", err)
+		}
+		db := openInstance(t, dir)
+		if got := queryString(t, db, `SELECT status FROM stories WHERE epic='e' AND id='S1'`); got != storyPlanned {
+			t.Fatalf("an ambiguous trailing state must fall to the PLANNED floor, got %s", got)
+		}
+		if got := queryString(t, db, `SELECT blocked FROM stories WHERE epic='e' AND id='S1'`); got != "" {
+			t.Fatalf("materialization must invent no block reason, got %q", got)
+		}
+	})
 }
 
 // INV-442/446/447/265/440: every imported task gets an import events row (the

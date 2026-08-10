@@ -22,7 +22,14 @@ const (
 	formatJSON    = "json"
 	formatMdTable = "md-table"
 
-	wlDone     = statusDone
+	// The worklog `state` vocabulary (schema §5.7's CHECK). Three of the
+	// four spell a story status; BLOCKED-ON-OWNER is the one that does not,
+	// and `story block` writes that same literal when it appends its row.
+	wlDone           = statusDone
+	wlInProgress     = storyInProgress
+	wlBlockedOnOwner = "BLOCKED-ON-OWNER"
+	wlDissolved      = storyDissolved
+
 	vRowPrefix = "V-"
 )
 
@@ -171,6 +178,16 @@ type importer struct {
 	sourceFirst string
 	haveBound   bool
 	warnings    []string
+
+	// storiesInserted counts the story rows this import actually wrote —
+	// the declared ones AND the materialized ones. The counts line reports
+	// rows inserted, and `len(corpus.Stories)` is not that number: a corpus
+	// whose worklog references undeclared ids inserts stories the declared
+	// section cannot see, so the line used to say 0 while four of its five
+	// counters said what they had written (#109). It is written inside the
+	// one Write closure, which runs the mutation exactly once, and read
+	// after Write returns — a failed import prints no counts line at all.
+	storiesInserted int
 }
 
 // runImport parses, resolves dates, then commits the whole batch in one
@@ -224,10 +241,13 @@ func runImport(e *cli.Env, file, format string, legacy bool) error {
 	}
 	// All five kinds, path-dictionary rows included: after the empty-corpus
 	// refusal above, a paths-only import is the only remaining green exit,
-	// and a four-counter line would report it as four zeros.
+	// and a four-counter line would report it as four zeros. Every counter
+	// reports ROWS INSERTED, not the section it was declared in: the worklog
+	// counter already did (episodes, after increment splitting), and the
+	// story counter now does too, materialized rows included (#109).
 	_, _ = fmt.Fprintf(e.Stdout,
 		"imported %d path(s), %d epic(s), %d story(ies), %d task(s), %d worklog row(s) from %s\n",
-		len(c.Paths), len(c.Epics), len(c.Stories), len(c.Tasks), len(episodes), file)
+		len(c.Paths), len(c.Epics), im.storiesInserted, len(c.Tasks), len(episodes), file)
 	return nil
 }
 

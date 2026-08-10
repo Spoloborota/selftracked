@@ -27,6 +27,12 @@ const (
 	dateOnly  = "2006-01-02"
 
 	legacyPrefix = "legacy: "
+
+	// defaultLegacyReason is the why a `legacy:` value carries when the
+	// corpus supplied none — one constant for both routes into the column
+	// (the placeholder fall-through and a bare `legacy:` cell), so the
+	// stored domain never degrades to the bare prefix (#117).
+	defaultLegacyReason = "imported without commit range"
 )
 
 // shaShape matches a bare git object name: hex, 7–40 chars — the abbreviated
@@ -101,19 +107,42 @@ func (im *importer) gitDate(ctx context.Context, cell string, kind commitClass) 
 	var date string
 	var unresolved []string
 	for _, tok := range commitTokens(cell) {
-		endpoint := tok
-		if _, after, isRange := strings.Cut(tok, ".."); isRange {
-			endpoint = strings.Trim(after, ".")
-		}
-		d, ok := im.authorDate(ctx, endpoint)
-		switch {
-		case !ok:
-			unresolved = append(unresolved, endpoint)
-		case d > date:
-			date = d
+		for _, endpoint := range citationEndpoints(tok) {
+			d, ok := im.authorDate(ctx, endpoint)
+			switch {
+			case !ok:
+				unresolved = append(unresolved, endpoint)
+			case d > date:
+				date = d
+			}
 		}
 	}
 	return date, unresolved
+}
+
+// citationEndpoints is every sha-shaped object one citation token offers git:
+// a bare token is its own endpoint, an `a..b` range offers BOTH. §6.2 dates a
+// row by "the newest RESOLVABLE cited commit" (spec:§6.2, the `import` row of
+// the verb catalog), and a range's left end is resolvable exactly as often as
+// its right: resolving only `b` made a range whose right end is a typo, and a
+// range written newest-to-oldest, lose their one resolvable date to the
+// explicit field — silently, since the ladder's step 2 emits nothing and the
+// day-disagreement warning never fires when git contributed no date. R5 reads
+// both endpoints too (internal/verify/rules_fs.go: "A range A..B resolves both
+// endpoints"), so the two doors now agree on what a range cites. Endpoints are
+// trimmed of the dots a `a...b` spelling leaves behind, exactly as
+// isCitationToken tests them; a range whose ends are equal is one endpoint, so
+// `a..a` warns once rather than twice.
+func citationEndpoints(tok string) []string {
+	before, after, isRange := strings.Cut(tok, "..")
+	if !isRange {
+		return []string{tok}
+	}
+	left, right := strings.Trim(before, "."), strings.Trim(after, ".")
+	if left == right {
+		return []string{right}
+	}
+	return []string{left, right}
 }
 
 // commitTokens splits a commits cell on whitespace and commas; a `a..b`
@@ -285,7 +314,7 @@ func (im *importer) resolveEpisode(ctx context.Context, ep resolvedEpisode) (res
 			ep.epic, ep.story, tok)
 	}
 
-	commits, err := im.storedCommits(ep.commits, ep.state, kind, ep.legacyReason)
+	commits, err := im.storedCommits(ep, kind)
 	if err != nil {
 		return ep, err
 	}
@@ -319,37 +348,72 @@ func (im *importer) resolveEpisode(ctx context.Context, ep resolvedEpisode) (res
 // storedCommits decides what lands in the commits column, by the cell's
 // class (A4):
 //   - legacy → the canonical `legacy: <reason>` (one space after the colon,
-//     fixing A10), admitted only under --legacy.
+//     fixing A10), admitted only under --legacy — see legacyCell.
 //   - citation → its tokens re-joined with a single space (canonical
 //     whitespace). A lone unresolvable sha-shaped token is a typo kept
 //     verbatim so R5 flags it (§6.2, INV-262); prose never reaches here.
-//   - placeholder/empty → not a citation. A DONE row becomes `legacy:
-//     <reason>` under --legacy (INV-441) and is refused without it; a
-//     non-DONE row records no range (empty).
-func (im *importer) storedCommits(cell, state string, kind commitClass, reason string) (string, error) {
+//   - placeholder/empty → not a citation — see nonCitationCell.
+func (im *importer) storedCommits(ep resolvedEpisode, kind commitClass) (string, error) {
 	switch kind {
 	case ccLegacy:
-		if !im.legacy {
-			return "", refuse("legacy-required", "a legacy: commits value needs --legacy")
-		}
-		rest := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(cell), "legacy:"))
-		return legacyPrefix + rest, nil
+		return im.legacyCell(ep)
 	case ccCitation:
-		return strings.Join(commitTokens(cell), " "), nil
+		return strings.Join(commitTokens(ep.commits), " "), nil
 	case ccPlaceholder, ccEmpty:
-		if state == wlDone {
-			if !im.legacy {
-				return "", refuse("legacy-required",
-					"DONE worklog row cites no resolvable commit range; recording it as legacy: needs --legacy")
-			}
-			if reason == "" {
-				reason = "imported without commit range"
-			}
-			return legacyPrefix + reason, nil
-		}
-		return "", nil
+		return im.nonCitationCell(ep, kind)
 	}
 	return "", nil // unreachable: the switch is exhaustive over commitClass
+}
+
+// legacyCell canonicalises a `legacy:` cell. A bare prefix is outside the
+// domain the column's schema comment declares (internal/schema/ddl.sql:
+// `'legacy: <why>'`), and R5 skips every `legacy:`-prefixed cell BY NAME, so
+// an unexplained prefix used to ride through full verify as if it were
+// evidence (#117). The row's own `legacy_reason` is the corpus's answer to
+// "why", and the constant is the one the placeholder path already defaults to
+// — both routes into the column speak one vocabulary.
+func (im *importer) legacyCell(ep resolvedEpisode) (string, error) {
+	if !im.legacy {
+		return "", refuse("legacy-required", "a legacy: commits value needs --legacy")
+	}
+	rest := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ep.commits), "legacy:"))
+	if rest == "" {
+		rest = ep.legacyReason
+	}
+	if rest == "" {
+		rest = defaultLegacyReason
+	}
+	return legacyPrefix + rest, nil
+}
+
+// nonCitationCell settles a cell that cites nothing: a DONE row becomes
+// `legacy: <reason>` under --legacy (INV-441) and is refused without it, and a
+// row in any other state records no range.
+//
+// Whether that DONE-only narrowing is the rule §6.2 states is #117's amendment
+// half and is not decided here. What is decided: the drop is not silent. The
+// importer already names an unresolvable sha-shaped token as it goes rather
+// than leaving it to verify, and dropped cell text is the strictly less
+// recoverable case — nothing downstream can report a value no column holds.
+// The echo is bounded like every corpus-supplied value in a message (#112).
+func (im *importer) nonCitationCell(ep resolvedEpisode, kind commitClass) (string, error) {
+	if ep.state == wlDone {
+		if !im.legacy {
+			return "", refuse("legacy-required",
+				"DONE worklog row cites no resolvable commit range; recording it as legacy: needs --legacy")
+		}
+		reason := ep.legacyReason
+		if reason == "" {
+			reason = defaultLegacyReason
+		}
+		return legacyPrefix + reason, nil
+	}
+	if kind == ccPlaceholder {
+		im.warnf("warning: worklog %s/%s cites %q, which is not a commit range; "+
+			"its %s row stores no commits value and the cell text is dropped",
+			ep.epic, ep.story, bounded(ep.commits), ep.state)
+	}
+	return "", nil
 }
 
 // pickDate is the git-first priority: git, else explicit, else import-time.

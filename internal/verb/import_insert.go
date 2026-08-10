@@ -497,10 +497,38 @@ func (im *importer) insertCriteria(ctx context.Context, tx *sql.Tx, e epicRow) e
 	return nil
 }
 
-// insertStories writes the explicit stories, then materialises a minimal
-// PLANNED story for every worklog-referenced id that has none (INV-270/445);
-// a `V-<n>` reference is exempt (it is a post-close validation row, not a
-// story).
+// worklogStoryStatus maps a story's LAST worklog state onto the status the
+// story verbs would have left it in — the derivation materialization uses, so
+// a story the corpus never declared lands in the status its own ledger implies
+// instead of a constant (#109).
+//
+// The map has three entries, not four, because the ledger determines the
+// status for exactly three of the states. Two story verbs append NO worklog
+// row — `story ready` (PLANNED → READY) and `story unblock` (BLOCKED → READY,
+// stories.go) — so the ledger is not a bijection onto the status column:
+//   - DONE and DISSOLVED are terminal, and nothing transitions out of them, so
+//     the last row settles the status (§5.7's "a story's last row is terminal
+//     exactly when the story is").
+//   - IN-PROGRESS settles it too, by the transition matrix rather than by
+//     terminality: every exit from IN-PROGRESS (done, block, dissolve) appends
+//     a row, so an IN-PROGRESS row that is LAST cannot have been left.
+//   - BLOCKED-ON-OWNER does NOT settle it: `story unblock` moves BLOCKED →
+//     READY without appending anything, so a trailing BLOCKED-ON-OWNER row is
+//     equally the signature of a BLOCKED story and of an unblocked one. It is
+//     therefore absent from the map and falls to the PLANNED floor, which
+//     claims neither — writing BLOCKED would also fabricate the block reason
+//     the column carries and put the epic into R10's "sanctioned PO-absent
+//     state" (§7 R10 (a)) on a guess.
+var worklogStoryStatus = map[string]string{
+	wlInProgress: storyInProgress,
+	wlDone:       storyDone,
+	wlDissolved:  storyDissolved,
+}
+
+// insertStories writes the explicit stories, then materialises a story for
+// every worklog-referenced id that has none (INV-270/445), in the status its
+// worklog rows imply; a `V-<n>` reference is exempt (it is a post-close
+// validation row, not a story).
 func (im *importer) insertStories(ctx context.Context, tx *sql.Tx,
 	stories []storyRow, episodes []resolvedEpisode,
 ) error {
@@ -537,15 +565,28 @@ func (im *importer) insertExplicitStories(ctx context.Context, tx *sql.Tx,
 			s.Epic, s.ID, s.Title, status, s.Dod, s.Consumes, s.Produces); err != nil {
 			return err //nolint:wrapcheck // the story id-shape and status CHECKs speak through the mapper
 		}
+		im.storiesInserted++
 	}
 	return nil
 }
 
-// materializeStories writes a minimal PLANNED story for every worklog-
-// referenced id that has none (INV-270/445); a `V-<n>` reference is exempt.
-// Backfilling episodes onto a story that already exists in the DB is
-// legitimate (§10 partial migration), so an existing story is skipped
-// silently rather than crashing on the UNIQUE constraint (A7).
+// materializeStories writes a story for every worklog-referenced id that has
+// none (INV-270/445), in the status that id's own episodes imply; a `V-<n>`
+// reference is exempt. Backfilling episodes onto a story that already exists
+// in the DB is legitimate (§10 partial migration), so an existing story is
+// skipped silently rather than crashing on the UNIQUE constraint (A7).
+//
+// The status is derived, not constant (#109). A constant PLANNED made the
+// door produce state that violates the instance's own rules by construction:
+// a DONE episode with a commits cell is exactly R6's second direction ("DONE
+// worklog row ⇒ DONE story", spec:§7 R6), so such a corpus imported GREEN and
+// left `verify` red and `load` refusing — at the pre-rename battery, exit 2 —
+// the very dump that import had just refreshed. Deriving cannot produce that:
+// the state the story verbs would have written is the state the story would
+// hold, per §5.7's "a story's last row is terminal exactly when the story is".
+// The `blocked` reason column is deliberately NOT filled from the episode's
+// note: a corpus note is free text, not the block reason `story block` puts
+// in both places, and materialization invents nothing it was not given.
 func (im *importer) materializeStories(ctx context.Context, tx *sql.Tx,
 	episodes []resolvedEpisode, present map[string]bool,
 ) error {
@@ -562,13 +603,83 @@ func (im *importer) materializeStories(ctx context.Context, tx *sql.Tx,
 		if exists {
 			continue
 		}
+		status := lastEpisodeStatus(episodes, ep.epic, ep.story)
+		if err := refuseSecondWIP(ctx, tx, ep.epic, ep.story, status); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO stories (epic, id, title, status) VALUES (?, ?, ?, ?)`,
-			ep.epic, ep.story, ep.story, storyPlanned); err != nil {
+			ep.epic, ep.story, ep.story, status); err != nil {
 			return err //nolint:wrapcheck // the story id-shape CHECK speaks through the mapper
 		}
+		im.storiesInserted++
 	}
 	return nil
+}
+
+// refuseSecondWIP keeps the WIP-1 invariant a NAMED refusal instead of a raw
+// driver string. Deriving a materialized story's status (#109) made
+// IN-PROGRESS reachable from the worklog, and `wip_one_per_epic` (schema §5.7)
+// admits one such story per epic, so a corpus whose worklog leaves two of an
+// epic's stories mid-flight describes an instance the schema cannot hold. The
+// door refuses it the way `story start` does — same `wip` code, both story ids
+// named — rather than letting the partial index speak the message: that is the
+// discipline insertExplicitStories and insertPaths already follow for their
+// own UNIQUE collisions (A7). The check runs inside the import transaction, so
+// it sees both the instance's existing stories (a partial migration) and the
+// rows this batch has already written.
+func refuseSecondWIP(ctx context.Context, tx *sql.Tx, epic, story, status string) error {
+	if status != storyInProgress {
+		return nil
+	}
+	var incumbent string
+	err := tx.QueryRowContext(ctx,
+		`SELECT id FROM stories WHERE epic = ? AND status = ? ORDER BY id LIMIT 1`,
+		epic, storyInProgress).Scan(&incumbent)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("wip lookup: %w", err)
+	}
+	return refuse("wip",
+		"WIP limit: epic %q already holds IN-PROGRESS story %s, and its worklog "+
+			"leaves %s mid-flight too; one of them ends in the corpus",
+		bounded(epic), bounded(incumbent), bounded(story))
+}
+
+// lastEpisodeStatus is the status one story's episodes imply: the status
+// mapped from the LAST of them, "last" read in the order the rows will be
+// appended in — resolved date first, corpus order as the tiebreak (amendment
+// `import-worklog-ordering-is-an-operation`, the same key insertWorklog sorts
+// by). Reading the corpus order instead would settle the story by whichever
+// row the file happened to list last, which is exactly the order that
+// amendment says the importer produces rather than inherits.
+//
+// PLANNED is the floor for everything the map does not settle — a trailing
+// BLOCKED-ON-OWNER row, and any state a future schema adds: a non-terminal
+// status asserts nothing R6 or R12 must then cross-check, and PLANNED is a
+// home for R10 (a) rather than a state a reader must interpret. The no-episode
+// arm is unreachable from materializeStories (it is called with the id's own
+// episode in hand) and is written so the function is total.
+func lastEpisodeStatus(episodes []resolvedEpisode, epic, story string) string {
+	var last *resolvedEpisode
+	for i, ep := range episodes {
+		if ep.epic != epic || ep.story != story {
+			continue
+		}
+		if last == nil || ep.date > last.date ||
+			(ep.date == last.date && ep.order > last.order) {
+			last = &episodes[i]
+		}
+	}
+	if last == nil {
+		return storyPlanned
+	}
+	if status, ok := worklogStoryStatus[last.state]; ok {
+		return status
+	}
+	return storyPlanned
 }
 
 // storyExists reports whether the instance already holds a (epic, id) story.

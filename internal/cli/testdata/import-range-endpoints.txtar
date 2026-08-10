@@ -1,0 +1,59 @@
+# TC-REG-29 (#123): an `a..b` citation offers git BOTH of its endpoints, and
+# the row is dated by the newest one that resolves.
+#
+# `gitDate` cut every range token at `..` and kept only the right-hand side, so
+# a range whose right end was a transcription typo contributed no git date at
+# all — even with a perfectly resolvable left end. Spec §6.2 dates a row from
+# "the newest RESOLVABLE cited commit", and the failure was silent in both
+# directions: the ladder's step 2 (the explicit date field) took over without
+# a word, and the calendar-day disagreement warning cannot fire when git
+# contributed nothing to disagree with. A range written newest-to-oldest lost
+# its date to the wrong end the same way.
+#
+# Reverting the endpoint walk sends both rows below to their explicit dates:
+# the first to 2026-05-05 with no warning, the second to 2026-01-01.
+
+exec git init
+exec git config user.email importer@test.invalid
+exec git config user.name importer
+expectexit 0 selftracked init
+
+# Two real commits with forged author dates, oldest first.
+exec sh -c 'echo one > f1 && git add f1 && GIT_AUTHOR_DATE=2026-01-01T00:00:00+00:00 GIT_COMMITTER_DATE=2026-01-01T00:00:00+00:00 git commit -q -m c1'
+exec sh -c 'echo two > f2 && git add f2 && GIT_AUTHOR_DATE=2026-01-03T00:00:00+00:00 GIT_COMMITTER_DATE=2026-01-03T00:00:00+00:00 git commit -q -m c2'
+exec sh -c 'sed "s/SHA2/$(git rev-parse HEAD)/; s/SHA1/$(git rev-parse HEAD~1)/" corpus.tmpl > corpus.json'
+
+expectexit 0 selftracked import --file corpus.json
+
+# Row 1 — `<resolvable>..deadbee`. The left end resolves, so git dates the row
+# and outranks the explicit field, which is a different calendar day: the
+# disagreement warning fires and both values are recorded. Before the fix the
+# explicit date won this row in silence.
+stderr 'explicit date 2026-05-05 disagrees with git 2026-01-03'
+
+# The unresolvable endpoint is still named as the import goes, and is still
+# stored verbatim rather than rewritten — a typo must stay visible (§6.2).
+stderr 'deadbee, which resolves to no commit'
+grep 'deadbee' .selftracked/dump.sql
+
+# Row 2 — the same two commits written newest-to-oldest. "Newest resolvable"
+# is not "rightmost": the row dates by 2026-01-03, not by 2026-01-01.
+# (`.` stands in for the SQL quote: testscript patterns are single-quoted.)
+grep 'INSERT INTO worklog .*VALUES \(.ra., 1, .S1., .2026-01-03T00:00:00Z.' .selftracked/dump.sql
+grep 'INSERT INTO worklog .*VALUES \(.rb., 1, .S1., .2026-01-03T00:00:00Z.' .selftracked/dump.sql
+! grep 'VALUES \(.rb., 1, .S1., .2026-01-01T00:00:00Z.' .selftracked/dump.sql
+
+# The typo endpoint keeps its own consequence: full verify is red on R5, which
+# is the point of storing it verbatim instead of rewriting it to `legacy:`.
+expectexit 1 selftracked verify
+stdout 'FAIL R5'
+
+-- corpus.tmpl --
+{
+  "epics":[{"slug":"ra","goal":"a range whose right end is a typo"},
+           {"slug":"rb","goal":"a range written newest-to-oldest"}],
+  "worklog":[
+    {"epic":"ra","story":"S1","state":"IN-PROGRESS","commits":"SHA2..deadbee","date":"2026-05-05"},
+    {"epic":"rb","story":"S1","state":"IN-PROGRESS","commits":"SHA2..SHA1","date":"2026-01-01"}
+  ]
+}

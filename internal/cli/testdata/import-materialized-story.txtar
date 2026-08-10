@@ -1,0 +1,62 @@
+# TC-REG-15 (#109): a story materialized from the worklog takes the status its
+# episodes imply, and the counts line reports the story rows INSERTED.
+#
+# The defect this pins: `materializeStories` wrote every worklog-referenced id
+# as the constant PLANNED without reading the episode's state. A corpus whose
+# worklog carries a DONE row with a commits cell for an undeclared story then
+# imported GREEN and left the instance red on its own rules — `verify` reports
+# `FAIL R6: DONE worklog row <epic>/<story> has no DONE story` (spec §7 R6 is
+# bidirectional), and `load` refuses, at exit 2, the very dump that same import
+# had just refreshed. `--legacy` is not involved: the DONE row's commits cell
+# resolves, so this is the ordinary path.
+#
+# Reverting the derivation turns the three green exits below red: `verify` and
+# `load` both fail, and the counts line reports 0 stories where 1 was written.
+
+exec git init
+exec git config user.email importer@test.invalid
+exec git config user.name importer
+expectexit 0 selftracked init
+
+# One real commit for the DONE row to cite, so the row dates from git and R5
+# resolves the citation in full verify.
+exec sh -c 'echo one > f1 && git add f1 && git commit -q -m c1'
+exec sh -c 'sed "s/SHATOKEN/$(git rev-parse HEAD)/" corpus.tmpl > corpus.md'
+
+# The corpus declares no `stories` section at all: S3 exists only as the
+# subject of a worklog row, which is the case §10's materialization obligation
+# is written for.
+expectexit 0 selftracked import --file corpus.md --format md-table
+
+# The counts line: one story row was inserted, and the line says 1. It read
+# `len(corpus.Stories)` — the DECLARED section — so this corpus reported 0
+# stories while the four neighbouring counters reported what they had written.
+stdout 'imported 0 path\(s\), 1 epic\(s\), 1 story\(ies\), 0 task\(s\), 1 worklog row\(s\) from corpus\.md'
+
+# The materialized row carries DONE, the status its only episode implies —
+# not PLANNED. Asserted against the tracked dump, which is what load reads.
+# (`.` stands in for the SQL quote: testscript patterns are single-quoted.)
+grep 'INSERT INTO stories \(epic, id, title, status.*VALUES \(.mat., .S3., .S3., .DONE.' .selftracked/dump.sql
+! grep 'VALUES \(.mat., .S3., .S3., .PLANNED.' .selftracked/dump.sql
+
+# R6's second direction is satisfied by construction now, so full verify is
+# green rather than red on a row this door wrote itself.
+expectexit 0 selftracked verify
+
+# And the back door accepts the dump this import refreshed: the pre-rename
+# battery runs the same DB-only rules, and used to abort here at exit 2.
+expectexit 0 selftracked load --force
+stdout 'loaded'
+
+-- corpus.tmpl --
+## epics
+
+| slug | goal |
+| --- | --- |
+| mat | the worklog is the only record of this story |
+
+## worklog
+
+| epic | story | state | commits | gate |
+| --- | --- | --- | --- | --- |
+| mat | S3 | DONE | SHATOKEN | go test ./... |
