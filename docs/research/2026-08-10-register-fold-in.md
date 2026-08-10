@@ -72,17 +72,17 @@ the audit's working materials; not tracked) and are recorded here so the
 register's text has a tracked source:
 
 - **SS-1, "sixteen further observed tokens".** Sixteen is the count of
-  zone contributions (3 + 3 + 5 + 5 across the story/timing, path,
-  import and task/relation zones — findings B/n13, D/n19, H/n13, C/n15).
-  The **distinct** tokens new to the register's complement are ten:
-  `mismatch`, `chain`, `control-chars`, `containment`, `path-exists`,
-  `future-date`, `date`, `dup-target`, `story-exists`, `status` — plus
-  `migration-race` from SS-55's third branch (E/n15), which the corpus
-  line files under SS-55 rather than SS-1. Three of the sixteen
-  contributions duplicate each other across zones, and two more
-  (`not-found`, `terminal`) are among the specification's named seven and
-  so never belonged to the complement. The register states the distinct
-  set.
+  per-zone contributions (3 + 3 + 5 + 5 — findings B/n13, D/n19, H/n13,
+  C/n15). The arithmetic: sixteen contributions reduce to **thirteen**
+  distinct tokens (`control-chars` appears three times, `path-exists`
+  twice); of the thirteen, two (`not-found`, `terminal`) are among the
+  specification's named seven and never belonged to the complement, and
+  one (`blocked`) was already in the first-pass complement — leaving
+  **ten** tokens new to the register: `mismatch`, `chain`,
+  `control-chars`, `containment`, `path-exists`, `future-date`, `date`,
+  `dup-target`, `story-exists`, `status`. The eleventh token the register
+  states, `migration-race`, is not among the sixteen: it rides in from
+  SS-55's third branch (finding E/n15).
 - **SS-44, the failure-direction matrix.** Directions beyond the
   first-pass missing-copy case, from findings F/n18 and G/n20: a missing
   template is a pair-table error (not DRIFT); with both sides missing
@@ -92,7 +92,24 @@ register's text has a tracked source:
   component; a malformed row is red; a `..`-bearing row refuses the whole
   run, `--list` included.
 
-Both expansions were refuter-confirmed empirically during the second pass
+Three smaller rows also carry archive-derived detail beyond their
+compressed corpus lines, each from a refuter-confirmed finding:
+
+- **SS-7** states the full events-detail census — `add: <title>`, bare
+  `ready`/`start`, `block: <reason>`, the verbatim resolution,
+  `done: <commits>; gate: <gate>`, `dissolve: <why>` — from finding
+  B/n2's literal census of `stories.go`, where the corpus line names only
+  "block's detail prefix".
+- **SS-22** states the replacement trichotomy (an empty file, an
+  unreadable file, and a directory at the salt path are all
+  decided-but-absent — the omitted-field outcome, never a fallback
+  digest) from finding F/n14, beyond the corpus line's "silent
+  digest-change consequence".
+- **SS-41** states the non-integer case (a dispatcher parse error at
+  exit 2) from finding E/n24, beyond the corpus line's "non-positive
+  `--limit` handling".
+
+All expansions were refuter-confirmed empirically during the second pass
 (sandboxed probes; evidence retained with the audit's working materials)
 and were not re-executed at fold time — the same graded-depth rule the
 second-pass audit declares for its own doc-only refinements.
@@ -106,8 +123,33 @@ exactly once, every edited row a single physical line with balanced cells,
 no non-English text, no new provenance-mark forms, exactly one file
 changed. The third batch's fixer re-derived every factual claim it wrote
 from the code rather than trusting the brief (file:line evidence in the
-run ledger). An independent verification pass over the complete diff
-follows before #137 closes; its verdicts are recorded in the tracker's
-evidence, and the consequential pass over `docs/v0-test-design.md` (char
-rows whose silence the corpus answers; §12/§13 counts) travels with the
-same task.
+run ledger).
+
+**Verification.** An independent verifier walked the complete diff: all 60
+brief items LANDED, a cell-wise deleted-line walk found zero fix-loss (68
+of 69 replaced lines strictly append-only; the one rewrite is itself a
+brief item), and ~20 rows plus every quoted code string were re-derived
+against the sources and the binary's tree. The pass returned eight
+findings — one major (SS-26's mark pointing at a corpus line whose wording
+its own underlying finding corrects) and seven minor (mark scope,
+arithmetic, attribution, style). All eight were adjudicated accepted,
+fixed in one targeted batch, and re-verified by the same verifier per
+item: 8/8 LANDED, zero fix-loss, structural battery clean.
+
+**The consequential pass over `docs/v0-test-design.md`.** All 166 case
+rows citing a folded register id were checked against the recorded
+answers. The reclass trigger the task note anticipated (char → contract
+where a silence closes) did not fire: recording is not ratification, no
+spec sentence landed, every entry stays live — so every `char` case's
+anchor is unchanged in kind and no case changed class. 22 rows were
+edited: 19 stale-phrasing rows whose "the reference records no stated
+outcome" clauses the fold-in falsified (each sharpened to pin the recorded
+answer, spec-silence clauses kept), 2 rows whose pinned expectation the
+recorded answers contradicted (TC-SKIP-07 — a repeated `gate skip-mark`
+silently overwrites, last-wins; TC-DIM-10 — no verb DoR test exists, the
+CHECK is the sole gate), and TC-DB-31 reworked to drive the gate function
+directly (the SS-55 race being unreachable in this build) with TC-SW-10's
+sequence twin re-scoped to the reachable interleaving. §12's coverage
+prose was updated to match; `scripts/check-test-design.py` exits 0 with
+class counts unchanged (char 181 / contract 1307 / pending 47 /
+regression 29 over 1564 cases).
