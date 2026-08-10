@@ -1,0 +1,81 @@
+# TC-REG-27 (#121; E-HOOKS / incumbent location, neither chained (or
+# hooksPath unset) x init re-run; E-HOOKS invariant (b)): init's activation
+# advice must never tell a host repository to repoint core.hooksPath while a
+# gate still lives at the incumbent location.
+#
+# Spec 9 withholds the takeover command whenever core.hooksPath is set OR the
+# incumbent hook location is non-empty. Before this landing the probe tested
+# exactly two names -- pre-commit and post-commit -- so a repository whose
+# only gate is commit-msg, prepare-commit-msg or pre-push was handed
+# `git config core.hooksPath .selftracked/hooks`, and following the printed
+# advice disabled that gate.
+#
+# Each sub-scenario is its own repository under $WORK, so the three hook
+# names cannot mask one another, and the fourth pins the other direction:
+# the takeover prints only where core.hooksPath is unset AND the location
+# holds nothing git would dispatch.
+
+mkdir commitmsg preparecommitmsg prepush emptylocation
+
+# (1) The only incumbent hook is commit-msg.
+cd commitmsg
+exec git init
+cp $WORK/incumbent.sh .git/hooks/commit-msg
+chmod 755 .git/hooks/commit-msg
+expectexit 0 selftracked init
+! stdout 'git config core\.hooksPath \.selftracked/hooks'
+stdout 'already runs git hooks; repointing core\.hooksPath would disable them'
+stdout '\[ ! -x \.selftracked/hooks/pre-commit \] \|\| \.selftracked/hooks/pre-commit \|\| exit \$\?'
+stdout 'at the TOP of'
+stdout '\[ ! -x \.selftracked/hooks/post-commit \] \|\| \.selftracked/hooks/post-commit'
+stdout 'never `source`'
+# The advice left the host gate where git dispatches it: nothing to disable.
+exists .git/hooks/commit-msg
+grep 'incumbent gate' .git/hooks/commit-msg
+cd ..
+
+# (2) The only incumbent hook is prepare-commit-msg.
+cd preparecommitmsg
+exec git init
+cp $WORK/incumbent.sh .git/hooks/prepare-commit-msg
+chmod 755 .git/hooks/prepare-commit-msg
+expectexit 0 selftracked init
+! stdout 'git config core\.hooksPath \.selftracked/hooks'
+stdout 'already runs git hooks; repointing core\.hooksPath would disable them'
+stdout '\[ ! -x \.selftracked/hooks/pre-commit \] \|\| \.selftracked/hooks/pre-commit \|\| exit \$\?'
+stdout '\[ ! -x \.selftracked/hooks/post-commit \] \|\| \.selftracked/hooks/post-commit'
+exists .git/hooks/prepare-commit-msg
+cd ..
+
+# (3) The only incumbent hook is pre-push.
+cd prepush
+exec git init
+cp $WORK/incumbent.sh .git/hooks/pre-push
+chmod 755 .git/hooks/pre-push
+expectexit 0 selftracked init
+! stdout 'git config core\.hooksPath \.selftracked/hooks'
+stdout 'already runs git hooks; repointing core\.hooksPath would disable them'
+stdout '\[ ! -x \.selftracked/hooks/pre-commit \] \|\| \.selftracked/hooks/pre-commit \|\| exit \$\?'
+stdout '\[ ! -x \.selftracked/hooks/post-commit \] \|\| \.selftracked/hooks/post-commit'
+exists .git/hooks/pre-push
+cd ..
+
+# (4) The takeover's own state, kept alive: core.hooksPath unset and the
+# incumbent location empty of anything git dispatches. The `*.sample`
+# templates and a stray file are planted explicitly rather than trusting the
+# shipped git templates, so "empty" is asserted against the semantics and not
+# against one installation's template directory.
+cd emptylocation
+exec git init
+cp $WORK/incumbent.sh .git/hooks/commit-msg.sample
+cp $WORK/incumbent.sh .git/hooks/pre-push.sample
+cp $WORK/incumbent.sh .git/hooks/README
+expectexit 0 selftracked init
+stdout 'git config core\.hooksPath \.selftracked/hooks'
+! stdout 'already runs git hooks'
+cd ..
+
+-- incumbent.sh --
+#!/bin/sh
+# the host's incumbent gate
+exit 0

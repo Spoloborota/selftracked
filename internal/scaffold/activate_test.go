@@ -124,3 +124,87 @@ func TestActivationIncumbentHookSuppressesTakeover(t *testing.T) {
 		t.Errorf("expected chaining recipe with an incumbent hook:\n%s", out)
 	}
 }
+
+// TestActivationIncumbentProbeCoversTheGithooksSet pins the §9 disjunct the
+// probe reads: the incumbent hook location is non-empty when it holds ANY
+// hook git dispatches, not only pre-commit or post-commit. Each name below
+// is a gate a host repository can carry alone, and each one used to be
+// answered with the takeover command that disables it (#121).
+//
+// The mode column is deliberate and deliberately blind: §9 conditions this
+// advice on the location being non-empty and states no executable-bit
+// qualifier for it (the `[ ! -x … ]` semantics it does state govern the
+// printed chaining guard). Suppression is the fail-safe direction, so a
+// present-but-non-executable incumbent suppresses the takeover too.
+func TestActivationIncumbentProbeCoversTheGithooksSet(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		mode os.FileMode
+	}{
+		{"commit-msg", 0o755},
+		{"prepare-commit-msg", 0o755},
+		{"pre-push", 0o755},
+		{"post-checkout", 0o755},
+		{"pre-rebase", 0o644}, // mode-blind: still an incumbent
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			gitInit(t, root)
+			hooks := filepath.Join(root, ".git", "hooks")
+			if err := os.WriteFile(filepath.Join(hooks, tc.name),
+				[]byte("#!/bin/sh\nexit 0\n"), tc.mode); err != nil {
+				t.Fatal(err)
+			}
+			out := hookActivation(context.Background(), root)
+			if strings.Contains(out, "git config core.hooksPath .selftracked/hooks") {
+				t.Errorf("an incumbent %s must suppress the takeover:\n%s", tc.name, out)
+			}
+			if !strings.Contains(out, "|| exit $?") {
+				t.Errorf("expected the chaining recipe with an incumbent %s:\n%s", tc.name, out)
+			}
+		})
+	}
+}
+
+// TestActivationNonHookFilesAreNotIncumbents is the other side of the probe:
+// what makes the location "non-empty" is a hook git would dispatch, so the
+// `*.sample` templates `git init` seeds and any stray file leave the
+// takeover printing. Without this the takeover would never print at all,
+// since a fresh `.git/hooks` is never an empty directory.
+func TestActivationNonHookFilesAreNotIncumbents(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	gitInit(t, root)
+	hooks := filepath.Join(root, ".git", "hooks")
+	for _, name := range []string{"pre-push.sample", "commit-msg.sample", "README", ".DS_Store"} {
+		if err := os.WriteFile(filepath.Join(hooks, name), []byte("x\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A subdirectory that happens to carry a hook name is not a hook either.
+	if err := os.MkdirAll(filepath.Join(hooks, "pre-commit"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	out := hookActivation(context.Background(), root)
+	if !strings.Contains(out, "git config core.hooksPath .selftracked/hooks") {
+		t.Errorf("samples, stray files and directories must not count as incumbents:\n%s", out)
+	}
+}
+
+// TestActivationMissingHooksDirPrintsTakeover pins the ErrNotExist branch:
+// a hook location that does not exist holds no incumbent, so the disjunct
+// is false and the takeover prints.
+func TestActivationMissingHooksDirPrintsTakeover(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	gitInit(t, root)
+	if err := os.RemoveAll(filepath.Join(root, ".git", "hooks")); err != nil {
+		t.Fatal(err)
+	}
+	out := hookActivation(context.Background(), root)
+	if !strings.Contains(out, "git config core.hooksPath .selftracked/hooks") {
+		t.Errorf("a missing hook location holds no incumbent:\n%s", out)
+	}
+}

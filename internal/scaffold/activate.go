@@ -2,6 +2,8 @@ package scaffold
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,12 +15,13 @@ import (
 const trustNote = "(repo-tracked hooks execute on your machine — enable only on repos you trust.)"
 
 // hookActivation returns the per-machine advice init prints after
-// scaffolding (§9). On a repo with no incumbent hooks it is the takeover
-// command; when `core.hooksPath` is already set or an incumbent pre/post-commit
-// exists, printing the takeover would silently disable the host project's
-// gates, so init prints a chaining recipe instead (INV-419–424). Advice
-// only — a git failure degrades to the safe takeover text rather than
-// erroring init.
+// scaffolding (§9). The takeover command prints on exactly one state:
+// `core.hooksPath` unset AND the incumbent hook location empty. On either
+// disjunct — a set `core.hooksPath`, or an incumbent location holding any
+// hook git would dispatch — printing the takeover would silently disable
+// the host project's gates, so init prints a chaining recipe instead
+// (INV-419–424). Advice only — a git failure degrades to the safe takeover
+// text rather than erroring init.
 func hookActivation(ctx context.Context, root string) string {
 	hooksPath := gitHooksPath(ctx, root)
 	incumbent := hooksPath
@@ -27,9 +30,9 @@ func hookActivation(ctx context.Context, root string) string {
 	} else if !filepath.IsAbs(incumbent) {
 		incumbent = filepath.Join(root, incumbent)
 	}
-	// A set hooksPath, or a live incumbent pre/post-commit, means takeover
+	// A set hooksPath, or a non-empty incumbent location, means takeover
 	// would clobber an existing gate — chain instead (INV-420).
-	if hooksPath != "" || hasLiveHook(incumbent, "pre-commit") || hasLiveHook(incumbent, "post-commit") {
+	if hooksPath != "" || hasIncumbentHook(incumbent) {
 		return chainingRecipe(incumbent)
 	}
 	return takeoverAdvice()
@@ -85,12 +88,78 @@ func chainingRecipe(incumbent string) string {
 		trustNote
 }
 
-// hasLiveHook reports whether name is an active (non-.sample) hook file in
-// dir. Git ships `*.sample` templates that are inert, so their presence does
-// not count as an incumbent.
-func hasLiveHook(dir, name string) bool {
-	fi, err := os.Stat(filepath.Join(dir, name))
-	return err == nil && !fi.IsDir()
+// githookNames is the set of hook names git itself dispatches (githooks(5)).
+// It is the vocabulary of "the incumbent hook location is non-empty": a
+// listing is intersected with it rather than taken whole, because `git init`
+// seeds the location with `*.sample` templates git never runs and a stray
+// `README` or `.DS_Store` is not a gate either — a bare non-empty test would
+// suppress the takeover on every freshly initialized repository.
+//
+// The set is enumerated rather than probed because git exposes no listing of
+// it; a hook name added by a future git is a name this table does not yet
+// carry, which errs towards the takeover for that one name only.
+var githookNames = map[string]struct{}{
+	"applypatch-msg":        {},
+	"pre-applypatch":        {},
+	"post-applypatch":       {},
+	"pre-commit":            {},
+	"pre-merge-commit":      {},
+	"prepare-commit-msg":    {},
+	"commit-msg":            {},
+	"post-commit":           {},
+	"pre-rebase":            {},
+	"post-checkout":         {},
+	"post-merge":            {},
+	"pre-push":              {},
+	"pre-receive":           {},
+	"update":                {},
+	"proc-receive":          {},
+	"post-receive":          {},
+	"post-update":           {},
+	"reference-transaction": {},
+	"push-to-checkout":      {},
+	"pre-auto-gc":           {},
+	"post-rewrite":          {},
+	"sendemail-validate":    {},
+	"fsmonitor-watchman":    {},
+	"post-index-change":     {},
+	"p4-changelist":         {},
+	"p4-prepare-changelist": {},
+	"p4-post-changelist":    {},
+	"p4-pre-submit":         {},
+}
+
+// hasIncumbentHook reports whether dir holds any hook git would dispatch.
+//
+// It covers the whole githooks set, not pre-commit and post-commit alone:
+// §9 conditions the takeover on the incumbent location being non-empty, and
+// a host repository whose only gate is `commit-msg`, `prepare-commit-msg` or
+// `pre-push` was previously told to repoint `core.hooksPath` — advice that
+// disables that gate (#121).
+//
+// Deliberately mode-blind. §9 attaches no executable-bit qualifier to this
+// sentence; the `[ ! -x … ]` semantics it does state govern the printed
+// chaining guard, not this probe. Suppression is also the fail-safe
+// direction: the chaining recipe is correct advice whether or not the
+// incumbent currently carries its bit, whereas a wrongly printed takeover
+// disables a gate that one `chmod` away is live.
+func hasIncumbentHook(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		// A location that does not exist holds no incumbent. Any other
+		// failure leaves the question unanswered, and an unanswered
+		// question must not print the takeover.
+		return !errors.Is(err, fs.ErrNotExist)
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		if _, ok := githookNames[e.Name()]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 // gitHooksPath returns core.hooksPath, or "" when unset or unavailable.
