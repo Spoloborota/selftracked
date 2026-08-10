@@ -82,16 +82,24 @@ func unlinkVerb() cli.Verb {
 }
 
 // linkTarget resolves the first positional to a task id or epic slug.
+//
+// Both refusals echo the caller's token BOUNDED (#112's discipline, task
+// #160), keeping the `%q` each already carried: the token arrives in argv and
+// the message is read by another agent. The trailing `%v` of the first is
+// `ref.Parse`'s own text, which quotes the offending token a second time and
+// is NOT bounded here — that quotation belongs to package `ref`, which every
+// reference-taking door shares, and bounding it is a change to that package
+// rather than to this one.
 func linkTarget(tok string) (ref.Ref, error) {
 	r, err := ref.Parse(tok)
 	if err != nil {
 		// A pointer to a non-file target (a worklog row, a prose section)
 		// is a note, not a link — the grammar refusing it is the stated
 		// limitation doing its job (INV-133).
-		return r, refuse("usage", "%q is not a linkable target: %v", tok, err)
+		return r, refuse("usage", "%q is not a linkable target: %v", bounded(tok), err)
 	}
 	if r.Kind != ref.Task && r.Kind != ref.Epic {
-		return r, refuse("usage", "links attach to tasks or epics; %q is neither", tok)
+		return r, refuse("usage", "links attach to tasks or epics; %q is neither", bounded(tok))
 	}
 	return r, nil
 }
@@ -283,8 +291,11 @@ func ensureArtifact(ctx context.Context, tx *sql.Tx, art ref.Ref) (int64, error)
 		`SELECT root, ephemeral FROM path_dictionary WHERE class = ? AND scope = ?`,
 		art.Class, art.Scope).Scan(&root, &ephemeral)
 	if errors.Is(err, sql.ErrNoRows) {
+		// Both halves bounded, the quoting unchanged (task #160): a class and
+		// a scope nobody registered are exactly the values an arbitrary
+		// payload arrives on.
 		return 0, refuse("not-found", "no registered root for class %q scope %q; run selftracked paths set",
-			art.Class, art.Scope)
+			bounded(art.Class), bounded(art.Scope))
 	}
 	if err != nil {
 		return 0, fmt.Errorf("resolve root: %w", err)
@@ -397,7 +408,8 @@ func lookupArtifactID(ctx context.Context, tx *sql.Tx, art ref.Ref) (int64, erro
 		`SELECT id FROM artifacts WHERE class = ? AND scope = ? AND relpath = ?`,
 		art.Class, art.Scope, filepath.ToSlash(filepath.Clean(art.Rel))).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, refuse("not-found", "no artifact %s", pos0(art))
+		// Bounded, unquoted — the shape this message already had (task #160).
+		return 0, refuse("not-found", "no artifact %s", bounded(pos0(art)))
 	}
 	if err != nil {
 		return 0, fmt.Errorf("resolve artifact: %w", err)
@@ -435,7 +447,12 @@ func unlinkArtifact(e *cli.Env, targetTok, artTok string) error {
 			return nil, err //nolint:wrapcheck // constraint codes ride to the mapper
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
-			return nil, refuse("not-found", "no link between %s and %s", targetTok, pos0(art))
+			// Both sides bounded, both unquoted — the shape this message
+			// already had (task #160). The target is echoed as the caller
+			// TYPED it, not as it re-renders, which is what makes it a
+			// caller-supplied value needing the bound.
+			return nil, refuse("not-found", "no link between %s and %s",
+				bounded(targetTok), bounded(pos0(art)))
 		}
 		return []Event{{Entity: entity, Event: evUnlink, Detail: pos0(art)}}, nil
 	})

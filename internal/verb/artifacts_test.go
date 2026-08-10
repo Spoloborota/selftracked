@@ -1,6 +1,10 @@
 package verb
 
 import (
+	"context"
+	"database/sql"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -8,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/ref"
 	"github.com/Spoloborota/selftracked/internal/schema"
 )
@@ -59,9 +64,8 @@ func TestLinkRolesMatchTheSchema(t *testing.T) {
 // the operator greps for, and this landing changes what it can carry, not
 // how it reads.
 func TestLinkPathRefusalsBoundTheValuesTheyEcho(t *testing.T) {
-	const tail = "-payload"
-	long := strings.Repeat("z", 200) + tail
-	cut := func(s string) string { return string([]rune(s)[:editPrefix]) + "…" }
+	long := strings.Repeat("z", 200) + echoPayloadTail
+	cut := boundedCut
 
 	// The symlink leg needs a real escape on disk: a file OUTSIDE the root
 	// that a name inside it points at. The lexical checks alone admit it,
@@ -105,20 +109,142 @@ func TestLinkPathRefusalsBoundTheValuesTheyEcho(t *testing.T) {
 		want: `"x.md" resolves outside the ` + cut(long) + " root",
 	}} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := tc.body()
-			if err == nil {
-				t.Fatal("the call must be refused")
-			}
-			msg := err.Error()
-			if !strings.Contains(msg, tc.want) {
-				t.Fatalf("message must read %q, got %q", tc.want, msg)
-			}
-			if strings.Contains(msg, tail) {
-				t.Fatalf("the bound must drop the payload tail, got %q", msg)
-			}
-			if strings.Contains(msg, strings.Repeat("z", editPrefix+1)) {
-				t.Fatalf("the echo exceeds the %d-rune bound: %q", editPrefix, msg)
-			}
+			assertBoundedEcho(t, tc.body(), tc.want)
 		})
 	}
+}
+
+// echoPayloadTail rides at the END of every over-long value these tests feed
+// a refusal: it sits past the bound, so its presence in a message is proof
+// the value arrived whole.
+const echoPayloadTail = "-payload"
+
+// boundedCut spells `bounded`'s output for an over-long value independently
+// of the function under test: a test that called `bounded` to compute its own
+// expectation would pass against any bound at all, including none.
+func boundedCut(s string) string { return string([]rune(s)[:editPrefix]) + "…" }
+
+// assertBoundedEcho is the shared oracle of both echo tests: the refusal
+// happened, it reads the way the message shape says it does, and the echoed
+// value arrived cut — asserted twice over, by the absence of the payload tail
+// (which sits past the bound) and by the absence of a run of filler longer
+// than the bound itself.
+func assertBoundedEcho(t *testing.T, err error, want string) {
+	t.Helper()
+	if err == nil {
+		t.Fatal("the call must be refused")
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, want) {
+		t.Fatalf("message must read %q, got %q", want, msg)
+	}
+	if strings.Contains(msg, echoPayloadTail) {
+		t.Fatalf("the bound must drop the payload tail, got %q", msg)
+	}
+	if strings.Contains(msg, strings.Repeat("z", editPrefix+1)) {
+		t.Fatalf("the echo exceeds the %d-rune bound: %q", editPrefix, msg)
+	}
+}
+
+// TestLinkDoorRefusalsBoundTheirRemainingEchoes covers the link door's LAST
+// unbounded caller echoes (task #160), the residue left when #155's landing
+// bounded the path-facing three above: the two `linkTarget` usage refusals,
+// the dictionary miss `ensureArtifact` raises, the artifact miss
+// `lookupArtifactID` raises, and the pair `unlink` reports as unlinked.
+//
+// Same discipline, same reason as every earlier application of it (#112,
+// #113, #155): each of these messages pastes a value that arrived in argv
+// into a diagnostic another agent reads, and an unresolvable reference is
+// exactly the call an arbitrary payload arrives on. The QUOTING is left as
+// each message already had it — `%q` where it quoted, bare where it did not —
+// because a refusal's shape is what an operator greps for.
+//
+// The legs are not all pure: two need a transaction to reach the query whose
+// miss composes the message, and `unlink`'s needs a whole instance, because
+// its refusal is raised on the rows-affected reading inside the write
+// closure. They are driven at the level where the message is composed rather
+// than through a fixture, so a leg that stopped being reachable fails here
+// rather than silently passing.
+func TestLinkDoorRefusalsBoundTheirRemainingEchoes(t *testing.T) {
+	long := strings.Repeat("z", 200) + echoPayloadTail
+
+	// The unparseable-target refusal is the one leg the blanket oracle cannot
+	// judge: its message ends in the PARSE error, and `ref.Parse` quotes the
+	// offending token itself. Bounding that quotation belongs to package
+	// `ref`, whose every caller — `show`, `edit`, `taskID` — inherits it, and
+	// is not this landing's subject; what is asserted here is the caller's own
+	// operand, which the bound's ellipsis makes unambiguous (the raw echo
+	// below it never carries one).
+	t.Run("an unparseable target bounds the operand the door supplies", func(t *testing.T) {
+		_, err := linkTarget(long)
+		if err == nil {
+			t.Fatal("the call must be refused")
+		}
+		if want := `"` + boundedCut(long) + `" is not a linkable target`; !strings.Contains(err.Error(), want) {
+			t.Fatalf("message must read %q, got %q", want, err.Error())
+		}
+	})
+
+	t.Run("a target of the wrong kind bounds the token", func(t *testing.T) {
+		tok := "run:" + long + ".txt"
+		_, err := linkTarget(tok)
+		assertBoundedEcho(t, err,
+			"links attach to tasks or epics; \""+boundedCut(tok)+"\" is neither")
+	})
+
+	t.Run("an unregistered class bounds the class and the scope", func(t *testing.T) {
+		// The seeded epic is beside the point here; freshEpicDB is simply the
+		// package's fresh-schema helper.
+		db := freshEpicDB(t)
+		err := inTx(t, db, func(tx *sql.Tx) error {
+			_, err := ensureArtifact(context.Background(), tx, ref.Ref{Class: long, Scope: long, Rel: "x.md"})
+
+			return err
+		})
+		assertBoundedEcho(t, err,
+			`no registered root for class "`+boundedCut(long)+`" scope "`+boundedCut(long)+`"`)
+	})
+
+	t.Run("an absent artifact bounds the reference", func(t *testing.T) {
+		db := freshEpicDB(t)
+		art := ref.Ref{Kind: ref.Artifact, Class: "run", Rel: long + ".md"}
+		err := inTx(t, db, func(tx *sql.Tx) error {
+			_, err := lookupArtifactID(context.Background(), tx, art)
+
+			return err
+		})
+		assertBoundedEcho(t, err, "no artifact "+boundedCut(pos0(art)))
+	})
+
+	t.Run("an absent link bounds both sides of the pair", func(t *testing.T) {
+		dir := t.TempDir()
+		t.Chdir(dir)
+		seedInstance(t, dir)
+		env := &cli.Env{Stdout: io.Discard, Stderr: io.Discard}
+		// One ephemeral class and one task, so the artifact row exists and the
+		// refusal under test is the missing LINK rather than a missing side.
+		if err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
+			for _, q := range []string{
+				`INSERT INTO path_dictionary (class, scope, root, ephemeral) VALUES ('run','','work/runs',1)`,
+				`INSERT INTO tasks (title, created_at, updated_at) VALUES ('t','d','d')`,
+			} {
+				if _, err := tx.ExecContext(context.Background(), q); err != nil {
+					return nil, fmt.Errorf("seed: %w", err)
+				}
+			}
+
+			return []Event{{Entity: "#1", Event: evCreate, Detail: "t"}}, nil
+		}); err != nil {
+			t.Fatalf("seed: %v", err)
+		}
+		artTok := "run:" + long + ".txt"
+		if err := linkArtifact(env, "#1", artTok, roleRun); err != nil {
+			t.Fatalf("link: %v", err)
+		}
+		// The artifact exists and the epic side carries no link to it, which
+		// is the rows-affected zero the message reports.
+		err := unlinkArtifact(env, "epic:"+long, artTok)
+		assertBoundedEcho(t, err,
+			"no link between "+boundedCut("epic:"+long)+" and "+boundedCut(artTok))
+	})
 }

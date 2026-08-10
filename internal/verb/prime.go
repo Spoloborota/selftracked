@@ -329,14 +329,28 @@ func cappedSlugs(ctx context.Context, db *sql.DB, status string, capN int) ([]st
 // fillTaskLists fills ready[] (from v_ready, honoring blocking deps),
 // triage[] (NEEDS-TRIAGE), in_review[] (IN-REVIEW), each id ASC and capped,
 // plus the parked total. Entries are task refs ("#NN") — identifiers, no prose.
+//
+// The triage half excludes PARKED tasks, both in the list and in the total
+// (task #97). §6.2's `park` row states the exclusion as a pair — "parked
+// tasks leave `ready` AND the `prime` triage queue but keep their status" —
+// and only the `ready` half was implemented, `v_ready` carrying it. A
+// deferred task therefore stayed in the queue the refinement loop drains,
+// so the loop's stop condition was unreachable in exactly the state parking
+// exists to produce. `in_review` is deliberately NOT filtered: the sentence
+// names two lists, and a task awaiting the owner's verdict is not deferred
+// by anyone here.
+//
+// The predicate is an EMPTY `parked`, the same emptiness test the parked
+// total below reads in the negative — the column is NOT NULL with an empty
+// default, so "not parked" is one value and not a NULL case.
 func fillTaskLists(ctx context.Context, db *sql.DB, out *primeOutput, capN int) error {
 	ready, nReady, err := cappedTaskRefs(ctx, db, `SELECT id FROM v_ready`, `SELECT COUNT(*) FROM v_ready`, capN)
 	if err != nil {
 		return err
 	}
 	triage, nTriage, err := cappedTaskRefs(ctx, db,
-		`SELECT id FROM tasks WHERE status = 'NEEDS-TRIAGE' ORDER BY id`,
-		`SELECT COUNT(*) FROM tasks WHERE status = 'NEEDS-TRIAGE'`, capN)
+		`SELECT id FROM tasks WHERE status = 'NEEDS-TRIAGE' AND parked = '' ORDER BY id`,
+		`SELECT COUNT(*) FROM tasks WHERE status = 'NEEDS-TRIAGE' AND parked = ''`, capN)
 	if err != nil {
 		return err
 	}

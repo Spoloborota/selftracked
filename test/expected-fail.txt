@@ -2,8 +2,5 @@
 # case id per line, `#` comments and blank lines ignored. Three states per
 # listed id: no authored test = outstanding (tolerated); an authored test that
 # FAILS = expected; one that PASSES = stale. A landing flips by DELETING its ids.
-TC-REG-03
-TC-REG-05
 TC-REG-06
 TC-REG-14
-TC-REG-16

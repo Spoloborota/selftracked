@@ -1,0 +1,71 @@
+# TC-REG-16 (#110; this reference §9 / `show <ref>`): `show epic:SLUG` lists
+# the epic's linked artifacts forward, in text and in `--json`.
+#
+# The defect this pins: §6.2's `show <ref>` row states that tasks AND epics
+# list their linked artifacts forward on both renderings, with `epic show` as
+# an additional locus. The epic branch queried goal and status alone, so
+# `show epic:SLUG` printed no artifacts line and its `--json` — a
+# `map[string]string`, which could not have held a slice in any case — carried
+# no `artifacts` key. The task arm of the same verb did the lookup and `epic
+# show SLUG` listed the links, so the data was present and only this reader
+# was blind to it: R3's on-disk guarantee needs a reader, or a linked ADR is
+# invisible (amendment `show-verbs-print-linked-artifacts`).
+#
+# `run` is an ephemeral class, so the relpaths need no file on disk.
+
+exec git init
+expectexit 0 selftracked init
+expectexit 0 selftracked epic create ep --goal 'g'
+
+# (1) No links yet: the JSON key EXISTS and is the empty slice, never null —
+# the §6.1 posture `epic show`'s sections already keep.
+expectexit 0 selftracked show 'epic:ep' --json
+stdout '"artifacts":\[\]'
+! stdout '"artifacts":null'
+
+# (2) Three links, one of them archived, deliberately linked out of order so
+# the class → scope → relpath ordering is the query's and not the input's.
+# The scoped root is registered ephemeral for the same reason the unscoped
+# one is: the scenario is about the reader, not about files on disk. The
+# directory itself must exist all the same — R2 checks registered roots
+# whether or not their class is ephemeral.
+mkdir work/runs-scoped
+expectexit 0 selftracked paths set 'run@scoped' work/runs-scoped --ephemeral
+expectexit 0 selftracked link 'epic:ep' 'run:zulu.txt' --role report
+expectexit 0 selftracked link 'epic:ep' 'run:alpha.txt' --role evidence
+expectexit 0 selftracked link 'epic:ep' 'run@scoped:mike.txt' --role output
+expectexit 0 selftracked link archive 'run:zulu.txt'
+
+expectexit 0 selftracked show 'epic:ep'
+stdout 'epic:ep \[BACKLOG\] g'
+stdout '  artifacts: run:alpha\.txt \(evidence\)'
+stdout '  artifacts: run:zulu\.txt \(report, archived\)'
+stdout '  artifacts: run@scoped:mike\.txt \(output\)'
+# The ordering is class, then scope, then relpath: the unscoped rows first,
+# among themselves by relpath, and the scoped one after them.
+stdout '(?s)alpha\.txt.*zulu\.txt.*run@scoped:mike\.txt'
+
+expectexit 0 selftracked show 'epic:ep' --json
+stdout '"artifacts":\["run:alpha.txt \(evidence\)","run:zulu.txt \(report, archived\)","run@scoped:mike.txt \(output\)"\]'
+stdout '"epic":"ep"'
+stdout '"goal":"g"'
+stdout '"status":"BACKLOG"'
+
+# (3) The same lines `epic show SLUG` already printed — one artifact fact,
+# two readers.
+expectexit 0 selftracked epic show ep
+stdout '  artifacts: run:alpha\.txt \(evidence\)'
+stdout '  artifacts: run:zulu\.txt \(report, archived\)'
+
+# (4) The listing is FORWARD from this epic: a link on another epic is not
+# borrowed, and the task arm is unaffected.
+expectexit 0 selftracked epic create other --goal 'g'
+expectexit 0 selftracked link 'epic:other' 'run:foreign.txt' --role evidence
+expectexit 0 selftracked show 'epic:ep'
+! stdout 'foreign\.txt'
+expectexit 0 selftracked create --title 't'
+expectexit 0 selftracked show 1 --json
+stdout '"artifacts":\[\]'
+
+expectexit 0 selftracked verify
+stdout '0 violation'

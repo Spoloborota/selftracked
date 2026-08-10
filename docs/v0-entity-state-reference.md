@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 8, 2026-08-10.
+Revision 9, 2026-08-10.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -172,6 +172,22 @@ that the transition blanks `status_note` while the events trail keeps the
 pause reason, and **E-TASK**'s `IN-REVIEW` self-edge records that the
 rewrite sits outside `tasks_inreview_exit_note`'s WHEN clause and is
 therefore unguarded.
+
+**Revision 9** is the correction pass batch B6-L7-A owes this document, read
+against specification **revision 3.76**. Three corrections, none adding,
+deleting or renumbering an `SS-n` or `T-n` id. (a) §9's `prime` sentence
+recorded that neither `triage[]` nor `totals.triage` excluded parked tasks —
+the defect filed as task **#97**; both now do, and the sentence states the
+exclusion rather than the gap. The §11 and §12 register entries that
+*withdrew* `SS-34` as a code bug are left as they stand: they record where
+the finding came from and name #97 as its fix, which is still what happened.
+(b) §9's `show <ref>` sentence extends the forward artifact listing to
+**epic** references beside task ones (task **#110**) — the reader `show
+epic:SLUG` lacked, though §6.2 already promised it. (c) **E-STORY**'s
+status-transition row already spelled the story edit as `edit epic:SLUG/SID
+--title/--dod/--consumes/--produces`; `--title` was accepted and silently
+dropped until the amendment `story-titles-are-editable` (task **#95**, spec
+rev 3.76) made the row true. No cell changes for (c).
 
 **Provenance grammar.** Every row of every table carries a mark, and a
 claim without one is a defect in this document. **Seven** forms are in use
@@ -1597,9 +1613,10 @@ Whether `parked` survives an `edit` or a re-homing is `SS-8` — only
 
 `list [--status S] [--epic SLUG] [--parked] [--labels]`; `ready [--epic
 SLUG]` = the `v_ready` view (OPEN, unparked, every `depends` target in
-DONE/WONT-DO/DUPLICATE, id ASC); `show <ref>`, which also lists the task's
-linked artifacts as `class[@scope]:relpath (role)`, archived marked
-`(role, archived)`, ordered class → scope → relpath; `log <ref> [--limit
+DONE/WONT-DO/DUPLICATE, id ASC); `show <ref>`, which also lists a task's
+or an epic's linked artifacts as `class[@scope]:relpath (role)`, archived
+marked `(role, archived)`, ordered class → scope → relpath (the epic arm
+landed with task #110); `log <ref> [--limit
 N]` `spec:§5`, `spec:§6.2`. LABEL rows are **hidden from `list` and
 `ready`** — that clause and no more; `v_backlog` excludes them by its own
 `WHERE status <> 'LABEL'` `spec:§5`, `spec:§5.5`. What `list`'s four flags
@@ -1609,8 +1626,9 @@ signature with no note at all, so the flags' semantics are `SS-58`.
 `list`'s own ordering is stated nowhere either (`SS-48`), and whether its
 default includes terminal tasks is `SS-21`. `prime` exposes `ready[]`,
 `triage[]` (the NEEDS-TRIAGE queue; §6.2's `park` row says parked tasks
-leave it, and the audit found that neither `triage[]` nor `totals.triage`
-excludes them — task #97, this reference §9.1), `in_review[]`, and
+leave it, and since task #97 both the list and `totals.triage` exclude
+them — `in_review[]` is not filtered, that sentence naming two lists),
+`in_review[]`, and
 `totals{}` carrying the
 full count of every list plus `parked` — the capped lists are capped at
 `prime_cap` (default 20) in id ASC order, and `totals{}` is the

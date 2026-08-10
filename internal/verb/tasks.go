@@ -24,12 +24,13 @@ const (
 	statusDuplicate = "DUPLICATE"
 	statusLabel     = "LABEL"
 
-	jsonRefKey    = "ref"
-	jsonEpicKey   = "epic"
-	jsonGoalKey   = "goal"
-	jsonStatusKey = "status"
-	jsonTitleKey  = "title"
-	jsonStoryKey  = "story"
+	jsonRefKey       = "ref"
+	jsonEpicKey      = "epic"
+	jsonGoalKey      = "goal"
+	jsonStatusKey    = "status"
+	jsonTitleKey     = "title"
+	jsonStoryKey     = "story"
+	jsonArtifactsKey = "artifacts"
 
 	// setStatusArity: <id> <STATUS>.
 	setStatusArity = 2
@@ -293,7 +294,7 @@ func showTask(ctx context.Context, e *cli.Env, db *sql.DB, id int64) error {
 		return printJSON(e, map[string]any{
 			jsonRefKey: t.renderID, jsonTitleKey: t.Title,
 			jsonStatusKey: t.Status, "note": t.Note, "parked": t.Parked, jsonEpicKey: t.Epic,
-			"artifacts": arts,
+			jsonArtifactsKey: arts,
 		})
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s %s [%s]", t.renderID, t.Title, t.Status)
@@ -330,20 +331,72 @@ func taskArtifactLines(ctx context.Context, db *sql.DB, id int64) ([]string, err
 	return lines, nil
 }
 
-func showEpic(ctx context.Context, e *cli.Env, db *sql.DB, slug string) error {
+// epicHeader reads the two fields §6.2's one-line epic header carries, with
+// the not-found refusal every reader of an epic reference gives. It is split
+// out because `epic show`'s full rendering needs the header WITHOUT showEpic's
+// artifact listing — that verb prints its own artifacts section, and a
+// showEpic that listed them for it would print the same lines twice.
+func epicHeader(ctx context.Context, db *sql.DB, slug string) (string, string, error) {
 	var goal, status string
 	err := db.QueryRowContext(ctx, `SELECT goal, status FROM epics WHERE slug = ?`, slug).Scan(&goal, &status)
 	if errors.Is(err, sql.ErrNoRows) {
-		return refuse("not-found", "no epic %q", slug)
+		return "", "", refuse("not-found", "no epic %q", slug)
 	}
 	if err != nil {
-		return fmt.Errorf("read epic: %w", err)
+		return "", "", fmt.Errorf("read epic: %w", err)
+	}
+	return goal, status, nil
+}
+
+// printEpicHeadline writes that header: the reference, the status, the goal.
+func printEpicHeadline(e *cli.Env, slug, status, goal string) {
+	_, _ = fmt.Fprintf(e.Stdout, "epic:%s [%s] %s\n", slug, status, goal)
+}
+
+func showEpic(ctx context.Context, e *cli.Env, db *sql.DB, slug string) error {
+	goal, status, err := epicHeader(ctx, db, slug)
+	if err != nil {
+		return err
+	}
+	// The forward artifact lookup, on the epic arm as on the task arm above
+	// (task #110). §6.2's `show <ref>` row names tasks AND epics, and the
+	// amendment `show-verbs-print-linked-artifacts` gives the reason for
+	// both: R3's on-disk guarantee needs a reader, or a linked ADR is
+	// invisible. The document below is map[string]any, not map[string]string,
+	// because the previous type could not have carried the slice at all —
+	// which is why the key was missing rather than empty.
+	arts, err := epicArtifactLines(ctx, db, slug)
+	if err != nil {
+		return err
 	}
 	if e.JSON {
-		return printJSON(e, map[string]string{jsonEpicKey: slug, jsonGoalKey: goal, jsonStatusKey: status})
+		return printJSON(e, map[string]any{
+			jsonEpicKey: slug, jsonGoalKey: goal, jsonStatusKey: status,
+			jsonArtifactsKey: arts,
+		})
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "epic:%s [%s] %s\n", slug, status, goal)
+	printEpicHeadline(e, slug, status, goal)
+	for _, a := range arts {
+		_, _ = fmt.Fprintf(e.Stdout, "  artifacts: %s\n", a)
+	}
 	return nil
+}
+
+// epicArtifactLines is taskArtifactLines against `epic_artifacts`: the same
+// rendering, the same class → scope → relpath order, and the same empty
+// slice rather than nil so `--json` marshals [] (the §6.1 posture).
+func epicArtifactLines(ctx context.Context, db *sql.DB, slug string) ([]string, error) {
+	rows, err := db.QueryContext(ctx, `SELECT `+artifactLineSQL+`
+		FROM epic_artifacts l JOIN artifacts a ON a.id = l.artifact
+		WHERE l.epic = ? ORDER BY a.class, a.scope, a.relpath`, slug)
+	if err != nil {
+		return nil, fmt.Errorf("artifacts: %w", err)
+	}
+	lines, err := drainStrings(rows, []string{}, "%s")
+	if err != nil {
+		return nil, err
+	}
+	return lines, nil
 }
 
 func showStory(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error {
@@ -1006,19 +1059,23 @@ func runEdit(e *cli.Env, r ref.Ref, f editFields) error {
 		}
 		return editEpicGoal(e, r.Epic, f.goal)
 	case ref.Story:
-		if f.dod == "" && f.consumes == "" && f.produces == "" {
-			return refuse("usage", "editing a story takes --dod/--consumes/--produces")
-		}
-		return editStoryFields(e, r, f.dod, f.consumes, f.produces)
+		return editStoryFields(e, r, f)
 	case ref.Artifact:
 		return refuse("usage", "artifacts have no editable fields; move the file and re-link, or archive it")
 	}
 	return refuse("usage", "uneditable reference")
 }
 
+// validate screens every free-text operand every ref kind may carry. `--title`
+// is here rather than in validateEdit because two kinds now take it — tasks
+// and, since `story-titles-are-editable`, stories.
 func (f editFields) validate() error {
 	for _, pair := range [][2]string{
-		{"--goal", f.goal}, {"--dod", f.dod}, {"--consumes", f.consumes}, {"--produces", f.produces},
+		{"--title", f.title},
+		{"--goal", f.goal},
+		{"--dod", f.dod},
+		{"--consumes", f.consumes},
+		{"--produces", f.produces},
 	} {
 		if err := validateText(pair[0], pair[1]); err != nil {
 			return err
@@ -1069,9 +1126,22 @@ func editEpicGoal(e *cli.Env, slug, goal string) error {
 	return nil
 }
 
-func editStoryFields(e *cli.Env, r ref.Ref, dod, consumes, produces string) error {
+// editStoryFields is the story branch of `edit`: the flag-presence gate, then
+// the write.
+//
+// `--title` is a story flag as well as a task one (amendment
+// `story-titles-are-editable`, task #95). It used to be accepted and then
+// never read: a call that also carried one of the other three exited 0 having
+// changed everything but the title, and one that carried `--title` alone was
+// refused as if no field flag had been given — so a story title had no
+// correction path at any door. The refusal names all four flags for the same
+// reason it named three before: it is what the caller's next command needs.
+func editStoryFields(e *cli.Env, r ref.Ref, f editFields) error {
+	if f.title == "" && f.dod == "" && f.consumes == "" && f.produces == "" {
+		return refuse("usage", "editing a story takes --title/--dod/--consumes/--produces")
+	}
 	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
-		return editStory(context.Background(), tx, r, dod, consumes, produces)
+		return editStory(context.Background(), tx, r, f)
 	})
 	if err != nil {
 		return err
@@ -1080,21 +1150,29 @@ func editStoryFields(e *cli.Env, r ref.Ref, dod, consumes, produces string) erro
 	return nil
 }
 
-// editStory rewrites a story's `dod`/`consumes`/`produces` and logs each
-// change as `col: old→new`, BOTH operands bounded — §5.9's `detail`
+// editStory rewrites a story's `title`/`dod`/`consumes`/`produces` and logs
+// each change as `col: old→new`, BOTH operands bounded — §5.9's `detail`
 // contract, which the epic-goal and task paths already keep and this one
 // did not (task #102). The prior value is read inside the same
 // transaction: where `import` seeded the field it wrote no per-story
 // creation event, so after one edit the events trail was the only place
 // the superseded value could still be pointed at, and it held nothing.
-func editStory(ctx context.Context, tx *sql.Tx, r ref.Ref, dod, consumes, produces string) ([]Event, error) {
+//
+// `title` joined the list with the amendment `story-titles-are-editable`
+// (task #95) and is the same kind of field to this function: a value flag
+// that counts as given only when non-empty (§6.1 flag presence), applied
+// where given, and recorded old→new. It takes NO per-field equality test,
+// exactly as the other three do not: a `no-change` refusal on this branch
+// would be a second contract to write, and the branch either has one for
+// every field or for none.
+func editStory(ctx context.Context, tx *sql.Tx, r ref.Ref, f editFields) ([]Event, error) {
 	if err := refuseTerminalEpic(ctx, tx, r.Epic, "editing a story"); err != nil {
 		return nil, err
 	}
-	var was struct{ dod, consumes, produces string }
+	var was struct{ title, dod, consumes, produces string }
 	err := tx.QueryRowContext(ctx,
-		`SELECT dod, consumes, produces FROM stories WHERE epic = ? AND id = ?`,
-		r.Epic, r.Story).Scan(&was.dod, &was.consumes, &was.produces)
+		`SELECT title, dod, consumes, produces FROM stories WHERE epic = ? AND id = ?`,
+		r.Epic, r.Story).Scan(&was.title, &was.dod, &was.consumes, &was.produces)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, refuse("not-found", "no story %s in epic %q", r.Story, r.Epic)
 	}
@@ -1103,7 +1181,10 @@ func editStory(ctx context.Context, tx *sql.Tx, r ref.Ref, dod, consumes, produc
 	}
 	var changes []string
 	for _, fld := range []struct{ col, old, val string }{
-		{"dod", was.dod, dod}, {"consumes", was.consumes, consumes}, {"produces", was.produces, produces},
+		{jsonTitleKey, was.title, f.title},
+		{"dod", was.dod, f.dod},
+		{"consumes", was.consumes, f.consumes},
+		{"produces", was.produces, f.produces},
 	} {
 		if fld.val == "" {
 			continue
@@ -1125,10 +1206,11 @@ func editStory(ctx context.Context, tx *sql.Tx, r ref.Ref, dod, consumes, produc
 	}}, nil
 }
 
-// validateEdit gates the task half's flag combinations.
+// validateEdit gates the task half's flag combinations. `--title`'s text is
+// screened by editFields.validate, which runs ahead of every branch.
 func validateEdit(r ref.Ref, title, note, epic string, detach bool) error {
 	_ = r
-	for _, f := range [][2]string{{"--title", title}, {flagNoteArg, note}, {"--epic", epic}} {
+	for _, f := range [][2]string{{flagNoteArg, note}, {"--epic", epic}} {
 		if err := validateText(f[0], f[1]); err != nil {
 			return err
 		}

@@ -1,0 +1,64 @@
+# TC-REG-05 (#97; this reference §9.1 / `totals.triage`, §9 / `prime`): a
+# parked NEEDS-TRIAGE task leaves the `prime` triage queue AND its total, the
+# way §6.2's `park` row says it does — "parked tasks leave `ready` AND the
+# `prime` triage queue but keep their status".
+#
+# The defect this pins: both halves of the triage surface queried
+# `WHERE status = 'NEEDS-TRIAGE'` with no parked exclusion, while `ready` read
+# `v_ready`, which does exclude parked. So parking a task the refinement loop
+# had deferred left it in `triage[]` and counted in `totals.triage` — and the
+# loop's stop condition ("triage is empty") was unreachable while any deferred
+# task sat there, which is the state parking exists to produce.
+#
+# Both surfaces are asserted, list and count, because the two are separate
+# queries and a fix that touched one would leave the other reporting a queue
+# nobody can drain. The task's STATUS is asserted unchanged in the same run:
+# parking defers, it does not triage.
+
+exec git init
+expectexit 0 selftracked init
+
+# Two NEEDS-TRIAGE tasks (the create default), one of them parked.
+expectexit 0 selftracked create --title 'triage me'
+stdout '#1'
+expectexit 0 selftracked create --title 'triage me too'
+stdout '#2'
+expectexit 0 selftracked park 1 --why 'waiting on an external answer'
+
+# The parked one is absent from triage[] and uncounted by totals.triage,
+# while totals.parked counts it.
+expectexit 0 selftracked prime --json
+stdout '"triage":\["#2"\]'
+! stdout '"triage":\[[^]]*"#1"'
+stdout '"triage":1'
+stdout '"parked":1'
+
+# The text rendering reads from the same fields, so it says the same number.
+expectexit 0 selftracked prime
+stdout 'triage: 1'
+stdout 'parked: 1'
+
+# Parking deferred the task; it did not triage it. The status is untouched
+# and `show` still reports the park reason.
+expectexit 0 selftracked show 1
+stdout '#1 triage me \[NEEDS-TRIAGE\] parked:waiting on an external answer'
+
+# Unparking returns it to the queue — the exclusion is the parked flag, not a
+# one-way removal.
+expectexit 0 selftracked unpark 1
+expectexit 0 selftracked prime --json
+stdout '"triage":\["#1","#2"\]'
+stdout '"triage":2'
+stdout '"parked":0'
+
+# A parked OPEN task is the neighbouring case the same sentence covers: it
+# leaves `ready` (it always did) and is counted nowhere but `parked`.
+expectexit 0 selftracked create --title 'open and deferred' --status OPEN
+expectexit 0 selftracked park 3 --why 'deferred'
+expectexit 0 selftracked prime --json
+stdout '"ready":\[\]'
+stdout '"triage":\["#1","#2"\]'
+stdout '"parked":1'
+
+expectexit 0 selftracked verify
+stdout '0 violation'

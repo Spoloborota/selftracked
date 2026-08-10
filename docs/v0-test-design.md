@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 16, 2026-08-10.
+Revision 17, 2026-08-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -160,6 +160,17 @@ was a proposal — is `contract` on the enforced warning and re-cites #157 in
 place of #126. It is the third `char` row re-classed by the landing that
 answered the question it pinned, after `TC-EPIC-34` and `TC-SW-19`. No row
 is added or removed, and §13's counts are recomputed by the script.
+Revision 17 records the fifteenth landing, the B6 batch: **#95**
+(`story-titles-are-editable`, spec rev 3.76 — `--title` applies to a story
+reference too, and the story `edit` event records `title: old→new`), **#97**
+(the `prime` triage list and total exclude parked tasks, as §6.2's `park` row
+already said they do) and **#110** (`show epic:SLUG` lists its linked
+artifacts forward, text and `--json`). One row — `TC-REG-03` — keeps its
+`regression` class and loses the deferral its case carried to "either applied
+… or refused", now naming the amendment that settled it; `TC-REG-05` and
+`TC-REG-16` needed no edit, their cases having stated the settled behaviour
+already. No row is added or removed, and §13's counts are recomputed by the
+script.
 
 ## 1. How to read this document
 
@@ -2885,7 +2896,7 @@ one checklist case over its ten items, cited to `#98` as a whole.
 |---|---|---|---|---|---|
 | TC-REG-01 | `#93` — `E-TASK / DUPLICATE × set-status … DUPLICATE --dup-of`; E-TASK invariant (b) | regression | cli | task A DUPLICATE `--dup-of B` → `set-status A DUPLICATE --dup-of C` → exactly one `duplicates` edge (A→C) and `dup_of = C`, `verify` green on R7; re-affirming the **same** target no longer surfaces a raw `UNIQUE constraint failed: task_links…` abort | `#93`, `audit:first-pass §2.1 (C-1)`, `spec:§5.6`, `spec:§7 R7` |
 | TC-REG-02 | `#94` — `E-EVENT / §6.5 invariant (b)` (R8); `E-EPIC / BACKLOG × epic activate`, `× epic pause --why`, `× epic dissolve --why` | regression | cli | no such epic slug / no such task id → `epic activate`, `epic pause`, `epic dissolve`, `park`, `unpark` and `config set` each refuse `not-found` at exit 1 with **no** events row written (the RowsAffected sweep, not the one function), and `verify` stays R8-green with no later exit-2 death | `#94`, `audit:first-pass §2.1 (E-2)`, `audit:second-pass §2.1`, `spec:§7 R8` |
-| TC-REG-03 | `#95` — `E-STORY / §5.3.2 / PLANNED × edit … --title` (epic non-terminal) | regression | cli | story on a non-terminal epic → `edit epic:SLUG/SID --title X --dod Y` → `--title` is not silently dropped: it is either applied and logged old→new, or refused naming `--title`; exit 0 never leaves the title unchanged without a word | `#95`, `audit:first-pass §2.1 (B-8)`, `spec:§6.2` |
+| TC-REG-03 | `#95` — `E-STORY / §5.3.2 / PLANNED × edit … --title` (epic non-terminal) | regression | cli | story on a non-terminal epic → `edit epic:SLUG/SID --title X --dod Y` → `--title` is not silently dropped; exit 0 never leaves the title unchanged without a word. The amendment `story-titles-are-editable` settles which of the two arms the row left open: the flag is **applied**, alone or beside the other story flags, and the story's `edit` event records `title: old→new` with both operands bounded (the #102 convention). `--title ""` stays the absent-flag sentinel, the usage refusal names `--title` among the flags a story edit takes, and the terminal-epic guard still refuses the whole branch on a CLOSED or DISSOLVED epic | `#95`, `audit:first-pass §2.1 (B-8)`, `spec:§6.2` (rev 3.76) |
 | TC-REG-04 | `#96` — `E-TASK / OPEN × set-status … DONE --note` and `× … WONT-DO --note` | regression | cli | OPEN task → `set-status <id> DONE` with no `--note` → exit 1, code `constraint`, and a **composed** message on the topic §6.3 illustrates (the missing closure note); no raw driver CHECK text and no SQLite extended code in `message` | `#96`, `audit:first-pass §2.1 (C-2)`, `spec:§6.2`, `spec:§6.3` |
 | TC-REG-05 | `#97` — `this reference §9.1 / totals.triage counts parked NEEDS-TRIAGE tasks`; `§9 / prime` | regression | cli | NEEDS-TRIAGE task, then `park --why R` → `prime --json` → the task is absent from `triage[]` **and** uncounted by `totals.triage` (parked leaves `ready` AND the triage queue), while `totals.parked` counts it | `#97`, `audit:first-pass §2.1 (H-1)`, `spec:§6.2`, `spec:§11.1` |
 | TC-REG-06 | `#98` — bundle; the ten surfaces the task names (no single oracle cell) | regression | cli | one checklist case, all ten items: (1) `story start` on an IN-PROGRESS story is not refused by a WIP message naming that same story; (2) `list --status A,B` does not silently match nothing at exit 0; (3) a repeated gate skip-mark does not silently overwrite the recorded moment; (4) `link archive` on an already-archived live `home` refuses readably; (5) `r11.go`'s "never fails the run" comment matches the no-git abort path (source check); (6) `load --force` prints its discarding summary only **after** the dump parses; (7) a whitespace-only `--resolution`/`--reason` is refused; (8) the use-`reopen` message uses one reference form throughout; (9) the overlap warning names every overlapping root, not only the first; (10) `normalizeGit`'s unparseable-date refusal is reachable or gone (source check) | `#98`, `audit:first-pass §2.3`, `audit:second-pass §2.1` |

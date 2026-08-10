@@ -87,10 +87,32 @@ func refuseTerminalEpicExcept(ctx context.Context, tx *sql.Tx, slug, verb string
 			return nil
 		}
 	}
-	return refuse("terminal",
-		"epic:%s is %s; post-close work is a V-row (worklog add --story V-N) "+
-			"or a correction row (worklog add --corrects N) — %s cannot reopen a closed record",
-		slug, status, verb)
+	return refuse("terminal", "epic:%s is %s; %s — %s cannot reopen a closed record",
+		slug, status, terminalEpicRoutes(status), verb)
+}
+
+// terminalEpicRoutes names the post-close vocabulary that the epic's OWN
+// terminal status still admits — the guard's half of the rule
+// `terminal-route-clauses-apply` established for `worklog add`'s refusals: a
+// route this guard refuses is not a route its own message may name.
+//
+// The clause was one sentence for both statuses and named the V-row on a
+// DISSOLVED epic, where `requireClosedEpic` refuses it (V-rows are
+// CLOSED-only — §6.2's `worklog` row, and `worklog.go`'s comparison against
+// CLOSED). That closed a referral cycle from the other end: `worklog add`
+// sent the agent here, and this refusal sent it back (task #161, the residue
+// #101's landing recorded as deliberately left standing).
+//
+// §6.4's closed list also holds artifact links and `edit --detach`, and
+// neither is named here: this clause answers "where does the WORK go", and
+// those two are, respectively, ordinary documentation and the repair the
+// `reopen` refusal already names at its own door.
+func terminalEpicRoutes(status string) string {
+	const correction = "a correction row (worklog add --corrects N)"
+	if status == epicDissolved {
+		return correction + " is the only append a DISSOLVED epic admits"
+	}
+	return "post-close work is a V-row (worklog add --story V-N) or " + correction
 }
 
 // epicIsTerminal reports whether the epic is in a terminal state, along

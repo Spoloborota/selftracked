@@ -279,7 +279,7 @@ func epicShowFull(e *cli.Env, slug string) error {
 			// The forward artifact lookup (amendment
 			// `show-verbs-print-linked-artifacts`): R3's on-disk guarantee
 			// needs a reader, or a linked ADR is invisible.
-			{"artifacts", `SELECT ` + artifactLineSQL + `
+			{jsonArtifactsKey, `SELECT ` + artifactLineSQL + `
 			               FROM epic_artifacts l JOIN artifacts a ON a.id = l.artifact
 			               WHERE l.epic = ? ORDER BY a.class, a.scope, a.relpath`},
 			{"worklog", `SELECT seq || ' ' || story || ' ' || state || ' ' || commits || ' ' || note
@@ -289,14 +289,9 @@ func epicShowFull(e *cli.Env, slug string) error {
 			// One JSON document (§6.1: --json on every verb means machine-
 			// readable output, not a JSON line followed by plain text —
 			// found by the S10 dogfood as task #6).
-			var goal, status string
-			err := db.QueryRowContext(ctx,
-				`SELECT goal, status FROM epics WHERE slug = ?`, slug).Scan(&goal, &status)
-			if errors.Is(err, sql.ErrNoRows) {
-				return refuse("not-found", "no epic %q", slug)
-			}
+			goal, status, err := epicHeader(ctx, db, slug)
 			if err != nil {
-				return fmt.Errorf("read epic: %w", err)
+				return err
 			}
 			doc := map[string]any{jsonEpicKey: slug, jsonGoalKey: goal, jsonStatusKey: status}
 			for _, sec := range sections {
@@ -308,9 +303,13 @@ func epicShowFull(e *cli.Env, slug string) error {
 			}
 			return printJSON(e, doc)
 		}
-		if err := showEpic(ctx, e, db, slug); err != nil {
+		// The header alone: this verb prints its own `artifacts` section
+		// below, so showEpic's forward listing (task #110) would double it.
+		goal, status, err := epicHeader(ctx, db, slug)
+		if err != nil {
 			return err
 		}
+		printEpicHeadline(e, slug, status, goal)
 		for _, sec := range sections {
 			lines, err := sectionLines(ctx, db, sec.q, slug)
 			if err != nil {

@@ -329,6 +329,9 @@ func storyDB(t *testing.T, dod, consumes, produces string) *sql.DB {
 // at the mutation because that is where the prior read has to happen: only
 // inside the same transaction is the value it reads the one the UPDATE
 // overwrites.
+//
+// `title` rides the same assertion since `story-titles-are-editable` (task
+// #95): it is the fourth field of the same list and is recorded the same way.
 func TestEditStoryLogsBothOperands(t *testing.T) {
 	t.Parallel()
 
@@ -338,7 +341,10 @@ func TestEditStoryLogsBothOperands(t *testing.T) {
 	var events []Event
 	err := inTx(t, db, func(tx *sql.Tx) error {
 		var editErr error
-		events, editErr = editStory(t.Context(), tx, r, "second dod", "second consumes", "second produces")
+		events, editErr = editStory(t.Context(), tx, r, editFields{
+			title: "second title", dod: "second dod",
+			consumes: "second consumes", produces: "second produces",
+		})
 
 		return editErr
 	})
@@ -351,7 +357,8 @@ func TestEditStoryLogsBothOperands(t *testing.T) {
 	if got, want := events[0].Entity, "epic:e/S1"; got != want {
 		t.Errorf("entity is %q, want %q", got, want)
 	}
-	want := "dod: first dod→second dod; " +
+	want := "title: t→second title; " +
+		"dod: first dod→second dod; " +
 		"consumes: first consumes→second consumes; " +
 		"produces: first produces→second produces"
 	if events[0].Detail != want {
@@ -373,7 +380,7 @@ func TestEditStoryBoundsBothOperands(t *testing.T) {
 	var events []Event
 	err := inTx(t, db, func(tx *sql.Tx) error {
 		var editErr error
-		events, editErr = editStory(t.Context(), tx, r, strings.Repeat("y", editPrefix+5), "", "")
+		events, editErr = editStory(t.Context(), tx, r, editFields{dod: strings.Repeat("y", editPrefix+5)})
 
 		return editErr
 	})
@@ -399,7 +406,7 @@ func TestEditStoryLeavesTheEmptyOldSideEmpty(t *testing.T) {
 	var events []Event
 	err := inTx(t, db, func(tx *sql.Tx) error {
 		var editErr error
-		events, editErr = editStory(t.Context(), tx, r, "a dod", "", "")
+		events, editErr = editStory(t.Context(), tx, r, editFields{dod: "a dod"})
 
 		return editErr
 	})
@@ -421,7 +428,7 @@ func TestEditStoryRefusesAnAbsentStory(t *testing.T) {
 	r := ref.Ref{Kind: ref.Story, Epic: "e", Story: "S9"}
 
 	err := inTx(t, db, func(tx *sql.Tx) error {
-		_, editErr := editStory(t.Context(), tx, r, "a dod", "", "")
+		_, editErr := editStory(t.Context(), tx, r, editFields{dod: "a dod"})
 
 		return editErr
 	})

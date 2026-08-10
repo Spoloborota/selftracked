@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
@@ -122,6 +123,59 @@ func TestRefuseTerminalEpicExcept(t *testing.T) {
 			})
 			if got := refusalCode(err); got != tc.want {
 				t.Fatalf("refuseTerminalEpicExcept = %q (%v), want %q", got, err, tc.want)
+			}
+		})
+	}
+}
+
+// TestTerminalEpicRefusalNamesOnlyAdmittedRoutes is the guard's own half of
+// the rule `terminal-route-clauses-apply` established for `worklog add`: a
+// route the terminal-epic guard itself refuses is not a route its refusal
+// may name. The clause said "post-close work is a V-row (worklog add --story
+// V-N) or a correction row" on BOTH terminal statuses, and on a DISSOLVED
+// epic `requireClosedEpic` refuses the V-row — so the refusal that turned an
+// agent away sent it at a door that turns it away again (task #161, the
+// residue #101's landing recorded as left standing).
+//
+// The status token is asserted in both rows so a clause that dropped it
+// while gaining its branch would still be caught.
+func TestTerminalEpicRefusalNamesOnlyAdmittedRoutes(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		status string
+		want   []string
+		absent []string
+	}{
+		"a CLOSED epic names the V-row and the correction row": {
+			status: epicClosed,
+			want:   []string{"CLOSED", "worklog add --story V-N", "worklog add --corrects N"},
+		},
+		"a DISSOLVED epic names the correction row alone": {
+			status: epicDissolved,
+			want:   []string{"DISSOLVED", "worklog add --corrects N"},
+			absent: []string{"V-N", "V-row"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			db := guardDB(t, tc.status, false)
+			err := inTx(t, db, func(tx *sql.Tx) error {
+				return refuseTerminalEpic(context.Background(), tx, "e", "story add")
+			})
+			if got := refusalCode(err); got != "terminal" {
+				t.Fatalf("refuseTerminalEpic on a %s epic = %q (%v), want terminal", tc.status, got, err)
+			}
+			msg := err.Error()
+			for _, want := range tc.want {
+				if !strings.Contains(msg, want) {
+					t.Errorf("the %s clause must name %q, got %q", tc.status, want, msg)
+				}
+			}
+			for _, absent := range tc.absent {
+				if strings.Contains(msg, absent) {
+					t.Errorf("the %s clause must not name %q — the guard refuses it; got %q",
+						tc.status, absent, msg)
+				}
 			}
 		})
 	}
