@@ -2911,7 +2911,7 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 8: **1567 cases** across 28 section prefixes —
+As of revision 9: **1567 cases** across 28 section prefixes —
 `contract` 1342, `pending` 13, `char` 183, `regression` 29.
 
 | Prefix | Cases | Prefix | Cases |
