@@ -32,3 +32,4 @@ __pycache__/
 /.selftracked/dump.hash
 /.selftracked/skip-pending
 /.selftracked/instance.salt*
+.critic-ledger/
