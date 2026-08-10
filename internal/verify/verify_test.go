@@ -749,12 +749,50 @@ func TestR11InSitu(t *testing.T) {
 	// process-global git config state through its own repo anyway.
 	t.Run("hooksPath-points-at-ours-clears", func(t *testing.T) {
 		h := newHarness(t)
+		// The generated pair must actually BE there and be executable: since
+		// rev 3.48 the location satisfies the first clause by resolving to a
+		// directory that holds them, never by name. An empty directory is
+		// the TC-HOOKS-46 state, one directory below.
+		writeGeneratedHooks(t, h.dir, 0o750)
+		git(t, h.root, "config", "core.hooksPath", ".selftracked/hooks")
+		if hasRule(h.verify(false).Advisory, "R11") {
+			t.Fatal("R11 must clear when the effective hooks dir IS .selftracked/hooks and holds both hooks")
+		}
+	})
+
+	t.Run("hooksPath-at-ours-without-the-hook-files-warns", func(t *testing.T) {
+		h := newHarness(t)
 		if err := os.MkdirAll(filepath.Join(h.dir, "hooks"), 0o750); err != nil {
 			t.Fatal(err)
 		}
 		git(t, h.root, "config", "core.hooksPath", ".selftracked/hooks")
-		if hasRule(h.verify(false).Advisory, "R11") {
-			t.Fatal("R11 must clear when the effective hooks dir IS .selftracked/hooks")
+		msgs := rulesNamed(h.verify(false).Advisory, "R11")
+		if len(msgs) != len(generatedHooks) {
+			t.Fatalf("an empty generated hooks dir must warn once per hook; got %v", msgs)
+		}
+	})
+
+	t.Run("dangling-hooksPath-warns", func(t *testing.T) {
+		h := newHarness(t)
+		git(t, h.root, "config", "core.hooksPath", ".selftracked/hooks")
+		// The directory the value names was never created: git runs no hook
+		// at all, which is the exact state the rule exists to warn about.
+		msgs := rulesNamed(h.verify(false).Advisory, "R11")
+		if len(msgs) != len(generatedHooks) {
+			t.Fatalf("a dangling core.hooksPath must warn once per hook; got %v", msgs)
+		}
+	})
+
+	t.Run("non-executable-generated-hook-warns", func(t *testing.T) {
+		h := newHarness(t)
+		writeGeneratedHooks(t, h.dir, 0o750)
+		if err := os.Chmod(filepath.Join(h.dir, "hooks", "pre-commit"), 0o640); err != nil {
+			t.Fatal(err)
+		}
+		git(t, h.root, "config", "core.hooksPath", ".selftracked/hooks")
+		msgs := rulesNamed(h.verify(false).Advisory, "R11")
+		if len(msgs) != 1 || !strings.Contains(msgs[0], "pre-commit") {
+			t.Fatalf("only the non-executable hook must warn; got %v", msgs)
 		}
 	})
 
@@ -775,6 +813,31 @@ func TestR11InSitu(t *testing.T) {
 			t.Fatal("a hook that exists but does not chain the counterpart must warn")
 		}
 	})
+}
+
+// generatedHooks names the pair §9 generates. The rule's own list lives in
+// package verify; this suite is external to it, so it states the two names
+// it drives rather than reaching for an unexported variable.
+var generatedHooks = []string{"pre-commit", "post-commit"}
+
+// writeGeneratedHooks installs the pair `init` generates into the tracker's
+// own hooks directory, executable, so a test can reach the state R11's first
+// clause is satisfied by.
+func writeGeneratedHooks(t *testing.T, dir string, dirMode os.FileMode) {
+	t.Helper()
+	hooks := filepath.Join(dir, "hooks")
+	if err := os.MkdirAll(hooks, dirMode); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range generatedHooks {
+		path := filepath.Join(hooks, name)
+		if err := os.WriteFile(path, []byte("#!/bin/sh\nexit 0\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(path, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func writeHook(t *testing.T, root, name, body string) {

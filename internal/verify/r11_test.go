@@ -1,6 +1,13 @@
 package verify
 
-import "testing"
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
 
 // TestHookReferencesVariantTable is R11's variant table (INV-308, INV-496):
 // the textual matcher must accept the canonical chaining line and its
@@ -60,5 +67,238 @@ func TestHookReferencesStatedResidual(t *testing.T) {
 	line := `echo "#x"; .selftracked/hooks/pre-commit`
 	if hookReferences([]byte(line), "pre-commit") {
 		t.Fatal("stated residual changed: the naive strip now sees past a quoted '#' — update INV-309 deliberately")
+	}
+}
+
+// TestHookLocationVariantTable is the LOCATION half of R11's variant table
+// (§7's variant-table clause, rev 3.48). The matcher table above asks what a
+// hook file says; these rows ask which directory git will run hooks from and
+// what is actually in it — the amendment
+// `r11-requires-the-location-to-exist` and its second-pass addendum. Three
+// failure directions ride here, all fail-open before the amendment: a
+// location that does not exist satisfying the rule by NAME, a relative
+// `core.hooksPath` compared against the wrong base, and a hook file git will
+// not run because it carries no executable bit.
+//
+// The rows drive r11 itself against real repositories: the resolution is
+// git's answer, not a string this test could have written both sides of.
+func TestHookLocationVariantTable(t *testing.T) {
+	// t.Setenv, so no t.Parallel: r11 shells out to git, which would
+	// otherwise read the developer's own global core.hooksPath.
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_SYSTEM", os.DevNull)
+
+	cases := []struct {
+		label string
+		// build lays out a repository and returns the tracker's instance dir.
+		build func(t *testing.T) string
+		// want is one entry per expected finding, in report order; each entry
+		// lists substrings the finding must carry.
+		want [][]string
+	}{
+		{
+			label: "hooksPath-at-the-generated-dir-holding-both-hooks",
+			build: func(t *testing.T) string {
+				t.Helper()
+				root := initRepo(t)
+				dir := trackerDir(t, root)
+				writeGeneratedPair(t, dir)
+				gitIn(t, root, "config", "core.hooksPath", ".selftracked/hooks")
+				return dir
+			},
+		},
+		{
+			label: "absolute-hooksPath-at-the-generated-dir",
+			build: func(t *testing.T) string {
+				t.Helper()
+				root := initRepo(t)
+				dir := trackerDir(t, root)
+				writeGeneratedPair(t, dir)
+				gitIn(t, root, "config", "core.hooksPath", filepath.Join(dir, "hooks"))
+				return dir
+			},
+		},
+		{
+			// The hole the amendment closes: the value still NAMES the
+			// generated directory, git runs no hook at all, and the lexical
+			// comparison used to read that as "the location IS ours".
+			label: "dangling-hooksPath-naming-the-generated-dir",
+			build: func(t *testing.T) string {
+				t.Helper()
+				root := initRepo(t)
+				dir := trackerDir(t, root)
+				gitIn(t, root, "config", "core.hooksPath", ".selftracked/hooks")
+				return dir
+			},
+			want: [][]string{
+				{"pre-commit hook is missing", "hooks"},
+				{"post-commit hook is missing", "hooks"},
+			},
+		},
+		{
+			label: "generated-dir-missing-one-hook",
+			build: func(t *testing.T) string {
+				t.Helper()
+				root := initRepo(t)
+				dir := trackerDir(t, root)
+				writeGeneratedPair(t, dir)
+				if err := os.Remove(filepath.Join(dir, "hooks", "post-commit")); err != nil {
+					t.Fatal(err)
+				}
+				gitIn(t, root, "config", "core.hooksPath", ".selftracked/hooks")
+				return dir
+			},
+			want: [][]string{{"post-commit hook is missing"}},
+		},
+		{
+			label: "generated-hook-without-the-executable-bit",
+			build: func(t *testing.T) string {
+				t.Helper()
+				root := initRepo(t)
+				dir := trackerDir(t, root)
+				writeGeneratedPair(t, dir)
+				if err := os.Chmod(filepath.Join(dir, "hooks", "pre-commit"), 0o640); err != nil {
+					t.Fatal(err)
+				}
+				gitIn(t, root, "config", "core.hooksPath", ".selftracked/hooks")
+				return dir
+			},
+			want: [][]string{{"pre-commit hook at", "is not executable"}},
+		},
+		{
+			// Relativity, accepted side: the tracker sits one directory below
+			// the repository root and the value is correct FROM THAT ROOT,
+			// which is the only base git uses. It must compare equal.
+			label: "relative-hooksPath-correct-from-the-repository-root",
+			build: func(t *testing.T) string {
+				t.Helper()
+				root := initRepo(t)
+				dir := trackerDir(t, filepath.Join(root, "proj"))
+				writeGeneratedPair(t, dir)
+				gitIn(t, root, "config", "core.hooksPath", "proj/.selftracked/hooks")
+				return dir
+			},
+		},
+		{
+			// Relativity, refused side: the same layout with a value that is
+			// only right when read from the tracker's own directory. Git
+			// resolves it at the repository root, finds nothing, and runs no
+			// hook — so R11 must warn, however the string reads.
+			label: "relative-hooksPath-correct-only-from-the-tracker-dir",
+			build: func(t *testing.T) string {
+				t.Helper()
+				root := initRepo(t)
+				dir := trackerDir(t, filepath.Join(root, "proj"))
+				writeGeneratedPair(t, dir)
+				gitIn(t, root, "config", "core.hooksPath", ".selftracked/hooks")
+				return dir
+			},
+			want: [][]string{
+				{"pre-commit hook is missing"},
+				{"post-commit hook is missing"},
+			},
+		},
+		{
+			label: "unset-hooksPath-with-no-incumbent-hooks",
+			build: func(t *testing.T) string {
+				t.Helper()
+				root := initRepo(t)
+				dir := trackerDir(t, root)
+				writeGeneratedPair(t, dir)
+				return dir
+			},
+			want: [][]string{
+				{"pre-commit hook is missing"},
+				{"post-commit hook is missing"},
+			},
+		},
+		{
+			// The second clause is untouched by the amendment: an incumbent
+			// location whose hooks chain the generated pair still clears.
+			label: "incumbent-location-with-both-hooks-chained",
+			build: func(t *testing.T) string {
+				t.Helper()
+				root := initRepo(t)
+				dir := trackerDir(t, root)
+				writeGeneratedPair(t, dir)
+				for _, name := range hookNames {
+					writeExec(t, filepath.Join(root, ".git", "hooks", name),
+						"#!/bin/sh\nexec .selftracked/hooks/"+name+" \"$@\"\n")
+				}
+				return dir
+			},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.label, func(t *testing.T) {
+			got, err := r11(context.Background(), c.build(t))
+			if err != nil {
+				t.Fatalf("r11: %v", err)
+			}
+			if len(got) != len(c.want) {
+				t.Fatalf("%d findings, want %d: %v", len(got), len(c.want), got)
+			}
+			for i, want := range c.want {
+				if got[i].Rule != ruleR11 {
+					t.Fatalf("finding %d is %s, want R11", i, got[i].Rule)
+				}
+				for _, frag := range want {
+					if !strings.Contains(got[i].Message, frag) {
+						t.Fatalf("finding %d = %q, want it to carry %q", i, got[i].Message, frag)
+					}
+				}
+			}
+		})
+	}
+}
+
+// initRepo is a fresh git repository in a temp directory.
+func initRepo(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	gitIn(t, root, "init")
+	return root
+}
+
+// trackerDir creates base/.selftracked (base included) and returns it. The
+// rule reads no database, so the directory alone is the tracker r11 needs.
+func trackerDir(t *testing.T, base string) string {
+	t.Helper()
+	dir := filepath.Join(base, ".selftracked")
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// writeGeneratedPair installs the two hooks §9 generates, executable.
+func writeGeneratedPair(t *testing.T, dir string) {
+	t.Helper()
+	for _, name := range hookNames {
+		writeExec(t, filepath.Join(dir, "hooks", name), "#!/bin/sh\nexit 0\n")
+	}
+}
+
+// writeExec writes body at path (creating its directory) and makes it
+// executable — the mode git requires before it will run a hook.
+func writeExec(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o750); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// gitIn runs git in dir, failing the test on a non-zero exit.
+func gitIn(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
 }

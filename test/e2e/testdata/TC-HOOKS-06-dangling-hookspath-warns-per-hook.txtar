@@ -1,0 +1,33 @@
+# TC-HOOKS-06 (E-HOOKS / hooksPath points at .selftracked/hooks ×
+# .selftracked/hooks deleted): a `core.hooksPath` that still NAMES the
+# generated directory after that directory is gone must warn per hook,
+# naming what is missing — the amendment
+# `r11-requires-the-location-to-exist` (spec §7 R11, rev 3.48).
+#
+# This is the fail-open hole the amendment closes, and it is the whole
+# reason R11 exists: in this configuration git runs no hook at all, so
+# every commit bypasses the gate chain, while the rule's own wording used
+# to let the location satisfy it BY NAME and report nothing.
+#
+# The tracker itself is left intact — deleting all of `.selftracked/` would
+# take the database with it, and `verify` would refuse before any rule ran.
+# The state under test is the CONFIGURATION pointing at a directory that no
+# longer holds hooks, which is exactly what abandonment leaves behind.
+
+exec git init
+expectexit 0 selftracked init
+
+# Activated and healthy: R11 is silent for both hooks.
+exec git config core.hooksPath .selftracked/hooks
+expectexit 0 selftracked verify
+! stdout 'R11'
+
+# Abandonment: the generated directory goes, the configuration stays.
+rm .selftracked/hooks
+expectexit 0 selftracked verify
+stdout 'warn R11: pre-commit hook is missing from the effective hook location'
+stdout 'warn R11: post-commit hook is missing from the effective hook location'
+
+# Advisory, not red: the warning never changes the exit code (§7).
+stdout '0 violation\(s\), 2 advisory'
+! stdout 'FAIL R11'

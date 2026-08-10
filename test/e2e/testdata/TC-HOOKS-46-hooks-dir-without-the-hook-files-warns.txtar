@@ -1,0 +1,35 @@
+# TC-HOOKS-46 (E-HOOKS / §7.6.1, R11's existence condition): a
+# `core.hooksPath` that resolves to a directory which EXISTS but holds no
+# hook file warns per hook, naming what is missing (spec §7 R11, rev 3.48 —
+# amendment `r11-requires-the-location-to-exist`).
+#
+# The directory existing is not the condition; holding the generated hooks
+# is. A location git can chdir into but finds nothing to run in leaves the
+# commit boundary exactly as ungated as a deleted one.
+
+exec git init
+expectexit 0 selftracked init
+exec git config core.hooksPath .selftracked/hooks
+
+# Both generated hooks removed, the directory left in place.
+rm .selftracked/hooks/pre-commit
+rm .selftracked/hooks/post-commit
+exists .selftracked/hooks
+
+expectexit 0 selftracked verify
+stdout 'warn R11: pre-commit hook is missing from the effective hook location'
+stdout 'warn R11: post-commit hook is missing from the effective hook location'
+stdout '0 violation\(s\), 2 advisory'
+
+# Restoring ONE hook clears exactly one finding: the rule is evaluated per
+# hook, so a half-populated location is reported for the half that is gone.
+cp spare/pre-commit .selftracked/hooks/pre-commit
+chmod 755 .selftracked/hooks/pre-commit
+expectexit 0 selftracked verify
+! stdout 'pre-commit hook is missing'
+stdout 'warn R11: post-commit hook is missing'
+stdout '0 violation\(s\), 1 advisory'
+
+-- spare/pre-commit --
+#!/bin/sh
+exit 0

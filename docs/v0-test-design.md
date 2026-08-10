@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 3, 2026-08-10.
+Revision 4, 2026-08-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -24,6 +24,10 @@ rows that pinned the pre-fix door are re-pointed at the amended contract.
 Revision 3 records the second, task **#128**: the twelve `pending` rows of
 the path-root bound are `contract`, and the three paired rows that pinned
 the pre-fix doors and the pre-fix resolution base travel with them.
+Revision 4 records the third, task **#126**: R11's four `pending` rows —
+the existence, mode and relativity conditions of the effective hook
+location — are `contract`, and the `char` row that pinned the pre-fix
+lexical comparison is re-pinned on the answered register entry.
 
 ## 1. How to read this document
 
@@ -1842,10 +1846,14 @@ sits **before** the triage and is its own class. (iii) *post-commit warning
 input* — a commit touching `meta.production_globs` paths × a message
 carrying `#NN` / carrying an epic slug / carrying neither; plus the
 non-production-path class, `production_globs` being the warning's whole
-input. (iv) *R11 hook-location resolution* (the #126 contract) — resolves to
-a directory holding both hooks executable / does not exist / exists without a
-hook file / holds a non-executable hook / matches by path string but
-resolves elsewhere against the repository root.
+input. (iv) *R11 hook-location resolution* (the #126 contract, landed) —
+resolves to a directory holding both hooks executable / does not exist /
+exists without a hook file / holds a non-executable hook / matches by path
+string but resolves elsewhere against the repository root. Those four rows
+are `contract` since the landing, and the `char` row that pinned the
+pre-fix lexical comparison (TC-HOOKS-07) was re-pinned with them under the
+acceptance wiring's paired-case clause
+(`docs/v0-refactoring-testing-spec.md` §5).
 
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
@@ -1854,8 +1862,8 @@ resolves elsewhere against the repository root.
 | TC-HOOKS-03 | `E-HOOKS / hooksPath points at .selftracked/hooks × a commit` | contract | cli | same activation, binary on `PATH` → `git commit` → the generated gate runs (verify gate + staged refresh) | spec:§9 |
 | TC-HOOKS-04 | `E-HOOKS / hooksPath points at .selftracked/hooks × a commit` | contract | cli | same activation, `command -v selftracked` fails → `git commit` → one stderr line ("binary not installed — gate skipped"), hook exits 0, commit succeeds, no gate runs, no R15 marker written | spec:§9 |
 | TC-HOOKS-05 | `E-HOOKS / hooksPath points at .selftracked/hooks × init re-run` | contract | cli | same activation → `init` re-run → prints no takeover command (the §9 disjunction's first disjunct holds: `core.hooksPath` is set) | spec:§9 |
-| TC-HOOKS-06 | `E-HOOKS / hooksPath points at .selftracked/hooks × .selftracked/ deleted` | pending | cli | `core.hooksPath` still naming `.selftracked/hooks` after the directory is deleted → `verify` → warns **per hook**, naming what is missing, exactly like an unchained one | pending #126; spec:§7 R11 (rev 3.48) |
-| TC-HOOKS-07 | `E-HOOKS / hooksPath points at .selftracked/hooks × .selftracked/ deleted` | char | cli | same state, shipped binary → `verify` → R11 compares the path lexically and stays silent; today's fail-open posture, pinned so the hole is visible until #126 lands | audit:second-pass §2.2; audit:first-pass §2.2 (F-2); #126 |
+| TC-HOOKS-06 | `E-HOOKS / hooksPath points at .selftracked/hooks × .selftracked/ deleted` | contract | cli | `core.hooksPath` still naming `.selftracked/hooks` after the hook directory is deleted → `verify` → warns **per hook**, naming what is missing, exactly like an unchained one, and the run still exits 0; the tracker itself is left in place, since deleting it would make `verify` refuse before any rule ran | spec:§7 R11 (rev 3.48), #126 |
+| TC-HOOKS-07 | `E-HOOKS / hooksPath points at .selftracked/hooks × .selftracked/ deleted` | char | cli | same state, shipped binary → `verify` → the lexical path comparison is gone: the state that was silent warns per hook, so a return of the pre-fix silence is drift this row catches; re-pinned when #126 landed, its register entry (`SS-31` shape (b)) withdrawn on §7 R11's own sentence | audit:second-pass §2.2; audit:first-pass §2.2 (F-2); #126 |
 | TC-HOOKS-08 | `E-HOOKS / incumbent location, both hooks chained (references outside a comment) × R11 (verify, full runs only)` | contract | cli | incumbent `.git/hooks` pre-commit and post-commit each reference their `.selftracked/hooks/` counterpart outside a comment → `verify` → silent | spec:§7 R11 |
 | TC-HOOKS-09 | `E-HOOKS / incumbent location, both hooks chained (references outside a comment) × a commit` | contract | cli | same → `git commit` → the incumbent runs and its chained lines invoke the generated pair | spec:§9 |
 | TC-HOOKS-10 | `E-HOOKS / incumbent location, both hooks chained (references outside a comment) × init re-run` | contract | cli | same → `init` re-run → prints no takeover command (second disjunct: the incumbent hook location is non-empty) | spec:§9 |
@@ -1894,9 +1902,9 @@ resolves elsewhere against the repository root.
 | TC-HOOKS-43 | `E-HOOKS / invariant 4(d)` | contract | cli | same recipe → both printed lines carry an existence guard around their `.selftracked/hooks/` counterpart | spec:§9 |
 | TC-HOOKS-44 | `E-HOOKS / invariant 4(d)` | contract | cli | chained incumbent, generated hook present but **non-executable** → `git commit` → the guard treats it as absent, the line is a no-op, the commit succeeds | spec:§9 |
 | TC-HOOKS-45 | `E-HOOKS / invariant 4(e)` | contract | cli | same recipe → both lines invoke the generated script as a **subprocess**, never `source`, so the script's internal `exit` cannot terminate the incumbent hook | spec:§9 |
-| TC-HOOKS-46 | `E-HOOKS / §7.6.1 (R11 existence condition, #126 fixture 2)` | pending | cli | `core.hooksPath` resolving to a directory that exists but holds **no** hook file → `verify` → warns per hook, naming what is missing | pending #126; spec:§7 R11 (rev 3.48) |
-| TC-HOOKS-47 | `E-HOOKS / §7.6.1 (R11 mode condition, #126 fixture 3)` | pending | cli | `core.hooksPath` resolving to a directory holding a **non-executable** generated hook → `verify` → warns for that hook; git would not run it, so it does not satisfy the rule | pending #126; spec:§7 R11 (rev 3.48) |
-| TC-HOOKS-48 | `E-HOOKS / §7.6.1 (R11 relativity condition, #126 fixture 4)` | pending | cli | `core.hooksPath` whose string is `.selftracked/hooks` but which does not resolve, **against the repository root**, to the generated directory (verify invoked from a subdirectory) → `verify` → warns; the rule never matches by path string | pending #126; spec:§7 R11 (rev 3.48) |
+| TC-HOOKS-46 | `E-HOOKS / §7.6.1 (R11 existence condition, #126 fixture 2)` | contract | cli | `core.hooksPath` resolving to a directory that exists but holds **no** hook file → `verify` → warns per hook, naming what is missing; restoring one hook clears exactly that hook's finding, the rule being evaluated per hook | spec:§7 R11 (rev 3.48), #126 |
+| TC-HOOKS-47 | `E-HOOKS / §7.6.1 (R11 mode condition, #126 fixture 3)` | contract | cli | `core.hooksPath` resolving to a directory holding a **non-executable** generated hook → `verify` → warns for that hook and only that hook; git would not run it, so it does not satisfy the rule, and restoring the bit clears the finding | spec:§7 R11 (rev 3.48), #126 |
+| TC-HOOKS-48 | `E-HOOKS / §7.6.1 (R11 relativity condition, #126 fixture 4)` | contract | cli | tracker one directory below the repository root, so the two candidate bases differ: a relative `core.hooksPath` whose string is `.selftracked/hooks` — right from the tracker's own directory, wrong where git reads it — → `verify` → warns; the same directory named as the repository root sees it (`proj/.selftracked/hooks`) → silent. The rule never matches by path string, and it resolves where git runs hooks from | spec:§7 R11 (rev 3.48), #126 |
 
 ### 5.7 TC-SCAF — E-SCAFFOLD (the reference §7.7)
 
@@ -2848,8 +2856,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 3: **1564 cases** across 28 section prefixes —
-`contract` 1328, `pending` 26, `char` 181, `regression` 29.
+As of revision 4: **1564 cases** across 28 section prefixes —
+`contract` 1332, `pending` 22, `char` 181, `regression` 29.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -2868,10 +2876,10 @@ As of revision 3: **1564 cases** across 28 section prefixes —
 | TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 29 | TC-SW | 21 |
 
-The `pending` cases trace to the routed amendment tasks #126, #127,
-#130, #131, #132, #133, #134, #135 (#129 landed, its nine rows now
-`contract`; #128 landed, its twelve now `contract` too); the `regression`
-rows to #93–#98 and #101–#123, one row per task. When one of those tasks
+The `pending` cases trace to the routed amendment tasks #127, #130, #131,
+#132, #133, #134, #135 (#129 landed, its nine rows now `contract`; #128
+landed, its twelve now `contract` too; #126 landed, its four with them);
+the `regression` rows to #93–#98 and #101–#123, one row per task. When one of those tasks
 lands, its `pending`/`regression` cases flip from expected-fail to
 required-pass, and the flip is the landing's acceptance evidence — phase
 4 wires that mechanism.

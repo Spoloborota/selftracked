@@ -1,0 +1,40 @@
+# TC-HOOKS-48 (E-HOOKS / §7.6.1, R11's relativity condition): a relative
+# `core.hooksPath` is resolved against the REPOSITORY ROOT — the directory
+# git runs hooks from — and never against the directory `verify` happens to
+# run in (spec §7 R11, rev 3.48; the amendment's second-pass addendum on
+# path-comparison relativity).
+#
+# The tracker here sits one directory below the repository root, so the two
+# bases differ and the rule's answer must follow git's. Both directions are
+# fixtured, because both are wrong in the shipped rule: the value that only
+# looks right from the tracker's own directory must WARN (git resolves it at
+# the root, finds nothing, runs no hook), and the value that is right from
+# the root must be SILENT (the gate really is active).
+
+exec git init
+mkdir proj
+cd proj
+expectexit 0 selftracked init
+
+# Refused side: `.selftracked/hooks` names the generated directory as seen
+# from here, but git reads it at the repository root one level up, where
+# there is no such directory.
+exec git config core.hooksPath .selftracked/hooks
+expectexit 0 selftracked verify
+stdout 'warn R11: pre-commit hook is missing from the effective hook location'
+stdout 'warn R11: post-commit hook is missing from the effective hook location'
+stdout '0 violation\(s\), 2 advisory'
+
+# Accepted side: the same directory, named the way git resolves it. The rule
+# must compare equal — this is the location git will really run hooks from.
+exec git config core.hooksPath proj/.selftracked/hooks
+expectexit 0 selftracked verify
+! stdout 'R11'
+stdout '0 violation\(s\), 0 advisory'
+
+# And the string is never the test: a value that spells the right name at
+# the wrong place stays a warning even though it matches character for
+# character what an activated repository would carry at its root.
+exec git config core.hooksPath .selftracked/hooks
+expectexit 0 selftracked verify
+stdout 'warn R11'

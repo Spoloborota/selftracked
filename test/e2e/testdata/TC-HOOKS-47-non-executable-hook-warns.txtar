@@ -1,0 +1,30 @@
+# TC-HOOKS-47 (E-HOOKS / §7.6.1, R11's mode condition): a generated hook
+# present at the effective location but carrying no executable bit warns for
+# THAT hook — git will not run it, so it does not satisfy the rule (spec §7
+# R11, rev 3.48; the amendment's second-pass addendum on mode-blindness).
+#
+# The same semantics the chaining recipe already applies with its `[ ! -x ]`
+# guard: a non-executable hook counts as absent, "the semantics git itself
+# applies to hooks" (§9). Before this landing R11 read the file's presence
+# alone and called the gate active.
+
+exec git init
+expectexit 0 selftracked init
+exec git config core.hooksPath .selftracked/hooks
+
+# Healthy first: the generated pair is installed executable by init.
+expectexit 0 selftracked verify
+! stdout 'R11'
+
+# One hook loses its executable bit — a checkout under a hostile umask, a
+# core.fileMode=false clone, a hand edit that rewrote the file.
+chmod 644 .selftracked/hooks/pre-commit
+expectexit 0 selftracked verify
+stdout 'warn R11: pre-commit hook at .* is not executable, so git will not run it'
+! stdout 'post-commit'
+stdout '0 violation\(s\), 1 advisory'
+
+# Restoring the bit clears the finding, and nothing else changed.
+chmod 755 .selftracked/hooks/pre-commit
+expectexit 0 selftracked verify
+! stdout 'R11'
