@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 7, 2026-08-10.
+Revision 8, 2026-08-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -52,6 +52,15 @@ five `pending` rows of that domain (`TC-META-08`, `TC-META-09`,
 The landing closes the round trip the load door's own refusal names: the
 value domain is one predicate now, shared by both doors, so a spelling
 `config set` writes is one `load` admits.
+Revision 8 adds one `char` row, `TC-HOOKS-49`, from story S2's close
+critic round: R11's chaining clause carries no executable-bit condition
+— rev 3.48 attached the mode check to the first clause only — so an
+incumbent wrapper that chains the generated pair while git will not run
+it leaves R11 silent. The row pins that silence as a drift guard while
+the amendment proposal `chaining-clause-requires-executability` is open,
+and it asserts no correctness: a failure there is a question for the
+proposal. No existing row changes class, and §13's counts are recomputed
+by the script.
 
 ## 1. How to read this document
 
@@ -1881,7 +1890,14 @@ string but resolves elsewhere against the repository root. Those four rows
 are `contract` since the landing, and the `char` row that pinned the
 pre-fix lexical comparison (TC-HOOKS-07) was re-pinned with them under the
 acceptance wiring's paired-case clause
-(`docs/v0-refactoring-testing-spec.md` §5).
+(`docs/v0-refactoring-testing-spec.md` §5). (v) *R11 chaining-clause mode*
+— §7 attaches the executable-bit condition to the **first** clause only,
+so an incumbent wrapper that chains the generated pair while carrying no
+executable bit is a location git runs nothing from and R11 is silent.
+One `char` row pins that silence while the amendment proposal
+`chaining-clause-requires-executability` is open; it asserts no
+correctness, and a failure there is a question for the proposal, not a
+defect verdict.
 
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
@@ -1933,6 +1949,7 @@ acceptance wiring's paired-case clause
 | TC-HOOKS-46 | `E-HOOKS / §7.6.1 (R11 existence condition, #126 fixture 2)` | contract | cli | `core.hooksPath` resolving to a directory that exists but holds **no** hook file → `verify` → warns per hook, naming what is missing; restoring one hook clears exactly that hook's finding, the rule being evaluated per hook | spec:§7 R11 (rev 3.48), #126 |
 | TC-HOOKS-47 | `E-HOOKS / §7.6.1 (R11 mode condition, #126 fixture 3)` | contract | cli | `core.hooksPath` resolving to a directory holding a **non-executable** generated hook → `verify` → warns for that hook and only that hook; git would not run it, so it does not satisfy the rule, and restoring the bit clears the finding | spec:§7 R11 (rev 3.48), #126 |
 | TC-HOOKS-48 | `E-HOOKS / §7.6.1 (R11 relativity condition, #126 fixture 4)` | contract | cli | tracker one directory below the repository root, so the two candidate bases differ: a relative `core.hooksPath` whose string is `.selftracked/hooks` — right from the tracker's own directory, wrong where git reads it — → `verify` → warns; the same directory named as the repository root sees it (`proj/.selftracked/hooks`) → silent. The rule never matches by path string, and it resolves where git runs hooks from | spec:§7 R11 (rev 3.48), #126 |
+| TC-HOOKS-49 | `E-HOOKS / §7.6.1 (R11's chaining clause and the executable bit)` | char | unit | `core.hooksPath` at an incumbent directory whose pre-commit and post-commit both chain the generated pair **and carry no executable bit** (0644) → R11 → pins today's silence: the mode condition rev 3.48 added rides the FIRST clause only, so a location git will run nothing from still satisfies the chaining clause. The row asserts no correctness — it is the drift guard for a behaviour an open amendment proposal questions, and a failure here is a question for that proposal | chaining-clause-requires-executability (proposed), #126 |
 
 ### 5.7 TC-SCAF — E-SCAFFOLD (the reference §7.7)
 
@@ -2884,8 +2901,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 7: **1566 cases** across 28 section prefixes —
-`contract` 1342, `pending` 13, `char` 182, `regression` 29.
+As of revision 8: **1567 cases** across 28 section prefixes —
+`contract` 1342, `pending` 13, `char` 183, `regression` 29.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -2893,7 +2910,7 @@ As of revision 7: **1566 cases** across 28 section prefixes —
 | TC-CRIT | 59 | TC-DB | 72 |
 | TC-STORY | 110 | TC-SIDE | 55 |
 | TC-WLOG | 48 | TC-SKIP | 23 |
-| TC-TASK | 200 | TC-HOOKS | 48 |
+| TC-TASK | 200 | TC-HOOKS | 49 |
 | TC-TLINK | 45 | TC-SCAF | 46 |
 | TC-ART | 48 | TC-PAIR | 55 |
 | TC-ALINK | 21 | TC-DISP | 43 |

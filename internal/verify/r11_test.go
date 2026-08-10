@@ -228,6 +228,31 @@ func TestHookLocationVariantTable(t *testing.T) {
 				return dir
 			},
 		},
+		{
+			// TC-HOOKS-49 — a CHARACTERIZATION pin, asserting nothing about
+			// what is right. §7's mode condition is attached to the FIRST
+			// clause only: an incumbent location whose wrappers chain the
+			// generated pair but carry no executable bit is a location git
+			// runs nothing from, and R11 stays silent. The row exists so a
+			// change to that silence is a deliberate decision — the open
+			// amendment proposal `chaining-clause-requires-executability`
+			// asks whether the chaining clause should carry the mode check
+			// too; until it is ratified the code follows the ratified text,
+			// and this case is the drift guard, not a verdict.
+			label: "incumbent-chained-wrappers-without-the-executable-bit",
+			build: func(t *testing.T) string {
+				t.Helper()
+				root := initRepo(t)
+				dir := trackerDir(t, root)
+				writeGeneratedPair(t, dir)
+				for _, name := range hookNames {
+					writeNonExec(t, filepath.Join(root, "custom-hooks", name),
+						"#!/bin/sh\nexec .selftracked/hooks/"+name+" \"$@\"\n")
+				}
+				gitIn(t, root, "config", "core.hooksPath", "custom-hooks")
+				return dir
+			},
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.label, func(t *testing.T) {
@@ -290,6 +315,23 @@ func writeExec(t *testing.T, path, body string) {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(path, 0o750); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// writeNonExec writes body at path (creating its directory) with mode 0644 —
+// readable, and exactly the mode git refuses to run a hook in. Its only
+// caller is the characterization pin above, which needs a file that IS a
+// wrapper and is NOT runnable.
+func writeNonExec(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o644); err != nil {
 		t.Fatal(err)
 	}
 }

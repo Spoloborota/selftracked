@@ -1,6 +1,6 @@
 # selftracked v0 — refactoring & testing specification and phase-4 execution plan
 
-Revision 1, 2026-08-10. The deliverable of epic `stabilization` criterion 5
+Revision 2, 2026-08-10. The deliverable of epic `stabilization` criterion 5
 (story S7): the phase-4 specification that settles implementation
 governance, the ordered bug-fix queue, the testability refactoring, and
 the acceptance wiring. Inputs: `docs/v0-test-design.md` (1564 cases, four
@@ -181,9 +181,11 @@ scope-token validation: empty scope, colon-in-scope — its `SS-16` re-set
 half is decision-gated, below), #119 (the runnable classifier's
 strict-`>` boundary — decision-gated, below), #120 (`criteria met`
 swallowing driver errors into `not-found`), #131 (canonical decimal for
-`idle_days`/`prime_cap`), #132 (the three divergence refusals naming
-both directions and the selecting test), #133 (gitignore template
-covering all four staging patterns).
+`idle_days`/`prime_cap` — **landed early**, pulled forward into B1 as the
+blocker of the load door's own round-trip refusal; the id stays listed so
+the queue's accounting keeps every task it was written with), #132 (the
+three divergence refusals naming both directions and the selecting
+test), #133 (gitignore template covering all four staging patterns).
 
 **Decision-gated inside B5.** Two of B5's tasks carry an open question
 in their own notes and take #113's treatment. #118 splits: the
@@ -421,3 +423,10 @@ mechanical and the suite green throughout:
   FULL critic round per the protocol"); that round and its fix-ledger
   are the ratification gate, with the owner's live review deferred to
   pre-push.
+- Revision 2 (2026-08-10, epic `hardening`, story S2's close round): a
+  **non-normative temporal refresh** of §3's batch listing — #131 is
+  marked landed early, having been pulled forward into B1 as the blocker
+  of the load door's round-trip refusal. No batch membership, order,
+  tier, seam or acceptance clause changed, and the ratified rev-1
+  contract stands; the id is annotated rather than deleted so the queue
+  still accounts for every task it was written with.

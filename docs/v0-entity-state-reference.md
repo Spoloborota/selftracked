@@ -1822,7 +1822,8 @@ the dictionary rows: `SS-48`. R2 in `verify` `spec:§7`.
    `+5` and `007`, stored them verbatim, and left R10's reader unable to
    tell them from `5` and `7`, silently voiding the "no verb could have
    written that" tamper argument for configuration values (the canonical
-   check is routed as task **#131**); and `production_globs` is a
+   check landed by task **#131**, as one predicate shared with the load
+   door rather than a second copy); and `production_globs` is a
    parseable glob list in which **emptiness is the sanctioned opt-out**,
    stated as such rather than left as an accident — an empty or
    whitespace-only value disables the post-commit untraced-commit
