@@ -156,6 +156,26 @@ func TestScripts(t *testing.T) {
 					ts.Fatalf("sessionstart hook exited nonzero (the hook must always exit 0): %v", err)
 				}
 			},
+			// nogitpath rewrites the script's PATH to drop every directory
+			// holding an executable `git`, so a following run meets the
+			// environment §6.1 calls infrastructure: the subprocess cannot be
+			// executed at all. Rewriting the variable is the only way a
+			// script reaches that state — testscript installs the registered
+			// commands as real files on PATH (go-internal's exe.go), so
+			// clearing it outright would take `selftracked` with it.
+			"nogitpath": func(ts *testscript.TestScript, neg bool, args []string) {
+				if neg || len(args) != 0 {
+					ts.Fatalf("usage: nogitpath")
+				}
+				var kept []string
+				for _, dir := range filepath.SplitList(ts.Getenv("PATH")) {
+					if dir == "" || holdsGit(dir) {
+						continue
+					}
+					kept = append(kept, dir)
+				}
+				ts.Setenv("PATH", strings.Join(kept, string(filepath.ListSeparator)))
+			},
 			// seeddb builds .selftracked/db.sqlite with one of everything —
 			// there are no creating verbs until S5a, and the dump scenarios
 			// need data to serialize.
@@ -191,4 +211,20 @@ func TestScripts(t *testing.T) {
 			},
 		},
 	})
+}
+
+// holdsGit reports whether dir holds anything called `git`. The test is by
+// NAME and not by mode, deliberately: dropping a directory os/exec would
+// have skipped anyway costs the scenario nothing, while keeping one it would
+// have used leaves git reachable and the scenario silently asserts the wrong
+// state — the two mistakes are not symmetric. The `.exe` spelling rides
+// along so the drop means the same thing on a Windows runner.
+func holdsGit(dir string) bool {
+	for _, name := range []string{"git", "git.exe"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
+			return true
+		}
+	}
+
+	return false
 }

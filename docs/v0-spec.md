@@ -1,6 +1,6 @@
 # selftracked v0 — Specification
 
-Status: **DRAFT, revision 3.70 — for owner review.** Revision history: rev 1 →
+Status: **DRAFT, revision 3.71 — for owner review.** Revision history: rev 1 →
 five-lens adversarial critic round + paper-migration fit analysis + two
 research passes (see `docs/research/`) → rev 2 → second critic round with
 empirical schema testing + delta fit analysis → rev 3 → third (convergence)
@@ -321,7 +321,14 @@ ruling: R12's story half matches a DISSOLVED story on that row, and the
 explicit `stories` section is the one lawful producer of a terminal story with
 no worklog row at all, so without the widening the very corpus the ruling
 declares lawful imported green and left `verify` red (owner ruling on #142,
-`r12-story-half-names-its-discriminator`, §6.2, §10) (rev 3.70) → this
+`r12-story-half-names-its-discriminator`, §6.2, §10) (rev 3.70) → the
+exit-code contract classifies an **external tool** by whether it ran: one
+that could not be executed at all is environment/infrastructure (exit 2),
+one that ran and rejected the request is an ordinary refusal (exit 1),
+closing the boundary #111 left open for `stale`'s git subprocess and stating
+it at the class rather than at that one verb (accepted by delegated ruling
+under the PO #139 autonomous regime,
+`external-tool-failure-names-its-class`, §6.1) (rev 3.71) → this
 revision.
 
 Markers: **[DECIDED]** — settled by the owner. **[RESOLVED-BY-EVIDENCE]** —
@@ -981,7 +988,15 @@ CREATE VIEW v_backlog AS
   (`stale --since`'s leading-dash guard is this class and already exits 2);
   a verb-body refusal exits **1** whatever JSON `code` token it carries, and
   the token `usage` on such a refusal names the caller's mistake, not the
-  exit class (amendment `usage-names-a-code-not-an-exit-class`). The
+  exit class (amendment `usage-names-a-code-not-an-exit-class`). An
+  **external tool** the run shells out to classifies by whether it ran
+  (amendment `external-tool-failure-names-its-class`): one that could not be
+  executed at all — absent from `PATH`, or present and not executable — is an
+  environment/infrastructure failure at exit **2**, nothing having been
+  denied and no answer produced, while one that RAN and rejected the request
+  classifies by the rules above like any other refusal, exit **1**, carrying
+  the tool's own diagnostic (`stale`'s git meeting an unborn `HEAD` or an
+  unknown revision is this half). The
   constraint-vs-infrastructure split relies on
   the driver exposing distinguishable result codes — a §16 verification item;
   fallback is matching on the error type/text, encapsulated in one mapper.

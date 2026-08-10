@@ -1,0 +1,57 @@
+# TC-REG-09 (#103): `--dup-of` takes a §4 task reference, not a raw integer.
+#
+# §4 makes `#NN` the reference form and the bare integer the shell
+# concession; the positional reaches that grammar through `taskID`, and this
+# flag used to be a raw int64 the flag package parsed, so the canonical form
+# was refused before the verb ran — at exit 2, the class §6.1 reserves for a
+# malformed INVOCATION, while every other bad reference is a verb-body
+# refusal at exit 1. That also broke a round trip: the dup-chain refusal
+# renders its canonical as `#NN` and tells the caller to point `--dup-of` at
+# it, which was the one token the flag would not take.
+
+seeddb
+expectexit 0 selftracked create --title canon --status OPEN
+expectexit 0 selftracked create --title dupe --status OPEN
+expectexit 0 selftracked create --title dupe2 --status OPEN
+
+# The canonical form is accepted, and writes the same row the bare integer
+# writes: #3 duplicates #2.
+expectexit 0 selftracked set-status 3 DUPLICATE --dup-of '#2' --note dup
+stdout '#3 OPEN -> DUPLICATE'
+grep '3, 2, .duplicates.' .selftracked/dump.sql
+
+# The bare integer — the shell concession, because an unquoted # opens a
+# comment — still reaches the same place.
+expectexit 0 selftracked reopen 3 --why 'not a dup after all'
+expectexit 0 selftracked set-status 3 DUPLICATE --dup-of 2 --note dup
+grep '3, 2, .duplicates.' .selftracked/dump.sql
+
+# A malformed value is a verb-body refusal at exit 1, like every other bad
+# reference on this surface — never the flag package's exit 2.
+expectexit 1 selftracked set-status 4 DUPLICATE --dup-of garbage --note dup
+stderr 'is not a task id'
+expectexit 1 selftracked set-status 4 DUPLICATE --dup-of '#garbage' --note dup
+stderr 'is not a task id'
+expectexit 1 selftracked set-status 4 DUPLICATE --dup-of '#0' --note dup
+stderr 'is not a task id'
+expectexit 1 selftracked set-status 4 DUPLICATE --dup-of 'epic:e' --note dup
+stderr 'is not a task id'
+
+# An empty value is the absent-flag sentinel (§6.1 flag presence), so the
+# missing-flag refusal reads it as not given rather than as a broken one.
+expectexit 1 selftracked set-status 4 DUPLICATE --dup-of '' --note dup
+stderr 'requires --dup-of'
+
+# The round trip closes: the dup-chain refusal prints `#3`, and that exact
+# token is one this flag parses — the answer it gets is the chain refusal
+# the verb body composes, not a usage error from the flag package.
+expectexit 1 selftracked set-status 4 DUPLICATE --dup-of '#3' --note dup
+stderr '"code":"dup-chain"'
+stderr '#3 is itself DUPLICATE'
+
+# And the canonical the message points at is accepted in the same form.
+expectexit 0 selftracked set-status 4 DUPLICATE --dup-of '#2' --note dup
+stdout '#4 OPEN -> DUPLICATE'
+
+# Nothing above left a chain behind: R7 is clean.
+expectexit 0 selftracked verify --fast

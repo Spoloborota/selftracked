@@ -517,16 +517,20 @@ func listQuery(ctx context.Context, e *cli.Env, db *sql.DB, q string, args ...an
 
 func setStatusVerb() cli.Verb {
 	var note string
-	var dupOf int64
+	var dupOfTok string
 	return cli.Verb{Name: "set-status", Subs: []cli.Sub{{
 		Arity: setStatusArity,
-		Usage: "set-status <id> <STATUS> [--note N] [--dup-of ID] [--json]",
+		Usage: "set-status <id> <STATUS> [--note N] [--dup-of <id>] [--json]",
 		Flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&note, "note", "", "status note (the owner verdict on IN-REVIEW exits)")
-			fs.Int64Var(&dupOf, "dup-of", 0, "canonical task for DUPLICATE")
+			fs.StringVar(&dupOfTok, "dup-of", "", "canonical task for DUPLICATE (#NN or NN)")
 		},
 		Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 			id, err := taskID(pos[0])
+			if err != nil {
+				return err
+			}
+			dupOf, err := dupOfID(dupOfTok)
 			if err != nil {
 				return err
 			}
@@ -548,6 +552,27 @@ func setStatusVerb() cli.Verb {
 			return nil
 		},
 	}}}
+}
+
+// dupOfID reads `--dup-of` through the SAME §4 grammar the positional `<id>`
+// reaches via taskID — the flag is the one place on this verb surface that
+// takes a task reference, and it used to be a raw int64 the flag package
+// parsed (task #103). That inverted §4: `#NN` is the reference form and the
+// bare integer the shell concession, yet only the concession was accepted,
+// and the rejection came from the flag package at exit 2 — the class §6.1
+// reserves for a malformed invocation — while every other bad reference is a
+// verb-body refusal at exit 1. It also broke a round trip: the dup-chain
+// refusal renders its canonical as `#NN` and points the caller at this flag.
+//
+// The empty string is the absent-flag sentinel (§6.1 flag presence), so it
+// yields 0 — the value duplicateTarget reads as "not given" — rather than a
+// form refusal that would mask the missing-flag one.
+func dupOfID(tok string) (int64, error) {
+	if tok == "" {
+		return 0, nil
+	}
+
+	return taskID(tok)
 }
 
 func setStatus(tx *sql.Tx, id int64, target, note string, dupOf int64, from *string) ([]Event, error) {

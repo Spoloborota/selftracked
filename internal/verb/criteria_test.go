@@ -1,12 +1,17 @@
 package verb
 
 import (
+	"context"
+	"database/sql"
+	"errors"
 	"flag"
 	"io"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/schema"
 )
 
 // criteriaAddFlagSet builds the FlagSet `criteria add` REALLY runs on: the
@@ -145,4 +150,85 @@ func TestCriteriaAddUsageNamesBothSpellings(t *testing.T) {
 			t.Fatalf("the empty-criterion refusal must name %s; got %q", want, msg)
 		}
 	}
+}
+
+// TC-REG-26 (#120): the criterion lookup tells a MISSING ROW from a driver
+// failure. Both used to leave through the same `not-found` refusal, so a
+// busy or corrupt database was reported at exit 1 — §6.1's "understood and
+// correctly denied" — for a criterion nobody had established was absent, and
+// the exit-2 environment class was unreachable from this path.
+//
+// The driver failure is induced by cancelling the query's context, which is
+// the cheapest error that is not sql.ErrNoRows and reaches the same Scan.
+func TestLookupCriterionClassesItsErrors(t *testing.T) {
+	t.Parallel()
+	db := criterionDB(t)
+
+	// The absent row keeps its refusal: exit 1, code not-found.
+	err := inTx(t, db, func(tx *sql.Tx) error {
+		_, lookupErr := lookupCriterion(context.Background(), tx, "e", 99)
+
+		return lookupErr
+	})
+	if got := refusalCode(err); got != "not-found" {
+		t.Fatalf("absent criterion: code %q (%v), want %q", got, err, "not-found")
+	}
+
+	// The present row is read, not refused.
+	err = inTx(t, db, func(tx *sql.Tx) error {
+		text, lookupErr := lookupCriterion(context.Background(), tx, "e", 1)
+		if lookupErr == nil && text != "the tests pass" {
+			t.Fatalf("criterion text %q, want %q", text, "the tests pass")
+		}
+
+		return lookupErr
+	})
+	if err != nil {
+		t.Fatalf("present criterion: unexpected error %v", err)
+	}
+
+	// A driver failure is NOT the not-found refusal: nothing was denied, and
+	// the caller must meet the environment class instead.
+	err = inTx(t, db, func(tx *sql.Tx) error {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		_, lookupErr := lookupCriterion(ctx, tx, "e", 1)
+
+		return lookupErr
+	})
+	if err == nil {
+		t.Fatal("a cancelled lookup must not succeed")
+	}
+	if got := refusalCode(err); got == "not-found" {
+		t.Fatalf("a driver failure is reported as %q: %v", "not-found", err)
+	}
+	if got := refusalCode(err); got != "not-a-refusal" {
+		t.Fatalf("a driver failure must reach the mapper unclassified, got code %q: %v", got, err)
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("the driver's own failure must ride in the wrapped error, got %v", err)
+	}
+}
+
+// criterionDB is a fresh schema holding one epic with one attested criterion.
+func criterionDB(t *testing.T) *sql.DB {
+	t.Helper()
+	db, err := schema.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := schema.Create(t.Context(), db); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO epics (slug, goal, status, created_at) VALUES ('e', 'g', 'ACTIVE', 'd')`,
+		`INSERT INTO epic_criteria (epic, seq, criterion) VALUES ('e', 1, 'the tests pass')`,
+	} {
+		if _, err := db.ExecContext(t.Context(), stmt); err != nil {
+			t.Fatalf("seed: %v", err)
+		}
+	}
+
+	return db
 }

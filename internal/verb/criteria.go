@@ -3,6 +3,7 @@ package verb
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"flag"
 	"fmt"
 	"os/exec"
@@ -162,6 +163,28 @@ func criteriaAdd(e *cli.Env, slug, text, flagName string) error {
 	return nil
 }
 
+// lookupCriterion reads one criterion's text, distinguishing a MISSING ROW
+// from a driver failure (task #120). Only sql.ErrNoRows is the not-found
+// refusal §6.1 classes as understood-and-denied at exit 1; a busy, corrupt or
+// cancelled read denied nothing and established nothing about the row, so it
+// rides out wrapped and reaches the mapper's environment/infrastructure tier
+// at exit 2. A bare `err != nil` used to answer both with the refusal, which
+// made that tier unreachable from this path and told the caller a criterion
+// was absent on the evidence of a failed question.
+func lookupCriterion(ctx context.Context, tx *sql.Tx, slug string, seq int64) (string, error) {
+	var criterion string
+	err := tx.QueryRowContext(ctx,
+		`SELECT criterion FROM epic_criteria WHERE epic = ? AND seq = ?`, slug, seq).Scan(&criterion)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", refuse("not-found", "no criterion %d on epic %q", seq, slug)
+	}
+	if err != nil {
+		return "", fmt.Errorf("read criterion %d on epic %q: %w", seq, slug, err)
+	}
+
+	return criterion, nil
+}
+
 // criteriaMet is for owner-attested (non-runnable) criteria only —
 // recorded prose is never presented as a machine-verified pass (§5.4).
 func criteriaMet(e *cli.Env, slug, seqTok, evidence string) error {
@@ -180,11 +203,9 @@ func criteriaMet(e *cli.Env, slug, seqTok, evidence string) error {
 		if err := refuseTerminalEpic(ctx, tx, slug, "criteria met"); err != nil {
 			return nil, err
 		}
-		var criterion string
-		err := tx.QueryRowContext(ctx,
-			`SELECT criterion FROM epic_criteria WHERE epic = ? AND seq = ?`, slug, seq).Scan(&criterion)
+		criterion, err := lookupCriterion(ctx, tx, slug, seq)
 		if err != nil {
-			return nil, refuse("not-found", "no criterion %d on epic %q", seq, slug)
+			return nil, err
 		}
 		if _, runnable := runnableCommand(criterion); runnable {
 			return nil, refuse("runnable", "criterion %d is runnable; `criteria check` is its only judge", seq)

@@ -1,0 +1,42 @@
+# TC-REG-17 (#111): `stale` classes a git that COULD NOT RUN apart from a git
+# that ran and refused.
+#
+# §6.1 reserves exit 1 for a request understood and correctly denied and exit
+# 2 for the environment. Every subprocess error used to leave `gitChanged`
+# through the same refusal constructor, so a run on a machine without git —
+# nothing denied, no answer produced — reported itself as a clean refusal,
+# which is the masquerade the exit mapper's own comment forbids. The
+# classifying sentence is the amendment
+# `external-tool-failure-names-its-class`.
+
+seeddb
+exec git init -q .
+
+# git RAN and rejected the revision it was handed: an unborn HEAD is a
+# request about a repository state that does not exist. Exit 1, with git's
+# own stderr riding in the message.
+expectexit 1 selftracked stale
+stderr '"code":"git"'
+stderr 'unknown revision'
+
+# Same class for a revision the caller supplied that git does not know.
+expectexit 1 selftracked stale --since no-such-revision
+stderr '"code":"git"'
+
+# A leading-dash --since never reaches git at all: nothing of that shape is
+# a revision, so it is a malformed invocation (exit 2) — unchanged here, and
+# the neighbour that shows the two exit-2 causes are distinct.
+expectexit 2 selftracked stale --since --output=leaked.txt
+stderr 'is not a revision'
+
+# git that cannot be executed AT ALL is the environment, not a refusal: the
+# verb denied nothing and produced no answer.
+nogitpath
+expectexit 2 selftracked stale
+stderr '"code":"git"'
+stderr 'could not be run'
+
+# --quiet does not launder the class either: its exit-1 contract is "some
+# artifact is stale", an answer this run never reached.
+expectexit 2 selftracked stale --quiet
+stderr 'could not be run'

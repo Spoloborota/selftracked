@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 12, 2026-08-10.
+Revision 13, 2026-08-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -99,6 +99,19 @@ its vehicle moves from `cli` to `unit` to sit beside `TC-IMP-06`, the
 sibling row of the same rule: the code already satisfied it, so the row is
 a ratification pin against silent widening and not a red-to-green proof.
 No row is added or removed, and §13's counts are recomputed by the script.
+Revision 13 records the eleventh landing, the exit-class batch: **#103**
+(`set-status --dup-of` reaches the §4 grammar the positional uses), **#111**
+(the amendment `external-tool-failure-names-its-class`) and **#120** (the
+criterion lookup tells a missing row from a driver failure). No row changes
+class — all three are `regression` rows, and a regression flips by the
+manifest deletion, not by a class change — but two rows lose a deferral
+their landing closed: `TC-REG-09` now asserts the exit-1 class of a
+malformed `--dup-of` value, and `TC-REG-17` names the exit-1 half the
+amendment assigns instead of deferring to a ruling that had not been made.
+§14 drops **#103** and **#111** from the amendment-flow halves it lists as
+not covered: #111's half is the landed amendment, and #103's was settled as
+a code fix under §6.1 as already written, with no amendment needed. No row
+is added or removed, and §13's counts are recomputed by the script.
 
 ## 1. How to read this document
 
@@ -2826,7 +2839,7 @@ one checklist case over its ten items, cited to `#98` as a whole.
 | TC-REG-06 | `#98` — bundle; the ten surfaces the task names (no single oracle cell) | regression | cli | one checklist case, all ten items: (1) `story start` on an IN-PROGRESS story is not refused by a WIP message naming that same story; (2) `list --status A,B` does not silently match nothing at exit 0; (3) a repeated gate skip-mark does not silently overwrite the recorded moment; (4) `link archive` on an already-archived live `home` refuses readably; (5) `r11.go`'s "never fails the run" comment matches the no-git abort path (source check); (6) `load --force` prints its discarding summary only **after** the dump parses; (7) a whitespace-only `--resolution`/`--reason` is refused; (8) the use-`reopen` message uses one reference form throughout; (9) the overlap warning names every overlapping root, not only the first; (10) `normalizeGit`'s unparseable-date refusal is reachable or gone (source check) | `#98`, `audit:first-pass §2.3`, `audit:second-pass §2.1` |
 | TC-REG-07 | `#101` — `this reference §5.1.2 / worklog add --story V-N × CLOSED (by verb) / CLOSED (by import) / DISSOLVED`; `E-WORKLOG / §5.4.1 manual-append refusals` | regression | cli | CLOSED and DISSOLVED epics → `worklog add SLUG --story S1 --state DONE` (no `--corrects`), and on DISSOLVED `worklog add SLUG --story V-1` → each refusal names only routes the terminal-epic guard admits: no `story add`, no story transition, and no self-referential `worklog add --story V-N`; exit 1 | `#101`, `audit:second-pass §2.1`, `spec:§6.2`, `spec:§6.4` |
 | TC-REG-08 | `#102` — `E-STORY / §5.3.2 / PLANNED × edit …`; `E-EVENT / §6.5 invariant (c)` | regression | unit | story with a non-empty `dod` → `edit epic:SLUG/SID --dod new` → the `edit` events detail reads `dod: old→new` with **both** operands present and each bounded, as the epic-goal and task paths already emit; status untouched; same for `--consumes`/`--produces` | `#102`, `audit:second-pass §2.1`, `spec:§5.9`, `spec:§6.2` |
-| TC-REG-09 | `#103` — `E-TASK / OPEN × set-status … DUPLICATE --dup-of`; `this reference §9.1 / JSON renders tasks as "#14"` | regression | cli | canonical task reference → `set-status <id> DUPLICATE --dup-of '#14'` is accepted exactly as `--dup-of 14` (the value reaches `ref.Parse`), and the dup-chain refusal's printed `#NN` is a token the same flag accepts — the round trip closes | `#103`, `audit:second-pass §2.1`, `spec:§4`, `spec:§6.2` |
+| TC-REG-09 | `#103` — `E-TASK / OPEN × set-status … DUPLICATE --dup-of`; `this reference §9.1 / JSON renders tasks as "#14"` | regression | cli | canonical task reference → `set-status <id> DUPLICATE --dup-of '#14'` is accepted exactly as `--dup-of 14` (the value reaches `ref.Parse`), and the dup-chain refusal's printed `#NN` is a token the same flag accepts — the round trip closes; a malformed value is a verb-body refusal at exit **1** like every other bad reference, never the flag package's exit 2, and the empty value stays the absent-flag sentinel so the missing-flag refusal still reads it as not given | `#103`, `audit:second-pass §2.1`, `spec:§4`, `spec:§6.1`, `spec:§6.2` |
 | TC-REG-10 | `#104` — `E-TASK / DONE × reopen --why`; E-TASK invariant (d) | regression | unit | a terminal task row whose `parked` is non-empty (the branch exercised directly) → `reopen --why R` → an `unpark` events row with detail "auto-cleared by status transition" is appended beside the `reopen` row, mirroring `set-status` | `#104`, `audit:second-pass §2.1`, `spec:§5.5`, `spec:§6.2` |
 | TC-REG-11 | `#105` — `this reference §2.2 / invariant 2`; `E-PATH / Creation (paths set, paths move)`; `E-TASK / §5.5.2 × link` | regression | cli | `paths set 'cls<TAB>' work`, `paths move 'cls<LF>@s' work`, `link <id> 'doc:a<DEL>.md' --role evidence` → each refused at write time on the §8.1 set (`0x1F` and `0x7F` refused; `0x20`, `0x7E`, `0x80` and U+2028 stored), exit 1, nothing reaching `path_dictionary`, `artifacts` or `events`, and the tracked dump still parses under the §8.5 grammar | `#105`, `audit:second-pass §2.1`, `spec:§8.1` |
 | TC-REG-12 | `#106` — `E-EVENT / §6.5 invariant (b)` (R8 and its three-event exemption) | regression | unit | linked artifact reachable as `doc:./note.md` → `link archive <id> 'doc:./note.md'`, plus `config set idle_days 7` and `paths set research docs/research` → `events.entity` carries the **canonical** token in each case (the cleaned relpath as a §4 reference; the bare key; the bare `CLASS[@SCOPE]`), the value riding in `detail`; R8 resolves every non-exempt row and a lookup by the row's own token retrieves its history | `#106`, `audit:second-pass §2.1`, `spec:§5.9`, `spec:§7 R8` |
@@ -2834,7 +2847,7 @@ one checklist case over its ten items, cited to `#98` as a whole.
 | TC-REG-14 | `#108` — `this reference §9 / preamble` (every verb carries `--json`) | regression | cli | for every verb the registry gives `--json` → a **successful** run with `--json` writes a document that parses as JSON on stdout at exit 0, in the per-verb shape #108's amendment states; the flag is never accepted and ignored | `#108`, `audit:second-pass §2.1`, `spec:§6.1` |
 | TC-REG-15 | `#109` — `this reference §10.1 / Ordering and materialization`; `§10.1 / Counts line` | regression | cli | md-table corpus whose worklog carries a DONE row with non-empty `commits` for a story the `stories` section omits → `import` materializes that story with the status its worklog rows imply (not the constant PLANNED), `verify` is green on R6, `load` accepts the dump the same import refreshed, and the counts line reports **rows inserted** including materialized stories, per the one-sentence clarification the fix lands | `#109`, `audit:second-pass §2.1`, `spec:§6.2`, `spec:§7 R6` |
 | TC-REG-16 | `#110` — `this reference §9 / show <ref>` | regression | cli | epic with one linked artifact → `show epic:SLUG` lists it forward as `class[@scope]:relpath (role)`, archived marked `(role, archived)`, ordered class → scope → relpath, and `show epic:SLUG --json` carries an `artifacts` key (empty slice, never nil, when there are none) | `#110`, `audit:second-pass §2.1`, `spec:§6.2` |
-| TC-REG-17 | `#111` — `this reference §9 / stale [--since REF] [--quiet]`; `this reference §2` exit-code contract | regression | cli | git not executable in the sandboxed environment → `stale` exits **2** (environment/infrastructure), not 1: nothing was denied and the verb produced no answer; a git process that ran and rejected a caller-supplied revision keeps whatever class #111's §6.1 amendment assigns it | `#111`, `audit:second-pass §2.1`, `spec:§6.1` |
+| TC-REG-17 | `#111` — `this reference §9 / stale [--since REF] [--quiet]`; `this reference §2` exit-code contract | regression | cli | git not executable in the sandboxed environment → `stale` exits **2** (environment/infrastructure), not 1: nothing was denied and the verb produced no answer; a git process that RAN and rejected a caller-supplied revision (an unborn `HEAD`, an unknown ref) stays exit **1** carrying git's own stderr, the boundary the amendment `external-tool-failure-names-its-class` assigns, and the leading-dash `--since` guard stays exit 2 as a malformed invocation | `#111`, `audit:second-pass §2.1`, `spec:§6.1` |
 | TC-REG-18 | `#112` — `this reference §10.1 / Two date bounds, neither computing a date`; `§10.1 / The refusal message distinguishes two causes` (bounded echo) | regression | cli | corpus carrying a long printable task title, a long epic slug and a long story id → the refusals from `validateTerminal` (epic slug, task title, story epic+id) and `validateFutureIncrement` (task title) each echo the offending value **bounded** and quoted, exactly as `refuseIdentifier` already does, and a test pins the bound | `#112`, `audit:second-pass §2.1`, `audit:second-pass §2.4 (4)` |
 | TC-REG-19 | `#113` — `this reference §2 / X:check` (`SS-26`); `E-ALINK / Creation (link)` | regression | cli | `link` with an out-of-vocabulary `--role`, a duplicate `(task, artifact)` pair, and a dangling task/artifact FK → all three stay exit 1 with code `constraint`, and all three carry the message shape #113's ruling fixes for this class — applied identically to the four observed shapes (embedded DDL newlines and indentation, the appended extended code, a PRIMARY KEY reported as "UNIQUE constraint failed", an FK text naming neither side) | `#113`, `SS-26`, `audit:second-pass §2.1`, `spec:§6.1` |
 | TC-REG-20 | `#114` — `E-EPIC / epic close preconditions (5)` and `(2)` (the list declared beneath §5.1.1) | regression | cli | epic whose only DONE-with-commits witness for a DONE story is a **correction** row, and an epic whose trailing worklog row for a `V-` story is non-terminal → `epic close` decides each per the reconciled text (condition (5)'s correction qualifier dropped or added to §5.7's exclusion list; condition (2)'s story domain named); the blocker list's **content** is asserted, its emission order is not — no document states one | `#114`, `audit:second-pass §2.1`, `spec:§6.4`, `spec:§5.7` |
@@ -2914,7 +2927,7 @@ decision.
 | The POSIX-sh hook scripts on non-POSIX shells; platform-specific filesystem semantics | P9 | §9 states the hooks are exercised on POSIX runners; nothing platform-conditional is modeled by the reference |
 | R11's quoted-`#`-in-a-live-string residual | P9 | the reference §7.6.1 states it as an accepted residual; there is no contract to assert |
 | Performance and latency; concurrency beyond the stated same-machine migration races | P9 | the reference models neither; SS-55's write-verb race is pinned at the gate function `loserOutcome` (TC-DB-31), the race itself being unreachable in this build, and deeper interleavings are not enumerated |
-| The amendment-flow halves of #103, #108, #109, #111, #113, #114, #116, #117, #118 | P9 | their regression rows (§10) assert only the adjudicated halves; the halves awaiting a ruling have no contract yet to assert |
+| The amendment-flow halves of #108, #109, #113, #114, #116, #117, #118 | P9 | their regression rows (§10) assert only the adjudicated halves; the halves awaiting a ruling have no contract yet to assert |
 | `criteria check`'s per-command timeout duration | P9 | unstated; TC-CRIT-51 asserts termination-and-failure and no duration |
 | Slug kebab-case spelling, `met ∈ {0,1}` enforcement | P9 | no gate is modeled by the reference for either |
 | `sqlite_sequence` deletion semantics beyond the covered SS-17 pin | P7 | the schema declares nothing; SS-17 carries the question |
@@ -2940,7 +2953,7 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 12: **1567 cases** across 28 section prefixes —
+As of revision 13: **1567 cases** across 28 section prefixes —
 `contract` 1346, `pending` 9, `char` 183, `regression` 29.
 
 | Prefix | Cases | Prefix | Cases |

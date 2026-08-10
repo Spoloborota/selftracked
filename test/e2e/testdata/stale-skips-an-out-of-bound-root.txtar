@@ -1,0 +1,66 @@
+# stale (#145): a dictionary root outside §5.2's bound is SKIPPED, never
+# resolved — the stance R2 and R3 already take on such a row.
+#
+# `stale` used to build its path as `pd.root || '/' || a.relpath` in SQL,
+# outside the unified repo-root resolution (`rootedAtRepo`) every other
+# consumer of the column shares. That gave the column a third resolution
+# semantics: an absolute legacy root produced an absolute path that could
+# never match git's repo-relative output, and the bare `.` root produced a
+# path that matched EVERYTHING under the repository — so a row R2 calls a
+# violation silently drove the intersection. Since the three writing doors
+# refuse an out-of-bound root, such a row can only arrive by tampering
+# outside every verb, which is what the crafted dump below reproduces.
+
+exec git init
+expectexit 0 selftracked init
+
+pathrow legacy '' /var/tmp/e2e-stale-legacy
+pathrow whole '' .
+expectexit 0 selftracked load --force
+
+mkdir docs/research
+expectexit 0 selftracked paths set research docs/research
+expectexit 0 selftracked create --title 'holds the links'
+
+# One artifact per class. Both out-of-bound roots resolve for `link`, which
+# demotes them onto the repository root — that is exactly the trap: the file
+# is really there, so a consumer that resolves the row finds something.
+mkdir var/tmp/e2e-stale-legacy
+cp base.md docs/research/note.md
+cp base.md var/tmp/e2e-stale-legacy/note.md
+cp base.md tracked.md
+expectexit 0 selftracked link 1 research:note.md --role evidence
+expectexit 0 selftracked link 1 legacy:note.md --role evidence
+expectexit 0 selftracked link 1 whole:tracked.md --role evidence
+
+exec git add -A
+exec git commit -q -m base
+
+# Change all three files. Only the artifact under the IN-BOUND root is
+# stale: the other two are filed under rows no consumer may resolve.
+cp changed.md docs/research/note.md
+cp changed.md var/tmp/e2e-stale-legacy/note.md
+cp changed.md tracked.md
+
+expectexit 0 selftracked stale
+stdout 'docs/research/note.md'
+! stdout 'tracked.md'
+! stdout 'var/tmp'
+
+# --quiet answers the same question, so it reports the same one artifact.
+expectexit 1 selftracked stale --quiet
+! stdout .
+
+# The two rows are not silently forgiven: `verify` remains their single
+# account, and it names the root rather than the path it would have built.
+expectexit 1 selftracked verify
+stdout 'R2: path root .* \(legacy\) is out-of-bound: it is absolute'
+stdout 'R2: path root .* \(whole\) is out-of-bound: it is the repository itself'
+stdout 'R3: artifact legacy:note.md is under out-of-bound root'
+stdout 'R3: artifact whole:tracked.md is under out-of-bound root'
+! stdout 'FAIL R1'
+
+-- base.md --
+the file before the change
+-- changed.md --
+the file after the change
