@@ -312,10 +312,26 @@ mechanical and the suite green throughout:
   `test/expected-fail.txt`, lists the case ids currently expected to
   fail — seeded with exactly the design's `pending` and `regression`
   ids. The harness maps case ids to tests by the naming convention
-  (`TC-<SECTION>-<n>` embedded in the test or txtar name), inverts the
-  expectation for listed ids (a listed test that FAILS is green; a
-  listed test that PASSES is red — an unexpected pass means the manifest
-  is stale), and refuses an id that matches no test.
+  (`TC-<SECTION>-<n>` embedded in the test or txtar name) and reads
+  each listed id in one of three states: **outstanding** — no authored
+  test carries the id yet, which is tolerated and reported, because
+  authored coverage grows batch by batch and the gates have to stay
+  green from S1 on; **green** — the id's test FAILS, the expected state
+  while the fix is unlanded; **red** — the id's test PASSES, meaning
+  the manifest is stale, because an unexpected pass says the landing
+  forgot its deletion. Refusal fires in exactly one case: a manifest id
+  that matches no `pending`/`regression` row in the design — the typo
+  and staleness guard on the manifest itself.
+- **Multi-test ids.** Several tests may carry one case id; while the id
+  is listed, the expectation applies to their conjunction — ALL of them
+  must fail, and any one passing is the red-stale state above. One test
+  carries at most one case id.
+- **`prop` and `fuzz` cases collapse to one outcome.** A `prop` or
+  `fuzz` case listed in the manifest is represented by a pinned
+  deterministic instance — a fixed seed or scenario whose test name
+  carries the case id — so the case collapses to one pass/fail. The
+  generative run around it (rapid's random sequences, the fuzzer's
+  corpus exploration) stays outside the manifest's inversion logic.
 - **A landing flips by deletion.** The task's change deletes its case
   ids from the manifest in the same commit that fixes the code; the
   suite then requires those cases to pass. The deletion *is* the
@@ -326,20 +342,34 @@ mechanical and the suite green throughout:
   case keeps its class — it stays as the defect's guard — and only
   leaves the manifest.
 - **The script is the arithmetic.** `scripts/check-test-design.py`
-  gains an assertion pass: every manifest id exists in the design, every
-  `pending`/`regression` id is either in the manifest or in a landed
-  task's flip commit (i.e. counts and manifest agree), and §13's counts
-  are recomputed, never hand-edited. A manifest entry that outlives its
-  DONE task fails the gate.
+  gains a second input — the manifest file `test/expected-fail.txt` —
+  and asserts over the two files together: (a) every manifest id exists
+  in the design as a `pending` or `regression` row; (b) no manifest id
+  belongs to a task the tracker records as DONE, the task status being
+  read from the tracked dump, which keeps the check deterministic and
+  needs no walk of git history; (c) §13's counts are recomputed as they
+  are today, never hand-edited. A manifest entry that outlives its DONE
+  task fails the gate under (b).
 - Cases whose class the design already marks as today-true (`contract`,
   `char`) never enter the manifest; a `char` case failing after a fix
   is a register question, not a defect — the design §1 rule stands.
+- **Paired today-truth rows travel with the landing.** A landing also
+  updates the paired today-truth rows the design marks for its cases,
+  in the same change: a `contract` row that pins the pre-fix behaviour
+  — `TC-PATH-21`/`TC-PATH-22`, paired with #128's `pending` rows — is
+  re-pointed at the amended contract or retired under the design's own
+  pairing rule, and a `char` row whose pinned behaviour the fix changes
+  — `TC-SW-19`, paired with `TC-EVENT-39`/#130 — is re-pinned with the
+  register entry it cites answered. A paired row left asserting a truth
+  the landing has just made false is an unlanded landing, not a
+  register question.
 
 ## 6. Working rules for every batch
 
 - **One task, one landing**: code + tests + manifest deletion + design
-  re-class in one reviewed change; batches group review and ordering,
-  not commits.
+  re-class + paired today-truth rows updated (§5's paired-case clause)
+  in one reviewed change; batches group review and ordering, not
+  commits.
 - **Review tiers.** Three tiers, defined here in place: **FULL** —
   verification commands, a fresh-context reviewer, and the full review
   checklist; mandatory for the batch-story closes of B1 and B2 and for
