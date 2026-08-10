@@ -140,9 +140,43 @@ func epicTransition(e *cli.Env, slug, target, note string) error {
 // epicDissolve has close-grade preconditions (§6.2): no IN-PROGRESS
 // story, no open task homed here; PLANNED/READY/BLOCKED stories are
 // auto-DISSOLVED, each with its own worklog row, in the same transaction.
+//
+// On a TERMINAL epic it refuses `terminal` before any of that runs
+// (§6.4, amendment `epic-dissolve-on-a-terminal-epic-is-stated`): §6.4
+// lists `epic dissolve` among the writes a CLOSED or DISSOLVED epic
+// refuses, `{"code":"terminal"}`, exit 1. Without the precheck the
+// cascade went first and the epic UPDATE second, so from DISSOLVED the
+// self-edge the §5.3 matrix permits carried the whole verb and COMMITTED
+// — a rewritten `status_note`, a further worklog row per re-cascaded
+// story, a further epic events row — while from CLOSED the matrix
+// aborted only after the cascade had run. The guard stands at the top of
+// the transaction rather than merely ahead of dissolveStories: the
+// refusal is a property of the epic's own status, so it precedes the
+// child-dependent blocker list too, and a terminal epic answers
+// `terminal` whatever its children are. That ordering follows the two
+// precedences already decided for this guard — `reopen`'s terminal-epic
+// check precedes its terminal-status check, and `criteria met` meets the
+// terminal guard before the runnable refusal.
+//
+// refuseTerminalEpic, not refuseTerminalEpicExcept: §6.4's carve-out on a
+// verb-closed epic is `story dissolve` of ONE non-terminal story, which
+// removes a close-condition violation. Dissolving the EPIC removes none —
+// it rewrites the record whose gate the close passed — so the carve-out
+// does not reach here, and a verb-closed epic refuses exactly as an
+// imported-CLOSED or a DISSOLVED one does.
+//
+// One consequence beyond the amendment: the guard reads the epic's row, so
+// a slug no epic carries now refuses `not-found` where the verb used to
+// report `-> DISSOLVED` at exit 0 over an UPDATE that matched nothing. That
+// is the RowsAffected family task #94 covers across `epic activate`,
+// `epic pause`, `park`, `unpark` and `config set`; those verbs are
+// untouched here, so the family's case stays expected-fail.
 func epicDissolve(e *cli.Env, slug, why string) error {
 	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
 		ctx := context.Background()
+		if err := refuseTerminalEpic(ctx, tx, slug, "epic dissolve"); err != nil {
+			return nil, err
+		}
 		if blockers, err := dissolveBlockers(ctx, tx, slug); err != nil {
 			return nil, err
 		} else if len(blockers) > 0 {

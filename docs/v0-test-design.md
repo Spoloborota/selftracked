@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 5, 2026-08-10.
+Revision 6, 2026-08-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -36,6 +36,15 @@ correlates the matching events row with the terminal transition, so
 `TC-TASK-153` stays `pending` — the task half's detail correlation has no
 detail to read (§5.9 fixes a `set-status` row's detail as the `--note` text)
 — and facet (b)'s `TC-IMP-07` moves to the owner's design-ruling task.
+Revision 6 records the fifth, task **#127**: `epic dissolve`'s terminal-epic
+precheck now stands ahead of the cascade, so the three `pending` rows
+(`TC-EPIC-28`, `TC-EPIC-33`, `TC-STORY-75`) are `contract`; the four rows
+that pinned the pre-fix cells — `TC-EPIC-29` and `TC-STORY-73` (the CLOSED
+end state, reached before by a cascade the matrix rolled back), `TC-STORY-74`
+(the DISSOLVED self-edge that committed) and the `char` row `TC-EPIC-34`
+(`SS-2`'s per-epic answer, which the landing splits by verb) — travel with
+them, and `TC-EPIC-166` is added for the layer-precedence `SS-57` recorded
+for this site as child-dependent.
 
 ## 1. How to read this document
 
@@ -277,13 +286,13 @@ is `SS-2`.
 | TC-EPIC-25 | `E-EPIC / CLOSED × epic activate` | contract | unit | CLOSED epic → `epic activate` → exit 1, matrix abort, status unchanged | spec:§5, §5.3 |
 | TC-EPIC-26 | `E-EPIC / CLOSED × epic pause --why` | contract | unit | CLOSED epic → `epic pause --why R` → exit 1, matrix abort, status unchanged | spec:§5, §5.3 |
 | TC-EPIC-27 | `E-EPIC / CLOSED × epic close` | contract | cli | CLOSED epic → `epic close` → exit 1 at the verb (`close` works from ACTIVE or PAUSED); no schema layer is reached, `close_sweep` unchanged | spec:§6.2, §6.4 |
-| TC-EPIC-28 | `E-EPIC / CLOSED × epic dissolve --why` | pending | cli | CLOSED epic with PLANNED stories → `epic dissolve --why R` → `{"error":{"code":"terminal"}}`, exit 1, refused **before** the story cascade runs | pending #127 |
-| TC-EPIC-29 | `E-EPIC / CLOSED × epic dissolve --why` | contract | cli | CLOSED epic with PLANNED stories → `epic dissolve --why R` → exit 1 and nothing persisted: story statuses, worklog and events identical before and after | spec:§6.4 |
+| TC-EPIC-28 | `E-EPIC / CLOSED × epic dissolve --why` | contract | cli | CLOSED epic with PLANNED stories → `epic dissolve --why R` → `{"error":{"code":"terminal"}}`, exit 1, refused **before** the story cascade runs — and the discriminator is the code, not the end state: reaching the `UPDATE epics` is what produced the pre-fix `constraint` refusal ("illegal epic transition CLOSED -> DISSOLVED"), so its absence is the evidence the cascade was never entered. The refusal holds on an epic this tracker closed BY VERB, the one population §6.4 opens a carve-out for: that carve-out is `story dissolve`'s alone and does not reach the epic-level verb | spec:§6.4 (rev 3.49), #127 |
+| TC-EPIC-29 | `E-EPIC / CLOSED × epic dissolve --why` | contract | cli | CLOSED epic with PLANNED stories → `epic dissolve --why R` → exit 1 and nothing persisted: story statuses, worklog and events identical before and after — the end state the pre-fix route reached by running the cascade and rolling it back with the matrix abort, and the one the precheck now reaches without running it at all; the pair's state half, re-pointed at the amended contract when #127 landed | spec:§6.4 (rev 3.49), #127 |
 | TC-EPIC-30 | `E-EPIC / DISSOLVED × epic activate` | contract | unit | DISSOLVED epic → `epic activate` → exit 1, matrix abort, status unchanged | spec:§5, §5.3 |
 | TC-EPIC-31 | `E-EPIC / DISSOLVED × epic pause --why` | contract | unit | DISSOLVED epic → `epic pause --why R` → exit 1, matrix abort, status unchanged | spec:§5, §5.3 |
 | TC-EPIC-32 | `E-EPIC / DISSOLVED × epic close` | contract | cli | DISSOLVED epic → `epic close` → exit 1 at the verb, DISSOLVED being outside `close`'s admissible sources exactly as CLOSED is | spec:§6.2 |
-| TC-EPIC-33 | `E-EPIC / DISSOLVED × epic dissolve --why` | pending | cli | DISSOLVED epic with PLANNED stories → `epic dissolve --why R2` → `{"error":{"code":"terminal"}}`, exit 1, nothing written | pending #127 |
-| TC-EPIC-34 | `E-EPIC / DISSOLVED × epic dissolve --why` | char | cli | DISSOLVED epic with PLANNED stories → `epic dissolve --why R2` → pin today's live write: cascade re-runs and commits — rewritten `status_note`, one further worklog row per re-cascaded story, one further epic events row, no per-story events row | SS-2, #127 |
+| TC-EPIC-33 | `E-EPIC / DISSOLVED × epic dissolve --why` | contract | cli | DISSOLVED epic with PLANNED stories → `epic dissolve --why R2` → `{"error":{"code":"terminal"}}`, exit 1, nothing written — asserted as a byte comparison of the tracked dump and then per durable effect the unguarded self-edge used to produce: no rewritten `status_note`, no further worklog row per re-cascaded story, no further epic events row. This cell had no layer behind it to roll a transaction back, which is why it was the one that committed | spec:§6.4 (rev 3.49), #127 |
+| TC-EPIC-34 | `E-EPIC / DISSOLVED × epic dissolve --why` | char | cli | DISSOLVED epic with PLANNED stories → `epic dissolve --why R2` → pin the self-edge outcome now that #127 has landed: `SS-2`'s recorded answer for epics — an unconditional rewrite plus an events row "for `activate`, `pause` and `dissolve` alike" — splits by verb, `dissolve` refusing `terminal` ahead of both the rewrite and the cascade while the other two keep the rewrite the rows above pin. Re-pinned when #127 landed; the live write it pinned before is the amendment's closed hole | SS-2, #127 |
 | TC-EPIC-35 | `E-EPIC / CLOSED × epic close` | char | cli | CLOSED epic, then DISSOLVED epic → `epic close` on each → pin the refusal's JSON code and message shape, and whether either reads like the BACKLOG refusal | SS-14 |
 
 **`epic close`'s six preconditions** — the first list declared beneath the
@@ -319,6 +328,7 @@ list beneath the same table.
 | TC-EPIC-54 | `E-EPIC / epic dissolve cascade` | contract | cli | ACTIVE epic with one PLANNED, one READY and one BLOCKED story → `epic dissolve --why R` → exit 0, all three DISSOLVED in the same transaction, each with a DISSOLVED worklog row | spec:§6.2 |
 | TC-EPIC-55 | `E-EPIC / epic dissolve cascade` | contract | cli | ACTIVE epic with a DONE and an already-DISSOLVED story → `epic dissolve --why R` → neither is re-written and no extra worklog row appears for them | spec:§6.2 |
 | TC-EPIC-56 | `E-EPIC / epic dissolve preconditions` | contract | cli | ACTIVE epic with an IN-PROGRESS story and a PLANNED story → `epic dissolve --why R` → exit 1 and the PLANNED story is still PLANNED (no half-applied cascade) | spec:§6.2, §6.4 |
+| TC-EPIC-166 | `E-EPIC / epic dissolve preconditions` | char | cli | CLOSED epic holding an imported IN-PROGRESS story — a blocking child on a terminal epic, reachable only through the `import` seam → `epic dissolve --why R` → pin which layer speaks: since #127 the terminal precheck stands at the top of the transaction, so the code is `terminal` and not the `blocked` blocker list, the refusal being a property of the epic's own status rather than of its children. `SS-57` recorded the pre-#127 answer for this site as child-dependent; the spec states both rules and not their order, which is why the row is `char` | SS-57, #127 |
 
 **The reference §5.1.2 — writes guarded by epic state.** Transposed table:
 one case per cell, fourteen write classes across six state columns.
@@ -645,9 +655,9 @@ row's last two columns) carry one case per declared branch.
 | TC-STORY-70 | E-STORY / any state, epic terminal × `story dissolve --why` (verb-closed epic) | contract | cli | non-terminal story on an epic this tracker closed by verb → `story dissolve --why W` → exit 0, DISSOLVED plus a DISSOLVED worklog row — the named carve-out, close conditions (1) and (2) satisfied and (4)–(6) untouched | spec:§5, §6.4 |
 | TC-STORY-71 | E-STORY / any state, epic terminal × `story dissolve --why` (DISSOLVED epic) | contract | cli | non-terminal story on a DISSOLVED epic → `story dissolve --why W` → `{"error":{"code":"terminal"}}`, exit 1 — the epic never passed this tracker's close gate | spec:§5, §6.4 |
 | TC-STORY-72 | E-STORY / any state, epic terminal × `story dissolve --why` (import-CLOSED epic) | contract | cli | non-terminal story on an epic that arrived CLOSED through `import` → `story dissolve --why W` → `{"error":{"code":"terminal"}}`, exit 1 | spec:§5, §6.4 |
-| TC-STORY-73 | E-STORY / any state, epic terminal × `epic dissolve` cascade (from CLOSED) | contract | cli | CLOSED epic holding a story → `epic dissolve` → the story cascade runs first, the following `UPDATE epics` hits the matrix, the whole transaction rolls back: exit 1, nothing persisted | spec:§5, §6.4 |
-| TC-STORY-74 | E-STORY / any state, epic terminal × `epic dissolve` cascade (from DISSOLVED) | contract | cli | DISSOLVED epic holding a previously cascaded story → `epic dissolve` again → today the matrix permits the self-edge, so the cascade re-runs and **commits**: a further DISSOLVED worklog row per re-cascaded story, a rewritten `status_note` and a further epic events row, and no per-story events row | spec:§5, §6.4 |
-| TC-STORY-75 | E-STORY / any state, epic terminal × `epic dissolve` cascade | pending | cli | terminal epic (CLOSED or DISSOLVED) holding a story → `epic dissolve` → the precheck lands ahead of the cascade: `{"error":{"code":"terminal"}}`, exit 1, no worklog row appended in either case | pending #127, spec:§6.4 |
+| TC-STORY-73 | E-STORY / any state, epic terminal × `epic dissolve` cascade (from CLOSED) | contract | cli | CLOSED epic holding a story → `epic dissolve` → the terminal precheck refuses ahead of the cascade, exit 1, nothing persisted. The route this row pinned before #127 — cascade first, `UPDATE epics` into the matrix, whole transaction rolled back — reached the same end state, so the assertion that separates them is the JSON code (`terminal`, not `constraint`) and not the state; re-pointed at the amended contract when #127 landed | spec:§5, §6.4 (rev 3.49), #127 |
+| TC-STORY-74 | E-STORY / any state, epic terminal × `epic dissolve` cascade (from DISSOLVED) | contract | cli | DISSOLVED epic holding a previously cascaded story → `epic dissolve` again → refused `{"error":{"code":"terminal"}}`, exit 1: the self-edge the matrix permits no longer carries the verb, so no further DISSOLVED worklog row per re-cascaded story, no rewritten `status_note` and no further epic events row. What this row pinned before #127 was the amendment's motivating defect — the one durable post-terminal write with no layer behind it — and it is re-pointed at the amended contract | spec:§5, §6.4 (rev 3.49), #127 |
+| TC-STORY-75 | E-STORY / any state, epic terminal × `epic dissolve` cascade | contract | cli | terminal epic (CLOSED or DISSOLVED) holding a story → `epic dissolve` → the precheck lands ahead of the cascade: `{"error":{"code":"terminal"}}`, exit 1, no worklog row appended in either case — both statuses driven in one fixture, uniformity being the contract: before the precheck one discarded the cascade and the other committed it, so a guard landing on one status alone would still look right from the other's end state | spec:§6.4 (rev 3.49), #127 |
 
 **C — the three declared beneath-table lists (the reference §5.3.1).**
 
@@ -2865,12 +2875,12 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 5: **1565 cases** across 28 section prefixes —
-`contract` 1334, `pending` 21, `char` 181, `regression` 29.
+As of revision 6: **1566 cases** across 28 section prefixes —
+`contract` 1337, `pending` 18, `char` 182, `regression` 29.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
-| TC-EPIC | 165 | TC-SALT | 19 |
+| TC-EPIC | 166 | TC-SALT | 19 |
 | TC-CRIT | 59 | TC-DB | 72 |
 | TC-STORY | 110 | TC-SIDE | 55 |
 | TC-WLOG | 48 | TC-SKIP | 23 |
@@ -2885,12 +2895,12 @@ As of revision 5: **1565 cases** across 28 section prefixes —
 | TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 29 | TC-SW | 21 |
 
-The `pending` cases trace to the routed amendment tasks #127, #130, #131,
-#132, #133, #134, #135 and to the owner design ruling #142 (#129 landed,
+The `pending` cases trace to the routed amendment tasks #130, #131,
+#132, #133, #134 and to the owner design rulings #142 and #146 (#129 landed,
 its nine rows now `contract`; #128 landed, its twelve now `contract` too;
 #126 landed, its four with them; #135's facet (a) landed, TC-IMP-06 with
-it, while its facet (b) row waits on #142 and TC-TASK-153 waits on the
-task half's detail contract);
+it, while its facet (b) row waits on #142 and TC-TASK-153 on #146; #127
+landed, its three now `contract`);
 the `regression` rows to #93–#98 and #101–#123, one row per task. When one of those tasks
 lands, its `pending`/`regression` cases flip from expected-fail to
 required-pass, and the flip is the landing's acceptance evidence — phase

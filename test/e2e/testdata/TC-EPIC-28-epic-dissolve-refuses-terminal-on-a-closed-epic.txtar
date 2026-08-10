@@ -1,0 +1,66 @@
+# TC-EPIC-28 (E-EPIC / CLOSED × `epic dissolve --why`): a CLOSED epic holding
+# PLANNED stories refuses `epic dissolve` with `{"code":"terminal"}`, exit 1,
+# BEFORE the story cascade runs — docs/v0-spec.md §6.4, which lists
+# `epic dissolve` among the writes a terminal epic refuses (amendment
+# `epic-dissolve-on-a-terminal-epic-is-stated`, spec rev 3.49).
+#
+# "Before the cascade" is observable in the CODE, not only in the end state.
+# Without the precheck the cascade ran first and the `UPDATE epics` after it
+# met the §5.3 matrix, so the caller saw `constraint`, "illegal epic
+# transition CLOSED -> DISSOLVED", and the cascade's work was discarded with
+# the transaction. A `terminal` refusal with that constraint message ABSENT is
+# the proof the verb never reached the UPDATE, and therefore never ran the
+# cascade that precedes it. Asserting the end state alone cannot tell the two
+# apart: both roll back.
+#
+# The epic here is closed BY VERB — the population §6.4's `story dissolve`
+# carve-out admits — so the scenario also proves the carve-out was not widened
+# to the epic-level verb: on this same epic `story dissolve` of the
+# non-terminal story is accepted and `epic dissolve` is not.
+
+exec git init
+expectexit 0 selftracked init
+
+# A closeable epic: two stories, both terminal, no criteria and no homed task,
+# so the six conditions are met without a runnable check.
+expectexit 0 selftracked epic create term --goal 'the closed record'
+expectexit 0 selftracked epic activate term
+expectexit 0 selftracked story add term --title s1
+expectexit 0 selftracked story add term --title s2
+expectexit 0 selftracked story dissolve term S1 --why 'not needed'
+expectexit 0 selftracked story dissolve term S2 --why 'not needed'
+expectexit 0 selftracked epic close term
+stdout 'CLOSED'
+
+# A PLANNED story under a CLOSED epic is unreachable by verb — the close gate
+# forbids it — and arrives through the open-INSERT seam `import` is (§1.1),
+# the same route R16 exists to detect. It is what gives the cascade something
+# to do, so a cascade that ran would be visible.
+expectexit 0 selftracked import --legacy --file late-story.json
+cp .selftracked/dump.sql before.sql
+
+expectexit 1 selftracked epic dissolve term --why 'dissolve after the close'
+stderr '^\{"error":\{"code":"terminal",'
+stderr 'epic:term is CLOSED'
+! stderr 'illegal epic transition'
+! stdout .
+
+# Nothing persisted: the tracked dump is byte-identical to the one taken
+# before the call — story statuses, worklog and events included.
+cmp .selftracked/dump.sql before.sql
+
+# And named, so a failure says which half moved: the imported story is
+# untouched and no worklog row carries this call's reason.
+expectexit 0 selftracked epic show term
+stdout 'S3 \[PLANNED\]'
+! stdout 'dissolve after the close'
+! grep 'dissolve after the close' .selftracked/dump.sql
+
+# The carve-out §6.4 does open on a verb-closed epic still works, so the
+# refusal above is `epic dissolve`'s own guard and not one that swallowed
+# both verbs.
+expectexit 0 selftracked story dissolve term S3 --why 'imported after the close'
+stdout 'DISSOLVED'
+
+-- late-story.json --
+{"stories": [{"epic":"term","id":"S3","title":"arrived after the close","status":"PLANNED"}]}

@@ -1,0 +1,45 @@
+# TC-EPIC-33 (E-EPIC / DISSOLVED × `epic dissolve --why`): a DISSOLVED epic
+# holding PLANNED stories refuses a second `epic dissolve` with
+# `{"code":"terminal"}`, exit 1, and writes nothing — docs/v0-spec.md §6.4
+# (amendment `epic-dissolve-on-a-terminal-epic-is-stated`, spec rev 3.49).
+#
+# This is the cell the second-pass audit proved live. The §5.3 matrix permits
+# the DISSOLVED → DISSOLVED self-edge, so without a precheck the self-edge
+# carried the whole verb and COMMITTED: a rewritten `status_note`, one further
+# worklog row per re-cascaded story, one further epic events row. Unlike the
+# CLOSED cell there was no layer behind it to roll the transaction back, which
+# is why "nothing written" is asserted here as a byte comparison of the
+# tracked dump and then again row by row.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 0 selftracked epic create gone --goal 'abandoned before it ran'
+expectexit 0 selftracked story add gone --title s1
+expectexit 0 selftracked epic dissolve gone --why 'first dissolve'
+stdout 'DISSOLVED'
+
+# A PLANNED story under a DISSOLVED epic arrives the only way it can, through
+# `import`'s open-INSERT seam (§1.1) — and it is what the re-cascade would
+# have re-dissolved.
+expectexit 0 selftracked import --legacy --file late-story.json
+cp .selftracked/dump.sql before.sql
+
+expectexit 1 selftracked epic dissolve gone --why 'second dissolve'
+stderr '^\{"error":\{"code":"terminal",'
+stderr 'epic:gone is DISSOLVED'
+! stdout .
+
+# Nothing written, as a whole: the tracked dump is byte-identical.
+cmp .selftracked/dump.sql before.sql
+
+# Nothing written, per durable effect the unguarded self-edge produced —
+# each named so a failure says which one came back.
+! grep 'second dissolve' .selftracked/dump.sql
+grep -count=1 'auto-dissolved with the epic' .selftracked/dump.sql
+expectexit 0 selftracked epic show gone
+stdout 'S2 \[PLANNED\]'
+stdout 'S1 \[DISSOLVED\]'
+
+-- late-story.json --
+{"stories": [{"epic":"gone","id":"S2","title":"arrived after the dissolve","status":"PLANNED"}]}

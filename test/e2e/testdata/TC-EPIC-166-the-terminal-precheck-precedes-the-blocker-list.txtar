@@ -1,0 +1,47 @@
+# TC-EPIC-166 (E-EPIC / `epic dissolve` preconditions): which layer speaks
+# when a terminal epic ALSO has a blocking child. The specification states
+# both rules — §6.2's close-grade preconditions and §6.4's terminal refusal —
+# and never their order, so this pins the code's answer (register entry
+# `SS-57`, the verb-guard-versus-schema-gate precedence family).
+#
+# Pinned: the terminal precheck stands at the top of the transaction, so the
+# refusal is `terminal` and names the epic's status, not `blocked` naming the
+# child. `SS-57`'s recorded answer for this site was the opposite — before the
+# precheck landed the blocker list ran first and the outcome was
+# child-dependent — and the two orders are distinguishable only here, where
+# both rules apply at once.
+#
+# Why the refusal should not depend on the child: dissolving a terminal epic
+# is refused whatever its children are, and the blocker list describes a
+# condition the caller is invited to repair, which on a terminal epic it
+# cannot — every repair verb the message would suggest is itself refused.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 0 selftracked epic create term --goal 'the closed record'
+expectexit 0 selftracked epic activate term
+expectexit 0 selftracked story add term --title s1
+expectexit 0 selftracked story add term --title s2
+expectexit 0 selftracked story dissolve term S1 --why 'not needed'
+expectexit 0 selftracked story dissolve term S2 --why 'not needed'
+expectexit 0 selftracked epic close term
+stdout 'CLOSED'
+
+# An IN-PROGRESS story under a CLOSED epic is a blocking child that no verb
+# can produce there — the close gate requires every story terminal — so it
+# arrives through `import`'s open-INSERT seam (§1.1).
+expectexit 0 selftracked import --legacy --file in-flight.json
+cp .selftracked/dump.sql before.sql
+
+expectexit 1 selftracked epic dissolve term --why 'dissolve with a blocking child'
+stderr '^\{"error":\{"code":"terminal",'
+stderr 'epic:term is CLOSED'
+! stderr 'IN-PROGRESS'
+! stderr 'cannot dissolve'
+! stdout .
+
+cmp .selftracked/dump.sql before.sql
+
+-- in-flight.json --
+{"stories": [{"epic":"term","id":"S3","title":"in flight when the epic closed","status":"IN-PROGRESS"}]}

@@ -1,0 +1,68 @@
+# TC-STORY-75 (E-STORY / any state, epic terminal × `epic dissolve` cascade):
+# the terminal-epic precheck stands ahead of the story cascade, so a terminal
+# epic holding a non-terminal story refuses `{"code":"terminal"}`, exit 1, and
+# NO worklog row is appended — in either terminal status. docs/v0-spec.md §6.4
+# (amendment `epic-dissolve-on-a-terminal-epic-is-stated`, spec rev 3.49).
+#
+# The story-side lens: the cascade's durable trace is the DISSOLVED worklog
+# row it appends per auto-dissolved story (§5.7, §6.2). Both terminal statuses
+# are driven in one scenario because the contract is their UNIFORMITY: before
+# the precheck, CLOSED reached the cascade and discarded it with the aborted
+# transaction while DISSOLVED reached it and committed, so a guard that landed
+# on one status only would still look right from the other's end state.
+
+exec git init
+expectexit 0 selftracked init
+
+# A verb-closed epic, then a DISSOLVED one; each is given a PLANNED story
+# afterwards through `import`'s open-INSERT seam (§1.1), since no verb puts a
+# non-terminal story under a terminal epic.
+expectexit 0 selftracked epic create term --goal 'the closed record'
+expectexit 0 selftracked epic activate term
+expectexit 0 selftracked story add term --title s1
+expectexit 0 selftracked story add term --title s2
+expectexit 0 selftracked story dissolve term S1 --why 'not needed'
+expectexit 0 selftracked story dissolve term S2 --why 'not needed'
+expectexit 0 selftracked epic close term
+stdout 'CLOSED'
+
+expectexit 0 selftracked epic create gone --goal 'abandoned before it ran'
+expectexit 0 selftracked story add gone --title s1
+expectexit 0 selftracked epic dissolve gone --why 'first dissolve'
+stdout 'DISSOLVED'
+
+expectexit 0 selftracked import --legacy --file late-stories.json
+
+# One cascade has run in this fixture — `gone`'s first dissolve, over its one
+# PLANNED story. That is the baseline both refusals must leave standing.
+grep -count=1 'auto-dissolved with the epic' .selftracked/dump.sql
+cp .selftracked/dump.sql before.sql
+
+expectexit 1 selftracked epic dissolve term --why 'cascade from CLOSED'
+stderr '^\{"error":\{"code":"terminal",'
+stderr 'epic:term is CLOSED'
+! stdout .
+
+expectexit 1 selftracked epic dissolve gone --why 'cascade from DISSOLVED'
+stderr '^\{"error":\{"code":"terminal",'
+stderr 'epic:gone is DISSOLVED'
+! stdout .
+
+# No worklog row was appended by either call: the count is the baseline's, and
+# neither reason reached the trail.
+grep -count=1 'auto-dissolved with the epic' .selftracked/dump.sql
+! grep 'cascade from CLOSED' .selftracked/dump.sql
+! grep 'cascade from DISSOLVED' .selftracked/dump.sql
+
+# Nothing else moved either — the dump is byte-identical across both calls.
+cmp .selftracked/dump.sql before.sql
+
+# The stories the cascade would have taken are still where they were.
+expectexit 0 selftracked epic show term
+stdout 'S3 \[PLANNED\]'
+expectexit 0 selftracked epic show gone
+stdout 'S2 \[PLANNED\]'
+
+-- late-stories.json --
+{"stories": [{"epic":"term","id":"S3","title":"arrived after the close","status":"PLANNED"},
+             {"epic":"gone","id":"S2","title":"arrived after the dissolve","status":"PLANNED"}]}
