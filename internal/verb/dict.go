@@ -362,7 +362,7 @@ func moveSource(ctx context.Context, tx *sql.Tx, class, scope, token, newRoot st
 		return "", err
 	}
 	if !found {
-		return "", refuse("not-found", "no registered root for %s", token)
+		return "", refuse("not-found", "no registered root for %s", bounded(token))
 	}
 	if newRoot == oldRoot {
 		return "", refuse("exists", "%q already points at %s; a root move needs a destination "+
