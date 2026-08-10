@@ -1,0 +1,43 @@
+# TC-TASK-201 (#152; E-TASK / `--dup-of` domain — a later task): the verb
+# door refuses a `--dup-of` pointing FORWARD, the bound the import door has
+# documented since task #8 (docs/migration-guide.md §3).
+#
+# The chain the refusal cuts, reproduced end to end on the pre-fix binary:
+# `set-status 1 DUPLICATE --dup-of 2` exited 0, the write verb's tail
+# refreshed the tracked dump, and that dump no longer rebuilt — the
+# serializer emits `tasks` in id order and `dup_of` is a plain FK, so the
+# loader meets `1 -> 2` before task 2 exists and dies with
+# `FOREIGN KEY constraint failed (787)`. R1 was red from a lawful verb call,
+# and no verb could repair it: `reopen` clears the fact, but the instance
+# whose dump does not load is the one a fresh clone gets.
+#
+# The pair is not un-markable, only upside down — which is what the refusal
+# says: the NEWER task is the duplicate of the older one.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 0 selftracked create --title 'the older'
+expectexit 0 selftracked create --title 'the newer'
+
+# The forward reference is refused, naming both tasks and the repair.
+expectexit 1 selftracked set-status 1 DUPLICATE --dup-of 2
+stderr '"code":"dup-forward"'
+stderr '#1'
+stderr '#2'
+
+# Nothing was written: no DUPLICATE task row (the word itself is in the DDL's
+# own CHECK, so the assertion is over the data region), and no edge.
+! grep 'INSERT INTO tasks .*''DUPLICATE''' .selftracked/dump.sql
+! grep 'INSERT INTO task_links' .selftracked/dump.sql
+
+# The repair the message names is the same pair the other way round, and it
+# produces a dump that rebuilds.
+expectexit 0 selftracked set-status 2 DUPLICATE --dup-of 1
+stdout '#2 NEEDS-TRIAGE -> DUPLICATE'
+grep -count=1 'INSERT INTO task_links \(from_task, to_task, type, note\) VALUES \(2, 1, ''duplicates'', ''''\);' .selftracked/dump.sql
+expectexit 0 selftracked verify
+stdout '0 violation'
+expectexit 0 selftracked load --force
+expectexit 0 selftracked verify
+stdout '0 violation'

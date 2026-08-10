@@ -37,9 +37,15 @@ grep '3, 2, .duplicates.' .selftracked/dump.sql
 expectexit 1 selftracked set-status 2 DUPLICATE --dup-of 4 --note dup
 stderr 'would form a chain'
 
-# The sanctioned unwind: reopen the dependant, then the ex-canonical is free.
+# The sanctioned unwind: reopen the dependant, then the ex-canonical is free
+# — free to duplicate an OLDER task. Since task #152 `--dup-of` points
+# backward only: task 4 is the LATER of the pair, so it is the duplicate, and
+# the direction this line used to take is refused by name. TC-TASK-201 owns
+# that contract; here it is the fixture that had to turn round.
 expectexit 0 selftracked reopen 3 --why 'not a dup after all'
-expectexit 0 selftracked set-status 2 DUPLICATE --dup-of 4 --note dup
+expectexit 1 selftracked set-status 2 DUPLICATE --dup-of 4 --note dup
+stderr '"code":"dup-forward"'
+expectexit 0 selftracked set-status 2 DUPLICATE --dup-of 1 --note dup
 
 # End state is R7-clean: the guarded verbs never built a chain (--fast
 # runs the pure-SQL battery incl. R7; full verify needs git, absent here).

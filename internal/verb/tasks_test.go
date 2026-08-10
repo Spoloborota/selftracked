@@ -430,3 +430,64 @@ func TestEditStoryRefusesAnAbsentStory(t *testing.T) {
 		t.Fatalf("want a not-found refusal, got %v", err)
 	}
 }
+
+// TestDupOfMustPointBackward is the verb-door half of the bound the import
+// door has documented since task #8 (docs/migration-guide.md §3): the
+// serializer emits `tasks` in id order and `dup_of` is a plain FK, so a
+// DUPLICATE pointing at a HIGHER id produces a dump that does not rebuild —
+// the load door dies on `FOREIGN KEY constraint failed (787)` and R1 stays
+// red until the row is repaired outside every verb (task #152).
+//
+// Its place in the check order is asserted with it: a `--dup-of` naming an
+// id no task carries is still `not-found`, because a caller who mistyped an
+// id must be told that, not told an ordering rule about a task that does not
+// exist. The two `dup-chain` refusals also keep precedence over it — they
+// guard whether the fact may be recorded at all, this one only the direction
+// — which the dispatcher scenario `tasks-set-status.txtar` pins end to end.
+func TestDupOfMustPointBackward(t *testing.T) {
+	t.Parallel()
+
+	db := taskDB(t)
+	for _, seed := range []struct {
+		id    int64
+		title string
+	}{{1, "the older"}, {2, "the newer"}} {
+		if _, err := db.ExecContext(t.Context(),
+			`INSERT INTO tasks (id, title, status, status_note, parked, created_at, updated_at)
+			 VALUES (?, ?, 'OPEN', '', '', 'd', 'd')`, seed.id, seed.title); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, tc := range []struct {
+		name  string
+		id    int64
+		dupOf int64
+		code  string
+	}{
+		{"forward: the older task pointed at the newer", 1, 2, "dup-forward"},
+		{"a nonexistent higher id is named as absent first", 1, 9999, "not-found"},
+		{"backward: the newer task pointed at the older", 2, 1, ""},
+	} {
+		err := inTx(t, db, func(tx *sql.Tx) error {
+			var from string
+			_, statusErr := setStatus(tx, tc.id, statusDuplicate, "dup", tc.dupOf, &from)
+
+			return statusErr
+		})
+		if got := refusalCode(err); got != tc.code {
+			t.Fatalf("%s: set-status %d DUPLICATE --dup-of %d: refusal %q, want %q (%v)",
+				tc.name, tc.id, tc.dupOf, got, tc.code, err)
+		}
+		if tc.code != "dup-forward" {
+			continue
+		}
+		var coded *cli.CodedError
+		_ = errors.As(err, &coded)
+		for _, want := range []string{ref.TaskRef(tc.id), ref.TaskRef(tc.dupOf)} {
+			if !strings.Contains(coded.Message, want) {
+				t.Fatalf("%s: the refusal must name both tasks; %q lacks %s", tc.name, coded.Message, want)
+			}
+		}
+	}
+}

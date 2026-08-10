@@ -718,7 +718,36 @@ func duplicateTarget(ctx context.Context, tx *sql.Tx, id int64, target string, d
 			"%s is %s's canonical; marking it DUPLICATE would form a chain — reopen %s first",
 			ref.TaskRef(id), ref.TaskRef(dep), ref.TaskRef(dep))
 	}
+	if err := refuseForwardDupOf(id, dupOf); err != nil {
+		return nil, err
+	}
 	return dupOf, nil
+}
+
+// refuseForwardDupOf keeps the canonical the OLDER task (task #152).
+// `dup_of` is a plain FK and the serializer emits `tasks` in id order, so a
+// row pointing at a HIGHER id is one the loader meets before its target
+// exists: the verb exited 0, its tail refreshed the tracked dump, and that
+// dump no longer rebuilt — `FOREIGN KEY constraint failed (787)`, R1 red,
+// and no verb able to repair the dump a fresh clone would be handed. The
+// import door has refused the same shape since task #8
+// (docs/migration-guide.md §3); this is that bound at the verb door, where
+// the refusal can also say which way round the pair goes.
+//
+// It runs LAST of the pairing checks: the two `dup-chain` refusals guard
+// R7's invariant over the stored graph — whether the fact may be recorded at
+// all — while this one guards only the direction in which a recordable fact
+// is written, and a caller who has both problems is better served by the
+// deeper one first.
+func refuseForwardDupOf(id, dupOf int64) error {
+	if dupOf <= id {
+		return nil
+	}
+	return refuse("dup-forward",
+		"%s cannot duplicate the later %s: the tracked dump inserts tasks in id order, "+
+			"so a dup_of pointing forward produces a dump that does not rebuild — "+
+			"mark %s the duplicate of %s instead",
+		ref.TaskRef(id), ref.TaskRef(dupOf), ref.TaskRef(dupOf), ref.TaskRef(id))
 }
 
 // ---- reopen ----

@@ -1,0 +1,90 @@
+# TC-REG-24 (#118; E-PATH / Creation (`paths set CLASS[@SCOPE] ROOT`),
+# SS-16): the two token shapes the §4 reference parser refuses are refused
+# at the dictionary door too, the move to a row's current root is refused
+# whatever `--with-files` says, and a re-set of an existing (class, scope) —
+# the upsert the amendment `paths-set-is-the-upsert` ratifies — records the
+# re-root it performs.
+#
+# The defects this pins were all exit-0 verb calls:
+#
+#   - `CLASS@` was read as the DEFAULT scope, so `paths set research@ X`
+#     re-rooted the SEEDED `research` row while stdout and the event echoed
+#     `research@`, a token no row carries.
+#   - `CLASS@a:b` wrote a row `class@scope:relpath` cannot address: `link`
+#     reads the first `:` as the start of the relpath, so the scope is `a`
+#     and the row is unreachable — and unremovable, the dictionary carrying
+#     a no-delete trigger and no verb offering a delete, so R2 checks it for
+#     the life of the instance.
+#   - `paths move CLASS <its current root>` exited 0 and appended a
+#     self-referential `X -> X` row to the append-only events trail, while
+#     the same call WITH `--with-files` refused — one door, two answers.
+#   - the re-set moved the root R2 checks with no trace of the value it
+#     replaced.
+#
+# Everything is read off the tracked dump rather than off a renderer: the
+# dump is the serialized table, and it is also the file the next `load` has
+# to rebuild.
+#
+# Step (4) also carries the substance of TC-PATH-33 and TC-PATH-34, the two
+# rows that pinned the re-set while it was unstated and are `contract` on the
+# amendment as of design revision 14.
+
+exec git init
+expectexit 0 selftracked init
+
+# The seed this scenario keeps watch on, and the empty trail it starts from.
+grep -count=1 'INSERT INTO path_dictionary \(class, scope, root, ephemeral, note\) VALUES \(''research'', '''', ''docs/research'', 0, ''''\);' .selftracked/dump.sql
+! grep 'INSERT INTO events' .selftracked/dump.sql
+
+# (1) An empty-but-present scope is refused, and the seeded default row it
+# used to re-root is untouched.
+expectexit 1 selftracked paths set 'research@' work/moved
+stderr '"code":"usage"'
+stderr 'research@'
+grep -count=1 'VALUES \(''research'', '''', ''docs/research'', 0, ''''\);' .selftracked/dump.sql
+! grep 'INSERT INTO events' .selftracked/dump.sql
+
+# The move door reads the same token through the same gate.
+expectexit 1 selftracked paths move 'research@' docs/elsewhere
+stderr '"code":"usage"'
+grep -count=1 'VALUES \(''research'', '''', ''docs/research'', 0, ''''\);' .selftracked/dump.sql
+
+# (2) A colon inside the scope is refused: no row, no event.
+expectexit 1 selftracked paths set 'cls@a:b' work
+stderr '"code":"usage"'
+! grep 'INSERT INTO path_dictionary \(class, scope, root, ephemeral, note\) VALUES \(''cls''' .selftracked/dump.sql
+! grep 'INSERT INTO events' .selftracked/dump.sql
+
+# (3) The move to the root the row already holds: the same refusal with and
+# without `--with-files`, and no self-referential event either way.
+expectexit 1 selftracked paths move research docs/research
+stderr '"code":"exists"'
+stderr 'research'
+expectexit 1 selftracked paths move research docs/research --with-files
+stderr '"code":"exists"'
+! grep 'INSERT INTO events' .selftracked/dump.sql
+
+# A move to a root the row does NOT hold is unaffected.
+exec mkdir -p docs/notes
+expectexit 0 selftracked paths move research docs/notes
+grep -count=1 'VALUES \(''research'', '''', ''docs/notes'', 0, ''''\);' .selftracked/dump.sql
+
+# (4) The upsert (SS-16, amendment `paths-set-is-the-upsert`): a re-set of an
+# existing (class, scope) re-roots the row and rewrites the rest of it from
+# the flags as given — and the event carries both roots, so the population R2
+# and R3 read can be traced back to the call that moved it.
+exec mkdir -p internal cmd
+expectexit 0 selftracked paths set src internal --note 'the code root'
+grep -count=1 'VALUES \(''src'', '''', ''internal'', 0, ''the code root''\);' .selftracked/dump.sql
+expectexit 0 selftracked paths set src cmd
+grep -count=1 'VALUES \(''src'', '''', ''cmd'', 0, ''''\);' .selftracked/dump.sql
+grep 'internal→cmd' .selftracked/dump.sql
+
+# The instance the refusals and the upsert leave behind is a green one that
+# rebuilds: no unaddressable row was written, and none of the refused calls
+# half-applied.
+expectexit 0 selftracked verify
+stdout '0 violation'
+expectexit 0 selftracked load --force
+expectexit 0 selftracked verify
+stdout '0 violation'

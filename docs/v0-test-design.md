@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 13, 2026-08-10.
+Revision 14, 2026-08-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -112,6 +112,20 @@ amendment assigns instead of deferring to a ruling that had not been made.
 not covered: #111's half is the landed amendment, and #103's was settled as
 a code fix under §6.1 as already written, with no amendment needed. No row
 is added or removed, and §13's counts are recomputed by the script.
+Revision 14 records the twelfth landing, the dictionary-token batch: **#118**
+(the `CLASS[@SCOPE]` shapes a reference cannot address are refused, the
+current-root move is refused on both arms, and the amendment
+`paths-set-is-the-upsert` states the re-set semantics `SS-16` left open) and
+**#152** (the amendment `duplicate-points-backward`: `--dup-of` points at the
+older task). `TC-REG-24` keeps its `regression` class and loses the deferral
+its case carried to "whatever SS-16's amendment settles"; the two `char` rows
+that pinned the unstated re-set (`TC-PATH-33`, `TC-PATH-34`) are `contract` on
+the amendment, `TC-PATH-35` staying `char` because the third question `SS-16`
+bundles — whether `paths set` creates the root directory — is unanswered;
+`TC-TASK-201` is **added** for #152, which had no row, the defect having been
+found while authoring `TC-REG-01` rather than by the audits §10 is derived
+from. §14 drops **#118** from the amendment-flow halves it lists as not
+covered. §13's counts are recomputed by the script.
 
 ## 1. How to read this document
 
@@ -1098,6 +1112,7 @@ bulk creation defers to the reference §10 by a single row (P1).
 | TC-TASK-164 | E-TASK / `--dup-of` domain — the task itself | contract | unit | task N → `set-status N DUPLICATE --dup-of N` → the CHECK `dup_of IS NULL OR dup_of <> id` aborts, exit 1 | `spec:§5.5` |
 | TC-TASK-165 | E-TASK / `--dup-of` domain — a nonexistent id | contract | cli | no task 9999 → `set-status <id> DUPLICATE --dup-of 9999` → exit 1; `dup_of` is a FK to `tasks(id)` and that is the stated gate | `spec:§5.5` |
 | TC-TASK-166 | E-TASK / `--dup-of` domain — flag absent | contract | cli | OPEN task → `set-status <id> DUPLICATE` → the **verb** refuses first, exit 1, JSON code `usage`, with a composed message; the CHECK `(status='DUPLICATE') = (dup_of IS NOT NULL)` is the backstop that binds any other process | `spec:§5.5`, `audit:first-pass §2.3 (C-4)` |
+| TC-TASK-201 | `#152` — E-TASK / `--dup-of` domain — a LATER task | contract | cli | tasks 1 and 2 → `set-status 1 DUPLICATE --dup-of 2` → the verb refuses the forward reference (exit 1) naming both ids and the repair, no row and no edge written; the same pair the other way round is accepted and its dump rebuilds (`load --force`, `verify` green) — the bound `docs/migration-guide.md` §3 documents for the import door, now at the verb door too | `#152`, `spec:§6.2` (rev 3.73), `spec:§5.5` |
 | TC-TASK-167 | E-TASK / invariant (c) — exit-note trigger message | contract | cli | IN-REVIEW task → `set-status <id> OPEN` with no `--note` → exit 1 with the trigger's own text, `leaving IN-REVIEW requires the owner verdict in --note` (the schema gives this trigger its message, so it is not §6.3-illustrative) | `spec:§5` |
 | TC-TASK-168 | E-TASK / §2 `X:check` token as it lands on a task | char | cli | DONE task → `park <id> --why r` → pin the recorded generic CHECK-abort shape, the driver's own text riding to the caller verbatim: `constraint failed: CHECK constraint failed: <predicate source text> (<extended code>)`, JSON code `constraint`, exit 1, the predicate source echoed newlines and indentation included — no section states a shape, the reference records this one | `SS-26`, `audit:second-pass §3` |
 
@@ -1362,8 +1377,11 @@ the register entry bundles three distinct questions the reference states in
 one breath — whether a repeat `paths set` re-roots, refuses or duplicates
 `paths move` without `--with-files`; whether `ephemeral` and `note` stay
 mutable afterwards; and whether `paths set` creates the root directory as
-`init` does — and each gets its own `char` row (TC-PATH-33, TC-PATH-34,
-TC-PATH-35), none asserting a contract.
+`init` does — and each got its own `char` row (TC-PATH-33, TC-PATH-34,
+TC-PATH-35), none asserting a contract. The amendment
+`paths-set-is-the-upsert` (spec rev 3.73, task #118) answered the first two:
+those rows are `contract` on the stated upsert, and TC-PATH-35 is the one
+still pinning an open question.
 
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
@@ -1399,8 +1417,8 @@ TC-PATH-35), none asserting a contract.
 | TC-PATH-30 | E-PATH / not stateful in status terms | contract | cli | `paths move CLASS --weird-root --with-files` where the new root begins with `-` → the root reaches `git mv` as data, never as an option | spec:§6.2, adr:0001 |
 | TC-PATH-31 | E-PATH / Creation | contract | cli | corpus naming two classes and one extra scope → `import` → one row per `(class, scope)`, and the counts line names the path count; the producer detail defers to the reference §10 | spec:§6.2, spec:§10 |
 | TC-PATH-32 | E-PATH / Creation | contract | cli | dump carrying `path_dictionary` rows → `load` into an empty instance → rows restored; producer detail defers to the reference §10 | spec:§8.5, spec:§8.6 |
-| TC-PATH-33 | E-PATH / Creation | char | cli | `(class, scope)` already registered → `paths set` it again at a different root → pin whether it re-roots, refuses, or duplicates `paths move` without `--with-files` | SS-16 |
-| TC-PATH-34 | E-PATH / Creation | char | cli | registered row → `paths set` it again with `--ephemeral` and a new `--note` → pin whether either field is mutable afterwards | SS-16 |
+| TC-PATH-33 | E-PATH / Creation | contract | cli | `(class, scope)` already registered → `paths set` it again at a different root → it RE-ROOTS the row, the re-set being the upsert, and the `paths` event records the change `old→new`; it neither refuses nor duplicates `paths move` without `--with-files`, which keeps its own refusals and its files-stayed note | `SS-16`, `spec:§6.2` (rev 3.73) |
+| TC-PATH-34 | E-PATH / Creation | contract | cli | registered row → `paths set` it again with `--ephemeral` and a new `--note` → both fields are rewritten from the flags AS GIVEN, so a later re-set that omits them clears them: the invocation states the whole row | `SS-16`, `spec:§6.2` (rev 3.73) |
 | TC-PATH-35 | E-PATH / Creation | char | cli | `paths set notes docs/notes` where `docs/notes` does not exist → pin whether the root directory is created as `init` does | SS-16 |
 | TC-PATH-36 | E-PATH / Deletion | contract | unit | registered row → raw `DELETE FROM path_dictionary` → BEFORE DELETE refusal trigger aborts, exit 1 | spec:§5 |
 | TC-PATH-37 | this reference §6.3.1 / `paths ls` | contract | cli | seeded instance plus two added rows → `paths ls` → every registered row printed with its root and ephemeral flag | spec:§6.2 |
@@ -2854,7 +2872,7 @@ one checklist case over its ten items, cited to `#98` as a whole.
 | TC-REG-21 | `#115` — `E-TASK / Creation (--note; SS-52)` × `set-status` without `--note` | regression | cli | `create --title T --note N` → `set-status <id> OPEN` with no `--note` → N still exists on the events trail (the create event carrying it, or the transition logging the superseded note); asserted over the four unguarded targets — OPEN, NEEDS-TRIAGE, DUPLICATE and the IN-REVIEW self-edge | `#115`, `audit:second-pass §2.1`, `spec:§6.2`, `spec:§5.9` |
 | TC-REG-22 | `#116` — `E-WORKLOG / §5.4.1 manual-append refusals`; `this reference §5.1.2 / worklog add --story V-N × CLOSED (by verb)` | regression | cli | CLOSED epic → `worklog add SLUG --story V-abc --state DONE` and `--story V-` → refused at exit 1 on R4's `V-[0-9]+` shape with no row appended, while `--story V-1` is still accepted; `verify --fast` and the commit gate stay green (the table being append-only, no row may be admitted that R4 then flags) | `#116`, `audit:second-pass §2.1`, `spec:§7 R4`, `spec:§5.7` |
 | TC-REG-23 | `#117` — `this reference §10.1 / Commit-cell handling` | regression | cli | corpus with (a) a non-DONE row whose commit cell is a placeholder token and (b) a DONE row whose cell is a bare `legacy:` → the discarded cell text is at least warned on stderr as the unresolvable-sha case is, and the `legacy:` value stored is never the bare prefix (the empty reason defaulted, as the placeholder branch already does), so R5's skip-by-name does not hide an unexplained prefix; the DONE-only narrowing holds only as far as #117's §6.2 amendment writes it | `#117`, `audit:second-pass §2.1`, `spec:§6.2` |
-| TC-REG-24 | `#118` — `E-PATH / Creation (paths set CLASS[@SCOPE] ROOT)`; `SS-16` | regression | cli | `paths set 'cls@' work`, `paths set 'cls@a:b' work`, and `paths move CLASS <its current root>` → the empty-but-present scope and the colon-inside-scope are refused exactly as the artifact-reference parser refuses them (exit 1, no row written, no event, the seeded default row untouched), and the current-root move behaves the same with and without `--with-files` rather than refusing `exists` on one path and writing a self-referential `X -> X` event on the other; the re-set semantics of an existing `(class, scope)` are whatever SS-16's amendment settles | `#118`, `audit:second-pass §2.1`, `spec:§5.2`, `spec:§6.2` |
+| TC-REG-24 | `#118` — `E-PATH / Creation (paths set CLASS[@SCOPE] ROOT)`; `SS-16` | regression | cli | `paths set 'cls@' work`, `paths set 'cls@a:b' work`, and `paths move CLASS <its current root>` → the empty-but-present scope and the colon-inside-scope are refused exactly as the artifact-reference parser refuses them (exit 1, no row written, no event, the seeded default row untouched), and the current-root move behaves the same with and without `--with-files` rather than refusing `exists` on one path and writing a self-referential `X -> X` event on the other; and a re-set of an existing `(class, scope)` is the upsert SS-16's amendment `paths-set-is-the-upsert` settles — it re-roots the row and rewrites `ephemeral`/`note` from the flags as given, with the event recording the re-root `old→new` | `#118`, `audit:second-pass §2.1`, `spec:§5.2`, `spec:§6.2` (rev 3.73) |
 | TC-REG-25 | `#119` — `E-CRIT / unmet, runnable ('$ ' prefix) × criteria met SEQ --evidence`; `E-EPIC / epic close precondition (3)` | regression | cli | criterion whose entire text is the two characters `$ ` → it is no longer attestable past execution: either the classifier reads it as runnable (so `criteria met` refuses it and condition (3) executes rather than reading `met=1`) or `criteria add` refuses the empty command — whichever #119 settles; the exit-0 hand-attestation no longer occurs | `#119`, `audit:second-pass §2.1`, `spec:§6.2`, `spec:§6.4` |
 | TC-REG-26 | `#120` — `E-CRIT / unmet, attested × criteria met SEQ --evidence` | regression | unit | criterion lookup against a corrupt or busy database → exit **2** in the environment/infrastructure class carrying the driver failure, never the `not-found` refusal; a genuinely absent SEQ still refuses `not-found` at exit 1 | `#120`, `audit:second-pass §2.1`, `spec:§6.1` |
 | TC-REG-27 | `#121` — `E-HOOKS / incumbent location, neither chained (or hooksPath unset) × init re-run`; E-HOOKS invariant (b) | regression | cli | host repository whose only incumbent hook is `commit-msg` (then `prepare-commit-msg`, then `pre-push`) → `init` prints the **chaining recipe covering both hooks** and never the `core.hooksPath` takeover command, the takeover printing only where `core.hooksPath` is unset **and** the incumbent hook location is empty; following the printed advice disables no host gate | `#121`, `audit:second-pass §2.1`, `audit:second-pass §2.4 (5)`, `spec:§9` |
@@ -2927,7 +2945,7 @@ decision.
 | The POSIX-sh hook scripts on non-POSIX shells; platform-specific filesystem semantics | P9 | §9 states the hooks are exercised on POSIX runners; nothing platform-conditional is modeled by the reference |
 | R11's quoted-`#`-in-a-live-string residual | P9 | the reference §7.6.1 states it as an accepted residual; there is no contract to assert |
 | Performance and latency; concurrency beyond the stated same-machine migration races | P9 | the reference models neither; SS-55's write-verb race is pinned at the gate function `loserOutcome` (TC-DB-31), the race itself being unreachable in this build, and deeper interleavings are not enumerated |
-| The amendment-flow halves of #108, #109, #113, #114, #116, #117, #118 | P9 | their regression rows (§10) assert only the adjudicated halves; the halves awaiting a ruling have no contract yet to assert |
+| The amendment-flow halves of #108, #109, #113, #114, #116, #117 | P9 | their regression rows (§10) assert only the adjudicated halves; the halves awaiting a ruling have no contract yet to assert |
 | `criteria check`'s per-command timeout duration | P9 | unstated; TC-CRIT-51 asserts termination-and-failure and no duration |
 | Slug kebab-case spelling, `met ∈ {0,1}` enforcement | P9 | no gate is modeled by the reference for either |
 | `sqlite_sequence` deletion semantics beyond the covered SS-17 pin | P7 | the schema declares nothing; SS-17 carries the question |
@@ -2953,8 +2971,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 13: **1567 cases** across 28 section prefixes —
-`contract` 1346, `pending` 9, `char` 183, `regression` 29.
+As of revision 14: **1568 cases** across 28 section prefixes —
+`contract` 1349, `pending` 9, `char` 181, `regression` 29.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -2962,7 +2980,7 @@ As of revision 13: **1567 cases** across 28 section prefixes —
 | TC-CRIT | 59 | TC-DB | 72 |
 | TC-STORY | 110 | TC-SIDE | 55 |
 | TC-WLOG | 48 | TC-SKIP | 23 |
-| TC-TASK | 200 | TC-HOOKS | 49 |
+| TC-TASK | 201 | TC-HOOKS | 49 |
 | TC-TLINK | 45 | TC-SCAF | 46 |
 | TC-ART | 48 | TC-PAIR | 55 |
 | TC-ALINK | 21 | TC-DISP | 43 |

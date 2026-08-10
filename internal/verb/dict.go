@@ -46,13 +46,37 @@ func DictVerbs() []cli.Verb {
 // no-delete trigger and no verb rewrites a class or a scope. `import` gates
 // the same two columns already (import_insert.go's `validateText`), so the
 // gate here is what makes the producers of one column agree on one byte.
+//
+// The shape test refuses exactly what the §4 artifact parser refuses of the
+// same token (internal/ref's `parseArtifact`), and for the same reason: this
+// door WRITES the rows that parser must later address (task #118).
+//
+//   - An empty class, or a `:` in it, was already refused.
+//   - `CLASS@` — an empty-but-present scope — used to fall through as the
+//     DEFAULT scope, so `paths set research@ X` re-rooted the seeded
+//     `research` row while stdout and the event echoed a token no row
+//     carries.
+//   - A `:` inside the scope used to be accepted, and `class@scope:relpath`
+//     cannot name the row it wrote: the first `:` ends the head, so the
+//     scope reads short and the row is unaddressable — permanently, the
+//     table carrying a no-delete trigger and no verb offering a delete, so
+//     R2 checks it for the life of the instance.
 func classScope(tok string) (string, string, error) {
 	if err := validateText(classScopeArg, tok); err != nil {
 		return "", "", err
 	}
-	class, scope, _ := strings.Cut(tok, "@")
+	class, scope, scoped := strings.Cut(tok, "@")
 	if class == "" || strings.Contains(class, ":") {
-		return "", "", refuse("usage", "%q is not CLASS[@SCOPE]", tok)
+		return "", "", refuse("usage", "%q is not %s", bounded(tok), classScopeArg)
+	}
+	if scoped && scope == "" {
+		return "", "", refuse("usage",
+			"%q has an empty scope; drop the @ to name the default scope", bounded(tok))
+	}
+	if strings.Contains(scope, ":") {
+		return "", "", refuse("usage",
+			"%q has a ':' in its scope; a reference reads the first ':' as the start of the relpath, "+
+				"so no class@scope:relpath would name the row", bounded(tok))
 	}
 	return class, scope, nil
 }
@@ -181,6 +205,10 @@ func pathsSet(e *cli.Env, pos []string, ephemeral bool, note string) error {
 			return nil, err
 		}
 		warned = w
+		was, _, err := currentRoot(ctx, tx, class, scope)
+		if err != nil {
+			return nil, err
+		}
 		eph := int64(0)
 		if ephemeral {
 			eph = 1
@@ -194,7 +222,7 @@ func pathsSet(e *cli.Env, pos []string, ephemeral bool, note string) error {
 		}
 		return []Event{{
 			Entity: dictToken(class, scope), Event: evPaths,
-			Detail: "set " + pos[0] + " -> " + root,
+			Detail: setDetail(dictToken(class, scope), was, root),
 		}}, nil
 	})
 	if err != nil {
@@ -207,9 +235,49 @@ func pathsSet(e *cli.Env, pos []string, ephemeral bool, note string) error {
 	return nil
 }
 
+// currentRoot is the root the (class, scope) row holds before a write, and
+// whether the row exists at all — the two writing verbs share this one read
+// rather than each keeping its own copy of the query. Both call it inside
+// their own transaction: only there is the value it returns the value their
+// statement overwrites. `found` is returned separately from the root because
+// a tampered instance can hold an empty one, and "no row" and "an empty
+// root" are different answers to `paths move`.
+func currentRoot(ctx context.Context, tx *sql.Tx, class, scope string) (string, bool, error) {
+	var root string
+	err := tx.QueryRowContext(ctx,
+		`SELECT root FROM path_dictionary WHERE class = ? AND scope = ?`, class, scope).Scan(&root)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("read path root: %w", err)
+	}
+	return root, true, nil
+}
+
+// setDetail words a `paths set` event. A re-set of an existing (class,
+// scope) IS the upsert (amendment `paths-set-is-the-upsert`), so a plain
+// exit-0 call moves the root R2 and R3 read — and the event used to name
+// only the new value, leaving the superseded one recoverable from nowhere.
+// The re-root therefore logs `old→new`, BOTH operands bounded: §5.9's
+// `detail` contract, in the spelling `edit` uses for every other old→new
+// (task #102). A first set has no old side and keeps the creating form.
+func setDetail(token, was, root string) string {
+	if was == "" || was == root {
+		return "set " + token + " -> " + root
+	}
+	return fmt.Sprintf("set %s root: %s→%s", token, bounded(was), bounded(root))
+}
+
 func overlapWarning(ctx context.Context, tx *sql.Tx, class, scope, root string) (string, error) {
+	// ORDER BY makes the ONE scope the warning names a stated choice rather
+	// than the storage engine's (task #118): the message reports the first
+	// overlapping row, and without it the first row was whatever the scan
+	// happened to return. Naming EVERY overlap is a separate question
+	// (#98's item 9), and this ordering does not answer it.
 	rows, err := tx.QueryContext(ctx,
-		`SELECT scope, root FROM path_dictionary WHERE class = ? AND scope <> ?`, class, scope)
+		`SELECT scope, root FROM path_dictionary WHERE class = ? AND scope <> ? ORDER BY scope`,
+		class, scope)
 	if err != nil {
 		return "", fmt.Errorf("overlap check: %w", err)
 	}
@@ -243,14 +311,11 @@ func pathsMove(e *cli.Env, pos []string, withFiles bool) error {
 	var oldRoot string
 	err = Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
 		ctx := context.Background()
-		err := tx.QueryRowContext(ctx,
-			`SELECT root FROM path_dictionary WHERE class = ? AND scope = ?`, class, scope).Scan(&oldRoot)
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, refuse("not-found", "no registered root for %s", pos[0])
-		}
+		was, err := moveSource(ctx, tx, class, scope, pos[0], newRoot)
 		if err != nil {
-			return nil, fmt.Errorf("paths move: %w", err)
+			return nil, err
 		}
+		oldRoot = was
 		// Moving a directory is a one-row update (§1 principle 7): every
 		// class[@scope]:relpath reference resolves through this row.
 		if _, err := tx.ExecContext(ctx,
@@ -277,6 +342,33 @@ func pathsMove(e *cli.Env, pos []string, withFiles bool) error {
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s: %s -> %s\n", pos[0], oldRoot, newRoot)
 	return nil
+}
+
+// moveSource is the row a move starts from: the root the (class, scope)
+// currently holds, or a refusal if there is no row, or if the move would
+// leave the row where it already is.
+//
+// A move to the CURRENT root is refused, and the refusal precedes the
+// transport so both arms give it (task #118). Without `--with-files` the
+// call used to exit 0 and append a self-referential `X -> X` row to a trail
+// no verb can withdraw from; with the flag it refused, but on a FILESYSTEM
+// reading — `exists` when the directory was there, `not-found` when it was
+// not — so one door answered a question about the row two ways and neither
+// answer was about the row. `exists` is kept as the code: the destination is
+// not fresh, and it is the source.
+func moveSource(ctx context.Context, tx *sql.Tx, class, scope, token, newRoot string) (string, error) {
+	oldRoot, found, err := currentRoot(ctx, tx, class, scope)
+	if err != nil {
+		return "", err
+	}
+	if !found {
+		return "", refuse("not-found", "no registered root for %s", token)
+	}
+	if newRoot == oldRoot {
+		return "", refuse("exists", "%q already points at %s; a root move needs a destination "+
+			"the row does not already hold", bounded(token), pathroot.Quote(newRoot))
+	}
+	return oldRoot, nil
 }
 
 // moveFiles moves the root directory: `git mv` inside a git repo (rename
