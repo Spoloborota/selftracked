@@ -48,11 +48,13 @@ const tokenClip = 40
 // (internal/pathroot's Quote and the load parser's clip cut the same way).
 //
 // It lives HERE rather than at each door (task #162). `show`, `edit`, `log`,
-// `link`, `unlink` and `taskID` all quote this package's error text straight
-// into their own refusals, so a bound applied at one door left the same
-// unbounded token reaching a caller through the next five; internal/verb's
+// `link` and `unlink` all quote this package's error text straight into
+// their own refusals, so a bound applied at one door left the same
+// unbounded token reaching a caller through the next four; internal/verb's
 // `linkTarget` says as much in its own comment, and names package ref as
-// where the fix belongs.
+// where the fix belongs. `taskID` is the exception: it discards this
+// package's error and composes its own refusal, so it bounds the token
+// itself (internal/verb).
 func clip(s string) string {
 	runes := []rune(s)
 	if len(runes) <= tokenClip {

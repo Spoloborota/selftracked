@@ -71,19 +71,22 @@ func TestTaskRefRendering(t *testing.T) {
 	}
 }
 
-// TestParseErrorsBoundTheEchoedToken is residue (2) of task #162: every
-// reference door — show, edit, log, link, taskID — quotes ref.Parse's error
-// back to a caller, so the token that error echoes is argv text of no fixed
-// length arriving in a diagnostic another agent reads. The bound belongs
-// here, in the one package all those doors share, rather than at each door.
+// TestParseErrorsBoundTheEchoedToken is residue (2) of task #162: the
+// reference doors that quote ref.Parse's error — show, edit, log, link,
+// unlink — echo a token that is argv text of no fixed length arriving in a
+// diagnostic another agent reads. The bound belongs here, in the one
+// package those doors share, rather than at each door. (`taskID` composes
+// its own refusal and bounds the token verb-side — S7 finding S7R-1.)
 func TestParseErrorsBoundTheEchoedToken(t *testing.T) {
 	t.Parallel()
 
 	long := strings.Repeat("z", 300)
 	for _, in := range []string{
-		long,                  // no colon at all
-		"#" + long,            // #-shaped but not #NN
-		"#-" + long,           // a negative id
+		long,        // no colon at all
+		"#" + long,  // #-shaped but not #NN
+		"#-" + long, // falls to the is-not-#NN branch: ParseInt
+		// refuses non-digits and >19-digit values alike, so the positive-id
+		// branch only ever sees tokens far under the clip (S7R-2)
 		"epic:/" + long,       // empty slug
 		"epic:a/" + long,      // a story id that is not S<number>
 		"epic@" + long + ":x", // epic takes no scope

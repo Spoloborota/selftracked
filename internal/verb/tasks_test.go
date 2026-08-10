@@ -498,3 +498,22 @@ func TestDupOfMustPointBackward(t *testing.T) {
 		}
 	}
 }
+
+// TestTaskIDBoundsItsEcho pins S7 close finding S7R-1: taskID composes its
+// own refusal from the raw token, so the bound must be applied there — six
+// doors (set-status, --dup-of, park, unpark, rel add/rm/tree) echo it.
+func TestTaskIDBoundsItsEcho(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("z", 300)
+	_, err := taskID(long)
+	if err == nil {
+		t.Fatal("taskID accepted a 300-rune non-reference")
+	}
+	msg := err.Error()
+	if strings.Contains(msg, long) {
+		t.Fatalf("refusal echoes the full 300-rune token: %q", msg)
+	}
+	if !strings.Contains(msg, "is not a task id") {
+		t.Fatalf("refusal lost its shape: %q", msg)
+	}
+}

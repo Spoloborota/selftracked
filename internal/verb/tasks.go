@@ -1422,10 +1422,14 @@ func editSet(cur taskRow, title, note, epic string, detach bool) ([]string, []an
 	return set, args, changes
 }
 
+// taskID composes its own refusal rather than quoting ref.Parse's error,
+// so it must bound the token itself — six doors (set-status, --dup-of,
+// park, unpark and the three rel subs) echo this message (S7 close
+// finding S7R-1).
 func taskID(tok string) (int64, error) {
 	r, err := ref.Parse(tok)
 	if err != nil || r.Kind != ref.Task {
-		return 0, refuse("usage", "%q is not a task id", tok)
+		return 0, refuse("usage", "%q is not a task id", bounded(tok))
 	}
 	return r.Task, nil
 }
