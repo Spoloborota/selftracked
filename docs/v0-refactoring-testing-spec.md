@@ -1,0 +1,289 @@
+# selftracked v0 — refactoring & testing specification and phase-4 execution plan
+
+Revision 1, 2026-08-10. The deliverable of epic `stabilization` criterion 5
+(story S7): the phase-4 specification that settles implementation
+governance, the ordered bug-fix queue, the testability refactoring, and
+the acceptance wiring. Inputs: `docs/v0-test-design.md` (1564 cases, four
+classes), `docs/research/2026-07-26-go-testing-practices.md`
+(recommendations 1–9), `docs/research/2026-07-26-entity-lifecycle-modeling-practices.md`,
+`docs/v0-spec.md` §16 (the mandated quality gates), the tracker's task
+notes for #93–#140, and the two divergence audits' adjudications.
+
+**Ratification status.** Criterion 5's text requires this document to be
+owner-ratified. PO decision #139 (2026-08-09) pre-ratifies it
+conditionally for the autonomous run: it counts as ratified once its FULL
+critic round converges to a terminal fix-ledger and `make gates` +
+`verify` pass on the result; the owner's live review is deferred to
+pre-push, and nothing is published before that review. The round's record
+and the ledger's terminal state are cited in S7's closing evidence.
+
+## 1. What this document settles, and what it does not
+
+Settled here, per the story DoD: (1) where the code work lands (§2);
+(2) the ordered bug-fix queue with batch shape and review tier per batch
+(§3); (3) the testability refactoring — seams, libraries, and the test
+infrastructure — against the research's recommendations 1–9 (§4); (4) the
+acceptance wiring for the design's `pending` and `regression` cases (§5);
+plus the working rules any batch obeys (§6) and the explicit deferrals
+(§7).
+
+Not settled here: the outcomes of decision tasks (#113's message-shape
+ruling, #140's story-title adjudication, #125's amendment draft, the two
+#141 proposals) — each is queued with its gate named, and the spec states
+where its outcome slots in when the owner rules. This document adds no
+scope beyond the tracker's existing records: every queue row cites a task
+that already exists.
+
+## 2. Implementation governance: a successor epic
+
+**The code work lands under a successor epic, `hardening`; `stabilization`
+closes when this specification is ratified.** Grounds:
+
+- Criterion 5 — the epic's last open criterion — completes with this
+  document's ratification. The five criteria were PO-ratified as the
+  epic's phasing (2026-07-26, phases 0–4 mirror criteria 1–5), so holding
+  the epic open past its met criteria to house fifty-odd code tasks would
+  turn the criteria device into decoration: an epic whose close conditions
+  are met but whose closure waits on work its criteria never named.
+  Adding a sixth criterion post-hoc would re-open a ratified scope — the
+  same class of move non-negotiable 4 forbids an implementing agent, and
+  a scope change even the owner is better served making as a new epic
+  with its own criteria than as an amendment to a finished phasing.
+- The bootstrap set the precedent: `v0-bootstrap` closed and
+  `stabilization` succeeded it; each epic keeps a bounded record.
+- The successor inherits crisp criteria this specification can state now
+  (below), where a stretched `stabilization` would inherit vague ones.
+
+**Epic `hardening` — goal and criteria.** Goal: land the phase-4 queue
+and the test infrastructure this specification defines, closing the loop
+the stabilization epic opened: every adjudicated defect fixed or
+explicitly deferred by the owner, every `pending`/`regression` case in
+`docs/v0-test-design.md` flipped or explicitly deferred, the §16-mandated
+suite classes in place. Criteria (created verbatim at epic creation):
+
+1. The five fail-open security tasks (#126, #127, #128, #129, #135) are
+   closed with their design cases flipped and a FULL review each.
+2. The test harness of §4 exists and runs in `make gates`: testscript
+   e2e suite, real-SQLite unit conventions, the expected-fail manifest,
+   and merged coverage reporting.
+3. Every task in §3's queue is DONE, or WONT-DO/parked by an explicit
+   owner ruling recorded in its note.
+4. `docs/v0-test-design.md` §13's `pending` and `regression` counts are
+   zero, or each residual case cites the owner ruling that defers it.
+5. The §16 gate classes beyond the harness — property suite, whitelist
+   fuzzing, serializer mutation tests, dump byte-determinism across OS
+   runners — exist and are green in CI.
+
+Story shape: one story per §3 batch (H2–H7), plus H1 (harness), H8
+(property/fuzz/mutation), H9 (consolidation and close audit) — §6 gives
+each its review tier. Stories are created when the epic is, with DoDs
+derived from this section; the DoD text of each story is owner-visible in
+the tracker before its work starts, per the standing rule that the
+implementing agent never edits its own stage's scope.
+
+## 3. The ordered bug-fix queue
+
+Ordering principles, in force across the whole queue: security first
+(fail-open before fail-noisy — an unnoticed hole outranks a wrong
+message); within a theme, the task whose fix unblocks or de-risks the
+next goes first; a decision-gated task waits for its ruling without
+blocking its batch (it moves to the next batch still open); every landing
+carries its tests in the same change and flips its design cases (§5).
+
+**Batch B1 — the five fail-open security tasks. Review tier: FULL, one
+task per landing.** Order and rationale:
+
+| # | Task | Why this position |
+|---|---|---|
+| 1 | #129 — `load` refuses `meta` keys outside the closed schema-v1 set | The load door is §10.2's stated security boundary; everything else trusts what it admits |
+| 2 | #128 — path-root bound at `paths set`/`move` and `import`; one resolution base | The second untrusted-input door; a root escaping the repository defeats the sandbox every other rule assumes |
+| 3 | #126 — R11 existence/relativity/mode check + four red fixtures | The hook chain is the gate that runs everything else; its fail-open is the audit's oldest standing escalation |
+| 4 | #135 — R12 widened matching-event predicate, terminal stories covered | Closes the forged-terminal-state detection gap; depends on nothing above but is detection, not prevention — hence after the two doors and the gate |
+| 5 | #127 — `epic dissolve` terminal-epic precheck before the cascade | Fail-open write on a terminal epic; smallest blast radius of the five |
+
+**Batch B2 — security-adjacent surface (tier FULL).** #121 (`init`'s
+activation advice can disable a host's incumbent hook chain — the advice
+must detect and name the incumbent) and #112 (import echoes unbounded
+corpus text into agent-read refusals — bound it like the sibling path).
+#113 (the constraint-refusal message shape) is decision-gated: its ruling
+lands a spec sentence first (the task's own text); if the owner rules
+while B2 is open the code half joins B2, else it slots at the head of B4.
+
+**Batch B3 — event-trail and invariant integrity (tier: standard
+fresh-context review).** #94 with its second-pass extensions (the
+RowsAffected guard on `epic activate`/`pause`, `park`/`unpark`,
+`epic dissolve`, `config set` — one guard pattern, all sites), #93
+(DUPLICATE re-affirm corrupting R7's invariant), #104 (`reopen` clears
+`parked` without the mandated event), #106 (derived tokens in
+`events.entity` breaking R8 resolvability), #102 (story-field `edit`
+events lacking the old value), #122 (`criteria check` on a terminal epic
+records while printing it recorded nothing), #107 (`bounded()` severing
+UTF-8 runes into the dump).
+
+**Batch B4 — import door (standard tier).** #109 (materialized stories
+written PLANNED regardless of episode state; counts line), #117
+(placeholder→`legacy:` conversion fires only on DONE rows), #123
+(`a..b` resolving only its right endpoint), #130 (re-import into a
+carrying instance silently duplicating worklog rows), #116 (`worklog add`
+accepting `V-abc`/`V-` shapes R4 then flags red), #134 (md-table
+unknown-section refusal naming the format and accepted headings).
+
+**Batch B5 — refusal surface and validation (standard tier).** #96
+(note-less DONE/WONT-DO surfacing raw driver CHECK text), #101
+(`worklog add` refusals naming routes a terminal epic refuses), #103
+(`--dup-of` rejecting the spec's `#NN` form), #105 (`paths`/`link`
+positionals missing the §8.1 control-character gate), #111 (`stale`'s
+git-not-executable exit class), #114 (close condition 5's conjunct and
+condition 2's `S[0-9]*` narrowing — with its spec-alignment half), #115
+(`status_note` rewritten on note-less transitions), #118 (`paths set`
+scope-token validation: empty scope, colon-in-scope), #119 (the runnable
+classifier's strict-`>` boundary), #120 (`criteria met` swallowing driver
+errors into `not-found`), #131 (canonical decimal for `idle_days`/
+`prime_cap`), #132 (the three divergence refusals naming both directions
+and the selecting test), #133 (gitignore template covering all four
+staging patterns).
+
+**Batch B6 — surface consistency and minor warts (tier: light — gates
+plus a single reviewer pass).** #97 (parked NEEDS-TRIAGE rows in
+`prime`'s triage queue), #108 (`--json` honoured at twelve call sites —
+registry-wide), #110 (`show epic:SLUG` omitting the promised artifact
+listing), #95 with #140's ruling (the story-title edit domain: #140
+adjudicates which side is the defect, then #95 lands the winning fix;
+linked as one queue slot), #98 (the minor-warts bundle, as one sweep).
+
+Tasks outside the queue by design: #125 (drafting work product for the
+owner, not code), #136/#137/#138 (closed), the two #141 proposals (if
+ratified, `cycle-scope-is-stated` is doc-only and
+`worklog-commits-shape-is-gated` appends its code half to B5), and the
+pre-stabilization backlog (#1–#89), which stays outside phase 4 — §7.
+
+## 4. Testability refactoring
+
+The research's recommendations 1–9 are adopted as written; this section
+binds each to this codebase's concrete seams. The refactoring is
+deliberately minimal: seams are introduced where a §16-mandated test
+class cannot otherwise be written, never speculatively.
+
+**Adopted stack (recommendations 1, 3, 4, 5, 6, 7, 9).** Real SQLite
+(`t.TempDir()` files — `:memory:` where no dump/load leg rides) for every
+trigger-enforced transition; `stretchr/testify` promoted to a direct
+dependency; mockery v3 with a `.mockery.yml` packages-mode config, used
+**only** at the external seams below; no `suite` package (plain
+functions, tables, `t.Run`, `t.Parallel()`); `pgregory.net/rapid` for the
+verb-sequence property tests with the phase-1 oracle as the model; no
+testcontainers; `paralleltest`/`tparallel` stay enabled.
+
+**Seams (recommendation 2 — external or nondeterministic only):**
+
+1. **Clock.** Event timestamps, worklog append dates and staleness
+   cutoffs read the wall clock inside the verb pipeline. A `Clock`
+   interface (`Now()`) enters at the pipeline boundary, real by default,
+   mocked in unit tests that assert timestamp-bearing rows. No verb body
+   takes a time parameter.
+2. **Subprocess/git runner.** R5's `git cat-file`, `stale`'s
+   `git diff`, import's date derivation and the hook-chain checks shell
+   out. A runner interface at the exec boundary lets unit tests of rule
+   logic feed canned outputs; the testscript e2e suite and the R5/R11
+   fixtures keep using **real git objects** as §16 mandates — the mock
+   never substitutes where the spec demands real fixtures.
+3. **Write-tail extraction.** The pipeline's tail (dump + STATE.md +
+   sidecar regeneration) is extracted behind one interface so verb-body
+   unit tests run against real SQLite without touching the filesystem,
+   and the tail itself is tested once, directly, including its staging
+   and rename semantics. This is the one *reduced-coupling* refactor;
+   verb bodies do not change behaviour, and the extraction lands as its
+   own reviewed change before any batch that leans on it.
+
+No fs-abstraction seam: path and root semantics are exactly what the
+security batch fixes, and abstracting the filesystem would test the
+abstraction, not the semantics. Sandboxing needs are met by
+`t.TempDir()` and testscript's fresh work dirs.
+
+**Test infrastructure (recommendation 8 and §16).** A testscript e2e
+suite (one txtar per scenario, real binary, fresh temp dir, git fixtures
+generated in-script, golden `cmp` on dumps and JSON, literal exit
+codes); `GOCOVERDIR` wired through the testscript runs and merged with
+unit-test coverage via `go tool covdata` into one reported number (no
+numeric threshold is set by this document — the honest number is the
+deliverable; a floor is the owner's call once the number exists);
+whitelist-parser fuzzing for the `load` door; serializer mutation tests;
+the dump byte-determinism matrix across OS runners. Vehicle names match
+`docs/v0-test-design.md`'s four vehicles (`unit`, `cli`, `prop`,
+`fuzz`), so a design row's vehicle names the harness that implements it.
+
+## 5. Acceptance wiring: how pending and regression cases flip
+
+The design ships 47 `pending` and 29 `regression` cases — both classes
+assert contracts the shipped binary does not yet keep, and both are
+**expected to fail** until their task lands. The wiring makes the flip
+mechanical and the suite green throughout:
+
+- **The expected-fail manifest.** A tracked file,
+  `test/expected-fail.txt`, lists the case ids currently expected to
+  fail — seeded with exactly the design's `pending` and `regression`
+  ids. The harness maps case ids to tests by the naming convention
+  (`TC-<SECTION>-<n>` embedded in the test or txtar name), inverts the
+  expectation for listed ids (a listed test that FAILS is green; a
+  listed test that PASSES is red — an unexpected pass means the manifest
+  is stale), and refuses an id that matches no test.
+- **A landing flips by deletion.** The task's change deletes its case
+  ids from the manifest in the same commit that fixes the code; the
+  suite then requires those cases to pass. The deletion *is* the
+  acceptance evidence, cited in the story's worklog `gate` field. A
+  `pending` case whose amendment contract now holds is re-classed
+  `pending` → `contract` in `docs/v0-test-design.md` (its `cites`
+  trading `pending #N` for the amendment's `spec:§N`); a `regression`
+  case keeps its class — it stays as the defect's guard — and only
+  leaves the manifest.
+- **The script is the arithmetic.** `scripts/check-test-design.py`
+  gains an assertion pass: every manifest id exists in the design, every
+  `pending`/`regression` id is either in the manifest or in a landed
+  task's flip commit (i.e. counts and manifest agree), and §13's counts
+  are recomputed, never hand-edited. A manifest entry that outlives its
+  DONE task fails the gate.
+- Cases whose class the design already marks as today-true (`contract`,
+  `char`) never enter the manifest; a `char` case failing after a fix
+  is a register question, not a defect — the design §1 rule stands.
+
+## 6. Working rules for every batch
+
+- **One task, one landing**: code + tests + manifest deletion + design
+  re-class in one reviewed change; batches group review and ordering,
+  not commits.
+- **Review tiers** (vocabulary of the execution plan §5): B1 and B2 land
+  under tier FULL — a fresh-context critic round per
+  `.claude/rules/critic-protocol.md` with the standing security-and-leak
+  lens; B3–B5 under the standard fresh-context reviewer re-running the
+  verification commands; B6 under gates plus a single reviewer pass.
+  H1/H8 infrastructure stories take the standard tier; H9 (epic-close
+  audit) takes FULL.
+- **Done means a command exited 0** (non-negotiable 3): every story's
+  worklog cites `make gates` and the suite run; the reviewer re-runs
+  both from a fresh context.
+- **Deviations travel the amendment flow** (non-negotiable 1): a fix
+  that needs the spec to move files its proposal first and its batch
+  slot waits; the queue explicitly tolerates a batch closing with a
+  decision-gated task still open (§3's rule).
+- **The tracker is written through verbs only**; every batch story ends
+  with a bookkeeping commit; nothing is pushed by an agent — publishing
+  stays the owner's act.
+
+## 7. Explicit deferrals
+
+- The pre-stabilization backlog (#1–#89, including the ten parked
+  tasks): outside phase 4; re-triaged after `hardening` closes.
+- Performance, latency, and concurrency beyond the stated same-machine
+  cases: the design's P9 exclusion stands.
+- The schema-v2 migration corpus (§16): activates "from schema version
+  2 on"; v1 ships none.
+- A numeric coverage floor: deferred until the merged number exists
+  (§4); setting it is the owner's call.
+- `go-openapi/testify/v2`: revisited only on a concrete pain point
+  (research recommendation 4's own clause).
+
+## 8. Revision history
+
+- Revision 1 (2026-08-10, story S7): initial specification, written
+  under PO decision #139's conditional pre-ratification; the FULL critic
+  round and its fix-ledger are the ratification gate, with the owner's
+  live review deferred to pre-push.
