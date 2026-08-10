@@ -2,6 +2,7 @@ package ref_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/Spoloborota/selftracked/internal/ref"
@@ -67,5 +68,37 @@ func TestTaskRefRendering(t *testing.T) {
 
 	if got := ref.TaskRef(14); got != "#14" {
 		t.Fatalf("TaskRef(14) = %q; want %q", got, "#14")
+	}
+}
+
+// TestParseErrorsBoundTheEchoedToken is residue (2) of task #162: every
+// reference door — show, edit, log, link, taskID — quotes ref.Parse's error
+// back to a caller, so the token that error echoes is argv text of no fixed
+// length arriving in a diagnostic another agent reads. The bound belongs
+// here, in the one package all those doors share, rather than at each door.
+func TestParseErrorsBoundTheEchoedToken(t *testing.T) {
+	t.Parallel()
+
+	long := strings.Repeat("z", 300)
+	for _, in := range []string{
+		long,                  // no colon at all
+		"#" + long,            // #-shaped but not #NN
+		"#-" + long,           // a negative id
+		"epic:/" + long,       // empty slug
+		"epic:a/" + long,      // a story id that is not S<number>
+		"epic@" + long + ":x", // epic takes no scope
+		long + "@:x",          // an empty scope
+	} {
+		_, err := ref.Parse(in)
+		if err == nil {
+			t.Errorf("Parse(%q): want a refusal", in)
+			continue
+		}
+		if strings.Contains(err.Error(), long) {
+			t.Errorf("Parse(<300 z's>) echoes the token unbounded: %v", err)
+		}
+		if !strings.Contains(err.Error(), "…") {
+			t.Errorf("Parse(<300 z's>) = %v; a clipped echo marks the cut", err)
+		}
 	}
 }

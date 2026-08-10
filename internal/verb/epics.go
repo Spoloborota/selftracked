@@ -110,6 +110,11 @@ func epicCreate(e *cli.Env, slug, goal string) error {
 	if err != nil {
 		return err
 	}
+	if e.JSON {
+		return printJSON(e, map[string]string{
+			jsonEpicKey: slug, jsonStatusKey: epicBacklog, jsonActionKey: evCreate,
+		})
+	}
 	_, _ = fmt.Fprintf(e.Stdout, "epic:%s [BACKLOG]\n", slug)
 	return nil
 }
@@ -139,6 +144,12 @@ func epicTransition(e *cli.Env, slug, target, note string) error {
 	})
 	if err != nil {
 		return err
+	}
+	if e.JSON {
+		// `status` is the key `epic show` already reports the same fact
+		// under; the transition needs no `action` beside the state it
+		// reached.
+		return printJSON(e, map[string]string{jsonEpicKey: slug, jsonStatusKey: target})
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "epic:%s -> %s\n", slug, target)
 	return nil
@@ -204,6 +215,9 @@ func epicDissolve(e *cli.Env, slug, why string) error {
 	})
 	if err != nil {
 		return err
+	}
+	if e.JSON {
+		return printJSON(e, map[string]string{jsonEpicKey: slug, jsonStatusKey: epicDissolved})
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "epic:%s -> DISSOLVED\n", slug)
 	return nil
@@ -282,7 +296,7 @@ func epicShowFull(e *cli.Env, slug string) error {
 			{jsonArtifactsKey, `SELECT ` + artifactLineSQL + `
 			               FROM epic_artifacts l JOIN artifacts a ON a.id = l.artifact
 			               WHERE l.epic = ? ORDER BY a.class, a.scope, a.relpath`},
-			{"worklog", `SELECT seq || ' ' || story || ' ' || state || ' ' || commits || ' ' || note
+			{secWorklog, `SELECT seq || ' ' || story || ' ' || state || ' ' || commits || ' ' || note
 			             FROM worklog WHERE epic = ? ORDER BY seq`},
 		}
 		if e.JSON {
@@ -342,7 +356,11 @@ func sectionLines(ctx context.Context, db *sql.DB, q, slug string) ([]string, er
 
 func epicList(e *cli.Env, activeOnly bool) error {
 	return Read(context.Background(), func(ctx context.Context, db *sql.DB) error {
-		q := `SELECT 'epic:' || slug || ' [' || status || '] ' || goal FROM epics`
+		// The three columns are selected apart and the line composed in Go:
+		// the JSON arm needs the fields, and one query producing both arms
+		// is what keeps the text line and the document reporting the same
+		// row (task #108).
+		q := `SELECT slug, status, goal FROM epics`
 		if activeOnly {
 			q += ` WHERE status = 'ACTIVE'`
 		}
@@ -351,12 +369,23 @@ func epicList(e *cli.Env, activeOnly bool) error {
 		if err != nil {
 			return fmt.Errorf("epic list: %w", err)
 		}
-		lines, err := drainStrings(rows, nil, "%s")
-		if err != nil {
-			return err
+		defer func() { _ = rows.Close() }()
+		out := []epicListRow{}
+		for rows.Next() {
+			var r epicListRow
+			if err := rows.Scan(&r.Epic, &r.Status, &r.Goal); err != nil {
+				return fmt.Errorf("epic list: %w", err)
+			}
+			out = append(out, r)
 		}
-		for _, l := range lines {
-			_, _ = fmt.Fprintln(e.Stdout, l)
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("epic list: %w", err)
+		}
+		if e.JSON {
+			return printJSON(e, out)
+		}
+		for _, r := range out {
+			printEpicHeadline(e, r.Epic, r.Status, r.Goal)
 		}
 		return nil
 	})
@@ -423,9 +452,36 @@ func epicClose(e *cli.Env, slug string) error {
 	if err != nil {
 		return err
 	}
+	return reportEpicClose(e, slug, checkOutput)
+}
+
+// reportEpicClose writes the close's own account: the criteria lines
+// condition (3) produced, then the transition. Under --json the lines ride
+// INSIDE the one document — printing them beside it would be the two-format
+// answer §6.1 refuses (task #108).
+func reportEpicClose(e *cli.Env, slug string, checkOutput []string) error {
+	if e.JSON {
+		if checkOutput == nil {
+			checkOutput = []string{} // an epic with no runnable criterion marshals [], never null
+		}
+
+		return printJSON(e, map[string]any{
+			jsonEpicKey: slug, jsonStatusKey: epicClosed, "check": checkOutput,
+		})
+	}
 	for _, l := range checkOutput {
 		_, _ = fmt.Fprintln(e.Stdout, l)
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "epic:%s -> CLOSED\n", slug)
+
 	return nil
+}
+
+// epicListRow is one epic as `epic list` reports it. The text arm renders
+// these same three fields through printEpicHeadline, so the line and the
+// document cannot disagree about what the row says.
+type epicListRow struct {
+	Epic   string `json:"epic"`
+	Status string `json:"status"`
+	Goal   string `json:"goal"`
 }

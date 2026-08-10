@@ -165,16 +165,25 @@ func TestParseFileReadsATempManifest(t *testing.T) {
 // TestTrackedManifestLoadsOnce pins the shipped manifest's reachability: the
 // path is derived from the source location, so a `go test ./...` run from any
 // directory resolves it.
+//
+// It tolerates an EMPTY tracked manifest, which is the file's terminal state
+// — one id per case still expected to fail, deleted as landings fix them, so
+// the last flip empties it (B6-L7B deleted the last two). Reachability is
+// what this test pins, and it is proven by the parse succeeding and by the
+// negative lookup below; the positive lookup is exercised only while there
+// is an id to look up, and a fixture manifest covers it unconditionally
+// above.
 func TestTrackedManifestLoadsOnce(t *testing.T) {
 	t.Parallel()
 
 	ids, err := IDs()
 	require.NoError(t, err)
-	assert.NotEmpty(t, ids)
 
-	listed, err := Listed(ids[0])
-	require.NoError(t, err)
-	assert.True(t, listed)
+	if len(ids) > 0 {
+		listed, err := Listed(ids[0])
+		require.NoError(t, err)
+		assert.True(t, listed)
+	}
 
 	absent, err := Listed(plant("NOSUCH", 99))
 	require.NoError(t, err)

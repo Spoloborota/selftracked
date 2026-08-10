@@ -1,6 +1,6 @@
 # selftracked v0 — Specification
 
-Status: **DRAFT, revision 3.76 — for owner review.** Revision history: rev 1 →
+Status: **DRAFT, revision 3.77 — for owner review.** Revision history: rev 1 →
 five-lens adversarial critic round + paper-migration fit analysis + two
 research passes (see `docs/research/`) → rev 2 → second critic round with
 empirical schema testing + delta fit analysis → rev 3 → third (convergence)
@@ -370,7 +370,12 @@ revision-history mentions stay as narrative) (rev 3.75) → `--title` becomes
 a story flag as well as a task one, a story title having had no correction
 path at any door while `edit` accepted the flag on a story reference and
 dropped it silently (`story-titles-are-editable`, §6.2; accepted by
-delegated ruling under the PO #139 autonomous regime) → this revision.
+delegated ruling under the PO #139 autonomous regime) (rev 3.76) → `--json`
+is honoured on SUCCESS by every registered sub, as one JSON document whose
+keys mirror the verb's text output, the flag having been read at twelve call
+sites while every other sub printed prose at exit 0
+(`json-success-shapes-are-stated`, §6.1; accepted by delegated ruling under
+the PO #139 autonomous regime) → this revision.
 
 Markers: **[DECIDED]** — settled by the owner. **[RESOLVED-BY-EVIDENCE]** —
 adopts the verdict of documented research (cited); owner can veto.
@@ -1056,7 +1061,23 @@ CREATE VIEW v_backlog AS
 - Binary `selftracked`; alias `strk` **[DECIDED]** (D3: `st`/`stk` were
   disqualified by collision evidence — forks research doc; owner picked
   `strk` over `sdt`/none).
-- `--json` on every verb; errors as `{"error":{"code","message"}}`.
+- `--json` on every verb; errors as `{"error":{"code","message"}}`. The flag
+  is honoured on **success** by every registered sub, not only on refusal
+  (amendment `json-success-shapes-are-stated`): a successful run under
+  `--json` writes **a single JSON document** to stdout and nothing beside
+  it, and that document's keys **mirror the verb's text output** — the
+  identifiers it names, the counts it reports, the listings it prints —
+  with empty collections as empty arrays, never `null`. A verb whose text
+  success is a bare confirmation line carries at least the affected
+  identifier(s) and the action. The per-verb shapes are deliberately NOT
+  enumerated here: they live in the code and in the registry-walking test
+  that drives every sub, and a spec row per verb would be a second copy of
+  them going stale on its own. The one exception is a verb's own `--quiet`,
+  which exists so a caller can read the exit code off a byte-empty stdout
+  (`verify`, `stale`) and keeps suppressing the report under `--json`.
+  Before this, twelve call sites read the flag and the rest printed prose at
+  exit 0, so a scripted caller got a parseable document exactly when the
+  call failed.
 - Exit codes: `0` success · `1` refusal (understood and correctly denied —
   includes all SQLITE_CONSTRAINT-family failures AND integrity refusals such
   as linking a nonexistent file) · `2` environment/infrastructure error

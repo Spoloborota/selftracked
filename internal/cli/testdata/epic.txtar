@@ -31,8 +31,13 @@ stderr '\(4\)'
 # edit's S6 half: the epic goal, with the bounded old-new event.
 expectexit 0 selftracked edit epic:demo-run --goal 'prove it end to end'
 grep 'goal: prove the machinery' .selftracked/dump.sql
-expectexit 1 selftracked edit epic:demo-run --title nope
+expectexit 1 selftracked edit epic:demo-run
 stderr 'takes --goal'
+# A flag belonging to another ref kind is REFUSED, not accepted and dropped
+# (task #162): the epic branch reads --goal and nothing else, and it names
+# the whole foreign set the way the task branch does.
+expectexit 1 selftracked edit epic:demo-run --title nope
+stderr 'do not apply to an epic'
 
 # Ready the epic: two DONE stories, met criteria, task detached.
 expectexit 0 selftracked story add demo-run --title 'second increment'

@@ -1,0 +1,273 @@
+// Package surface_test holds the verb-surface regression checklists that
+// span more than one package: the minor-warts bundle of task #98
+// (TC-REG-06) and the three residues of task #162.
+//
+// They live together because they share one vehicle — a scratch instance
+// driven through the shipped catalog — and because each item is a statement
+// about what a caller OBSERVES: an exit code, a message, a file the verb
+// left behind. Asserting them from inside the packages that produce them
+// would test the helper rather than the surface.
+//
+// Each test builds its own instance: the harness chdirs the test process, so
+// these are deliberately not parallel.
+package surface_test
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/Spoloborota/selftracked/test/expectfail"
+	"github.com/Spoloborota/selftracked/test/scratch"
+)
+
+// seedEpicWithStory builds the state most of these items need: an ACTIVE
+// epic with one story, plus the scratch path root the artifact items use.
+func seedEpicWithStory(t *testing.T) *scratch.Instance {
+	t.Helper()
+
+	inst := scratch.New(t)
+	inst.Init()
+	inst.Mkdir("work/scratch")
+	inst.MustRun("paths", "set", "scratch", "work/scratch", "--ephemeral")
+	inst.MustRun("epic", "create", "demo", "--goal", "the checklist's epic")
+	inst.MustRun("epic", "activate", "demo")
+	inst.MustRun("story", "add", "demo", "--title", "story one")
+
+	return inst
+}
+
+// errorMessage reads the §6.1 error object a refusal writes to stderr.
+func errorMessage(t *testing.T, stderr string) (string, string) {
+	t.Helper()
+
+	var doc struct {
+		Error struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	require.NoErrorf(t, json.Unmarshal([]byte(stderr), &doc), "stderr is not the error object: %s", stderr)
+
+	return doc.Error.Code, doc.Error.Message
+}
+
+// TestWartsChecklist is TC-REG-06: the ten items task #98 collected from the
+// two divergence audits, each one refutable on its own. Item 10 —
+// `normalizeGit`'s refusal class — is asserted where the function lives
+// (internal/verb), because it is unexported and its defect is the CLASS of
+// the error it returns, not anything a caller sees.
+func TestWartsChecklist(t *testing.T) {
+	t.Run("1-story-start-self-edge-does-not-cite-the-wip-occupant", func(t *testing.T) {
+		inst := seedEpicWithStory(t)
+		inst.MustRun("story", "ready", "demo", "S1")
+		inst.MustRun("story", "start", "demo", "S1")
+
+		r := inst.Run("story", "start", "demo", "S1")
+		require.Equal(t, 1, r.Code)
+		_, msg := errorMessage(t, r.Stderr)
+		assert.Contains(t, msg, "already IN-PROGRESS",
+			"the self-edge must be named as such, not reported as another story holding the slot")
+		assert.NotContains(t, msg, "finish or block it first",
+			"the WIP-occupant advice names the story the caller just asked to start")
+	})
+
+	t.Run("2-list-status-outside-the-vocabulary-refuses", func(t *testing.T) {
+		inst := scratch.New(t)
+		inst.Init()
+
+		r := inst.Run("list", "--status", "OPEN,DONE")
+		require.Equal(t, 1, r.Code, "a filter matching nothing by construction is not a clean empty listing")
+		code, msg := errorMessage(t, r.Stderr)
+		assert.Equal(t, "usage", code)
+		assert.Contains(t, msg, "OPEN,DONE")
+		assert.Contains(t, msg, "NEEDS-TRIAGE", "the refusal names the closed status vocabulary")
+	})
+
+	t.Run("3-repeated-gate-skip-mark-keeps-the-first-moment", func(t *testing.T) {
+		inst := scratch.New(t)
+		inst.Init()
+		marker := filepath.Join(inst.Dir, ".selftracked", "skip-pending")
+
+		inst.MustRun("gate", "skip-mark")
+		first, err := os.ReadFile(marker)
+		require.NoError(t, err)
+
+		second := inst.MustRun("gate", "skip-mark")
+		again, err := os.ReadFile(marker)
+		require.NoError(t, err)
+
+		assert.Equal(t, string(first), string(again),
+			"the pending skip's recorded moment is the FIRST skip's; a repeat must not overwrite it")
+		assert.Contains(t, second.Stdout, "already",
+			"the repeat says the marker was already pending instead of claiming a fresh record")
+	})
+
+	t.Run("4-archiving-an-already-archived-live-home-refuses-readably", func(t *testing.T) {
+		inst := seedEpicWithStory(t)
+		inst.MustRun("create", "--title", "a task with a home")
+		inst.MustRun("link", "#1", "scratch:home.md", "--role", "home")
+
+		first := inst.Run("link", "archive", "scratch:home.md")
+		require.Equal(t, 1, first.Code, "the first archive of a live home needs --force")
+		_, firstMsg := errorMessage(t, first.Stderr)
+		assert.Contains(t, firstMsg, "re-run with --force", "the unarchived case keeps its advice")
+
+		inst.MustRun("link", "archive", "scratch:home.md", "--force")
+
+		// §6.2 makes --force the condition on archiving a live home, so the
+		// second call is refused too — but by a message that says the
+		// artifact is already archived, instead of advising a --force re-run
+		// that would flip nothing.
+		again := inst.Run("link", "archive", "scratch:home.md")
+		require.Equal(t, 1, again.Code)
+		code, msg := errorMessage(t, again.Stderr)
+		assert.Equal(t, "live-home", code)
+		assert.Contains(t, msg, "ALREADY archived")
+		assert.NotContains(t, msg, "re-run with --force",
+			"forcing a flip that has already happened changes nothing; the advice must not be repeated here")
+	})
+
+	t.Run("5-r11-advisory-claim-is-qualified", func(t *testing.T) {
+		// A source check, because the defect IS the source text: r11 returns
+		// (findings, error) and its error path — a base in no git repository
+		// — aborts the whole verify run, which the unqualified "it never
+		// fails the run" denied. Asserted by substring rather than by
+		// dumping the file, so a regression reads as one line.
+		body := readRepoFile(t, "internal/verify/r11.go")
+		if strings.Contains(body, "it never fails\n// the run") {
+			t.Error("r11's doc comment still claims the rule never fails the run; " +
+				"effectiveHooksDir's error aborts it")
+		}
+		if !strings.Contains(body, "never sets the exit code") {
+			t.Error("r11's doc comment must say what is advisory — the FINDINGS — " +
+				"and name the abort path that claim does not cover")
+		}
+	})
+
+	t.Run("6-load-force-announces-the-discard-only-after-the-dump-parses", func(t *testing.T) {
+		inst := scratch.New(t)
+		inst.Init()
+		inst.WriteFile(".selftracked/dump.sql", "this is not a selftracked dump\n")
+
+		r := inst.Run("load", "--force")
+		require.Equal(t, 2, r.Code, "a refused dump is §8.5's exit 2")
+		assert.NotContains(t, r.Stderr, "discarding local database",
+			"nothing was discarded: the announcement must not outlive the load that refused")
+	})
+
+	t.Run("7-whitespace-only-reason-and-resolution-are-refused", func(t *testing.T) {
+		inst := seedEpicWithStory(t)
+		inst.MustRun("story", "ready", "demo", "S1")
+
+		blocked := inst.Run("story", "block", "demo", "S1", "--reason", "   ")
+		require.Equal(t, 1, blocked.Code, "a blank reason records nothing and must not pass the non-empty check")
+		code, _ := errorMessage(t, blocked.Stderr)
+		assert.Equal(t, "usage", code)
+
+		inst.MustRun("story", "block", "demo", "S1", "--reason", "a real reason")
+		unblocked := inst.Run("story", "unblock", "demo", "S1", "--resolution", " \t ")
+		require.Equal(t, 1, unblocked.Code, "a blank resolution is the §6.2 verbatim record of nothing")
+	})
+
+	t.Run("8-use-reopen-message-uses-one-reference-form", func(t *testing.T) {
+		inst := scratch.New(t)
+		inst.Init()
+		inst.MustRun("create", "--title", "a task to close")
+		inst.MustRun("set-status", "#1", "DONE", "--note", "closed")
+
+		r := inst.Run("set-status", "#1", "OPEN")
+		require.Equal(t, 1, r.Code)
+		code, msg := errorMessage(t, r.Stderr)
+		assert.Equal(t, "use-reopen", code)
+		assert.Contains(t, msg, "selftracked reopen #1",
+			"the command the message hands the caller uses §4's output form, as the message's first half does")
+	})
+
+	t.Run("9-overlap-warning-names-every-overlapping-root", func(t *testing.T) {
+		inst := scratch.New(t)
+		inst.Init()
+		inst.Mkdir("work/shared")
+		inst.MustRun("paths", "set", "cls@one", "work/shared")
+		inst.MustRun("paths", "set", "cls@two", "work/shared")
+
+		r := inst.MustRun("paths", "set", "cls@three", "work/shared")
+		assert.Contains(t, r.Stderr, `"one"`, "the warning names the first overlapping scope")
+		assert.Contains(t, r.Stderr, `"two"`,
+			"an ownership ambiguity with two incumbents is two facts; reporting one hides the other")
+	})
+}
+
+// TestEditRefusesCrossDomainFlags is residue (1) of task #162: the task
+// branch refuses a flag belonging to another ref kind, and the story and
+// epic branches must refuse theirs the same way rather than accept and drop
+// it — the silent-drop defect the amendment behind #95 removed for
+// `--title` alone.
+func TestEditRefusesCrossDomainFlags(t *testing.T) {
+	inst := seedEpicWithStory(t)
+
+	t.Run("story-branch-refuses-task-and-epic-flags", func(t *testing.T) {
+		for _, flag := range [][]string{
+			{"--goal", "a goal"},
+			{"--note", "a note"},
+			{"--epic", "other"},
+			{"--detach"},
+		} {
+			args := append([]string{"edit", "epic:demo/S1", "--dod", "a dod"}, flag...)
+			r := inst.Run(args...)
+			require.Equalf(t, 1, r.Code, "%v: a flag a story has no field for must refuse, not be dropped", args)
+			code, msg := errorMessage(t, r.Stderr)
+			assert.Equal(t, "usage", code)
+			assert.Contains(t, msg, "do not apply to a story")
+		}
+	})
+
+	t.Run("epic-branch-refuses-everything-but-goal", func(t *testing.T) {
+		for _, flag := range [][]string{
+			{"--title", "a title"},
+			{"--note", "a note"},
+			{"--dod", "a dod"},
+			{"--consumes", "input"},
+			{"--produces", "output"},
+			{"--epic", "other"},
+			{"--detach"},
+		} {
+			args := append([]string{"edit", "epic:demo", "--goal", "a new goal"}, flag...)
+			r := inst.Run(args...)
+			require.Equalf(t, 1, r.Code, "%v: an epic takes --goal and nothing else", args)
+			code, msg := errorMessage(t, r.Stderr)
+			assert.Equal(t, "usage", code)
+			assert.Contains(t, msg, "do not apply to an epic")
+		}
+	})
+}
+
+// TestStoryShowJSONCarriesAnEpisodeArray is residue (3) of task #162: a
+// story with no episodes must marshal `episodes: []`, the §6.1 posture every
+// other listing on this surface already keeps, not `null`.
+func TestStoryShowJSONCarriesAnEpisodeArray(t *testing.T) {
+	inst := seedEpicWithStory(t)
+
+	r := inst.MustRun("show", "epic:demo/S1", "--json")
+	var doc map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal([]byte(r.Stdout), &doc))
+	require.Contains(t, doc, "episodes")
+	assert.JSONEq(t, "[]", string(doc["episodes"]),
+		"an empty section is an empty array; null makes every consumer special-case the empty case")
+}
+
+// readRepoFile reads a tracked source file by repository-relative path, for
+// the two checklist items whose subject is the source text itself.
+func readRepoFile(t *testing.T, rel string) string {
+	t.Helper()
+
+	body, err := os.ReadFile(filepath.Join(expectfail.RepoRoot(), filepath.FromSlash(rel)))
+	require.NoError(t, err)
+
+	return string(body)
+}

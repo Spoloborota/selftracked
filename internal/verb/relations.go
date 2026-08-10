@@ -100,6 +100,11 @@ func relAdd(e *cli.Env, pos []string, note string) error {
 	if err != nil {
 		return err
 	}
+	if e.JSON {
+		return printJSON(e, map[string]string{
+			jsonRefKey: ref.TaskRef(from), "type": typ, "to": ref.TaskRef(to), jsonActionKey: subAdd,
+		})
+	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s %s %s\n", ref.TaskRef(from), typ, ref.TaskRef(to))
 	return nil
 }
@@ -256,6 +261,11 @@ func relRM(e *cli.Env, pos []string) error {
 	if err != nil {
 		return err
 	}
+	if e.JSON {
+		return printJSON(e, map[string]string{
+			jsonRefKey: ref.TaskRef(from), "type": typ, "to": ref.TaskRef(to), jsonActionKey: "rm",
+		})
+	}
 	_, _ = fmt.Fprintf(e.Stdout, "removed %s %s %s\n", ref.TaskRef(from), typ, ref.TaskRef(to))
 	return nil
 }
@@ -282,15 +292,38 @@ func relTree(e *cli.Env, pos []string) error {
 			return fmt.Errorf("rel tree: %w", err)
 		}
 		defer func() { _ = rows.Close() }()
+		// The edges are collected before anything is printed so the --json
+		// arm can answer with ONE document (§6.1): a row-at-a-time writer
+		// cannot, and this listing is bounded by one task's degree.
+		edges := []relEdge{}
 		for rows.Next() {
-			var typ, other, note string
-			if err := rows.Scan(&typ, &other, &note); err != nil {
+			var edge relEdge
+			if err := rows.Scan(&edge.Type, &edge.Other, &edge.Note); err != nil {
 				return fmt.Errorf("rel tree: %w", err)
 			}
-			_, _ = fmt.Fprintf(e.Stdout, "%s %s %s %s\n", ref.TaskRef(id), typ, other, note)
+			edges = append(edges, edge)
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("rel tree: %w", err)
+		}
+		if e.JSON {
+			return printJSON(e, map[string]any{jsonRefKey: ref.TaskRef(id), "edges": edges})
+		}
+		for _, edge := range edges {
+			_, _ = fmt.Fprintf(e.Stdout, "%s %s %s %s\n", ref.TaskRef(id), edge.Type, edge.Other, edge.Note)
+		}
+		return nil
 	})
+}
+
+// relEdge is one line of `rel tree`. `type` carries the ` (inbound)`
+// qualifier the query composes, exactly as the text line does — the
+// direction is part of the type as this verb reports it, not a second field
+// the text arm lacks.
+type relEdge struct {
+	Type  string `json:"type"`
+	Other string `json:"other"`
+	Note  string `json:"note,omitempty"`
 }
 
 func relCycles(e *cli.Env) error {
@@ -298,18 +331,25 @@ func relCycles(e *cli.Env) error {
 		// Advisory scan: any task that can reach itself over depends or
 		// supersedes edges. rel add refuses new cycles, so hits here mean
 		// raw-SQL writes — worth reporting, not guessing about.
-		found := false
+		cycles := []relCycle{}
 		for _, typ := range []string{relDepends, relSupersedes} {
 			hits, err := cycleStarts(ctx, db, typ)
 			if err != nil {
 				return err
 			}
 			for _, id := range hits {
-				found = true
-				_, _ = fmt.Fprintf(e.Stdout, "cycle: %s (%s)\n", ref.TaskRef(id), typ)
+				cycles = append(cycles, relCycle{Ref: ref.TaskRef(id), Type: typ})
 			}
 		}
-		if !found {
+		if e.JSON {
+			// The clean answer is an EMPTY array, not the "no cycles" line:
+			// a caller filtering on length needs no second spelling of zero.
+			return printJSON(e, map[string]any{"cycles": cycles})
+		}
+		for _, c := range cycles {
+			_, _ = fmt.Fprintf(e.Stdout, "cycle: %s (%s)\n", c.Ref, c.Type)
+		}
+		if len(cycles) == 0 {
 			_, _ = fmt.Fprintln(e.Stdout, "no cycles")
 		}
 		return nil
@@ -343,18 +383,48 @@ func logVerb() cli.Verb {
 					return fmt.Errorf("log: %w", err)
 				}
 				defer func() { _ = rows.Close() }()
+				// Drained before printing so --json answers with one
+				// document; `--limit` is the caller's bound on the size.
+				events := []logEvent{}
 				for rows.Next() {
-					var seq int64
-					var at, event, detail string
-					if err := rows.Scan(&seq, &at, &event, &detail); err != nil {
+					var ev logEvent
+					if err := rows.Scan(&ev.Seq, &ev.At, &ev.Event, &ev.Detail); err != nil {
 						return fmt.Errorf("log: %w", err)
 					}
-					_, _ = fmt.Fprintf(e.Stdout, "%d %s %s %s\n", seq, at, event, detail)
+					events = append(events, ev)
 				}
-				return rows.Err()
+				if err := rows.Err(); err != nil {
+					return fmt.Errorf("log: %w", err)
+				}
+				if e.JSON {
+					// The identifier is the ENTITY the trail is keyed by —
+					// the token `events.entity` stores — because `log` reads
+					// all four ref kinds and `ref` names only a task.
+					return printJSON(e, map[string]any{"entity": entity, "events": events})
+				}
+				for _, ev := range events {
+					_, _ = fmt.Fprintf(e.Stdout, "%d %s %s %s\n", ev.Seq, ev.At, ev.Event, ev.Detail)
+				}
+				return nil
 			})
 		},
 	}}}
+}
+
+// relCycle is one advisory hit of `rel cycles`: the task that reaches
+// itself, and over which edge type.
+type relCycle struct {
+	Ref  string `json:"ref"`
+	Type string `json:"type"`
+}
+
+// logEvent is one events row as `log` reports it. `detail` keeps its
+// `omitempty` for the rows that carry none (`unpark` writes an empty one).
+type logEvent struct {
+	Seq    int64  `json:"seq"`
+	At     string `json:"at"`
+	Event  string `json:"event"`
+	Detail string `json:"detail,omitempty"`
 }
 
 // cycleStarts lists tasks that can reach themselves over typ edges.

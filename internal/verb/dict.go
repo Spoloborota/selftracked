@@ -105,7 +105,7 @@ func pathsVerb() cli.Verb {
 			},
 		},
 		{
-			Name: "set", Arity: pairArity,
+			Name: subSet, Arity: pairArity,
 			Usage: "paths set CLASS[@SCOPE] ROOT [--ephemeral] [--note N] [--json]",
 			Flags: func(fs *flag.FlagSet) {
 				fs.BoolVar(&ephemeral, "ephemeral", false, "existence-exempt class")
@@ -136,24 +136,49 @@ func pathsLS(e *cli.Env) error {
 			return fmt.Errorf("paths ls: %w", err)
 		}
 		defer func() { _ = rows.Close() }()
+		// Drained before printing so --json answers with one document; the
+		// dictionary is one row per (class, scope) and bounded by the
+		// project's own vocabulary.
+		out := []dictRow{}
 		for rows.Next() {
-			var class, scope, root, note string
+			var r dictRow
 			var eph int64
-			if err := rows.Scan(&class, &scope, &root, &eph, &note); err != nil {
+			if err := rows.Scan(&r.Class, &r.Scope, &r.Root, &eph, &r.Note); err != nil {
 				return fmt.Errorf("paths ls: %w", err)
 			}
+			r.Ephemeral = eph == 1
+			r.Token = dictToken(r.Class, r.Scope)
+			out = append(out, r)
+		}
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("paths ls: %w", err)
+		}
+		if e.JSON {
+			return printJSON(e, out)
+		}
+		for _, r := range out {
 			marker := ""
-			if eph == 1 {
+			if r.Ephemeral {
 				marker = " (ephemeral)"
 			}
-			name := class
-			if scope != "" {
-				name = class + "@" + scope
-			}
-			_, _ = fmt.Fprintf(e.Stdout, "%s -> %s%s %s\n", name, root, marker, note)
+			_, _ = fmt.Fprintf(e.Stdout, "%s -> %s%s %s\n", r.Token, r.Root, marker, r.Note)
 		}
-		return rows.Err()
+		return nil
 	})
+}
+
+// dictRow is one path-dictionary row as `paths ls` reports it. `token` is
+// the row's own CLASS[@SCOPE] name — the spelling every writing verb echoes
+// and the one a reference resolves through (task #106) — carried beside its
+// two halves so a consumer needs neither to reassemble it nor to know the
+// rule for the default scope.
+type dictRow struct {
+	Token     string `json:"token"`
+	Class     string `json:"class"`
+	Scope     string `json:"scope"`
+	Root      string `json:"root"`
+	Ephemeral bool   `json:"ephemeral"`
+	Note      string `json:"note,omitempty"`
 }
 
 // boundRoot is the one validation every door that writes
@@ -231,7 +256,20 @@ func pathsSet(e *cli.Env, pos []string, ephemeral bool, note string) error {
 	if warned != "" {
 		_, _ = fmt.Fprintln(e.Stderr, warned)
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "%s -> %s\n", pos[0], root)
+
+	return reportPathsSet(e, pos[0], root)
+}
+
+// reportPathsSet writes the set's own account. The overlap warning stays on
+// STDERR under --json as it is under text: stdout carries the one document
+// (§6.1, task #108), and a caller that wants the warning reads the stream it
+// was always written to.
+func reportPathsSet(e *cli.Env, token, root string) error {
+	if e.JSON {
+		return printJSON(e, map[string]string{"token": token, "root": root, jsonActionKey: subSet})
+	}
+	_, _ = fmt.Fprintf(e.Stdout, "%s -> %s\n", token, root)
+
 	return nil
 }
 
@@ -269,12 +307,15 @@ func setDetail(token, was, root string) string {
 	return fmt.Sprintf("set %s root: %s→%s", token, bounded(was), bounded(root))
 }
 
+// overlapWarning names EVERY same-class scope whose root overlaps the one
+// being set, not the first (task #98's item 9, which task #118's ORDER BY
+// deliberately left open). Same-class overlapping roots are an ownership
+// ambiguity — warned, not refused (§5.2) — and an ambiguity between three
+// scopes is three facts: reporting one of them told the operator to go
+// looking for the rest, and a second `paths set` was the only way to find
+// them. The ORDER BY stays: it is what makes the LIST a stated order rather
+// than the storage engine's.
 func overlapWarning(ctx context.Context, tx *sql.Tx, class, scope, root string) (string, error) {
-	// ORDER BY makes the ONE scope the warning names a stated choice rather
-	// than the storage engine's (task #118): the message reports the first
-	// overlapping row, and without it the first row was whatever the scan
-	// happened to return. Naming EVERY overlap is a separate question
-	// (#98's item 9), and this ordering does not answer it.
 	rows, err := tx.QueryContext(ctx,
 		`SELECT scope, root FROM path_dictionary WHERE class = ? AND scope <> ? ORDER BY scope`,
 		class, scope)
@@ -282,6 +323,7 @@ func overlapWarning(ctx context.Context, tx *sql.Tx, class, scope, root string) 
 		return "", fmt.Errorf("overlap check: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
+	var overlaps []string
 	for rows.Next() {
 		var otherScope, otherRoot string
 		if err := rows.Scan(&otherScope, &otherRoot); err != nil {
@@ -289,14 +331,18 @@ func overlapWarning(ctx context.Context, tx *sql.Tx, class, scope, root string) 
 		}
 		if root == otherRoot || strings.HasPrefix(root+"/", otherRoot+"/") ||
 			strings.HasPrefix(otherRoot+"/", root+"/") {
-			return fmt.Sprintf("warning: %s@%s root %q overlaps scope %q root %q (ownership ambiguity)",
-				class, scope, root, otherScope, otherRoot), nil
+			overlaps = append(overlaps, fmt.Sprintf("scope %q root %q", otherScope, otherRoot))
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return "", fmt.Errorf("overlap check: %w", err)
 	}
-	return "", nil
+	if len(overlaps) == 0 {
+		return "", nil
+	}
+
+	return fmt.Sprintf("warning: %s@%s root %q overlaps %s (ownership ambiguity)",
+		class, scope, root, strings.Join(overlaps, ", ")), nil
 }
 
 func pathsMove(e *cli.Env, pos []string, withFiles bool) error {
@@ -339,6 +385,12 @@ func pathsMove(e *cli.Env, pos []string, withFiles bool) error {
 	if !withFiles {
 		_, _ = fmt.Fprintf(e.Stderr,
 			"note: files stayed at %s; re-run with --with-files or move them yourself\n", oldRoot)
+	}
+	if e.JSON {
+		return printJSON(e, map[string]any{
+			"token": pos[0], "from": oldRoot, "to": newRoot,
+			"with_files": withFiles, jsonActionKey: "move",
+		})
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s: %s -> %s\n", pos[0], oldRoot, newRoot)
 	return nil
@@ -419,7 +471,7 @@ func configVerb() cli.Verb {
 			},
 		},
 		{
-			Name: "set", Arity: pairArity,
+			Name: subSet, Arity: pairArity,
 			Usage: "config set <production_globs|idle_days|prime_cap> VALUE [--json]",
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return configSet(e, pos)
@@ -471,14 +523,24 @@ func configLS(e *cli.Env) error {
 			return fmt.Errorf("config ls: %w", err)
 		}
 		defer func() { _ = rows.Close() }()
+		out := []configRow{}
 		for rows.Next() {
-			var k, v string
-			if err := rows.Scan(&k, &v); err != nil {
+			var r configRow
+			if err := rows.Scan(&r.Key, &r.Value); err != nil {
 				return fmt.Errorf("config ls: %w", err)
 			}
-			_, _ = fmt.Fprintf(e.Stdout, "%s = %s\n", k, v)
+			out = append(out, r)
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("config ls: %w", err)
+		}
+		if e.JSON {
+			return printJSON(e, out)
+		}
+		for _, r := range out {
+			_, _ = fmt.Fprintf(e.Stdout, "%s = %s\n", r.Key, r.Value)
+		}
+		return nil
 	})
 }
 
@@ -524,6 +586,18 @@ func configSet(e *cli.Env, pos []string) error {
 	if err != nil {
 		return err
 	}
+	if e.JSON {
+		return printJSON(e, map[string]string{"key": key, "value": value, jsonActionKey: subSet})
+	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s = %s\n", key, value)
 	return nil
+}
+
+// configRow is one settable configuration key as `config ls` reports it.
+// The value stays a STRING: §5.1 stores every meta value as text and the
+// stored spelling is R10's tamper signature, so re-typing `idle_days` as a
+// number here would report a value the database does not hold.
+type configRow struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
 }

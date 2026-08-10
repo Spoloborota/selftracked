@@ -135,7 +135,7 @@ type primeTotals struct {
 func PrimeVerb() cli.Verb {
 	return cli.Verb{Name: "prime", Subs: []cli.Sub{{
 		Arity: 0,
-		Usage: "prime",
+		Usage: "prime [--json]",
 		Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 			return primeRun(e)
 		},

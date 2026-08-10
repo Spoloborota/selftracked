@@ -175,6 +175,9 @@ func criteriaAdd(e *cli.Env, slug, text, flagName string) error {
 	if err != nil {
 		return err
 	}
+	if e.JSON {
+		return printJSON(e, map[string]string{jsonEpicKey: slug, jsonActionKey: subAdd})
+	}
 	_, _ = fmt.Fprintf(e.Stdout, "criterion added to epic:%s\n", slug)
 	return nil
 }
@@ -239,7 +242,34 @@ func criteriaMet(e *cli.Env, slug, seqTok, evidence string) error {
 	if err != nil {
 		return err
 	}
+	if e.JSON {
+		return printJSON(e, map[string]any{jsonEpicKey: slug, "seq": seq, "met": true})
+	}
 	_, _ = fmt.Fprintf(e.Stdout, "criterion %d met\n", seq)
+	return nil
+}
+
+// reportCheck writes the check's own account: the per-criterion lines and,
+// on a terminal epic, the disclaimer that nothing was recorded. Under
+// --json the two are FIELDS of one document rather than two printed lines,
+// since a JSON answer is one value and nothing beside it (§6.1, task #108).
+func reportCheck(e *cli.Env, slug string, output []string, reportOnly bool) error {
+	if e.JSON {
+		if output == nil {
+			output = []string{} // an epic with no runnable criterion marshals [], never null
+		}
+
+		return printJSON(e, map[string]any{
+			jsonEpicKey: slug, "output": output, "report_only": reportOnly,
+		})
+	}
+	for _, l := range output {
+		_, _ = fmt.Fprintln(e.Stdout, l)
+	}
+	if reportOnly {
+		_, _ = fmt.Fprintf(e.Stdout, "epic:%s is terminal: results reported, not recorded\n", slug)
+	}
+
 	return nil
 }
 
@@ -285,12 +315,8 @@ func criteriaCheck(e *cli.Env, slug string) error {
 	if err != nil {
 		return err
 	}
-	for _, l := range output {
-		_, _ = fmt.Fprintln(e.Stdout, l)
-	}
-	if reportOnly {
-		_, _ = fmt.Fprintf(e.Stdout,
-			"epic:%s is terminal: results reported, not recorded\n", slug)
+	if err := reportCheck(e, slug, output, reportOnly); err != nil {
+		return err
 	}
 	if failed {
 		return refuse("criteria", "a runnable criterion failed")

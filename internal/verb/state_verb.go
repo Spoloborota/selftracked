@@ -20,9 +20,9 @@ const stateFile = "STATE.md"
 // opens the DB read-only, renders, and writes the one tracked file; no DB
 // mutation, so it does not run the write pipeline.
 func StateVerb() cli.Verb {
-	return cli.Verb{Name: "state", Subs: []cli.Sub{{
+	return cli.Verb{Name: nameState, Subs: []cli.Sub{{
 		Arity: 0,
-		Usage: "state",
+		Usage: nameState + " [--json]",
 		Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 			return stateRun(e)
 		},
@@ -37,6 +37,10 @@ func stateRun(e *cli.Env) error {
 	if err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintln(e.Stdout, "wrote", filepath.Join(filepath.Dir(instanceDir), stateFile))
+	path := filepath.Join(filepath.Dir(instanceDir), stateFile)
+	if e.JSON {
+		return printJSON(e, map[string]string{"wrote": path, jsonActionKey: nameState})
+	}
+	_, _ = fmt.Fprintln(e.Stdout, "wrote", path)
 	return nil
 }

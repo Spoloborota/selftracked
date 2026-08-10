@@ -195,7 +195,14 @@ func TestManifestGate(t *testing.T) {
 	root := expectfail.RepoRoot()
 	ids, err := expectfail.IDs()
 	require.NoError(t, err, "the tracked manifest must parse")
-	require.NotEmpty(t, ids)
+	// An EMPTY manifest is the terminal state, not a failure: the file is
+	// seeded with every pending and regression id and shrinks as landings
+	// delete theirs, so the last flip empties it. The gate asserted
+	// non-emptiness until B6-L7B flipped the last two ids (#108's TC-REG-14
+	// and #98's TC-REG-06) — an assertion that would have turned the
+	// backlog's completion into a red suite. What the gate still refuses is
+	// an id no design row backs; zero ids trivially satisfy that, and the
+	// count is reported below either way.
 
 	classes, err := parseDesign(filepath.Join(root, filepath.FromSlash(designRelPath)))
 	require.NoError(t, err)

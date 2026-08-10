@@ -109,6 +109,17 @@ func appendWorklog(ctx context.Context, tx *sql.Tx,
 
 func storyEntity(slug, sid string) string { return epicPrefix + slug + "/" + sid }
 
+// printStoryState is the one --json document every story TRANSITION emits:
+// the two halves of the story's reference and the status it reached (§6.1,
+// task #108). Six verbs share it because the six text lines are one shape
+// too — `SLUG/SID -> STATUS` — and a per-verb literal is how six documents
+// start disagreeing about the key names.
+func printStoryState(e *cli.Env, slug, sid, status string) error {
+	return printJSON(e, map[string]string{
+		jsonEpicKey: slug, jsonStoryKey: sid, jsonStatusKey: status,
+	})
+}
+
 func storyAdd(e *cli.Env, slug, title string) error {
 	if title == "" {
 		return refuse("usage", "story add requires --title")
@@ -138,6 +149,11 @@ func storyAdd(e *cli.Env, slug, title string) error {
 	})
 	if err != nil {
 		return err
+	}
+	if e.JSON {
+		return printJSON(e, map[string]string{
+			jsonEpicKey: slug, jsonStoryKey: sid, jsonStatusKey: storyPlanned, jsonActionKey: subAdd,
+		})
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s/%s [PLANNED]\n", slug, sid)
 	return nil
@@ -225,6 +241,9 @@ func storyReadyVerb(e *cli.Env, slug, sid string) error {
 	if err != nil {
 		return err
 	}
+	if e.JSON {
+		return printStoryState(e, slug, sid, storyReady)
+	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s/%s -> READY\n", slug, sid)
 	return nil
 }
@@ -244,6 +263,18 @@ func storyStart(e *cli.Env, slug, sid string) error {
 		err := tx.QueryRowContext(ctx,
 			`SELECT id FROM stories WHERE epic = ? AND status = 'IN-PROGRESS'`, slug).Scan(&wip)
 		if err == nil {
+			// The occupant may be the story the caller just asked to start
+			// (task #98): the query does not exclude the target, so
+			// re-starting an IN-PROGRESS story was refused by a message
+			// naming that same story as the blocker and advising the caller
+			// to "finish or block it" — advice about the story it was
+			// refusing to start. The refusal stands, and its CODE stands
+			// with it (this story does hold the slot); what changes is that
+			// a self-edge is named as the no-op it is.
+			if wip == sid {
+				return nil, refuse("wip",
+					"story %s is already IN-PROGRESS in epic %q; story start applies from READY", sid, slug)
+			}
 			return nil, refuse("wip", "WIP limit: story %s is IN-PROGRESS in epic %q — finish or block it first", wip, slug)
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
@@ -265,13 +296,20 @@ func storyStart(e *cli.Env, slug, sid string) error {
 	if err != nil {
 		return err
 	}
+	if e.JSON {
+		return printStoryState(e, slug, sid, storyInProgress)
+	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s/%s -> IN-PROGRESS\n", slug, sid)
 	return nil
 }
 
 func storyBlock(e *cli.Env, slug, sid, reason string) error {
-	if reason == "" {
-		return refuse("usage", "story block requires --reason")
+	// TrimSpace, not the bare empty test (task #98): the reason is stored in
+	// `stories.blocked` and appended VERBATIM to a BLOCKED-ON-OWNER episode
+	// the worklog can never withdraw, and a value of nothing but spaces
+	// passes the schema's `<> ''` CHECK while recording no reason at all.
+	if strings.TrimSpace(reason) == "" {
+		return refuse("usage", "story block requires --reason carrying text")
 	}
 	if err := validateText("--reason", reason); err != nil {
 		return err
@@ -286,6 +324,9 @@ func storyBlock(e *cli.Env, slug, sid, reason string) error {
 	if err != nil {
 		return err
 	}
+	if e.JSON {
+		return printStoryState(e, slug, sid, storyBlocked)
+	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s/%s -> BLOCKED\n", slug, sid)
 	return nil
 }
@@ -295,8 +336,12 @@ func storyBlock(e *cli.Env, slug, sid, reason string) error {
 // was an owner question, the resolution starts with the literal `PO:`
 // prefix and quotes the verdict; presence-of-text is verb-enforced only.
 func storyUnblock(e *cli.Env, slug, sid, resolution string) error {
-	if resolution == "" {
-		return refuse("usage", "story unblock requires --resolution (what cleared the block)")
+	// TrimSpace for `storyBlock`'s reason (task #98), and more sharply: §6.2
+	// makes this text the DURABLE record of what cleared the block — there is
+	// no worklog row, only the events detail — so a blank resolution closes a
+	// block having recorded nothing anywhere.
+	if strings.TrimSpace(resolution) == "" {
+		return refuse("usage", "story unblock requires --resolution carrying text (what cleared the block)")
 	}
 	if err := validateText("--resolution", resolution); err != nil {
 		return err
@@ -308,6 +353,9 @@ func storyUnblock(e *cli.Env, slug, sid, resolution string) error {
 	})
 	if err != nil {
 		return err
+	}
+	if e.JSON {
+		return printStoryState(e, slug, sid, storyReady)
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s/%s -> READY\n", slug, sid)
 	return nil
@@ -342,6 +390,9 @@ func storyDoneVerb(e *cli.Env, slug, sid, commits, gate, review string) error {
 	if err != nil {
 		return err
 	}
+	if e.JSON {
+		return printStoryState(e, slug, sid, storyDone)
+	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s/%s -> DONE\n", slug, sid)
 	return nil
 }
@@ -373,6 +424,9 @@ func storyDissolve(e *cli.Env, slug, sid, why string) error {
 	})
 	if err != nil {
 		return err
+	}
+	if e.JSON {
+		return printStoryState(e, slug, sid, storyDissolved)
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s/%s -> DISSOLVED\n", slug, sid)
 	return nil

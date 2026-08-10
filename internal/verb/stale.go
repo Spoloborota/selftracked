@@ -62,14 +62,33 @@ func staleRun(e *cli.Env, since string, quiet bool) error {
 	}
 	sort.Strings(stale) // path ASC, deterministically (§6.2)
 	if quiet {
+		// `--quiet` beats `--json`, as it already does on `verify`: the flag
+		// exists so a hook can read the EXIT CODE off a byte-empty stdout,
+		// and a document there would break the callers that parse the
+		// emptiness (§6.2's `--quiet` row).
 		if len(stale) > 0 {
 			return &cli.CodedError{Code: staleName, Message: fmt.Sprintf("%d stale artifact(s)", len(stale)), Status: refusal}
 		}
 		return nil
 	}
+	return reportStale(e, stale)
+}
+
+// reportStale writes the list: one path per line, or the one document with
+// the list and its size (§6.1, task #108). The empty slice is never nil, so
+// a caller filtering on length needs no null case.
+func reportStale(e *cli.Env, stale []string) error {
+	if e.JSON {
+		if stale == nil {
+			stale = []string{}
+		}
+
+		return printJSON(e, map[string]any{staleName: stale, "count": len(stale)})
+	}
 	for _, p := range stale {
 		_, _ = fmt.Fprintln(e.Stdout, p)
 	}
+
 	return nil
 }
 

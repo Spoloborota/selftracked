@@ -3,10 +3,10 @@ package verb
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
@@ -31,6 +31,14 @@ const (
 	jsonTitleKey     = "title"
 	jsonStoryKey     = "story"
 	jsonArtifactsKey = "artifacts"
+	jsonArtifactKey  = "artifact"
+	jsonParkedKey    = "parked"
+	jsonTargetKey    = "target"
+	// jsonActionKey names what a verb DID, for the subs whose text success
+	// is a bare confirmation line and whose document would otherwise be an
+	// identifier with no verb attached (§6.1's success-shape sentence, task
+	// #108).
+	jsonActionKey = "action"
 
 	// setStatusArity: <id> <STATUS>.
 	setStatusArity = 2
@@ -47,11 +55,24 @@ const (
 	// clear `parked` — cannot drift apart (task #104).
 	autoUnparkDetail = "auto-cleared by status transition"
 
-	// Subverb names repeated across the catalog, spelled once.
+	// Subverb names, verb names and flag spellings repeated across the
+	// catalog, each spelled once.
 	subAdd      = "add"
 	subReady    = "ready"
+	subSet      = "set"
+	evPark      = "park"
+	nameState   = "state"
 	flagNote    = "note"
 	flagNoteArg = "--note"
+	flagEpicArg = "--epic"
+	// The remaining `edit` field flags, spelled once: each is named both by
+	// the text screen and by a branch's cross-domain refusal.
+	flagTitleArg    = "--title"
+	flagGoalArg     = "--goal"
+	flagDodArg      = "--dod"
+	flagConsumesArg = "--consumes"
+	flagProducesArg = "--produces"
+	flagDetachArg   = "--detach"
 )
 
 // Verbs returns the full verb catalog as the stages have built it:
@@ -92,13 +113,12 @@ func refuseConstraint(format string, args ...any) error {
 	return refuse(codeConstraint, format, args...)
 }
 
+// printJSON is this package's spelling of the one §6.1 success encoder,
+// which lives in internal/cli so `dump`, `load` and `init` share it (task
+// #108). The local name stays because every call site in this package reads
+// as `printJSON(e, …)` and renaming forty of them would bury the sweep.
 func printJSON(e *cli.Env, v any) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return fmt.Errorf("encode: %w", err)
-	}
-	_, _ = fmt.Fprintf(e.Stdout, "%s\n", b)
-	return nil
+	return cli.EmitJSON(e, v) //nolint:wrapcheck // the encoder's own error prose is the contract
 }
 
 // taskRow is a task as verbs read and print it.
@@ -219,7 +239,7 @@ func createDetail(title, note string) string {
 // Terminal statuses at creation exist only via import (§6.2): the flag's
 // domain is the three non-terminal states, and LABEL has its own flag.
 func createTarget(title, note, epic, status string, label bool) (string, error) {
-	for _, f := range [][2]string{{"--title", title}, {flagNoteArg, note}, {"--epic", epic}} {
+	for _, f := range [][2]string{{flagTitleArg, title}, {flagNoteArg, note}, {flagEpicArg, epic}} {
 		if err := validateText(f[0], f[1]); err != nil {
 			return "", err
 		}
@@ -293,7 +313,7 @@ func showTask(ctx context.Context, e *cli.Env, db *sql.DB, id int64) error {
 	if e.JSON {
 		return printJSON(e, map[string]any{
 			jsonRefKey: t.renderID, jsonTitleKey: t.Title,
-			jsonStatusKey: t.Status, "note": t.Note, "parked": t.Parked, jsonEpicKey: t.Epic,
+			jsonStatusKey: t.Status, "note": t.Note, jsonParkedKey: t.Parked, jsonEpicKey: t.Epic,
 			jsonArtifactsKey: arts,
 		})
 	}
@@ -424,7 +444,10 @@ func showStory(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error {
 		Commits string `json:"commits,omitempty"`
 		Note    string `json:"note,omitempty"`
 	}
-	var episodes []episode
+	// Empty slice, never nil, so --json marshals [] (the §6.1 posture epic
+	// show's sections and the artifact listings already keep; task #162 —
+	// the #110 fix applied it to artifacts and left this one section null).
+	episodes := []episode{}
 	for rows.Next() {
 		var ep episode
 		if err := rows.Scan(&ep.Seq, &ep.Date, &ep.State, &ep.Commits, &ep.Note); err != nil {
@@ -470,7 +493,7 @@ func showArtifact(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error 
 		return err
 	}
 	if e.JSON {
-		return printJSON(e, map[string]any{"artifact": pos0(r), "tasks": tasks, "epics": epics})
+		return printJSON(e, map[string]any{jsonArtifactKey: pos0(r), secTasks: tasks, secEpics: epics})
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s\n  linked: %s\n", pos0(r), strings.Join(append(tasks, epics...), " "))
 	return nil
@@ -519,6 +542,9 @@ func listVerb() cli.Verb {
 			fs.BoolVar(&labels, "labels", false, "include LABEL marker rows")
 		},
 		Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
+			if err := checkStatusFilter(status); err != nil {
+				return err
+			}
 			return Read(context.Background(), func(ctx context.Context, db *sql.DB) error {
 				// v_backlog already hides LABEL (§5); --labels widens to the
 				// raw table instead.
@@ -543,6 +569,32 @@ func listVerb() cli.Verb {
 			})
 		},
 	}}}
+}
+
+// statusVocabulary is §5's closed task-status set, the domain `--status`
+// filters over. It is spelled here as a slice rather than reusing the
+// constants inline so the refusal can PRINT it.
+var statusVocabulary = []string{
+	statusOpen, statusInReview, statusTriage, statusDone, statusWontDo, statusDuplicate, statusLabel,
+}
+
+// checkStatusFilter refuses a `--status` value outside that vocabulary
+// (task #98). The filter is an equality test against a closed column, so a
+// value no task can carry matches nothing BY CONSTRUCTION — and `list` used
+// to answer that with an empty listing at exit 0, which reads exactly like
+// "no task is in this status". The commonest way to reach it is the comma
+// list the flag does not take (`--status OPEN,DONE`), and a typo is the
+// next; neither is a state of the backlog, and neither should look like one.
+//
+// The empty string is the absent-flag sentinel (§6.1 flag presence) and is
+// admitted unchanged: it means "no filter", not "the empty status".
+func checkStatusFilter(status string) error {
+	if status == "" || slices.Contains(statusVocabulary, status) {
+		return nil
+	}
+
+	return refuse("usage", "%q is not a task status; --status takes one of: %s",
+		bounded(status), strings.Join(statusVocabulary, ", "))
 }
 
 func readyVerb() cli.Verb {
@@ -674,8 +726,13 @@ func setStatus(tx *sql.Tx, id int64, target, note string, dupOf int64, from *str
 	*from = cur.Status
 	terminal := map[string]bool{statusDone: true, statusWontDo: true, statusDuplicate: true}
 	if terminal[cur.Status] && target == statusOpen {
-		return nil, refuse("use-reopen", "%s is %s; terminal→OPEN is reopen's job: selftracked reopen %d --why ...",
-			ref.TaskRef(id), cur.Status, id)
+		// Both halves render the id the SAME way (task #98). The message
+		// used to open with `#NN` and close with a bare integer inside the
+		// command it hands the caller, so one sentence showed one task under
+		// two spellings; §4 makes `#NN` the output form and the bare integer
+		// an input concession, and a command a caller copies is output.
+		return nil, refuse("use-reopen", "%s is %s; terminal→OPEN is reopen's job: selftracked reopen %s --why ...",
+			ref.TaskRef(id), cur.Status, ref.TaskRef(id))
 	}
 
 	if err := requireClosingNote(id, target, note); err != nil {
@@ -916,7 +973,7 @@ func reopenTask(tx *sql.Tx, id int64, why string) ([]Event, error) {
 
 func parkVerb() cli.Verb {
 	var why string
-	return cli.Verb{Name: "park", Subs: []cli.Sub{{
+	return cli.Verb{Name: evPark, Subs: []cli.Sub{{
 		Arity: 1,
 		Usage: "park <id> --why TEXT [--json]",
 		Flags: func(fs *flag.FlagSet) { fs.StringVar(&why, "why", "", "the deferral reason (required)") },
@@ -943,10 +1000,15 @@ func parkVerb() cli.Verb {
 				if n, _ := res.RowsAffected(); n == 0 {
 					return nil, refuse("not-found", "no task %s", ref.TaskRef(id))
 				}
-				return []Event{{Entity: ref.TaskRef(id), Event: "park", Detail: why}}, nil
+				return []Event{{Entity: ref.TaskRef(id), Event: evPark, Detail: why}}, nil
 			})
 			if err != nil {
 				return err
+			}
+			if e.JSON {
+				return printJSON(e, map[string]string{
+					jsonRefKey: ref.TaskRef(id), jsonActionKey: evPark, jsonParkedKey: why,
+				})
 			}
 			_, _ = fmt.Fprintf(e.Stdout, "%s parked (leaves the ready frontier, keeps its status)\n", ref.TaskRef(id))
 			return nil
@@ -978,6 +1040,13 @@ func unparkVerb() cli.Verb {
 			})
 			if err != nil {
 				return err
+			}
+			if e.JSON {
+				// The empty `parked` mirrors the column the verb cleared, as
+				// `park`'s document mirrors the value it wrote.
+				return printJSON(e, map[string]string{
+					jsonRefKey: ref.TaskRef(id), jsonActionKey: evUnpark, jsonParkedKey: "",
+				})
 			}
 			_, _ = fmt.Fprintf(e.Stdout, "%s unparked\n", ref.TaskRef(id))
 			return nil
@@ -1054,8 +1123,11 @@ func runEdit(e *cli.Env, r ref.Ref, f editFields) error {
 	case ref.Task:
 		return editTaskBranch(e, r, f)
 	case ref.Epic:
+		if err := refuseCrossDomain(f.crossDomainForEpic()); err != nil {
+			return err
+		}
 		if f.goal == "" {
-			return refuse("usage", "editing an epic takes --goal")
+			return refuse("usage", "editing an epic takes %s", flagGoalArg)
 		}
 		return editEpicGoal(e, r.Epic, f.goal)
 	case ref.Story:
@@ -1071,11 +1143,11 @@ func runEdit(e *cli.Env, r ref.Ref, f editFields) error {
 // and, since `story-titles-are-editable`, stories.
 func (f editFields) validate() error {
 	for _, pair := range [][2]string{
-		{"--title", f.title},
-		{"--goal", f.goal},
-		{"--dod", f.dod},
-		{"--consumes", f.consumes},
-		{"--produces", f.produces},
+		{flagTitleArg, f.title},
+		{flagGoalArg, f.goal},
+		{flagDodArg, f.dod},
+		{flagConsumesArg, f.consumes},
+		{flagProducesArg, f.produces},
 	} {
 		if err := validateText(pair[0], pair[1]); err != nil {
 			return err
@@ -1084,9 +1156,69 @@ func (f editFields) validate() error {
 	return nil
 }
 
+// crossDomain is one branch's foreign-flag screen: the flags that ref kind
+// does not read, and whether the invocation supplied any of them.
+//
+// `edit` declares every field flag of every kind on one FlagSet — the
+// dispatcher has no per-kind view — so each branch owns the screening of the
+// flags it does not read. Only the TASK branch used to do it (task #162): a
+// story `edit` carrying `--goal`, `--note`, `--epic` or `--detach` exited 0
+// having applied its own flags and dropped the rest without a word, and an
+// epic `edit` did the same for everything but `--goal` — the silent-drop
+// defect the amendment `story-titles-are-editable` removed for `--title`
+// alone, still standing for seven flags on two branches.
+//
+// The message names the branch's WHOLE foreign set, not the subset supplied,
+// because that is the task branch's wording and because the set is what the
+// caller needs: the next command is written against the flags this kind
+// takes, and a list that shrinks with the mistake teaches nothing about the
+// rest.
+type crossDomain struct {
+	kind  string
+	flags []string
+	given bool
+}
+
+// refuseCrossDomain is the ONE refusal all three branches give, in the
+// wording the task branch shipped with.
+func refuseCrossDomain(c crossDomain) error {
+	if !c.given {
+		return nil
+	}
+
+	return refuse("usage", "%s do not apply to %s", strings.Join(c.flags, "/"), c.kind)
+}
+
+// A value flag counts as given when it is non-empty and a boolean when it is
+// set — §6.1's flag-presence rule for this verb.
+func (f editFields) crossDomainForTask() crossDomain {
+	return crossDomain{
+		kind:  "a task",
+		flags: []string{flagGoalArg, flagDodArg, flagConsumesArg, flagProducesArg},
+		given: f.goal != "" || f.dod != "" || f.consumes != "" || f.produces != "",
+	}
+}
+
+func (f editFields) crossDomainForStory() crossDomain {
+	return crossDomain{
+		kind:  "a story",
+		flags: []string{flagGoalArg, flagNoteArg, flagEpicArg, flagDetachArg},
+		given: f.goal != "" || f.note != "" || f.epic != "" || f.detach,
+	}
+}
+
+func (f editFields) crossDomainForEpic() crossDomain {
+	return crossDomain{
+		kind:  "an epic",
+		flags: []string{flagTitleArg, flagNoteArg, flagDodArg, flagConsumesArg, flagProducesArg, flagEpicArg, flagDetachArg},
+		given: f.title != "" || f.note != "" || f.dod != "" || f.consumes != "" ||
+			f.produces != "" || f.epic != "" || f.detach,
+	}
+}
+
 func editTaskBranch(e *cli.Env, r ref.Ref, f editFields) error {
-	if f.goal != "" || f.dod != "" || f.consumes != "" || f.produces != "" {
-		return refuse("usage", "--goal/--dod/--consumes/--produces do not apply to a task")
+	if err := refuseCrossDomain(f.crossDomainForTask()); err != nil {
+		return err
 	}
 	if err := validateEdit(r, f.title, f.note, f.epic, f.detach); err != nil {
 		return err
@@ -1096,6 +1228,9 @@ func editTaskBranch(e *cli.Env, r ref.Ref, f editFields) error {
 	})
 	if err != nil {
 		return err
+	}
+	if e.JSON {
+		return printJSON(e, map[string]string{jsonRefKey: ref.TaskRef(r.Task), jsonActionKey: evEdit})
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s edited\n", ref.TaskRef(r.Task))
 	return nil
@@ -1122,6 +1257,9 @@ func editEpicGoal(e *cli.Env, slug, goal string) error {
 	if err != nil {
 		return err
 	}
+	if e.JSON {
+		return printJSON(e, map[string]string{jsonEpicKey: slug, jsonActionKey: evEdit})
+	}
 	_, _ = fmt.Fprintf(e.Stdout, "epic:%s edited\n", slug)
 	return nil
 }
@@ -1137,14 +1275,23 @@ func editEpicGoal(e *cli.Env, slug, goal string) error {
 // correction path at any door. The refusal names all four flags for the same
 // reason it named three before: it is what the caller's next command needs.
 func editStoryFields(e *cli.Env, r ref.Ref, f editFields) error {
+	if err := refuseCrossDomain(f.crossDomainForStory()); err != nil {
+		return err
+	}
 	if f.title == "" && f.dod == "" && f.consumes == "" && f.produces == "" {
-		return refuse("usage", "editing a story takes --title/--dod/--consumes/--produces")
+		return refuse("usage", "editing a story takes %s",
+			strings.Join([]string{flagTitleArg, flagDodArg, flagConsumesArg, flagProducesArg}, "/"))
 	}
 	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
 		return editStory(context.Background(), tx, r, f)
 	})
 	if err != nil {
 		return err
+	}
+	if e.JSON {
+		return printJSON(e, map[string]string{
+			jsonEpicKey: r.Epic, jsonStoryKey: r.Story, jsonActionKey: evEdit,
+		})
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "epic:%s/%s edited\n", r.Epic, r.Story)
 	return nil
@@ -1210,7 +1357,7 @@ func editStory(ctx context.Context, tx *sql.Tx, r ref.Ref, f editFields) ([]Even
 // screened by editFields.validate, which runs ahead of every branch.
 func validateEdit(r ref.Ref, title, note, epic string, detach bool) error {
 	_ = r
-	for _, f := range [][2]string{{flagNoteArg, note}, {"--epic", epic}} {
+	for _, f := range [][2]string{{flagNoteArg, note}, {flagEpicArg, epic}} {
 		if err := validateText(f[0], f[1]); err != nil {
 			return err
 		}

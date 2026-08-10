@@ -56,47 +56,61 @@ func noDumpMessage(dumpPath string) string {
 func run(e *cli.Env, force bool) error {
 	dir := instanceDir
 	dumpPath := filepath.Join(dir, dumpFile)
-	//nolint:gosec // the fixed tracked-dump path inside .selftracked, not user input
-	text, err := os.ReadFile(dumpPath)
+	text, err := readTrackedDump(dumpPath)
 	if err != nil {
-		const refusal = 1
-		return &cli.CodedError{Code: "not-found", Message: noDumpMessage(dumpPath), Status: refusal}
+		return err
 	}
 
 	ctx := context.Background()
 	dbPath := filepath.Join(dir, dbFile)
 	_, statErr := os.Stat(dbPath)
-	if statErr == nil {
-		// §8.3: load --force is the ONLY operation that discards local DB
-		// state, and it says what it is about to discard first. The §8.4
-		// divergence matrix lives in the write pipeline; this is only the
-		// §8.3 discard floor.
-		if !force {
-			const refusal = 1
-			return &cli.CodedError{
-				Code:    "exists",
-				Message: dbPath + " exists; load --force replaces the local database with the tracked dump",
-				Status:  refusal,
-			}
-		}
-		if err := printDiscardSummary(ctx, e, dbPath); err != nil {
-			return err
-		}
+	exists := statErr == nil
+	if err := refuseUnforcedReplace(dbPath, exists, force); err != nil {
+		return err
 	}
 
+	// The parse runs BEFORE the discard announcement (task #98). §8.3 asks
+	// this verb to say what it is about to discard, and the announcement
+	// used to be printed at the top: a dump the parser then refused left the
+	// sentence standing over a database that was never touched, so the one
+	// message the operator had said the opposite of what happened. Nothing
+	// is discarded until the rename far below, and a refused dump never
+	// reaches it — so the announcement moves to the first point where the
+	// discard is still the outcome.
 	parsed, err := parseAndMigrate(e, text)
 	if err != nil {
 		return err
 	}
+	if exists {
+		if err := printDiscardSummary(ctx, e, dbPath); err != nil {
+			return err
+		}
+	}
+	if err := land(ctx, dir, dbPath, text, parsed); err != nil {
+		return err
+	}
+	if e.JSON {
+		return cli.EmitJSON(e, map[string]any{ //nolint:wrapcheck // the encoder's prose is the contract
+			"loaded": dbPath, "from": dumpPath, "forced": force,
+		})
+	}
+	_, _ = fmt.Fprintln(e.Stdout, "loaded", dbPath, "from", dumpPath)
+	return nil
+}
+
+// land builds the new database and puts it in place: the atomic rename, the
+// sidecar, and the pending gate-skip conversion — everything between a
+// parsed dump and a loaded instance.
+func land(ctx context.Context, dir, dbPath string, text []byte, parsed *Dump) error {
 	built, err := Build(ctx, dir, parsed)
 	if err != nil {
 		return classifyRefusal(err)
 	}
 	// Atomic rename: an interrupted load never lands (§8.3). Both paths
 	// are fixed .selftracked names, not user input.
-	//nolint:gosec
 	if err := os.Rename(built, dbPath); err != nil {
 		_ = os.Remove(built)
+
 		return fmt.Errorf("load: rename: %w", err)
 	}
 	// The sidecar records the dump these bytes came from (§8.4's writer
@@ -117,8 +131,39 @@ func run(e *cli.Env, force bool) error {
 	if err := verb.ConvertSkipMarker(ctx); err != nil {
 		return fmt.Errorf("load: %w", err)
 	}
-	_, _ = fmt.Fprintln(e.Stdout, "loaded", dbPath, "from", dumpPath)
+
 	return nil
+}
+
+// readTrackedDump reads the tracked dump, or gives §6.1's resolution
+// refusal when there is none to load.
+func readTrackedDump(dumpPath string) ([]byte, error) {
+	//nolint:gosec // the fixed tracked-dump path inside .selftracked, not user input
+	text, err := os.ReadFile(dumpPath)
+	if err != nil {
+		const refusal = 1
+
+		return nil, &cli.CodedError{Code: "not-found", Message: noDumpMessage(dumpPath), Status: refusal}
+	}
+
+	return text, nil
+}
+
+// refuseUnforcedReplace is §8.3's floor: `load --force` is the ONLY
+// operation that discards local DB state, so a `load` meeting an existing
+// database without the flag refuses instead. The §8.4 divergence matrix
+// lives in the write pipeline; this is only the discard floor.
+func refuseUnforcedReplace(dbPath string, exists, force bool) error {
+	if !exists || force {
+		return nil
+	}
+	const refusal = 1
+
+	return &cli.CodedError{
+		Code:    "exists",
+		Message: dbPath + " exists; load --force replaces the local database with the tracked dump",
+		Status:  refusal,
+	}
 }
 
 // parseAndMigrate parses the tracked dump and, for an old version, runs

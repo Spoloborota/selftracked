@@ -44,7 +44,7 @@ func ImportVerbs() []cli.Verb {
 	var legacy bool
 	return []cli.Verb{{Name: evImport, Subs: []cli.Sub{{
 		Arity: 0,
-		Usage: "import --file F [--format md-table|json] [--legacy]",
+		Usage: "import --file F [--format md-table|json] [--legacy] [--json]",
 		Flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&file, "file", "", "the corpus file to import (required)")
 			fs.StringVar(&format, "format", "", "md-table|json (default: inferred from the file)")
@@ -245,9 +245,31 @@ func runImport(e *cli.Env, file, format string, legacy bool) error {
 	// reports ROWS INSERTED, not the section it was declared in: the worklog
 	// counter already did (episodes, after increment splitting), and the
 	// story counter now does too, materialized rows included (#109).
+	return reportImport(e, file, importCounts{
+		paths: len(c.Paths), epics: len(c.Epics), stories: im.storiesInserted,
+		tasks: len(c.Tasks), worklog: len(episodes),
+	})
+}
+
+// importCounts is the five ROWS-INSERTED numbers the counts line reports
+// (#109) — never the corpus's declared section sizes.
+type importCounts struct {
+	paths, epics, stories, tasks, worklog int
+}
+
+// reportImport writes the counts line, or the same five numbers keyed by the
+// section each counts plus the file they came from (§6.1, task #108).
+func reportImport(e *cli.Env, file string, n importCounts) error {
+	if e.JSON {
+		return printJSON(e, map[string]any{
+			secPaths: n.paths, secEpics: n.epics, secStories: n.stories,
+			secTasks: n.tasks, secWorklog: n.worklog, "file": file,
+		})
+	}
 	_, _ = fmt.Fprintf(e.Stdout,
 		"imported %d path(s), %d epic(s), %d story(ies), %d task(s), %d worklog row(s) from %s\n",
-		len(c.Paths), len(c.Epics), im.storiesInserted, len(c.Tasks), len(episodes), file)
+		n.paths, n.epics, n.stories, n.tasks, n.worklog, file)
+
 	return nil
 }
 

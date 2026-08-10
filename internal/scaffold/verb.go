@@ -40,7 +40,15 @@ func run(e *cli.Env, force bool) error {
 		}
 		return err
 	}
+	hooks := hookActivation(ctx, ".")
+	if e.JSON {
+		// Both lines of the text arm, as fields: what was created, and the
+		// per-machine hook activation the second line spells out.
+		return cli.EmitJSON(e, map[string]any{ //nolint:wrapcheck // the encoder's prose is the contract
+			"initialized": instanceDir, "forced": force, "hooks": hooks,
+		})
+	}
 	_, _ = fmt.Fprintln(e.Stdout, "initialized selftracked in .selftracked/ — run selftracked verify")
-	_, _ = fmt.Fprintln(e.Stdout, hookActivation(ctx, "."))
+	_, _ = fmt.Fprintln(e.Stdout, hooks)
 	return nil
 }

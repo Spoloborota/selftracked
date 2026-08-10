@@ -66,10 +66,28 @@ func run(e *cli.Env, stdout bool) error {
 		return err
 	}
 	if stdout {
+		if e.JSON {
+			// `--stdout` makes the dump ITSELF the verb's output, and a dump
+			// is not JSON — so under --json it rides as the one document's
+			// single string value rather than beside it (§6.1, task #108).
+			//nolint:wrapcheck // the encoder's prose is the contract
+			return cli.EmitJSON(e, map[string]any{"dump": string(text), "bytes": len(text)})
+		}
 		_, err := e.Stdout.Write(text)
 		return err //nolint:wrapcheck // the write target is the caller's own stream
 	}
-	return WriteFiles(dir, text)
+	if err := WriteFiles(dir, text); err != nil {
+		return err
+	}
+	if e.JSON {
+		// The file arm prints NOTHING on success in text mode, so the
+		// document states what it wrote: the two derived paths and the size
+		// a caller would otherwise stat.
+		return cli.EmitJSON(e, map[string]any{ //nolint:wrapcheck // the encoder's prose is the contract
+			"path": filepath.Join(dir, dumpFile), "sidecar": filepath.Join(dir, hashFile), "bytes": len(text),
+		})
+	}
+	return nil
 }
 
 // WriteFiles lands the dump and its sidecar the §8.3 way: render to a

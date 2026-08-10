@@ -144,6 +144,14 @@ func linkArtifact(e *cli.Env, targetTok, artTok, role string) error {
 	if err != nil {
 		return err
 	}
+	if e.JSON {
+		// The target is echoed as the caller TYPED it, the way the text line
+		// does: `#7` and `7` name one task and this document says which
+		// spelling arrived.
+		return printJSON(e, map[string]string{
+			jsonTargetKey: targetTok, jsonArtifactKey: pos0(art), "role": role, jsonActionKey: evLink,
+		})
+	}
 	_, _ = fmt.Fprintf(e.Stdout, "linked %s %s (%s)\n", targetTok, pos0(art), role)
 	return nil
 }
@@ -459,6 +467,11 @@ func unlinkArtifact(e *cli.Env, targetTok, artTok string) error {
 	if err != nil {
 		return err
 	}
+	if e.JSON {
+		return printJSON(e, map[string]string{
+			jsonTargetKey: targetTok, jsonArtifactKey: pos0(art), jsonActionKey: evUnlink,
+		})
+	}
 	_, _ = fmt.Fprintf(e.Stdout, "unlinked %s %s\n", targetTok, pos0(art))
 	return nil
 }
@@ -474,6 +487,12 @@ func archiveArtifact(e *cli.Env, artTok string, toArchived, force bool) error {
 	if err != nil {
 		return err
 	}
+	action := map[bool]string{true: evArchive, false: evUnarchive}[toArchived]
+	if e.JSON {
+		return printJSON(e, map[string]any{
+			jsonArtifactKey: pos0(art), jsonActionKey: action, "archived": toArchived,
+		})
+	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s %s\n", map[bool]string{true: "archived", false: "unarchived"}[toArchived], pos0(art))
 	return nil
 }
@@ -488,17 +507,13 @@ func setArchived(ctx context.Context, tx *sql.Tx, art ref.Ref, toArchived, force
 	if err != nil {
 		return nil, err
 	}
+	already, err := isArchived(ctx, tx, artID)
+	if err != nil {
+		return nil, err
+	}
 	if toArchived {
-		// Archiving a live home hides a task/epic's narrative home:
-		// warn and demand --force (§6.2).
-		live, err := liveHomeCount(ctx, tx, artID)
-		if err != nil {
+		if err := guardLiveHome(ctx, tx, art, artID, already, force); err != nil {
 			return nil, err
-		}
-		if live > 0 && !force {
-			return nil, refuse("live-home",
-				"%s is a live home for %d entities; re-run with --force to archive it anyway",
-				pos0(art), live)
 		}
 	}
 	val := int64(0)
@@ -533,6 +548,50 @@ func artifactToken(ctx context.Context, tx *sql.Tx, artID int64) (string, error)
 		return "", fmt.Errorf("resolve artifact %d: %w", artID, err)
 	}
 	return pos0(r), nil
+}
+
+// guardLiveHome is §6.2's rule that archiving a live `home` hides a
+// task/epic's narrative home and therefore needs `--force`. The refusal
+// STANDS on an already-archived artifact — the condition is on archiving a
+// live home, not on changing the flag — but it says which state it is in
+// (task #98). The one message used to be given in both states, so a caller
+// re-running `link archive` on a row that was already archived was told to
+// "re-run with --force to archive it anyway": advice to force a flip that
+// had already happened and would change nothing.
+func guardLiveHome(ctx context.Context, tx *sql.Tx, art ref.Ref, artID int64, already, force bool) error {
+	if force {
+		return nil
+	}
+	live, err := liveHomeCount(ctx, tx, artID)
+	if err != nil {
+		return err
+	}
+	if live == 0 {
+		return nil
+	}
+	if already {
+		return refuse("live-home",
+			"%s is ALREADY archived and is a live home for %d entities; "+
+				"re-archiving would change nothing — link unarchive is the verb that moves the flag",
+			pos0(art), live)
+	}
+
+	return refuse("live-home",
+		"%s is a live home for %d entities; re-run with --force to archive it anyway",
+		pos0(art), live)
+}
+
+// isArchived reads the flag the caller is asking to set, inside the same
+// transaction that will set it: the answer only means anything where it is
+// the value the UPDATE overwrites.
+func isArchived(ctx context.Context, tx *sql.Tx, artID int64) (bool, error) {
+	var archived int64
+	if err := tx.QueryRowContext(ctx,
+		`SELECT archived FROM artifacts WHERE id = ?`, artID).Scan(&archived); err != nil {
+		return false, fmt.Errorf("read archived flag: %w", err)
+	}
+
+	return archived == 1, nil
 }
 
 func liveHomeCount(ctx context.Context, tx *sql.Tx, artID int64) (int64, error) {

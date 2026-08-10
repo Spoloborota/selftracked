@@ -267,10 +267,22 @@ func firstCommitDate(ctx context.Context, file string) (string, bool) {
 
 // normalizeGit parses a git %aI author date (RFC3339 with offset) and
 // re-renders it in canonical UTC, so every stored date is one shape.
+//
+// Its error carries NO §6.1 classification, unlike normalizeExplicit's below
+// (task #98). Both callers treat a value git handed back that does not parse
+// as "this object resolved no date" and carry on — `authorDate` returns
+// ok=false, `firstCommitDate` skips the line — which is the right reading:
+// git's output is not the operator's input, and a shape this parser does not
+// know is not a request to refuse. Building the error with `refuse` therefore
+// declared a code and an exit-1 refusal that no path can produce, and the
+// declaration was the defect; the message is unchanged, bound included, since
+// the value is still text this process did not write and a future caller that
+// DOES surface it must not be handed an unbounded echo.
 func normalizeGit(s string) (string, error) {
 	t, err := time.Parse(time.RFC3339, s)
 	if err != nil {
-		return "", refuse("date", "unparseable git author date %q", bounded(s))
+		//nolint:err113 // no caller surfaces or matches this error; see the doc comment
+		return "", fmt.Errorf("unparseable git author date %q", bounded(s))
 	}
 	return t.UTC().Format(canonTime), nil
 }

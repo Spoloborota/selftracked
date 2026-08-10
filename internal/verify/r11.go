@@ -31,9 +31,15 @@ const pathClip = 80
 // the effective location (core.hooksPath when set, else <git-dir>/hooks)
 // must either BE .selftracked/hooks or hold a hook file that references its
 // .selftracked/hooks/ counterpart OUTSIDE a comment (best-effort textual
-// detection, §9). Each unchained hook is named. Advisory: it never fails
-// the run — a fresh clone that has not installed hooks is a warning, not a
-// broken tracker.
+// detection, §9). Each unchained hook is named. Advisory names what its
+// FINDINGS are: an unchained hook is reported and never sets the exit code —
+// a fresh clone that has not installed hooks is a warning, not a broken
+// tracker. It is not a promise about the rule (task #98): when the effective
+// hook location cannot be DETERMINED at all — `base` is in no git repository,
+// so gitDirOf fails — this function returns an error rather than a finding,
+// and that error aborts the verify run through §6.1's environment class. The
+// two are different claims: nothing R11 can conclude fails the run, and a
+// run in which R11 can conclude nothing is not a run it reports on.
 //
 // Since rev 3.48 (amendment `r11-requires-the-location-to-exist`) the first
 // clause carries an existence-and-mode condition: "being" .selftracked/hooks

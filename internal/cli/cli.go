@@ -155,6 +155,27 @@ func emitError(w io.Writer, code, message string) {
 	_, _ = fmt.Fprintf(w, "%s\n", b)
 }
 
+// EmitJSON writes one JSON document to a verb's stdout: the SUCCESS
+// counterpart of emitError's shape rule (§6.1). The registry wires --json on
+// every sub, so a sub that answered a successful run with prose gave a
+// scripted caller a parseable document exactly when the call failed — the
+// defect task #108 collected across the catalog. Every package's verbs share
+// this one encoder so the two channels cannot drift in framing.
+//
+// The encode failure is returned rather than swallowed: a shape this
+// function cannot marshal is a programmer error in the verb, and the §6.1
+// mapper classes it as infrastructure rather than letting the run exit 0
+// having printed nothing.
+func EmitJSON(e *Env, v any) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Errorf("encode: %w", err)
+	}
+	_, _ = fmt.Fprintf(e.Stdout, "%s\n", b)
+
+	return nil
+}
+
 // CodedError carries its §6.1 classification. Verbs return it when they
 // refuse; the mapper turns everything else into the right exit by
 // inspecting driver codes.

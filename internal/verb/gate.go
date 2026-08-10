@@ -65,11 +65,37 @@ func gateSkipMark(e *cli.Env) error {
 			Status:  refusal,
 		}
 	}
-	path := filepath.Join(instanceDir, skipFile)
-	if err := os.WriteFile(path, []byte(now()+"\n"), markerMode); err != nil {
-		return fmt.Errorf("gate skip-mark: write marker: %w", err)
+	// A marker already pending KEEPS its moment (task #98): the recorded
+	// instant is the moment of the skip the events row will describe, and a
+	// second skip before the first has converted would overwrite the earlier
+	// instant with the later one — silently, since one marker converts into
+	// one `gate-skip` row whatever it holds. The FIRST skip is the one the
+	// trail loses if this file is rewritten, so the file is not rewritten,
+	// and the verb says which state it found.
+	present, moment, err := readSkipMarker()
+	if err != nil {
+		return err
+	}
+	if !present {
+		moment = now()
+		path := filepath.Join(instanceDir, skipFile)
+		if err := os.WriteFile(path, []byte(moment+"\n"), markerMode); err != nil {
+			return fmt.Errorf("gate skip-mark: write marker: %w", err)
+		}
+	}
+	if e.JSON {
+		return printJSON(e, map[string]any{
+			jsonActionKey: "skip-mark", "at": moment, "already_pending": present,
+		})
+	}
+	if present {
+		_, _ = fmt.Fprintf(e.Stdout,
+			"a gate skip is already pending from %s; the next write converts it to a gate-skip event\n", moment)
+
+		return nil
 	}
 	_, _ = fmt.Fprintln(e.Stdout, "gate skip recorded; the next write converts it to a gate-skip event")
+
 	return nil
 }
 

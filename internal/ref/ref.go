@@ -38,6 +38,30 @@ type Ref struct {
 // without matching message text.
 var ErrInvalid = errors.New("invalid reference")
 
+// tokenClip bounds the caller's token where a refusal quotes it back. It is
+// the same 40 runes internal/verb's `bounded` uses, for the same reason and
+// on the same kind of value — argv text of no fixed length landing in a
+// diagnostic another agent reads.
+const tokenClip = 40
+
+// clip is that bound, cut by RUNE so a multi-byte character is never halved
+// (internal/pathroot's Quote and the load parser's clip cut the same way).
+//
+// It lives HERE rather than at each door (task #162). `show`, `edit`, `log`,
+// `link`, `unlink` and `taskID` all quote this package's error text straight
+// into their own refusals, so a bound applied at one door left the same
+// unbounded token reaching a caller through the next five; internal/verb's
+// `linkTarget` says as much in its own comment, and names package ref as
+// where the fix belongs.
+func clip(s string) string {
+	runes := []rune(s)
+	if len(runes) <= tokenClip {
+		return s
+	}
+
+	return string(runes[:tokenClip]) + "…"
+}
+
 // Parse reads one §4 reference:
 //
 //	#NN or bare NN            task
@@ -59,7 +83,7 @@ func Parse(s string) (Ref, error) {
 	}
 	head, rest, found := strings.Cut(s, ":")
 	if !found || head == "" || rest == "" {
-		return Ref{}, fmt.Errorf("%w: %q", ErrInvalid, s)
+		return Ref{}, fmt.Errorf("%w: %q", ErrInvalid, clip(s))
 	}
 	if head == "epic" {
 		return parseEpicOrStory(s, rest)
@@ -75,12 +99,12 @@ func parseTask(s string) (Ref, bool, error) {
 	digits := strings.TrimPrefix(s, "#")
 	if id, err := strconv.ParseInt(digits, 10, 64); err == nil {
 		if id <= 0 {
-			return Ref{}, true, fmt.Errorf("%w: task id must be positive: %q", ErrInvalid, s)
+			return Ref{}, true, fmt.Errorf("%w: task id must be positive: %q", ErrInvalid, clip(s))
 		}
 		return Ref{Kind: Task, Task: id}, true, nil
 	}
 	if strings.HasPrefix(s, "#") {
-		return Ref{}, true, fmt.Errorf("%w: %q is not #NN", ErrInvalid, s)
+		return Ref{}, true, fmt.Errorf("%w: %q is not #NN", ErrInvalid, clip(s))
 	}
 	return Ref{}, false, nil
 }
@@ -91,10 +115,10 @@ func parseArtifact(s, head, rest string) (Ref, error) {
 		return Ref{Kind: Artifact, Class: head, Rel: rest}, nil
 	}
 	if class == "" || scope == "" {
-		return Ref{}, fmt.Errorf("%w: %q has an empty class or scope", ErrInvalid, s)
+		return Ref{}, fmt.Errorf("%w: %q has an empty class or scope", ErrInvalid, clip(s))
 	}
 	if class == "epic" {
-		return Ref{}, fmt.Errorf("%w: %q — epic takes no scope", ErrInvalid, s)
+		return Ref{}, fmt.Errorf("%w: %q — epic takes no scope", ErrInvalid, clip(s))
 	}
 	return Ref{Kind: Artifact, Class: class, Scope: scope, Rel: rest}, nil
 }
@@ -102,13 +126,13 @@ func parseArtifact(s, head, rest string) (Ref, error) {
 func parseEpicOrStory(s, rest string) (Ref, error) {
 	slug, sid, isStory := strings.Cut(rest, "/")
 	if slug == "" {
-		return Ref{}, fmt.Errorf("%w: %q has an empty slug", ErrInvalid, s)
+		return Ref{}, fmt.Errorf("%w: %q has an empty slug", ErrInvalid, clip(s))
 	}
 	if !isStory {
 		return Ref{Kind: Epic, Epic: slug}, nil
 	}
 	if !validStoryID(sid) {
-		return Ref{}, fmt.Errorf("%w: %q — story id must be S<number>", ErrInvalid, s)
+		return Ref{}, fmt.Errorf("%w: %q — story id must be S<number>", ErrInvalid, clip(s))
 	}
 	return Ref{Kind: Story, Epic: slug, Story: sid}, nil
 }

@@ -79,8 +79,27 @@ func worklogAdd(e *cli.Env, slug, story, state, commits, gate, review, note stri
 	if err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "worklog row appended to %s\n", slug)
-	return nil
+	return reportWorklogAdd(e, slug, story, state, corrects)
+}
+
+// reportWorklogAdd writes the append's own account (§6.1, task #108).
+// `corrects` is present only when the row IS a correction: the two
+// sanctioned forms are different rows, and a `"corrects":0` on a V-row would
+// name a seq the worklog never has.
+func reportWorklogAdd(e *cli.Env, slug, story, state string, corrects int64) error {
+	if !e.JSON {
+		_, _ = fmt.Fprintf(e.Stdout, "worklog row appended to %s\n", slug)
+
+		return nil
+	}
+	doc := map[string]any{
+		jsonEpicKey: slug, jsonStoryKey: story, "state": state, jsonActionKey: subAdd,
+	}
+	if corrects != 0 {
+		doc["corrects"] = corrects
+	}
+
+	return printJSON(e, doc)
 }
 
 // validateWorklogText screens every string this verb stores, the positional
