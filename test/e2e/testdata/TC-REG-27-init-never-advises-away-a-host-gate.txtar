@@ -44,7 +44,10 @@ expectexit 0 selftracked init
 stdout 'already runs git hooks; repointing core\.hooksPath would disable them'
 stdout '\[ ! -x \.selftracked/hooks/pre-commit \] \|\| \.selftracked/hooks/pre-commit \|\| exit \$\?'
 stdout '\[ ! -x \.selftracked/hooks/post-commit \] \|\| \.selftracked/hooks/post-commit'
+# Existence alone would pass a regression that truncated or rewrote the host's
+# hook: the marker line proves the gate's own body is still there.
 exists .git/hooks/prepare-commit-msg
+grep 'incumbent gate' .git/hooks/prepare-commit-msg
 cd ..
 
 # (3) The only incumbent hook is pre-push.
@@ -58,6 +61,7 @@ stdout 'already runs git hooks; repointing core\.hooksPath would disable them'
 stdout '\[ ! -x \.selftracked/hooks/pre-commit \] \|\| \.selftracked/hooks/pre-commit \|\| exit \$\?'
 stdout '\[ ! -x \.selftracked/hooks/post-commit \] \|\| \.selftracked/hooks/post-commit'
 exists .git/hooks/pre-push
+grep 'incumbent gate' .git/hooks/pre-push
 cd ..
 
 # (4) The takeover's own state, kept alive: core.hooksPath unset and the

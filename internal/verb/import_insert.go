@@ -61,6 +61,10 @@ func (c *corpus) validate(legacy bool) error {
 // It sits above the --legacy branch: the relaxations are three named
 // historical ones (guide §5), and a corpus contradicting itself is not
 // history, it is an authoring mistake in the file being written now.
+//
+// The slug rides `%q` and `bounded` on `refuseIdentifier`'s reasoning. This
+// site needs it most: `validate` calls it FIRST, so the slug it echoes has
+// not yet met §8.1's control-char gate, let alone the §4 shape check.
 func (c *corpus) validateCriteriaSpelling() error {
 	for _, e := range c.Epics {
 		for i, cr := range e.Criteria {
@@ -70,7 +74,7 @@ func (c *corpus) validateCriteriaSpelling() error {
 			return refuse("usage",
 				"epic %q criterion %d carries both %q and %q with different values; "+
 					"they are one field under two names, so supply either one",
-				e.Slug, i+1, criterionName, criterionAlias)
+				bounded(e.Slug), i+1, criterionName, criterionAlias)
 		}
 	}
 	return nil
@@ -346,13 +350,16 @@ func (im *importer) insert(ctx context.Context, tx *sql.Tx,
 func (im *importer) insertPaths(ctx context.Context, tx *sql.Tx, paths []pathRow) error {
 	for _, p := range paths {
 		// A (class, scope) already in the dictionary is a clean refusal, not a
-		// raw UNIQUE driver string (RC-3).
+		// raw UNIQUE driver string (RC-3). Both halves ride `%q` and `bounded`
+		// on `refuseIdentifier`'s reasoning: neither column carries a shape or
+		// a length rule, so a corpus chooses them freely.
 		exists, err := pathExists(ctx, tx, p.Class, p.Scope)
 		if err != nil {
 			return err
 		}
 		if exists {
-			return refuse("path-exists", "path (%s, %s) already exists in the instance", p.Class, p.Scope)
+			return refuse("path-exists", "path (%q, %q) already exists in the instance",
+				bounded(p.Class), bounded(p.Scope))
 		}
 		// The import door writes the same column `paths set` does, so it
 		// runs the same validation (amendment
@@ -394,13 +401,14 @@ func pathExists(ctx context.Context, tx *sql.Tx, class, scope string) (bool, err
 func (im *importer) insertEpics(ctx context.Context, tx *sql.Tx, epics []epicRow, earliest map[string]string) error {
 	for _, e := range epics {
 		// An epic slug already in the DB is a clean refusal, not a raw UNIQUE
-		// driver string (RC-3).
+		// driver string (RC-3). The slug is `bounded` on `refuseIdentifier`'s
+		// reasoning: `slugOK` bounds the charset, never the length.
 		exists, err := epicExists(ctx, tx, e.Slug)
 		if err != nil {
 			return err
 		}
 		if exists {
-			return refuse("epic-exists", "epic %q already exists in the instance", e.Slug)
+			return refuse("epic-exists", "epic %q already exists in the instance", bounded(e.Slug))
 		}
 		status := e.Status
 		if status == "" {
@@ -504,7 +512,9 @@ func (im *importer) insertStories(ctx context.Context, tx *sql.Tx,
 }
 
 // insertExplicitStories writes the corpus stories[]. A row colliding with a
-// live DB story is a clean refusal, not a raw UNIQUE driver string (A7).
+// live DB story is a clean refusal, not a raw UNIQUE driver string (A7); the
+// epic and the id ride `%q` and `bounded` on `refuseIdentifier`'s reasoning
+// (`storyIDShape` bounds the digits' shape, not how many of them there are).
 func (im *importer) insertExplicitStories(ctx context.Context, tx *sql.Tx,
 	stories []storyRow, present map[string]bool,
 ) error {
@@ -514,7 +524,8 @@ func (im *importer) insertExplicitStories(ctx context.Context, tx *sql.Tx,
 			return err
 		}
 		if exists {
-			return refuse("story-exists", "story %s/%s already exists in the instance", s.Epic, s.ID)
+			return refuse("story-exists", "story %q/%q already exists in the instance",
+				bounded(s.Epic), bounded(s.ID))
 		}
 		present[s.Epic+"\x00"+s.ID] = true
 		status := s.Status
@@ -622,18 +633,20 @@ func (im *importer) insertTasks(ctx context.Context, tx *sql.Tx, tasks []resolve
 // must resolve to an existing task (a corpus author cannot know a batch
 // AUTOINCREMENT id, so it points at an already-present task) and must not
 // itself be DUPLICATE (R7 forbids chains; this refuses one up front rather
-// than surfacing a raw driver error).
+// than surfacing a raw driver error). Both refusals bound the title, which is
+// unbounded prose gated only by §8.1 — `validateFutureIncrement`'s reasoning.
 func validateDupTarget(ctx context.Context, tx *sql.Tx, t taskRowIn) error {
 	var targetStatus string
 	err := tx.QueryRowContext(ctx, `SELECT status FROM tasks WHERE id = ?`, t.DupOf).Scan(&targetStatus)
 	if errors.Is(err, sql.ErrNoRows) {
-		return refuse("dup-target", "task %q is dup_of #%d, which does not exist", t.Title, t.DupOf)
+		return refuse("dup-target", "task %q is dup_of #%d, which does not exist", bounded(t.Title), t.DupOf)
 	}
 	if err != nil {
 		return fmt.Errorf("dup_of lookup: %w", err)
 	}
 	if targetStatus == statusDuplicate {
-		return refuse("dup-target", "task %q is dup_of #%d, itself DUPLICATE (no chains)", t.Title, t.DupOf)
+		return refuse("dup-target", "task %q is dup_of #%d, itself DUPLICATE (no chains)",
+			bounded(t.Title), t.DupOf)
 	}
 	return nil
 }

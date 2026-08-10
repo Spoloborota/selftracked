@@ -1228,15 +1228,20 @@ func TestImportReimportOntoExistingStory(t *testing.T) {
 	}
 }
 
-// ---- TC-REG-18 (#112): refusal messages bound what they echo ----
+// ---- refusal messages bound what they echo ----
 
-// TestImportRefusalsBoundTheValuesTheyEcho pins the bound at the four sibling
-// refusals that skipped it. `refuseIdentifier` states the convention — the
-// value rides `%q` AND goes through `bounded`, because the reader of a
-// refusal is the agent (or the rehearsing operator) that ran the import, and
-// a door echoing an arbitrary corpus payload into that context has made the
-// report the payload. A comment on one function is not a convention; this
-// test is what keeps the other four from drifting back.
+// TestImportRefusalsBoundTheValuesTheyEcho pins the bound at every refusal in
+// this file that echoes a corpus-chosen value. `refuseIdentifier` states the
+// convention — the value rides `%q` AND goes through `bounded`, because the
+// reader of a refusal is the agent (or the rehearsing operator) that ran the
+// import, and a door echoing an arbitrary corpus payload into that context
+// has made the report the payload. A comment on one function is not a
+// convention; this table is what keeps the sibling sites from drifting back.
+//
+// It is unit support for the TC-REG-18 fixture (the design row's vehicle is
+// `cli`, and the fixture is the row's evidence): the fixture walks the door
+// end to end, this table reaches the sites the door cannot cheaply pose —
+// the four that need a live transaction — and pins each message shape.
 func TestImportRefusalsBoundTheValuesTheyEcho(t *testing.T) {
 	const tail = "-payload"
 	long := strings.Repeat("z", 200) + tail
@@ -1244,6 +1249,23 @@ func TestImportRefusalsBoundTheValuesTheyEcho(t *testing.T) {
 	storyID := "S" + strings.Repeat("1", 200)
 	// bounded keeps editPrefix runes and appends the ellipsis.
 	cut := func(s string) string { return string([]rune(s)[:editPrefix]) + "…" }
+
+	ctx := context.Background()
+	im := newImporter(t)
+	both := func(s string) *string { return &s }
+	// The four DB-side refusals each need the colliding row already present,
+	// so each gets its own seeded transaction (rolled back at cleanup).
+	pathTx := refusalTx(t, `INSERT INTO path_dictionary (class, scope, root)
+	                        VALUES ('`+slug+`', '`+long+`', 'x')`)
+	epicTx := refusalTx(t, `INSERT INTO epics (slug, goal, status, created_at)
+	                        VALUES ('`+slug+`', 'g', 'BACKLOG', 'd')`)
+	storyTx := refusalTx(t,
+		`INSERT INTO epics (slug, goal, status, created_at) VALUES ('`+slug+`', 'g', 'BACKLOG', 'd')`,
+		`INSERT INTO stories (epic, id, title, status) VALUES ('`+slug+`', '`+storyID+`', 't', 'PLANNED')`)
+	dupTx := refusalTx(t,
+		`INSERT INTO tasks (id, title, status, created_at, updated_at) VALUES (1, 'a', 'OPEN', 'd', 'd')`,
+		`INSERT INTO tasks (id, title, status, dup_of, created_at, updated_at)
+		 VALUES (2, 'b', 'DUPLICATE', 1, 'd', 'd')`)
 
 	cases := []struct {
 		name string
@@ -1273,6 +1295,47 @@ func TestImportRefusalsBoundTheValuesTheyEcho(t *testing.T) {
 			{Epic: slug, ID: storyID, Title: "t", Status: storyDone},
 		}}).validateTerminal,
 		want: []string{`story "` + cut(slug) + `"/"` + cut(storyID) + `" is terminal (DONE)`},
+	}, {
+		// The widest-open of the sites: `validate` runs this check FIRST, so
+		// the slug has not yet met §8.1's control-char gate or §4's shape.
+		name: "both criterion spellings name the epic",
+		body: (&corpus{Epics: []epicRow{
+			{Slug: slug, Goal: "g", Criteria: []criterionRow{
+				{Text: both("one"), Criterion: both("other")},
+			}},
+		}}).validateCriteriaSpelling,
+		want: []string{`epic "` + cut(slug) + `" criterion 1 carries both`},
+	}, {
+		name: "path-exists names the class and the scope",
+		body: func() error {
+			return im.insertPaths(ctx, pathTx, []pathRow{{Class: slug, Scope: long, Root: "x"}})
+		},
+		want: []string{`path ("` + cut(slug) + `", "` + cut(long) + `") already exists`},
+	}, {
+		name: "epic-exists names the slug",
+		body: func() error {
+			return im.insertEpics(ctx, epicTx, []epicRow{{Slug: slug, Goal: "g"}}, nil)
+		},
+		want: []string{`epic "` + cut(slug) + `" already exists`},
+	}, {
+		name: "story-exists names the epic and the id",
+		body: func() error {
+			return im.insertExplicitStories(ctx, storyTx,
+				[]storyRow{{Epic: slug, ID: storyID, Title: "t"}}, map[string]bool{})
+		},
+		want: []string{`story "` + cut(slug) + `"/"` + cut(storyID) + `" already exists`},
+	}, {
+		name: "dup_of a missing task names the title",
+		body: func() error {
+			return validateDupTarget(ctx, dupTx, taskRowIn{Title: long, DupOf: 999})
+		},
+		want: []string{`task "` + cut(long) + `" is dup_of #999, which does not exist`},
+	}, {
+		name: "dup_of a DUPLICATE names the title",
+		body: func() error {
+			return validateDupTarget(ctx, dupTx, taskRowIn{Title: long, DupOf: 2})
+		},
+		want: []string{`task "` + cut(long) + `" is dup_of #2, itself DUPLICATE`},
 	}}
 
 	for _, tc := range cases {
@@ -1297,4 +1360,29 @@ func TestImportRefusalsBoundTheValuesTheyEcho(t *testing.T) {
 			}
 		})
 	}
+}
+
+// refusalTx opens a fresh schema DB, applies the seed rows the collision
+// refusals need, and hands back an open transaction rolled back at cleanup —
+// the refusals under test read the DB and never commit, so nothing is
+// written and each case's seeds stay its own.
+func refusalTx(t *testing.T, seed ...string) *sql.Tx {
+	t.Helper()
+	db, err := schema.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := schema.Create(t.Context(), db); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range seed {
+		execSeed(t, db, s)
+	}
+	tx, err := db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback() })
+	return tx
 }

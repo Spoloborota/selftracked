@@ -6,44 +6,61 @@
 # is the same 40-rune cut the events trail uses; the value rides `%q` so a
 # hostile identifier cannot re-render the line.
 
+#
+# Each leg also proves it wrote NOTHING, and proves it per leg: the tracked
+# dump is snapshotted immediately before the import and compared byte for
+# byte immediately after it. `list` cannot do this job — it enumerates tasks
+# only, so the epic and story legs would go unchecked — and `verify` reports
+# constraint violations, not the presence of a row nobody asked for.
+
 exec git init
 expectexit 0 selftracked init
 
 # (1) validateFutureIncrement: the task title.
+cp .selftracked/dump.sql $WORK/before-1.sql
 expectexit 1 selftracked import --file future.json --format json
 stderr '"code":"usage"'
 stderr 'is a future_increment but names no epic'
 stderr 'z{40}…'
 ! stderr 'z{41}'
 ! stderr 'DROP-TABLE'
+cmp .selftracked/dump.sql $WORK/before-1.sql
 
 # (2) validateTerminal, the epic slug.
+cp .selftracked/dump.sql $WORK/before-2.sql
 expectexit 1 selftracked import --file epic.json --format json
 stderr '"code":"legacy-required"'
 stderr 'is terminal \(CLOSED\)'
 stderr 'a{40}…'
 ! stderr 'a{41}'
 ! stderr 'drop-table'
+cmp .selftracked/dump.sql $WORK/before-2.sql
 
 # (3) validateTerminal, the task title.
+cp .selftracked/dump.sql $WORK/before-3.sql
 expectexit 1 selftracked import --file task.json --format json
 stderr '"code":"legacy-required"'
 stderr 'is terminal \(DONE\)'
 stderr 'z{40}…'
 ! stderr 'z{41}'
 ! stderr 'DROP-TABLE'
+cmp .selftracked/dump.sql $WORK/before-3.sql
 
 # (4) validateTerminal, the story's epic AND its id — both bounded, and both
 # quoted: this site formatted them with %s, dropping the escaping half of the
 # two-part defence.
+cp .selftracked/dump.sql $WORK/before-4.sql
 expectexit 1 selftracked import --file story.json --format json
 stderr '"code":"legacy-required"'
 stderr 'story \\"a{40}…\\"/\\"S1{39}…\\" is terminal \(DONE\)'
 ! stderr 'a{41}'
 ! stderr '1{40}'
 ! stderr 'drop-table'
+cmp .selftracked/dump.sql $WORK/before-4.sql
 
-# Four refusals, nothing inserted.
+# Four refusals, and the four `cmp`s above have each shown the tracked dump
+# byte-unchanged across its own leg. The instance is still the one `init`
+# made, and still verifies.
 expectexit 0 selftracked list
 ! stdout 'zzzz'
 expectexit 0 selftracked verify
