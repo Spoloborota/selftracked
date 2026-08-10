@@ -1,0 +1,98 @@
+# TC-REG-07 (#101; this reference §5.1.2 / `worklog add --story V-N` × CLOSED
+# (by verb) / DISSOLVED, E-WORKLOG / §5.4.1 manual-append refusals): both
+# manual-append refusals name only routes the terminal-epic guard admits.
+#
+# The defect this pins: the route clause dispatched on the epic's STORY tally
+# alone (`existingEpicRouteClause` read `rules.StoryToOffer`, whose query never
+# joins `epics`), so on a CLOSED or DISSOLVED epic it named `story add` or a
+# story transition — each of which `refuseTerminalEpic` refuses with code
+# `terminal`. On DISSOLVED that refusal points back at `worklog add --story
+# V-N`, which `requireClosedEpic` refuses there, so the two refusals referred
+# to each other and the loop closed.
+#
+# After the fix (amendment `terminal-route-clauses-apply`, spec §6.2): a CLOSED
+# epic's clause names the V-row and the correction row; a DISSOLVED epic's
+# names the correction row alone. Reverting the terminal branch turns every
+# `! stderr` below red.
+
+exec git init
+expectexit 0 selftracked init
+
+# --- a verb-CLOSED epic -----------------------------------------------------
+expectexit 0 selftracked epic create term --goal 'the closed record'
+expectexit 0 selftracked epic activate term
+expectexit 0 selftracked story add term --title s1
+expectexit 0 selftracked story add term --title s2
+expectexit 0 selftracked story dissolve term S1 --why 'not needed'
+expectexit 0 selftracked story dissolve term S2 --why 'not needed'
+expectexit 0 selftracked epic close term
+
+# The `usage` refusal is the one a CLOSED epic produces: an episode row for an
+# existing story, no --corrects. It names the post-close vocabulary ...
+expectexit 1 selftracked worklog add term --story S1 --state DONE
+stderr '^\{"error":\{"code":"usage",'
+stderr 'post-close work on epic .*term.* is a V-row'
+stderr 'correction row \(worklog add .*term.* --story SID --state ST --corrects N\)'
+# ... and none of the routes the terminal-epic guard refuses.
+! stderr 'story add'
+! stderr 'story ready'
+! stderr 'story start'
+! stderr 'story unblock'
+! stderr 'story done'
+
+# The guard does refuse exactly those, which is what made naming them a dead
+# end rather than a detour.
+expectexit 1 selftracked story add term --title x
+stderr '^\{"error":\{"code":"terminal",'
+
+# The routes the refusal DOES name are takeable on this epic.
+expectexit 0 selftracked worklog add term --story V-1 --state DONE
+expectexit 0 selftracked worklog add term --story S1 --state DISSOLVED --corrects 1 --note 'the true date was 2026-01-01'
+
+# --- a DISSOLVED epic -------------------------------------------------------
+expectexit 0 selftracked epic create diss --goal 'the dissolved record'
+expectexit 0 selftracked epic activate diss
+expectexit 0 selftracked story add diss --title s1
+expectexit 0 selftracked story add diss --title s2
+expectexit 0 selftracked story ready diss S1
+expectexit 0 selftracked story start diss S1
+expectexit 0 selftracked story done diss S1 --commits 'legacy: bootstrap' --gate 'go test ./...'
+expectexit 0 selftracked epic dissolve diss --why 'the goal went away'
+
+# The `usage` refusal: the correction row alone, and nothing a story verb owns.
+expectexit 1 selftracked worklog add diss --story S1 --state DONE
+stderr '^\{"error":\{"code":"usage",'
+stderr 'correction row \(worklog add .*diss.* --story SID --state ST --corrects N\)'
+stderr 'only append a DISSOLVED epic admits'
+! stderr 'story add'
+! stderr 'story ready'
+! stderr 'story start'
+! stderr 'story unblock'
+! stderr 'story done'
+
+# The `not-closed` refusal, met by a V-row on a non-CLOSED epic, carries the
+# same clause — and must not offer a V-row, which is the command just refused.
+expectexit 1 selftracked worklog add diss --story V-1 --state DONE
+stderr '^\{"error":\{"code":"not-closed",'
+stderr 'correction row \(worklog add .*diss.* --story SID --state ST --corrects N\)'
+stderr 'V-rows are CLOSED-only'
+! stderr '--story V-N'
+! stderr 'story add'
+! stderr 'story ready'
+! stderr 'story start'
+! stderr 'story unblock'
+! stderr 'story done'
+
+# The one route it names is the one that works there: seq 2 is S1's DONE row.
+expectexit 0 selftracked worklog add diss --story S1 --state DONE --corrects 2 --note 'the true date was 2026-02-02'
+
+# --- a non-terminal epic keeps the story-axis clause verbatim ---------------
+expectexit 0 selftracked epic create live --goal 'still open'
+expectexit 0 selftracked epic activate live
+expectexit 0 selftracked story add live --title s1
+expectexit 1 selftracked worklog add live --story S1 --state DONE
+stderr 'story .*S1.* of epic .*live.* is PLANNED'
+stderr 'story ready .*live.* .*S1.*, then story start .*live.* .*S1.*'
+
+expectexit 0 selftracked verify
+stdout '0 violation'

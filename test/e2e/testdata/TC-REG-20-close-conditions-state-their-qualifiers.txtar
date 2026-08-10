@@ -1,0 +1,80 @@
+# TC-REG-20 (#114; E-EPIC / epic close preconditions (2) and (5), the list
+# declared beneath §5.1.1): the two conditions carry qualifiers the
+# specification now states, and this pins the one of them that is reachable
+# through a door.
+#
+# Condition (2)'s DOMAIN is the story rows: the predicate reads worklog rows
+# whose `story` is a story id, and a `V-` row falls outside it (spec §6.4,
+# amendment `close-conditions-state-their-qualifiers`). The load-bearing case
+# is exactly this one — a `V-` row reaching a NON-CLOSED epic through `import`,
+# which R4 reports detectively rather than gating. Without the qualifier the
+# trailing V-row's non-terminal state would block condition (2) forever: the
+# repair is a terminal V-row, and `worklog add --story V-N` requires the epic
+# to be CLOSED already, so no verb could clear it.
+#
+# Condition (5)'s qualifier — the DONE-with-commits witness must be an ORIGINAL
+# row, not a correction — is unreachable through every door (`story done
+# --commits` is required and shape-gated; neither `import` reader carries a
+# `corrects` cell), so it is pinned in the unit suite beside the other
+# unreachable-via-CLI conditions: internal/verb/close_conditions_test.go,
+# TestCloseConditionsUnreachableViaCLI/condition-5-correction-is-not-a-witness.
+#
+# The blocker list's CONTENT is asserted below and its emission order is not:
+# no document states one.
+
+exec git init
+expectexit 0 selftracked init
+
+# The corpus: two terminal stories and a `V-1` worklog row in a non-terminal
+# state. The epic arrives BACKLOG — not CLOSED — which is what makes the V-row
+# an R4 concern and the close a live question.
+expectexit 0 selftracked import --file corpus.md --format md-table --legacy
+stdout 'imported 0 path\(s\), 1 epic\(s\), 2 story\(ies\), 0 task\(s\), 3 worklog row\(s\)'
+grep 'INSERT INTO worklog .*VALUES \(.vrow., 3, .V-1., .*IN-PROGRESS' .selftracked/dump.sql
+# No story was materialized for the V- id: it is not a story.
+! grep 'INSERT INTO stories .*VALUES \(.vrow., .V-1.' .selftracked/dump.sql
+
+# The epic closes: condition (2) never looked at the V- row.
+expectexit 0 selftracked epic activate vrow
+expectexit 0 selftracked epic close vrow
+stdout 'CLOSED'
+
+# Same instance, the control: a non-terminal trailing row on a STORY does
+# block, so the domain qualifier is what distinguishes the two — not a blanket
+# leniency in condition (2).
+expectexit 0 selftracked epic create ctl --goal 'the control'
+expectexit 0 selftracked epic activate ctl
+expectexit 0 selftracked story add ctl --title s1
+expectexit 0 selftracked story add ctl --title s2
+expectexit 0 selftracked story dissolve ctl S2 --why 'not needed'
+expectexit 0 selftracked story ready ctl S1
+expectexit 0 selftracked story start ctl S1
+expectexit 1 selftracked epic close ctl
+stderr '\(1\) story S1 is not terminal'
+
+# The V-row epic is CLOSED and the instance is integral: R4 accepts a V-row on
+# a CLOSED epic, which is the state the close produced.
+expectexit 0 selftracked verify
+stdout '0 violation'
+
+-- corpus.md --
+## epics
+
+| slug | goal |
+| --- | --- |
+| vrow | an epic whose worklog carries a V- row |
+
+## stories
+
+| epic | id | title | status |
+| --- | --- | --- | --- |
+| vrow | S1 | first | DONE |
+| vrow | S2 | second | DISSOLVED |
+
+## worklog
+
+| epic | story | state | commits | gate |
+| --- | --- | --- | --- | --- |
+| vrow | S1 | DONE | legacy: imported | go test ./... |
+| vrow | S2 | DISSOLVED | | |
+| vrow | V-1 | IN-PROGRESS | | |

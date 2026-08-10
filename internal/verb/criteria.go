@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os/exec"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
@@ -142,6 +143,21 @@ func criteriaAdd(e *cli.Env, slug, text, flagName string) error {
 	}
 	if err := validateText(flagName, text); err != nil {
 		return err
+	}
+	// §5.4's runnable form is `$ ` followed by A SHELL COMMAND. The bare
+	// prefix — or the prefix and whitespace — names none, and once stored it
+	// is a criterion no surface can settle honestly: `criteria met` refuses
+	// it as runnable, while `criteria check` and close condition (3) execute
+	// an empty command that trivially succeeds and record that as evidence
+	// (task #119). The door is the only place the shape is refusable —
+	// `epic_criteria` has no delete, so a stored one is permanent — and the
+	// message names the shape rather than the character count, because the
+	// caller's next move is to supply the command, not to pad the text.
+	if cmd, runnable := runnableCommand(text); runnable && strings.TrimSpace(cmd) == "" {
+		return refuse("usage",
+			"criterion %q is runnable but names no command: a runnable criterion is '$ '"+
+				" followed by the command `criteria check` runs, and an owner-attested one"+
+				" does not start with '$ '", bounded(text))
 	}
 	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
 		ctx := context.Background()

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 )
 
 // closeBlockers evaluates §6.4's six refusal conditions and returns the
@@ -17,6 +18,14 @@ func closeBlockers(ctx context.Context, tx *sql.Tx, slug string) ([]string, []st
 	}
 
 	// (2) the LAST non-correction worklog row of every story terminal.
+	// The `story GLOB 'S[0-9]*'` conjunct is the condition's DOMAIN, stated
+	// in §6.4 by the amendment `close-conditions-state-their-qualifiers`:
+	// the predicate reads a STORY's episodes, and a `V-` row is post-close
+	// validation rather than any story's episode. It is load-bearing where a
+	// `V-` row reaches a non-CLOSED epic through `import` — R4 reports that
+	// combination detectively rather than gating it — because without the
+	// conjunct a non-terminal trailing V-row would hold the close hostage
+	// with no verb able to append a terminal one (V-rows require CLOSED).
 	rows, err := tx.QueryContext(ctx, `
 		SELECT w.story FROM worklog w
 		WHERE w.epic = ?1 AND w.corrects IS NULL AND w.story GLOB 'S[0-9]*'
@@ -54,7 +63,17 @@ func closeBlockers(ctx context.Context, tx *sql.Tx, slug string) ([]string, []st
 	}
 
 	// (5) every DONE story has a DONE worklog row with non-empty commits
-	// (`legacy:` passes, visibly — it IS non-empty).
+	// (`legacy:` passes, visibly — it IS non-empty). The witness must be an
+	// ORIGINAL row — `w.corrects IS NULL` — which §5.7's correction-exclusion
+	// list now names alongside R6, R10's idle clock and close rule (2)
+	// (amendment `close-conditions-state-their-qualifiers`): a correction
+	// mirrors a row's state and does not testify that work landed. The
+	// conjunct is LATENT-DEFENSIVE and kept as such: every sanctioned door
+	// forces the original DONE row's commits non-empty (`story done
+	// --commits` is required; neither `import` reader carries a `corrects`
+	// cell), so no reachable state turns on it. What it binds is the raw-SQL
+	// and §8.5 `load` producers §1.1 leaves open — dropping it would make a
+	// correction row sufficient evidence there.
 	drows, err := tx.QueryContext(ctx, `
 		SELECT s.id FROM stories s WHERE s.epic = ?1 AND s.status = 'DONE'
 		AND NOT EXISTS (SELECT 1 FROM worklog w
@@ -199,10 +218,20 @@ func runOne(ctx context.Context, tx *sql.Tx, slug string, seq int64, cmd string,
 	return line, blocker, nil
 }
 
+// runnableCommand classifies one criterion by §5.4's prefix: a criterion
+// STARTING WITH `$ ` is runnable and everything after the prefix is the
+// shell command. The boundary is the prefix itself — the two-character
+// `$ ` is a runnable criterion with an empty command, not an attested one.
+//
+// The strict `>` this test carried until task #119 put the bare prefix on
+// the attested side, which is the one classification no surface can
+// correct: `criteria met` hand-attested it (its runnable guard reads this
+// same function), and close condition (3) then read `met=1` without
+// executing anything, so a criterion whose whole text is the runnable
+// marker closed an epic on an owner's word. `criteria add` now refuses
+// that shape at the door (criteriaAdd), so only rows predating the gate —
+// or arriving through `import`, `load` or raw SQL — reach here, and they
+// EXECUTE, their evidence recorded, rather than being attestable.
 func runnableCommand(criterion string) (string, bool) {
-	const prefix = "$ "
-	if len(criterion) > len(prefix) && criterion[:len(prefix)] == prefix {
-		return criterion[len(prefix):], true
-	}
-	return "", false
+	return strings.CutPrefix(criterion, "$ ")
 }

@@ -145,8 +145,9 @@ func requireClosedEpic(ctx context.Context, tx *sql.Tx, slug string) error {
 	}
 	if status != epicClosed {
 		// The epic is known to exist on this line, so the state clause is
-		// composed without re-asking whether it does.
-		routes, err := existingEpicRouteClause(ctx, tx, slug)
+		// composed without re-asking whether it does — and the status just
+		// read is handed on rather than fetched a second time.
+		routes, err := existingEpicRouteClause(ctx, tx, slug, status)
 		if err != nil {
 			return err
 		}
@@ -158,7 +159,7 @@ func requireClosedEpic(ctx context.Context, tx *sql.Tx, slug string) error {
 
 // routeClause is the second clause both `worklog add` refusals carry
 // (§6.2, amendment `worklog-refusals-name-the-routes`): the routes that
-// apply in the epic's CURRENT story state, leading `; ` included.
+// apply in the epic's CURRENT state, leading `; ` included.
 //
 // An epic that does not exist yields the empty clause, so a nonsense slug
 // meets the pre-amendment refusal verbatim. That is deliberate: naming
@@ -166,22 +167,38 @@ func requireClosedEpic(ctx context.Context, tx *sql.Tx, slug string) error {
 // advice the agent cannot take, and turning this into a `not-found` would
 // change which refusal the form error produces.
 func routeClause(ctx context.Context, tx *sql.Tx, slug string) (string, error) {
-	var one int
-	err := tx.QueryRowContext(ctx, `SELECT 1 FROM epics WHERE slug = ?`, slug).Scan(&one)
+	var status string
+	err := tx.QueryRowContext(ctx, `SELECT status FROM epics WHERE slug = ?`, slug).Scan(&status)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
 	if err != nil {
 		return "", fmt.Errorf("worklog add: %w", err)
 	}
-	return existingEpicRouteClause(ctx, tx, slug)
+	return existingEpicRouteClause(ctx, tx, slug, status)
 }
 
 // existingEpicRouteClause composes the clause for an epic already known to
-// exist: the transition that reaches the story best placed to receive the
-// episode, or — in the dead zone — both sanctioned routes and where the
-// authority for each of them sits.
-func existingEpicRouteClause(ctx context.Context, q rules.Querier, slug string) (string, error) {
+// exist. The epic's status is part of "the epic's current state" the
+// amendment `terminal-route-clauses-apply` makes explicit: a route §6.4's
+// terminal-epic guard REFUSES does not apply, so a terminal epic's clause
+// never names `story add` or a story transition. Before that, both
+// refusals dispatched on the story tally alone and sent the agent into a
+// `terminal` refusal whose own text pointed back at `worklog add --story
+// V-N` — itself refused on a DISSOLVED epic, closing a referral cycle
+// (task #101).
+//
+// Non-terminal epics keep the story-axis clause unchanged: the transition
+// that reaches the story best placed to receive the episode, or — in the
+// dead zone — both sanctioned routes and where the authority for each of
+// them sits.
+func existingEpicRouteClause(ctx context.Context, q rules.Querier, slug, status string) (string, error) {
+	switch status {
+	case epicClosed:
+		return closedEpicRouteClause(ctx, q, slug)
+	case epicDissolved:
+		return dissolvedEpicRouteClause(slug), nil
+	}
 	offer, ok, err := rules.StoryToOffer(ctx, q, slug)
 	if err != nil {
 		return "", fmt.Errorf("worklog add: %w", err)
@@ -190,6 +207,54 @@ func existingEpicRouteClause(ctx context.Context, q rules.Querier, slug string) 
 		return deadZoneClause(slug), nil
 	}
 	return storyRouteClause(slug, offer), nil
+}
+
+// closedEpicRouteClause names §6.4's post-close vocabulary, which is what a
+// CLOSED epic still admits: a V-row and a correction, in the wording the
+// terminal-epic guard already uses, plus — conditionally — the guard's one
+// story-side carve-out.
+//
+// `story dissolve` is named only when BOTH halves of that carve-out hold:
+// a non-terminal story exists to dissolve, and the epic was closed by this
+// tracker's own `epic close` (`rules.EpicClosedByVerb`, the provenance
+// predicate refuseTerminalEpicExcept consults). An epic that arrived CLOSED
+// through `import` passed no close gate, so `story dissolve` refuses there
+// exactly as it does on a DISSOLVED epic — naming it would reintroduce the
+// defect this clause exists to remove, one door further in.
+func closedEpicRouteClause(ctx context.Context, q rules.Querier, slug string) (string, error) {
+	clause := fmt.Sprintf("; post-close work on epic %q is a V-row"+
+		" (worklog add %q --story V-N --state ST)"+
+		" or a correction row (worklog add %q --story SID --state ST --corrects N)",
+		slug, slug, slug)
+	offer, ok, err := rules.StoryToOffer(ctx, q, slug)
+	if err != nil {
+		return "", fmt.Errorf("worklog add: %w", err)
+	}
+	if !ok {
+		return clause, nil
+	}
+	byVerb, err := rules.EpicClosedByVerb(ctx, q, slug)
+	if err != nil {
+		return "", fmt.Errorf("worklog add: %w", err)
+	}
+	if !byVerb {
+		return clause, nil
+	}
+	return clause + fmt.Sprintf("; story %q is %s — story dissolve %q %q --why TEXT"+
+		" is the one story write a closed record admits", offer.ID, offer.Status, slug, offer.ID), nil
+}
+
+// dissolvedEpicRouteClause states the whole of what a DISSOLVED epic
+// admits, which is one route. V-rows are CLOSED-only — requireClosedEpic
+// compares against CLOSED, and §6.2 reads them as post-CLOSE validation —
+// and every story route is refused by the terminal-epic guard, whose
+// §6.4 carve-out is scoped to epics this tracker closed. A correction row
+// is left: §5.7 admits it against any story, terminal ones included, and
+// no epic-status guard stands in front of it.
+func dissolvedEpicRouteClause(slug string) string {
+	return fmt.Sprintf("; a correction row (worklog add %q --story SID --state ST --corrects N)"+
+		" is the only append a DISSOLVED epic admits"+
+		" — V-rows are CLOSED-only and every story route is refused here", slug)
 }
 
 // deadZoneClause names both sanctioned routes out of the window in which

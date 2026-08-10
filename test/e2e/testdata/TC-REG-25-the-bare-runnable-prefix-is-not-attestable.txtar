@@ -1,0 +1,74 @@
+# TC-REG-25 (#119; E-CRIT / unmet, runnable ('$ ' prefix) × `criteria met SEQ
+# --evidence`; E-EPIC / epic close precondition (3)): a criterion whose entire
+# text is the two characters `$ ` is runnable, and no door hand-attests it.
+#
+# The defect this pins: `runnableCommand` tested `len(criterion) >
+# len(prefix)`, so the bare prefix fell on the OWNER-ATTESTED side — the one
+# side §5.4 does not put it on. `criteria met` then accepted it at exit 0 (its
+# runnable guard reads the same function), `criteria check` printed no line for
+# it, and §6.4's close condition (3) read `met = 1` and passed. An epic closed
+# on an owner's attestation of a criterion the owner had written as a command.
+#
+# After the fix (amendment `runnable-criteria-name-a-command`, spec §5.4, §6.2)
+# the boundary is inclusive and the shape is refused at the door. Restoring the
+# strict `>` turns the `criteria add` refusals below into exit 0, and restoring
+# it without the door refusal makes `criteria met` accept the planted row.
+
+exec git init
+expectexit 0 selftracked init
+expectexit 0 selftracked epic create acc --goal 'acceptance is executable'
+expectexit 0 selftracked epic activate acc
+cp .selftracked/dump.sql before.sql
+
+# --- the door refuses both empty-command shapes -----------------------------
+expectexit 1 selftracked criteria add acc --text '$ '
+stderr '^\{"error":\{"code":"usage",'
+stderr 'runnable but names no command'
+expectexit 1 selftracked criteria add acc --text '$    '
+stderr '^\{"error":\{"code":"usage",'
+stderr 'runnable but names no command'
+# The corpus's historical spelling reaches the same gate.
+expectexit 1 selftracked criteria add acc --criterion '$ '
+stderr '^\{"error":\{"code":"usage",'
+# Nothing was written by any of the three.
+cmp .selftracked/dump.sql before.sql
+
+# A runnable criterion that DOES name a command is unaffected, and so is an
+# owner-attested one.
+expectexit 0 selftracked criteria add acc --text '$ true'
+expectexit 0 selftracked criteria add acc --text 'the owner agrees this shipped'
+expectexit 0 selftracked criteria met acc 2 --evidence 'the owner said so'
+
+# --- a row that predates the gate: planted through import, then classified ---
+# `import` is a door the gate does not stand on, so it is how the legacy shape
+# still reaches the table — and it is the state the fix has to answer for.
+expectexit 0 selftracked import --file legacy.json --format json
+grep 'INSERT INTO epic_criteria \(epic, seq, criterion.*VALUES \(.leg., 1, .\$ .' .selftracked/dump.sql
+
+# `criteria met` no longer hand-attests it: the criterion is runnable, and
+# `criteria check` is its only judge. Exit 1, and `met` stays 0.
+expectexit 1 selftracked criteria met leg 1 --evidence 'hand attested'
+stderr '^\{"error":\{"code":"runnable",'
+grep 'VALUES \(.leg., 1, .\$ ., 0, ..\);' .selftracked/dump.sql
+
+# `criteria check` EXECUTES it instead, and records that it did. The evidence
+# is honest rather than strong: an empty command succeeds, so the row passes —
+# but the cell now says PASS with an empty command and a timestamp, where
+# before it said whatever the owner typed.
+expectexit 0 selftracked criteria check leg
+stdout 'criterion 1: PASS'
+
+# And the same execution runs inside `epic close`'s condition (3): the epic is
+# blocked by its story count, not by an unmet attested criterion — criterion 1
+# no longer appears as one.
+expectexit 0 selftracked epic activate leg
+expectexit 1 selftracked epic close leg
+stderr 'cannot close'
+! stderr 'criterion 1 is owner-attested and not met'
+
+expectexit 0 selftracked verify
+stdout '0 violation'
+
+-- legacy.json --
+{"epics":[{"slug":"leg","goal":"a criterion that predates the gate","status":"BACKLOG",
+           "criteria":[{"text":"$ "}]}]}

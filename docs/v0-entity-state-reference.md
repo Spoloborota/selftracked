@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 7, 2026-08-10.
+Revision 8, 2026-08-10.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -144,6 +144,34 @@ imported green and left `verify` R12-red. **E-TASK**'s invariant (e) needed
 no change: revision 6 already carried the existence test as the rule's own
 contract, and the landing only reworded the function's doc comment to say
 so. No `SS-n` or `T-n` id is added, deleted or renumbered.
+
+**Revision 8** is the accumulated-correction pass that the hardening batches
+B5-L1 to B5-L5 owed this document, read against specification **revision
+3.74**. Six corrections, each carrying its own source; none adds, deletes or
+renumbers an `SS-n` or `T-n` id. (a) §2's exit-2 enumeration gains the
+**external tool that could not run** — a class §6.1 added at rev 3.71
+(amendment `external-tool-failure-names-its-class`, task #111) and this
+document had no cell for. (b) `SS-26` records that its contract half's
+**first code landing has happened**: the artifact-link constraint class
+composes its messages (tasks #113/#156, batch B5-L2), so the entry's live
+gap is now the remaining pass-through sites and not the whole class. (c)
+`SS-16` records its **answer** — `paths set` on an existing (class, scope)
+is the ratified upsert (amendment `paths-set-is-the-upsert`, task #118) —
+and stays live on its third question alone, whether the verb creates the
+root directory. (d) Both enumerations of the refused root shapes — §6.1's
+containment paragraph and **E-PATH**'s attributes — gain the **backslash**
+shape (amendment `path-roots-refuse-backslash`, rev 3.72). (e) The two
+qualifications on `epic close`'s "complete blocker list" are corrected
+(task #114 (c)): the numbering names the **conditions and not the print
+order** — revision 2 read it as the emission order, and the implementation
+emits (6) before (1) — and condition (3) contributes **at most one**
+failed-runnable blocker, so completeness is a property across conditions
+rather than within that one. (f) Two cells gain a line the same audit
+exposed through task #115: **E-EPIC**'s `PAUSED × epic activate` records
+that the transition blanks `status_note` while the events trail keeps the
+pause reason, and **E-TASK**'s `IN-REVIEW` self-edge records that the
+rewrite sits outside `tasks_inreview_exit_note`'s WHEN clause and is
+therefore unguarded.
 
 **Provenance grammar.** Every row of every table carries a mark, and a
 claim without one is a defect in this document. **Seven** forms are in use
@@ -355,8 +383,15 @@ they name — the transition triggers, the CHECKs, the WIP limit, the
 terminal-epic guard, and the verb body — refuses there. The exit-2
 refusals this document meets share no layer with each other: the
 dispatcher's usage class (§3.2, §6.1), the §8.5 parser's hard refusal,
-§8.6's forward-only refusal, its sentinel-mark refusal and its
-`no-transform` floor. **The two verb-level `usage` cases §6.2 names by
+§8.6's forward-only refusal, its sentinel-mark refusal, its
+`no-transform` floor, and — added at revision 8 — the **external tool that
+could not run at all**: §6.1 (rev 3.71, amendment
+`external-tool-failure-names-its-class`) classes a subprocess the binary
+could not execute as environment/infrastructure, exit 2, while one that ran
+and rejected the request stays an ordinary exit-1 refusal carrying that
+tool's own stderr. `stale`'s git subprocess is the site the boundary was
+drawn at (task #111) and the class is stated at the exit-code contract
+rather than at that one verb. **The two verb-level `usage` cases §6.2 names by
 that word are no longer among them** — §6.1 (rev 3.45) scopes the exit-2
 class to the dispatcher's malformed invocations and puts every verb-body
 refusal at exit 1 whatever its `code` token, so those two are ordinary
@@ -735,7 +770,7 @@ no partial close `spec:§6.4`. The trigger behind every `X:matrix` cell is
 |---|---|---|---|---|---|
 | BACKLOG | `→ ACTIVE` | `X:matrix` (BACKLOG→PAUSED is not in the matrix) | `X:verb` — and the message is "epic:S is BACKLOG — it never ran; dissolve it instead" and nothing else: the admissible-source half, "close works from ACTIVE or PAUSED", is printed by the CLOSED/DISSOLVED branch alone, the two branches being exclusive (`epics.go:334-339`), so the composite quotation this cell carried before revision 3 was a superset of what the BACKLOG path emits (`audit:second-pass §3`); also `X:matrix` behind it | `→ DISSOLVED`; `--why` required by CHECK; `epic dissolve`'s own preconditions — the second list below this table, not `epic close`'s six — and the story cascade apply | spec:§5.3, §5, §6.2 |
 | ACTIVE | `self` | `→ PAUSED`, with `--why` recorded in `status_note` (CHECK) | `→ CLOSED` when all six conditions pass; otherwise `X:verb` **with the complete blocker list** | `→ DISSOLVED`, preconditions + cascade | spec:§5, §5.3, §6.2, §6.4 |
-| PAUSED | `→ ACTIVE` | `self` | `→ CLOSED` (PAUSED closes; the epic ran) | `→ DISSOLVED`, preconditions + cascade | spec:§5, §5.3, §6.2, §6.4 |
+| PAUSED | `→ ACTIVE` — and the transition **blanks `status_note`**, so the pause reason leaves the row (revision 8, task #115's neighbouring line): `epic activate` passes an empty note into the same `UPDATE epics SET status = ?, status_note = ?` every epic transition uses, and the CHECK that requires a non-empty note only binds PAUSED and DISSOLVED, so the blanking is legal rather than accidental. The reason is not lost — the `epic` events row written at pause time carries it as `paused: <why>`, which is the trail-not-the-column rule §5.9 states for tasks, holding here too `audit:second-pass §2.1` | `self` | `→ CLOSED` (PAUSED closes; the epic ran) | `→ DISSOLVED`, preconditions + cascade | spec:§5, §5.3, §6.2, §6.4 |
 | CLOSED | `X:matrix` | `X:matrix` | `X:verb` — §6.2 names the verb's admissible sources exhaustively, "`close` works from ACTIVE or PAUSED", excluding BACKLOG with a reason; CLOSED is outside that set, so a re-close is refused **at the verb**. Nothing in the *schema* refuses it — the matrix permits the self-edge and the close gate's `active_verb` condition is satisfied by the verb itself — so what is open is the refusal's shape: its message, its JSON code, and whether it reads like the BACKLOG one. That residue is `SS-14` | `X:terminal` — §6.4 lists `epic dissolve` among the writes a terminal epic refuses, `{"code":"terminal"}`, exit 1, and the precheck that makes the refusal uniform stands ahead of the cascade (landed by **#127**), so nothing runs before it and revision 1's `X:matrix` names a layer the call no longer reaches. The mechanism revisions 2–3 recorded is history and is kept because neighbouring cells were built on it: §6.4 (rev 3.49) orders the **story cascade first** and the `UPDATE epics` after, so before the precheck a CLOSED epic was child-dependent — an open homed task refusing `blocked` first, else "the §5.3 matrix trigger already aborted the transaction — cascade run, then rolled back, nothing persisted, exit 1", the same exit reached by the longer route | spec:§5, §6.2, §6.4 |
 | DISSOLVED | `X:matrix` | `X:matrix` | `X:verb` — §6.2 names `close`'s admissible sources exhaustively ("`close` works from ACTIVE or PAUSED"), and DISSOLVED is outside that set exactly as CLOSED is, so the verb refuses first; the matrix stands behind it. Revision 1's bare `X:matrix` named the layer the call never reaches. The refusal's shape is `SS-14`'s residue here too | `X:terminal` — §6.4 (rev 3.49) adds `epic dissolve` to the terminal-epic refusal list, `{"code":"terminal"}`, exit 1, and that contract is what the binary keeps: the precheck runs before the cascade (landed by **#127**), so the self-edge the §5.3 matrix permits is refused before anything is written — no rewritten `status_note`, no further worklog row per story, no further epic events row. This was **the one behaviourally open terminal cell**: before the precheck the self-edge carried the whole verb and the cascade re-ran and **committed** those three writes, so `SS-2`'s "what the verb does with a self-edge" read here as *rewrite plus cascade*; it now reads as the refusal | spec:§5, §6.2, §6.4 (rev 3.49) |
 
@@ -750,19 +785,26 @@ success one transaction: `status→CLOSED`, `close_sweep→today`, events row
 `spec:§6.4`. Condition (2) against a story carrying no worklog row at all
 is `SS-15`.
 
-**Two qualifications on "the complete blocker list", added at revision 2.**
-(i) **Order.** §6.4 states the six conditions as a numbered list and states
-no evaluation order beyond that numbering, and no sentence says a failing
-condition stops the rest; the refusal is stated as the *complete* blocker
-list, which is only meaningful if the conditions that can be evaluated are.
-This document therefore reads the numbering as the stated order and claims
-nothing further about it. (ii) **Condition (3) is not exhaustive within
-itself, and that is spec-mandated.** Condition (3) reads a runnable
-criterion through a `criteria check` run, and §6.2 fixes that verb's
-contract as stopping **at the first failure** — so a close blocked by two
-failing runnable criteria names the first and cannot name the second, and
-the blocker list is complete over *conditions*, not over every criterion a
-re-run would fail. The second-pass audit adjudicated the behaviour
+**Two qualifications on "the complete blocker list", added at revision 2,
+both corrected at revision 8 (task #114 (c)).** (i) **The numbering names
+the conditions, not the print order.** §6.4 states the six conditions as a
+numbered list and states no evaluation order beyond that numbering, and no
+sentence says a failing condition stops the rest; the refusal is stated as
+the *complete* blocker list, which is only meaningful if the conditions
+that can be evaluated are. Revision 2 went one step further and read the
+numbering as the stated order; it is not. No document states an emission
+order, and the implementation's is not the numbering:
+`internal/verb/close_conditions.go` evaluates the story conditions first
+and emits **(6) before (1)**, and inside condition (3) the owner-attested
+blockers precede the failed runnable one. A reader must therefore take a
+number as naming which condition failed and never as a position in the
+printed list `audit:second-pass §2.1`. (ii) **Condition (3) is not
+exhaustive within itself, and that is spec-mandated.** Condition (3) reads
+a runnable criterion through a `criteria check` run, and §6.2 fixes that
+verb's contract as stopping **at the first failure** — so the condition
+contributes **at most one** failed-runnable blocker however many runnable
+criteria would fail, and completeness is a property *across* conditions,
+not within this one. The second-pass audit adjudicated the behaviour
 deliberate and spec-mandated for exactly this reason `spec:§6.2`,
 `spec:§6.4`; `audit:second-pass §2.3`.
 
@@ -1481,7 +1523,7 @@ the pair is addressable, and the matrix decides it.
 | From \ Event | `set-status … OPEN` | `… IN-REVIEW` | `… NEEDS-TRIAGE` | `… DONE --note` | `… WONT-DO --note` | `… DUPLICATE --dup-of` | `… LABEL` | `reopen --why` | Provenance |
 |---|---|---|---|---|---|---|---|---|---|
 | OPEN | `self`; `SS-2` | `→ IN-REVIEW` | `→ NEEDS-TRIAGE` | `→ DONE`; note required by CHECK, exit 1. §6.3 **illustrates** the refusal (`DONE requires --note (what closed it)`) and does not contract its wording (this reference §2); what the binary emits today is the driver's raw CHECK text with no composed message at all, filed as task **#96** | `→ WONT-DO`; note required by CHECK; the same illustration and the same defect | `→ DUPLICATE`; `--dup-of` **required, and the verb refuses first**: a missing `--dup-of` is `X:verb` with a `usage` code and a composed message, exit 1, and the CHECK `(status='DUPLICATE') = (dup_of IS NOT NULL)` stands behind it as the backstop that binds any process. Revision 1 attributed the refusal to the CHECK; no spec sentence assigns the layer, which is `SS-57`'s family `audit:first-pass §2.3 (C-4)`. Also writes the `duplicates` link; target must not be DUPLICATE (`X:verb`, re-checked by R7) and must not be the task itself (CHECK) | `X:matrix` — LABEL is in no clause as a `NEW.status` | not a terminal state, so `reopen`'s stated domain does not cover it; the matrix permits OPEN→OPEN, so nothing in the schema refuses: `SS-3` | spec:§5, §5.5, §6.2, §6.3 |
-| IN-REVIEW | `→ OPEN`, `--note` required (trigger `tasks_inreview_exit_note`) | `self`; note that the exit-note trigger does **not** fire here — its target list is OPEN/NEEDS-TRIAGE/DONE/WONT-DO/DUPLICATE; `SS-2` | `→ NEEDS-TRIAGE`, `--note` required | `→ DONE`, `--note` required; the one note serves both duties (verdict + closure reason) and is written as both | `→ WONT-DO`, `--note` required, same double duty | `→ DUPLICATE`, `--note` and `--dup-of` required | `X:matrix` — and the refusal is the *transition* one, not the note one: LABEL is excluded from `tasks_inreview_exit_note`'s NEW-status list, deliberately, so `tasks_transition` reports this pair "regardless of firing order" (SQLite trigger order being no documented contract) | `SS-3` | spec:§5, §6.2 |
+| IN-REVIEW | `→ OPEN`, `--note` required (trigger `tasks_inreview_exit_note`) | `self`; note that the exit-note trigger does **not** fire here — its target list is OPEN/NEEDS-TRIAGE/DONE/WONT-DO/DUPLICATE, so the self-edge sits outside `tasks_inreview_exit_note`'s WHEN clause entirely and is a **note rewrite the schema does not guard** (revision 8, task #115): `set-status <id> IN-REVIEW` with no `--note` blanks `status_note` while the task stays IN-REVIEW, which is why this cell is one of the four unguarded targets that regression names. The words survive on the trail — the verdict's own `set-status` row, or, for a note entered at creation, the `create` row that now carries it (amendment `create-notes-reach-the-trail`, §5.9) `audit:second-pass §2.1`; `SS-2` | `→ NEEDS-TRIAGE`, `--note` required | `→ DONE`, `--note` required; the one note serves both duties (verdict + closure reason) and is written as both | `→ WONT-DO`, `--note` required, same double duty | `→ DUPLICATE`, `--note` and `--dup-of` required | `X:matrix` — and the refusal is the *transition* one, not the note one: LABEL is excluded from `tasks_inreview_exit_note`'s NEW-status list, deliberately, so `tasks_transition` reports this pair "regardless of firing order" (SQLite trigger order being no documented contract) | `SS-3` | spec:§5, §6.2 |
 | NEEDS-TRIAGE | `→ OPEN` | `→ IN-REVIEW` | `self`; `SS-2` | `→ DONE`, note required | `→ WONT-DO`, note required | `→ DUPLICATE`, `--dup-of` required | `X:matrix`, as above | `SS-3` | spec:§5, §6.2 |
 | DONE | `X:verb` — `set-status` refuses terminal→OPEN, that being `reopen`'s job, exit 1. §6.3 **illustrates** the refusal with ``DONE -> OPEN goes through `reopen --why` (reopens are always explained)`` and does not contract its wording (this reference §2); the illustration is also scoped to **this** edge — it names DONE, so the two rows below inherit the refusal and not the string. The **schema permits this edge**, deliberately: §5's own comment says INSERT and UPDATE paths are "deliberately open for import" with R12 as the compensating control, and §6.2 names `reopen` as the edge's owner. Recorded once as `T-10` and **withdrawn — misfiled** on that reading | `X:matrix` | `X:matrix` | `self`; `SS-2` | `X:matrix` | `X:matrix` | `X:matrix` | `→ OPEN`; logs a `reopen` event. **No `dup_of` to clear**: this card's CHECK `(status='DUPLICATE') = (dup_of IS NOT NULL)` makes a DONE task's `dup_of` NULL by construction and its `duplicates` link absent, so the clearing clause belongs to the DUPLICATE row alone. `X:terminal` when the task is homed to a terminal epic, the refusal naming `edit <id> --detach` as the repair | spec:§5, §5.5, §5.6, §6.2, §6.3, §6.4 |
 | WONT-DO | `X:verb` — the same verb-level refusal as DONE's, and **only that much is inherited**: §6.3's example string names the DONE→OPEN edge, so no message shape is stated for WONT-DO→OPEN and none is claimed here (revision 1's "as for DONE" carried the string with the rule) `audit:second-pass §6` | `X:matrix` | `X:matrix` | `X:matrix` | `self`; `SS-2` | `X:matrix` | `X:matrix` | `→ OPEN`, as for DONE — including the `X:terminal` clause and the same absence of any `dup_of` to clear | spec:§5, §5.5, §5.6, §6.2, §6.3, §6.4 |
@@ -1690,7 +1732,12 @@ only stated property of the traversal (queried undirected): `SS-48`.
    "repo-relative root" while no door enforced it, so an absolute or
    `..`-escaping root was accepted and functional; the three writing
    doors (`paths set`, `paths move`, `import`) now refuse absolute,
-   escaping and bare-`.` roots, enforcement landed by task **#128**.
+   escaping and bare-`.` roots, enforcement landed by task **#128** — and,
+   from revision 8, a fourth shape: a root containing a **backslash**
+   anywhere (rev 3.72, amendment `path-roots-refuse-backslash`), because
+   `\` separates path components on Windows and is a legal name byte on
+   unix, and the stored forward-slash form cannot tell the two readings
+   apart.
    Second, the **resolution base**: `link` joined the root without a base
    while R2/R3 joined it onto the repository root, so an absolute root
    resolved two different ways and `verify` could report a root that
@@ -1847,12 +1894,18 @@ git-changed files `spec:§6.2`, `spec:§7`.
    and "references were never paths" `spec:§1`, `spec:§12`.
 3. **Attributes & constraints** — `root`, **bounded to the repository**:
    a repo-relative path, refused at all three writing doors (`paths set`,
-   `paths move`, `import`) when it is absolute, escapes with `..`, or is
+   `paths move`, `import`) when it is absolute, escapes with `..`, is
    the bare `.` that would make the class root the whole repository and
-   its own R3 check a duplicate of R2 `spec:§5.2`, `spec:§6.2` (rev 3.51,
+   its own R3 check a duplicate of R2, or **contains a backslash**
+   anywhere `spec:§5.2`, `spec:§6.2` (rev 3.51,
    amendment `path-roots-are-bounded-to-the-repository`; enforcement
    landed by task **#128** — before it the binary cleaned the value,
-   applied the control-character gate and did no more). Every consumer
+   applied the control-character gate and did no more). The backslash
+   shape is the fourth and was added later (rev 3.72, amendment
+   `path-roots-refuse-backslash`): `\` is a separator on Windows and a
+   legal name byte on unix, and the stored forward-slash form cannot
+   distinguish the two readings, so the shape is refused rather than
+   given one of them. Every consumer
    resolves it against the **repository root** — R2, R3 and `link`'s
    containment alike, where revision 1 recorded no base at all and the
    two disagreed; `ephemeral` ∈ {0,1} default 0 (CHECK); `note`
@@ -3360,7 +3413,7 @@ register by either.
 | SS-13 | `criteria check` on an epic with **no** runnable criterion at all: §6.2 states what `check` does with the criteria it finds and never what it does with none. **Not** the exit code on the terminal-epic path — that is stated: "exits 1 on any failure" is a clause of the verb's contract, and the terminal carve-out is scoped by its own reasoning to persistence ("records NOTHING … because persisting would overwrite the acceptance record"), so it does not reach the exit code. **The code's answer** (`audit:first-pass §4`): exit 0, silent, and it still writes its `criteria` events row, `check: 0 line(s), failed=false`. The terminal-epic branch is not a ratification candidate: it resolved as defect **#122** — that run records an events row and regenerates the derived pair while printing that it recorded nothing — so the branch travels as a task (`audit:second-pass §2.1`) | §6.2 |
 | SS-14 | The **shape** of `epic close`'s refusal on an already-CLOSED epic — its message, its JSON code, and whether it reads like the BACKLOG refusal. **Not** whether it refuses: §6.2 names the verb's admissible sources exhaustively, "`close` works from ACTIVE or PAUSED", excluding BACKLOG with a reason, so CLOSED is outside the set and the refusal is verb-level. What no section supplies is a mechanism, and the *schema* supplies none: the matrix permits the self-edge and the close gate's `active_verb` condition is satisfied by the verb itself. **The code's answer** (`audit:first-pass §4`): the re-close of a CLOSED epic refuses `blocked`, "epic:S is CLOSED; close works from ACTIVE or PAUSED", exit 1. The second pass corrects the first pass's superset reading: the BACKLOG refusal is not that message with a clause added — it reads only "epic:S is BACKLOG — it never ran; dissolve it instead" and drops the admissible-source half entirely; the two are exclusive branches (`epics.go:334-339`) (`audit:second-pass §3`) | §5, §6.2, §6.4 |
 | SS-15 | How close condition (2) reads a story with **no** worklog row at all. **The code's answer** (`audit:first-pass §4`): such a story is invisible to condition (2) — never selected, never a blocker; a DONE story in that state is caught by condition (5) instead | §6.4 |
-| SS-16 | `paths set` against an existing (class, scope) — re-root, refuse, or duplicate `paths move`; whether `ephemeral`/`note` stay mutable; whether `paths set` creates the root directory the way `init` does. **The code's answer** (`audit:first-pass §4`): it upserts — re-roots the row and overwrites `ephemeral` and `note` — and it does not create the root directory. The second pass names the consequence: `pathsSet` calls no `MkdirAll` anywhere, so registering a class turns R2 red on the very next `verify` — "path root %q (%s) does not exist" — R2 stating every dictionary row and carrying no ephemeral exemption, unlike R3 (`audit:second-pass §3`) | §5.2, §6.2 |
+| SS-16 | `paths set` against an existing (class, scope) — re-root, refuse, or duplicate `paths move`; whether `ephemeral`/`note` stay mutable; whether `paths set` creates the root directory the way `init` does. **The code's answer** (`audit:first-pass §4`): it upserts — re-roots the row and overwrites `ephemeral` and `note` — and it does not create the root directory. The second pass names the consequence: `pathsSet` calls no `MkdirAll` anywhere, so registering a class turns R2 red on the very next `verify` — "path root %q (%s) does not exist" — R2 stating every dictionary row and carrying no ephemeral exemption, unlike R3 (`audit:second-pass §3`). **The upsert half is now ratified** (revision 8; rev 3.72→3.73, amendment `paths-set-is-the-upsert`, task **#118**): `paths set` on an existing (class, scope) **is** the upsert — it re-roots the row and rewrites `ephemeral` and `note` **from the flags as given**, so an omitted flag clears the value the row held, the invocation stating the whole row; re-setting is therefore also the repair route for a mistyped `--note` or a wrongly-`--ephemeral` row, the dictionary having no delete. The `paths` event now records the re-root as `old→new`, both roots bounded. That answers two of this entry's three questions; it stays live on the third — whether `paths set` creates the root directory as `init` does — which is unanswered and is why a freshly registered class still turns R2 red | §5.2, §6.2 |
 | SS-17 | `sqlite_sequence` constraints and deletion semantics; the schema declares nothing over it. One reading would reach it — §5's schema-gates comment ends "every other table: a BEFORE DELETE refusal trigger", and read literally that covers every table the enumeration omits, this one included. That is the same literal reading `T-1` applies to `meta`; the two differ only in what the reading meets — a *stated* deletion in `meta`'s case, nothing at all here — which is why one is a tension and this is a silence. **The code's answer** (`audit:first-pass §4`): nothing is declared over `sqlite_sequence` in code either — no CHECK, no trigger; only `load`'s seeding and R9's read touch it. The silence is mirrored, not resolved | §5, §8.1 |
 | SS-18 | Whether `import` can create artifacts, artifact links or task links. `--format md-table`'s five sections are enumerated exactly and write none of the three; `--format json` is described only as carrying "every section the importer writes", an open set the specification never enumerates — so for the JSON reader the exclusion cannot be read off the text at all. **The code's answer** (`audit:first-pass §4`): `import` creates none of the three under either reader — the corpus struct lacks the fields and the JSON decoder uses `DisallowUnknownFields`, so a stray `"artifacts"` key is refused — and the only `task_links` row it ever writes is the `duplicates` pair riding `dup_of` | §6.2, §10 |
 | SS-19 | Whether any verb other than `prime` reports the `instance` field. **The code's answer** (`audit:first-pass §4`): no verb but `prime` reports `instance` — it holds the only `instance.Digest` call site | §11.1 |
@@ -3370,7 +3423,7 @@ register by either.
 | SS-23 | **Withdrawn — answered: §16 with §6.1.** The question was what `init` does to an existing `instance.salt`. §16 states the general property outright — "it does not make `init` overwrite anything (the non-overwrite property is what makes `init` safe to re-run on a live repository)" — and §6.1 removes the case from `init`'s reach in the first place, salt generation at `init` having been considered and **rejected** by name, so the file is `prime`'s alone to create. The citing cell in E-SALT (this reference §7.2.1) states the answer with those anchors instead of citing a silence. The id is kept for numbering stability; nothing cites it as live | (formerly §6.1, §9 — answered at §16) |
 | SS-24 | Whether a **verb-level** IN-PROGRESS requirement exists on `story done` at all. The question is the rule's *existence*, and what turns on it differs by row: where the matrix already refuses the transition — PLANNED, READY, BLOCKED, DISSOLVED — the only open part is which layer speaks first, and the outcome is a refusal either way; on the IN-PROGRESS row the matrix permits the edge, so nothing in that row turns on the answer. No row's outcome changes with it, which is why this is one entry and not five. **The code's answer** (`audit:first-pass §4`): effectively yes at the verb layer — `story done`'s `sources=[IN-PROGRESS]` refuses every other source `wrong-state` before the matrix would speak | §6.2 |
 | SS-25 | **Withdrawn — answered: §6.1 with §11.2.** The question was whether `story block`'s status flip and its worklog row are one transaction, on the premise that atomicity is stated for `done` only. §6.1's write-verb sequence states it generally — "transaction (mutate + events)" for every write verb — and §11.2's parenthetical, "`story block` writes the story-side pair; the task moves by its own verb — no transaction spans both", is coherent only if that story-side pair is itself inside one transaction. The premise was false. The citing text in E-STORY (this reference §5.3.1) states the answer with those anchors. The id is kept for numbering stability; nothing cites it as live | (formerly §6.2 — answered at §6.1, §11.2) |
-| SS-26 | The message shape of CHECK aborts generally, and of the `events` no-update/no-delete trigger pair. **The code's answer** (`audit:first-pass §4`), in three parts. (1) The `events` pair's message is `'events is append-only'` for both triggers. (2) The generic CHECK-abort shape, answered empirically: the driver's own text rides to the caller verbatim — `constraint failed: CHECK constraint failed: <predicate source text> (<extended code>)` — with JSON code `constraint` and exit 1, the multi-line predicate source echoed newlines and indentation included (probed on the `epic_artifacts` role CHECK) (`audit:second-pass §3`). (3) The story DoR CHECK's abort, the first pass's one stated unfilled gap, was captured: `constraint failed: CHECK constraint failed: NOT (status = 'IN-PROGRESS' AND blocked <> '') (275)`, code `constraint`, exit 1 — and, correcting the first pass, the state **is** reachable: not through the verbs and not through either import reader, but through the §8.5 `load` door, whose whitelist admits a `stories` row carrying a non-empty `blocked` alongside a non-IN-PROGRESS status (`audit:second-pass §3` — whose compressed line says "alongside IN-PROGRESS", a slip its own underlying finding corrects, the CHECK forbidding exactly that pair; the reconciliation is recorded in the fold-in record the revision note names). From a BLOCKED source the matrix trigger speaks first instead — `illegal story transition BLOCKED -> IN-PROGRESS (1811)`. **The contract half is now ratified** (rev 3.69, amendment `constraint-refusals-compose-their-messages`, owner ruling on task **#113**): a constraint-class refusal carries a message **composed by the tool**, naming the entities and the conflict, and the driver's raw text is not surfaced — exit codes and JSON codes unchanged. The observations above stay recorded as what the binary does until the routed code lands (the artifact-link class first, the other pass-through sites as their batches touch them); the entry stays live on that gap alone | §5, §6.1 |
+| SS-26 | The message shape of CHECK aborts generally, and of the `events` no-update/no-delete trigger pair. **The code's answer** (`audit:first-pass §4`), in three parts. (1) The `events` pair's message is `'events is append-only'` for both triggers. (2) The generic CHECK-abort shape, answered empirically: the driver's own text rides to the caller verbatim — `constraint failed: CHECK constraint failed: <predicate source text> (<extended code>)` — with JSON code `constraint` and exit 1, the multi-line predicate source echoed newlines and indentation included (probed on the `epic_artifacts` role CHECK) (`audit:second-pass §3`). (3) The story DoR CHECK's abort, the first pass's one stated unfilled gap, was captured: `constraint failed: CHECK constraint failed: NOT (status = 'IN-PROGRESS' AND blocked <> '') (275)`, code `constraint`, exit 1 — and, correcting the first pass, the state **is** reachable: not through the verbs and not through either import reader, but through the §8.5 `load` door, whose whitelist admits a `stories` row carrying a non-empty `blocked` alongside a non-IN-PROGRESS status (`audit:second-pass §3` — whose compressed line says "alongside IN-PROGRESS", a slip its own underlying finding corrects, the CHECK forbidding exactly that pair; the reconciliation is recorded in the fold-in record the revision note names). From a BLOCKED source the matrix trigger speaks first instead — `illegal story transition BLOCKED -> IN-PROGRESS (1811)`. **The contract half is now ratified** (rev 3.69, amendment `constraint-refusals-compose-their-messages`, owner ruling on task **#113**): a constraint-class refusal carries a message **composed by the tool**, naming the entities and the conflict, and the driver's raw text is not surfaced — exit codes and JSON codes unchanged. **The artifact-link class has since landed** (revision 8; tasks **#113**/**#156**, hardening S6 batch B5-L2): `link`'s out-of-vocabulary `--role`, its duplicate `(task, artifact)` pair and its dangling task/artifact FK each carry a message the tool composes, naming the entities and the conflict, with no driver text, no embedded DDL and no extended code — `internal/verb/artifacts.go`, pinned by `TC-REG-19`. The observations above stay recorded as what the binary does at the **remaining** pass-through sites, which land as their batches touch them; the entry stays live on that narrowed gap alone | §5, §6.1 |
 | SS-27 | Whether `dump` also rewrites `STATE.md`; the hook invokes `dump` and `state` separately while a write verb's tail regenerates both. **The code's answer** (`audit:first-pass §4`): no — `dump` writes `dump.sql` and its sidecar only, and `STATE.md` is `state`'s alone; the write-verb tail regenerates both, but the two verbs do not cross | §6.1, §6.2, §9 |
 | SS-28 | The exit code and JSON code of **two** refusals this document meets as bare "refuses": the §8.4 divergence refusal, and plain `load`'s refusal of an existing database ("it builds the DB when none exists and refuses any existing one" — §11.1, stated with no code and no exit). §6.1's classes place both at exit 1 by inference only, and neither carries a named token, so both fall into `SS-1`'s complement. **The code's answer** (`audit:first-pass §4`): both exit 1 — the divergence refusal carries `diverged`, and plain `load` against an existing database carries `exists` | §6.1, §8.4, §11.1 |
 | SS-29 | `stale --quiet` semantics; only `verify --quiet` is specified. **The code's answer** (`audit:first-pass §4`): `stale --quiet` is silent at exit 0 when the tree is clean, and prints `{"code":"stale","message":"N stale artifact(s)"}` at exit 1 when it is not | §6.2, §7 |

@@ -173,7 +173,7 @@ func createVerb() cli.Verb {
 				if err != nil {
 					return nil, fmt.Errorf("create: %w", err)
 				}
-				return []Event{{Entity: ref.TaskRef(id), Event: evCreate, Detail: title}}, nil
+				return []Event{{Entity: ref.TaskRef(id), Event: evCreate, Detail: createDetail(title, note)}}, nil
 			})
 			if err != nil {
 				return err
@@ -185,6 +185,33 @@ func createVerb() cli.Verb {
 			return nil
 		},
 	}}}
+}
+
+// createDetail composes the `create` event's payload: the title, and the
+// `--note` verbatim behind a marker when one was given (amendment
+// `create-notes-reach-the-trail`).
+//
+// §5.9 fixes `detail` as "the verb's human-readable payload, VERBATIM" and
+// makes the trail — not the single overwritten `status_note` column — the
+// place a superseded note survives. A create-time note was the one entry
+// path where that failed (task #115): the detail carried the title alone,
+// so the first later `set-status` without `--note` bound an empty string
+// into the unconditional UPDATE and emitted an empty detail, and the note
+// existed on no surface at all — not the column, not the dump, not the
+// trail. Writing it here rather than reading the old value at `set-status`
+// keeps §5.9's own rule intact: a `set-status` row's detail is the `--note`
+// text, and a transition that logged some earlier verb's note would be a
+// second contract on that field.
+//
+// The note rides UNBOUNDED, as `set-status` and `epic pause` already write
+// theirs: §5.9 bounds `edit`'s operands because that verb re-writes fields
+// of unbounded prose repeatedly, while a create happens once per task and
+// its note is the same kind of payload a transition note is.
+func createDetail(title, note string) string {
+	if note == "" {
+		return title
+	}
+	return title + "; note: " + note
 }
 
 // createTarget validates create's flags and resolves the initial status.
