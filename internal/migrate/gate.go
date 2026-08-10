@@ -19,6 +19,7 @@ import (
 	sqlite "modernc.org/sqlite"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/derived"
 	"github.com/Spoloborota/selftracked/internal/dump"
 	"github.com/Spoloborota/selftracked/internal/load"
 	"github.com/Spoloborota/selftracked/internal/schema"
@@ -367,17 +368,11 @@ func redump(ctx context.Context, dir, dbPath string) error {
 		return fmt.Errorf("migrate: re-dump: %w", err)
 	}
 	defer func() { _ = db.Close() }()
-	text, err := dump.Serialize(ctx, db)
-	if err != nil {
-		return fmt.Errorf("migrate: re-dump: %w", err)
-	}
-	if err := dump.WriteDumpFile(dir, text); err != nil {
-		return fmt.Errorf("migrate: re-dump: %w", err)
-	}
-	if err := dump.WriteSidecar(dir, text); err != nil {
-		return fmt.Errorf("migrate: re-dump: %w", err)
-	}
-	return nil
+	writer := derived.New(dir, derived.Options{
+		Wrap: func(_ derived.Stage, err error) error { return fmt.Errorf("migrate: re-dump: %w", err) },
+	})
+	//nolint:wrapcheck // the writer's Wrap option applied this site's prose already
+	return writer.DumpAndSidecar(ctx, db)
 }
 
 func isBusy(err error) bool {

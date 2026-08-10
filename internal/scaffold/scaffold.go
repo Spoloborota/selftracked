@@ -16,9 +16,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Spoloborota/selftracked/internal/dump"
+	"github.com/Spoloborota/selftracked/internal/derived"
 	"github.com/Spoloborota/selftracked/internal/schema"
-	"github.com/Spoloborota/selftracked/internal/state"
 )
 
 //go:embed templates
@@ -223,29 +222,39 @@ func refreshDatabase(ctx context.Context, root string) error {
 // writeDerived serializes the dump and renders STATE.md in the §6.1/§8.3
 // order — dump file, THEN STATE.md, THEN the sidecar — so a crash between
 // steps leaves derived files stale, never a sidecar that certifies a dump
-// paired with the wrong STATE.md. (The composite dump.WriteFiles writes the
-// sidecar immediately after the dump, which is why init cannot use it; the
-// S5a close review split those functions for exactly this reason.)
+// paired with the wrong STATE.md. That order is no longer init's own: it
+// is the shared derived writer's, which is why init cannot use the
+// composite dump.WriteFiles (it writes the sidecar immediately after the
+// dump; the S5a close review split those functions for exactly this
+// reason).
 func writeDerived(ctx context.Context, root string, db *sql.DB) error {
-	instance := filepath.Join(root, instanceDir)
-	text, err := dump.Serialize(ctx, db)
-	if err != nil {
+	writer := derived.NewAtRoot(root, derived.Options{
+		Wrap: func(stage derived.Stage, err error) error { return wrapDerived(root, stage, err) },
+		// init writes STATE.md with writeAt's plain os.WriteFile, the way it
+		// always has: it is building the repository, so there is no reader to
+		// tear a write for, and its refusal names the file.
+		PlainStateWrite: true,
+	})
+	//nolint:wrapcheck // wrapDerived applied init's own prose to every stage
+	return writer.All(ctx, db)
+}
+
+// wrapDerived keeps init's per-stage refusal prose, unchanged by the move
+// of the writes themselves into the shared derived writer.
+func wrapDerived(root string, stage derived.Stage, err error) error {
+	switch stage {
+	case derived.StageSerialize:
 		return fmt.Errorf("init: serialize: %w", err)
-	}
-	if err := dump.WriteDumpFile(instance, text); err != nil {
+	case derived.StageDump:
 		return fmt.Errorf("init: write dump: %w", err)
-	}
-	stateMD, err := state.Render(ctx, db)
-	if err != nil {
+	case derived.StageRender:
 		return fmt.Errorf("init: render STATE.md: %w", err)
-	}
-	if err := writeAt(filepath.Join(root, stateFile), stateMD); err != nil {
-		return err
-	}
-	if err := dump.WriteSidecar(instance, text); err != nil {
+	case derived.StageState:
+		return fmt.Errorf("init: write %s: %w", filepath.Join(root, stateFile), err)
+	case derived.StageSidecar:
 		return fmt.Errorf("init: write sidecar: %w", err)
 	}
-	return nil
+	return err
 }
 
 func seedPathDictionary(ctx context.Context, db *sql.DB) error {

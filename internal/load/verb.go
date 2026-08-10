@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/derived"
 	"github.com/Spoloborota/selftracked/internal/dump"
 	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/schema"
@@ -99,9 +100,14 @@ func run(e *cli.Env, force bool) error {
 		return fmt.Errorf("load: rename: %w", err)
 	}
 	// The sidecar records the dump these bytes came from (§8.4's writer
-	// list names load).
-	if err := dump.WriteSidecar(dir, text); err != nil {
-		return fmt.Errorf("load: %w", err)
+	// list names load) — the derived writer's sidecar-only combination,
+	// because load hashes the tracked bytes it loaded, not a fresh
+	// serialization of the database it just built.
+	sidecarWriter := derived.New(dir, derived.Options{
+		Wrap: func(_ derived.Stage, err error) error { return fmt.Errorf("load: %w", err) },
+	})
+	if err := sidecarWriter.Sidecar(text); err != nil {
+		return err //nolint:wrapcheck // the writer's Wrap option applied this site's prose already
 	}
 	// A gate skip recorded before this load (§6.2) is converted now: load
 	// is "what runs after a divergence", and INV-277 names it as the marker

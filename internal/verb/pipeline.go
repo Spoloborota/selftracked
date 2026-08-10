@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/derived"
 	"github.com/Spoloborota/selftracked/internal/dump"
 	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/schema"
@@ -40,11 +41,6 @@ const (
 	// codeControlChars marks every §8.1 text-hygiene refusal.
 	codeControlChars = "control-chars"
 )
-
-// stateRender is the pipeline's STATE.md slot (the §6.1 order is
-// load-bearing). Wired at S8c to renderState, so every write verb refreshes
-// STATE.md between the dump and the sidecar.
-var stateRender = renderState
 
 // traceStep, when set by a white-box test, observes the pipeline's §6.1
 // order — the order is a spec obligation (INV-180), so it must be
@@ -230,30 +226,43 @@ func mutateInTx(ctx context.Context, db *sql.DB, mutate func(tx *sql.Tx) ([]Even
 // truth (§8.3), so a crash in here just leaves derived files stale for
 // the next write to heal.
 func regenerateDerived(ctx context.Context, db *sql.DB) error {
-	step("dump")
-	text, err := dump.Serialize(ctx, db)
-	if err != nil {
-		return fmt.Errorf("regenerate: %w", err)
-	}
-	if err := dump.WriteDumpFile(instanceDir, text); err != nil {
-		return fmt.Errorf("regenerate: %w", err)
-	}
-	// §6.1's order puts STATE.md between the dump and the sidecar — found
-	// as a latent order inversion by the S5a close review, fixed before
-	// S8c's renderer could make it observable.
-	step("state")
-	if err := stateRender(ctx, db, instanceDir); err != nil {
-		return err
-	}
-	step("sidecar")
-	if err := dump.WriteSidecar(instanceDir, text); err != nil {
-		return fmt.Errorf("regenerate: %w", err)
+	// §6.1's order — dump, then STATE.md, then the sidecar — lives in the
+	// derived writer, which every path that regenerates these files shares;
+	// the inversion the S5a close review found is fixed there, once.
+	if err := derivedWriter().All(ctx, db); err != nil {
+		return err //nolint:wrapcheck // wrapTail applied this tail's own prose already
 	}
 	step("optimize")
 	if _, err := db.ExecContext(ctx, `PRAGMA optimize`); err != nil {
 		return fmt.Errorf("optimize: %w", err)
 	}
 	return nil
+}
+
+// derivedWriter is this package's handle on the shared write tail: the
+// pipeline's tail and the standalone `state` verb both regenerate through
+// it, so the order and the staging live in one place. The trace hook is
+// wired to the pipeline's step observer — the §6.1 order stays assertable
+// (INV-180) — and the error prose is the one these verbs shipped.
+func derivedWriter() *derived.Writer {
+	return derived.New(instanceDir, derived.Options{
+		Wrap:    wrapTail,
+		Observe: func(stage derived.Stage) { step(string(stage)) },
+	})
+}
+
+// wrapTail reproduces, stage by stage, the wrapping the tail's writes had
+// before they moved into the derived writer: the dump and sidecar failures
+// are the pipeline's own "regenerate:", the render failure names STATE.md,
+// and the STATE.md write failure arrives already saying "write <path>:".
+func wrapTail(stage derived.Stage, err error) error {
+	if stage == derived.StageRender {
+		return fmt.Errorf("render STATE.md: %w", err)
+	}
+	if stage == derived.StageState {
+		return err
+	}
+	return fmt.Errorf("regenerate: %w", err)
 }
 
 // Read runs one read verb: the same gate first (§6.1), then the body on a
