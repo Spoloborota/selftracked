@@ -194,9 +194,21 @@ func gitSHA(ts *testscript.TestScript, neg bool, args []string) {
 // `metaline -repeat N key value` prefixes the key with N copies of "A",
 // so a scenario can craft a hostile key length without a 4 KiB script
 // line. The value is quoted the way the serializer quotes text.
+//
+// `metaline -delete key` REMOVES the key's row instead of seating one. The
+// load door requires only `schema_version` and `events_archived_through`,
+// so a dump missing a CONFIGURATION key loads — which is the only route to
+// an instance whose `meta` lacks a settable key, the state task #94's
+// `config set` guard answers. The command refuses if the key is absent
+// already, so a scenario cannot silently assert against a no-op.
 func metaLine(ts *testscript.TestScript, neg bool, args []string) {
 	if neg {
-		ts.Fatalf("usage: metaline [-repeat N] <key> <value>")
+		ts.Fatalf("usage: metaline [-repeat N] <key> <value> | metaline -delete <key>")
+	}
+	if len(args) == 2 && args[0] == "-delete" {
+		metaDelete(ts, args[1])
+
+		return
 	}
 	pad := 0
 	if len(args) >= 2 && args[0] == "-repeat" {
@@ -207,7 +219,7 @@ func metaLine(ts *testscript.TestScript, neg bool, args []string) {
 		pad, args = n, args[2:]
 	}
 	if len(args) != 2 {
-		ts.Fatalf("usage: metaline [-repeat N] <key> <value>")
+		ts.Fatalf("usage: metaline [-repeat N] <key> <value> | metaline -delete <key>")
 	}
 	key, value := strings.Repeat("A", pad)+args[0], args[1]
 
@@ -230,6 +242,30 @@ func metaLine(ts *testscript.TestScript, neg bool, args []string) {
 		lines = append(lines, line)
 	}
 	ts.Check(os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600))
+}
+
+// metaDelete drops one `meta` row from the tracked dump.
+func metaDelete(ts *testscript.TestScript, key string) {
+	path := ts.MkAbs(filepath.Join(".selftracked", "dump.sql"))
+	text, err := os.ReadFile(path)
+	ts.Check(err)
+	head := metaInsertHead + sqlQuote(key) + ", "
+
+	lines := strings.Split(strings.TrimSuffix(string(text), "\n"), "\n")
+	kept := make([]string, 0, len(lines))
+	dropped := false
+	for _, l := range lines {
+		if strings.HasPrefix(l, head) {
+			dropped = true
+
+			continue
+		}
+		kept = append(kept, l)
+	}
+	if !dropped {
+		ts.Fatalf("metaline -delete: the dump carries no %q row", key)
+	}
+	ts.Check(os.WriteFile(path, []byte(strings.Join(kept, "\n")+"\n"), 0o600))
 }
 
 // pathRow plants a `path_dictionary` row in the tracked dump, in the

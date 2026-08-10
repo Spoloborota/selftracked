@@ -37,6 +37,14 @@ const (
 	evUnpark       = "unpark"
 	evCreate       = "create"
 	evEdit         = "edit"
+	// evReopen is both the verb's name and the events row it writes; the
+	// two are the same word by design (§6.2 "logs `reopen`").
+	evReopen = "reopen"
+
+	// autoUnparkDetail is the §5.5 auto-unpark's events detail, spelled
+	// once so `set-status` and `reopen` — the two status transitions that
+	// clear `parked` — cannot drift apart (task #104).
+	autoUnparkDetail = "auto-cleared by status transition"
 
 	// Subverb names repeated across the catalog, spelled once.
 	subAdd      = "add"
@@ -569,17 +577,49 @@ func setStatus(tx *sql.Tx, id int64, target, note string, dupOf int64, from *str
 	if cur.Parked != "" {
 		// Any status transition clears parked automatically, and the
 		// clearing is events-logged (§5.5).
-		events = append(events, Event{Entity: ref.TaskRef(id), Event: evUnpark, Detail: "auto-cleared by status transition"})
+		events = append(events, Event{Entity: ref.TaskRef(id), Event: evUnpark, Detail: autoUnparkDetail})
 	}
 	if target == statusDuplicate {
-		// set-status is the single writer of the duplicates link (§5.6).
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO task_links (from_task, to_task, type) VALUES (?, ?, 'duplicates')`,
-			id, dupOf); err != nil {
-			return nil, err //nolint:wrapcheck // constraint codes ride to the mapper
+		if err := writeDuplicatesLink(ctx, tx, id, dupOf); err != nil {
+			return nil, err
 		}
 	}
 	return events, nil
+}
+
+// writeDuplicatesLink seats the one `duplicates` edge a DUPLICATE task may
+// carry (§5.6: `set-status --dup-of` is that type's single writer). It
+// replaces rather than appends — task #93.
+//
+// The verb writes `tasks.dup_of` with an UPDATE, which is idempotent, and
+// used to write the edge with a bare INSERT, which is not. Re-affirming
+// DUPLICATE with a DIFFERENT `--dup-of` therefore left the superseded edge
+// in place beside the new one: two `duplicates` rows against one `dup_of`,
+// which is exactly the one-to-one correspondence R7 checks, so a lawful verb
+// call turned the instance red and a fresh clone's `load` then refused it.
+// Re-affirming the SAME target hit the composite PRIMARY KEY instead and
+// surfaced the driver's raw `UNIQUE constraint failed: task_links…`.
+//
+// The DELETE is scoped by `from_task` + type, so it removes whatever edge
+// the task carried whether or not it names today's target, and the pair runs
+// inside the caller's transaction — the link is never observably absent, and
+// a failure at either statement rolls the whole set-status back. It does not
+// widen §5.6's writer set: `reopen` remains the verb that REMOVES the fact
+// that a task is a duplicate; this removal is `set-status` maintaining its
+// own edge across a rewrite of `dup_of` it performs in the same statement
+// pair.
+func writeDuplicatesLink(ctx context.Context, tx *sql.Tx, id, dupOf int64) error {
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM task_links WHERE from_task = ? AND type = 'duplicates'`, id); err != nil {
+		return err //nolint:wrapcheck // constraint codes ride to the mapper
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO task_links (from_task, to_task, type) VALUES (?, ?, 'duplicates')`,
+		id, dupOf); err != nil {
+		return err //nolint:wrapcheck // constraint codes ride to the mapper
+	}
+
+	return nil
 }
 
 // duplicateTarget validates the --dup-of pairing and the no-chains rule
@@ -625,7 +665,7 @@ func duplicateTarget(ctx context.Context, tx *sql.Tx, id int64, target string, d
 
 func reopenVerb() cli.Verb {
 	var why string
-	return cli.Verb{Name: "reopen", Subs: []cli.Sub{{
+	return cli.Verb{Name: evReopen, Subs: []cli.Sub{{
 		Arity: 1,
 		Usage: "reopen <id> --why TEXT [--json]",
 		Flags: func(fs *flag.FlagSet) { fs.StringVar(&why, "why", "", "the reopen reason (required)") },
@@ -662,7 +702,7 @@ func reopenTask(tx *sql.Tx, id int64, why string) ([]Event, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := refuseTerminalEpicOfTask(ctx, tx, id, "reopen"); err != nil {
+	if err := refuseTerminalEpicOfTask(ctx, tx, id, evReopen); err != nil {
 		return nil, err
 	}
 	switch cur.Status {
@@ -686,7 +726,21 @@ func reopenTask(tx *sql.Tx, id int64, why string) ([]Event, error) {
 		why, now(), id); err != nil {
 		return nil, err //nolint:wrapcheck // constraint codes ride to the mapper
 	}
-	return []Event{{Entity: ref.TaskRef(id), Event: "reopen", Detail: why}}, nil
+	events := []Event{{Entity: ref.TaskRef(id), Event: evReopen, Detail: why}}
+	// The UPDATE above clears `parked` exactly as set-status's does, and
+	// §5.5's rule is stated for every status transition without exception,
+	// so the clearing is logged here too — task #104. The branch is
+	// DEFENSIVE: the CHECK `parked = '' OR status IN ('OPEN','NEEDS-TRIAGE')`
+	// forbids a parked terminal task, reopen accepts terminal statuses only,
+	// and neither `import` nor `load` can seat the combination, so `cur.Parked`
+	// is empty on every reachable call today. It is written anyway because the
+	// alternative is an events trail that silently under-reports the day one
+	// of those doors moves; the unit case drives the branch directly.
+	if cur.Parked != "" {
+		events = append(events, Event{Entity: ref.TaskRef(id), Event: evUnpark, Detail: autoUnparkDetail})
+	}
+
+	return events, nil
 }
 
 // ---- park / unpark ----
@@ -709,9 +763,16 @@ func parkVerb() cli.Verb {
 				return err
 			}
 			err = Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
-				if _, err := tx.ExecContext(context.Background(),
-					`UPDATE tasks SET parked = ?, updated_at = ? WHERE id = ?`, why, now(), id); err != nil {
-					return nil, err //nolint:wrapcheck // the parked-only-on-open CHECK speaks through the mapper
+				res, execErr := tx.ExecContext(context.Background(),
+					`UPDATE tasks SET parked = ?, updated_at = ? WHERE id = ?`, why, now(), id)
+				if execErr != nil {
+					return nil, execErr //nolint:wrapcheck // the parked-only-on-open CHECK speaks through the mapper
+				}
+				// Task #94's rows-affected sweep: no row matched means no
+				// such task, and the `park` events row would name an entity
+				// R8 cannot resolve.
+				if n, _ := res.RowsAffected(); n == 0 {
+					return nil, refuse("not-found", "no task %s", ref.TaskRef(id))
 				}
 				return []Event{{Entity: ref.TaskRef(id), Event: "park", Detail: why}}, nil
 			})
@@ -734,9 +795,15 @@ func unparkVerb() cli.Verb {
 				return err
 			}
 			err = Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
-				if _, err := tx.ExecContext(context.Background(),
-					`UPDATE tasks SET parked = '', updated_at = ? WHERE id = ?`, now(), id); err != nil {
-					return nil, err //nolint:wrapcheck // constraint codes ride to the mapper
+				res, execErr := tx.ExecContext(context.Background(),
+					`UPDATE tasks SET parked = '', updated_at = ? WHERE id = ?`, now(), id)
+				if execErr != nil {
+					return nil, execErr //nolint:wrapcheck // constraint codes ride to the mapper
+				}
+				// Task #94's rows-affected sweep, same reading as `park`'s:
+				// an UPDATE that matched nothing unparked nothing.
+				if n, _ := res.RowsAffected(); n == 0 {
+					return nil, refuse("not-found", "no task %s", ref.TaskRef(id))
 				}
 				return []Event{{Entity: ref.TaskRef(id), Event: evUnpark, Detail: ""}}, nil
 			})

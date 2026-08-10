@@ -1,0 +1,96 @@
+# TC-REG-02 (#94; E-EVENT / §6.5 invariant (b) — R8): a verb whose UPDATE
+# matched NO row must refuse `not-found`, not report success over a write
+# that did not happen. The defect is a family, not one function: five verbs
+# ran `UPDATE … WHERE <key> = ?` and then returned their events row with no
+# rows-affected test, so `epic activate`, `epic pause`, `park`, `unpark` and
+# `config set` each printed their success line at exit 0 and appended an
+# events row naming an entity that does not exist. R8 resolves every
+# non-exempt `events.entity`, so the trail alone turned the instance red.
+#
+# `epic dissolve` was the sixth site and is already closed — #127's
+# terminal precheck reads the epic's row before the cascade, so a slug no
+# epic carries refuses `not-found` there for a different reason. Its leg
+# rides here to pin that the whole family now answers alike.
+#
+# Each leg proves it wrote NOTHING, and proves it per leg: the tracked dump
+# is snapshotted immediately before the call and compared byte for byte
+# immediately after it. `log` cannot do this job — a phantom row would have
+# to be predicted by entity to be searched for — and `verify` reports the
+# violation, which is the symptom rather than the write.
+
+exec git init
+expectexit 0 selftracked init
+
+# (1) epic activate on a slug no epic carries.
+cp .selftracked/dump.sql $WORK/before-1.sql
+expectexit 1 selftracked epic activate ghost
+stderr '"code":"not-found"'
+stderr 'no epic .*ghost'
+cmp .selftracked/dump.sql $WORK/before-1.sql
+
+# (2) epic pause on the same slug — the second half of epicTransition's
+# one call site, and the one that also carries a --why into status_note.
+cp .selftracked/dump.sql $WORK/before-2.sql
+expectexit 1 selftracked epic pause ghost --why 'r'
+stderr '"code":"not-found"'
+stderr 'no epic .*ghost'
+cmp .selftracked/dump.sql $WORK/before-2.sql
+
+# (3) epic dissolve — closed by #127's precheck, verified here.
+cp .selftracked/dump.sql $WORK/before-3.sql
+expectexit 1 selftracked epic dissolve ghost --why 'r'
+stderr '"code":"not-found"'
+stderr 'no epic .*ghost'
+cmp .selftracked/dump.sql $WORK/before-3.sql
+
+# (4) park on an id no task carries.
+cp .selftracked/dump.sql $WORK/before-4.sql
+expectexit 1 selftracked park '#9999' --why 'r'
+stderr '"code":"not-found"'
+stderr 'no task #9999'
+cmp .selftracked/dump.sql $WORK/before-4.sql
+
+# (5) unpark on the same id.
+cp .selftracked/dump.sql $WORK/before-5.sql
+expectexit 1 selftracked unpark '#9999'
+stderr '"code":"not-found"'
+stderr 'no task #9999'
+cmp .selftracked/dump.sql $WORK/before-5.sql
+
+# The five refusals wrote nothing, so the events trail names no entity that
+# does not exist and R8 is green — which is the invariant the family broke.
+expectexit 0 selftracked verify
+stdout '0 violation'
+
+# A real epic and a real task still transition, so the guard refuses the
+# missing row and nothing else.
+expectexit 0 selftracked epic create e --goal 'g'
+expectexit 0 selftracked epic activate e
+stdout 'epic:e -> ACTIVE'
+expectexit 0 selftracked create --title 't'
+expectexit 0 selftracked park '#1' --why 'r'
+expectexit 0 selftracked unpark '#1'
+expectexit 0 selftracked verify
+stdout '0 violation'
+
+# (6) `config set`, the family's sixth site and the one whose UPDATE could
+# never have succeeded: it can only rewrite a row, never create one, so on
+# an instance whose `meta` lacks a configuration key the verb printed the
+# new value and wrote a `config` event while the key stayed absent. The
+# next reader of that key — R10's `idle_days` lookup — then died exit 2 on
+# a missing row, which is why this leg runs last: the instance it needs is
+# one `verify` itself cannot survive.
+metaline -delete idle_days
+expectexit 0 selftracked load --force
+
+cp .selftracked/dump.sql $WORK/before-6.sql
+expectexit 1 selftracked config set idle_days 7
+stderr '"code":"not-found"'
+stderr 'no idle_days row to set'
+cmp .selftracked/dump.sql $WORK/before-6.sql
+
+# The refusal did not conjure the row either: `config ls` still lists the
+# two keys the dump kept, and not the one it dropped.
+expectexit 0 selftracked config ls
+stdout 'prime_cap = 20'
+! stdout 'idle_days'

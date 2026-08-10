@@ -119,10 +119,17 @@ func epicTransition(e *cli.Env, slug, target, note string) error {
 		return err
 	}
 	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
-		if _, err := tx.ExecContext(context.Background(),
+		res, err := tx.ExecContext(context.Background(),
 			`UPDATE epics SET status = ?, status_note = ? WHERE slug = ?`,
-			target, note, slug); err != nil {
+			target, note, slug)
+		if err != nil {
 			return nil, err //nolint:wrapcheck // the matrix trigger speaks through the mapper
+		}
+		// Rows-affected is the existence test (task #94): an UPDATE that
+		// matched nothing is not a transition, and returning the events row
+		// anyway would write an `epic:<slug>` entity R8 cannot resolve.
+		if n, _ := res.RowsAffected(); n == 0 {
+			return nil, refuse("not-found", "no epic %q", slug)
 		}
 		detail := strings.ToLower(target)
 		if note != "" {
@@ -166,11 +173,13 @@ func epicTransition(e *cli.Env, slug, target, note string) error {
 // imported-CLOSED or a DISSOLVED one does.
 //
 // One consequence beyond the amendment: the guard reads the epic's row, so
-// a slug no epic carries now refuses `not-found` where the verb used to
-// report `-> DISSOLVED` at exit 0 over an UPDATE that matched nothing. That
-// is the RowsAffected family task #94 covers across `epic activate`,
-// `epic pause`, `park`, `unpark` and `config set`; those verbs are
-// untouched here, so the family's case stays expected-fail.
+// a slug no epic carries refuses `not-found` where the verb used to report
+// `-> DISSOLVED` at exit 0 over an UPDATE that matched nothing. That is the
+// RowsAffected family task #94 covers; this site was closed here, ahead of
+// the rest of the family, and the sweep closed the other four —
+// `epic activate`, `epic pause`, `park`, `unpark` and `config set` each
+// guard their own UPDATE now, so no verb in the family writes an events row
+// over an UPDATE that matched no row.
 func epicDissolve(e *cli.Env, slug, why string) error {
 	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
 		ctx := context.Background()

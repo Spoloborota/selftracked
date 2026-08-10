@@ -374,9 +374,19 @@ func configSet(e *cli.Env, pos []string) error {
 		return err
 	}
 	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
-		if _, err := tx.ExecContext(context.Background(),
-			`UPDATE meta SET value = ? WHERE key = ?`, value, key); err != nil {
-			return nil, err //nolint:wrapcheck // constraint codes ride to the mapper
+		res, execErr := tx.ExecContext(context.Background(),
+			`UPDATE meta SET value = ? WHERE key = ?`, value, key)
+		if execErr != nil {
+			return nil, execErr //nolint:wrapcheck // constraint codes ride to the mapper
+		}
+		// Task #94's rows-affected sweep. A blind UPDATE cannot CREATE the
+		// row: on an instance whose `meta` is missing a configuration key
+		// the verb used to print success and write a `config` event over a
+		// key that still was not there, and the next reader of that key —
+		// R10's `idle_days` lookup — died exit 2 on ErrNoRows.
+		if n, _ := res.RowsAffected(); n == 0 {
+			return nil, refuse("not-found",
+				"the instance carries no %s row to set; its meta table is incomplete — reseat it from a dump (load)", key)
 		}
 		return []Event{{Entity: key + "=" + value, Event: "config", Detail: "set " + key + " = " + value}}, nil
 	})

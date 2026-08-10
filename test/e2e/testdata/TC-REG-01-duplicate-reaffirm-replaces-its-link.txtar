@@ -1,0 +1,70 @@
+# TC-REG-01 (#93; E-TASK / DUPLICATE × `set-status … DUPLICATE --dup-of`,
+# E-TASK invariant (b)): re-affirming DUPLICATE with a DIFFERENT `--dup-of`
+# must leave exactly ONE `duplicates` edge — the new one — and not two.
+#
+# `set-status` writes `tasks.dup_of` with an UPDATE, which is idempotent,
+# and used to write the `duplicates` edge with a bare INSERT, which is not.
+# So a re-affirm appended the new edge beside the superseded one: two
+# `duplicates` rows against one `dup_of`, which is exactly the one-to-one
+# correspondence R7 checks. A LAWFUL verb call — no raw SQL, no import —
+# left the instance red, and a fresh clone's `load` then refused the dump
+# it had produced. Re-affirming the SAME target hit the composite PRIMARY
+# KEY instead and surfaced the driver's raw abort text.
+#
+# The edge count is read off the tracked dump rather than off `show`: the
+# dump is the serialized table, so a second row cannot hide behind a
+# renderer that prints one line per canonical.
+#
+# Both canonicals are LOWER-numbered than the duplicate. That is the
+# authoring constraint task #8 closed as a documented limitation for the
+# corpus door (docs/migration-guide.md §3): `dup_of` is a plain FK and the
+# serializer emits `tasks` in id order, so a duplicate pointing FORWARD
+# produces a dump that does not rebuild. The scenario keeps to the stated
+# shape rather than making that separate question its subject.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 0 selftracked create --title 'canonical B'
+expectexit 0 selftracked create --title 'canonical C'
+expectexit 0 selftracked create --title 'the duplicate'
+
+# The first affirmation: #3 duplicates #1.
+expectexit 0 selftracked set-status '#3' DUPLICATE --dup-of 1
+stdout '#3 NEEDS-TRIAGE -> DUPLICATE'
+grep -count=1 'INSERT INTO task_links \(from_task, to_task, type, note\) VALUES \(3, 1, ''duplicates'', ''''\);' .selftracked/dump.sql
+grep -count=1 'INSERT INTO task_links' .selftracked/dump.sql
+
+# The re-affirmation against a DIFFERENT canonical: the old edge goes, the
+# new one lands, and the count stays one.
+expectexit 0 selftracked set-status '#3' DUPLICATE --dup-of 2
+stdout '#3 DUPLICATE -> DUPLICATE'
+grep -count=1 'INSERT INTO task_links \(from_task, to_task, type, note\) VALUES \(3, 2, ''duplicates'', ''''\);' .selftracked/dump.sql
+grep -count=1 'INSERT INTO task_links' .selftracked/dump.sql
+! grep 'VALUES \(3, 1, ''duplicates''' .selftracked/dump.sql
+
+# `dup_of` and the edge agree, which is what R7 asserts in both directions.
+expectexit 0 selftracked verify
+stdout '0 violation'
+
+# And the dump a verb produced loads back: the superseded edge was a
+# violation the load door refuses.
+expectexit 0 selftracked load --force
+expectexit 0 selftracked verify
+stdout '0 violation'
+
+# Re-affirming the SAME target is a clean self-edge, not a raw UNIQUE abort.
+expectexit 0 selftracked set-status '#3' DUPLICATE --dup-of 2
+stdout '#3 DUPLICATE -> DUPLICATE'
+! stderr 'UNIQUE constraint failed'
+! stderr 'constraint'
+grep -count=1 'INSERT INTO task_links' .selftracked/dump.sql
+expectexit 0 selftracked verify
+stdout '0 violation'
+
+# `reopen` is still the sole remover of the fact: the edge and `dup_of` go
+# together, so the replacement above did not widen §5.6's writer set.
+expectexit 0 selftracked reopen '#3' --why 'not a duplicate after all'
+! grep 'INSERT INTO task_links' .selftracked/dump.sql
+expectexit 0 selftracked verify
+stdout '0 violation'
