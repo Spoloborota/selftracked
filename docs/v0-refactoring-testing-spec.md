@@ -10,12 +10,15 @@ classes), `docs/research/2026-07-26-go-testing-practices.md`
 notes for #93–#140, and the two divergence audits' adjudications.
 
 **Ratification status.** Criterion 5's text requires this document to be
-owner-ratified. PO decision #139 (2026-08-09) pre-ratifies it
-conditionally for the autonomous run: it counts as ratified once its FULL
-critic round converges to a terminal fix-ledger and `make gates` +
-`verify` pass on the result; the owner's live review is deferred to
-pre-push, and nothing is published before that review. The round's record
-and the ledger's terminal state are cited in S7's closing evidence.
+owner-ratified. PO decision #139 (2026-08-09) supplies the conditional
+pre-ratification mechanism for the autonomous run: the document counts
+as ratified once its critic round converges to a terminal fix-ledger and
+`make gates` + `verify` pass on the result. That round's tier is FULL by
+story S7's own owner-signed DoD ("Review: FULL critic round per the
+protocol"), not by #139, whose text names no tier. The owner's live
+review is deferred to pre-push, and nothing is published before that
+review. The round's record and the ledger's terminal state are cited in
+S7's closing evidence.
 
 ## 1. What this document settles, and what it does not
 
@@ -45,10 +48,9 @@ closes when this specification is ratified.** Grounds:
   the epic open past its met criteria to house fifty-odd code tasks would
   turn the criteria device into decoration: an epic whose close conditions
   are met but whose closure waits on work its criteria never named.
-  Adding a sixth criterion post-hoc would re-open a ratified scope — the
-  same class of move non-negotiable 4 forbids an implementing agent, and
-  a scope change even the owner is better served making as a new epic
-  with its own criteria than as an amendment to a finished phasing.
+  Adding a sixth criterion post-hoc would re-open a ratified phasing —
+  a scope change better served as a new epic with its own criteria than
+  as an amendment to a finished one.
 - The bootstrap set the precedent: `v0-bootstrap` closed and
   `stabilization` succeeded it; each epic keeps a bounded record.
 - The successor inherits crisp criteria this specification can state now
@@ -61,24 +63,52 @@ explicitly deferred by the owner, every `pending`/`regression` case in
 `docs/v0-test-design.md` flipped or explicitly deferred, the §16-mandated
 suite classes in place. Criteria (created verbatim at epic creation):
 
-1. The five fail-open security tasks (#126, #127, #128, #129, #135) are
-   closed with their design cases flipped and a FULL review each.
+1. The five fail-open security tasks named in the DoD of
+   `stabilization`'s story S7 (#126, #127, #128, #129, #135), together
+   with the two further security-class tasks the second-pass audit
+   escalates (#112, #121), are closed with their design cases flipped
+   and a FULL review each.
 2. The test harness of §4 exists and runs in `make gates`: testscript
    e2e suite, real-SQLite unit conventions, the expected-fail manifest,
    and merged coverage reporting.
 3. Every task in §3's queue is DONE, or WONT-DO/parked by an explicit
    owner ruling recorded in its note.
-4. `docs/v0-test-design.md` §13's `pending` and `regression` counts are
-   zero, or each residual case cites the owner ruling that defers it.
+4. The expected-fail manifest is empty, or every residual id cites the
+   owner ruling that defers it.
 5. The §16 gate classes beyond the harness — property suite, whitelist
    fuzzing, serializer mutation tests, dump byte-determinism across OS
    runners — exist and are green in CI.
 
-Story shape: one story per §3 batch (H2–H7), plus H1 (harness), H8
-(property/fuzz/mutation), H9 (consolidation and close audit) — §6 gives
-each its review tier. Stories are created when the epic is, with DoDs
-derived from this section; the DoD text of each story is owner-visible in
-the tracker before its work starts, per the standing rule that the
+Story shape: one story per §3 batch, plus a harness story, a
+property/fuzz/mutation story, and a close-audit story. Story ids are
+allocated by `story add` at epic creation in exactly the order of the
+table below, so the table's ids are the tracker's real ids (ids are
+per-epic: `hardening`'s S1–S9 are distinct records from
+`stabilization`'s). The table, not the prose order, is the normative
+story-to-batch mapping:
+
+| Story | Scope | Review tier |
+|---|---|---|
+| S1 | The test harness of §4 (criterion 2) | MEDIUM |
+| S2 | Batch B1 | FULL |
+| S3 | Batch B2 | FULL |
+| S4 | Batch B3 | MEDIUM |
+| S5 | Batch B4 | MEDIUM |
+| S6 | Batch B5 | MEDIUM |
+| S7 | Batch B6 | MEDIUM |
+| S8 | Property suite, fuzzing, serializer mutation tests, and dump byte-determinism across OS runners (criterion 5) | MEDIUM |
+| S9 | Consolidation and close audit | FULL |
+
+Story numbering is an inventory, not an execution order. Execution
+order is S1 first, then §3's batch order (S2 through S7, each with its
+batch); the rest of S8's work may proceed in parallel from S1 onward.
+One part of S8 is scheduled rather than parallel: the load-door
+whitelist-fuzz target lands **inside S2**, alongside #129, since the
+design's load-door fuzz rows (TC-LOAD-33/34/35) seed exactly the
+whitelist boundary #129 fixes and TC-PATH-23 is #128's own pending
+fuzz case. Stories are created when the epic is, with DoDs derived from
+this section; the DoD text of each story is owner-visible in the
+tracker before its work starts, per the standing rule that the
 implementing agent never edits its own stage's scope.
 
 ## 3. The ordered bug-fix queue
@@ -91,7 +121,13 @@ blocking its batch (it moves to the next batch still open); every landing
 carries its tests in the same change and flips its design cases (§5).
 
 **Batch B1 — the five fail-open security tasks. Review tier: FULL, one
-task per landing.** Order and rationale:
+task per landing.** The five-task set is the owner-signed DoD of
+`stabilization`'s story S7 in its own wording, not an audit
+classification. The second-pass divergence audit's §2.4 security-class
+escalation list holds six items (#128, #129, #135, #112, #121, #126),
+and the two of them outside this batch — #112 and #121 — land in B2
+under the same criterion-1 guarantee as the five: closed with their
+design cases flipped and a FULL review each. Order and rationale:
 
 | # | Task | Why this position |
 |---|---|---|
@@ -109,8 +145,8 @@ corpus text into agent-read refusals — bound it like the sibling path).
 lands a spec sentence first (the task's own text); if the owner rules
 while B2 is open the code half joins B2, else it slots at the head of B4.
 
-**Batch B3 — event-trail and invariant integrity (tier: standard
-fresh-context review).** #94 with its second-pass extensions (the
+**Batch B3 — event-trail and invariant integrity (tier MEDIUM — one
+fresh-context reviewer).** #94 with its second-pass extensions (the
 RowsAffected guard on `epic activate`/`pause`, `park`/`unpark`,
 `epic dissolve`, `config set` — one guard pattern, all sites), #93
 (DUPLICATE re-affirm corrupting R7's invariant), #104 (`reopen` clears
@@ -120,7 +156,7 @@ events lacking the old value), #122 (`criteria check` on a terminal epic
 records while printing it recorded nothing), #107 (`bounded()` severing
 UTF-8 runes into the dump).
 
-**Batch B4 — import door (standard tier).** #109 (materialized stories
+**Batch B4 — import door (tier MEDIUM).** #109 (materialized stories
 written PLANNED regardless of episode state; counts line), #117
 (placeholder→`legacy:` conversion fires only on DONE rows), #123
 (`a..b` resolving only its right endpoint), #130 (re-import into a
@@ -128,7 +164,7 @@ carrying instance silently duplicating worklog rows), #116 (`worklog add`
 accepting `V-abc`/`V-` shapes R4 then flags red), #134 (md-table
 unknown-section refusal naming the format and accepted headings).
 
-**Batch B5 — refusal surface and validation (standard tier).** #96
+**Batch B5 — refusal surface and validation (tier MEDIUM).** #96
 (note-less DONE/WONT-DO surfacing raw driver CHECK text), #101
 (`worklog add` refusals naming routes a terminal epic refuses), #103
 (`--dup-of` rejecting the spec's `#NN` form), #105 (`paths`/`link`
@@ -143,8 +179,8 @@ errors into `not-found`), #131 (canonical decimal for `idle_days`/
 and the selecting test), #133 (gitignore template covering all four
 staging patterns).
 
-**Batch B6 — surface consistency and minor warts (tier: light — gates
-plus a single reviewer pass).** #97 (parked NEEDS-TRIAGE rows in
+**Batch B6 — surface consistency and minor warts (tier MEDIUM — gates
+plus a single fresh-context reviewer pass).** #97 (parked NEEDS-TRIAGE rows in
 `prime`'s triage queue), #108 (`--json` honoured at twelve call sites —
 registry-wide), #110 (`show epic:SLUG` omitting the promised artifact
 listing), #95 with #140's ruling (the story-title edit domain: #140
@@ -250,13 +286,23 @@ mechanical and the suite green throughout:
 - **One task, one landing**: code + tests + manifest deletion + design
   re-class in one reviewed change; batches group review and ordering,
   not commits.
-- **Review tiers** (vocabulary of the execution plan §5): B1 and B2 land
-  under tier FULL — a fresh-context critic round per
-  `.claude/rules/critic-protocol.md` with the standing security-and-leak
-  lens; B3–B5 under the standard fresh-context reviewer re-running the
-  verification commands; B6 under gates plus a single reviewer pass.
-  H1/H8 infrastructure stories take the standard tier; H9 (epic-close
-  audit) takes FULL.
+- **Review tiers.** Three tiers, defined here in place: **FULL** —
+  verification commands, a fresh-context reviewer, and the full review
+  checklist; mandatory for the batch-story closes of B1 and B2 and for
+  the close audit. **MEDIUM** — verification commands plus one
+  fresh-context reviewer, without the full checklist. **LIGHT** —
+  verification commands only, no reviewer. The vocabulary is restated
+  from the bootstrap execution plan §5, which froze at S10 close as a
+  historical record; THIS specification is the live authority for
+  phase-4 tiers, and the three names are written in upper case
+  throughout. Applied: B1 and B2 land under FULL — a fresh-context
+  critic round per `.claude/rules/critic-protocol.md` with the standing
+  security-and-leak lens; B3–B6 land under MEDIUM — a fresh-context
+  reviewer re-running the verification commands. No batch lands under
+  LIGHT: a batch that gets a reviewer pass at all is MEDIUM by
+  definition, and the third tier is stated for completeness. Stories
+  S1 and S8 (infrastructure) take MEDIUM; S9 (epic-close audit) takes
+  FULL.
 - **Done means a command exited 0** (non-negotiable 3): every story's
   worklog cites `make gates` and the suite run; the reviewer re-runs
   both from a fresh context.
@@ -284,6 +330,8 @@ mechanical and the suite green throughout:
 ## 8. Revision history
 
 - Revision 1 (2026-08-10, story S7): initial specification, written
-  under PO decision #139's conditional pre-ratification; the FULL critic
-  round and its fix-ledger are the ratification gate, with the owner's
-  live review deferred to pre-push.
+  under PO decision #139's conditional pre-ratification mechanism. The
+  round's tier is FULL by story S7's own owner-signed DoD ("Review:
+  FULL critic round per the protocol"); that round and its fix-ledger
+  are the ratification gate, with the owner's live review deferred to
+  pre-push.
