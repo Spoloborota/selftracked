@@ -77,7 +77,10 @@ suite classes in place. Criteria (created verbatim at epic creation):
    owner ruling that defers it.
 5. The §16 gate classes beyond the harness — property suite, whitelist
    fuzzing, serializer mutation tests, dump byte-determinism across OS
-   runners — exist and are green in CI.
+   runners, a red fixture per V-rule and per schema gate, and the R11
+   variant table (kept and extended from the pre-refactor
+   `internal/verify/r11_test.go`, including the must-not-match
+   commented-out reference) — exist and are green in CI.
 
 Story shape: one story per §3 batch, plus a harness story, a
 property/fuzz/mutation story, and a close-audit story. Story ids are
@@ -224,28 +227,55 @@ trigger-enforced transition; `stretchr/testify` promoted to a direct
 dependency; mockery v3 with a `.mockery.yml` packages-mode config, used
 **only** at the external seams below; no `suite` package (plain
 functions, tables, `t.Run`, `t.Parallel()`); `pgregory.net/rapid` for the
-verb-sequence property tests with the phase-1 oracle as the model; no
-testcontainers; `paralleltest`/`tparallel` stay enabled.
+verb-sequence property tests, taking recommendation 6's model as it is
+stated there — both documents, the phase-1 oracle
+(`docs/v0-entity-state-reference.md`) for the pre/postconditions and the
+phase-3 design (`docs/v0-test-design.md`), whose `prop` rows are the
+cases the suite encodes; no testcontainers; `paralleltest`/`tparallel`
+stay enabled.
 
 **Seams (recommendation 2 — external or nondeterministic only):**
 
-1. **Clock.** Event timestamps, worklog append dates and staleness
-   cutoffs read the wall clock inside the verb pipeline. A `Clock`
-   interface (`Now()`) enters at the pipeline boundary, real by default,
-   mocked in unit tests that assert timestamp-bearing rows. No verb body
-   takes a time parameter.
-2. **Subprocess/git runner.** R5's `git cat-file`, `stale`'s
-   `git diff`, import's date derivation and the hook-chain checks shell
-   out. A runner interface at the exec boundary lets unit tests of rule
-   logic feed canned outputs; the testscript e2e suite and the R5/R11
-   fixtures keep using **real git objects** as §16 mandates — the mock
-   never substitutes where the spec demands real fixtures.
-3. **Write-tail extraction.** The pipeline's tail (dump + STATE.md +
-   sidecar regeneration) is extracted behind one interface so verb-body
-   unit tests run against real SQLite without touching the filesystem,
-   and the tail itself is tested once, directly, including its staging
-   and rename semantics. This is the one *reduced-coupling* refactor;
-   verb bodies do not change behaviour, and the extraction lands as its
+1. **Clock.** The wall clock is read at two entry points, and the seam
+   covers both. Event timestamps and worklog append dates read it inside
+   the verb pipeline, through that pipeline's `now()` helper
+   (`internal/verb/pipeline.go:62-64`); R10's staleness cutoff reads it
+   in the verify rule-runner (`internal/verify/rules_fs.go:328`), which
+   lives in package `verify`, is reached from `main`, and never travels
+   the pipeline. A `Clock` interface (`Now()`) is taken at each of those
+   two boundaries, real by default, mocked in unit tests that assert
+   timestamp-bearing rows and R10's idle-epic cutoff. No verb body and
+   no rule body takes a time parameter.
+2. **Subprocess runner.** R5's `git cat-file`, `stale`'s `git diff`,
+   import's date derivation and the hook-chain checks shell out, and so
+   do `paths move`'s `git mv` (`internal/verb/dict.go:243`) and its
+   work-tree probe `git rev-parse --is-inside-work-tree`
+   (`internal/verb/dict.go:256`) — the code path #128 (B1) touches. One
+   exec site is a different class, and the same seam covers it:
+   `executeCriterion` (`internal/verb/criteria.go:32`) runs an arbitrary
+   `sh -c` command as the `criteria check`/`criteria met` driver, where
+   every git call above is a fixed-argv invocation; the queue reaches
+   this site at #120 and #122, whose defects are in that driver's error
+   handling. A runner interface at the exec boundary lets unit tests of
+   rule logic and of driver-error handling feed canned results; the
+   testscript e2e suite and the R5/R11 fixtures keep using **real git
+   objects** as §16 mandates, and the criterion cases in that suite keep
+   the real shell — the mock never substitutes where the spec demands
+   real fixtures.
+3. **Write-tail unification.** The dump + STATE.md + sidecar
+   regeneration triad is not one tail today: its parts are invoked from
+   five sites — the pipeline's `regenerateDerived`
+   (`internal/verb/pipeline.go`), `load`'s own `run`, which writes the
+   sidecar directly (`internal/load/verb.go:103`), the migration's
+   `redump` (`internal/migrate/gate.go:374-377`), `init`'s
+   `writeDerived` (`internal/scaffold/scaffold.go:235,245`), and the
+   standalone `state` verb, which calls `renderState` on its own
+   (`internal/verb/state_verb.go:40,55`). The refactor **unifies those
+   five behind one component**, so verb-body unit tests run against
+   real SQLite without touching the filesystem and the component itself
+   is tested once, directly, including its staging and rename
+   semantics. This is the one *reduced-coupling* refactor; none of the
+   five call sites changes behaviour, and the unification lands as its
    own reviewed change before any batch that leans on it.
 
 No fs-abstraction seam: path and root semantics are exactly what the
@@ -261,9 +291,15 @@ unit-test coverage via `go tool covdata` into one reported number (no
 numeric threshold is set by this document — the honest number is the
 deliverable; a floor is the owner's call once the number exists);
 whitelist-parser fuzzing for the `load` door; serializer mutation tests;
-the dump byte-determinism matrix across OS runners. Vehicle names match
-`docs/v0-test-design.md`'s four vehicles (`unit`, `cli`, `prop`,
-`fuzz`), so a design row's vehicle names the harness that implements it.
+the dump byte-determinism matrix across OS runners; a red fixture per
+V-rule and per schema gate; and the R11 variant table, which already
+exists pre-refactor as `TestHookReferencesVariantTable`
+(`internal/verify/r11_test.go`) — the suite keeps and extends that
+table, including §16's must-not-match commented-out reference, rather
+than restarting it, while #126 in B1 adds R11's four red fixtures.
+Vehicle names match `docs/v0-test-design.md`'s four vehicles (`unit`,
+`cli`, `prop`, `fuzz`), so a design row's vehicle names the harness
+that implements it.
 
 ## 5. Acceptance wiring: how pending and regression cases flip
 
