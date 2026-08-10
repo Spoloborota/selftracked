@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 9, 2026-08-10.
+Revision 10, 2026-08-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -71,6 +71,13 @@ and `TC-SW-01` record that the exception does **not** reach their
 refusal arm, the divergence check standing ahead of the transaction that
 decides to record nothing. `TC-REG-28` remains the row that asserts the
 exception itself. No row changes class and no row is added or removed.
+Revision 10 records the eighth landing, task **#130**: the amendment
+`reimport-into-a-carrying-epic-refuses` closes the silent duplication a
+re-import produced, so `TC-EVENT-39` turns from `pending` to `contract`
+— exit 1, code `worklog-exists`, no row appended — and `TC-SW-19`, the
+`char` row that pinned the duplication, is re-pinned on the refusal it
+now observes. No row is added or removed, and §13's counts are
+recomputed by the script.
 
 ## 1. How to read this document
 
@@ -1499,7 +1506,7 @@ cells that carry them live.
 | TC-EVENT-36 | E-EVENT / Creation | contract | cli | non-terminal epic that received no worklog rows → `import` → no epic row for it; the obligation is not a row per imported epic | spec:§10 |
 | TC-EVENT-37 | E-EVENT / Creation | contract | cli | epic receiving several worklog rows → `import` → its event's detail carries the compact per-worklog-row date-source map in worklog seq order | spec:§10 |
 | TC-EVENT-38 | E-EVENT / Creation | contract | cli | one corpus imported twice into two fresh instances → the two epic-event details byte-agree | spec:§10 |
-| TC-EVENT-39 | E-EVENT / Creation | pending | prop | instance already carrying an epic's rows → re-`import` the same corpus → the duplicate-row consequence is closed, so the map's seq keying no longer diverges | pending #130 |
+| TC-EVENT-39 | E-EVENT / Creation | contract | cli | instance already carrying an epic's worklog rows → `import` a corpus supplying worklog rows for that epic → exit 1, code `worklog-exists`, the whole batch rejected and no row appended, so the map's seq keying cannot diverge | spec:§6.2, spec:§10; #130 |
 | TC-EVENT-40 | E-EVENT / Creation | contract | cli | imported corpus of all three shapes → `verify` → R12 matches the `import` rows on entity and event, reading no `detail`, green — the detail correlation the amendment defines binds the entity's own transition event, never the import provenance row | spec:§6.2, spec:§7 R12 (rev 3.63); #135 |
 | TC-EVENT-41 | E-EVENT / Creation | contract | cli | dump carrying events rows → `load` → the rows are re-emitted with their own seq values and no new events are logged for the load; producer detail defers to the reference §10 | spec:§8.5, spec:§8.6 |
 | TC-EVENT-42 | E-EVENT / Deletion | contract | cli | instance with events and `events_archived_through = 0` → `dump` → every row with `seq > 0` is emitted; the boundary is reserved and inactive at v1 | spec:§8.2 |
@@ -2595,8 +2602,9 @@ echoed unbounded into refusals) — carry their regression cases in §10 and are
 not duplicated here; the cases below assert only the obligation-row halves those
 tasks do not own. **#130** (duplicate rows on re-import) is not one of them: it
 falls outside §10's stated population (#93–#98, #101–#123), so it carries no
-regression case there, and its fixed contract is asserted by the `pending` row
-TC-EVENT-39 alone.
+regression case there, and the refusal it landed — a corpus supplying worklog
+rows for an epic that already carries them is refused `worklog-exists` — is
+asserted by TC-EVENT-39 alone, `contract` since that landing.
 
 ### 9.1 TC-IMP — import (the reference §10.1)
 
@@ -2859,7 +2867,7 @@ cell-address form for the `target` column, and no other row may take it.
 | TC-SW-16 | E-EPIC / close provenance scopes the story-dissolve carve-out | contract | cli | an epic arrived CLOSED via `import` (no close-stamp `epic` event) → the provenance-scoped `story dissolve` carve-out reads the discriminator — behaviour differs from a verb-closed epic per the §8 dimension row | spec:§6.4, §7 R16 |
 | TC-SW-17 | E-TASK / park, then a status transition | contract | unit | `park` an OPEN task → `set-status IN-REVIEW` → `parked` cleared automatically with its events row | spec:§5.5, §6.2 |
 | TC-SW-18 | E-TASK / reopen's auto-unpark emits its event | char | unit | a parked terminal task — a row the `parked` CHECK forbids, so it is planted rather than driven — → `reopen --why R` → an `unpark` events row carrying "auto-cleared by status transition" is appended beside the `reopen` row, the same observable `set-status`'s auto-unpark produces. Re-pinned when #104 landed; the silent clearing this row pinned before — `parked` emptied with no `unpark` row — is the closed gap, and the contract half is TC-REG-10 | audit:second-pass §2.1; #104 |
-| TC-SW-19 | this reference §10 / re-import into a carrying instance | char | cli | `import` a corpus → `import` the same corpus again → today the worklog rows duplicate silently (the fixed contract is asserted by TC-EVENT-39, the `pending #130` row — #130 is an amendment-routed task and has no §10 regression row; this row pins today's sequence observable) | audit:second-pass; #130 |
+| TC-SW-19 | this reference §10 / re-import into a carrying instance | char | cli | `import` a corpus → `import` a corpus supplying worklog rows for the same epic again → the second import is refused `worklog-exists` and appends nothing, so the epic's seq high-water is the one the first import left. Re-pinned when #130 landed; the silent duplication this row pinned before — every row appended a second time, contiguous and `verify`-green — is the closed gap, and the contract half is TC-EVENT-39 (#130 is an amendment-routed task and has no §10 regression row) | audit:second-pass; #130 |
 | TC-SW-20 | this reference §3 / the table-backed machines (umbrella) | contract | prop | rapid state machine: random verb sequences over epics/stories/tasks/criteria/links with matrix-derived preconditions → after every action `verify` (full) exits 0 and no matrix-illegal state is reachable | the reference §3; spec:§5, §7 |
 | TC-SW-21 | this reference §3 / the table-backed machines × failure replay (umbrella) | contract | prop | any TC-SW-20 failure shrinks to a minimal action sequence and replays from the persisted failure file | format authority §5 |
 
@@ -2911,8 +2919,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 9: **1567 cases** across 28 section prefixes —
-`contract` 1342, `pending` 13, `char` 183, `regression` 29.
+As of revision 10: **1567 cases** across 28 section prefixes —
+`contract` 1343, `pending` 12, `char` 183, `regression` 29.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -2931,13 +2939,14 @@ As of revision 9: **1567 cases** across 28 section prefixes —
 | TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 29 | TC-SW | 21 |
 
-The `pending` cases trace to the routed amendment tasks #130,
+The `pending` cases trace to the routed amendment tasks
 #132, #133, #134 and to the owner design rulings #142 and #146 (#129 landed,
 its nine rows now `contract`; #128 landed, its twelve now `contract` too;
 #126 landed, its four with them; #135's facet (a) landed, TC-IMP-06 with
 it, while its facet (b) row waits on #142 and TC-TASK-153 on #146; #127
 landed, its three now `contract`; #131 landed, its five — the four
-`config set` refusals and the canonical-decimal fuzz row — with them);
+`config set` refusals and the canonical-decimal fuzz row — with them; #130
+landed, its one, TC-EVENT-39, with them);
 the `regression` rows to #93–#98 and #101–#123, one row per task. When one of those tasks
 lands, its `pending`/`regression` cases flip from expected-fail to
 required-pass, and the flip is the landing's acceptance evidence — phase

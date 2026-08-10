@@ -1,0 +1,82 @@
+# TC-EVENT-39 (#130): `import` REFUSES a corpus that supplies worklog rows for
+# an epic that already carries worklog rows in the instance (amendment
+# `reimport-into-a-carrying-epic-refuses`). The worklog is append-only — no
+# verb withdraws a row — so duplicated episodes are the one import mistake an
+# operator cannot repair without a restore. Before the amendment the second
+# import continued seq from the instance's high-water and appended every row
+# again: contiguous, R-rule-clean, `verify` green, and silent.
+#
+# The epics section refuses a re-declared epic first (`epic-exists`), so the
+# shape this case exercises is the one that reaches the worklog insert path: a
+# corpus trimmed to its worklog section, aimed at an epic already in the
+# instance.
+#
+# The legal shape survives: an epic that exists with ZERO worklog rows still
+# takes a worklog-bearing corpus — the "epic created live, history imported
+# once" flow, where no duplication is possible.
+
+exec git init
+expectexit 0 selftracked init
+
+# (1) The corpus lands: one epic, its story, two worklog rows.
+expectexit 0 selftracked import --file corpus.json --format json
+stdout '2 worklog row\(s\)'
+expectexit 0 selftracked epic show carrier
+stdout 'worklog: 1 S1 IN-PROGRESS'
+stdout 'worklog: 2 S1 BLOCKED-ON-OWNER'
+! stdout 'worklog: 3'
+
+# (2) The same worklog rows offered a second time are refused, and the refusal
+# is atomic. The corpus carries a task too, and tasks are inserted BEFORE the
+# worklog section, so the tracked dump — snapshotted immediately before the
+# import and compared byte for byte after it — proves the WHOLE batch rolled
+# back, not merely that the worklog was spared.
+cp .selftracked/dump.sql $WORK/before.sql
+expectexit 1 selftracked import --file again.json --format json
+stderr '"code":"worklog-exists"'
+stderr 'epic \\"carrier\\" already carries worklog rows'
+stderr 'append-only'
+cmp .selftracked/dump.sql $WORK/before.sql
+expectexit 0 selftracked list
+! stdout 'must not land'
+
+# The row count is unchanged: still exactly the two rows leg (1) wrote.
+expectexit 0 selftracked epic show carrier
+stdout 'worklog: 2 S1 BLOCKED-ON-OWNER'
+! stdout 'worklog: 3'
+
+# (3) The legal case: an epic created live carries no worklog rows, so a
+# worklog-bearing corpus for it still imports green.
+expectexit 0 selftracked epic create fresh --goal 'a live epic'
+expectexit 0 selftracked story add fresh --title 'a live story'
+expectexit 0 selftracked import --file live.json --format json
+stdout '1 worklog row\(s\)'
+expectexit 0 selftracked epic show fresh
+stdout 'worklog: 1 S1 IN-PROGRESS'
+
+expectexit 0 selftracked verify
+stdout '0 violation'
+
+-- corpus.json --
+{
+  "epics": [{"slug": "carrier", "goal": "the epic whose rows are already here"}],
+  "stories": [{"epic": "carrier", "id": "S1", "title": "t"}],
+  "worklog": [
+    {"epic": "carrier", "story": "S1", "state": "IN-PROGRESS", "date": "2026-01-01", "note": "first"},
+    {"epic": "carrier", "story": "S1", "state": "BLOCKED-ON-OWNER", "date": "2026-01-02", "note": "second"}
+  ]
+}
+-- again.json --
+{
+  "tasks": [{"title": "must not land", "date": "2026-01-03"}],
+  "worklog": [
+    {"epic": "carrier", "story": "S1", "state": "IN-PROGRESS", "date": "2026-01-01", "note": "first"},
+    {"epic": "carrier", "story": "S1", "state": "BLOCKED-ON-OWNER", "date": "2026-01-02", "note": "second"}
+  ]
+}
+-- live.json --
+{
+  "worklog": [
+    {"epic": "fresh", "story": "S1", "state": "IN-PROGRESS", "date": "2026-01-03", "note": "history"}
+  ]
+}

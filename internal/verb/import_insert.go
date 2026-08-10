@@ -764,8 +764,10 @@ func validateDupTarget(ctx context.Context, tx *sql.Tx, t taskRowIn) error {
 
 // insertWorklog orders each epic's episodes chronologically (by derived
 // date, stable tiebreak by input order — INV-269/443), assigns contiguous
-// seq, INSERTs in that order so the contiguity trigger sees them ascending,
-// and returns each epic's date-source map in seq order.
+// seq continuing from the epic's high-water, INSERTs in that order so the
+// contiguity trigger sees them ascending, and returns each epic's
+// date-source map in seq order. An epic whose high-water is non-zero is
+// refused instead of appended to.
 func (im *importer) insertWorklog(ctx context.Context, tx *sql.Tx,
 	episodes []resolvedEpisode,
 ) (map[string][]string, error) {
@@ -789,6 +791,20 @@ func (im *importer) insertWorklog(ctx context.Context, tx *sql.Tx,
 		base, err := maxSeq(ctx, tx, epic)
 		if err != nil {
 			return nil, err
+		}
+		// An epic that already carries worklog rows refuses the corpus that
+		// supplies more (amendment `reimport-into-a-carrying-epic-refuses`).
+		// The loop walks only epics the corpus supplies rows for, so a
+		// non-zero high-water here IS the collision. The refusal precedes
+		// every INSERT of this section and the transaction rejects the whole
+		// batch: the worklog is append-only, so rows appended twice can never
+		// be withdrawn. An epic with zero rows stays importable-into. The
+		// slug rides `bounded` and `%q` on `insertEpics`' reasoning — a
+		// corpus-supplied value never reaches a refusal message unbounded.
+		if base > 0 {
+			return nil, refuse("worklog-exists",
+				"epic %q already carries worklog rows; importing more would append duplicates "+
+					"the append-only worklog cannot withdraw", bounded(epic))
 		}
 		for i, ep := range rows {
 			seq := base + int64(i) + 1
