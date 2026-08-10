@@ -57,7 +57,16 @@ func seed(t *testing.T, db *sql.DB) {
 	exec1(t, db, `INSERT INTO artifacts (class, scope, relpath) VALUES ('research', '', 'x.md')`)
 	exec1(t, db, `INSERT INTO task_artifacts (task, artifact, role) VALUES (1, 1, 'home')`)
 	exec1(t, db, `INSERT INTO epic_artifacts (epic, artifact, role) VALUES ('e', 1, 'home')`)
-	exec1(t, db, `INSERT INTO events (at, entity, event) VALUES ('d', '#1', 'create')`)
+	// The events row carries a `detail` — the one column an edit's
+	// truncation reaches, and the one this fixture used to leave at its
+	// empty default, so `dump-utf8-lf-trailing-newline` never saw the
+	// path at all (#107). Its value is the shape `bounded` emits: two
+	// operands of 40 THREE-byte runes each, so the 40-rune prefix ends at
+	// byte 120 and a byte-wise cut at 40 would sever the 14th rune. What
+	// the serializer must do with those bytes is carry them through
+	// unaltered — the assertion is the fixture's, not the helper's.
+	exec1(t, db, `INSERT INTO events (at, entity, event, detail) VALUES ('d', '#1', 'create', ?)`,
+		"title: "+strings.Repeat("★", 40)+"…→"+strings.Repeat("◆", 40)+"…")
 }
 
 func TestSerializer(t *testing.T) {

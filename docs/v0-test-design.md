@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 8, 2026-08-10.
+Revision 9, 2026-08-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -61,6 +61,16 @@ the amendment proposal `chaining-clause-requires-executability` is open,
 and it asserts no correctness: a failure there is a question for the
 proposal. No existing row changes class, and §13's counts are recomputed
 by the script.
+Revision 9 records the seventh landing, task **#122**'s consequence: the
+amendment `terminal-epics-refuse-reopening-writes` made `criteria check`
+on a terminal epic record nothing, which is the first exception to the
+four rows that generalized over "any write verb". `TC-PAIR-03` and
+`TC-PAIR-17` name it — the pair is not regenerated, so a fresh pair stays
+fresh by being left alone and a stale one stays stale — while `TC-PAIR-27`
+and `TC-SW-01` record that the exception does **not** reach their
+refusal arm, the divergence check standing ahead of the transaction that
+decides to record nothing. `TC-REG-28` remains the row that asserts the
+exception itself. No row changes class and no row is added or removed.
 
 ## 1. How to read this document
 
@@ -2047,7 +2057,7 @@ write that creates an entity (high-water bumps) / a write that creates none
 |---|---|---|---|---|---|
 | TC-PAIR-01 | `PAIR / Creation` | contract | cli | empty repository → `init` → a tracked `dump.sql` and a first `STATE.md` render exist alongside the seeded roots, hooks and `.gitignore` entries | spec:§7, spec:§8.4, spec:§9 |
 | TC-PAIR-02 | `PAIR / Creation` | contract | cli | fresh `init` → `verify` → R1 green, the regenerated dump byte-equalling the tracked one, and the sidecar holds the hash of that dump | spec:§7 R1, spec:§8.4, spec:§9 |
-| TC-PAIR-03 | `PAIR / fresh (both equal their regeneration) × a write verb starts` | contract | cli | fresh pair → any write verb → stays fresh: the tail regenerates `dump.sql` **and** `STATE.md`, then updates the sidecar | spec:§8.3 |
+| TC-PAIR-03 | `PAIR / fresh (both equal their regeneration) × a write verb starts` | contract | cli | fresh pair → any write verb → stays fresh: the tail regenerates `dump.sql` **and** `STATE.md`, then updates the sidecar. One exception, and only one: `criteria check` on a **terminal** epic records nothing (§6.2's "records NOTHING" sentence, amendment `terminal-epics-refuse-reopening-writes`), so it regenerates nothing either and the pair stays fresh by having been left alone; TC-REG-28 asserts that arm | spec:§8.3, spec:§6.2 |
 | TC-PAIR-04 | `PAIR / fresh (both equal their regeneration) × dump` | contract | cli | fresh pair → `dump` → the dump half is rewritten byte-identically | spec:§8.1, spec:§8.3 |
 | TC-PAIR-05 | `PAIR / fresh (both equal their regeneration) × dump` | char | cli | fresh pair, `STATE.md` touched to a distinguishable render → `dump` → pin whether the verb also re-renders `STATE.md` | SS-27 |
 | TC-PAIR-06 | `PAIR / fresh (both equal their regeneration) × state` | contract | cli | fresh pair → `state` → the `STATE.md` half is rewritten identically; the dump half untouched, regenerating `STATE.md` being the verb's whole stated content | spec:§6.2, spec:§11.1 |
@@ -2061,7 +2071,7 @@ write that creates an entity (high-water bumps) / a write that creates none
 | TC-PAIR-14 | `PAIR / fresh (both equal their regeneration) × git pull / checkout / hand edit` | contract | cli | fresh pair → a git operation rewriting the tracked `dump.sql` → `→ externally changed` | spec:§8.4 |
 | TC-PAIR-15 | `PAIR / fresh (both equal their regeneration) × R1` | contract | cli | fresh pair, every DB-only rule (R6–R9, R12) clean → `verify` → R1 green on all three conjuncts | spec:§7 R1 (rev 3.59) |
 | TC-PAIR-16 | `PAIR / fresh (both equal their regeneration) × R1` | contract | cli | fresh pair with a DB-only rule violating → `verify` → conjunct 2 skipped entirely, the parse step included; conjuncts 1 and 3 still run | spec:§7 R1 (rev 3.59) |
-| TC-PAIR-17 | `PAIR / stale (a crash between DB commit and the render, or a session's pending writes) × a write verb starts` | contract | cli | stale pair → any write verb → `→ fresh`; the next write regenerates them | spec:§8.3 |
+| TC-PAIR-17 | `PAIR / stale (a crash between DB commit and the render, or a session's pending writes) × a write verb starts` | contract | cli | stale pair → any write verb → `→ fresh`; the next write regenerates them. One exception, and only one: `criteria check` on a **terminal** epic records nothing (§6.2's "records NOTHING" sentence, amendment `terminal-epics-refuse-reopening-writes`), so it regenerates nothing and the pair stays **stale** — the state moves on the next write that does record something; TC-REG-28 asserts that arm | spec:§8.3, spec:§6.2 |
 | TC-PAIR-18 | `PAIR / stale (a crash between DB commit and the render, or a session's pending writes) × dump` | contract | cli | stale pair → `dump` → the dump half `→ fresh`; whether the `STATE.md` half moves is the silence TC-PAIR-05 pins | spec:§8.3 |
 | TC-PAIR-19 | `PAIR / stale (a crash between DB commit and the render, or a session's pending writes) × state` | contract | cli | stale pair → `state` → the `STATE.md` half `→ fresh`, the dump half untouched | spec:§6.2, spec:§11.1 |
 | TC-PAIR-20 | `PAIR / stale (a crash between DB commit and the render, or a session's pending writes) × pre-commit hook` | contract | cli | stale pair, hooks activated → `git commit` → `→ fresh`, the hook running both verbs | spec:§9 |
@@ -2071,7 +2081,7 @@ write that creates an entity (high-water bumps) / a write that creates none
 | TC-PAIR-24 | `PAIR / stale (a crash between DB commit and the render, or a session's pending writes) × migration re-serialize` | contract | cli | stale pair, sidecar arm finding an external change → migration runs → it stays DB-side, writing neither half; both halves stale | spec:§8.4, spec:§8.6 |
 | TC-PAIR-25 | `PAIR / stale (a crash between DB commit and the render, or a session's pending writes) × git pull / checkout / hand edit` | contract | cli | stale pair → a git operation rewriting the tracked dump → `→ externally changed` | spec:§8.4 |
 | TC-PAIR-26 | `PAIR / stale (a crash between DB commit and the render, or a session's pending writes) × R1` | contract | cli | stale pair → full `verify` → **red**, reporting a dirty dump | spec:§7 R1 |
-| TC-PAIR-27 | `PAIR / externally changed (the divergence case) × a write verb starts` | contract | cli | tracked dump rewritten under the tracker → any write verb → refused **before any write**, the refusal naming both recoveries and the selecting test | spec:§8.4 |
+| TC-PAIR-27 | `PAIR / externally changed (the divergence case) × a write verb starts` | contract | cli | tracked dump rewritten under the tracker → any write verb → refused **before any write**, the refusal naming both recoveries and the selecting test. The records-nothing exception of TC-PAIR-03/17 (§6.2's "records NOTHING" sentence, amendment `terminal-epics-refuse-reopening-writes`, asserted by TC-REG-28) does **not** reach this row: the divergence check precedes the transaction that decides to record nothing, so `criteria check` on a terminal epic refuses here like every other write verb — assert it in that shape | spec:§8.4, spec:§6.2 |
 | TC-PAIR-28 | `PAIR / externally changed (the divergence case) × dump` | contract | cli | divergent state → `dump` → runs: re-derives the dump from the database and rewrites the sidecar, the sanctioned local-DB-is-good recovery | spec:§8.4 |
 | TC-PAIR-29 | `PAIR / externally changed (the divergence case) × state` | char | cli | divergent state → `state` → pin whether it runs or refuses, and with what code and exit | SS-49 |
 | TC-PAIR-30 | `PAIR / externally changed (the divergence case) × pre-commit hook` | char | cli | divergent state, hooks activated → `git commit` → pin the observed chain: `verify --fast` skips R1, no red rc arises, and `dump`/`state`/`git add` run unconditionally, performing the local-DB-is-good move the operator never chose | T-21; spec:§8.4 |
@@ -2831,7 +2841,7 @@ cell-address form for the `target` column, and no other row may take it.
 
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
-| TC-SW-01 | E-SIDECAR / matching × external dump edit, then a write verb | contract | cli | commit a good pair → edit tracked `dump.sql` externally → any write verb refuses the divergence; `dump` then regenerates the pair (local-DB-is-good recovery, an operator act) → the next write verb succeeds | spec:§8.4 |
+| TC-SW-01 | E-SIDECAR / matching × external dump edit, then a write verb | contract | cli | commit a good pair → edit tracked `dump.sql` externally → any write verb refuses the divergence; `dump` then regenerates the pair (local-DB-is-good recovery, an operator act) → the next write verb succeeds. The refusal arm admits no exception — the divergence check precedes the transaction — but the succeeding arm has one: `criteria check` on a **terminal** epic succeeds while recording nothing and moving no sidecar (§6.2's "records NOTHING" sentence, amendment `terminal-epics-refuse-reopening-writes`, asserted by TC-REG-28), so the third step is driven by a verb that does record | spec:§8.4, spec:§6.2 |
 | TC-SW-02 | E-SIDECAR / divergence refusal message names both directions | pending | cli | same setup as TC-SW-01 → the refusal names both recovery directions and the selecting git test | pending #132 |
 | TC-SW-03 | E-SIDECAR / absent × write verb, then `init --force` | contract | cli | delete `.selftracked/dump.hash` → a write verb refuses outright (the first pre-comparison arm) → `init --force` regenerates the derived pair and sidecar from the read-only DB → the write verb succeeds | spec:§8.4 (rev 3.56), spec:§9 (rev 3.47) |
 | TC-SW-04 | E-SIDECAR / tracked dump absent × write verb | contract | cli | delete tracked `dump.sql` with the sidecar present → the write verb's refusal is the second pre-comparison arm's own message, distinct from TC-SW-03's | spec:§8.4 (rev 3.56) |
