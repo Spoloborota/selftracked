@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -137,6 +138,18 @@ func pathRootDoorInvariant(t *testing.T, raw string) {
 // `unchanged` is what the row held before the door ran: the empty string
 // where the door would have created it, the incumbent root where it would
 // have re-rooted an existing one.
+//
+// Two oracles judge an accepted value, and both are deliberate. The first is
+// independent of the code under test — `assertBoundIndependently`
+// reads the stored bytes and calls nothing from `pathroot` — because all
+// three doors reach that one package: an assertion phrased in the package's
+// own predicate can only discover the doors disagreeing, never a wrong
+// answer they all share, so an escaping root that `Bound` wrongly admits
+// would be waved through by its own approval. The second keeps calling
+// `pathroot.Clean`/`Bound`, which the first cannot replace: the stored value
+// must be the cleaned spelling of *this* raw value, and that
+// Clean-idempotence has no shape a reader can check from the bytes alone.
+// The independent block runs first, so it fails on its own terms.
 func assertStored(t *testing.T, door, raw, stored string, accepted bool, unchanged string) {
 	t.Helper()
 
@@ -148,15 +161,52 @@ func assertStored(t *testing.T, door, raw, stored string, accepted bool, unchang
 
 		return
 	}
+	assertBoundIndependently(t, door, raw, stored)
 	if err := pathroot.Bound(stored); err != nil {
 		t.Fatalf("%s stored an out-of-bound root %q for %q: %v", door, stored, raw, err)
 	}
 	if want := pathroot.Clean(raw); stored != want {
 		t.Fatalf("%s stored %q for %q; want the cleaned form %q", door, stored, raw, want)
 	}
-	for _, r := range stored {
-		if r < 0x20 || r == 0x7f {
-			t.Fatalf("%s stored a control character in %q", door, stored)
+}
+
+// assertBoundIndependently states §5.2's bound as observable shape, derived
+// from `value` alone with the standard library and nothing from `pathroot`:
+// a repo-relative root is not absolute, holds no `..` segment, is neither
+// the repository itself nor empty, and carries no control byte. Each clause
+// is checkable against the spec's prose rather than against the
+// implementation, which is the whole point — see `assertStored` for why the
+// package's own predicate cannot be the only judge here.
+//
+// Separators: a `..` segment and a leading separator are looked for under
+// both `/` and `\`, because the dump is portable and a root that escapes
+// only once read on a platform where `\` separates is still an escape. A
+// backslash *inside* a segment is not flagged: on this platform it is a
+// legal filename byte that `filepath.Clean` keeps and §5.2 does not refuse,
+// so banning it outright would assert a bound the spec never states.
+func assertBoundIndependently(t *testing.T, door, raw, value string) {
+	t.Helper()
+
+	if value == "" || value == "." {
+		t.Fatalf("%s admitted %q as the root for %q: that is the repository itself",
+			door, value, raw)
+	}
+	if strings.HasPrefix(value, "/") || strings.HasPrefix(value, `\`) || filepath.IsAbs(value) {
+		t.Fatalf("%s admitted the absolute root %q for %q", door, value, raw)
+	}
+	isSep := func(r rune) bool { return r == '/' || r == '\\' }
+	for _, segment := range strings.FieldsFunc(value, isSep) {
+		if segment == ".." {
+			t.Fatalf("%s admitted the escaping root %q for %q: it holds a %q segment",
+				door, value, raw, "..")
+		}
+	}
+	// A byte scan, which subsumes the rune scan this check replaced: every
+	// ASCII control byte is one, and a multi-byte rune's bytes are all
+	// >= 0x80.
+	for i := range len(value) {
+		if b := value[i]; b < 0x20 || b == 0x7f {
+			t.Fatalf("%s admitted a control byte 0x%02x in root %q for %q", door, b, value, raw)
 		}
 	}
 }
@@ -169,6 +219,13 @@ func checkRootRefusal(t *testing.T, door, raw string, err error) {
 	t.Helper()
 
 	if err == nil {
+		// The same two oracles as `assertStored`, for the same reason
+		// (E-1): the independent one first, judging the lexical normal form
+		// of what the door was handed. The normal form is re-derived here
+		// from the standard library rather than taken from `pathroot.Clean`,
+		// so a `Clean` that stopped cleaning would be caught rather than
+		// agreed with.
+		assertBoundIndependently(t, door, raw, filepath.ToSlash(filepath.Clean(raw)))
 		if bound := pathroot.Bound(raw); bound != nil {
 			t.Fatalf("%s accepted the out-of-bound root %q (%v)", door, raw, bound)
 		}
