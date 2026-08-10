@@ -1,0 +1,36 @@
+# The catalog's spine through the built binary: a fresh instance scaffolds,
+# an epic opens and activates, a story travels PLANNED -> READY ->
+# IN-PROGRESS -> DONE citing a REAL commit, and the tracker still verifies
+# green afterwards. Every exit code is asserted literally.
+
+exec git init
+expectexit 0 selftracked init
+stdout 'initialized selftracked'
+exists .selftracked/dump.sql
+exists STATE.md
+
+# A real commit, and its real hash: the DONE worklog row's commits cell is
+# resolved by verify's R5 through git itself, so a made-up token would turn
+# the closing verify red for the wrong reason.
+exec git add -A
+exec git commit -m 'scaffold the tracker'
+gitsha SEED
+
+expectexit 0 selftracked epic create flow --goal 'prove the binary end to end'
+expectexit 0 selftracked epic activate flow
+expectexit 0 selftracked story add flow --title 'the first story'
+expectexit 0 selftracked story ready flow S1
+expectexit 0 selftracked story start flow S1
+
+# done takes both citations or neither: the pair is the evidence.
+expectexit 1 selftracked story done flow S1 --commits $SEED
+stderr 'requires --commits and --gate'
+expectexit 0 selftracked story done flow S1 --commits $SEED --gate 'make gates'
+
+# The write reached the tracked dump, hash included.
+grep 'prove the binary end to end' .selftracked/dump.sql
+grep $SEED .selftracked/dump.sql
+
+# ...and the instance is consistent: no red rule, exit 0.
+expectexit 0 selftracked verify
+stdout '0 violation'

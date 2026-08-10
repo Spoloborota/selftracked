@@ -1,0 +1,21 @@
+# A refusal, at the surface a caller actually meets. `create --status DONE`
+# asks for a terminal status, which only import may produce: the call is
+# understood and denied, so the exit code is 1 and not 2, the diagnostic is
+# the one-line coded error object on stderr, and stdout stays byte-empty.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 1 selftracked create --title 'terminal on arrival' --status DONE
+stderr '^\{"error":\{"code":"status","message":".*terminal statuses exist only via import"\}\}$'
+! stdout .
+
+# 1 is not 2: an unknown verb is a usage error, and the two codes must not
+# collapse into "nonzero".
+expectexit 2 selftracked frobnicate
+stderr '"code":"usage"'
+
+# The refused create left nothing behind — no row, no dump line.
+! grep 'terminal on arrival' .selftracked/dump.sql
+expectexit 0 selftracked verify
+stdout '0 violation'

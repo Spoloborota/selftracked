@@ -1,0 +1,21 @@
+# The dump is the reviewable artifact, so it must be a pure function of the
+# database: two consecutive runs over an unchanged instance produce the same
+# bytes, and --stdout produces those same bytes again. Compared with cmp,
+# byte for byte, not by eye.
+
+exec git init
+expectexit 0 selftracked init
+expectexit 0 selftracked create --title 'a task to serialize'
+expectexit 0 selftracked create --title 'and another' --status OPEN
+
+expectexit 0 selftracked dump
+exists .selftracked/dump.hash
+cp .selftracked/dump.sql first.sql
+
+expectexit 0 selftracked dump
+cmp first.sql .selftracked/dump.sql
+
+# The piped rendering is the same artifact, not a second formatting of it.
+expectexit 0 selftracked dump --stdout
+cp stdout piped.sql
+cmp piped.sql .selftracked/dump.sql

@@ -17,7 +17,7 @@ BIN     := bin/selftracked
 
 .PHONY: help
 help: ## List the targets
-	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z-]*:.*## / {printf "  \033[1m%-13s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z0-9-]*:.*## / {printf "  \033[1m%-13s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 .PHONY: build
 build: ## Compile every package
@@ -31,6 +31,28 @@ binaries: ## Build bin/selftracked and its strk alias from the one main
 .PHONY: test
 test: ## Run the tests (race detector needs cgo; repo is otherwise cgo-free)
 	CGO_ENABLED=1 $(GO) test -race $(PKGS)
+
+.PHONY: test-e2e
+test-e2e: ## Run the testscript e2e suite (the built binary, fresh work dirs)
+	$(GO) test -count=1 ./test/e2e
+
+# One number for the whole system, not two half-numbers. The unit leg writes
+# raw coverage pods instead of a text profile so both legs speak the same
+# format, and `covdata` — not a concatenation — does the merging. No floor is
+# set: the specification asks for the honest number first, and a threshold is
+# the owner's call once the number exists.
+.PHONY: coverage
+coverage: ## Unit + e2e coverage, merged, as a single total
+	@set -eu; \
+	dir=$$(mktemp -d); \
+	trap 'rm -rf "$$dir"' EXIT INT TERM; \
+	mkdir -p "$$dir/unit" "$$dir/e2e"; \
+	$(GO) test -cover -coverpkg=$(PKGS) $(PKGS) -args -test.gocoverdir="$$dir/unit" \
+		>"$$dir/unit.log" 2>&1 || { cat "$$dir/unit.log" >&2; exit 1; }; \
+	GOCOVERDIR="$$dir/e2e" $(GO) test -count=1 ./test/e2e \
+		>"$$dir/e2e.log" 2>&1 || { cat "$$dir/e2e.log" >&2; exit 1; }; \
+	$(GO) tool covdata textfmt -i="$$dir/unit,$$dir/e2e" -o "$$dir/merged.txt"; \
+	$(GO) tool cover -func="$$dir/merged.txt" | tail -1
 
 .PHONY: vet
 vet: ## Run go vet
@@ -83,7 +105,7 @@ probe-gofix: ## Re-prove the undocumented `go fix -diff` exit-code behaviour
 # SessionStart hook run bin/selftracked off PATH, and a gates run is the
 # natural moment the working binary must match the code it just proved.
 .PHONY: gates
-gates: build vet test lint fix-check vuln check-pins check-copies binaries ## Everything a stage close needs
+gates: build vet test lint fix-check vuln check-pins check-copies test-e2e binaries ## Everything a stage close needs
 
 .PHONY: clean
 clean: ## Remove build output
