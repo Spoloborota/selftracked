@@ -1,10 +1,14 @@
 package verb
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/Spoloborota/selftracked/internal/ref"
 	"github.com/Spoloborota/selftracked/internal/schema"
 )
 
@@ -39,5 +43,82 @@ func TestLinkRolesMatchTheSchema(t *testing.T) {
 		if !slices.Equal(got, linkRoles) {
 			t.Errorf("link table %d: ddl.sql has %v, linkRoles has %v", i, got, linkRoles)
 		}
+	}
+}
+
+// TestLinkPathRefusalsBoundTheValuesTheyEcho covers the artifact door's three
+// PRE-EXISTING raw echoes — the ones that predate the constraint class's
+// composed messages and were therefore never covered by TC-REG-19's bound
+// legs. Each pastes a caller-supplied value into a diagnostic another agent
+// reads: the relpath and the class of the two containment refusals, and the
+// whole resolved path of the not-found one.
+//
+// `bounded` is the whole fix; the QUOTING is deliberately left as it was. The
+// two containment refusals already rode `%q`, and `file not found:` prints
+// its path unquoted the way §6.3's example shows — a refusal's shape is what
+// the operator greps for, and this landing changes what it can carry, not
+// how it reads.
+func TestLinkPathRefusalsBoundTheValuesTheyEcho(t *testing.T) {
+	const tail = "-payload"
+	long := strings.Repeat("z", 200) + tail
+	cut := func(s string) string { return string([]rune(s)[:editPrefix]) + "…" }
+
+	// The symlink leg needs a real escape on disk: a file OUTSIDE the root
+	// that a name inside it points at. The lexical checks alone admit it,
+	// which is why the layer exists.
+	dir := t.TempDir()
+	t.Chdir(dir)
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "x.md"), []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "linkroot"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(outside, "x.md"), filepath.Join(dir, "linkroot", "x.md")); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name string
+		body func() error
+		want string
+	}{{
+		name: "an escaping relpath bounds the relpath and the class",
+		body: func() error {
+			_, err := containedPath(ref.Ref{Class: long, Rel: "../" + long}, "linkroot", 0)
+
+			return err
+		},
+		want: `"` + cut("../"+long) + `" escapes the ` + cut(long) + " root",
+	}, {
+		name: "a missing file bounds the resolved path",
+		body: func() error {
+			return realFileUnderRoot(ref.Ref{Class: "run", Rel: "absent.md"}, long, "absent.md")
+		},
+		want: "file not found: " + cut(long+"/absent.md"),
+	}, {
+		name: "a symlink escape bounds the class",
+		body: func() error {
+			return realFileUnderRoot(ref.Ref{Class: long, Rel: "x.md"}, "linkroot", "x.md")
+		},
+		want: `"x.md" resolves outside the ` + cut(long) + " root",
+	}} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.body()
+			if err == nil {
+				t.Fatal("the call must be refused")
+			}
+			msg := err.Error()
+			if !strings.Contains(msg, tc.want) {
+				t.Fatalf("message must read %q, got %q", tc.want, msg)
+			}
+			if strings.Contains(msg, tail) {
+				t.Fatalf("the bound must drop the payload tail, got %q", msg)
+			}
+			if strings.Contains(msg, strings.Repeat("z", editPrefix+1)) {
+				t.Fatalf("the echo exceeds the %d-rune bound: %q", editPrefix, msg)
+			}
+		})
 	}
 }

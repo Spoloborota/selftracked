@@ -40,10 +40,10 @@ expectexit 0 selftracked edit epic:demo-run/S1 --dod '$ true'
 expectexit 0 selftracked edit epic:demo-run/S2 --dod '$ true'
 expectexit 0 selftracked story ready demo-run S1
 expectexit 0 selftracked story start demo-run S1
-expectexit 0 selftracked story done demo-run S1 --commits abc123 --gate 'go test'
+expectexit 0 selftracked story done demo-run S1 --commits abc1234 --gate 'go test'
 expectexit 0 selftracked story ready demo-run S2
 expectexit 0 selftracked story start demo-run S2
-expectexit 0 selftracked story done demo-run S2 --commits def456 --gate 'go test'
+expectexit 0 selftracked story done demo-run S2 --commits def4567 --gate 'go test'
 expectexit 0 selftracked edit 2 --detach
 expectexit 0 selftracked epic close demo-run
 stdout 'CLOSED'

@@ -44,6 +44,13 @@ func worklogAdd(e *cli.Env, slug, story, state, commits, gate, review, note stri
 	if err := validateWorklogText(slug, story, state, commits, gate, review, note); err != nil {
 		return err
 	}
+	// The same commits gate `story done` runs (amendment
+	// `worklog-commits-shape-is-gated`): both doors write the column, so both
+	// answer for its domain. An empty `--commits` stays admissible here — a
+	// V-row or a correction may cite nothing.
+	if err := checkCommitsShape(commits); err != nil {
+		return err
+	}
 	// A V-row is the spec's `V-[0-9]+` shape (§7 R4), not a bare `V-`
 	// prefix: the worklog is append-only, so a malformed shape admitted
 	// here would sit R4-red forever. Deliberately stricter than R4's

@@ -37,6 +37,15 @@ var (
 	// the whole-repository root would make the class's R3 check a duplicate
 	// of R2 and let the root itself be filed as an artifact.
 	ErrWholeRepo = errors.New("is the repository itself; a path root names a directory inside it")
+	// ErrBackslash is a root carrying a backslash anywhere in it (amendment
+	// `path-roots-refuse-backslash`, task #149). Portable-strict: `\` is a
+	// separator on Windows and a legal name byte on unix, so one stored row
+	// names one directory on one platform and a different one on another —
+	// and the forward-slash normal form cannot tell the two readings apart.
+	// A byte whose meaning flips with the platform cannot enter a portable
+	// dictionary.
+	ErrBackslash = errors.New(
+		"contains a backslash; a path root is spelled with forward slashes on every platform")
 )
 
 // Clean is the stored form of a root: cleaned, forward-slash. Every door
@@ -63,6 +72,14 @@ func Check(raw string) (string, error) {
 // hold an uncleaned value, and R2 must judge what that value means, not how
 // it is spelled.
 func Bound(root string) error {
+	// The backslash test reads the RAW argument, ahead of cleaning: on
+	// Windows `Clean` turns a backslash into the separator and `ToSlash`
+	// then erases it, so the cleaned form cannot answer the question this
+	// shape asks. Testing the raw value is what makes the three doors refuse
+	// the same root wherever they run.
+	if strings.ContainsRune(root, '\\') {
+		return ErrBackslash
+	}
 	clean := Clean(root)
 	switch {
 	case clean == "." || clean == "":

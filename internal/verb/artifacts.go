@@ -25,6 +25,9 @@ const (
 	evUnarchive = "unarchive"
 	roleHome    = "home"
 	roleRun     = "run"
+	// artifactRefArg names the artifact positional in a refusal, the way
+	// the usage lines of `link`/`unlink` spell it.
+	artifactRefArg = "class[@scope]:relpath"
 )
 
 // ArtifactVerbs returns the S5b `link` catalog entry (with its unlink and
@@ -93,10 +96,24 @@ func linkTarget(tok string) (ref.Ref, error) {
 	return r, nil
 }
 
+// artifactRef parses the `class[@scope]:relpath` positional every artifact
+// verb takes.
+//
+// §8.1's control-character gate runs FIRST, ahead of the §4 grammar and with
+// its own code (task #105): `link` writes this token's relpath verbatim into
+// `artifacts.relpath` and into the events entity, and a newline there splits
+// the dump row — after which `load --force` refuses the tracked dump (exit 2)
+// and R1 stays red, since the artifacts table carries a no-delete trigger and
+// no verb rewrites a relpath. Gating the whole token screens the class and
+// scope halves with it, and the sibling doors (`unlink`, `link
+// archive|unarchive`) inherit the screen from the one parse.
 func artifactRef(tok string) (ref.Ref, error) {
+	if err := validateText(artifactRefArg, tok); err != nil {
+		return ref.Ref{}, err
+	}
 	r, err := ref.Parse(tok)
 	if err != nil || r.Kind != ref.Artifact {
-		return r, refuse("usage", "%q is not a class[@scope]:relpath artifact reference", tok)
+		return r, refuse("usage", "%q is not a class[@scope]:relpath artifact reference", bounded(tok))
 	}
 	return r, nil
 }
@@ -298,11 +315,17 @@ func ensureArtifact(ctx context.Context, tx *sql.Tx, art ref.Ref) (int64, error)
 // containedPath enforces §6.2's containment (no .. escapes, no absolute
 // paths — root registration is what retention and R3 reason about) and
 // the existence rule (the file must exist unless the class is ephemeral).
+//
+// Both halves of the refusal are BOUNDED (#112's discipline, applied to this
+// door by #155's landing): the relpath and the class come from the caller's
+// argv, and a diagnostic an agent reads must not become the payload. The
+// quoting stays as it was — %q where the message already quoted — so the
+// shapes §6.3's examples show are unchanged.
 func containedPath(art ref.Ref, root string, ephemeral int64) (string, error) {
 	clean := filepath.ToSlash(filepath.Clean(art.Rel))
 	if filepath.IsAbs(art.Rel) || clean == ".." || strings.HasPrefix(clean, "../") {
 		return "", refuse("containment", "%q escapes the %s root; relpaths resolve inside their registered root",
-			art.Rel, art.Class)
+			bounded(art.Rel), bounded(art.Class))
 	}
 	if ephemeral == 0 {
 		if err := realFileUnderRoot(art, root, clean); err != nil {
@@ -332,7 +355,11 @@ func realFileUnderRoot(art ref.Ref, root, clean string) error {
 	base := rootedAtRepo(root)
 	full := filepath.Join(base, clean)
 	if _, err := os.Stat(full); err != nil {
-		return refuse("not-found", "file not found: %s", full)
+		// The path is composed from the dictionary root and the caller's
+		// relpath, so it is bounded like every other echoed value; it keeps
+		// the UNQUOTED shape §6.3's example prints, the diagnostic being the
+		// reader's answer to "which base was used".
+		return refuse("not-found", "file not found: %s", bounded(full))
 	}
 	realRoot, err := filepath.EvalSymlinks(base)
 	if err != nil {
@@ -346,7 +373,7 @@ func realFileUnderRoot(art ref.Ref, root, clean string) error {
 	if err != nil || rel == ".." || strings.HasPrefix(filepath.ToSlash(rel), "../") {
 		return refuse("containment",
 			"%q resolves outside the %s root (symlink escape); the real file must live under the registered root",
-			art.Rel, art.Class)
+			bounded(art.Rel), bounded(art.Class))
 	}
 	return nil
 }

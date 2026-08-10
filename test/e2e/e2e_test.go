@@ -35,6 +35,35 @@ import (
 // suite; repeating it here would buy a second copy of the same binary.
 const binaryName = "selftracked"
 
+// runeVars carries the §8.1 boundary runes into the scripts. A script line
+// cannot hold a raw control byte — the parser splits unquoted arguments on
+// tab, and a newline ends the line — so the bytes travel as environment
+// values and a scenario writes `cls${CTRL_LF}x`. testscript expands an
+// UNQUOTED argument and does not resplit the result, so the expansion lands
+// inside one argv element, which is exactly the shape a hostile caller
+// passes.
+//
+// The set is §8.1's boundary, not a sample: the two refused classes (a rune
+// below 0x20 and DEL) on both sides of their limits, and the three runes a
+// naive "is it printable" test would refuse with them — U+0080 is a C1
+// control that §8.1 does not name, and U+2028 is a line separator that the
+// one-line dump grammar tolerates because SQLite's parser does not treat it
+// as one.
+//
+// Every byte is written as an ESCAPE rather than pasted in: a control
+// character sitting in a tracked source file is invisible to the reader and
+// to a review diff.
+var runeVars = []string{
+	"CTRL_TAB=\t",   // 0x09 \u2014 refused
+	"CTRL_LF=\n",    // 0x0a \u2014 refused; the byte that splits a dump row
+	"CTRL_US=\x1f",  // 0x1f \u2014 refused, the top of the low range
+	"CTRL_DEL=\x7f", // 0x7f \u2014 refused
+	"OK_SPACE= ",    // 0x20 \u2014 stored, the first rune above the low range
+	"OK_TILDE=~",    // 0x7e \u2014 stored, the last rune below DEL
+	"OK_C1=\u0080",  // U+0080 \u2014 stored: \u00a78.1 names 0x7f, not the C1 block
+	"OK_LS=\u2028",  // U+2028 \u2014 stored: not a byte the dump grammar breaks on
+}
+
 func TestMain(m *testing.M) {
 	os.Exit(runSuite(m))
 }
@@ -125,6 +154,7 @@ func TestScripts(t *testing.T) {
 				"GIT_CONFIG_GLOBAL="+os.DevNull,
 				"GIT_CONFIG_SYSTEM="+os.DevNull,
 			)
+			env.Vars = append(env.Vars, runeVars...)
 
 			return nil
 		},

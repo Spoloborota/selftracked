@@ -1,0 +1,97 @@
+# TC-REG-11 (#105; this reference §2.2 / invariant 2, E-PATH / Creation
+# (paths set, paths move), E-TASK / §5.5.2 × link): §8.1's control-character
+# gate — "control characters are refused at write time" — now runs on the
+# three write-verb positionals that skipped it. `paths set` and `paths move`
+# validated ROOT and --note but not their leading CLASS[@SCOPE] token, and
+# `link` validated nothing on its `class[@scope]:relpath`, whose relpath is
+# stored verbatim.
+#
+# What the hole cost, and why it is a regression case rather than a hardening
+# nicety: the accepted bytes reached `path_dictionary.class`/`.scope`,
+# `artifacts.relpath` and the `events` entity, a newline among them SPLIT the
+# dump row, and from there `load --force` exits 2 on the §8.5 whitelist
+# grammar while `verify` reports R1 red on the tracked dump. No verb repairs
+# it: nothing rewrites a relpath or a class, and both tables carry no-delete
+# triggers. `import` gated the same columns already, so the two producers of
+# one column disagreed about one byte.
+#
+# The boundary is asserted in both directions, because a gate that refuses
+# too much is the other way to break this door: 0x1f and 0x7f are refused,
+# and 0x20, 0x7e, U+0080 and U+2028 are STORED — §8.1 names runes below 0x20
+# and DEL, not "unprintable", so the C1 block and the Unicode line separator
+# stay legal bytes that the one-line dump grammar carries.
+#
+# The bytes travel through the suite's ${CTRL_*}/${OK_*} environment values:
+# a script line cannot hold a raw control byte (see runeVars in e2e_test.go).
+# Every refused token carries the marker `nope` so one negated grep can
+# assert that nothing from a refusal reached the tracked dump — which holds
+# path_dictionary, artifacts and events alike.
+
+exec git init
+expectexit 0 selftracked init
+exec git add -A
+exec git commit -m 'scaffold the tracker'
+expectexit 0 selftracked create --title 'a task'
+
+# --- the three gated tokens, one refusal each ---
+
+# (1) `paths set`, TAB in the class half.
+expectexit 1 selftracked paths set nope-tab${CTRL_TAB}x work/runs
+stderr '"code":"control-chars"'
+stderr 'CLASS\[@SCOPE\] contains a control character \(0x09\)'
+
+# (2) `paths move`, LF in the class of a CLASS@SCOPE token — the byte that
+# splits a dump row. The gate stands ahead of the dictionary lookup, so no
+# registered row is needed to reach it.
+expectexit 1 selftracked paths move nope-lf${CTRL_LF}y@s work/runs
+stderr '"code":"control-chars"'
+stderr 'CLASS\[@SCOPE\] contains a control character \(0x0a\)'
+
+# (3) `link`, DEL in the relpath. `run` is ephemeral, so the call reaches the
+# gate rather than the existence rule.
+expectexit 1 selftracked link '#1' run:nope-del${CTRL_DEL}.txt --role evidence
+stderr '"code":"control-chars"'
+stderr 'class\[@scope\]:relpath contains a control character \(0x7f\)'
+
+# The refusal names the code point and never echoes the byte itself: the
+# reader of the diagnostic is another agent's terminal.
+! stderr 'nope-del'
+
+# --- the boundary, refused side: 0x1f is the top of the low range ---
+
+expectexit 1 selftracked paths set nope-us${CTRL_US}z work/runs
+stderr '"code":"control-chars"'
+stderr 'contains a control character \(0x1f\)'
+expectexit 1 selftracked link '#1' run:nope-us${CTRL_US}.txt --role evidence
+stderr '"code":"control-chars"'
+stderr 'contains a control character \(0x1f\)'
+
+# --- the boundary, stored side: 0x20, 0x7e, U+0080 and U+2028 pass ---
+
+expectexit 0 selftracked paths set keptspace${OK_SPACE}tail work/runs
+expectexit 0 selftracked paths set kepttilde${OK_TILDE}tail work/runs
+expectexit 0 selftracked paths set keptc1${OK_C1}tail work/runs
+expectexit 0 selftracked paths set keptls${OK_LS}tail work/runs
+expectexit 0 selftracked link '#1' run:keptc1${OK_C1}.txt --role evidence
+expectexit 0 selftracked link '#1' run:keptls${OK_LS}.txt --role evidence
+
+grep 'keptspace' .selftracked/dump.sql
+grep 'kepttilde' .selftracked/dump.sql
+grep 'keptc1' .selftracked/dump.sql
+grep 'keptls' .selftracked/dump.sql
+
+# --- nothing a refusal touched reached the database ---
+
+# One grep over the tracked dump covers all three sinks: path_dictionary,
+# artifacts and events are serialized into the same file.
+! grep 'nope' .selftracked/dump.sql
+
+# --- and the dump the stored runes DID reach still parses ---
+
+# The §8.5 whitelist grammar is one statement per line, so this is the
+# assertion the newline used to break: `load --force` replays the tracked
+# dump into a fresh database (exit 2 pre-fix, on the split row), and `verify`
+# reads R1 over the same file.
+expectexit 0 selftracked load --force
+expectexit 0 selftracked verify
+stdout '0 violation'

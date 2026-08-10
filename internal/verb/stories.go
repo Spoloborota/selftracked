@@ -324,6 +324,14 @@ func storyDoneVerb(e *cli.Env, slug, sid, commits, gate, review string) error {
 			return err
 		}
 	}
+	// The commits three-form domain, gated at write time (amendment
+	// `worklog-commits-shape-is-gated`). It runs after §8.1's screen so a
+	// control byte is still named as one, and before the transaction: a
+	// mistyped cell that reaches the append-only worklog cannot be taken
+	// back by any verb.
+	if err := checkCommitsShape(commits); err != nil {
+		return err
+	}
 	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
 		return moveStory(context.Background(), tx, slug, sid, move{
 			sources: []string{storyInProgress}, target: storyDone,

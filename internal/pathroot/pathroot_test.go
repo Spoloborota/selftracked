@@ -41,6 +41,20 @@ func TestBoundClassifiesEveryShape(t *testing.T) {
 		{"...", nil}, // three dots is an ordinary directory name
 		{"..a", nil},
 		{" ", nil}, // in bound: odd, but §5.2 refuses three shapes, not oddity
+		// The fourth shape (amendment `path-roots-refuse-backslash`, task
+		// #149): a backslash ANYWHERE, portable-strict. On unix it is a
+		// legal byte inside one segment and the forward-slash normal form
+		// keeps it; on Windows it is the separator, so the same stored row
+		// would name a different directory. The test asserts the raw value,
+		// which is what makes the answer the same on both platforms — a
+		// cleaned value has already lost the distinction on Windows.
+		{`a\b`, pathroot.ErrBackslash},
+		{`docs\research`, pathroot.ErrBackslash},
+		{`docs/research\notes`, pathroot.ErrBackslash},
+		{`\`, pathroot.ErrBackslash},
+		{`\\server\share`, pathroot.ErrBackslash},
+		{`docs\`, pathroot.ErrBackslash},
+		{`a\..\b`, pathroot.ErrBackslash},
 	} {
 		t.Run(tc.root, func(t *testing.T) {
 			t.Parallel()
@@ -74,7 +88,7 @@ func TestCheckReturnsTheStoredForm(t *testing.T) {
 			t.Fatalf("Check(%q) = %q; want %q", raw, got, want)
 		}
 	}
-	for _, raw := range []string{"/abs", "../out", ".", ""} {
+	for _, raw := range []string{"/abs", "../out", ".", "", `a\b`} {
 		got, err := pathroot.Check(raw)
 		if err == nil {
 			t.Fatalf("Check(%q) accepted an out-of-bound root", raw)

@@ -30,12 +30,12 @@ stderr 'V-rows are post-close validation; epic \\"wl\\" is ACTIVE; story \\"S1\\
 # Corrections: target must exist, be original, same story, same state.
 expectexit 0 selftracked story ready wl S1
 expectexit 0 selftracked story start wl S1
-expectexit 0 selftracked story done wl S1 --commits abc --gate g
+expectexit 0 selftracked story done wl S1 --commits abc1234 --gate g
 expectexit 1 selftracked worklog add wl --story S1 --state DONE --corrects 99
 stderr 'no worklog row 99'
 expectexit 1 selftracked worklog add wl --story S1 --state IN-PROGRESS --corrects 2
 stderr 'mirrors the corrected row'
-expectexit 0 selftracked worklog add wl --story S1 --state DONE --corrects 2 --commits abc --gate g --note 'true date: 2026-07-01 (git author date of abc)'
+expectexit 0 selftracked worklog add wl --story S1 --state DONE --corrects 2 --commits abc1234 --gate g --note 'true date: 2026-07-01 (git author date of abc1234)'
 grep 'true date: 2026-07-01' .selftracked/dump.sql
 
 # A correction targeting a DIFFERENT story is refused (cross-story).
@@ -53,7 +53,7 @@ stderr 'usage'
 # After the epic closes, V-rows flow.
 expectexit 0 selftracked story ready wl S2
 expectexit 0 selftracked story start wl S2
-expectexit 0 selftracked story done wl S2 --commits def --gate g
+expectexit 0 selftracked story done wl S2 --commits def4567 --gate g
 expectexit 0 selftracked epic close wl
 expectexit 0 selftracked worklog add wl --story V-1 --state DONE --note 'post-close validation run'
 grep 'V-1' .selftracked/dump.sql

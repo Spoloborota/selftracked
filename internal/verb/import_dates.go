@@ -90,6 +90,67 @@ func isCitationToken(tok string) bool {
 		shaShape.MatchString(strings.Trim(after, "."))
 }
 
+// legacyReason is the `<why>` half of a `legacy: <why>` cell: whatever
+// follows the prefix, trimmed. An empty result means the cell is a bare
+// prefix and carries no reason at all.
+func legacyReason(cell string) string {
+	return strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(cell), "legacy:"))
+}
+
+// commitsFormOK reports whether a commits cell is one of §5.7's three forms:
+// a sha of 7-40 hex digits, `<sha>..<sha>`, or `legacy: <why>`. It answers
+// from `classifyCommits` — the classifier `import` already resolves dates by
+// — so the write-time gate and the import door cannot drift into two
+// readings of one column's domain. The empty cell is not one of the forms
+// and answers false here; what an empty `--commits` MEANS is the caller's
+// question, not the grammar's.
+func commitsFormOK(cell string) bool {
+	switch classifyCommits(cell) {
+	case ccCitation:
+		return true
+	case ccLegacy:
+		// `legacy:` with nothing after it is not `legacy: <why>`. R5 skips
+		// every `legacy:`-prefixed row BY NAME, so a bare prefix rides
+		// through full verify as if it were evidence — the state #117 fixed
+		// on the import side, where the corpus row's own `legacy_reason`
+		// fills the why in. A verb has no such field to fill from, so it
+		// refuses rather than inventing one.
+		return legacyReason(cell) != ""
+	case ccEmpty, ccPlaceholder:
+		return false
+	}
+
+	return false // unreachable: the switch is exhaustive over commitClass
+}
+
+// checkCommitsShape is the write-time gate the amendment
+// `worklog-commits-shape-is-gated` puts on every verb that writes a commits
+// cell — `story done --commits` and `worklog add --commits` (spec §5.7,
+// §6.2). It is GRAMMAR ONLY: nothing is resolved against the repository
+// here, so the write verbs take on no git dependency and R5 keeps the
+// resolution obligation post-hoc.
+//
+// An EMPTY value passes here, so each door keeps the behaviour it already
+// had: `story done` refuses an empty `--commits` at its own door, above this
+// call, and `worklog add` admits a row that cites nothing. The gate fires on
+// non-empty values only. The refusal names all three
+// forms because the reader is the agent that mistyped one of them, and the
+// value is bounded and quoted — it is argv text echoed into a diagnostic.
+//
+// Why the gate is worth a verb-body refusal: an ungated prose cell exits 0
+// and reddens the instance permanently — the worklog is append-only, R5 reads
+// every non-`legacy:` cell and splits prose into one violation per word, and
+// the only repair is an owner-authorised dump edit through the `load --force`
+// door the security posture wants rare.
+func checkCommitsShape(cell string) error {
+	if cell == "" || commitsFormOK(cell) {
+		return nil
+	}
+
+	return refuse("usage", "--commits %q matches none of the three forms: "+
+		"a sha of 7-40 hex digits, <sha>..<sha>, or 'legacy: <why>'", bounded(cell))
+}
+
 // gitDate resolves a citation cell to its git author date (INV-260, INV-262):
 // the newest resolvable author date wins — a multi-commit or `a..b` citation
 // dates the increment by its finish. author date, never committer, so a
@@ -309,9 +370,15 @@ func splitIncrements(r worklogRow) []resolvedEpisode {
 func (im *importer) resolveEpisode(ctx context.Context, ep resolvedEpisode) (resolvedEpisode, error) {
 	kind := classifyCommits(ep.commits)
 	gitDate, unresolved := im.gitDate(ctx, ep.commits, kind)
+	// Every corpus-supplied identifier this function echoes is BOUNDED
+	// (#112's discipline, applied to the date engine by #155): the epic slug
+	// and the story id carry no length rule at any door, and the operator
+	// rehearsing an import reads these lines. The endpoint token needs no
+	// bound — `isCitationToken` admitted it only as 7-40 hex digits — and the
+	// dates are canonical ten-character days.
 	for _, tok := range unresolved {
 		im.warnf("warning: worklog %s/%s cites %s, which resolves to no commit; stored verbatim (verify reports it as R5)",
-			ep.epic, ep.story, tok)
+			bounded(ep.epic), bounded(ep.story), tok)
 	}
 
 	commits, err := im.storedCommits(ep, kind)
@@ -331,15 +398,19 @@ func (im *importer) resolveEpisode(ctx context.Context, ep resolvedEpisode) (res
 	if ep.source == srcImport && !im.legacy {
 		return ep, refuse("legacy-required",
 			"worklog %s/%s has no git or explicit date; a synthesized import-time date needs --legacy",
-			ep.epic, ep.story)
+			bounded(ep.epic), bounded(ep.story))
 	}
 	if gitDate != "" && explicit != "" && !sameDay(gitDate, explicit) {
 		im.warnf("warning: worklog %s/%s explicit date %s disagrees with git %s (git used)",
-			ep.epic, ep.story, explicit[:dayLen], gitDate[:dayLen])
+			bounded(ep.epic), bounded(ep.story), explicit[:dayLen], gitDate[:dayLen])
+		// The note rider is ROW CONTENT, not a message: it is stored in
+		// `worklog.note` and carries only the two canonical day prefixes, no
+		// corpus-supplied identifier. Bounding it would truncate data rather
+		// than a diagnostic, so it stays as it is.
 		ep.note = appendNote(ep.note,
 			fmt.Sprintf("[explicit date %s disagreed; git %s used]", explicit[:dayLen], gitDate[:dayLen]))
 	}
-	if err := im.checkBounds(ep.source, ep.date, "worklog "+ep.epic+"/"+ep.story); err != nil {
+	if err := im.checkBounds(ep.source, ep.date, "worklog "+bounded(ep.epic)+"/"+bounded(ep.story)); err != nil {
 		return ep, err
 	}
 	return ep, nil
@@ -376,7 +447,7 @@ func (im *importer) legacyCell(ep resolvedEpisode) (string, error) {
 	if !im.legacy {
 		return "", refuse("legacy-required", "a legacy: commits value needs --legacy")
 	}
-	rest := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ep.commits), "legacy:"))
+	rest := legacyReason(ep.commits)
 	if rest == "" {
 		rest = ep.legacyReason
 	}
@@ -411,7 +482,7 @@ func (im *importer) nonCitationCell(ep resolvedEpisode, kind commitClass) (strin
 	if kind == ccPlaceholder {
 		im.warnf("warning: worklog %s/%s cites %q, which is not a commit range; "+
 			"its %s row stores no commits value and the cell text is dropped",
-			ep.epic, ep.story, bounded(ep.commits), ep.state)
+			bounded(ep.epic), bounded(ep.story), bounded(ep.commits), ep.state)
 	}
 	return "", nil
 }
@@ -463,11 +534,15 @@ func (im *importer) resolveTasks(rows []taskRowIn) ([]resolvedTask, error) {
 		// §6.2: only a SYNTHESIZED import-time date is a --legacy relaxation.
 		// A task WITH an explicit date is admitted by a plain import; a
 		// dateless task falls to the import moment and needs --legacy.
+		// The title is the corpus's own text and carries no length rule, so
+		// both sites bound it (#155) — `%q` was already there, and the two
+		// halves do different work: `%q` escapes what could re-render the
+		// line, `bounded` stops the line from carrying an arbitrary payload.
 		if source == srcImport && !im.legacy {
 			return nil, refuse("legacy-required",
-				"task %q has no explicit date; a synthesized import-time date needs --legacy", r.Title)
+				"task %q has no explicit date; a synthesized import-time date needs --legacy", bounded(r.Title))
 		}
-		if err := im.checkBounds(source, date, fmt.Sprintf("task %q", r.Title)); err != nil {
+		if err := im.checkBounds(source, date, fmt.Sprintf("task %q", bounded(r.Title))); err != nil {
 			return nil, err
 		}
 		out = append(out, resolvedTask{in: r, date: date, source: source, note: foldTaskNote(r)})

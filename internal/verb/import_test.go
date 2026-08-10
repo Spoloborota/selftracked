@@ -20,6 +20,13 @@ import (
 // (INV-548) never trips on a resolution-only test that is not about it.
 const farFuture = "2030-01-01T00:00:00Z"
 
+// pastMoment and futureDay are the pair the future bound (INV-548) trips on:
+// an import moment, and a corpus date after it.
+const (
+	pastMoment = "2026-01-01T00:00:00Z"
+	futureDay  = "2027-01-01"
+)
+
 // ---- git + instance scaffolding ----
 
 func gitRepo(t *testing.T) string {
@@ -1669,6 +1676,49 @@ func TestImportRefusalsBoundTheValuesTheyEcho(t *testing.T) {
 			return err
 		},
 		want: []string{`unparseable git author date "` + cut(long) + `"`},
+	}, {
+		// The date engine's own refusals (#155). Each echoes an identifier
+		// the corpus chose and no door length-limits: an epic slug is only
+		// kebab-shaped, a story id only S<number>, a task title free text.
+		// Two of the four reach their message through the `label` string
+		// `checkBounds` is handed, which is composed from the same halves —
+		// so the bound has to sit at the composition, not at the format.
+		name: "the worklog legacy-required refusal names the epic and the story",
+		body: func() error {
+			_, err := (&importer{moment: farFuture}).resolveEpisode(ctx, resolvedEpisode{
+				epic: slug, story: storyID, state: storyInProgress,
+			})
+
+			return err
+		},
+		want: []string{"worklog " + cut(slug) + "/" + cut(storyID) + " has no git or explicit date"},
+	}, {
+		name: "the worklog future-date bound names the epic and the story",
+		body: func() error {
+			_, err := (&importer{moment: pastMoment, legacy: true}).resolveEpisode(ctx, resolvedEpisode{
+				epic: slug, story: storyID, state: storyInProgress, date: futureDay,
+			})
+
+			return err
+		},
+		want: []string{"worklog " + cut(slug) + "/" + cut(storyID) + " dates " + futureDay},
+	}, {
+		name: "the task legacy-required refusal names the title",
+		body: func() error {
+			_, err := (&importer{moment: farFuture}).resolveTasks([]taskRowIn{{Title: long}})
+
+			return err
+		},
+		want: []string{`task "` + cut(long) + `" has no explicit date`},
+	}, {
+		name: "the task future-date bound names the title",
+		body: func() error {
+			_, err := (&importer{moment: pastMoment, legacy: true}).
+				resolveTasks([]taskRowIn{{Title: long, Date: futureDay}})
+
+			return err
+		},
+		want: []string{`task "` + cut(long) + `" dates ` + futureDay},
 	}}
 
 	for _, tc := range cases {
@@ -1692,6 +1742,104 @@ func TestImportRefusalsBoundTheValuesTheyEcho(t *testing.T) {
 				t.Fatalf("the echo exceeds the %d-rune bound: %q", editPrefix, msg)
 			}
 		})
+	}
+}
+
+// TestImportWarningsBoundTheIdentifiersTheyEcho is the warning half of the
+// same discipline (#155). A warning is written for the operator rehearsing
+// an import, exactly as a refusal is, and it echoes the same corpus-chosen
+// identifiers — but it does NOT abort, so at corpus scale it is the line more
+// likely to be read, a hundred rows at a time. All three sites live in the
+// date engine, which the refusal table above cannot pose: two of them fire
+// only when git answers.
+func TestImportWarningsBoundTheIdentifiersTheyEcho(t *testing.T) {
+	const tail = "-payload"
+	slug := strings.Repeat("a", 200) + tail
+	storyID := "S" + strings.Repeat("1", 200)
+	cut := func(s string) string { return string([]rune(s)[:editPrefix]) + "…" }
+	where := "worklog " + cut(slug) + "/" + cut(storyID)
+
+	dir := gitRepo(t)
+	sha := commitAt(t, dir, "2026-03-01T10:00:00Z", "2026-03-01T11:00:00Z")
+	ctx := context.Background()
+
+	for _, tc := range []struct {
+		name string
+		run  func(im *importer)
+		want string
+	}{{
+		// A sha-shaped token git cannot resolve is stored verbatim by
+		// design, so the importer names it as it goes rather than leaving it
+		// to R5. The token itself needs no bound: `isCitationToken` admitted
+		// it only as 7-40 hex digits.
+		name: "an unresolvable citation token",
+		run: func(im *importer) {
+			_, _ = im.resolveEpisode(ctx, resolvedEpisode{
+				epic: slug, story: storyID, state: storyInProgress, commits: "abcdef1234567",
+			})
+		},
+		want: where + " cites abcdef1234567",
+	}, {
+		name: "a dropped placeholder cell",
+		run: func(im *importer) {
+			_, _ = im.nonCitationCell(resolvedEpisode{
+				epic: slug, story: storyID, state: storyInProgress, commits: "see prior work",
+			}, ccPlaceholder)
+		},
+		want: where + ` cites "see prior work"`,
+	}, {
+		name: "an explicit date disagreeing with git",
+		run: func(im *importer) {
+			_, _ = im.resolveEpisode(ctx, resolvedEpisode{
+				epic: slug, story: storyID, state: storyInProgress, commits: sha, date: "2026-05-05",
+			})
+		},
+		want: where + " explicit date 2026-05-05 disagrees with git 2026-03-01",
+	}} {
+		t.Run(tc.name, func(t *testing.T) {
+			im := &importer{moment: farFuture, legacy: true}
+			tc.run(im)
+			if len(im.warnings) != 1 {
+				t.Fatalf("want exactly one warning, got %v", im.warnings)
+			}
+			got := im.warnings[0]
+			if !strings.Contains(got, tc.want) {
+				t.Fatalf("warning must read %q, got %q", tc.want, got)
+			}
+			if strings.Contains(got, tail) {
+				t.Fatalf("the bound must drop the payload tail, got %q", got)
+			}
+			if strings.Contains(got, strings.Repeat("a", editPrefix+1)) ||
+				strings.Contains(got, strings.Repeat("1", editPrefix)) {
+				t.Fatalf("the echo exceeds the %d-rune bound: %q", editPrefix, got)
+			}
+		})
+	}
+}
+
+// TestTheDisagreementNoteRiderStaysUnbounded pins the one site of the same
+// family that is deliberately NOT bounded (#155's adjudication): the rider
+// appended to `worklog.note` is row CONTENT, not a diagnostic. Bounding it
+// would truncate stored data, and it carries no corpus-supplied identifier
+// in the first place — only the two canonical day prefixes the engine
+// computed. The assertion is that it stays that way: a rider that started
+// naming the epic or the story would be a leak into a durable column, which
+// is a different and worse defect than an unbounded stderr line.
+func TestTheDisagreementNoteRiderStaysUnbounded(t *testing.T) {
+	slug := strings.Repeat("a", 200)
+	dir := gitRepo(t)
+	sha := commitAt(t, dir, "2026-03-01T10:00:00Z", "2026-03-01T11:00:00Z")
+
+	im := &importer{moment: farFuture, legacy: true}
+	ep, err := im.resolveEpisode(context.Background(), resolvedEpisode{
+		epic: slug, story: "S1", state: storyInProgress, commits: sha, date: "2026-05-05",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "[explicit date 2026-05-05 disagreed; git 2026-03-01 used]"
+	if ep.note != want {
+		t.Fatalf("the stored rider is %q; want %q", ep.note, want)
 	}
 }
 

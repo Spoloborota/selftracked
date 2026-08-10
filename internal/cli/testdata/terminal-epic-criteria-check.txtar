@@ -33,7 +33,11 @@ expectexit 0 selftracked story add byverb --title s1
 expectexit 0 selftracked story add byverb --title s2
 expectexit 0 selftracked story ready byverb S1
 expectexit 0 selftracked story start byverb S1
-expectexit 0 selftracked story done byverb S1 --commits HEAD --gate 'manual'
+# The `legacy: <why>` form, not a placeholder token: `--commits` is
+# shape-gated (amendment `worklog-commits-shape-is-gated`), and this
+# scenario's closing `verify` must stay green — R5 skips a `legacy:`
+# cell by name, where an unresolvable sha-shape would go red.
+expectexit 0 selftracked story done byverb S1 --commits 'legacy: manual run, no range recorded' --gate 'manual'
 expectexit 0 selftracked story dissolve byverb S2 --why 'not needed'
 expectexit 0 selftracked epic close byverb
 stdout 'CLOSED'

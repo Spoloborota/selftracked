@@ -37,7 +37,7 @@ expectexit 0 selftracked story start flow S1
 expectexit 1 selftracked story done flow S1 --commits abc
 stderr 'requires --commits and --gate'
 cp .selftracked/dump.sql before-done.sql
-expectexit 0 selftracked story done flow S1 --commits abc123..def456 --gate 'make gates'
+expectexit 0 selftracked story done flow S1 --commits abc123d..def4567 --gate 'make gates'
 dumpdiff before-done.sql .selftracked/dump.sql 1 3
 
 # unblock's two-line shape (INV-333): story line + events line.

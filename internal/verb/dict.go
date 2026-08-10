@@ -23,6 +23,9 @@ const (
 	dirMode = 0o750
 	// pairArity: two positionals (a token and its value).
 	pairArity = 2
+	// classScopeArg names the leading positional of `paths set`/`paths
+	// move` in a refusal, the way the usage line spells it.
+	classScopeArg = "CLASS[@SCOPE]"
 )
 
 // DictVerbs returns the S5b dictionary verbs: paths and config.
@@ -32,7 +35,21 @@ func DictVerbs() []cli.Verb {
 
 // classScope parses the CLASS[@SCOPE] token paths verbs take. This is not
 // a §4 reference (no relpath); the token names a dictionary row.
+//
+// §8.1's control-character gate runs FIRST, ahead of the shape test and with
+// its own code, for `boundRoot`'s reasons (task #105): a token carrying a
+// control byte is named as that rather than as a malformed CLASS[@SCOPE],
+// and the shape refusal never echoes the bytes. Both writing verbs store
+// this token in `path_dictionary.class`/`.scope` and in the events entity,
+// where a newline splits the dump row — `load --force` then refuses the
+// tracked dump (exit 2) and R1 stays red, because that table carries a
+// no-delete trigger and no verb rewrites a class or a scope. `import` gates
+// the same two columns already (import_insert.go's `validateText`), so the
+// gate here is what makes the producers of one column agree on one byte.
 func classScope(tok string) (string, string, error) {
+	if err := validateText(classScopeArg, tok); err != nil {
+		return "", "", err
+	}
 	class, scope, _ := strings.Cut(tok, "@")
 	if class == "" || strings.Contains(class, ":") {
 		return "", "", refuse("usage", "%q is not CLASS[@SCOPE]", tok)
