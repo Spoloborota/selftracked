@@ -41,8 +41,12 @@ Two narrower classes remain in scope and are defended, because they are
 reachable from verbs an operator runs *without* electing to execute repository
 state:
 
-1. Repository-supplied values reaching a `git` subprocess as an **option**
-   rather than as data (argument injection).
+1. Any value the verb did not itself compose — repository-supplied or
+   caller-supplied — reaching a `git` subprocess as an **option** rather
+   than as data (argument injection). Widened from repository-supplied
+   values by amendment `stale-since-guard-is-stated`, owner-ratified
+   2026-08-10; the site sweep verifying every git-argv call against this
+   class is tracked in the tracker.
 2. Repository-supplied text entering the database, bounded by the parser's
    whitelist and the write-time text rules.
 

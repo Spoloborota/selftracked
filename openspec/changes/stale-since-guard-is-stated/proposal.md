@@ -1,17 +1,22 @@
 # Change: the `--since` leading-dash guard is stated, and ADR-0001's class 1 covers caller-supplied values
 
-Status: **proposed** · raised 2026-08-09 by the owner's ruling on task #91
+Status: **accepted** · raised 2026-08-09 by the owner's ruling on task #91
 (the guard is a deliberate defensive decision, not an accident) and drafted
-2026-08-10 as task #125 (epic `hardening`) · **awaiting the owner** —
-security-class, so `.claude/rules/critic-protocol.md` rule 6 reserves it and
-the PO #139 autonomous regime does not reach it · review tier FULL (plan §5,
-D-EP7)
+2026-08-10 as task #125 (epic `hardening`) · security-class, reserved to the
+owner by `.claude/rules/critic-protocol.md` rule 6 · **ratified by the owner
+2026-08-10 (chat): the WIDE class-1 formulation is chosen** — any value the
+verb did not itself compose, repository- or caller-supplied, reaching a git
+subprocess as an option — with the site sweep filed as its own task so the
+general rule is verified against every git-argv site · review tier FULL
+(plan §5, D-EP7) · applied to the spec and the ADR the same day; the
+directory was renamed from `verify-since-guard-is-stated` at acceptance, as
+the naming note requires
 
 **A naming note for the ratifying reader:** the guard is on **`stale
 --since`**. `--since` is declared on exactly one sub — `internal/verb/stale.go`,
 the `stale` catalog entry — and on no other verb; `verify` has no such flag.
-The directory name this proposal was filed under says `verify`, and renaming
-it is part of accepting it.
+The directory name this proposal was filed under said `verify`; it was
+renamed to `stale-since-guard-is-stated` at acceptance.
 
 ## Proposal
 
