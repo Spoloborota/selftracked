@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 15, 2026-08-10.
+Revision 16, 2026-08-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -143,6 +143,23 @@ its `cli` vehicle carries the condition-(2) half, the (5) state being
 reachable through no door. §14 drops **#114** from the amendment-flow halves
 it lists as not covered. No row is added or removed, and §13's counts are
 recomputed by the script.
+Revision 16 records the fourteenth landing, which empties the `pending`
+class: **#132** (`divergence-refusals-state-both-directions` — each of the
+three §8.4 refusals names both recovery directions and the git test that
+selects between them, and the absent-sidecar arm drops the `run selftracked
+load first` advice a database-bearing tracker can never take) turns
+`TC-SIDE-19`, `TC-SIDE-28`, `TC-SIDE-39`, `TC-SIDE-44` and `TC-SW-02` from
+`pending` to `contract`; **#133** (`staging-files-are-gitignored` — the
+generated `.gitignore` covers all four staging patterns explicitly rather
+than two of them by prefix accident) turns `TC-PAIR-47`–`TC-PAIR-50` with
+them. The same landing carries **#157**
+(`chaining-clause-requires-executability`, spec rev 3.69): R11's chaining
+clause now enforces the executable bit its first clause always did, so
+`TC-HOOKS-49` — the `char` row that pinned the silence while the amendment
+was a proposal — is `contract` on the enforced warning and re-cites #157 in
+place of #126. It is the third `char` row re-classed by the landing that
+answered the question it pinned, after `TC-EPIC-34` and `TC-SW-19`. No row
+is added or removed, and §13's counts are recomputed by the script.
 
 ## 1. How to read this document
 
@@ -1866,7 +1883,7 @@ is the good side; both sides hold unique work, where the recipe stops.
 | TC-SIDE-16 | E-SIDECAR / sidecar does not match, regeneration from the DB equals the tracked file × `git pull` / checkout / hand edit of the tracked dump | contract | cli | same state → a pull rewrites the tracked dump → the state becomes `mismatched-and-differing` (the crash-plus-pull compound) | spec:§8.4 |
 | TC-SIDE-17 | E-SIDECAR / sidecar does not match, regeneration from the DB equals the tracked file × crash between a dump write and the sidecar update | contract | cli | same state, a second interruption in the same window → the state is unchanged; it is defined by the comparison, not by how often it was reached | spec:§8.3, spec:§8.4 |
 | TC-SIDE-18 | E-SIDECAR / sidecar does not match, regeneration differs × a write verb starts | contract | cli | tracked dump changed under the database → a write verb → it refuses before writing anything and the triple stands; nothing overwrites the pulled dump | spec:§8.4 |
-| TC-SIDE-19 | E-SIDECAR / sidecar does not match, regeneration differs × a write verb starts | pending | cli | same setup → the refusal's text names **both** recovery directions and the test that selects between them | pending #132 |
+| TC-SIDE-19 | E-SIDECAR / sidecar does not match, regeneration differs × a write verb starts | contract | cli | same setup → the refusal's text names **both** recovery directions and the test that selects between them | spec:§8.4 (rev 3.56), #132 |
 | TC-SIDE-20 | E-SIDECAR / sidecar does not match, regeneration differs × `prime` | contract | cli | same state → `prime` → `"dump_divergence": true`, exit 0, read-only and safe while diverged | spec:§11.1 |
 | TC-SIDE-21 | E-SIDECAR / sidecar does not match, regeneration differs × `dump` | contract | cli | same state → `dump` → the sanctioned local-database-is-good recovery: the dump is re-derived from the database and the sidecar rewritten, leaving `matching` | spec:§8.3, spec:§8.4 |
 | TC-SIDE-22 | E-SIDECAR / sidecar does not match, regeneration differs × `load` | contract | cli | same state, a database exists → plain `load` → refuses and the triple stands | spec:§11.1 |
@@ -1875,7 +1892,7 @@ is the good side; both sides hold unique work, where the recipe stops.
 | TC-SIDE-25 | E-SIDECAR / sidecar does not match, regeneration differs × `git pull` / checkout / hand edit of the tracked dump | contract | cli | same state → a further external rewrite → the state is unchanged; the tracked file still differs from the regeneration | spec:§8.4 |
 | TC-SIDE-26 | E-SIDECAR / sidecar does not match, regeneration differs × crash between a dump write and the sidecar update | contract | cli | same state → `dump` (the only producer that reaches a dump write here) interrupted before the sidecar hash → the state becomes `mismatched-but-regeneration-equal` | spec:§8.3, spec:§8.4 |
 | TC-SIDE-27 | E-SIDECAR / sidecar absent × a write verb starts | contract | cli | database present, sidecar deleted, tracked dump present → a write verb → it refuses outright and does **not** fall through to the regenerate-and-compare; nothing is written | spec:§8.4 |
-| TC-SIDE-28 | E-SIDECAR / sidecar absent × a write verb starts | pending | cli | same setup → the refusal names the same two-direction recovery choice as the external-change refusal, never a bare "run `load`" | pending #132 |
+| TC-SIDE-28 | E-SIDECAR / sidecar absent × a write verb starts | contract | cli | same setup → the refusal names the same two-direction recovery choice as the external-change refusal, never a bare "run `load`" | spec:§8.4 (rev 3.56), spec:§11.1, #132 |
 | TC-SIDE-29 | E-SIDECAR / sidecar absent × `prime` | contract | cli | sidecar absent → `prime` → the state is treated as divergent and reported as such, read-only | spec:§8.4, spec:§11.1 |
 | TC-SIDE-30 | E-SIDECAR / sidecar absent × `dump` | contract | cli | sidecar absent, database present → `dump` → re-serializes and writes the sidecar, leaving `matching` | spec:§8.3, spec:§8.4 |
 | TC-SIDE-31 | E-SIDECAR / sidecar absent × `load` | contract | cli | fresh clone: no database, no sidecar → `load` → the database is built and the sidecar written, leaving `matching` | spec:§8.3, spec:§8.5 |
@@ -1886,12 +1903,12 @@ is the good side; both sides hold unique work, where the recipe stops.
 | TC-SIDE-36 | E-SIDECAR / sidecar absent × crash between a dump write and the sidecar update | contract | cli | sidecar absent, a dump write interrupted before the sidecar step → the sidecar is still absent; the step that did not run is the one that would have created it | spec:§8.3, spec:§8.4 |
 | TC-SIDE-37 | E-SIDECAR / this reference §7.4.1, dump-presence dimension | contract | cli | sidecar present, tracked `dump.sql` deleted → a write verb → the arm-(2) refusal fires, distinct from the absent-sidecar refusal, and nothing is written | spec:§8.4 |
 | TC-SIDE-38 | E-SIDECAR / this reference §7.4.1, dump-presence dimension | contract | cli | both sidecar and tracked dump deleted → a write verb → the **sidecar** arm wins; the message is arm (1)'s, not arm (2)'s | spec:§8.4 |
-| TC-SIDE-39 | E-SIDECAR / this reference §7.4.1, dump-presence dimension | pending | cli | absent tracked dump → the arm-(2) refusal names both recovery directions and the selecting test, its own recovery being `selftracked dump` | pending #132 |
+| TC-SIDE-39 | E-SIDECAR / this reference §7.4.1, dump-presence dimension | contract | cli | absent tracked dump → the arm-(2) refusal names both recovery directions and the selecting test, its own recovery being `selftracked dump` | spec:§8.4 (rev 3.56), #132 |
 | TC-SIDE-40 | E-SIDECAR / this reference §7.4.1, dump-presence dimension | contract | cli | sidecar present, tracked dump deleted → `selftracked dump` → the dump is re-derived from the database and the sidecar updated, leaving `matching` | spec:§8.4 |
 | TC-SIDE-41 | E-SIDECAR / this reference §7.4.1, declared list (the refusal's normative content) | contract | cli | tracked dump is the good side (another machine's state arrived by pull) → `load --force`, then re-apply the unsynced local writes through verbs → the triple ends `matching` and the re-applied work is present | spec:§8.4 |
 | TC-SIDE-42 | E-SIDECAR / this reference §7.4.1, declared list (the refusal's normative content) | contract | cli | local database is the good side (working-tree dump clobbered) → `dump`, then `verify`, then the bookkeeping commit staging the tracked pair → nothing is discarded, and the divergence is unresolved on the git side until that commit lands | spec:§8.4 |
 | TC-SIDE-43 | E-SIDECAR / this reference §7.4.1, declared list (the refusal's normative content) | contract | cli | diverged tracker → the selecting test runs on the shipped surface alone: `git log -1 --stat -- .selftracked/dump.sql`, `git status --short .selftracked/dump.sql`, and `prime` for what the database holds; no new verb or flag is required | spec:§8.4 |
-| TC-SIDE-44 | E-SIDECAR / this reference §7.4.1, declared list (the refusal's normative content) | pending | cli | both sides hold work that exists nowhere else → the refusal stops at the two-writer accident and presents neither branch as safe | pending #132 |
+| TC-SIDE-44 | E-SIDECAR / this reference §7.4.1, declared list (the refusal's normative content) | contract | cli | both sides hold work that exists nowhere else → the refusal stops at the two-writer accident and presents neither branch as safe | spec:§8.4 (rev 3.56), #132 |
 | TC-SIDE-45 | E-SIDECAR / this reference §7.4.1, declared list (the refusal's normative content) | contract | cli | a true two-writer accident → it surfaces loudly as a textual merge conflict in `dump.sql` or a duplicate-PK `load` failure; no auto-merge driver is shipped or configured for the path | spec:§8.4 |
 | TC-SIDE-46 | E-SIDECAR / Creation | contract | cli | empty directory → `init` → both the tracked `dump.sql` and the sidecar exist, the triple is `matching`, and `verify` is green | spec:§7, spec:§8.4, spec:§9 |
 | TC-SIDE-47 | E-SIDECAR / Creation | contract | cli | committed tracker → clone it → the clone has no `dump.hash` at all, the file being gitignored, so it starts in `absent` | spec:§8.4, spec:§9 |
@@ -2035,7 +2052,7 @@ defect verdict.
 | TC-HOOKS-46 | `E-HOOKS / §7.6.1 (R11 existence condition, #126 fixture 2)` | contract | cli | `core.hooksPath` resolving to a directory that exists but holds **no** hook file → `verify` → warns per hook, naming what is missing; restoring one hook clears exactly that hook's finding, the rule being evaluated per hook | spec:§7 R11 (rev 3.48), #126 |
 | TC-HOOKS-47 | `E-HOOKS / §7.6.1 (R11 mode condition, #126 fixture 3)` | contract | cli | `core.hooksPath` resolving to a directory holding a **non-executable** generated hook → `verify` → warns for that hook and only that hook; git would not run it, so it does not satisfy the rule, and restoring the bit clears the finding | spec:§7 R11 (rev 3.48), #126 |
 | TC-HOOKS-48 | `E-HOOKS / §7.6.1 (R11 relativity condition, #126 fixture 4)` | contract | cli | tracker one directory below the repository root, so the two candidate bases differ: a relative `core.hooksPath` whose string is `.selftracked/hooks` — right from the tracker's own directory, wrong where git reads it — → `verify` → warns; the same directory named as the repository root sees it (`proj/.selftracked/hooks`) → silent. The rule never matches by path string, and it resolves where git runs hooks from | spec:§7 R11 (rev 3.48), #126 |
-| TC-HOOKS-49 | `E-HOOKS / §7.6.1 (R11's chaining clause and the executable bit)` | char | unit | `core.hooksPath` at an incumbent directory whose pre-commit and post-commit both chain the generated pair **and carry no executable bit** (0644) → R11 → pins today's silence: the mode condition rev 3.48 added rides the FIRST clause only, so a location git will run nothing from still satisfies the chaining clause. The row asserts no correctness — it is the drift guard for a behaviour an open amendment proposal questions, and a failure here is a question for that proposal | chaining-clause-requires-executability (proposed), #126 |
+| TC-HOOKS-49 | `E-HOOKS / §7.6.1 (R11's chaining clause and the executable bit)` | contract | unit | `core.hooksPath` at an incumbent directory whose pre-commit and post-commit both chain the generated pair **and carry no executable bit** (0644) → R11 → warns once per hook, each warning naming the missing mode, exactly as an unchained hook is reported. The chaining clause carries the same executable-bit condition as the first (amendment `chaining-clause-requires-executability`), so a location git will run nothing from satisfies neither. The row pinned that state's SILENCE as a `char` case while the amendment was a proposal | spec:§7 R11 (rev 3.69), #157 |
 
 ### 5.7 TC-SCAF — E-SCAFFOLD (the reference §7.7)
 
@@ -2177,10 +2194,10 @@ write that creates an entity (high-water bumps) / a write that creates none
 | TC-PAIR-44 | `PAIR / staging note — write-verb tail` | contract | cli | write verb interrupted mid-tail → inspect the tree → no half-written `dump.sql` or `STATE.md`; the render goes to a temp file and lands by atomic rename | spec:§8.3 |
 | TC-PAIR-45 | `PAIR / staging note — load` | contract | cli | `load` interrupted mid-build → inspect the tree → the previous database is intact; the new DB is built in a temp file and renamed atomically | spec:§8.5 |
 | TC-PAIR-46 | `PAIR / staging note — migration` | contract | cli | migration whose final rename fails → next verb → the sentinel mark is back at `K` and the migration is re-run | spec:§8.6 |
-| TC-PAIR-47 | `PAIR / staging note — .gitignore coverage` | pending | cli | `init` → the generated `.gitignore` covers `.selftracked/db.sqlite.load-*`; `git status` after planting one shows nothing untracked | pending #133; spec:§9 (rev 3.57) |
-| TC-PAIR-48 | `PAIR / staging note — .gitignore coverage` | pending | cli | `init` → the generated `.gitignore` covers `.selftracked/dump.sql.tmp-*`; a planted orphan is ignored | pending #133; spec:§9 (rev 3.57) |
-| TC-PAIR-49 | `PAIR / staging note — .gitignore coverage` | pending | cli | `init` → the generated `.gitignore` covers `STATE.md.tmp-*` at the repository root; a planted orphan is ignored | pending #133; spec:§9 (rev 3.57) |
-| TC-PAIR-50 | `PAIR / staging note — .gitignore coverage` | pending | cli | `init` → the generated `.gitignore` covers `.selftracked/instance.salt.tmp-*`; a planted orphan is ignored — the fourth producer the prose had not counted | pending #133; spec:§9 (rev 3.57) |
+| TC-PAIR-47 | `PAIR / staging note — .gitignore coverage` | contract | cli | `init` → the generated `.gitignore` covers `.selftracked/db.sqlite.load-*`; `git status` after planting one shows nothing untracked | spec:§9 (rev 3.57), #133 |
+| TC-PAIR-48 | `PAIR / staging note — .gitignore coverage` | contract | cli | `init` → the generated `.gitignore` covers `.selftracked/dump.sql.tmp-*`; a planted orphan is ignored | spec:§9 (rev 3.57), #133 |
+| TC-PAIR-49 | `PAIR / staging note — .gitignore coverage` | contract | cli | `init` → the generated `.gitignore` covers `STATE.md.tmp-*` at the repository root; a planted orphan is ignored | spec:§9 (rev 3.57), #133 |
+| TC-PAIR-50 | `PAIR / staging note — .gitignore coverage` | contract | cli | `init` → the generated `.gitignore` covers `.selftracked/instance.salt.tmp-*`; a planted orphan is ignored — the fourth producer the prose had not counted | spec:§9 (rev 3.57), #133 |
 | TC-PAIR-51 | `PAIR / staging note — orphan inertness` | contract | cli | one orphan planted under each of the four staging patterns → `verify`, `prime`, a write verb → all unaffected and `verify` green; no producer re-reads a staging path and no verb sweeps one | spec:§9 (rev 3.57) |
 | TC-PAIR-52 | `PAIR / staging note — producer count` | contract | cli | run each of the four producers (`load`/migration rebuild, the dump serializer, the state renderer, the salt producer) under an interruption → each stages under its own documented name before renaming | spec:§8.3, spec:§8.5, spec:§8.6, spec:§9 |
 | TC-PAIR-53 | `PAIR / §7.8 bounding property — state trails git by one commit` | contract | cli | write verb, no commit → compare `HEAD`'s `.selftracked/dump.sql` with the working tree → they differ; the refreshed dump rides in the **next** commit | spec:§8.3, spec:§11.3 |
@@ -2919,7 +2936,7 @@ cell-address form for the `target` column, and no other row may take it.
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
 | TC-SW-01 | E-SIDECAR / matching × external dump edit, then a write verb | contract | cli | commit a good pair → edit tracked `dump.sql` externally → any write verb refuses the divergence; `dump` then regenerates the pair (local-DB-is-good recovery, an operator act) → the next write verb succeeds. The refusal arm admits no exception — the divergence check precedes the transaction — but the succeeding arm has one: `criteria check` on a **terminal** epic succeeds while recording nothing and moving no sidecar (§6.2's "records NOTHING" sentence, amendment `terminal-epics-refuse-reopening-writes`, asserted by TC-REG-28), so the third step is driven by a verb that does record | spec:§8.4, spec:§6.2 |
-| TC-SW-02 | E-SIDECAR / divergence refusal message names both directions | pending | cli | same setup as TC-SW-01 → the refusal names both recovery directions and the selecting git test | pending #132 |
+| TC-SW-02 | E-SIDECAR / divergence refusal message names both directions | contract | cli | same setup as TC-SW-01 → the refusal names both recovery directions and the selecting git test | spec:§8.4 (rev 3.56), #132 |
 | TC-SW-03 | E-SIDECAR / absent × write verb, then `init --force` | contract | cli | delete `.selftracked/dump.hash` → a write verb refuses outright (the first pre-comparison arm) → `init --force` regenerates the derived pair and sidecar from the read-only DB → the write verb succeeds | spec:§8.4 (rev 3.56), spec:§9 (rev 3.47) |
 | TC-SW-04 | E-SIDECAR / tracked dump absent × write verb | contract | cli | delete tracked `dump.sql` with the sidecar present → the write verb's refusal is the second pre-comparison arm's own message, distinct from TC-SW-03's | spec:§8.4 (rev 3.56) |
 | TC-SW-05 | E-SIDECAR / pulled-dump-is-good recovery, then the skip marker | contract | cli | diverged state with a skip marker pending → `load --force` (the pulled-dump-is-good recovery) → the database is rebuilt and the marker is converted into its `gate-skip` events row; plain `load`'s behaviour in this state is pinned by TC-SKIP-10 and TC-PAIR-32, not asserted here | spec:§6.2, §7 R15, §8.4 |
@@ -2988,8 +3005,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 15: **1568 cases** across 28 section prefixes —
-`contract` 1349, `pending` 9, `char` 181, `regression` 29.
+As of revision 16: **1568 cases** across 28 section prefixes —
+`contract` 1359, `char` 180, `regression` 29, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3008,8 +3025,9 @@ As of revision 15: **1568 cases** across 28 section prefixes —
 | TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 29 | TC-SW | 21 |
 
-The `pending` cases trace to the routed amendment tasks
-#132, #133 (#129 landed,
+The `pending` class is EMPTY as of revision 16: every routed amendment task
+it traced to has landed (#132 landed, its five rows now `contract`; #133
+landed, its four with them; #129 landed,
 its nine rows now `contract`; #128 landed, its twelve now `contract` too;
 #126 landed, its four with them; #135's facet (a) landed, TC-IMP-06 with
 it; #127
@@ -3018,8 +3036,8 @@ landed, its three now `contract`; #131 landed, its five — the four
 landed, its one, TC-EVENT-39, with them; #134 landed, its one, TC-IMP-46,
 with them; the owner design rulings #142 and #146 landed as one R12 code
 change, #135's facet (b) row TC-IMP-07 with the first and TC-TASK-153 with
-the second);
-the `regression` rows to #93–#98 and #101–#123, one row per task. When one of those tasks
-lands, its `pending`/`regression` cases flip from expected-fail to
+the second).
+The `regression` rows trace to #93–#98 and #101–#123, one row per task. When one of those tasks
+lands, its `regression` cases flip from expected-fail to
 required-pass, and the flip is the landing's acceptance evidence — phase
 4 wires that mechanism.

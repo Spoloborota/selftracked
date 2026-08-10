@@ -297,8 +297,23 @@ func TestInitDoesNotClobberAdopterFiles(t *testing.T) {
 	if err := writeScaffold(context.Background(), root, true); err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(readFile(t, root, ".gitignore"), ".selftracked/db.sqlite"); n != 1 {
-		t.Fatalf("gitignore entry duplicated on re-init: %d occurrences", n)
+	again := readFile(t, root, ".gitignore")
+	if again != gi {
+		t.Fatalf("re-init rewrote .gitignore; the merge is not idempotent:\nbefore %q\nafter  %q", gi, again)
+	}
+	// Duplication is asserted per WHOLE LINE, not by substring: since the
+	// four staging patterns landed (amendment `staging-files-are-gitignored`)
+	// `.selftracked/db.sqlite` is a substring of two different entries, and a
+	// substring count reads that as a duplicate of one.
+	seen := make(map[string]int)
+	for line := range strings.SplitSeq(again, "\n") {
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		seen[line]++
+		if seen[line] > 1 {
+			t.Fatalf("gitignore entry duplicated on re-init: %q", line)
+		}
 	}
 }
 

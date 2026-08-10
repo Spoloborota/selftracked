@@ -198,7 +198,7 @@ The catalog, with signatures:
     NEEDS-TRIAGE)] [--note N] [--epic SLUG] [--label]`
   - `edit <ref> [--title T] [--note N] [--goal G] [--dod D] [--consumes C]
     [--produces P] [--epic SLUG|--detach]`
-  - `set-status <id> <STATUS> [--note N] [--dup-of ID]` — targets are the
+  - `set-status <id> <STATUS> [--note N] [--dup-of <id>]` — targets are the
     task statuses below; every `set-status` call REWRITES the status
     note, so pass `--note` (superseded notes survive in the events
     trail).
@@ -225,7 +225,9 @@ The catalog, with signatures:
   - `criteria add SLUG --text|--criterion T` ·
     `criteria met SLUG SEQ --evidence E` · `criteria check SLUG`
 - **Paths & config:**
-  - `paths ls` · `paths set CLASS[@SCOPE] ROOT [--ephemeral] [--note N]` ·
+  - `paths ls` · `paths set CLASS[@SCOPE] ROOT [--ephemeral] [--note N]`
+    (`set` on a CLASS[@SCOPE] that already has a row re-roots that row in
+    place — the upsert; `move` is the one that can carry the files) ·
     `paths move CLASS[@SCOPE] NEWROOT [--with-files]`
   - `config ls` · `config set <production_globs|idle_days|prime_cap> VALUE`
 - **Maintenance & state:** `prime` (the session-start read) ·
@@ -244,7 +246,8 @@ no config file.
   questions) · `NEEDS-TRIAGE` (the default on create; `prime` surfaces
   the triage queue) · `DONE` (note = what closed it) · `WONT-DO` (note =
   the reopen trigger) · `DUPLICATE` (requires `--dup-of` naming the
-  canonical) · `LABEL` (reserved marker; no lifecycle). Transitions are
+  canonical, which must be an OLDER task — a duplicate never points
+  forward) · `LABEL` (reserved marker; no lifecycle). Transitions are
   matrix-checked: terminal→OPEN is `reopen`'s job, any transition clears
   `parked`, and any exit from `IN-REVIEW` requires `--note` carrying the
   owner's verdict.

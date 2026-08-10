@@ -56,6 +56,23 @@ expectexit 1 selftracked init --force
 grep 'tracked state to keep' .selftracked/dump.sql
 cd ..
 
+# The four staging names the atomic-rename producers write beside their
+# targets are each covered EXPLICITLY, not caught by a prefix accident
+# (§9, amendment `staging-files-are-gitignored`; TC-PAIR-47..50). A crash
+# orphan under any of them is inert and must never surface as untracked
+# work, so both the pattern and a planted file are asserted.
+exec git check-ignore -q .selftracked/db.sqlite.load-abc123
+exec git check-ignore -q .selftracked/dump.sql.tmp-abc123
+exec git check-ignore -q .selftracked/instance.salt.tmp-abc123
+exec git check-ignore -q STATE.md.tmp-abc123
+cp clonedump.txt .selftracked/db.sqlite.load-abc123
+cp clonedump.txt .selftracked/dump.sql.tmp-abc123
+cp clonedump.txt .selftracked/instance.salt.tmp-abc123
+cp clonedump.txt STATE.md.tmp-abc123
+exec git status --porcelain --untracked-files=all
+! stdout 'load-abc123'
+! stdout 'tmp-abc123'
+
 -- clonedump.txt --
 -- tracked state to keep
 

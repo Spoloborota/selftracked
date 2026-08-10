@@ -1131,13 +1131,24 @@ func writeGeneratedHooks(t *testing.T, dir string, dirMode os.FileMode) {
 	}
 }
 
+// writeHook installs an incumbent hook at .git/hooks, EXECUTABLE. The mode
+// is part of the fixture, not decoration: since rev 3.69 R11's chaining
+// clause carries the same executable-bit condition as its first clause
+// (amendment `chaining-clause-requires-executability`), so a wrapper written
+// 0600 warns however well its content chains — which is a different case,
+// covered by the variant table's fifth existence-and-mode row in r11_test.go
+// and not by any caller here.
 func writeHook(t *testing.T, root, name, body string) {
 	t.Helper()
 	dir := filepath.Join(root, ".git", "hooks")
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+	path := filepath.Join(dir, name)
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o750); err != nil {
 		t.Fatal(err)
 	}
 }

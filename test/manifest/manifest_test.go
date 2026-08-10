@@ -20,6 +20,7 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -250,7 +251,7 @@ func TestGateRefusesAManifestIDWithNoDesignRow(t *testing.T) {
 	classes, err := parseDesign(filepath.Join(root, filepath.FromSlash(designRelPath)))
 	require.NoError(t, err)
 
-	backed := firstOfClass(t, classes, "pending")
+	backed := firstManifestEligible(t, classes)
 	planted := plant("NOSUCH", 99)
 	require.NotContains(t, classes, planted, "the planted id must be absent from the design")
 
@@ -293,6 +294,27 @@ func TestGateReportsAStaleManifestWhenAListedTestPasses(t *testing.T) {
 		"a listed id whose test fails is the expected state")
 	assert.Contains(t, expectfail.StaleMessage, "delete the id at the fixing landing",
 		"the stale failure names its remedy")
+}
+
+// firstManifestEligible returns a real design id the manifest may legitimately
+// list — a `pending` row when one exists, else a `regression` one. Both
+// classes are eligible and the fixture needs only that the id is BACKED, but
+// `pending` is a class that empties: every pending row is a landed
+// amendment's contract waiting for its code, and design revision 16 flipped
+// the last of them. A fixture that demanded a pending row would then fail for
+// the one reason that is not a defect — the backlog it samples having been
+// finished. `regression` cannot empty the same way while §10's rows stand.
+func firstManifestEligible(t *testing.T, classes map[string]string) string {
+	t.Helper()
+
+	for _, class := range []string{"pending", "regression"} {
+		if slices.Contains(slices.Collect(maps.Values(classes)), class) {
+			return firstOfClass(t, classes, class)
+		}
+	}
+	require.Fail(t, "the design has neither a pending nor a regression row to sample")
+
+	return ""
 }
 
 // firstOfClass returns the lexically first design id of the given class, so a

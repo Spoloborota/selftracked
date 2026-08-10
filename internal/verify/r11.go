@@ -45,6 +45,19 @@ const pathClip = 80
 // is missing. The lexical comparison this rule used to fall back on made a
 // dangling core.hooksPath — the exact condition R11 exists to warn about —
 // satisfy the rule by name and silenced it.
+//
+// Since rev 3.69 (security-class amendment
+// `chaining-clause-requires-executability`) the SECOND clause carries that
+// same mode condition: a hook file at an incumbent location counts as
+// chaining its .selftracked/hooks/ counterpart only if it is itself a file
+// git would run, and a wrapper that references the counterpart without an
+// executable bit is reported per hook exactly like an unchained one, the
+// warning naming the missing mode. The symmetry is the rule's subject —
+// R11 asks whether the gate is live on THIS machine, and the executable bit
+// is what decides it under either clause — so confining the condition to the
+// location `verify` generates left the half an operator built by hand, the
+// half likelier to carry a mode mistake, reading as an active gate while git
+// ran nothing.
 func r11(ctx context.Context, dir string) ([]rules.Violation, error) {
 	base := filepath.Dir(dir)
 	hooksDir, err := effectiveHooksDir(ctx, base)
@@ -69,7 +82,8 @@ func r11(ctx context.Context, dir string) ([]rules.Violation, error) {
 // is missing. generated says whether the location resolved to our own
 // .selftracked/hooks — the first clause, where the file must be present and
 // executable; otherwise the second clause applies and the file must chain
-// its counterpart.
+// its counterpart AND be executable, the two clauses sharing that mode
+// condition since rev 3.69.
 func hookFinding(hooksDir, name string, generated bool) string {
 	path := filepath.Join(hooksDir, name)
 	info, err := os.Stat(path) // Stat, not Lstat: git follows a symlinked hook, so R11 does too.
@@ -79,8 +93,7 @@ func hookFinding(hooksDir, name string, generated bool) string {
 	}
 	if generated {
 		if info.Mode().Perm()&execBits == 0 {
-			return fmt.Sprintf("%s hook at %s is not executable, so git will not run it (gate inactive on this machine)",
-				name, clipPath(path))
+			return notExecutable(name, path)
 		}
 		return ""
 	}
@@ -89,7 +102,26 @@ func hookFinding(hooksDir, name string, generated bool) string {
 	if err != nil || !hookReferences(content, name) {
 		return fmt.Sprintf("%s hook does not chain .selftracked/hooks/%s (gate inactive on this machine)", name, name)
 	}
+	// The chaining clause carries the SAME mode condition as the first
+	// (rev 3.69): a wrapper git will not run chains nothing, whatever it
+	// says. Tested after the textual match because the amendment attaches
+	// the mode warning to a file that DOES reference its counterpart — a
+	// file that references nothing is reported as unchained, which is the
+	// more informative of the two verdicts.
+	if info.Mode().Perm()&execBits == 0 {
+		return notExecutable(name, path)
+	}
 	return ""
+}
+
+// notExecutable is the mode warning BOTH R11 clauses share: a hook file git
+// will not run leaves the gate inactive on this machine, and which clause
+// admitted the file changes nothing about that. One sentence, one call site
+// per clause, so the two halves cannot drift into wording that reads as two
+// different conditions (amendment `chaining-clause-requires-executability`).
+func notExecutable(name, path string) string {
+	return fmt.Sprintf("%s hook at %s is not executable, so git will not run it (gate inactive on this machine)",
+		name, clipPath(path))
 }
 
 // clipPath bounds a path echoed into a finding to pathClip runes, keeping

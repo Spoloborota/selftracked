@@ -319,27 +319,64 @@ type Event struct {
 	Detail string
 }
 
+// divergenceSelectingTest is §8.4's selecting test, carried by every
+// divergence refusal: the facts that decide which side is good, the rule
+// applied to them, and the accident where the rule runs out. It names no new
+// surface — git and `prime` are already shipped, and `prime` is read-only
+// and safe while diverged. The two-writer case is stated rather than
+// resolved: when both sides hold work the other lacks, neither move is safe
+// and the recipe stops there instead of presenting a branch as free.
+const divergenceSelectingTest = "the good side is the one holding work that exists nowhere else, and " +
+	"git log -1 --stat -- .selftracked/dump.sql and git status --short .selftracked/dump.sql say whether the tracked " +
+	"dump moved because another commit arrived or because this working tree changed it, while selftracked prime says " +
+	"what this database holds; when both sides hold work the other lacks, neither recovery is safe and the choice " +
+	"stops there"
+
+// divergenceRecoveries is the two-direction recipe §8.4 obliges a refusal to
+// name INSTEAD of one fix: the two moves are opposite and irreversible, and
+// `load --force` on a good database destroys every unsynced local write, so
+// a message naming one of them decides the operator's call for them
+// (amendment `divergence-refusals-state-both-directions`).
+const divergenceRecoveries = "if the tracked dump is the good side, run selftracked load --force " +
+	"(it replaces the local database, discarding every unsynced local write), then re-apply those writes through verbs; " +
+	"if the local database is the good side, run selftracked dump (it discards nothing), then selftracked verify and " +
+	"the bookkeeping commit that stages the tracked pair"
+
 // divergenceCore is §8.4's decision procedure, the S5a core only:
-// sidecar-anchored and total for the states verbs can reach —
-// match / crash-residue heal / external-change refuse / missing sidecar.
+// sidecar-anchored and total for the states verbs can reach — match /
+// crash-residue heal / external-change refuse / missing sidecar / missing
+// tracked dump, the last two being the arms that precede the comparison, in
+// that order (a tracker missing both artifacts is the sidecar arm's).
 // The migration-residue branch and prime's read-only report are S8b/S8c.
 func divergenceCore(ctx context.Context, dbPath string) error {
 	tracked, trackedErr := os.ReadFile(filepath.Join(instanceDir, dumpFile))
 	sidecar, sidecarErr := os.ReadFile(filepath.Join(instanceDir, hashFile))
 	if sidecarErr != nil {
 		// A missing sidecar is divergent by safe default (§8.4): fresh
-		// clones run `load` once.
+		// clones run `load` once. The recovery is the SAME two-direction
+		// choice the external-change refusal names, never a bare "run
+		// selftracked load first" — a verb reaches this arm only when a
+		// database exists, and plain `load` refuses in exactly that state
+		// (§11.1), so the old advice named a door that was already shut.
 		return &cli.CodedError{
-			Code:    codeDiverged,
-			Message: "no dump sidecar; run selftracked load first",
-			Status:  refusal,
+			Code: codeDiverged,
+			Message: "no dump sidecar, so this database cannot be compared with the tracked dump; treat the tracker as " +
+				"diverged and choose a direction — " + divergenceRecoveries + "; " + divergenceSelectingTest,
+			Status: refusal,
 		}
 	}
 	if trackedErr != nil {
+		// Arm (2): its own recovery re-derives the dump from this database,
+		// and the opposite direction needs the tracked file back before
+		// `load --force` has anything to read — so both are named, with the
+		// same selecting test.
 		return &cli.CodedError{
-			Code:    codeDiverged,
-			Message: "the tracked dump is missing; run selftracked dump (or load) first",
-			Status:  refusal,
+			Code: codeDiverged,
+			Message: "the tracked dump is missing; if this database is the good side, run selftracked dump to re-derive it " +
+				"(it discards nothing), then selftracked verify and the bookkeeping commit that stages the tracked pair; " +
+				"if the tracked dump was the good side, restore that file from git first, then run selftracked load --force " +
+				"(it replaces the local database, discarding every unsynced local write); " + divergenceSelectingTest,
+			Status: refusal,
 		}
 	}
 	sum := sha256.Sum256(tracked)
@@ -365,11 +402,13 @@ func divergenceCore(ctx context.Context, dbPath string) error {
 		return nil
 	}
 	// The tracked dump changed under us (a pull, a checkout): writing
-	// would clobber it with stale-DB content. Refuse, naming the fix.
+	// would clobber it with stale-DB content. Refuse, naming BOTH
+	// recoveries and the test that selects between them — which side is
+	// good is not a fact this verb owns (§8.4).
 	return &cli.CodedError{
 		Code: codeDiverged,
-		Message: "the tracked dump changed under this database; run selftracked load --force " +
-			"(replace the local DB with the tracked dump), then re-apply unsynced local writes through verbs",
+		Message: "the tracked dump changed under this database and writing would clobber it with stale-database content; " +
+			divergenceRecoveries + "; " + divergenceSelectingTest,
 		Status: refusal,
 	}
 }

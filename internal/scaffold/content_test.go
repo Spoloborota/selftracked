@@ -152,10 +152,18 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		{"#21", "PROMPT.md", "explicit staging for the bookkeeping commit", "git add .selftracked/dump.sql STATE.md"},
 		{"#21", "PROMPT.md", "the empty-index rationale", "hook-staged content alone does not count"},
 		{"#21", "PROMPT.md", "the task status vocabulary", "`DUPLICATE` (requires `--dup-of`"},
+		// The two bounds a reader cannot infer from a signature: the
+		// canonical is the older task (#152, `duplicate-points-backward`)
+		// and a re-set of an existing dictionary row is the upsert (#118,
+		// `paths-set-is-the-upsert`). Both are refusals or silent rewrites
+		// at the verb door, so a generated instruction that omits them
+		// sends an agent into an error it was told nothing about.
+		{"#152", "PROMPT.md", "the canonical is the older task", "must be an OLDER task"},
+		{"#118", "PROMPT.md", "paths set is the upsert", "re-roots that row in place"},
 		{"#21", "PROMPT.md", "the story status vocabulary", "One `IN-PROGRESS` story per epic"},
 		{"#21", "PROMPT.md", "the epic status vocabulary", "plus `PAUSED` and `DISSOLVED`"},
 		{"#21", "PROMPT.md", "set-status rewrites the note", "call REWRITES the status note"},
-		{"#21", "PROMPT.md", "verb signatures in the catalog", "set-status <id> <STATUS> [--note N] [--dup-of ID]"},
+		{"#21", "PROMPT.md", "verb signatures in the catalog", "set-status <id> <STATUS> [--note N] [--dup-of <id>]"},
 		{"#55", "PROMPT.md", "the task-versus-story section exists", "## Where new work goes"},
 		{"#55", "PROMPT.md", "epic-goal work is a story", "advances an **ACTIVE epic's goal** is a **story**"},
 		{"#55", "PROMPT.md", "the owner authorizes a story", "the owner authorizes it, and an implementing agent"},

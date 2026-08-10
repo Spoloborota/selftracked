@@ -11,19 +11,45 @@ expectexit 0 selftracked create --title again
 exec cp stale.hash .selftracked/dump.hash
 expectexit 0 selftracked create --title healed
 
-# external change: tracked dump edited under us -> refuse naming load.
+# external change: tracked dump edited under us -> refuse naming BOTH
+# recovery directions and the test that selects between them (§8.4,
+# amendment divergence-refusals-state-both-directions; TC-SIDE-19,
+# TC-SW-02). The two-writer accident is named too, so neither branch reads
+# as safe when both sides hold unique work (TC-SIDE-44).
 exec cp .selftracked/dump.sql good.sql
 exec sed 's/fine/tampered-from-outside/' good.sql
 cp stdout .selftracked/dump.sql
 expectexit 1 selftracked create --title blocked
 stderr '"code":"diverged"'
-stderr 'selftracked load --force'
+stderr 'if the tracked dump is the good side, run selftracked load --force'
+stderr 'if the local database is the good side, run selftracked dump'
+stderr 'git log -1 --stat -- \.selftracked/dump\.sql'
+stderr 'git status --short \.selftracked/dump\.sql'
+stderr 'work that exists nowhere else'
+stderr 'neither recovery is safe'
 
-# missing sidecar: divergent by safe default.
+# arm (2): the tracked dump is absent while the sidecar is present. Its own
+# refusal, whose recovery re-derives the dump from this database — and which
+# names the other direction and the selecting test all the same (TC-SIDE-39).
+rm .selftracked/dump.sql
+expectexit 1 selftracked create --title nodump
+stderr '"code":"diverged"'
+stderr 'the tracked dump is missing'
+stderr 'run selftracked dump to re-derive it'
+stderr 'restore that file from git first'
+stderr 'git status --short \.selftracked/dump\.sql'
+
+# missing sidecar: divergent by safe default. The recovery is the same
+# two-direction choice, never the bare `run selftracked load first` a
+# database-bearing tracker can never take (§11.1; TC-SIDE-28).
 exec cp good.sql .selftracked/dump.sql
 rm .selftracked/dump.hash
 expectexit 1 selftracked create --title stillblocked
 stderr 'no dump sidecar'
+! stderr 'load first'
+stderr 'if the tracked dump is the good side, run selftracked load --force'
+stderr 'if the local database is the good side, run selftracked dump'
+stderr 'git log -1 --stat -- \.selftracked/dump\.sql'
 
 # a read verb is not gated by divergence AND leaves no side effects:
 # the missing sidecar stays missing, the tracked dump stays byte-equal.

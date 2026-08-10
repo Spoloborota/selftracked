@@ -32,4 +32,18 @@ __pycache__/
 /.selftracked/dump.hash
 /.selftracked/skip-pending
 /.selftracked/instance.salt*
+
+# The four staging files the atomic-rename producers write beside their
+# targets (spec section 9). Each is listed EXPLICITLY: two of them already
+# fell under a prefix above, and a coverage that holds by accident is one
+# a rename of the ignore lines silently drops. A crash orphan under these
+# names is inert — read by nothing, swept by no verb — and must never
+# surface as untracked work. Kept in step with
+# internal/scaffold/templates/gitignore, which this repository's own tracker
+# was scaffolded from.
+/.selftracked/db.sqlite.load-*
+/.selftracked/dump.sql.tmp-*
+/.selftracked/instance.salt.tmp-*
+/STATE.md.tmp-*
+
 .critic-ledger/

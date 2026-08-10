@@ -74,11 +74,13 @@ func TestHookReferencesStatedResidual(t *testing.T) {
 // (§7's variant-table clause, rev 3.48). The matcher table above asks what a
 // hook file says; these rows ask which directory git will run hooks from and
 // what is actually in it — the amendment
-// `r11-requires-the-location-to-exist` and its second-pass addendum. Three
-// failure directions ride here, all fail-open before the amendment: a
-// location that does not exist satisfying the rule by NAME, a relative
-// `core.hooksPath` compared against the wrong base, and a hook file git will
-// not run because it carries no executable bit.
+// `r11-requires-the-location-to-exist` and its second-pass addendum, plus
+// the fifth row `chaining-clause-requires-executability` adds. Four failure
+// directions ride here, all fail-open before their amendment: a location
+// that does not exist satisfying the rule by NAME, a relative
+// `core.hooksPath` compared against the wrong base, a generated hook file
+// git will not run because it carries no executable bit, and the same mode
+// under the CHAINING clause — an incumbent wrapper git will not run either.
 //
 // The rows drive r11 itself against real repositories: the resolution is
 // git's answer, not a string this test could have written both sides of.
@@ -229,16 +231,17 @@ func TestHookLocationVariantTable(t *testing.T) {
 			},
 		},
 		{
-			// TC-HOOKS-49 — a CHARACTERIZATION pin, asserting nothing about
-			// what is right. §7's mode condition is attached to the FIRST
-			// clause only: an incumbent location whose wrappers chain the
-			// generated pair but carry no executable bit is a location git
-			// runs nothing from, and R11 stays silent. The row exists so a
-			// change to that silence is a deliberate decision — the open
-			// amendment proposal `chaining-clause-requires-executability`
-			// asks whether the chaining clause should carry the mode check
-			// too; until it is ratified the code follows the ratified text,
-			// and this case is the drift guard, not a verdict.
+			// TC-HOOKS-49 — the variant table's FIFTH existence-and-mode row
+			// (amendment `chaining-clause-requires-executability`, rev 3.69),
+			// and the asymmetry's own fixture: its neighbour
+			// `generated-hook-without-the-executable-bit` warns on the
+			// identical mode under the first clause. An incumbent location
+			// whose wrappers chain the generated pair while carrying no
+			// executable bit is a location git runs nothing from, so the
+			// chaining clause carries the mode condition too and each hook is
+			// reported exactly like an unchained one, the warning naming the
+			// missing mode. This row pinned that state's SILENCE as a `char`
+			// case until the amendment was ratified; it is now a contract.
 			label: "incumbent-chained-wrappers-without-the-executable-bit",
 			build: func(t *testing.T) string {
 				t.Helper()
@@ -251,6 +254,10 @@ func TestHookLocationVariantTable(t *testing.T) {
 				}
 				gitIn(t, root, "config", "core.hooksPath", "custom-hooks")
 				return dir
+			},
+			want: [][]string{
+				{"pre-commit hook at", "is not executable"},
+				{"post-commit hook at", "is not executable"},
 			},
 		},
 	}
@@ -321,8 +328,8 @@ func writeExec(t *testing.T, path, body string) {
 
 // writeNonExec writes body at path (creating its directory) with mode 0644 —
 // readable, and exactly the mode git refuses to run a hook in. Its only
-// caller is the characterization pin above, which needs a file that IS a
-// wrapper and is NOT runnable.
+// caller is the fifth existence-and-mode row above, which needs a file that
+// IS a wrapper and is NOT runnable.
 func writeNonExec(t *testing.T, path, body string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
