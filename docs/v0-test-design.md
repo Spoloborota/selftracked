@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 10, 2026-08-10.
+Revision 11, 2026-08-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -78,6 +78,13 @@ re-import produced, so `TC-EVENT-39` turns from `pending` to `contract`
 `char` row that pinned the duplication, is re-pinned on the refusal it
 now observes. No row is added or removed, and §13's counts are
 recomputed by the script.
+Revision 11 records the ninth landing, task **#134** (carrying #150's
+overlapping half): the amendment
+`unknown-section-refusals-name-the-vocabulary` gives the md-table reader's
+unknown-heading refusal the same three parts the empty-corpus refusal
+carries — the section bounded, the format, the closed heading vocabulary —
+so `TC-IMP-46` turns from `pending` to `contract`. No row is added or
+removed, and §13's counts are recomputed by the script.
 
 ## 1. How to read this document
 
@@ -2670,7 +2677,7 @@ counterpart.
 | TC-IMP-43 | this reference §10.1 / Empty-corpus refusal | contract | cli | JSON corpus of one `epics[]` row carrying only `criteria` → import → not empty, exit 0 (the test spans every section the importer writes) | spec:§6.2 |
 | TC-IMP-44 | this reference §10.1 / The refusal message distinguishes two causes — and a third case never reaches it | contract | cli | bare table with no heading at all → import → refusal names the format in use and the headings that format accepts | spec:§6.2 |
 | TC-IMP-45 | this reference §10.1 / The refusal message distinguishes two causes … | contract | cli | every recognized section present but empty → import → refusal says "recognized but no rows", distinguishable from the nothing-recognized message | spec:§6.2 |
-| TC-IMP-46 | this reference §10.1 / The refusal message distinguishes two causes … | pending | cli | md-table corpus with a mis-cased heading `Tasks` → import → reader-level `format` refusal naming the unknown section (bounded), the format in use, and the accepted headings | pending #134 |
+| TC-IMP-46 | this reference §10.1 / The refusal message distinguishes two causes … | contract | cli | md-table corpus with a mis-cased heading `## Tasks` → import → exit 1, `{"code":"format"}` from the reader, the message naming the unknown section (bounded at 40 runes, so an oversized heading is cut and marked), the format that read the file, and all five accepted `## <kind>` headings; no row written, and the verb's empty-corpus message is not the one that fires | spec:§6.2 (rev 3.61, bounded qualifier rev 3.64), #134 |
 | TC-IMP-47 | this reference §10.1 / The refusal message distinguishes two causes … | contract | cli | corpus that is both unknown-headed and otherwise empty → import → the reader-level refusal fires first, before the verb-level empty-corpus test | spec:§6.2 (rev 3.61) |
 | TC-IMP-48 | this reference §10.1 / Counts line | contract | cli | corpus inserting all five kinds → import → `imported N path(s), N epic(s), N story(ies), N task(s), N worklog row(s) from F`, counts matching the rows | spec:§6.2 |
 | TC-IMP-49 | this reference §10.1 / Counts line | char | cli | JSON corpus of one epic carrying criteria → import → pin the green exit and the counts line reporting `1 epic(s)` and nothing of the criteria inserted | T-18 |
@@ -2919,8 +2926,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 10: **1567 cases** across 28 section prefixes —
-`contract` 1343, `pending` 12, `char` 183, `regression` 29.
+As of revision 11: **1567 cases** across 28 section prefixes —
+`contract` 1344, `pending` 11, `char` 183, `regression` 29.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -2940,13 +2947,14 @@ As of revision 10: **1567 cases** across 28 section prefixes —
 | TC-REG | 29 | TC-SW | 21 |
 
 The `pending` cases trace to the routed amendment tasks
-#132, #133, #134 and to the owner design rulings #142 and #146 (#129 landed,
+#132, #133 and to the owner design rulings #142 and #146 (#129 landed,
 its nine rows now `contract`; #128 landed, its twelve now `contract` too;
 #126 landed, its four with them; #135's facet (a) landed, TC-IMP-06 with
 it, while its facet (b) row waits on #142 and TC-TASK-153 on #146; #127
 landed, its three now `contract`; #131 landed, its five — the four
 `config set` refusals and the canonical-decimal fuzz row — with them; #130
-landed, its one, TC-EVENT-39, with them);
+landed, its one, TC-EVENT-39, with them; #134 landed, its one, TC-IMP-46,
+with them);
 the `regression` rows to #93–#98 and #101–#123, one row per task. When one of those tasks
 lands, its `pending`/`regression` cases flip from expected-fail to
 required-pass, and the flip is the landing's acceptance evidence — phase

@@ -1,0 +1,71 @@
+# TC-IMP-46 (#134, #150): the md-table reader's unknown-section refusal names
+# the vocabulary. Amendment `unknown-section-refusals-name-the-vocabulary`
+# (spec:§6.2, rev 3.61; the bounded qualifier rev 3.64): an unknown heading is
+# refused HERE, at the reader, ahead of the verb's empty-corpus rule, and this
+# refusal carries the same three parts that rule's message does — the unknown
+# section, the format that read the file, and the closed heading vocabulary
+# that format accepts. A refusal naming only the stranger sends its reader to
+# guess at a list the binary already holds.
+#
+# The oversized leg is #150's half of the landing: a section heading is
+# corpus-supplied text, so it rides `%q` through the same 40-rune cut every
+# other import refusal uses (#112) — a door that pastes an arbitrary corpus
+# payload into its own diagnostic has made the report the payload. One fixture
+# covers both tasks; the section-name case is the overlap the two records name.
+#
+# Each leg also proves it wrote NOTHING: the tracked dump is snapshotted
+# immediately before the import and compared byte for byte immediately after.
+
+exec git init
+expectexit 0 selftracked init
+
+# (1) A mis-cased heading — the shape a corpus author actually produces. The
+# message names the stranger, the reader that ran, and all five headings.
+cp .selftracked/dump.sql $WORK/before-1.sql
+expectexit 1 selftracked import --file cased.md --format md-table
+stderr '"code":"format"'
+stderr 'unknown section \\"Tasks\\"'
+stderr 'md-table reads the lowercase headings'
+stderr '## epics'
+stderr '## paths'
+stderr '## stories'
+stderr '## tasks'
+stderr '## worklog'
+stderr 'each followed by one pipe table'
+# The reader stands ahead of the verb's empty-corpus rule, so that rule's
+# message is not the one that fires, and a refusal prints no counts line.
+! stderr 'no row was imported'
+! stdout 'imported'
+cmp .selftracked/dump.sql $WORK/before-1.sql
+
+# (2) An oversized heading: the echo is cut at 40 runes and marked, the tail
+# never reaches the message, and the vocabulary is still named.
+cp .selftracked/dump.sql $WORK/before-2.sql
+expectexit 1 selftracked import --file oversized.md --format md-table
+stderr '"code":"format"'
+stderr 'unknown section \\"z{40}…\\"'
+! stderr 'z{41}'
+! stderr 'DROP-TABLE'
+stderr 'md-table reads the lowercase headings'
+stderr '## worklog'
+cmp .selftracked/dump.sql $WORK/before-2.sql
+
+# The instance is still the one `init` made, and still verifies.
+expectexit 0 selftracked list
+! stdout 'nobody imported'
+expectexit 0 selftracked verify
+stdout '0 violation'
+
+-- cased.md --
+## Tasks
+
+| title | status |
+| --- | --- |
+| a task nobody imported | OPEN |
+
+-- oversized.md --
+## zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-DROP-TABLE-tasks
+
+| title | status |
+| --- | --- |
+| a task nobody imported | OPEN |

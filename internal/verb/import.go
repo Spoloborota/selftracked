@@ -267,10 +267,13 @@ var corpusSections = []string{secPaths, secEpics, secStories, secTasks, secWorkl
 // refuseEmptyCorpus states the §6.2 rule that a batch verb's green exit is a
 // claim the batch landed. It distinguishes the two reasons a corpus can be
 // empty because they call for different actions: a file nothing was
-// recognized in is usually a mis-cased heading or a bare table with none
-// above it, and the reader's own vocabulary is what redirects its author; a
-// file whose sections were all found and all empty has no syntax problem to
-// hunt for.
+// recognized in carries no heading at all — a bare table, or prose — and the
+// reader's own vocabulary is what redirects its author; a file whose sections
+// were all found and all empty has no syntax problem to hunt for. A mis-cased
+// or otherwise unknown heading never reaches either branch (amendment
+// `unknown-section-refusals-name-the-vocabulary`): the md-table reader refuses
+// it first, and `refuseUnknownSection` names the same vocabulary this one
+// quotes.
 func refuseEmptyCorpus(data []byte, reader, file string) error {
 	if recognizedSections(data, reader) == 0 {
 		return refuse("format",

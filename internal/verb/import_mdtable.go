@@ -1,7 +1,9 @@
 package verb
 
 import (
+	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -55,10 +57,10 @@ func parseMdTable(data []byte) (corpus, error) {
 	seen := map[string]bool{}
 	for _, sec := range splitSections(string(data)) {
 		if _, ok := knownColumns[sec.kind]; !ok {
-			return corpus{}, refuse("format", "unknown section %q", sec.kind)
+			return corpus{}, refuseUnknownSection(sec.kind)
 		}
 		if seen[sec.kind] {
-			return corpus{}, refuse("format", "duplicate section %q", sec.kind)
+			return corpus{}, refuse("format", "duplicate section %q", bounded(sec.kind))
 		}
 		seen[sec.kind] = true
 		tbl, err := parseTable(sec.kind, sec.block)
@@ -70,6 +72,35 @@ func parseMdTable(data []byte) (corpus, error) {
 		}
 	}
 	return c, nil
+}
+
+// refuseUnknownSection is the reader's answer to a heading it does not know
+// (amendment `unknown-section-refusals-name-the-vocabulary`, spec:§6.2): the
+// message names the stranger, the format that read the file, and the closed
+// heading vocabulary that format accepts — a refusal naming only the stranger
+// sends its reader to guess at a list the binary already holds. This is the
+// stated home for a mis-cased heading, which therefore never reaches the
+// verb's empty-corpus branch. The echo is bounded, like every corpus-supplied
+// value a message quotes (#112).
+//
+// Both unknown-section sites call it — the reader's own check and the absorb
+// switch's default arm, unreachable behind that check — because two doors
+// wording one rule differently is how the rule stops being one rule.
+func refuseUnknownSection(kind string) error {
+	return refuse("format", "unknown section %q; %s", bounded(kind), mdTableVocabulary())
+}
+
+// mdTableVocabulary spells the headings the md-table reader accepts, derived
+// from `knownColumns` — the very map the unknown-section check consults, so
+// the message cannot name a vocabulary the check does not enforce. Sorted,
+// because a map's iteration order is not an order and a refusal is read by a
+// person. The wording is `sectionVocabulary`'s md-table arm (import.go), which
+// the empty-corpus refusal quotes: the two doors that redirect a corpus author
+// speak one sentence.
+func mdTableVocabulary() string {
+	return `md-table reads the lowercase headings "## ` +
+		strings.Join(slices.Sorted(maps.Keys(knownColumns)), `", "## `) +
+		`", each followed by one pipe table`
 }
 
 // splitSections walks the document, pairing each `## <kind>` header with the
@@ -110,18 +141,19 @@ func parseTable(kind string, block []string) (mdTable, error) {
 		return mdTable{}, nil // a blank/omitted section is allowed
 	}
 	if len(pipes) < minPipeRows {
-		return mdTable{}, refuse("format", "section %q has a header row but no separator row", kind)
+		return mdTable{}, refuse("format", "section %q has a header row but no separator row", bounded(kind))
 	}
 	cols := splitRow(pipes[0])
 	if !isSeparatorRow(pipes[1], len(cols)) {
-		return mdTable{}, refuse("format", "section %q row 2 is not a GFM separator (--- | ---)", kind)
+		return mdTable{}, refuse("format", "section %q row 2 is not a GFM separator (--- | ---)", bounded(kind))
 	}
 	var rows [][]string
 	for _, line := range pipes[minPipeRows:] { // skip header + separator
 		cells := splitRow(line)
 		if len(cells) != len(cols) {
 			return mdTable{}, refuse("format",
-				"section %q data row %q has %d cells but the header has %d", kind, strings.TrimSpace(line), len(cells), len(cols))
+				"section %q data row %q has %d cells but the header has %d",
+				bounded(kind), bounded(strings.TrimSpace(line)), len(cells), len(cols))
 		}
 		rows = append(rows, cells)
 	}
@@ -201,7 +233,7 @@ func (c *corpus) appendRow(kind string, cells map[string]string) error {
 	case secWorklog:
 		c.appendWorklogRow(cells)
 	default:
-		return refuse("format", "unknown md-table section %q", kind)
+		return refuseUnknownSection(kind)
 	}
 	return nil
 }
@@ -211,7 +243,8 @@ func (c *corpus) appendTask(cells map[string]string) error {
 	if raw := strings.TrimSpace(cells["dup_of"]); raw != "" {
 		v, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			return refuse("format", "task %q has an unparseable dup_of %q", cells["title"], raw)
+			return refuse("format", "task %q has an unparseable dup_of %q",
+				bounded(cells["title"]), bounded(raw))
 		}
 		dup = v
 	}
@@ -240,7 +273,7 @@ func zip(kind string, cols, cells []string) (map[string]string, error) {
 	filled := false
 	for i, col := range cols {
 		if _, ok := known[col]; !ok {
-			return nil, refuse("format", "%s table has unknown column %q", kind, col)
+			return nil, refuse("format", "%s table has unknown column %q", bounded(kind), bounded(col))
 		}
 		var v string
 		if i < len(cells) {

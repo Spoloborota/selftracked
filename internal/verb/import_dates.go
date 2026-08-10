@@ -209,7 +209,7 @@ func firstCommitDate(ctx context.Context, file string) (string, bool) {
 func normalizeGit(s string) (string, error) {
 	t, err := time.Parse(time.RFC3339, s)
 	if err != nil {
-		return "", refuse("date", "unparseable git author date %q", s)
+		return "", refuse("date", "unparseable git author date %q", bounded(s))
 	}
 	return t.UTC().Format(canonTime), nil
 }
@@ -224,7 +224,7 @@ func normalizeExplicit(s string) (string, error) {
 	if t, err := time.Parse(time.RFC3339, s); err == nil {
 		return t.UTC().Format(canonTime), nil
 	}
-	return "", refuse("date", "unparseable date %q (want YYYY-MM-DD)", s)
+	return "", refuse("date", "unparseable date %q (want YYYY-MM-DD)", bounded(s))
 }
 
 // sameDay reports whether two canonical timestamps fall on the same UTC

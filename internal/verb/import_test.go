@@ -1351,8 +1351,10 @@ func TestImportReimportOntoExistingStory(t *testing.T) {
 
 // ---- refusal messages bound what they echo ----
 
-// TestImportRefusalsBoundTheValuesTheyEcho pins the bound at every refusal in
-// this file that echoes a corpus-chosen value. `refuseIdentifier` states the
+// TestImportRefusalsBoundTheValuesTheyEcho pins the bound at every refusal of
+// the import verb that echoes a corpus-chosen value — the validation and
+// insertion doors of import.go/import_insert.go, the md-table reader's own
+// structural refusals, and the two date parsers. `refuseIdentifier` states the
 // convention — the value rides `%q` AND goes through `bounded`, because the
 // reader of a refusal is the agent (or the rehearsing operator) that ran the
 // import, and a door echoing an arbitrary corpus payload into that context
@@ -1457,6 +1459,83 @@ func TestImportRefusalsBoundTheValuesTheyEcho(t *testing.T) {
 			return validateDupTarget(ctx, dupTx, taskRowIn{Title: long, DupOf: 2})
 		},
 		want: []string{`task "` + cut(long) + `" is dup_of #2, itself DUPLICATE`},
+	}, {
+		// The md-table reader's own doors (#150). The unknown-section pair is
+		// the one the amendment `unknown-section-refusals-name-the-vocabulary`
+		// governs: bounded stranger, format, closed heading vocabulary.
+		name: "an unknown section names it bounded, with the format and the vocabulary",
+		body: func() error {
+			_, err := parseMdTable([]byte("## " + long + "\n"))
+
+			return err
+		},
+		want: []string{
+			`unknown section "` + cut(long) + `"`,
+			`md-table reads the lowercase headings`,
+			`"## worklog"`,
+		},
+	}, {
+		// The absorb switch's default arm is unreachable behind the reader's
+		// own check; it is pinned anyway, because two doors wording one rule
+		// differently is how the rule stops being one rule.
+		name: "the absorb arm words the unknown section identically",
+		body: func() error { return (&corpus{}).appendRow(long, map[string]string{}) },
+		want: []string{
+			`unknown section "` + cut(long) + `"`,
+			`md-table reads the lowercase headings`,
+			`"## worklog"`,
+		},
+	}, {
+		name: "a malformed section names the kind bounded",
+		body: func() error {
+			_, err := parseTable(long, []string{"| title | status |"})
+
+			return err
+		},
+		want: []string{`section "` + cut(long) + `" has a header row but no separator row`},
+	}, {
+		name: "a cell-count mismatch echoes the data row bounded",
+		body: func() error {
+			_, err := parseTable(secTasks,
+				[]string{"| title | status |", "| --- | --- |", "| " + long + " |"})
+
+			return err
+		},
+		want: []string{
+			`data row "` + cut("| "+long+" |") + `" has 1 cells but the header has 2`,
+		},
+	}, {
+		name: "an unknown column names it bounded",
+		body: func() error {
+			_, err := zip(secTasks, []string{long}, []string{"x"})
+
+			return err
+		},
+		want: []string{`tasks table has unknown column "` + cut(long) + `"`},
+	}, {
+		name: "an unparseable dup_of bounds both the title and the value",
+		body: func() error {
+			return (&corpus{}).appendTask(map[string]string{"title": long, "dup_of": long})
+		},
+		want: []string{`task "` + cut(long) + `" has an unparseable dup_of "` + cut(long) + `"`},
+	}, {
+		// The date parsers read corpus cells and git's own output; both are
+		// text this process did not write.
+		name: "an unparseable explicit date is bounded",
+		body: func() error {
+			_, err := normalizeExplicit(long)
+
+			return err
+		},
+		want: []string{`unparseable date "` + cut(long) + `" (want YYYY-MM-DD)`},
+	}, {
+		name: "an unparseable git author date is bounded",
+		body: func() error {
+			_, err := normalizeGit(long)
+
+			return err
+		},
+		want: []string{`unparseable git author date "` + cut(long) + `"`},
 	}}
 
 	for _, tc := range cases {
