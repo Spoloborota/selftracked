@@ -161,7 +161,7 @@ func effectiveHooksDir(ctx context.Context, base string) (string, error) {
 // key is unset — a missing key makes `git config --get` exit non-zero, and
 // that is the unset case, not an error.
 func configuredHooksPath(ctx context.Context, base string) string {
-	// Fixed argv, no shell: base is the tracker's directory, the rest are literals.
+	// Fixed argv, no shell: base is the repository root, the rest are literals.
 	cfg := exec.CommandContext(ctx, "git", "-C", base, "config", "--get", "core.hooksPath") //nolint:gosec // fixed argv
 	out, err := cfg.Output()
 	if err != nil {

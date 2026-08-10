@@ -201,7 +201,9 @@ func r2(ctx context.Context, db *sql.DB, dir string) ([]rules.Violation, error) 
 
 // r3 is §7's artifact rule: every non-archived artifact of a non-ephemeral
 // class resolves to a file under its root. Ephemeral classes (workdir, run)
-// are existence-exempt by design (§5.2).
+// are existence-exempt by design (§5.2). A root outside §5.2's bound is
+// reported as out-of-bound instead, never resolved — the same discipline r2
+// applies to the row itself.
 func r3(ctx context.Context, db *sql.DB, dir string) ([]rules.Violation, error) {
 	base := filepath.Dir(dir)
 	rows, err := db.QueryContext(ctx, `
@@ -217,6 +219,22 @@ func r3(ctx context.Context, db *sql.DB, dir string) ([]rules.Violation, error) 
 		var class, scope, relpath, root string
 		if err := rows.Scan(&class, &scope, &relpath, &root); err != nil {
 			return nil, fmt.Errorf("R3: %w", err)
+		}
+		// The same short-circuit r2 applies to the row itself (amendment
+		// `path-roots-are-bounded-to-the-repository`): an out-of-bound root
+		// is an integrity finding, never a path to resolve. Without it the
+		// demoting join can reach an existing file — `Join(base, "/var/tmp/x",
+		// rel)` is repo-relative — and R3 would report nothing at all about
+		// an artifact filed under a root the dictionary must not hold. The
+		// root's echo is bounded; it is dump-supplied.
+		if bound := pathroot.Bound(root); bound != nil {
+			out = append(out, rules.Violation{
+				Rule: "R3",
+				Message: fmt.Sprintf("artifact %s:%s is under out-of-bound root %s: it %s",
+					classScope(class, scope), relpath, pathroot.Quote(root), bound),
+			})
+
+			continue
 		}
 		if _, err := os.Stat(filepath.Join(base, root, relpath)); err != nil {
 			out = append(out, rules.Violation{

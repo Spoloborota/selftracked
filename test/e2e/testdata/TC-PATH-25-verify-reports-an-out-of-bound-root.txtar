@@ -1,5 +1,6 @@
 # TC-PATH-25 (E-PATH / Invariants (b)): a root outside §5.2's bound, present
-# in the dictionary, is reported by R2 as out-of-bound rather than resolved.
+# in the dictionary, is reported by R2 as out-of-bound rather than resolved —
+# and, when the class also carries an artifact, by R3 in the same terms.
 # Since the three writing verbs refuse such a root, the only way in is
 # tampering outside every verb — here a crafted dump — which is exactly the
 # provenance §5.2 names ("raw SQL, a legacy artifact").
@@ -36,7 +37,28 @@ stdout 'R2: path root .*\.\./outside.* \(escaper\) is out-of-bound: it escapes t
 stdout 'R2: path root .*\..* \(whole\) is out-of-bound: it is the repository itself'
 
 # Three findings and nothing else: the crafted dump is otherwise clean, so
-# the fixture cannot pass on some other rule going red.
+# the fixture cannot pass on some other rule going red — no artifact is
+# filed under any of the three classes yet, so R3 has nothing to say.
 stdout '3 violation'
 ! stdout 'FAIL R1'
 ! stdout 'FAIL R3'
+
+# R3's own half of the bound. `link` resolves the legacy root against the
+# repository root, so it accepts an artifact whose file exists at the
+# DEMOTED location (var/tmp/legacy/, created above) — that is the trap: the
+# same demoting join inside R3 would stat that file, find it, and report
+# nothing at all about an artifact filed under a root R2 is calling a
+# violation. R3 judges the row on its bound instead, exactly as R2 does.
+cp note.md var/tmp/legacy/note.md
+expectexit 0 selftracked create --title 'holds the link'
+expectexit 0 selftracked link 1 legacy:note.md --role evidence
+
+expectexit 1 selftracked verify
+stdout 'R3: artifact legacy:note.md is under out-of-bound root .*/var/tmp/legacy.*: it is absolute'
+! stdout 'artifact legacy:note.md does not resolve'
+stdout 'R2: path root .*/var/tmp/legacy.* \(legacy\) is out-of-bound: it is absolute'
+stdout '4 violation'
+! stdout 'FAIL R1'
+
+-- note.md --
+the artifact filed under the out-of-bound root

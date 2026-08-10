@@ -304,6 +304,74 @@ func TestR3UnresolvedArtifact(t *testing.T) {
 	}
 }
 
+// TestR3OutOfBoundRootReported pins R3's half of the §5.2 bound: an artifact
+// whose class carries an out-of-bound root is reported as out-of-bound, not
+// resolved and not passed over in silence. The trap is that `filepath.Join`
+// demotes an absolute root onto the repository root, so the artifact of a
+// `/var/tmp/legacy` class resolves to an existing `var/tmp/legacy/note.md`
+// inside the repo — before the guard, R3 stat'ed that file, found it, and
+// said nothing about a row R2 was calling a violation.
+func TestR3OutOfBoundRootReported(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	// The demoted location, populated: the file R3 would otherwise find.
+	if err := os.MkdirAll(filepath.Join(h.root, "var/tmp/legacy"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(h.root, "var/tmp/legacy/note.md"), []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Raw SQL is the only door left: the three writing verbs refuse such a
+	// root, so this is the legacy row §5.2 names.
+	h.exec(`INSERT INTO path_dictionary (class, scope, root) VALUES ('legacy', '', '/var/tmp/legacy')`)
+	h.exec(`INSERT INTO artifacts (class, scope, relpath) VALUES ('legacy', '', 'note.md')`)
+	h.regen()
+
+	rep := h.verify(false)
+	mustRed(t, rep, "R3")
+	if n := countRule(rep.Red, "R3"); n != 1 {
+		t.Fatalf("one artifact, one R3 finding; got %d", n)
+	}
+	msg := ruleMessages(rep.Red, "R3")[0]
+	if !strings.Contains(msg, "out-of-bound root") || !strings.Contains(msg, "is absolute") {
+		t.Fatalf("R3 must name the shape, not resolve: %q", msg)
+	}
+	if strings.Contains(msg, "does not resolve") {
+		t.Fatalf("R3 reported the generic resolve failure for an out-of-bound root: %q", msg)
+	}
+	// The row itself is still R2's finding: the two rules speak about the
+	// same defect from their own side, neither swallowing the other.
+	mustRed(t, rep, "R2")
+}
+
+// TestR3InBoundRootStillResolves is the partition assertion: the guard is
+// shape-triggered only, so an in-bound root keeps R3's existence semantics —
+// present file green, missing file the generic finding.
+func TestR3InBoundRootStillResolves(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	if err := os.MkdirAll(filepath.Join(h.root, "docs/research"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	h.exec(`INSERT INTO path_dictionary (class, scope, root) VALUES ('research', '', 'docs/research')`)
+	h.exec(`INSERT INTO artifacts (class, scope, relpath) VALUES ('research', '', 'gone.md')`)
+	h.regen()
+	msgs := ruleMessages(h.verify(false).Red, "R3")
+	if len(msgs) != 1 || !strings.Contains(msgs[0], "does not resolve") {
+		t.Fatalf("an in-bound root keeps the resolve finding; got %v", msgs)
+	}
+}
+
+func ruleMessages(vs []rules.Violation, rule string) []string {
+	var out []string
+	for _, v := range vs {
+		if v.Rule == rule {
+			out = append(out, v.Message)
+		}
+	}
+	return out
+}
+
 func countRule(vs []rules.Violation, rule string) int {
 	n := 0
 	for _, v := range vs {

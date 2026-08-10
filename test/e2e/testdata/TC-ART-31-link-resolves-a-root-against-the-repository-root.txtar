@@ -32,13 +32,16 @@ stderr '"code":"not-found"'
 stderr 'file not found: var/tmp/e2e-legacy-root/absent.md'
 ! stderr 'file not found: /var'
 
-# And `verify` speaks about the same row: R3 resolves the artifact under the
-# same base `link` used, so the link it just accepted is not reported
-# missing; R2 reports the row itself as out-of-bound, which is the finding.
+# And `verify` speaks about the same row from both sides, in one vocabulary:
+# R2 reports the row itself as out-of-bound, R3 reports the artifact filed
+# under it the same way. What `link` accepted is never reported as MISSING —
+# that would send the reader to create a file that is already there; the
+# defect both rules name is the root.
 expectexit 1 selftracked verify
 stdout 'R2: path root .* is out-of-bound'
-stdout '1 violation'
-! stdout 'FAIL R3'
+stdout 'R3: artifact legacy:inside.md is under out-of-bound root .* it is absolute'
+stdout '2 violation'
+! stdout 'does not resolve'
 ! stdout 'FAIL R1'
 
 -- inside.md --
