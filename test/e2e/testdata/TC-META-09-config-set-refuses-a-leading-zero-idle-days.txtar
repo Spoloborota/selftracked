@@ -1,0 +1,16 @@
+# TC-META-09 (E-META / Attributes & constraints): `config set idle_days 007`
+# is refused as a leading-zero spelling (§6.2, task #131). `strconv.Atoi`
+# reads it as 7, which is exactly why the domain is stated as a spelling
+# and not as a number: R10 reads a stored non-canonical value as the
+# signature of a write no verb made.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 1 selftracked config set idle_days 007
+stderr '"code":"invalid"'
+stderr '007'
+stderr 'is not a canonical decimal positive integer'
+
+expectexit 0 selftracked config ls
+stdout 'idle_days = 14'

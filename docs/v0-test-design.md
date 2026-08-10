@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 6, 2026-08-10.
+Revision 7, 2026-08-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -45,6 +45,13 @@ end state, reached before by a cascade the matrix rolled back), `TC-STORY-74`
 (`SS-2`'s per-epic answer, which the landing splits by verb) — travel with
 them, and `TC-EPIC-166` is added for the layer-precedence `SS-57` recorded
 for this site as child-dependent.
+Revision 7 records the sixth, task **#131**: `config set` now enforces
+§6.2's canonical-decimal spelling for `idle_days` and `prime_cap`, so the
+five `pending` rows of that domain (`TC-META-08`, `TC-META-09`,
+`TC-META-12`, `TC-META-13` and the fuzz row `TC-META-15`) are `contract`.
+The landing closes the round trip the load door's own refusal names: the
+value domain is one predicate now, shared by both doors, so a spelling
+`config set` writes is one `load` admits.
 
 ## 1. How to read this document
 
@@ -1351,10 +1358,12 @@ domains: the canonical-decimal spelling of `idle_days`/`prime_cap`
 (refused — a sign, a leading zero, a non-positive value; accepted — a bare
 positive decimal), the empty and whitespace-only `production_globs` as
 the sanctioned opt-out, `prime_cap` at the cap and cap+1, and `idle_days`
-at the R10(b) window edge and one day past it. The canonical check rides
-task #131, so those rows are `pending`; the load-door filter landed with
-#129, so its rows are `contract` and the two rows that pinned the pre-fix
-door (TC-META-40, TC-META-48) were re-pointed at that landing. §6.4.1's
+at the R10(b) window edge and one day past it. The canonical check landed
+with task #131 — `config set` and the load door now apply one predicate,
+so a spelling one accepts is a spelling the other admits — so those rows
+are `contract`; the load-door filter landed with #129, so its rows are
+`contract` and the two rows that pinned the pre-fix door (TC-META-40,
+TC-META-48) were re-pointed at that landing. §6.4.1's
 table has rows `active_verb absent` / `active_verb present` and four event
 columns, the third — `crash mid-close` — declared as an event no verb
 produces.
@@ -1368,14 +1377,14 @@ produces.
 | TC-META-05 | E-META / Attributes & constraints | contract | cli | `config set events_archived_through 1` → refused, exit 1, row still 0 | spec:§5.1, spec:§6.2 |
 | TC-META-06 | E-META / Attributes & constraints | contract | cli | `config set some_new_key 1` → refused; the configuration list is closed in schema v1 | spec:§6.2 |
 | TC-META-07 | E-META / Attributes & constraints | contract | cli | `config set idle_days 5` → accepted, exit 0, value stored as `5` (accepted side of the decimal domain) | spec:§6.2 |
-| TC-META-08 | E-META / Attributes & constraints | pending | cli | `config set idle_days +5` → refused as non-canonical, exit 1, row unchanged | pending #131 |
-| TC-META-09 | E-META / Attributes & constraints | pending | cli | `config set idle_days 007` → refused as a leading-zero spelling, exit 1 | pending #131 |
+| TC-META-08 | E-META / Attributes & constraints | contract | cli | `config set idle_days +5` → refused as non-canonical, exit 1, row unchanged | spec:§6.2, #131 |
+| TC-META-09 | E-META / Attributes & constraints | contract | cli | `config set idle_days 007` → refused as a leading-zero spelling, exit 1 | spec:§6.2, #131 |
 | TC-META-10 | E-META / Attributes & constraints | contract | cli | `config set idle_days 0` → refused; the domain is positive integers | spec:§6.2 |
 | TC-META-11 | E-META / Attributes & constraints | contract | cli | `config set prime_cap -1` → refused, exit 1 | spec:§6.2 |
-| TC-META-12 | E-META / Attributes & constraints | pending | cli | `config set prime_cap +7` → refused as non-canonical | pending #131 |
-| TC-META-13 | E-META / Attributes & constraints | pending | cli | `config set prime_cap 007` → refused as a leading-zero spelling | pending #131 |
+| TC-META-12 | E-META / Attributes & constraints | contract | cli | `config set prime_cap +7` → refused as non-canonical | spec:§6.2, #131 |
+| TC-META-13 | E-META / Attributes & constraints | contract | cli | `config set prime_cap 007` → refused as a leading-zero spelling | spec:§6.2, #131 |
 | TC-META-14 | E-META / Attributes & constraints | contract | cli | `config set prime_cap 7` → accepted, value stored as `7` | spec:§6.2 |
-| TC-META-15 | E-META / Attributes & constraints | pending | fuzz | seed family over the canonical-decimal domain: signs, leading zeros, surrounding whitespace, `_` separators, non-ASCII digits, values past 64-bit range | pending #131, spec:§16 |
+| TC-META-15 | E-META / Attributes & constraints | contract | fuzz | seed family over the canonical-decimal domain: signs, leading zeros, surrounding whitespace, `_` separators, non-ASCII digits, values past 64-bit range | spec:§6.2, spec:§16, #131 |
 | TC-META-16 | E-META / Attributes & constraints | contract | cli | `config set production_globs ""` → accepted; the empty value is the sanctioned opt-out and the post-commit untraced-commit warning is disarmed | spec:§6.2, spec:§9 |
 | TC-META-17 | E-META / Attributes & constraints | contract | cli | `config set production_globs "   "` → accepted as the same opt-out, warning disarmed | spec:§6.2 |
 | TC-META-18 | E-META / Attributes & constraints | contract | cli | `config set production_globs` with an unparseable glob list → refused, exit 1, row unchanged | spec:§6.2 |
@@ -2875,8 +2884,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 6: **1566 cases** across 28 section prefixes —
-`contract` 1337, `pending` 18, `char` 182, `regression` 29.
+As of revision 7: **1566 cases** across 28 section prefixes —
+`contract` 1342, `pending` 13, `char` 182, `regression` 29.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -2895,12 +2904,13 @@ As of revision 6: **1566 cases** across 28 section prefixes —
 | TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 29 | TC-SW | 21 |
 
-The `pending` cases trace to the routed amendment tasks #130, #131,
+The `pending` cases trace to the routed amendment tasks #130,
 #132, #133, #134 and to the owner design rulings #142 and #146 (#129 landed,
 its nine rows now `contract`; #128 landed, its twelve now `contract` too;
 #126 landed, its four with them; #135's facet (a) landed, TC-IMP-06 with
 it, while its facet (b) row waits on #142 and TC-TASK-153 on #146; #127
-landed, its three now `contract`);
+landed, its three now `contract`; #131 landed, its five — the four
+`config set` refusals and the canonical-decimal fuzz row — with them);
 the `regression` rows to #93–#98 and #101–#123, one row per task. When one of those tasks
 lands, its `pending`/`regression` cases flip from expected-fail to
 required-pass, and the flip is the landing's acceptance evidence — phase

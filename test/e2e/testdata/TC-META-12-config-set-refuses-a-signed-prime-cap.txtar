@@ -1,0 +1,14 @@
+# TC-META-12 (E-META / Attributes & constraints): `config set prime_cap +7`
+# is refused as non-canonical (§6.2, task #131). The two integer keys share
+# one predicate, and the pair of cases is what says so out loud: a domain
+# enforced on `idle_days` alone would be a domain by accident.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 1 selftracked config set prime_cap +7
+stderr '"code":"invalid"'
+stderr 'is not a canonical decimal positive integer'
+
+expectexit 0 selftracked config ls
+stdout 'prime_cap = 20'

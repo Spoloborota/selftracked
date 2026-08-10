@@ -279,10 +279,16 @@ func canonicalInteger(tok string) bool {
 	return true
 }
 
+// clip bounds the dump-supplied text a diagnostic echoes. It clips by RUNE,
+// not by byte, the way internal/pathroot's Quote does and for the same
+// reason: a multi-byte character cut in half turns the report itself into
+// invalid UTF-8, and this door's whole posture is that a boundary never
+// pastes its input into its own diagnostic unbounded or malformed.
 func clip(s string) string {
 	const show = 30
-	if len(s) > show {
-		return s[:show] + "…"
+	runes := []rune(s)
+	if len(runes) > show {
+		return string(runes[:show]) + "…"
 	}
 	return s
 }

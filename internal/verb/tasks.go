@@ -758,14 +758,21 @@ func unparkVerb() cli.Verb {
 const editPrefix = 40
 
 // bounded is the project's one truncation. Besides the edit events above it
-// bounds the values `import`'s identifier refusals quote back (task #63):
-// same reason, a different sink — a message an agent reads rather than a row
-// it stores.
+// bounds the values `import`'s identifier refusals quote back (task #63) and
+// the value `config set` quotes in a domain refusal (task #131): same
+// reason, a different sink — a message an agent reads rather than a row it
+// stores.
+//
+// It cuts by RUNE, the way internal/pathroot's Quote and the load parser's
+// clip do: the inputs are corpus- and argv-supplied text, and a multi-byte
+// character cut in half turns the row or the report into invalid UTF-8. For
+// ASCII — every value the fixtures carry — the two spellings agree.
 func bounded(s string) string {
-	if len(s) <= editPrefix {
+	runes := []rune(s)
+	if len(runes) <= editPrefix {
 		return s
 	}
-	return s[:editPrefix] + "…"
+	return string(runes[:editPrefix]) + "…"
 }
 
 func editVerb() cli.Verb {

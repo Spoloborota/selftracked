@@ -1,0 +1,18 @@
+# TC-META-13 (E-META / Attributes & constraints): `config set prime_cap 007`
+# is refused as a leading-zero spelling (§6.2, task #131), and the accepted
+# side rides along so the case can fail in both directions — a validator
+# that refused everything would satisfy the refusal half on its own.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 1 selftracked config set prime_cap 007
+stderr '"code":"invalid"'
+stderr 'no sign, no leading zero'
+
+expectexit 0 selftracked config ls
+stdout 'prime_cap = 20'
+
+expectexit 0 selftracked config set prime_cap 7
+expectexit 0 selftracked config ls
+stdout 'prime_cap = 7'

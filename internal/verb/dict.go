@@ -8,12 +8,11 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/configdomain"
 	"github.com/Spoloborota/selftracked/internal/pathroot"
 )
 
@@ -307,25 +306,33 @@ func configVerb() cli.Verb {
 // configKeys is the closed schema-v1 list; new keys arrive only with
 // schema versions (§6.2). System meta keys are NOT here by design.
 var configKeys = map[string]func(string) error{
-	"idle_days": positiveInt,
-	"prime_cap": positiveInt,
+	"idle_days": canonicalPositiveInt,
+	"prime_cap": canonicalPositiveInt,
 	// production_globs is a WHITESPACE-SEPARATED glob list (the §5.1 seed
 	// format); a glob containing a space is unrepresentable — a stated
 	// limitation of the value grammar, not an escaping bug.
-	"production_globs": func(v string) error {
-		for g := range strings.FieldsSeq(v) {
-			if _, err := path.Match(g, "probe"); err != nil {
-				return refuse("invalid", "unparseable glob %q", g)
-			}
-		}
-		return nil
-	},
+	"production_globs": parseableGlobs,
 }
 
-func positiveInt(v string) error {
-	n, err := strconv.Atoi(v)
-	if err != nil || n <= 0 {
-		return refuse("invalid", "%q is not a positive integer", v)
+// canonicalPositiveInt is §6.2's stated spelling for `idle_days` and
+// `prime_cap`: canonical decimal, so a sign or a leading zero is refused
+// even though it would parse (task #131, amendment
+// `config-validation-names-its-value-domain`). The predicate is
+// internal/configdomain's — the same one §8.5's load door applies — so a
+// value this verb writes is a value that door admits, and the stored
+// spelling stays R10's "no verb wrote this" tamper signature.
+func canonicalPositiveInt(v string) error {
+	if !configdomain.CanonicalPositiveInt(v) {
+		return refuse("invalid", "%q is not %s", bounded(v), configdomain.CanonicalDecimal)
+	}
+	return nil
+}
+
+// parseableGlobs names the element that failed, which the verdict alone
+// could not.
+func parseableGlobs(v string) error {
+	if g, bad := configdomain.FirstUnparseableGlob(v); bad {
+		return refuse("invalid", "unparseable glob %q", bounded(g))
 	}
 	return nil
 }

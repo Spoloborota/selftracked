@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/Spoloborota/selftracked/internal/load"
 	"github.com/Spoloborota/selftracked/internal/schema"
@@ -164,6 +165,77 @@ func TestMetaDoorAdmitsTheStatedDomains(t *testing.T) {
 				t.Fatalf("meta %s = %q, want %q", tc.key, got, tc.value)
 			}
 		})
+	}
+}
+
+// TestMetaDoorClipsTheEchoOnARuneBoundary is the second half of the bound:
+// a bound that cuts by byte turns a multi-byte character astride the
+// boundary into two invalid halves, and the refusal — the boundary's own
+// report — is then malformed text. The key here is one ASCII byte followed
+// by two-byte characters, so the 30th BYTE falls between the halves of a
+// character while the 30th RUNE does not.
+func TestMetaDoorClipsTheEchoOnARuneBoundary(t *testing.T) {
+	t.Parallel()
+
+	// Written as an escape: the repository's sources stay ASCII.
+	const twoByte = "\u00e9"
+	key := "k" + strings.Repeat(twoByte, 60)
+	d, err := load.Parse(withMetaRow(goodDump(t), key, "x"))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	err = load.ValidateMeta(d)
+	if err == nil {
+		t.Fatal("the multi-byte key was admitted")
+	}
+	msg := err.Error()
+	if !utf8.ValidString(msg) {
+		t.Fatalf("the refusal is not valid UTF-8: %q", msg)
+	}
+	if strings.ContainsRune(msg, utf8.RuneError) {
+		t.Fatalf("the refusal carries a replacement character — a character was cut in half: %q", msg)
+	}
+	// The clip is 30 runes: the message carries exactly that prefix of the
+	// key and not one rune more. Re-derived here from the key itself, not
+	// from the door's constant.
+	runes := []rune(key)
+	const clip = 30
+	if !strings.Contains(msg, string(runes[:clip])) {
+		t.Fatalf("the refusal does not carry the key's %d-rune prefix: %q", clip, msg)
+	}
+	if strings.Contains(msg, string(runes[:clip+1])) {
+		t.Fatalf("the refusal carries more than %d runes of the key: %q", clip, msg)
+	}
+}
+
+// TestMetaDoorBoundsANonTextValue covers quoteClipped's remaining branches:
+// the column is TEXT, so a non-text literal is outside every domain by
+// construction, and the refusal that says so renders it through the same
+// bound rather than through an unbounded Sprintf.
+func TestMetaDoorBoundsANonTextValue(t *testing.T) {
+	t.Parallel()
+
+	dump := withMetaRow(goodDump(t), "idle_days", "5")
+	numeric := strings.Replace(string(dump),
+		metaLinePrefix+sqlQuote("idle_days")+", '5');",
+		metaLinePrefix+sqlQuote("idle_days")+", 5);", 1)
+	if numeric == string(dump) {
+		t.Fatal("the fixture did not replace the idle_days line")
+	}
+	d, err := load.Parse([]byte(numeric))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	err = load.ValidateMeta(d)
+	if err == nil {
+		t.Fatal("an integer literal was admitted for a TEXT column")
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, "5") {
+		t.Fatalf("the refusal does not render the offending value: %q", msg)
+	}
+	if !utf8.ValidString(msg) || len(msg) > 512 {
+		t.Fatalf("the refusal is unbounded or malformed: %d bytes, %q", len(msg), msg)
 	}
 }
 

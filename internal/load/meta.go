@@ -2,9 +2,9 @@ package load
 
 import (
 	"fmt"
-	"path"
 	"strconv"
-	"strings"
+
+	"github.com/Spoloborota/selftracked/internal/configdomain"
 )
 
 // The closed schema-v1 `meta` key vocabulary (§5.1, §8.5 item 3 —
@@ -36,24 +36,22 @@ const metaEventsBoundaryKey = "events_archived_through"
 // the refusal message. It is compiled-in text, never dump-supplied.
 const metaKeyList = "events_archived_through, idle_days, prime_cap, production_globs, schema_version"
 
-// canonicalDomain and globDomain name §6.2's value domains in a refusal.
-const (
-	canonicalDomain = "a canonical decimal positive integer — no sign, no leading zero"
-	globDomain      = "whitespace-separated parseable globs, the empty value being the sanctioned opt-out"
-)
-
 // configValueDomains holds §6.2's value domain per configuration key —
 // the same domain `config set` enforces, applied inbound (amendment
-// `load-validates-the-configuration-values`). The two system keys need no
-// entry: `schema_version` is checked against the header by requireMetaRows
-// and `events_archived_through` is bound by the load battery's R9.
+// `load-validates-the-configuration-values`). The predicates and their
+// prose come from internal/configdomain, the one home both doors import:
+// this door's refusal names `config set`'s domain, and a second copy of it
+// here would make that sentence a claim instead of a fact (task #131). The
+// two system keys need no entry: `schema_version` is checked against the
+// header by requireMetaRows and `events_archived_through` is bound by the
+// load battery's R9.
 var configValueDomains = map[string]struct {
 	check  func(string) bool
 	domain string
 }{
-	"idle_days":        {canonicalPositiveInt, canonicalDomain},
-	"prime_cap":        {canonicalPositiveInt, canonicalDomain},
-	"production_globs": {parseableGlobs, globDomain},
+	"idle_days":        {configdomain.CanonicalPositiveInt, configdomain.CanonicalDecimal},
+	"prime_cap":        {configdomain.CanonicalPositiveInt, configdomain.CanonicalDecimal},
+	"production_globs": {configdomain.ParseableGlobs, configdomain.Globs},
 }
 
 // validateMeta is §8.5 step 4's parts (b) and (c): the closed key set and
@@ -100,37 +98,11 @@ func validateMetaValue(key string, raw Literal) error {
 	return nil
 }
 
-// canonicalPositiveInt is §6.2's integer domain: a bare decimal, no sign,
-// no leading zero, at least 1, and representable — the spelling `config
-// set` is specified to accept, so a value that crossed this door is one a
-// verb could have written and R10's tamper argument still holds.
-func canonicalPositiveInt(v string) bool {
-	if v == "" || v[0] < '1' || v[0] > '9' {
-		return false
-	}
-	for i := range len(v) {
-		if v[i] < '0' || v[i] > '9' {
-			return false
-		}
-	}
-	_, err := strconv.ParseInt(v, 10, 64)
-	return err == nil
-}
-
-// parseableGlobs is §6.2's glob domain: a whitespace-separated list whose
-// every element parses, with the empty (or whitespace-only) value admitted
-// as the sanctioned opt-out that disables the post-commit warning.
-func parseableGlobs(v string) bool {
-	for g := range strings.FieldsSeq(v) {
-		if _, err := path.Match(g, "probe"); err != nil {
-			return false
-		}
-	}
-	return true
-}
-
 // quoteClipped renders a dump-supplied literal for a refusal message:
 // quoted, and clipped to the same bound the parser's own diagnostics use.
+// EVERY branch clips, the non-string one included: the bound is the
+// function's stated invariant, and a branch that opts out of it is a bound
+// that holds only while `Literal`'s definition stays narrow.
 func quoteClipped(raw Literal) string {
 	switch v := raw.(type) {
 	case nil:
@@ -138,6 +110,6 @@ func quoteClipped(raw Literal) string {
 	case string:
 		return strconv.Quote(clip(v))
 	default:
-		return fmt.Sprintf("%v", v)
+		return clip(fmt.Sprintf("%v", v))
 	}
 }
