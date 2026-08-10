@@ -99,7 +99,7 @@ story-to-batch mapping:
 | S5 | Batch B4 | MEDIUM |
 | S6 | Batch B5 | MEDIUM |
 | S7 | Batch B6 | MEDIUM |
-| S8 | Property suite, fuzzing, serializer mutation tests, and dump byte-determinism across OS runners (criterion 5) | MEDIUM |
+| S8 | Property suite, whitelist fuzzing, serializer mutation tests, dump byte-determinism across OS runners, a red fixture per V-rule and per schema gate, and the R11 variant table's extension beyond the four red fixtures #126 lands in S2 (criterion 5) | MEDIUM |
 | S9 | Consolidation and close audit | FULL |
 
 Story numbering is an inventory, not an execution order. Execution
@@ -107,12 +107,14 @@ order is S1 first, then §3's batch order (S2 through S7, each with its
 batch); the rest of S8's work may proceed in parallel from S1 onward.
 One part of S8 is scheduled rather than parallel: the load-door
 whitelist-fuzz target lands **inside S2**, alongside #129, since the
-design's load-door fuzz rows (TC-LOAD-33/34/35) seed exactly the
-whitelist boundary #129 fixes and TC-PATH-23 is #128's own pending
-fuzz case. Stories are created when the epic is, with DoDs derived from
-this section; the DoD text of each story is owner-visible in the
-tracker before its work starts, per the standing rule that the
-implementing agent never edits its own stage's scope.
+design's TC-LOAD-35 seeds exactly the whitelist boundary #129 fixes
+(meta keys outside the schema-v1 five, step 4), and its neighbouring
+load-door fuzz rows TC-LOAD-33 and TC-LOAD-34 seed the same door's
+step-1 byte-equality and step-2 grammar-shape boundaries; TC-PATH-23
+is #128's own pending fuzz case. Stories are created when the epic
+is, with DoDs derived from this section; the DoD text of each story is
+owner-visible in the tracker before its work starts, per the standing
+rule that the implementing agent never edits its own stage's scope.
 
 ## 3. The ordered bug-fix queue
 
