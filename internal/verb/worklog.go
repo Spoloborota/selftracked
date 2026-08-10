@@ -6,7 +6,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/rules"
@@ -45,7 +44,12 @@ func worklogAdd(e *cli.Env, slug, story, state, commits, gate, review, note stri
 	if err := validateWorklogText(slug, story, state, commits, gate, review, note); err != nil {
 		return err
 	}
-	isV := strings.HasPrefix(story, "V-")
+	// A V-row is the spec's `V-[0-9]+` shape (§7 R4), not a bare `V-`
+	// prefix: the worklog is append-only, so a malformed shape admitted
+	// here would sit R4-red forever. Deliberately stricter than R4's
+	// `GLOB 'V-[0-9]*'` approximation (`V-1x` matches the GLOB, not the
+	// spec) — a story this verb refuses is never one R4 goes red on.
+	isV := vRowShape.MatchString(story)
 	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
 		ctx := context.Background()
 		correctsVal, err := validateForm(ctx, tx, slug, story, state, corrects, isV)
