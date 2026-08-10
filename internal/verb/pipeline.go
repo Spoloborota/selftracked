@@ -41,6 +41,13 @@ const (
 	codeNotFound = "not-found"
 	// codeControlChars marks every §8.1 text-hygiene refusal.
 	codeControlChars = "control-chars"
+	// codeConstraint is the token internal/cli's mapper gives every
+	// SQLITE_CONSTRAINT-family failure. A door that composes such a refusal
+	// itself (amendment `constraint-refusals-compose-their-messages`, §6.1)
+	// carries this token unchanged: the amendment governs the `message`
+	// field alone, so the code a caller scripts against stays the code the
+	// driver's abort would have produced at the same door.
+	codeConstraint = "constraint"
 )
 
 // traceStep, when set by a white-box test, observes the pipeline's §6.1

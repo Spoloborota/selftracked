@@ -3,6 +3,7 @@ package verb
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"flag"
 	"fmt"
 
@@ -120,8 +121,9 @@ func relAddTx(tx *sql.Tx, from int64, typ string, to int64, note string) ([]Even
 	return []Event{{Entity: ref.TaskRef(from), Event: evRel, Detail: detail}}, nil
 }
 
-// relAddChecks validates both endpoints, the §5.6 target-status rule,
-// and the cycle rule for directed types.
+// relAddChecks validates both endpoints, the §5.6 target-status rule, the
+// cycle rule for directed types, and — LAST, where the INSERT's own PRIMARY
+// KEY used to raise it — the edge that already exists, so no §6.1 code moves.
 func relAddChecks(ctx context.Context, tx *sql.Tx, from int64, typ string, to int64) error {
 	target, err := scanTask(ctx, tx, to)
 	if err != nil {
@@ -146,7 +148,35 @@ func relAddChecks(ctx context.Context, tx *sql.Tx, from int64, typ string, to in
 				typ, ref.TaskRef(from), ref.TaskRef(to))
 		}
 	}
-	return nil
+
+	return refuseExistingEdge(ctx, tx, from, typ, to)
+}
+
+// refuseExistingEdge refuses re-adding an edge the pair already carries,
+// naming both endpoints and the type (§6.1 composed constraint refusal, task
+// #113's convention at the site the ruling names). `task_links`'s composite
+// PRIMARY KEY aborts as `UNIQUE constraint failed: task_links.from_task,
+// task_links.to_task, task_links.type` — a message that names the columns
+// rather than the tasks, and reads as an internal error rather than as the
+// no-op it is.
+//
+// The remedy is `rel rm`, not a re-run: `rel add` INSERTs, so a repeat with a
+// different `--note` does not rewrite the note either. Race-free inside the
+// write transaction (the pipeline holds the instance EXCLUSIVE, §6.1), with
+// the PRIMARY KEY as the backstop.
+func refuseExistingEdge(ctx context.Context, tx *sql.Tx, from int64, typ string, to int64) error {
+	var one int
+	err := tx.QueryRowContext(ctx,
+		`SELECT 1 FROM task_links WHERE from_task = ? AND to_task = ? AND type = ?`,
+		from, to, typ).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("resolve edge: %w", err)
+	}
+	return refuseConstraint("%s already %s %s; rel rm removes that edge, rel add does not rewrite it",
+		ref.TaskRef(from), typ, ref.TaskRef(to))
 }
 
 // wouldCycle walks same-type edges from `to` looking for `from` — the

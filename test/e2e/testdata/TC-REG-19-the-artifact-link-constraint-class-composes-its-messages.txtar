@@ -1,0 +1,124 @@
+# TC-REG-19 (#113; this reference §2 / X:check (SS-26), E-ALINK / Creation
+# (link)): the three constraint refusals `link` can produce — an
+# out-of-vocabulary `--role`, a duplicate `(task, artifact)` pair, and a
+# dangling task or epic side — stay exit 1 with code `constraint`, and every
+# one of them now carries a message the tool composed: the entities and the
+# conflict, never the driver's text (amendment
+# `constraint-refusals-compose-their-messages`, spec:§6.1).
+#
+# The four driver shapes the audit recorded are asserted ABSENT, one negation
+# per shape, because each failed the reader differently:
+#   (a) the CHECK abort echoed the DDL predicate's source text with its
+#       embedded newlines and indentation, and never named the role passed;
+#   (b) every abort carried the SQLite extended code in parentheses;
+#   (c) the composite PRIMARY KEY reported itself as "UNIQUE constraint
+#       failed: task_artifacts.task, task_artifacts.artifact", naming columns
+#       instead of entities — and, crucially, not the role the pair already
+#       carries, so a re-link under a DIFFERENT role read like a repeat;
+#   (d) "FOREIGN KEY constraint failed" named neither side, leaving the
+#       caller to guess which end was missing.
+#
+# The codes are asserted on the JSON error object the binary writes for every
+# refusal: the ruling changed the `message` field alone, so a leg that
+# stopped saying `constraint` would be a regression of the fix itself.
+
+exec git init
+expectexit 0 selftracked init
+expectexit 0 selftracked create --title 'a task'
+expectexit 0 selftracked epic create real-epic --goal 'g'
+
+# `run` is an ephemeral class, so the relpath needs no file on disk and the
+# scenario reaches the link constraints rather than the existence rule.
+
+# (1) Out-of-vocabulary role: the refusal names the role and the vocabulary.
+expectexit 1 selftracked link '#1' 'run:out.txt' --role muse
+stderr '"code":"constraint"'
+stderr 'role \\"muse\\" is not one of the link roles'
+stderr 'home, origin-research, evidence, grounding, decision-package, adr, workdir, output, report, run'
+! stderr 'CHECK constraint failed'
+! stderr '\(275\)'
+
+# The vocabulary itself still links, so the check refuses no lawful role.
+expectexit 0 selftracked link '#1' 'run:out.txt' --role evidence
+stdout 'linked #1 run:out.txt \(evidence\)'
+
+# (2) Duplicate pair, same role: both entities and the incumbent role named.
+expectexit 1 selftracked link '#1' 'run:out.txt' --role evidence
+stderr '"code":"constraint"'
+stderr '#1 is already linked to run:out.txt with role \\"evidence\\"'
+stderr 'unlink the pair'
+! stderr 'UNIQUE constraint failed'
+! stderr '\(1555\)'
+
+# (2b) Duplicate pair, DIFFERENT role — the leg the raw abort could not
+# distinguish. The message names the role the link already carries, which is
+# the fact the operator needs to act.
+expectexit 1 selftracked link '#1' 'run:out.txt' --role report
+stderr '"code":"constraint"'
+stderr '#1 is already linked to run:out.txt with role \\"evidence\\"'
+! stderr 'UNIQUE constraint failed'
+
+# And the remedy the message states works: unlink, then link under the role.
+expectexit 0 selftracked unlink '#1' 'run:out.txt'
+expectexit 0 selftracked link '#1' 'run:out.txt' --role report
+stdout 'linked #1 run:out.txt \(report\)'
+
+# (3) Dangling task side: the refusal says WHICH side is missing and what it
+# was to be linked to.
+expectexit 1 selftracked link '#999' 'run:other.txt' --role evidence
+stderr '"code":"constraint"'
+stderr 'no task #999 to link run:other.txt to'
+! stderr 'FOREIGN KEY constraint failed'
+! stderr '\(787\)'
+
+# (3b) Dangling epic side: the same shape on the epic_artifacts table.
+expectexit 1 selftracked link 'epic:no-such-epic' 'run:other.txt' --role evidence
+stderr '"code":"constraint"'
+stderr 'no epic \\"no-such-epic\\" to link run:other.txt to'
+! stderr 'FOREIGN KEY constraint failed'
+
+# The epic that DOES exist links, so the existence check refuses nothing
+# lawful — and its duplicate-pair refusal names the epic, not a column list.
+expectexit 0 selftracked link 'epic:real-epic' 'run:other.txt' --role evidence
+expectexit 1 selftracked link 'epic:real-epic' 'run:other.txt' --role report
+stderr '"code":"constraint"'
+stderr 'epic:real-epic is already linked to run:other.txt with role \\"evidence\\"'
+! stderr 'UNIQUE constraint failed'
+
+# (4) The composed messages echo caller-supplied tokens the raw aborts never
+# did, so they carry the same bound `refuseIdentifier` applies (TC-REG-18):
+# the 40-rune cut, and the JSON encoder escaping whatever survives it. An
+# unresolvable reference is precisely the case an arbitrary payload arrives
+# on, and the reader of the refusal is the agent that ran the command.
+expectexit 1 selftracked link '#999' 'run:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.txt' --role evidence
+stderr '"code":"constraint"'
+stderr 'run:z{36}…'
+! stderr 'z{37}'
+expectexit 1 selftracked link 'epic:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz' 'run:short.txt' --role evidence
+stderr '"code":"constraint"'
+stderr 'z{40}…'
+! stderr 'z{41}'
+
+# (5) The composed refusals are prechecks, so their ORDER is now part of the
+# code contract the ruling left unchanged: a call wrong in two ways at once
+# must answer with the code the driver's abort gave it. An out-of-vocabulary
+# role alongside an unregistered class, a missing file, or an escaping
+# relpath still answers from the artifact door, which used to run first
+# because the constraints could only speak from the INSERT below it.
+expectexit 1 selftracked link '#1' 'nosuchclass:x.txt' --role muse
+stderr '"code":"not-found"'
+! stderr 'link roles'
+expectexit 1 selftracked link '#1' 'research:no-such-file.md' --role muse
+stderr '"code":"not-found"'
+! stderr 'link roles'
+expectexit 1 selftracked link '#1' 'run:../escapes.txt' --role muse
+stderr '"code":"containment"'
+! stderr 'link roles'
+
+# Every refusal above was a refusal, not a half-write: the instance verifies
+# and the link rows are the two the successful calls made.
+expectexit 0 selftracked verify
+stdout '0 violation'
+grep -count=1 'INSERT INTO task_artifacts' .selftracked/dump.sql
+grep -count=1 'INSERT INTO epic_artifacts' .selftracked/dump.sql
+! grep 'no-such-epic' .selftracked/dump.sql

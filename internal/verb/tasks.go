@@ -81,6 +81,16 @@ func refuse(code, format string, args ...any) error {
 	return &cli.CodedError{Code: code, Message: fmt.Sprintf(format, args...), Status: refusal}
 }
 
+// refuseConstraint is the §6.1 constraint-class refusal a door composes for
+// itself: the entities and the conflict in the message, `constraint` as the
+// code, exit 1 (amendment `constraint-refusals-compose-their-messages`). The
+// schema constraint it anticipates stays in place as the backstop — a
+// precheck binds this door, the constraint binds every writer — so a caller
+// that reaches the abort another way still gets the driver's account.
+func refuseConstraint(format string, args ...any) error {
+	return refuse(codeConstraint, format, args...)
+}
+
 func printJSON(e *cli.Env, v any) error {
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -588,6 +598,10 @@ func setStatus(tx *sql.Tx, id int64, target, note string, dupOf int64, from *str
 			ref.TaskRef(id), cur.Status, id)
 	}
 
+	if err := requireClosingNote(id, target, note); err != nil {
+		return nil, err
+	}
+
 	dupVal, err := duplicateTarget(ctx, tx, id, target, dupOf)
 	if err != nil {
 		return nil, err
@@ -610,6 +624,27 @@ func setStatus(tx *sql.Tx, id int64, target, note string, dupOf int64, from *str
 		}
 	}
 	return events, nil
+}
+
+// requireClosingNote refuses a DONE/WONT-DO transition that carries no
+// `--note`, naming the task, the status it was asked for, and the flag that
+// supplies the note (task #96). The schema CHECK that demands a non-empty
+// `tasks.status_note` on both closing statuses says the same thing and stays
+// the backstop for every other writer; what it cannot do is say it in the
+// caller's terms, and closure is the commonest refusal on this verb.
+//
+// The check is race-free outside the transaction — both operands are the
+// invocation's own — so it reads no row; the transition rules that DO read
+// state (terminal→OPEN, the duplicate pairing) keep their place around it.
+func requireClosingNote(id int64, target, note string) error {
+	if target != statusDone && target != statusWontDo {
+		return nil
+	}
+	if note != "" {
+		return nil
+	}
+	return refuseConstraint("%s → %s needs a closing note: re-run with --note saying why it closed",
+		ref.TaskRef(id), target)
 }
 
 // writeDuplicatesLink seats the one `duplicates` edge a DUPLICATE task may

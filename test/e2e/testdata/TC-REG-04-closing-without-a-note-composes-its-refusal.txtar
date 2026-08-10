@@ -1,0 +1,59 @@
+# TC-REG-04 (#96; E-TASK / OPEN × `set-status … DONE --note` and
+# `× … WONT-DO --note`): closing a task with no `--note` is the commonest
+# refusal this verb produces, and it used to explain itself worst — the
+# schema CHECK `status NOT IN ('DONE','WONT-DO') OR status_note <> ''`
+# aborted and its own text rode to the caller, extended code and all, where
+# spec:§6.3 illustrates a comprehensible refusal on exactly this topic.
+#
+# The refusal now names the task, the status it was asked for, and the flag
+# that supplies the note (amendment `constraint-refusals-compose-their-
+# messages`, spec:§6.1). Exit stays 1 and the JSON code stays `constraint`:
+# the amendment governs the `message` field alone.
+
+exec git init
+expectexit 0 selftracked init
+expectexit 0 selftracked create --title 'a task' --status OPEN
+expectexit 0 selftracked create --title 'another task' --status OPEN
+
+# DONE without --note.
+cp .selftracked/dump.sql $WORK/before-done.sql
+expectexit 1 selftracked set-status '#1' DONE
+stderr '"code":"constraint"'
+stderr '#1 → DONE needs a closing note'
+stderr 're-run with --note'
+! stderr 'CHECK constraint failed'
+! stderr 'status_note'
+! stderr '\(275\)'
+cmp .selftracked/dump.sql $WORK/before-done.sql
+
+# WONT-DO without --note: the same composed shape on the other closing status.
+cp .selftracked/dump.sql $WORK/before-wontdo.sql
+expectexit 1 selftracked set-status '#1' WONT-DO
+stderr '"code":"constraint"'
+stderr '#1 → WONT-DO needs a closing note'
+! stderr 'CHECK constraint failed'
+! stderr '\(275\)'
+cmp .selftracked/dump.sql $WORK/before-wontdo.sql
+
+# The refusal names the task it refused, not a fixed line: a second task
+# closing without a note names ITSELF.
+expectexit 1 selftracked set-status '#2' DONE
+stderr '#2 → DONE needs a closing note'
+
+# --json carries the same code and message through the JSON error object.
+expectexit 1 selftracked set-status '#1' DONE --json
+stderr '"code":"constraint"'
+stderr '#1 → DONE needs a closing note'
+
+# The precheck refuses nothing lawful: with --note both closing statuses land,
+# and a non-closing transition never needed a note in the first place.
+expectexit 0 selftracked set-status '#1' DONE --note 'closed: shipped'
+stdout '#1 OPEN -> DONE'
+expectexit 0 selftracked set-status '#2' WONT-DO --note 'closed: out of scope'
+stdout '#2 OPEN -> WONT-DO'
+expectexit 0 selftracked reopen '#2' --why 'back in scope'
+expectexit 0 selftracked set-status '#2' IN-REVIEW
+stdout '#2 OPEN -> IN-REVIEW'
+
+expectexit 0 selftracked verify
+stdout '0 violation'

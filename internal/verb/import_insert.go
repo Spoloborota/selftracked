@@ -540,10 +540,13 @@ func (im *importer) insertStories(ctx context.Context, tx *sql.Tx,
 	return im.materializeStories(ctx, tx, episodes, present)
 }
 
-// insertExplicitStories writes the corpus stories[]. A row colliding with a
-// live DB story is a clean refusal, not a raw UNIQUE driver string (A7); the
-// epic and the id ride `%q` and `bounded` on `refuseIdentifier`'s reasoning
-// (`storyIDShape` bounds the digits' shape, not how many of them there are).
+// insertExplicitStories writes the corpus stories[]. Both UNIQUE collisions
+// the section can produce are clean refusals rather than raw driver strings
+// (A7): a row colliding with a live DB story is `story-exists`, and a second
+// IN-PROGRESS story for one epic is refuseSecondWIP's `wip` — the WIP-1
+// partial index used to speak that one itself (task #156). The epic and the
+// id ride `%q` and `bounded` on `refuseIdentifier`'s reasoning (`storyIDShape`
+// bounds the digits' shape, not how many of them there are).
 func (im *importer) insertExplicitStories(ctx context.Context, tx *sql.Tx,
 	stories []storyRow, present map[string]bool,
 ) error {
@@ -560,6 +563,9 @@ func (im *importer) insertExplicitStories(ctx context.Context, tx *sql.Tx,
 		status := s.Status
 		if status == "" {
 			status = storyPlanned
+		}
+		if err := refuseSecondWIP(ctx, tx, s.Epic, s.ID, status, wipFromStories); err != nil {
+			return err
 		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO stories (epic, id, title, status, dod, consumes, produces) VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -605,7 +611,7 @@ func (im *importer) materializeStories(ctx context.Context, tx *sql.Tx,
 			continue
 		}
 		status := lastEpisodeStatus(episodes, ep.epic, ep.story)
-		if err := refuseSecondWIP(ctx, tx, ep.epic, ep.story, status); err != nil {
+		if err := refuseSecondWIP(ctx, tx, ep.epic, ep.story, status, wipFromWorklog); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
@@ -618,18 +624,32 @@ func (im *importer) materializeStories(ctx context.Context, tx *sql.Tx,
 	return nil
 }
 
+// The clause naming WHICH corpus construct put the second story mid-flight.
+// One refusal serves both story doors, and neither claims the other's
+// evidence: the explicit section DECLARES a status, the worklog IMPLIES one.
+const (
+	wipFromStories = "its stories section declares"
+	wipFromWorklog = "its worklog leaves"
+)
+
 // refuseSecondWIP keeps the WIP-1 invariant a NAMED refusal instead of a raw
 // driver string. Deriving a materialized story's status (#109) made
 // IN-PROGRESS reachable from the worklog, and `wip_one_per_epic` (schema §5.7)
-// admits one such story per epic, so a corpus whose worklog leaves two of an
-// epic's stories mid-flight describes an instance the schema cannot hold. The
-// door refuses it the way `story start` does — same `wip` code, both story ids
-// named — rather than letting the partial index speak the message: that is the
-// discipline insertExplicitStories and insertPaths already follow for their
-// own UNIQUE collisions (A7). The check runs inside the import transaction, so
-// it sees both the instance's existing stories (a partial migration) and the
-// rows this batch has already written.
-func refuseSecondWIP(ctx context.Context, tx *sql.Tx, epic, story, status string) error {
+// admits one such story per epic, so a corpus that leaves two of an epic's
+// stories mid-flight describes an instance the schema cannot hold. The door
+// refuses it the way `story start` does — same `wip` code, both story ids
+// named — rather than letting the partial index speak the message, which is
+// the discipline insertExplicitStories and insertPaths follow for their own
+// UNIQUE collisions (A7). Both story doors call it: the explicit section
+// used to reach the partial index unguarded and surface the driver's
+// `UNIQUE constraint failed: stories.epic` (task #156), while the story-
+// exists refusal the adjoining code carries covers a DIFFERENT collision.
+//
+// The check runs inside the import transaction, so it sees both the
+// instance's existing stories (a partial migration) and the rows this batch
+// has already written — including an earlier explicit story of the same
+// batch, which is how one corpus section refuses against itself.
+func refuseSecondWIP(ctx context.Context, tx *sql.Tx, epic, story, status, source string) error {
 	if status != storyInProgress {
 		return nil
 	}
@@ -644,9 +664,9 @@ func refuseSecondWIP(ctx context.Context, tx *sql.Tx, epic, story, status string
 		return fmt.Errorf("wip lookup: %w", err)
 	}
 	return refuse("wip",
-		"WIP limit: epic %q already holds IN-PROGRESS story %s, and its worklog "+
-			"leaves %s mid-flight too; one of them ends in the corpus",
-		bounded(epic), bounded(incumbent), bounded(story))
+		"WIP limit: epic %q already holds IN-PROGRESS story %s, and %s "+
+			"%s mid-flight too; one of them ends in the corpus",
+		bounded(epic), bounded(incumbent), source, bounded(story))
 }
 
 // lastEpisodeStatus is the status one story's episodes imply: the status

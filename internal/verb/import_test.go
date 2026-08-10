@@ -510,6 +510,71 @@ func TestImportMaterializedWIPIsNamed(t *testing.T) {
 	})
 }
 
+// TestImportExplicitWIPIsNamed is the same obligation on the OTHER story
+// door (task #156). `stories[]` states a status outright, so a corpus can
+// declare two mid-flight stories for one epic without a worklog row in
+// sight; that path reached `wip_one_per_epic` unguarded and the caller saw
+// `UNIQUE constraint failed: stories.epic`. The refusal is the same named
+// one — `wip`, both ids and the epic in the message — with the clause naming
+// the section that declared it rather than a worklog it never read.
+func TestImportExplicitWIPIsNamed(t *testing.T) {
+	t.Run("two-declared-mid-flight-stories-in-one-epic-refused", func(t *testing.T) {
+		dir := gitRepo(t)
+		err := importFile(t, dir, `{
+			"epics":[{"slug":"e","goal":"g"}],
+			"stories":[
+				{"epic":"e","id":"S1","title":"first","status":"IN-PROGRESS"},
+				{"epic":"e","id":"S2","title":"second","status":"IN-PROGRESS"}
+			]}`, true)
+		if err == nil {
+			t.Fatal("two declared IN-PROGRESS stories in one epic must be refused, not written")
+		}
+		var coded *cli.CodedError
+		if !errors.As(err, &coded) || coded.Code != "wip" {
+			t.Fatalf("want the named `wip` refusal, got %v", err)
+		}
+		for _, want := range []string{"S1", "S2", `"e"`, "stories section"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Fatalf("the refusal must name %s, got %q", want, err.Error())
+			}
+		}
+		if strings.Contains(err.Error(), "UNIQUE constraint") {
+			t.Fatalf("the partial index must not speak the message, got %q", err.Error())
+		}
+	})
+
+	t.Run("a-declared-story-holds-the-slot-against-the-worklog", func(t *testing.T) {
+		dir := gitRepo(t)
+		// The two doors share one slot: the explicit section writes first, so
+		// the materializing door meets it and refuses with its own clause.
+		err := importFile(t, dir, `{
+			"epics":[{"slug":"e","goal":"g"}],
+			"stories":[{"epic":"e","id":"S1","title":"first","status":"IN-PROGRESS"}],
+			"worklog":[{"epic":"e","story":"S2","state":"IN-PROGRESS","date":"2026-01-02"}]
+			}`, true)
+		var coded *cli.CodedError
+		if err == nil || !errors.As(err, &coded) || coded.Code != "wip" {
+			t.Fatalf("want the named `wip` refusal across the two doors, got %v", err)
+		}
+		if !strings.Contains(err.Error(), "its worklog leaves") {
+			t.Fatalf("the clause must name the worklog, which is what declared S2, got %q", err.Error())
+		}
+	})
+
+	t.Run("one-declared-per-epic-across-two-epics-is-fine", func(t *testing.T) {
+		dir := gitRepo(t)
+		if err := importFile(t, dir, `{
+			"epics":[{"slug":"a","goal":"g"},{"slug":"b","goal":"g"}],
+			"stories":[
+				{"epic":"a","id":"S1","title":"first","status":"IN-PROGRESS"},
+				{"epic":"b","id":"S1","title":"first","status":"IN-PROGRESS"}
+			]}`, true); err != nil {
+			t.Fatalf("the WIP limit is per epic, not per import: %v", err)
+		}
+		assertDBGreen(t, openInstance(t, dir))
+	})
+}
+
 // INV-442/446/447/265/440: every imported task gets an import events row (the
 // terminal ones R12 requires, plus the INV-056/440 backfill marks), and each
 // worklog-bearing epic's row carries the per-row date-source map (never a flat

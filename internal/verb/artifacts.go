@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
@@ -23,6 +24,7 @@ const (
 	evArchive   = "archive"
 	evUnarchive = "unarchive"
 	roleHome    = "home"
+	roleRun     = "run"
 )
 
 // ArtifactVerbs returns the S5b `link` catalog entry (with its unlink and
@@ -112,33 +114,147 @@ func linkArtifact(e *cli.Env, targetTok, artTok, role string) error {
 		return refuse("usage", "link requires --role from the closed vocabulary")
 	}
 	err = Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
-		ctx := context.Background()
-		artID, err := ensureArtifact(ctx, tx, art)
-		if err != nil {
-			return nil, err
-		}
-		var q string
-		var args []any
-		var entity string
-		if target.Kind == ref.Task {
-			q = `INSERT INTO task_artifacts (task, artifact, role) VALUES (?, ?, ?)`
-			args = []any{target.Task, artID, role}
-			entity = ref.TaskRef(target.Task)
-		} else {
-			q = `INSERT INTO epic_artifacts (epic, artifact, role) VALUES (?, ?, ?)`
-			args = []any{target.Epic, artID, role}
-			entity = epicPrefix + target.Epic
-		}
-		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
-			return nil, err //nolint:wrapcheck // role vocabulary and FKs speak through the mapper
-		}
-		return []Event{{Entity: entity, Event: evLink, Detail: role + " " + pos0(art)}}, nil
+		return insertLink(context.Background(), tx, target, art, role)
 	})
 	if err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "linked %s %s (%s)\n", targetTok, pos0(art), role)
 	return nil
+}
+
+// insertLink seats one target→artifact link, with the class's own refusals
+// composed ahead of the INSERT rather than left to the constraints (§6.1,
+// task #113): the role vocabulary, the absent side, then the pair that
+// already exists.
+//
+// All three sit BELOW ensureArtifact, where the single INSERT used to raise
+// them. The order is what keeps the §6.1 codes as they were: a call that is
+// wrong in two ways at once — an unregistered class AND an out-of-vocabulary
+// role — met the artifact door first and answered `not-found`, and it still
+// does. Among the three themselves the order is free, all being `constraint`.
+func insertLink(ctx context.Context, tx *sql.Tx, target, art ref.Ref, role string) ([]Event, error) {
+	artID, err := ensureArtifact(ctx, tx, art)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkLinkRole(role); err != nil {
+		return nil, err
+	}
+	entity, err := linkEntity(ctx, tx, target, art)
+	if err != nil {
+		return nil, err
+	}
+	if err := refuseExistingLink(ctx, tx, target, artID, entity, art); err != nil {
+		return nil, err
+	}
+	q := `INSERT INTO task_artifacts (task, artifact, role) VALUES (?, ?, ?)`
+	args := []any{target.Task, artID, role}
+	if target.Kind == ref.Epic {
+		q = `INSERT INTO epic_artifacts (epic, artifact, role) VALUES (?, ?, ?)`
+		args = []any{target.Epic, artID, role}
+	}
+	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+		return nil, err //nolint:wrapcheck // the schema stays the backstop for every other writer
+	}
+	return []Event{{Entity: entity, Event: evLink, Detail: role + " " + pos0(art)}}, nil
+}
+
+// linkRoles is the closed role vocabulary the `task_artifacts` and
+// `epic_artifacts` CHECKs hold (§5.8). It is restated here so a refusal can
+// NAME it: the CHECK's own abort echoes the DDL predicate's source text —
+// newlines and indentation included — and never says which role was passed.
+// TestLinkRolesMatchTheSchema keeps the restatement honest against ddl.sql.
+var linkRoles = []string{
+	roleHome, "origin-research", "evidence", "grounding", "decision-package",
+	"adr", "workdir", "output", "report", roleRun,
+}
+
+// checkLinkRole refuses a role outside §5.8's vocabulary, naming the role and
+// the vocabulary it is outside of (§6.1 composed constraint refusal, task
+// #113). The caller's token is bounded and quoted: it is echoed into a
+// diagnostic an agent reads, so an arbitrary payload must not re-render the
+// line (the discipline `refuseIdentifier` already applies).
+//
+// It reads no row, so it could run anywhere; it runs where insertLink puts
+// it because the ORDER of the door's refusals is a §6.1 code contract. The
+// CHECK remains the backstop for the `load` door and for any other writer.
+func checkLinkRole(role string) error {
+	if slices.Contains(linkRoles, role) {
+		return nil
+	}
+	return refuseConstraint("role %q is not one of the link roles: %s",
+		bounded(role), strings.Join(linkRoles, ", "))
+}
+
+// linkEntity resolves the link target to the §4 entity token its events row
+// carries, refusing when the row is absent. The foreign keys on
+// `task_artifacts`/`epic_artifacts` abort with a text naming neither side, so
+// the door names which side is missing and what it was to be linked to (§6.1
+// composed constraint refusal, task #113).
+//
+// The lookup is race-free where it stands: the pipeline holds the instance
+// EXCLUSIVE for the whole transaction (§6.1), so no writer can drop the row
+// between this SELECT and the INSERT. The foreign keys stay the backstop.
+//
+// The caller-supplied halves of the message are BOUNDED, `refuseIdentifier`'s
+// reasoning: an unresolvable reference is exactly the case an arbitrary
+// payload arrives on, and a diagnostic an agent reads must not become the
+// payload. A task reference needs no bound — it is rendered from an int64.
+func linkEntity(ctx context.Context, tx *sql.Tx, target, art ref.Ref) (string, error) {
+	if target.Kind == ref.Task {
+		var one int
+		err := tx.QueryRowContext(ctx, `SELECT 1 FROM tasks WHERE id = ?`, target.Task).Scan(&one)
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", refuseConstraint("no task %s to link %s to",
+				ref.TaskRef(target.Task), bounded(pos0(art)))
+		}
+		if err != nil {
+			return "", fmt.Errorf("resolve task: %w", err)
+		}
+		return ref.TaskRef(target.Task), nil
+	}
+	exists, err := epicExists(ctx, tx, target.Epic)
+	if err != nil {
+		return "", err
+	}
+	if !exists {
+		return "", refuseConstraint("no epic %q to link %s to",
+			bounded(target.Epic), bounded(pos0(art)))
+	}
+	return epicPrefix + target.Epic, nil
+}
+
+// refuseExistingLink refuses a second link between the same pair, naming the
+// pair and the role the link already carries (§6.1 composed constraint
+// refusal, task #113). The composite PRIMARY KEY it anticipates aborts as
+// `UNIQUE constraint failed: task_artifacts.task, task_artifacts.artifact`,
+// which names neither entity and — the part that costs the operator a query —
+// not the incumbent role, so a re-link under a DIFFERENT role reads exactly
+// like a repeat of the same one.
+//
+// `link` inserts, it never rewrites: changing a role is `unlink` then `link`,
+// and the refusal says so. Race-free for the reason linkEntity is, with the
+// PRIMARY KEY as the backstop.
+func refuseExistingLink(ctx context.Context, tx *sql.Tx, target ref.Ref, artID int64,
+	entity string, art ref.Ref,
+) error {
+	q := `SELECT role FROM task_artifacts WHERE task = ? AND artifact = ?`
+	key := any(target.Task)
+	if target.Kind == ref.Epic {
+		q = `SELECT role FROM epic_artifacts WHERE epic = ? AND artifact = ?`
+		key = target.Epic
+	}
+	var have string
+	err := tx.QueryRowContext(ctx, q, key, artID).Scan(&have)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("resolve link: %w", err)
+	}
+	return refuseConstraint("%s is already linked to %s with role %q; unlink the pair to link it under another role",
+		bounded(entity), bounded(pos0(art)), have)
 }
 
 // ensureArtifact resolves or creates the artifacts row, enforcing the
