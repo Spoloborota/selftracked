@@ -955,38 +955,58 @@ func editEpicGoal(e *cli.Env, slug, goal string) error {
 
 func editStoryFields(e *cli.Env, r ref.Ref, dod, consumes, produces string) error {
 	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
-		ctx := context.Background()
-		if err := refuseTerminalEpic(ctx, tx, r.Epic, "editing a story"); err != nil {
-			return nil, err
-		}
-		var changes []string
-		for _, fld := range []struct{ col, val string }{
-			{"dod", dod}, {"consumes", consumes}, {"produces", produces},
-		} {
-			if fld.val == "" {
-				continue
-			}
-			//nolint:gosec // the column name comes from the fixed list above
-			q := "UPDATE stories SET " + fld.col + " = ? WHERE epic = ? AND id = ?"
-			res, err := tx.ExecContext(ctx, q, fld.val, r.Epic, r.Story)
-			if err != nil {
-				return nil, err //nolint:wrapcheck // constraint codes ride to the mapper
-			}
-			if n, _ := res.RowsAffected(); n == 0 {
-				return nil, refuse("not-found", "no story %s in epic %q", r.Story, r.Epic)
-			}
-			changes = append(changes, fld.col+": →"+bounded(fld.val))
-		}
-		return []Event{{
-			Entity: epicPrefix + r.Epic + "/" + r.Story, Event: evEdit,
-			Detail: strings.Join(changes, "; "),
-		}}, nil
+		return editStory(context.Background(), tx, r, dod, consumes, produces)
 	})
 	if err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "epic:%s/%s edited\n", r.Epic, r.Story)
 	return nil
+}
+
+// editStory rewrites a story's `dod`/`consumes`/`produces` and logs each
+// change as `col: old→new`, BOTH operands bounded — §5.9's `detail`
+// contract, which the epic-goal and task paths already keep and this one
+// did not (task #102). The prior value is read inside the same
+// transaction: where `import` seeded the field it wrote no per-story
+// creation event, so after one edit the events trail was the only place
+// the superseded value could still be pointed at, and it held nothing.
+func editStory(ctx context.Context, tx *sql.Tx, r ref.Ref, dod, consumes, produces string) ([]Event, error) {
+	if err := refuseTerminalEpic(ctx, tx, r.Epic, "editing a story"); err != nil {
+		return nil, err
+	}
+	var was struct{ dod, consumes, produces string }
+	err := tx.QueryRowContext(ctx,
+		`SELECT dod, consumes, produces FROM stories WHERE epic = ? AND id = ?`,
+		r.Epic, r.Story).Scan(&was.dod, &was.consumes, &was.produces)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, refuse("not-found", "no story %s in epic %q", r.Story, r.Epic)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read story: %w", err)
+	}
+	var changes []string
+	for _, fld := range []struct{ col, old, val string }{
+		{"dod", was.dod, dod}, {"consumes", was.consumes, consumes}, {"produces", was.produces, produces},
+	} {
+		if fld.val == "" {
+			continue
+		}
+		//nolint:gosec // the column name comes from the fixed list above
+		q := "UPDATE stories SET " + fld.col + " = ? WHERE epic = ? AND id = ?"
+		res, err := tx.ExecContext(ctx, q, fld.val, r.Epic, r.Story)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // constraint codes ride to the mapper
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return nil, refuse("not-found", "no story %s in epic %q", r.Story, r.Epic)
+		}
+		changes = append(changes, fmt.Sprintf("%s: %s→%s", fld.col, bounded(fld.old), bounded(fld.val)))
+	}
+	return []Event{{
+		Entity: epicPrefix + r.Epic + "/" + r.Story, Event: evEdit,
+		Detail: strings.Join(changes, "; "),
+	}}, nil
 }
 
 // validateEdit gates the task half's flag combinations.

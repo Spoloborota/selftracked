@@ -232,6 +232,14 @@ func criteriaCheck(e *cli.Env, slug string) error {
 		}
 		output = out
 		failed = len(failedRuns) > 0
+		if terminal {
+			// "Records NOTHING" is the whole sentence: the criteria rows
+			// are already spared by persist=false, and the events row —
+			// with the dump, STATE.md and the sidecar its commit dragged
+			// behind it — goes the same way, or the verb records while
+			// printing that it did not (task #122).
+			return nil, errReportOnly
+		}
 		return []Event{{
 			Entity: epicPrefix + slug, Event: evCriteria,
 			Detail: fmt.Sprintf("check: %d line(s), failed=%v", len(out), failed),

@@ -40,6 +40,19 @@ func classScope(tok string) (string, string, error) {
 	return class, scope, nil
 }
 
+// dictToken renders a dictionary row's own CLASS[@SCOPE] token, the
+// spelling `classScope` parsed the caller's positional into. §5.9 exempts
+// `paths` events from R8 because their entity is the affected token
+// verbatim; appending the root made two mutations of one row two
+// different entities — and `paths set docs@ …` a third — so no lookup by
+// the row's own token retrieved its history (task #106).
+func dictToken(class, scope string) string {
+	if scope == "" {
+		return class
+	}
+	return class + "@" + scope
+}
+
 func pathsVerb() cli.Verb {
 	var ephemeral, withFiles bool
 	var note string
@@ -162,7 +175,10 @@ func pathsSet(e *cli.Env, pos []string, ephemeral bool, note string) error {
 			class, scope, root, eph, note); err != nil {
 			return nil, err //nolint:wrapcheck // constraint codes ride to the mapper
 		}
-		return []Event{{Entity: pos[0] + ":" + root, Event: evPaths, Detail: "set " + pos[0] + " -> " + root}}, nil
+		return []Event{{
+			Entity: dictToken(class, scope), Event: evPaths,
+			Detail: "set " + pos[0] + " -> " + root,
+		}}, nil
 	})
 	if err != nil {
 		return err
@@ -231,7 +247,7 @@ func pathsMove(e *cli.Env, pos []string, withFiles bool) error {
 			}
 		}
 		return []Event{{
-			Entity: pos[0] + ":" + newRoot, Event: evPaths,
+			Entity: dictToken(class, scope), Event: evPaths,
 			Detail: "move " + oldRoot + " -> " + newRoot,
 		}}, nil
 	})
@@ -388,7 +404,13 @@ func configSet(e *cli.Env, pos []string) error {
 			return nil, refuse("not-found",
 				"the instance carries no %s row to set; its meta table is incomplete — reseat it from a dump (load)", key)
 		}
-		return []Event{{Entity: key + "=" + value, Event: "config", Detail: "set " + key + " = " + value}}, nil
+		// The entity is the configuration KEY verbatim, never key=value:
+		// §5.9's carve-out exempts `config` from R8 because its entity is
+		// the affected token itself, and the value already rides in
+		// `detail`. Appending it made two mutations of one key two
+		// different entities, so no lookup by the key retrieved its
+		// history (task #106).
+		return []Event{{Entity: key, Event: "config", Detail: "set " + key + " = " + value}}, nil
 	})
 	if err != nil {
 		return err

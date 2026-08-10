@@ -309,40 +309,70 @@ func archiveArtifact(e *cli.Env, artTok string, toArchived, force bool) error {
 		return err
 	}
 	err = Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
-		ctx := context.Background()
-		artID, err := lookupArtifactID(ctx, tx, art)
-		if err != nil {
-			return nil, err
-		}
-		if toArchived {
-			// Archiving a live home hides a task/epic's narrative home:
-			// warn and demand --force (§6.2).
-			live, err := liveHomeCount(ctx, tx, artID)
-			if err != nil {
-				return nil, err
-			}
-			if live > 0 && !force {
-				return nil, refuse("live-home",
-					"%s is a live home for %d entities; re-run with --force to archive it anyway",
-					pos0(art), live)
-			}
-		}
-		val := int64(0)
-		event := evUnarchive
-		if toArchived {
-			val, event = 1, evArchive
-		}
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE artifacts SET archived = ? WHERE id = ?`, val, artID); err != nil {
-			return nil, err //nolint:wrapcheck // constraint codes ride to the mapper
-		}
-		return []Event{{Entity: pos0(art), Event: event, Detail: ""}}, nil
+		return setArchived(context.Background(), tx, art, toArchived, force)
 	})
 	if err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s %s\n", map[bool]string{true: "archived", false: "unarchived"}[toArchived], pos0(art))
 	return nil
+}
+
+// setArchived flips one artifact's `archived` flag and returns the row the
+// flip is recorded by. The entity is read back from the artifacts row
+// rather than rendered from `art`: the caller's reference only has to
+// RESOLVE, so `run:./out.txt` and `run:out/./x` name a row spelled neither
+// way (task #106; see artifactToken).
+func setArchived(ctx context.Context, tx *sql.Tx, art ref.Ref, toArchived, force bool) ([]Event, error) {
+	artID, err := lookupArtifactID(ctx, tx, art)
+	if err != nil {
+		return nil, err
+	}
+	if toArchived {
+		// Archiving a live home hides a task/epic's narrative home:
+		// warn and demand --force (§6.2).
+		live, err := liveHomeCount(ctx, tx, artID)
+		if err != nil {
+			return nil, err
+		}
+		if live > 0 && !force {
+			return nil, refuse("live-home",
+				"%s is a live home for %d entities; re-run with --force to archive it anyway",
+				pos0(art), live)
+		}
+	}
+	val := int64(0)
+	event := evUnarchive
+	if toArchived {
+		val, event = 1, evArchive
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE artifacts SET archived = ? WHERE id = ?`, val, artID); err != nil {
+		return nil, err //nolint:wrapcheck // constraint codes ride to the mapper
+	}
+	entity, err := artifactToken(ctx, tx, artID)
+	if err != nil {
+		return nil, err
+	}
+	return []Event{{Entity: entity, Event: event, Detail: ""}}, nil
+}
+
+// artifactToken renders the artifacts row's OWN reference — the class,
+// scope and cleaned relpath the table stores — so an events entity carries
+// the canonical token rather than the caller's spelling (§5.9, R8; task
+// #106). `link archive`/`unarchive` accept any spelling that resolves, so
+// `doc:./note.md` used to append a row R8 can never resolve, one per
+// distinct dirty spelling: the events triggers are append-only and the
+// creation path always cleans, so no verb could heal or remove it and
+// `verify` stayed red from then on.
+func artifactToken(ctx context.Context, tx *sql.Tx, artID int64) (string, error) {
+	var r ref.Ref
+	if err := tx.QueryRowContext(ctx,
+		`SELECT class, scope, relpath FROM artifacts WHERE id = ?`, artID).
+		Scan(&r.Class, &r.Scope, &r.Rel); err != nil {
+		return "", fmt.Errorf("resolve artifact %d: %w", artID, err)
+	}
+	return pos0(r), nil
 }
 
 func liveHomeCount(ctx context.Context, tx *sql.Tx, artID int64) (int64, error) {

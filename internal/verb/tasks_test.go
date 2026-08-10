@@ -2,9 +2,13 @@ package verb
 
 import (
 	"database/sql"
+	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/ref"
 	"github.com/Spoloborota/selftracked/internal/schema"
 )
 
@@ -295,4 +299,134 @@ func duplicateEdges(t *testing.T, tx *sql.Tx, from int64) []int64 {
 	}
 
 	return out
+}
+
+// storyDB is a fresh schema holding one BACKLOG epic and one story whose
+// three editable fields all carry a prior value — the state the events
+// trail has to be able to point back into.
+func storyDB(t *testing.T, dod, consumes, produces string) *sql.DB {
+	t.Helper()
+
+	db := taskDB(t)
+	if _, err := db.ExecContext(t.Context(),
+		`INSERT INTO epics (slug, goal, created_at) VALUES ('e', 'g', 'd')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(t.Context(),
+		`INSERT INTO stories (epic, id, title, dod, consumes, produces) VALUES ('e', 'S1', 't', ?, ?, ?)`,
+		dod, consumes, produces); err != nil {
+		t.Fatal(err)
+	}
+
+	return db
+}
+
+// TC-REG-08 (#102): the story branch of `edit` used to append
+// `col: →new` — an events detail with an empty left-hand side even when it
+// overwrote a non-empty value. §5.9's `detail` contract requires BOTH
+// operands, each bounded, and §6.2's verb table says "old→new logged"; the
+// epic-goal and task paths already emitted both. The story is unit-tested
+// at the mutation because that is where the prior read has to happen: only
+// inside the same transaction is the value it reads the one the UPDATE
+// overwrites.
+func TestEditStoryLogsBothOperands(t *testing.T) {
+	t.Parallel()
+
+	db := storyDB(t, "first dod", "first consumes", "first produces")
+	r := ref.Ref{Kind: ref.Story, Epic: "e", Story: "S1"}
+
+	var events []Event
+	err := inTx(t, db, func(tx *sql.Tx) error {
+		var editErr error
+		events, editErr = editStory(t.Context(), tx, r, "second dod", "second consumes", "second produces")
+
+		return editErr
+	})
+	if err != nil {
+		t.Fatalf("edit: %v", err)
+	}
+	if len(events) != 1 {
+		t.Fatalf("edit returned %d rows, want 1", len(events))
+	}
+	if got, want := events[0].Entity, "epic:e/S1"; got != want {
+		t.Errorf("entity is %q, want %q", got, want)
+	}
+	want := "dod: first dod→second dod; " +
+		"consumes: first consumes→second consumes; " +
+		"produces: first produces→second produces"
+	if events[0].Detail != want {
+		t.Errorf("detail is\n %q\nwant\n %q", events[0].Detail, want)
+	}
+}
+
+// TestEditStoryBoundsBothOperands: the bound is §5.9's, and it binds the
+// OLD side too — an edit's fields are unbounded prose, so a verbatim copy
+// of the superseded value would pour essay-sized text into events exactly
+// as the new value would.
+func TestEditStoryBoundsBothOperands(t *testing.T) {
+	t.Parallel()
+
+	long := strings.Repeat("x", editPrefix+5)
+	db := storyDB(t, long, "", "")
+	r := ref.Ref{Kind: ref.Story, Epic: "e", Story: "S1"}
+
+	var events []Event
+	err := inTx(t, db, func(tx *sql.Tx) error {
+		var editErr error
+		events, editErr = editStory(t.Context(), tx, r, strings.Repeat("y", editPrefix+5), "", "")
+
+		return editErr
+	})
+	if err != nil {
+		t.Fatalf("edit: %v", err)
+	}
+	want := "dod: " + strings.Repeat("x", editPrefix) + "…→" + strings.Repeat("y", editPrefix) + "…"
+	if events[0].Detail != want {
+		t.Errorf("detail is\n %q\nwant\n %q", events[0].Detail, want)
+	}
+}
+
+// TestEditStoryLeavesTheEmptyOldSideEmpty is the other half of the pair:
+// a field that carried nothing logs nothing on the left, and the shape
+// `col: →new` — indistinguishable from the defect before the fix — is the
+// CORRECT record for exactly this case.
+func TestEditStoryLeavesTheEmptyOldSideEmpty(t *testing.T) {
+	t.Parallel()
+
+	db := storyDB(t, "", "", "")
+	r := ref.Ref{Kind: ref.Story, Epic: "e", Story: "S1"}
+
+	var events []Event
+	err := inTx(t, db, func(tx *sql.Tx) error {
+		var editErr error
+		events, editErr = editStory(t.Context(), tx, r, "a dod", "", "")
+
+		return editErr
+	})
+	if err != nil {
+		t.Fatalf("edit: %v", err)
+	}
+	if got, want := events[0].Detail, "dod: →a dod"; got != want {
+		t.Errorf("detail is %q, want %q", got, want)
+	}
+}
+
+// TestEditStoryRefusesAnAbsentStory keeps the refusal the prior-value read
+// took over from the rows-affected check: a reference naming no story is
+// `not-found`, not a nil-scan failure.
+func TestEditStoryRefusesAnAbsentStory(t *testing.T) {
+	t.Parallel()
+
+	db := storyDB(t, "", "", "")
+	r := ref.Ref{Kind: ref.Story, Epic: "e", Story: "S9"}
+
+	err := inTx(t, db, func(tx *sql.Tx) error {
+		_, editErr := editStory(t.Context(), tx, r, "a dod", "", "")
+
+		return editErr
+	})
+	var coded *cli.CodedError
+	if !errors.As(err, &coded) || coded.Code != "not-found" {
+		t.Fatalf("want a not-found refusal, got %v", err)
+	}
 }

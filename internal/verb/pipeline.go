@@ -12,6 +12,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -125,6 +126,16 @@ func requireInstance() (string, error) {
 	return dbPath, nil
 }
 
+// errReportOnly is a mutation's own statement that this run must record
+// NOTHING. Write answers it by rolling the transaction back and skipping
+// the whole regeneration tail, then returning nil: the verb ran, and the
+// caller prints whatever it observed. Its one raiser is `criteria check`
+// on a terminal epic, where §6.2 says the check "records NOTHING … prints
+// that it did not" (amendment `terminal-epics-refuse-reopening-writes`);
+// suppressing only the criteria rows left an events row and a regenerated
+// derived pair behind the printed claim (task #122).
+var errReportOnly = errors.New("report-only: this run records nothing")
+
 // Write runs one write verb through the full pipeline. mutate runs inside
 // the transaction and returns the events rows to append; everything after
 // the commit is derived-file regeneration.
@@ -159,6 +170,16 @@ func Write(ctx context.Context, mutate func(tx *sql.Tx) ([]Event, error)) error 
 
 	step("transaction")
 	if err := mutateInTx(ctx, db, mutation); err != nil {
+		if errors.Is(err, errReportOnly) {
+			// The mutation determined it must record NOTHING: its
+			// transaction rolled back, no events row was appended, and
+			// with nothing committed there is nothing to regenerate — so
+			// the derived pair and the sidecar are left as they are.
+			// A folded gate-skip event rolled back with the rest, so the
+			// marker is deliberately NOT cleared here and the next write
+			// that does record something converts it (INV-277).
+			return nil
+		}
 		return err
 	}
 	// Clear the marker only after its event has committed. If this fails the
