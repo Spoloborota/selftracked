@@ -126,7 +126,7 @@ func build(ctx context.Context, db *sql.DB, d *Dump) error {
 		}
 	}
 
-	if err := requireMetaRows(ctx, conn, d.Version); err != nil {
+	if err := requireMetaRows(ctx, conn, d); err != nil {
 		return err
 	}
 	// The dump carries no PRAGMAs, and a freshly built DB defaults to
@@ -143,10 +143,14 @@ func build(ctx context.Context, db *sql.DB, d *Dump) error {
 	return finalChecks(ctx, db, conn)
 }
 
-// requireMetaRows: a missing row passes the grammar whitelist, so §8.5
-// demands an explicit check, and the schema_version row must agree with
-// the header that steered the parser.
-func requireMetaRows(ctx context.Context, conn *sql.Conn, headerVersion int) error {
+// requireMetaRows is §8.5 step 4 in its three stated parts and their
+// stated order: (a) the required rows — a missing row passes the grammar
+// whitelist, so §8.5 demands an explicit check, and the schema_version row
+// must agree with the header that steered the parser; (b) the closed
+// schema-v1 key set; (c) the configuration values. Parts (b) and (c) read
+// the parsed dump, not the built database — see validateMeta.
+func requireMetaRows(ctx context.Context, conn *sql.Conn, d *Dump) error {
+	headerVersion := d.Version
 	var version string
 	err := conn.QueryRowContext(ctx, `SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&version)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -166,7 +170,7 @@ func requireMetaRows(ctx context.Context, conn *sql.Conn, headerVersion int) err
 	if err != nil {
 		return fmt.Errorf("load: read meta: %w", err)
 	}
-	return nil
+	return validateMeta(d)
 }
 
 // seedEventsHighWater applies the §8.2 load guard: the events

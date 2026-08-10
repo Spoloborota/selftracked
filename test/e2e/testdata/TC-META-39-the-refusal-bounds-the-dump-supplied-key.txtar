@@ -1,0 +1,24 @@
+# TC-META-39 (E-META / Creation): a dump carrying an unknown key whose name
+# is long and hostile is refused, and the refusal BOUNDS the dump-supplied
+# text it echoes. This door is §8.5's stated security boundary: a boundary
+# that pastes an attacker's bytes into its own diagnostic unbounded has
+# made the report the payload.
+
+exec git init
+expectexit 0 selftracked init
+
+# 512 leading 'A's, then an injection-shaped tail.
+metaline -repeat 512 '_key''; DROP TABLE tasks; --' x
+
+expectexit 2 selftracked load --force
+stderr '"code":"refused"'
+stderr 'is outside the closed schema-v1 set'
+
+# The key is named — but clipped: thirty bytes of it reach the message and
+# the four hundred and eighty-two that follow do not.
+stderr 'A{30}'
+! stderr 'A{31}'
+! stderr 'DROP TABLE'
+
+expectexit 0 selftracked config ls
+stdout 'idle_days = 14'

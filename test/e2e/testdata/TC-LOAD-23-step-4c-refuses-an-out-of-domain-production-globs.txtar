@@ -1,0 +1,23 @@
+# TC-LOAD-23 (the reference §10.2 / step 4 (c)): a `production_globs` value
+# outside its domain — an unparseable glob — is refused, naming key and
+# domain. The empty opt-out is inside the domain and is admitted, which the
+# same scenario shows afterwards: the door refuses a spelling, not a
+# population.
+
+exec git init
+expectexit 0 selftracked init
+
+metaline production_globs 'cmd/['
+
+expectexit 2 selftracked load --force
+stderr '"code":"refused"'
+stderr 'meta production_globs value .*cmd/.* is outside the domain config set enforces'
+stderr 'parseable globs'
+
+# The sanctioned opt-out loads: an empty value disables the post-commit
+# untraced-production warning and is configuration, not a defect.
+metaline production_globs ''
+expectexit 0 selftracked load --force
+stdout 'loaded'
+expectexit 0 selftracked config ls
+stdout 'production_globs = *$'

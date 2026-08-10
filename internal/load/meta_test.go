@@ -1,0 +1,192 @@
+package load_test
+
+// This file covers §8.5 step 4's door over `meta`: the closed schema-v1
+// key set and the three configuration value domains (amendments
+// `load-validates-meta-against-a-closed-key-set` and
+// `load-validates-the-configuration-values`, task #129). The cli half of
+// the acceptance lives in test/e2e/testdata; these are the unit-level
+// checks over the door itself.
+
+import (
+	"context"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Spoloborota/selftracked/internal/load"
+	"github.com/Spoloborota/selftracked/internal/schema"
+)
+
+// metaLinePrefix is the serializer's meta statement head; a dump carries
+// one line per row, so a row is replaced or appended by line surgery.
+const metaLinePrefix = "INSERT INTO meta (key, value) VALUES ("
+
+// withMetaRow returns dump text whose `meta` carries key = value: the
+// existing line for that key is replaced, or the row is appended to the
+// data region when the key is new. The value is quoted the way the
+// serializer quotes text.
+func withMetaRow(text []byte, key, value string) []byte {
+	line := metaLinePrefix + sqlQuote(key) + ", " + sqlQuote(value) + ");"
+	lines := strings.Split(strings.TrimSuffix(string(text), "\n"), "\n")
+	head := metaLinePrefix + sqlQuote(key) + ", "
+	for i, l := range lines {
+		if strings.HasPrefix(l, head) {
+			lines[i] = line
+
+			return []byte(strings.Join(lines, "\n") + "\n")
+		}
+	}
+
+	return []byte(strings.Join(append(lines, line), "\n") + "\n")
+}
+
+func sqlQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
+}
+
+// TestMetaDoorClosedSetMatchesTheSeed pins the door's vocabulary to the
+// keys a fresh instance is actually born with. The set is compiled in
+// literally — a security boundary must not move because a seed list moved
+// — and this is the check that says so out loud when either side changes.
+func TestMetaDoorClosedSetMatchesTheSeed(t *testing.T) {
+	t.Parallel()
+
+	db, err := schema.Open(filepath.Join(t.TempDir(), "seed.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if err := schema.Create(t.Context(), db); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := db.QueryContext(t.Context(), `SELECT key FROM meta`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	seeded := map[string]bool{}
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			t.Fatal(err)
+		}
+		seeded[k] = true
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	for k := range seeded {
+		if !load.MetaKeysV1[k] {
+			t.Errorf("init seeds %q, which the load door refuses", k)
+		}
+	}
+	for k := range load.MetaKeysV1 {
+		if !seeded[k] {
+			t.Errorf("the load door admits %q, which init does not seed", k)
+		}
+	}
+	// active_verb is the key the amendment exists for: transaction-internal,
+	// never seeded, never admitted.
+	if load.MetaKeysV1["active_verb"] {
+		t.Error("the load door admits active_verb; the amendment refuses it by name")
+	}
+}
+
+// TestMetaDoorRefusesKeysOutsideTheClosedSet drives the whole door — parse
+// then build — because the refusal must happen before a database is built,
+// not merely inside a helper.
+func TestMetaDoorRefusesKeysOutsideTheClosedSet(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, key, value, want string
+	}{
+		{"active_verb", "active_verb", "epic-close", `meta key "active_verb" is outside the closed schema-v1 set`},
+		{"unknown", "salt", "deadbeef", `meta key "salt" is outside the closed schema-v1 set`},
+		{"empty", "", "x", `meta key "" is outside the closed schema-v1 set`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			wantRefused(t, withMetaRow(goodDump(t), tc.key, tc.value), tc.want)
+		})
+	}
+}
+
+// TestMetaDoorRefusesValuesOutsideTheirDomain covers step 4 (c): the three
+// configuration values are held to the domain `config set` enforces, so a
+// value that crossed the door is one a verb could have written.
+func TestMetaDoorRefusesValuesOutsideTheirDomain(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, key, value, want string
+	}{
+		{"negative", "idle_days", "-1", `meta idle_days value "-1" is outside the domain`},
+		{"zero", "idle_days", "0", `meta idle_days value "0" is outside the domain`},
+		{"signed", "idle_days", "+5", `meta idle_days value "+5" is outside the domain`},
+		{"leading zero", "prime_cap", "007", `meta prime_cap value "007" is outside the domain`},
+		{"not a number", "prime_cap", "twenty", `meta prime_cap value "twenty" is outside the domain`},
+		{"past 64 bits", "prime_cap", "9223372036854775808", `is outside the domain`},
+		{"unparseable glob", "production_globs", "internal/[", `production_globs value "internal/["`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			wantRefused(t, withMetaRow(goodDump(t), tc.key, tc.value), tc.want)
+			wantRefused(t, withMetaRow(goodDump(t), tc.key, tc.value),
+				"re-set the key canonically on the source instance and re-dump")
+		})
+	}
+}
+
+// TestMetaDoorAdmitsTheStatedDomains is the accepted side: the door refuses
+// a vocabulary, not a population, and the values the specification names as
+// legal — the empty opt-out included — still load.
+func TestMetaDoorAdmitsTheStatedDomains(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct{ name, key, value string }{
+		{"integer", "idle_days", "1"},
+		{"large integer", "prime_cap", "9223372036854775807"},
+		{"glob list", "production_globs", "internal/** cmd/**"},
+		{"empty opt-out", "production_globs", ""},
+		{"whitespace opt-out", "production_globs", "   "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			db := buildFrom(t, withMetaRow(goodDump(t), tc.key, tc.value))
+			defer func() { _ = db.Close() }()
+			var got string
+			if err := db.QueryRowContext(context.Background(),
+				`SELECT value FROM meta WHERE key = ?`, tc.key).Scan(&got); err != nil {
+				t.Fatal(err)
+			}
+			if got != tc.value {
+				t.Fatalf("meta %s = %q, want %q", tc.key, got, tc.value)
+			}
+		})
+	}
+}
+
+// TestMetaDoorBoundsTheTextItEchoes is the boundary's own hygiene: the
+// refusal names the offending key, but a door that pastes an attacker's
+// bytes into a diagnostic unbounded has made its report the payload.
+func TestMetaDoorBoundsTheTextItEchoes(t *testing.T) {
+	t.Parallel()
+
+	hostile := strings.Repeat("A", 4096) + "'; DROP TABLE tasks; --"
+	d, err := load.Parse(withMetaRow(goodDump(t), hostile, "x"))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	err = load.ValidateMeta(d)
+	if err == nil {
+		t.Fatal("the hostile key was admitted")
+	}
+	msg := err.Error()
+	if strings.Contains(msg, hostile) {
+		t.Fatal("the refusal echoed the dump-supplied key unbounded")
+	}
+	if len(msg) > 512 {
+		t.Fatalf("refusal message is %d bytes; the echo is not bounded", len(msg))
+	}
+}

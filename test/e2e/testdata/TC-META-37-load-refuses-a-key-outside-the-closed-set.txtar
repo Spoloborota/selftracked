@@ -1,0 +1,22 @@
+# TC-META-37 (E-META / Creation): a dump carrying a `meta` key outside the
+# closed schema-v1 set is refused at §8.5's door — the refusal names the
+# key, the exit is 2 (§8.5's hard refusal for untrusted input that failed
+# the boundary), and no database is built: the incumbent one still answers
+# with the values it was seeded with.
+
+exec git init
+expectexit 0 selftracked init
+
+# The attacker's edit: a sixth key the serializer can never emit.
+metaline salt 0123456789abcdef
+grep 'salt' .selftracked/dump.sql
+
+expectexit 2 selftracked load --force
+stderr '"code":"refused"'
+stderr 'meta key .*salt.* is outside the closed schema-v1 set'
+
+# Nothing was built from the crafted dump: the incumbent database is the
+# one init seeded, untouched.
+expectexit 0 selftracked config ls
+stdout 'idle_days = 14'
+stdout 'prime_cap = 20'

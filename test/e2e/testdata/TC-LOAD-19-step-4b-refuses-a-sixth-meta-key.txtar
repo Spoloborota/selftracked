@@ -1,0 +1,19 @@
+# TC-LOAD-19 (the reference §10.2 / step 4 (b)): a dump seating a sixth
+# `meta` key — `active_verb`, the key the amendment exists for — is a hard
+# refusal that names the key, bounded. The grammar whitelist of step 2
+# passes this statement: its shape is exactly the serializer's, and only
+# the key vocabulary is wrong, which is why step 4 (b) exists at all.
+
+exec git init
+expectexit 0 selftracked init
+
+metaline active_verb epic-close
+
+expectexit 2 selftracked load --force
+stderr '"code":"refused"'
+stderr 'meta key .*active_verb.* is outside the closed schema-v1 set'
+stderr 'events_archived_through, idle_days, prime_cap, production_globs, schema_version'
+
+# Bounded: the whole diagnostic is one short line, not a transcript of the
+# dump it refused.
+! stderr 'INSERT INTO'

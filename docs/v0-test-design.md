@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 1, 2026-08-09.
+Revision 2, 2026-08-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -16,8 +16,11 @@ cases will eventually be implemented is
 authority is `docs/research/2026-07-26-entity-lifecycle-modeling-practices.md`
 recommendations 4–5 (0-switch floor with reserved 1-switch escalation;
 pairwise across entity-state factors), which that document assigned to
-phase 3. **This document designs tests; it implements none.** The
+phase 3. **This document designed tests; phase 4 implements them.** The
 implementation vehicle, ordering and governance are phase 4's to settle.
+Revision 2 records phase 4's first landing, task **#129**: the nine `pending`
+rows the load door's amendments carried are `contract`, and the four paired
+rows that pinned the pre-fix door are re-pointed at the amended contract.
 
 ## 1. How to read this document
 
@@ -1320,10 +1323,12 @@ domains: the canonical-decimal spelling of `idle_days`/`prime_cap`
 positive decimal), the empty and whitespace-only `production_globs` as
 the sanctioned opt-out, `prime_cap` at the cap and cap+1, and `idle_days`
 at the R10(b) window edge and one day past it. The canonical check rides
-task #131 and the load-door filter rides #129, so those rows are
-`pending`. §6.4.1's table has rows `active_verb absent` / `active_verb
-present` and four event columns, the third — `crash mid-close` — declared
-as an event no verb produces.
+task #131, so those rows are `pending`; the load-door filter landed with
+#129, so its rows are `contract` and the two rows that pinned the pre-fix
+door (TC-META-40, TC-META-48) were re-pointed at that landing. §6.4.1's
+table has rows `active_verb absent` / `active_verb present` and four event
+columns, the third — `crash mid-close` — declared as an event no verb
+produces.
 
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
@@ -1363,18 +1368,18 @@ as an event no verb produces.
 | TC-META-34 | E-META / Creation | contract | cli | `production_globs` row removed by raw SQL → commit touching production paths → the post-commit warning silently disarms | spec:§9 |
 | TC-META-35 | E-META / Creation | contract | cli | dump whose `meta` lacks `schema_version` → `load` → hard refusal naming the missing row, exit 1 | spec:§8.5 |
 | TC-META-36 | E-META / Creation | contract | cli | dump whose `meta` lacks `events_archived_through` → `load` → hard refusal naming the missing row | spec:§8.5 |
-| TC-META-37 | E-META / Creation | pending | cli | dump carrying a `meta` key outside the closed schema-v1 set → `load` → hard refusal naming the key, exit 1, database not built | pending #129 |
-| TC-META-38 | E-META / Creation | pending | cli | dump carrying `idle_days = -1` → `load` → hard refusal naming the key and the domain | pending #129 |
-| TC-META-39 | E-META / Creation | pending | cli | dump carrying an unknown key whose name is long and hostile → `load` → the refusal bounds the dump-supplied text, this door being the stated security boundary | pending #129 |
-| TC-META-40 | E-META / Lifetime | contract | cli | crafted dump carrying an `active_verb` row → `load` → today the row is admitted and outlives every transaction, no verb able to remove it; pinned as the security-posture half of the pair — and on the length dimension the unknown-key text the same door admits (TC-META-39's amendment target) is bounded today only by §8.5's step-3 caps, the capped `sqlite3_limit` values of the load posture this reference §10.2 step 3 tabulates, no other bound existing until #129's refusal lands | #129, spec:§8.5, audit:second-pass §2.4 |
+| TC-META-37 | E-META / Creation | contract | cli | dump carrying a `meta` key outside the closed schema-v1 set → `load` → hard refusal naming the key, **exit 2** (§8.5's own exit for input that failed the boundary, as its step-2 refusals carry), database not built | spec:§8.5, #129 |
+| TC-META-38 | E-META / Creation | contract | cli | dump carrying `idle_days = -1` → `load` → hard refusal naming the key and the domain `config set` enforces | spec:§8.5 (rev 3.65), #129 |
+| TC-META-39 | E-META / Creation | contract | cli | dump carrying an unknown key whose name is long and hostile → `load` → the refusal bounds the dump-supplied text, this door being the stated security boundary | spec:§8.5, #129 |
+| TC-META-40 | E-META / Lifetime | contract | cli | crafted dump carrying an `active_verb` row → `load` → refused at the door, the incumbent database untouched and no row admitted to outlive a transaction; the security-posture half of the pair, re-pointed at the amended contract when #129 landed — and on the length dimension the unknown-key text the door echoes is now bounded by the refusal itself, no longer only by §8.5's step-3 caps, the capped `sqlite3_limit` values of the load posture this reference §10.2 step 3 tabulates | #129, spec:§8.5, audit:second-pass §2.4 |
 | TC-META-41 | E-META / Creation | contract | cli | older database → migration to DDL(N) → `PRAGMA user_version` is N and `meta.schema_version` mirrors it | spec:§3.1, spec:§8.6 |
 | TC-META-42 | E-META / Deletion | char | unit | ACTIVE epic meeting the close gate → `epic close` → `active_verb` is deleted inside the transaction; pin that no BEFORE DELETE trigger covers `meta`, against the literal "every other table" reading | T-1 |
 | TC-META-43 | E-META / `active_verb` absent × `epic close` begins | contract | unit | no `active_verb` row → `epic close` starts → the key is present with value `'epic-close'` inside the transaction | spec:§5, spec:§5.1 |
 | TC-META-44 | E-META / `active_verb` absent × `epic close` commits | contract | unit | no `active_verb` row → no close transaction commits without having written the key first; the cell is `n/a` by construction | spec:§5.1 |
 | TC-META-45 | E-META / `active_verb` absent × crash mid-close | contract | cli | no `active_verb` row → process killed before any close began → the key is still absent, nothing to roll back | spec:§5.1 |
 | TC-META-46 | E-META / `active_verb` absent × any close-stamping UPDATE without it | contract | unit | no `active_verb` row → raw UPDATE stamping `CLOSED`/`close_sweep` → `epics_close_gate` aborts, `CLOSED/close_sweep are written only by epic close`, exit 1 | spec:§5, spec:§5.1 |
-| TC-META-47 | E-META / `active_verb` present × `epic close` begins | pending | cli | dump seating an `active_verb` row → `load` refuses it at the door, so this state is not entered and a later `epic close` runs normally | pending #129 |
-| TC-META-48 | E-META / `active_verb` present × `epic close` begins | contract | cli | `active_verb` row seated through today's load door → `epic close` → refuses on the UNIQUE constraint its own INSERT trips, and keeps refusing for the row's lifetime; pinned as the recovery-path half of the pair | #129, spec:§8.5, audit:second-pass §2.4 |
+| TC-META-47 | E-META / `active_verb` present × `epic close` begins | contract | cli | dump seating an `active_verb` row → `load` refuses it at the door, so this state is not entered and a later `epic close` runs normally | spec:§8.5, spec:§5.1, #129 |
+| TC-META-48 | E-META / `active_verb` present × `epic close` begins | contract | cli | `active_verb` row planted by raw SQL — the load door refuses the key since #129, so tampering outside every verb is the only route left → `epic close` → refuses on the UNIQUE constraint its own INSERT trips, and keeps refusing for the row's lifetime; the recovery-path half of the pair, re-pointed at that landing | #129, spec:§8.5, audit:second-pass §2.4 |
 | TC-META-49 | E-META / `active_verb` present × `epic close` commits | contract | unit | `active_verb` written by a running close → the close commits → the key is absent, deleted in the same transaction | spec:§5.1 |
 | TC-META-50 | E-META / `active_verb` present × crash mid-close | contract | cli | `active_verb` written by a running close → process killed before commit → the key is absent, the rollback having removed it | spec:§5.1 |
 | TC-META-51 | E-META / `active_verb` present × any close-stamping UPDATE without it | contract | unit | `active_verb` present inside the close transaction → the close's own stamping UPDATE → `epics_close_gate` passes; the sanctioned window | spec:§5, spec:§5.1 |
@@ -2620,10 +2625,11 @@ expression or function token inside `VALUES`; an unknown table; a known table
 with a wrong column list}. **S2, `meta` content** at step 4: {the schema-v1 five,
 well-formed; a required row missing; a row disagreeing with the header; a key
 outside the five; a value outside the domain `config set` enforces}. Parts (b)
-and (c) of step 4 ride task **#129** and are not in the shipped binary, so each
-is a `pending` case; both carry a paired `contract` case because the reference
-states today's truth and it is a security posture — the door that admits the
-planted row is what bricks `epic close` and what voids R10's tamper argument.
+and (c) of step 4 landed with task **#129**, so each is a `contract` case; the
+paired rows that pinned the pre-fix truth — a security posture, the door that
+admitted the planted row being what bricked `epic close` and what voided R10's
+tamper argument — were re-pointed at that landing under the acceptance wiring's
+paired-case clause (docs/v0-refactoring-testing-spec.md §5).
 `T-17`, which step 6 carries, is pinned once in §9.3 per P8. `--force`'s own
 semantics (the divergence recovery, the persisting-mark exit) belong to E-SIDECAR
 and E-DB and are not restated here.
@@ -2648,13 +2654,13 @@ and E-DB and are not restated here.
 | TC-LOAD-16 | this reference §10.2 / step 4 (a) | contract | cli | dump whose `meta` omits `schema_version` → refused (a missing row passes the grammar whitelist, so the check is explicit) | spec:§8.1, §8.5 |
 | TC-LOAD-17 | this reference §10.2 / step 4 (a) | contract | cli | dump whose `meta` omits `events_archived_through` → refused | spec:§8.1, §8.5 |
 | TC-LOAD-18 | this reference §10.2 / step 4 (a) | contract | cli | dump whose `meta.schema_version` row disagrees with the header → refused | spec:§8.1, §8.5 |
-| TC-LOAD-19 | this reference §10.2 / step 4 (b) | pending | cli | dump seating a sixth `meta` key `active_verb` → hard refusal naming the key, bounded | pending #129 |
-| TC-LOAD-20 | this reference §10.2 / step 4 (b) | char | cli | the same dump on the shipped binary → load succeeds; `epic close` then refuses on the UNIQUE constraint its own INSERT trips, for the row's lifetime, with no verb able to remove it | audit:second-pass §2.4, #129 |
-| TC-LOAD-21 | this reference §10.2 / step 4 (c) | pending | cli | `idle_days` value outside the domain `config set` enforces → hard refusal naming key and domain | pending #129 |
-| TC-LOAD-22 | this reference §10.2 / step 4 (c) | pending | cli | `prime_cap` value outside its domain → hard refusal naming key and domain | pending #129 |
-| TC-LOAD-23 | this reference §10.2 / step 4 (c) | pending | cli | `production_globs` value outside its domain → hard refusal naming key and domain | pending #129 |
-| TC-LOAD-24 | this reference §10.2 / step 4 (c) | pending | cli | legitimately old dump carrying a pre-canonical spelling of a config value → refusal naming the repair | pending #129 |
-| TC-LOAD-25 | this reference §10.2 / step 4 (c) | contract | cli | any of the above on the shipped binary → the value loads unrefused, so a dump can seat a value no verb could have written and R10's tamper argument is void | spec:§8.5 (rev 3.65), #129 |
+| TC-LOAD-19 | this reference §10.2 / step 4 (b) | contract | cli | dump seating a sixth `meta` key `active_verb` → hard refusal naming the key, bounded | spec:§8.5, #129 |
+| TC-LOAD-20 | this reference §10.2 / step 4 (b) | char | cli | the same dump on the binary since #129 → the load is refused at step 4 (b), so the `epic close` brick the audit observed — the UNIQUE constraint its own INSERT trips, for the row's lifetime, with no verb able to remove it — is unreachable through the door; re-pinned at that landing, the audit's observation answered | audit:second-pass §2.4, #129 |
+| TC-LOAD-21 | this reference §10.2 / step 4 (c) | contract | cli | `idle_days` value outside the domain `config set` enforces → hard refusal naming key and domain | spec:§8.5 (rev 3.65), #129 |
+| TC-LOAD-22 | this reference §10.2 / step 4 (c) | contract | cli | `prime_cap` value outside its domain → hard refusal naming key and domain | spec:§8.5 (rev 3.65), #129 |
+| TC-LOAD-23 | this reference §10.2 / step 4 (c) | contract | cli | `production_globs` value outside its domain → hard refusal naming key and domain | spec:§8.5 (rev 3.65), #129 |
+| TC-LOAD-24 | this reference §10.2 / step 4 (c) | contract | cli | legitimately old dump carrying a pre-canonical spelling of a config value → refusal naming the repair | spec:§8.5 (rev 3.65), #129 |
+| TC-LOAD-25 | this reference §10.2 / step 4 (c) | contract | cli | any of the above on the binary since #129 → the value is refused at the door, so a value a loaded database carries is one a verb could have written and R10's tamper argument holds; re-pointed at that landing from the pre-fix truth it pinned | spec:§8.5 (rev 3.65), #129 |
 | TC-LOAD-26 | this reference §10.2 / step 5 | contract | cli | successful load → `PRAGMA user_version` and `application_id` are stamped from the `meta.schema_version` row | spec:§8.5 |
 | TC-LOAD-27 | this reference §10.2 / step 5 | contract | cli | the verb immediately after a successful load → no migration notice on stderr, no re-migration | spec:§8.5, §8.6 |
 | TC-LOAD-28 | this reference §10.2 / step 5 | contract | cli | successful load → the §8.2 load guard is applied to the built database | spec:§8.5, §8.2 |
@@ -2836,8 +2842,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 1: **1564 cases** across 28 section prefixes —
-`contract` 1307, `pending` 47, `char` 181, `regression` 29.
+As of revision 2: **1564 cases** across 28 section prefixes —
+`contract` 1316, `pending` 38, `char` 181, `regression` 29.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -2857,8 +2863,9 @@ As of revision 1: **1564 cases** across 28 section prefixes —
 | TC-REG | 29 | TC-SW | 21 |
 
 The `pending` cases trace to the routed amendment tasks #126, #127,
-#128, #129, #130, #131, #132, #133, #134, #135; the `regression`
-rows to #93–#98 and #101–#123, one row per task. When one of those tasks
+#128, #130, #131, #132, #133, #134, #135 (#129 landed, its nine rows now
+`contract`); the `regression` rows to #93–#98 and #101–#123, one row per
+task. When one of those tasks
 lands, its `pending`/`regression` cases flip from expected-fail to
 required-pass, and the flip is the landing's acceptance evidence — phase
 4 wires that mechanism.

@@ -1,0 +1,21 @@
+# TC-LOAD-24 (the reference §10.2 / step 4 (c)): a legitimately old dump —
+# one an earlier binary's `config set` produced before §6.2 stated the
+# canonical-decimal spelling — refuses with the repair named. Fail-closed
+# at a stated security boundary is the trade the closed key set already
+# made; what the operator is owed is the way out.
+
+exec git init
+expectexit 0 selftracked init
+
+metaline idle_days +5
+
+expectexit 2 selftracked load --force
+stderr '"code":"refused"'
+stderr 'meta idle_days value .*5.* is outside the domain config set enforces'
+stderr 're-set the key canonically on the source instance and re-dump'
+
+# A canonical spelling of the same intent loads.
+metaline idle_days 5
+expectexit 0 selftracked load --force
+expectexit 0 selftracked config ls
+stdout 'idle_days = 5'
