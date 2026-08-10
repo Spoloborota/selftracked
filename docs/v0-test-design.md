@@ -2815,12 +2815,19 @@ decision.
 | Slug kebab-case spelling, `met ∈ {0,1}` enforcement | P9 | no gate is modeled by the reference for either |
 | `sqlite_sequence` deletion semantics beyond the covered SS-17 pin | P7 | the schema declares nothing; SS-17 carries the question |
 
-Register coverage, stated for §14-style honesty: all 52 live `SS-n`
-entries are cited by at least one case row; of the 14 live `T-n` entries,
-13 are pinned and T-3 is the one deliberate exclusion above. The
-withdrawn entries are cited by no case as live. Questions this design met
-that sit in neither register are not silently absorbed: they are filed as
-task #138, a register-candidates record in the tracker.
+Register coverage, stated for §14-style honesty: all 52 `SS-n` entries
+live when this design closed are cited by at least one case row; of the
+14 live `T-n` entries, 13 are pinned and T-3 is the one deliberate
+exclusion above. The withdrawn entries are cited by no case as live.
+Questions this design met that sit in neither register were not silently
+absorbed: they were filed as task #138, whose execution (2026-08-10)
+routed them — `SS-60`–`SS-66` now hold the seven that were genuine
+silences (filed after this design closed and therefore outside the
+52-entry claim; the rows that met each question are the design's own
+edit/criteria/create/rel/worklog/config rows, and re-citing them by id
+is phase-4 wiring), two dissolved as spec-derivable, one routes as task
+#140, and two ride amendment proposals
+(docs/research/2026-08-10-138-register-candidates.md).
 
 ## 13. Traceability
 

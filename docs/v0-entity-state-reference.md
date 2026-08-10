@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 3, 2026-08-10.
+Revision 4, 2026-08-10.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -55,6 +55,20 @@ was re-derived at fold time from the audits' archived, refuter-confirmed
 working papers, and the fold-in record
 `docs/research/2026-08-10-register-fold-in.md` names each finding and
 reconciliation; the register text is the durable home.
+
+**Revision 4** applies task **#138**: the seven silences the phase-3 test
+designers met outside the registers are filed as `SS-60`–`SS-66` — as
+**questions only**, in the register's original form, because the probes
+that answered them ran after the ratified corpus closed and an
+unratified observation does not enter a row (the evidence and each
+candidate's routing live in
+`docs/research/2026-08-10-138-register-candidates.md`; two candidates
+dissolved as spec-derivable, one contradiction routes as task #140, two
+amendment proposals park for the owner). The same revision declares two
+beneath-table lists §2's enumeration had omitted — E-TASK §5.5.2's
+`parked`/`updated_at` notes and E-INSTANCE §7.1.1's resolution-walk
+bounds — closing the coverage-derivation gap the design's P1 rule had
+patched around.
 
 **Provenance grammar.** Every row of every table carries a mark, and a
 claim without one is a defect in this document. **Seven** forms are in use
@@ -220,8 +234,12 @@ under E-EPIC (this reference §5.1.1); the events-row mapping and the
 case under E-CRIT (this reference §5.2.1); the migration's
 automatic-and-hydration notes under E-DB (this reference §7.3.1); the
 divergence refusal's normative content, both recoveries and the selecting
-test under E-SIDECAR (this reference §7.4.1); and R11's detection
-contract and its stated residual under E-HOOKS (this reference §7.6.1).
+test under E-SIDECAR (this reference §7.4.1); R11's detection
+contract and its stated residual under E-HOOKS (this reference §7.6.1);
+the `parked`/`updated_at` notes under E-TASK (this reference §5.5.2); and
+the resolution walk's stated bounds under E-INSTANCE (this reference
+§7.1.1) — the last two declared at revision 4, closing the gap the
+phase-3 design's P1 rule had to patch around by its own authority.
 Printing a guard set beneath its own table rather than inside every cell
 it governs is **this document's own shape convention** (this reference
 §2), adopted because a six-condition guard repeated across five columns
@@ -1345,7 +1363,9 @@ reachable exactly once, at creation, via `create --label` (or `import`)
 Each column below covers the operations named in its header, and every
 cell states what holds for **all** of them; where the specification gives
 one of the paired operations no status guard at all, the cell says so
-rather than inheriting its sibling's description. The `edit` field column
+rather than inheriting its sibling's description. The `parked`/`updated_at`
+notes printed beneath the table are declared here per this reference §2:
+coverage derivation reads them. The `edit` field column
 covers §6.2's single `edit` row, whose six field flags — `--title`,
 `--goal`, `--note`, `--dod`, `--consumes`, `--produces` — carry **one**
 description between them: "Corrections/re-homing; old→new logged. Never
@@ -2104,7 +2124,10 @@ Three of the six columns are events **no verb produces** — a `cp`-class
 copy of the tree, a move or rename of the directory, and the deletion of
 `.selftracked/` — declared here per this reference §2. They are in the
 table because the card's whole subject is an identity computed from a
-path, which those three acts are exactly what moves.
+path, which those three acts are exactly what moves. The resolution
+walk's bounds paragraph beneath the table is likewise declared here per
+this reference §2: its bounds are what row 1's refusal promises not to
+do, and coverage derivation reads it.
 
 | From \ Event | `prime` | any other verb | verb run from a subdirectory | `cp`-class copy of the tree | directory moved or renamed | `.selftracked/` deleted | Provenance |
 |---|---|---|---|---|---|---|---|
@@ -3210,6 +3233,13 @@ register by either.
 | SS-57 | Which layer speaks first where a **verb guard and a schema gate** both refuse the same call — the precedence question, not either rule's existence. Three sites raise it: `epic create` against an existing slug (the verb's own check versus the PRIMARY KEY); `story start` on a READY story with non-empty `blocked` (the verb's DoR test versus the CHECK); and `criteria met` on a runnable criterion of a terminal epic (the runnable refusal versus the terminal-epic guard). The specification states each rule and never their order, and the order is observable: it decides which message and which code a caller sees. **The code's answer** (`audit:first-pass §4`), decided per site: `epic create` against an existing slug lets the PRIMARY KEY speak — `constraint`, no verb pre-check; `criteria met` on a terminal epic's runnable criterion meets the terminal guard first, so the code is `terminal` and not `runnable`; `story start` on a READY story with non-empty `blocked` has no verb DoR test at all, leaving the CHECK the sole gate (the first pass called the state verb-unreachable; the second established it is reachable through the `load` door — `audit:second-pass §3`); and the five `moveStory` verbs answer uniformly — verb precheck first, matrix never. The second pass adds three further sites: `reopen`'s terminal-epic guard precedes its terminal-status check, so a homed non-terminal task refuses `terminal` and the `tasks_transition` trigger is unreachable from `reopen` on any path; `epic close`'s status precheck makes the DISSOLVED matrix cell unreachable, the refusal being `blocked`, "close works from ACTIVE or PAUSED"; and `epic dissolve` on a CLOSED epic is child-dependent — with an open homed task the verb refuses `blocked` first, and otherwise the matrix trigger aborts CLOSED → DISSOLVED (`audit:second-pass §3`) | §5, §6.2, §6.4 |
 | SS-58 | The **scope and flag semantics of the two flat listing surfaces**. `config ls`: §6.2 constrains `config set` — "System meta keys (§5.1) are not settable here" — and says nothing about what `ls` prints, so whether the listing covers the system keys is unstated. `list [--status S] [--epic SLUG] [--parked] [--labels]`: §6.2 prints the signature with no note column at all, so what each flag admits is unstated — whether `--labels` is the door back to rows §5.5 hides from `list`, whether `--parked` restricts to parked rows or merely includes them, and whether `--status` accepts more than one value. **One spelling of that last half is now stated**: a *repeated* flag — `--status OPEN --status DONE` — is **last-wins and deliberately not detected** `spec:§3.2` (rev 3.62, amendment `repeated-flags-are-a-stated-shape-rule`, and this reference §2.1's sixth row); what stays unstated is the comma-list spelling and the flags' membership semantics generally. Distinct from `SS-48`, which is about ordering and caps rather than membership. **The code's answer** (`audit:first-pass §4`): `config ls` prints the closed three-key list and never the system keys; `list --labels` **widens**, dropping the LABEL filter; `--parked` restricts to parked rows only; and `--status` takes exactly one literal, a comma list silently matching nothing at exit 0. The second pass names the mechanism: `list` reads the **raw** `tasks` table rather than `v_backlog` and inlines the LABEL exclusion *before* the `--status` clause, which makes `--status LABEL` structurally unreachable; and no filter value is validated against a domain, so a typo returns an empty backlog at exit 0 (`audit:second-pass §3`) | §5.5, §6.2 |
 | SS-59 | Whether the `epic-exists` refusal of a re-declaring `import` corpus reaches an epic in **any status other than verb-closed**. The token is stated once, inside R16's parenthetical — "a corpus that re-declares the epic is refused `epic-exists`, so the seam is exactly the children-only shape" — and R16's whole scope is epics this tracker closed. §10's importer obligations do not restate it, and §6.2's `import` row does not name the code. So whether a corpus re-declaring a BACKLOG, ACTIVE, PAUSED, import-CLOSED or DISSOLVED epic is refused, and with what, is unstated. **The code's answer** (`audit:first-pass §4`): `epic-exists` fires for a re-declared epic in **any** status — BACKLOG, ACTIVE and verb-DISSOLVED all confirmed — the refusal being a blanket slug-existence check | §6.2, §7, §10 |
+| SS-60 | The `edit` flag domains per reference form. §6.2 prints **one** flat `edit` row for every reference form and §6.1's flag-presence rules are uniform, but which flags apply to which form — and what becomes of an inapplicable flag that is supplied anyway (refused, silently ignored, or applied) — is stated nowhere: `edit epic:SLUG --title T`, or a story reference given `--title`/`--goal`/`--note`/`--epic`/`--detach`, has no stated outcome. This document's own §5.3.2 reads the story set as the story-column flags; reconciling that cell with the binary is task #140 | §6.1, §6.2 |
+| SS-61 | `criteria add` given `--text` and `--criterion` **both present with identical values**. §6.2 states the refusal for differing values only; whether an equal pair is accepted — and, if so, which spelling the value is attributed to for downstream quoting (the §8.1 control-character refusal names the flag) — is unstated | §6.2 |
+| SS-62 | Which layer refuses `create --status` with a value outside the stated three-value domain (a terminal status, or an unknown one): §6.1's exit-2 dispatcher class ("a flag value no invocation of the verb could make valid") or a verb-body refusal at exit 1. "Terminal statuses at creation exist only via `import`" names no layer, no code and no exit, and the two candidate classes differ in all three | §6.1, §6.2 |
+| SS-63 | `rel add` of an already-existing `(from, type, to)` edge: verb pre-check or PRIMARY KEY abort — which layer speaks, with what code and message, and whether a differing `--note` re-roots the stored note or is discarded. §5.6's stated refusals are cycles and LABEL/DUPLICATE targets only, and E-TLINK's Identity states the composite key without a re-add clause; the message-shape half belongs to the same raw-driver constraint class #113 resolves for `SS-26` | §5.6, §6.2 |
+| SS-64 | Whether the `depends`/`supersedes` acyclicity invariant is computed **per link type or over the union** of both types. "Refuses cycles (depends/supersedes)" does not say whether the two directed types form one graph or two, R7 covers `duplicates` chains only, and no `verify` rule covers these two types at all — so the legality of a mixed-type loop (`A depends B`, `B supersedes A`), and whether `rel cycles` would report one, is unstated | §5.6, §6.2, §7 |
+| SS-65 | The enforcement layer of the worklog `commits` three-form domain (`<sha>` \| `<sha>..<sha>` \| `legacy: <why>`). The domain lives in the column's own schema comment, §6.2's `story` row requires only presence and its `worklog` row never constrains shape, and no CHECK or verb validation is stated — so whether an out-of-form value is refused at write time, or surfaces only post-hoc through R5 against an **append-only** table (leaving no correction path but a `--corrects` row R5 does not read as superseding), is unstated | §5.7, §6.2, §7 |
+| SS-66 | Which layer speaks on a `config set` VALUE that violates the key's stated value domain **while also starting with `-`** — §3.2's leading-dash positional guard (exit 2, dispatcher) and §6.2's value-domain refusal (verb body) both claim it and no order is stated. A sibling of `SS-57`, at the dispatcher/verb boundary rather than the verb/schema one | §3.2, §6.2 |
 
 ## 13. Tension register
 
