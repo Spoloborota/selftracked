@@ -346,12 +346,45 @@ revision.
 and the correction; the three new controls live in
 `internal/verb/git_argv_test.go`.
 
+**A second remainder from the same sweep: its F4.** The paragraphs above
+carry only the sweep's **F1** (the corrected commissioning note). Its **F4**
+is open too: `pathroot.Bound` does not refuse an option-shaped
+(leading-dash) root, **by design**. `internal/pathroot/pathroot.go:74`
+refuses four shapes — absolute, escaping, the bare `.`, and
+backslash-bearing — and a leading dash is none of them, so a stored root
+**can** begin with `-`, which makes site 5's `--` terminator load-bearing
+rather than defensive luxury. The alternative — refuse leading-dash roots at
+the door — would be a change to spec §5.2 and travels the amendment flow,
+not the fix flow. It is therefore carried as its **own open
+amendment-flow question**: the owner decides whether to pursue it, and this
+register cannot close it. Evidence: F4 of
+`docs/research/2026-08-11-git-argv-sweep.md`.
+
 **Class:** residue. **Proposed disposition:** close #164 against the landed
 sweep, and decide whether the "`--` defends paths; revisions are defended by
 shape or refusal" rule earned by that correction deserves a sentence in
-ADR-0001 beside the class-1 text it qualifies.
+ADR-0001 beside the class-1 text it qualifies. If it does, the route is named
+and is not a bare edit: `docs/decisions/README.md:3` holds an accepted ADR
+"immutable once accepted (a reversal is a NEW ADR that supersedes, never an
+edit)". That sentence targets **reversals**; a clarifying addition to an
+accepted ADR has a sanctioned precedent — commit `3235a0d` edited accepted
+ADR-0001 in place under the owner-ratified amendment
+`stale-since-guard-is-stated`. So any ADR-0001 sentence travels as an
+owner-ratified amendment under `openspec/changes/` (the `3235a0d`
+precedent); were it a reversal rather than a clarification, it would travel
+as a new superseding ADR instead. Never as an edit made outside either
+route.
 
 ## 10. A commit message misstates a count it can no longer correct
+
+**No action — already recorded.** This item is resolved as it stands: the
+correction is recorded verbatim in story **S8**'s worklog `review` field, so
+this document's own scope rule — "a finding … accepted with a recorded reason
+is not repeated here" — excludes it. It survives in the register only because
+it was drafted before that rule was applied to it. Its number and heading are
+kept because other items cite item numbers and renumbering would break those
+citations. **An implementer should skip this item**; what follows is the
+record, not a work order.
 
 **Found.** The S8-A landing commit message says the property suite declares
 "23 legal + 14 illegal action kinds". The code declares 24 and 16.
@@ -361,8 +394,9 @@ label in `applyLegal` and `applyIllegal` and reported 24 and 16; the
 discrepancy exists only in the commit message, which no source comment or
 design row repeats.
 
-**Class:** residue. **Proposed disposition:** accept as stated. Correcting
-it means rewriting a commit, and this project has already learned what a
+**Class:** residue. **Disposition: resolved — no action** (as stated in this
+item's opening; the line below is the recorded reason, not a pending choice).
+Accepted as stated. Correcting it means rewriting a commit, and this project has already learned what a
 history rewrite costs — it invalidates signatures and the tracker's own
 commit citations. The correction is recorded in story S8's `review` field,
 which is where a reader of the tracker meets it.
