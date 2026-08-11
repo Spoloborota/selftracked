@@ -146,6 +146,14 @@ const homedOdds = 5
 //
 // Nothing in `make gates` sets it, and a gate run that did would fail
 // loudly rather than silently weaken anything.
+//
+// The failing run leaves an artifact: rapid persists the shrunk case under
+// test/prop/testdata/rapid/ and REPLAYS it on the next run, which is
+// TC-SW-21's contract — so the file has to keep existing and no test may
+// delete it. That path is GITIGNORED rather than tracked: the artifact is
+// a local record of one machine's failing draw, not a fixture the
+// repository ships, and the working tree stays clean after a red proof.
+// Removing it by hand is safe; the next red proof writes it again.
 const redProofEnv = "SELFTRACKED_PROP_REDPROOF"
 
 // world is one generated scenario: a tracker in its own directory, the

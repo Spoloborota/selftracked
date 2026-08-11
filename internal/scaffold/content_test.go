@@ -560,10 +560,18 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		}
 	}
 
-	// The rule file carries the no-raw-SQL and no-PO rules too (INV-471/473).
+	// The rule file carries the no-raw-SQL and no-PO rules too (INV-471/473),
+	// and the write-verbs-that-read-like-readers warning: `criteria check`
+	// and `state` were both run under read-only mandates and both wrote, so
+	// the warning is pinned phrase by phrase — the two verbs, what each
+	// writes, and the list a read-only mandate may actually use.
 	for _, want := range []string{
 		"run `sqlite3`", "answer a product-owner decision",
 		"git add .selftracked/dump.sql STATE.md",
+		"`criteria check` is a WRITE verb",
+		"only on a terminal epic is it report-only and records nothing",
+		"`state` changes no tracker row but rewrites the tracked `STATE.md`",
+		"write neither a tracker row nor a tracked file",
 	} {
 		if !strings.Contains(rule, norm(want)) {
 			t.Errorf(".claude rule missing %q", want)

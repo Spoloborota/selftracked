@@ -20,6 +20,14 @@ __pycache__/
 *.sqlite-journal
 .DS_Store
 
+# rapid's failure artifacts, written by the property suite's documented
+# red-proof toggle (SELFTRACKED_PROP_REDPROOF=1). rapid persists a failing
+# case here and REPLAYS it on the next run — TC-SW-21's contract — so the
+# file has to keep existing and cannot be deleted by the test; only git
+# stops seeing it. Anchored, like the tracker's entries above: the
+# unanchored form would also swallow a `testdata/rapid` elsewhere.
+/test/prop/testdata/rapid/
+
 # Editor state — per-machine, never part of the published tree
 /.vscode/
 

@@ -12,6 +12,9 @@ export CGO_ENABLED := 0
 GO      := go
 PKGS    := ./...
 BIN     := bin/selftracked
+# Per TARGET, not per run: `fuzz` walks the targets one at a time, so the whole
+# target's runtime is this budget times the number of targets discovered.
+FUZZTIME := 10s
 
 .DEFAULT_GOAL := help
 
@@ -76,10 +79,28 @@ fix-check: ## Fail if the modern-idiom fixer has anything to say
 vuln: ## Scan dependencies for known vulnerabilities
 	$(GO) tool govulncheck $(PKGS)
 
+# One target at a time, because that is the only shape `go test -fuzz` takes:
+# it refuses a pattern matching more than one package, and within a package it
+# fuzzes exactly one target and merely runs the seeds of the rest. The targets
+# are DISCOVERED (`go test -list`), never listed here — a list in this file is
+# a list that silently stops matching the tree, which is how the previous
+# form came to announce that no targets existed while four of them did.
+# Nothing is swallowed — no discarded stderr, no fallback message standing in
+# for a failure — so a build failure or a fuzz crash is this target's exit
+# status.
 .PHONY: fuzz
-fuzz: ## Run the fuzz corpora briefly (seeds only until a target exists)
-	$(GO) test -run '^$$' -fuzz . -fuzztime 10s $(PKGS) 2>/dev/null || \
-		echo "fuzz: no fuzz targets yet"
+fuzz: ## Fuzz every discovered target briefly, one target at a time
+	@set -eu; \
+	n=0; \
+	for pkg in $$($(GO) list $(PKGS)); do \
+		listed=$$($(GO) test -list '^Fuzz' $$pkg); \
+		for target in $$(printf '%s\n' "$$listed" | grep '^Fuzz' || true); do \
+			n=$$((n + 1)); \
+			echo "fuzz: $$pkg $$target ($(FUZZTIME))"; \
+			$(GO) test -run '^$$' -fuzz "^$${target}$$" -fuzztime $(FUZZTIME) $$pkg; \
+		done; \
+	done; \
+	echo "fuzz: $$n target(s) fuzzed for $(FUZZTIME) each"
 
 .PHONY: check-pins
 check-pins: ## Verify the toolchain and dependency pins

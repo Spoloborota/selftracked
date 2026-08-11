@@ -6,6 +6,15 @@ This repository's work is tracked in `.selftracked/`. Obey these rules:
   hand-edit `.selftracked/dump.sql` or `STATE.md`. All state changes go
   through `selftracked` verbs (see `PROMPT.md`). Raw reads are allowed but
   the read verbs (`list`, `show`, `log`, `prime`) are cheaper.
+- **Two verbs read like readers and are not.** `criteria check` is a WRITE
+  verb: on a non-terminal epic it records each runnable criterion's
+  evidence and an events row, and its tail regenerates the tracked
+  `.selftracked/dump.sql` and `STATE.md`; only on a terminal epic is it
+  report-only and records nothing. `state` changes no tracker row but
+  rewrites the tracked `STATE.md`. The verbs that write neither a tracker
+  row nor a tracked file are `list`, `show`, `log`, `prime`, `ready`,
+  `stale`, `verify`, `rel tree`, `rel cycles`, `epic list`, `epic show`,
+  `paths ls` and `config ls` — a read-only mandate means those.
 - **Never answer a product-owner decision yourself.** Move the question
   task to `IN-REVIEW` and `story block --reason` the affected story; the
   owner answers.
