@@ -270,9 +270,16 @@ func TestStoryShowJSONCarriesAnEpisodeArray(t *testing.T) {
 // meaning — a title of three spaces, a `--why` of a tab.
 //
 // The cases are driven as one table because the contract is a CLASS, not a
-// per-verb wart: a free-text flag value carrying no text is a `usage` refusal
-// at exit 1, wherever the door stands. Every case here is a refusal, so the
-// seeded state survives the whole table and the subtests are order-free.
+// per-verb wart: a free-text flag value carrying no text is refused at exit 1,
+// wherever the door stands. The refusal CODE is per case — `usage` at the flag
+// doors, `constraint` at `set-status --note`, whose gate composes the class the
+// schema CHECK behind it would abort with (§6.1) — and each case also pins a
+// substring of the message its own refusal site emits, because a look-alike
+// check downstream can answer with the same code and exit status and leave the
+// case green after the door it means to pin was deleted: `story done
+// --commits` would otherwise pass on `checkCommitsShape` alone. Every case here
+// is a refusal, so the seeded state survives the whole table and the subtests
+// are order-free.
 //
 // Two doors are deliberately absent, and their absence is the item's bound.
 // `config set production_globs '   '` stays ACCEPTED — an empty or
@@ -293,39 +300,122 @@ func TestWhitespaceOnlyFreeTextFlagsRefused(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		argv []string
+		code string
+		msg  string
 	}{
-		{"create --title", []string{"create", "--title", "   "}},
-		{"epic create --goal", []string{"epic", "create", "third", "--goal", "  "}},
-		{"epic pause --why", []string{"epic", "pause", "demo", "--why", "  "}},
-		{"epic dissolve --why", []string{"epic", "dissolve", "second", "--why", "   "}},
-		{"story add --title", []string{"story", "add", "demo", "--title", "  "}},
-		{"story block --reason", []string{"story", "block", "demo", "S1", "--reason", "   "}},
+		{
+			"create --title",
+			[]string{"create", "--title", "   "},
+			"usage", "create requires --title carrying text",
+		},
+		{
+			"epic create --goal",
+			[]string{"epic", "create", "third", "--goal", "  "},
+			"usage", "epic create requires --goal carrying text",
+		},
+		{
+			"epic pause --why",
+			[]string{"epic", "pause", "demo", "--why", "  "},
+			"usage", "epic pause requires --why carrying text",
+		},
+		{
+			"epic dissolve --why",
+			[]string{"epic", "dissolve", "second", "--why", "   "},
+			"usage", "epic dissolve requires --why carrying text",
+		},
+		{
+			"story add --title",
+			[]string{"story", "add", "demo", "--title", "  "},
+			"usage", "story add requires --title carrying text",
+		},
+		{
+			"story block --reason",
+			[]string{"story", "block", "demo", "S1", "--reason", "   "},
+			"usage", "story block requires --reason carrying text",
+		},
 		{"story done --gate", []string{
 			"story", "done", "demo", "S1", "--commits", "legacy: none", "--gate", "  ",
-		}},
+		}, "usage", "story done requires --commits and --gate carrying text"},
 		{"story done --commits", []string{
 			"story", "done", "demo", "S1", "--commits", "   ", "--gate", "go test ./...",
-		}},
-		{"story dissolve --why", []string{"story", "dissolve", "demo", "S1", "--why", "  "}},
-		{"reopen --why", []string{"reopen", "#2", "--why", "  "}},
-		{"park --why", []string{"park", "#1", "--why", "   "}},
-		{"criteria add --text", []string{"criteria", "add", "demo", "--text", "  "}},
-		{"criteria add --criterion", []string{"criteria", "add", "demo", "--criterion", "  "}},
-		{"criteria met --evidence", []string{"criteria", "met", "demo", "1", "--evidence", "   "}},
-		{"edit --title", []string{"edit", "#1", "--title", "  "}},
-		{"edit --note", []string{"edit", "#1", "--note", "   "}},
-		{"edit --goal", []string{"edit", "epic:demo", "--goal", "  "}},
-		{"edit --dod", []string{"edit", "epic:demo/S1", "--dod", "  "}},
-		{"edit --consumes", []string{"edit", "epic:demo/S1", "--consumes", "   "}},
-		{"edit --produces", []string{"edit", "epic:demo/S1", "--produces", "  "}},
+		}, "usage", "story done requires --commits and --gate carrying text"},
+		{
+			"story dissolve --why",
+			[]string{"story", "dissolve", "demo", "S1", "--why", "  "},
+			"usage", "story dissolve requires --why carrying text",
+		},
+		{
+			"reopen --why",
+			[]string{"reopen", "#2", "--why", "  "},
+			"usage", "reopen requires --why carrying text",
+		},
+		{
+			"park --why",
+			[]string{"park", "#1", "--why", "   "},
+			"usage", "park requires --why carrying text",
+		},
+		{
+			"set-status --note",
+			[]string{"set-status", "#1", "DONE", "--note", "   "},
+			"constraint", "needs a closing note",
+		},
+		{
+			"criteria add --text",
+			[]string{"criteria", "add", "demo", "--text", "  "},
+			"usage", "criteria add requires --text carrying text",
+		},
+		{
+			"criteria add --criterion",
+			[]string{"criteria", "add", "demo", "--criterion", "  "},
+			"usage", "criteria add requires --text carrying text",
+		},
+		{
+			"criteria met --evidence",
+			[]string{"criteria", "met", "demo", "1", "--evidence", "   "},
+			"usage", "criteria met requires --evidence carrying text",
+		},
+		{
+			"edit --title",
+			[]string{"edit", "#1", "--title", "  "},
+			"usage", "--title carries no text",
+		},
+		{
+			"edit --note",
+			[]string{"edit", "#1", "--note", "   "},
+			"usage", "--note carries no text",
+		},
+		{
+			"edit --goal",
+			[]string{"edit", "epic:demo", "--goal", "  "},
+			"usage", "--goal carries no text",
+		},
+		{
+			"edit --dod",
+			[]string{"edit", "epic:demo/S1", "--dod", "  "},
+			"usage", "--dod carries no text",
+		},
+		{
+			"edit --consumes",
+			[]string{"edit", "epic:demo/S1", "--consumes", "   "},
+			"usage", "--consumes carries no text",
+		},
+		{
+			"edit --produces",
+			[]string{"edit", "epic:demo/S1", "--produces", "  "},
+			"usage", "--produces carries no text",
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := inst.Run(c.argv...)
 			require.Equalf(t, 1, r.Code,
 				"%v: a value that is whitespace only records nothing and must be refused, "+
 					"not stored; stderr %s stdout %s", c.argv, r.Stderr, r.Stdout)
-			code, _ := errorMessage(t, r.Stderr)
-			assert.Equal(t, "usage", code, "the caller's mistake is a usage refusal (§6.1)")
+			code, msg := errorMessage(t, r.Stderr)
+			assert.Equal(t, c.code, code, "the refusal class this door's own site returns (§6.1)")
+			assert.Containsf(t, msg, c.msg,
+				"%v: the refusal must come from the flag's own door; a look-alike check "+
+					"downstream returns the same code and exit status and would leave this "+
+					"case green after the door was deleted", c.argv)
 		})
 	}
 

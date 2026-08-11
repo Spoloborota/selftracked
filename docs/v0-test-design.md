@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 22, 2026-08-11.
+Revision 23, 2026-08-11.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -214,12 +214,14 @@ being §16's own gate rather than a platform semantic. No class changes and
 section 13's counts are recomputed by the script.
 Revision 21 records a design correction rather than a landing, the one task
 **#143** filed when #129 landed: `TC-META-35` asserted **exit 1** for a dump
-whose `meta` lacks `schema_version`, while §8.5 puts a refusal at that door
-at exit 2 (`docs/v0-spec.md` §8.5 step 2) and `internal/load/verb.go`'s
-`classifyRefusal` maps every refusal to 2 — the neighbouring `TC-META-37`
-already asserted exit 2 for the same door and the same section. The cell now
-reads exit 2. One row is edited, none is added or removed, no class changes,
-and section 13's counts are unaffected.
+whose `meta` lacks `schema_version`, while §8.5 refuses exactly that dump in
+its explicit required-rows check (`docs/v0-spec.md` §8.5 step 3) and states
+exit 2 as what a failure at this boundary carries (`docs/v0-spec.md` §8.5
+step 2, where the whitelist's "hard refusal (exit 2)" is spelled out), and
+`internal/load/verb.go`'s `classifyRefusal` maps every refusal to 2 — the
+neighbouring `TC-META-37` already asserted exit 2 for the same door and the
+same section. The cell now reads exit 2. One row is edited, none is added
+or removed, no class changes, and section 13's counts are unaffected.
 Revision 22 records the nineteenth landing, task **#163** — the residue
 register's item 8, which widens to its whole class what #98 landed on
 `--reason` and `--resolution` alone: one shared trimmed-non-empty predicate
@@ -231,6 +233,18 @@ its case states the class's BOUND as well as the class — `config set
 production_globs` keeps the spec's sanctioned whitespace opt-out, positional
 operands being outside the flag-door class. No class changes; section 13's
 counts move by that one row and are recomputed by the script.
+Revision 23 records what story S9's own close round found in revisions 21
+and 22, and repairs both in place. `TC-REG-30`'s enumeration gains the
+`set-status --note` door: revision 22's sweep read the class as the doors
+written `== ""`, so the one door written `!= ""` — the closing-note gate,
+which a whitespace-only note passed into the append-only events trail — was
+never seen, and revision 22's claim that the doors left bare "name their
+reason in the code" was not true of it. Revision 21's citation is corrected
+too: §8.5 refuses a dump whose `meta` lacks `schema_version` in its
+required-rows check at step 3, and states exit 2 at step 2, where the
+whitelist's "hard refusal (exit 2)" is spelled out; the paragraph had put
+both on step 2. One row is edited, none added or removed, no class changes,
+and section 13's counts are unaffected.
 
 ## 1. How to read this document
 
@@ -3010,7 +3024,7 @@ sections is one a reader finds by luck.
 | TC-REG-27 | `#121` — `E-HOOKS / incumbent location, neither chained (or hooksPath unset) × init re-run`; E-HOOKS invariant (b) | regression | cli | host repository whose only incumbent hook is `commit-msg` (then `prepare-commit-msg`, then `pre-push`) → `init` prints the **chaining recipe covering both hooks** and never the `core.hooksPath` takeover command, the takeover printing only where `core.hooksPath` is unset **and** the incumbent hook location is empty; following the printed advice disables no host gate | `#121`, `audit:second-pass §2.1`, `audit:second-pass §2.4 (5)`, `spec:§9` |
 | TC-REG-28 | `#122` — `this reference §5.1.2 / criteria check × CLOSED (by verb) / CLOSED (by import) / DISSOLVED` | regression | cli | terminal epic (all three provenances) carrying one runnable criterion → `criteria check SLUG` records **nothing**: no `criteria` events row, no `dump.sql`/`STATE.md`/sidecar regeneration, and it prints that it did not, while still exiting 1 on a failing criterion — unless the owner's ruling on #122 amends the §6.2 sentence instead | `#122`, `audit:second-pass §2.1`, `spec:§6.2`, `spec:§6.4` |
 | TC-REG-29 | `#123` — `this reference §10.1 / Date sourcing, per row, best primary source first` | regression | cli | corpus row citing `a..b` where `b` is unresolvable and `a` resolves, and a second row whose range is written newest-to-oldest → the row is dated by the newest **resolvable** cited commit's author date rather than falling through to the explicit date, and a calendar-day (UTC) disagreement warns with both values recorded | `#123`, `audit:second-pass §2.1`, `spec:§6.2` |
-| TC-REG-30 | `#163` — continues `TC-REG-06` item (7): the free-text flag doors of `E-TASK`, `E-EPIC`, `E-STORY` and `E-CRIT` | regression | cli | the class item (7) opened and did not close: every free-text flag whose door tested its value by a bare `== ""` — `create --title`, `epic create --goal`, `epic pause`/`epic dissolve --why`, `story add --title`, `story done --commits`/`--gate`, `story dissolve --why`, `reopen --why`, `park --why`, `criteria add --text`/`--criterion`, `criteria met --evidence`, and `edit`'s `--title`/`--note`/`--goal`/`--dod`/`--consumes`/`--produces` — refuses a value that is whitespace only as a `usage` refusal at exit 1, writing nothing; ONE shared trimmed predicate stands at all of them and `--reason`/`--resolution` migrate to it. The BOUND is asserted in the same case: `config set production_globs '   '` still succeeds, that value being a positional operand and the spec's sanctioned opt-out rather than a flag door. On `edit` the empty string stays the absent-flag sentinel — a blank value is refused as an overwrite carrying no text, not read as a flag not given | `#163`, `spec:§6.2`, `spec:§6.1` |
+| TC-REG-30 | `#163` — continues `TC-REG-06` item (7): the free-text flag doors of `E-TASK`, `E-EPIC`, `E-STORY` and `E-CRIT` | regression | cli | the class item (7) opened and did not close: every free-text flag whose door tested its value by a bare emptiness test — `create --title`, `epic create --goal`, `epic pause`/`epic dissolve --why`, `story add --title`, `story done --commits`/`--gate`, `story dissolve --why`, `reopen --why`, `park --why`, `set-status --note` on a DONE/WONT-DO close (the one door written `!= ""`, which the `== ""` sweep did not see and the S9 close round found), `criteria add --text`/`--criterion`, `criteria met --evidence`, and `edit`'s `--title`/`--note`/`--goal`/`--dod`/`--consumes`/`--produces` — refuses a value that is whitespace only at exit 1, writing nothing: a `usage` refusal at every flag door, and at `set-status --note` the `constraint` class its own gate composes; ONE shared trimmed predicate stands at all of them and `--reason`/`--resolution` migrate to it. The BOUND is asserted in the same case: `config set production_globs '   '` still succeeds, that value being a positional operand and the spec's sanctioned opt-out rather than a flag door. On `edit` the empty string stays the absent-flag sentinel — a blank value is refused as an overwrite carrying no text, not read as a flag not given | `#163`, `spec:§6.2`, `spec:§6.1` |
 
 
 ## 11. The sequence suite — the 1-switch escalations
@@ -3104,7 +3118,7 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 22: **1587 cases** across 28 section prefixes —
+As of revision 23: **1587 cases** across 28 section prefixes —
 `contract` 1377, `char` 180, `regression` 30, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |

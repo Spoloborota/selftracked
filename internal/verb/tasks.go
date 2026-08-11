@@ -773,7 +773,9 @@ func setStatus(tx *sql.Tx, id int64, target, note string, dupOf int64, from *str
 // supplies the note (task #96). The schema CHECK that demands a non-empty
 // `tasks.status_note` on both closing statuses says the same thing and stays
 // the backstop for every other writer; what it cannot do is say it in the
-// caller's terms, and closure is the commonest refusal on this verb.
+// caller's terms, and closure is the commonest refusal on this verb. The
+// screen is `blankText`, not emptiness: a `--note` of nothing but whitespace
+// satisfies that CHECK and records nothing, so it is refused here too.
 //
 // The check is race-free outside the transaction — both operands are the
 // invocation's own — so it reads no row; the transition rules that DO read
@@ -782,7 +784,7 @@ func requireClosingNote(id int64, target, note string) error {
 	if target != statusDone && target != statusWontDo {
 		return nil
 	}
-	if note != "" {
+	if !blankText(note) {
 		return nil
 	}
 	return refuseConstraint("%s → %s needs a closing note: re-run with --note saying why it closed",

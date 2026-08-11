@@ -200,9 +200,9 @@ none adding, deleting or renumbering an `SS-n` or `T-n` id, and no rule
 content changed. (a) **E-WORKLOG**'s `commits` attribute (§5.4): the
 three-form gate landed (task **#158**, batch B5-L3), both writing doors
 screening through one predicate, so the cell no longer says the screen
-stops at non-emptiness. (b) §7.4.1's divergence-machine prose and its
-sidecar-**absent** cell: the message alignment landed (task **#132**,
-batch B5-L6), the three §8.4 arms sharing their recovery and
+stops at non-emptiness. (b) Two sites, §7.4.1's divergence-machine prose
+and its sidecar-**absent** cell: the message alignment landed (task
+**#132**, batch B5-L6), the three §8.4 arms sharing their recovery and
 selecting-test texts. (c) **E-HOOKS** (§7.6): R11's chaining clause
 enforces the executable bit (task **#157**, batch B5-L6), so the passage
 states the landed check and keeps the pre-landing silence as history,
@@ -2894,7 +2894,7 @@ Until it landed the branch asked only whether the file referenced its
 counterpart, never the mode, and returned zero findings while git ran
 neither — the fail-open state the rule exists to close, pinned as that
 day's silence by the test design's `TC-HOOKS-49`, which the landing
-re-pinned `spec:§7 R11`.
+re-pinned on `spec:§7 R11`.
 
 #### 7.6.1 State transitions — activation
 
