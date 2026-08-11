@@ -52,8 +52,11 @@ different read-only mandates, one day.
 
 **Evidence.** `internal/verb/criteria.go:310` returns an `Event` from
 `criteriaCheck`'s write closure on a non-terminal epic (on a terminal epic
-the same function returns `errReportOnly` and records nothing — §6.4's own
-carve-out). `internal/verb/state_verb.go:32` — `stateRun` mutates no tracker
+the same function returns `errReportOnly` and records nothing — the
+report-only carve-out is stated in **R16's rule row under §7**,
+`docs/v0-spec.md:1395`, and in the spec's revision preamble at
+`docs/v0-spec.md:71-72`; §6.4's body does not state it).
+`internal/verb/state_verb.go:32` — `stateRun` mutates no tracker
 row but rewrites the tracked `STATE.md`. Neither fact appears in
 `.claude/rules/selftracked.md`, whose only statement on the subject is that
 "the read verbs (`list`, `show`, `log`, `prime`) are cheaper" — a sentence
@@ -77,6 +80,13 @@ the read-only contract be mechanical — e.g. a `--dry-run` on `criteria
 check`, or an environment flag a critic sets that makes every write verb
 refuse? A rule that depends on being read has already failed twice.
 
+**Adjudicated default (the question stays open, the item does not).** The
+rule sentence **is** the disposition and lands now, on its own. The
+mechanical-enforcement option is routed as a **separate tracker task for the
+owner's triage**, and its non-resolution does not block the rule sentence:
+an unanswered "should this also be mechanical?" is not a reason to leave the
+two verbs undocumented for another run.
+
 ## 2. The property suite writes its failure artifacts into the tracked tree
 
 **Found.** `SELFTRACKED_PROP_REDPROOF=1 go test ./test/prop` produces a
@@ -91,11 +101,19 @@ leaves an untracked artifact in a repository whose working tree is expected
 to be clean, and `rapid`'s replay mechanism (TC-SW-21) depends on that file
 existing — so it cannot simply be deleted by the test.
 
-**Class:** process. **Proposed disposition:** decide between ignoring the
-path in `.gitignore` and directing the artifact elsewhere; the choice is
-constrained by TC-SW-21, whose contract is that a persisted failure replays.
-Whatever is chosen, `test/prop/prop_test.go`'s red-proof documentation says
-where the file lands and whether it is tracked.
+**Class:** process. **Proposed disposition:** the **`.gitignore` route**,
+**decided at adjudication** — this is a technical implementation detail, not
+a judgment reserved to the owner, and it is settled here rather than routed:
+`.gitignore` ignores rapid's failure-artifact path under `test/prop/`
+(`test/prop/testdata/rapid/`). That satisfies TC-SW-21, whose contract is
+that a persisted failure replays — the file keeps existing and rapid keeps
+finding it; only git stops seeing it. Directing the artifact elsewhere is
+not taken. `test/prop/prop_test.go`'s red-proof documentation says where the
+file lands and that it is ignored rather than tracked.
+
+**Done when.** `SELFTRACKED_PROP_REDPROOF=1 go test ./test/prop` is re-run,
+`git status --porcelain` then reports no untracked artifact, and
+`git check-ignore -v` on the produced path exits 0.
 
 ## 3. A stale in-code comment contradicts what landed
 
@@ -197,28 +215,52 @@ the owner wants the run closed rather than caveated, that is a fresh run
 against the current HEAD after the evidence-format contract is tightened —
 work that is not this repository's.
 
-## 7. The epic's stories carry no definition of done
+## 7. Four of the epic's stories carry no definition of done
 
-**Found.** Every story of epic `hardening` (S1–S9) has an empty `dod` field.
+**Found.** Stories **S6, S7, S8 and S9** of epic `hardening` have an empty
+`dod` field; **S1–S5 each carry substantial DoD text** and are not part of
+this gap. The universal form of the claim — *every* story S1–S9 — was
+inherited verbatim from task **#166**'s note and repeated here without a
+dump read of its own; this register corrects both the note and the item.
+The emptiness is also not confined to `dod`: S6–S9's `consumes` and
+`produces` are empty in the same rows, where S1–S5 populate all three.
 The phase-4 spec obliges the opposite: stories are created with DoDs derived
 from its §2, and "the DoD text of each story is owner-visible in the tracker
 before its work starts, per the standing rule that the implementing agent
 never edits its own stage's scope."
 
-**Evidence.** Task **#166**, filed 2026-08-11, carries the reproduction: the
-`dod` column read from the tracked dump for S7, S8 and S9 is empty in each.
+**Evidence.** The story rows read from the tracked dump
+(`.selftracked/dump.sql:544-552`, one row per story): the `dod`, `consumes`
+and `produces` columns are empty for **S6, S7, S8 and S9**, and all three
+are non-empty for S1–S5. Task **#166**, filed 2026-08-11, carries the
+original reproduction, which read only S7, S8 and S9 and generalized from
+them to "every story (S1..S9)" — the false universal claim this item
+inherited.
 
-**Why it matters.** Eight stories were implemented and closed against the
-spec's §2/§3 text rather than against a tracker-visible DoD. The *gate* held
+**Why it matters.** Three DONE stories — **S6, S7 and S8** — were
+implemented and closed against the spec's §2/§3 text rather than against a
+tracker-visible DoD, and **S9** (PLANNED) has none yet; the other five DONE
+stories closed against DoDs recorded in the tracker. The *gate* held
 — every close carries gate and review evidence — but the property the rule
 protects (scope fixed and visible before the implementer starts) did not.
 
 **Class:** process, with an owner half. **Proposed disposition:** two
 separable halves, and the critic round should keep them separate. (a)
-Backfill the DoDs for the record; for the eight closed stories this is
-documentation, and **S9's own DoD must not be written by S9's implementer**.
-(b) Decide whether the spec sentence should be amended to describe what this
-epic actually did — that half is the owner's and must not be self-resolved.
+Backfill the record for the four stories that lack it. For the **three
+closed stories S6–S8** this is documentation after the fact. **S9's own DoD
+must not be written by S9's implementer**: the **orchestrating (coordinating)
+agent** writes it, derives it from the phase-4 spec §2 story-table row for
+S9, and records it in the tracker **before S9's implementation begins** —
+writer, source and timing all fixed here so the bar names an alternate hand
+rather than leaving a vacancy. (b) Decide whether the spec sentence should be
+amended to describe what this epic actually did — that half is the owner's
+and must not be self-resolved.
+
+The item also carries the question neither #166 nor its first draft asked:
+**when and why did the recording practice stop after S5** — a deliberate
+change made at S6 or silent drift? It is routed with the same disposition as
+the halves above rather than filed as its own item, and (b) cannot be
+answered honestly without it.
 
 ## 8. Whitespace-only values pass the non-empty check on most flags
 
