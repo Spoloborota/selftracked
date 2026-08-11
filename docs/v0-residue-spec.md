@@ -102,6 +102,10 @@ owner's triage**, and its non-resolution does not block the rule sentence:
 an unanswered "should this also be mechanical?" is not a reason to leave the
 two verbs undocumented for another run.
 
+**Owner routing (2026-08-11).** The mechanical-enforcement option is now
+tracker task **#168**, awaiting the owner's triage, as the adjudicated default
+required.
+
 **Done when.** The new rule sentence is present in **both**
 `internal/scaffold/templates/claude_rule.md` and the installed
 `.claude/rules/selftracked.md` (the same `grep -n` for it finds it in each),
@@ -190,6 +194,15 @@ Either closes the silence; the coordinating agent should not pick for the
 owner, because the choice is about what this project asserts publicly about
 its licensing.
 
+**Owner ruling (2026-08-11).** The blanket-sentence option: NOTICE now states
+that test-only dependencies are neither vendored nor linked and are therefore
+not listed. The itemized per-dependency listing is declined (nothing gates
+NOTICE, so a hand-kept list would rot). Research established zero legal
+obligation under any of the three licenses — the binaries link none of the
+test-only modules (`go version -m`), and no source is vendored — so the
+sentence is voluntary disclosure; the ungated-process half stays recorded
+above.
+
 **Done when — the prose-only case, stated rather than left implicit.** No
 command confirms this item: nothing reads `NOTICE`, so there is no gate to
 exit 0. Done is a **human re-read** of `NOTICE` against `go.mod`'s test-only
@@ -241,6 +254,16 @@ closing the hole — is a **separate question reserved to the owner**, because
 it re-scopes a §8.5 security boundary (and, per the paragraph above, buys a
 §8.6 rebuild); its being open does **not** block (a).
 
+**Owner ruling (2026-08-11).** Half (b) is resolved: the hole stays open by
+decision. A dump-header row-count/checksum is recorded as a piggyback
+candidate riding the first future §8.6 schema-version bump — tracker task
+**#169**, parked — because the checksum defends only against accidental
+truncation (a hostile author forges it alongside the dump) and alone would
+cost the entire §8.6 subsystem. Research traced the two scenarios no watcher
+covers automatically (`load --force` recovery and a fresh clone) and both fall
+to that accidental-or-hostile split. Half (a)'s §8.5 sentence proceeds through
+the amendment flow in S9 as adjudicated.
+
 **Done when.** `grep -n` over `docs/v0-spec.md` finds the new §8.5 sentence
 naming the accepted `data-line-dropped` residue (the dropped, internally
 consistent `task_links` row) together with its three watchers — §8.4's
@@ -284,6 +307,11 @@ paragraph — the "publishing is a deliberate, separate act" sentence at
 the rule-6 escalation above. If the owner wants the run closed rather than
 caveated, that is a fresh run of the owner's own tooling — work that is not
 this repository's.
+
+**Owner ruling (2026-08-11).** The confirmation-status rule is adopted and
+landed: `CONTRIBUTING.md`'s publication paragraph now carries it. The
+publication decision itself remains held — the owner re-runs the audit in a
+fresh session before any push.
 
 **Done when — the prose-only case, and an owner ruling.** No command confirms
 this item: the audit's evidence lies outside this tree, so there is nothing
@@ -340,6 +368,12 @@ The item also carries the question neither #166 nor its first draft asked:
 change made at S6 or silent drift? It is routed with the same disposition as
 the halves above rather than filed as its own item, and (b) cannot be
 answered honestly without it.
+
+**Owner ruling (2026-08-11).** Half (b) is resolved: the phase-4 spec's
+sentence stays strict — no amendment softens the pre-registration guarantee.
+S6–S8 remain a recorded violation of it; compliance is restored by the
+backfill, and future stories get their DoD before work starts, as the sentence
+has always required.
 
 **Done when.** The four stories' records are backfilled: the tracked dump's
 story rows for **S6, S7 and S8** carry non-empty `dod` (with the
@@ -431,6 +465,14 @@ owner-ratified amendment under `openspec/changes/` (the `3235a0d`
 precedent); were it a reversal rather than a clarification, it would travel
 as a new superseding ADR instead. Never as an edit made outside either
 route.
+
+**Owner ruling (2026-08-11).** Both halves are resolved by owner-accepted
+research. No ADR-0001 sentence: the ADR states the trust-boundary scope, not
+defense technique, and the sweep document is the rule's durable home — no
+realistic misreading of the ADR exists for the sentence to prevent. No §5.2
+leading-dash refusal: residual risk is zero today — the single reachable site
+is `--`-terminated and pinned by a test with a control proving the terminator
+load-bearing. Task #164's close cites the sweep (S9).
 
 **Done when.** Task **#164** is DONE citing
 `docs/research/2026-08-11-git-argv-sweep.md` as its evidence, and each of the

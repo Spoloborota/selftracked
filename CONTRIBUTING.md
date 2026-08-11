@@ -45,3 +45,5 @@ this project's normal mode. The conditions:
   `.txtar` files under `internal/cli/testdata/`.
 - Documentation, code, comments and commit messages are English.
 - Commit locally and freely; publishing is a deliberate, separate act.
+  Any statement this repository makes about having been audited before
+  publication must name the audit run's confirmation status.

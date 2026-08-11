@@ -24,3 +24,8 @@ BSD-3-Clause is compatible with Apache-2.0 for distribution: it imposes no
 conditions Apache-2.0 does not already satisfy, and its attribution
 requirement is met by this file. Redistribution of a binary linking these
 libraries must retain their copyright notices, which this NOTICE carries.
+
+Test-only dependencies (used by the test suite, never vendored into this
+repository and never linked into the distributed binaries) are fetched from
+their own upstream modules under their own licenses and are therefore not
+listed above.
