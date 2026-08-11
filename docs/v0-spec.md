@@ -1,6 +1,6 @@
 # selftracked v0 — Specification
 
-Status: **DRAFT, revision 3.78 — for owner review.** Revision history: rev 1 →
+Status: **DRAFT, revision 3.79 — for owner review.** Revision history: rev 1 →
 five-lens adversarial critic round + paper-migration fit analysis + two
 research passes (see `docs/research/`) → rev 2 → second critic round with
 empirical schema testing + delta fit analysis → rev 3 → third (convergence)
@@ -380,7 +380,15 @@ guard is stated in §6.2's `stale` row and ADR-0001's in-scope class 1 widens
 to any value the verb did not itself compose reaching a git subprocess as an
 option (`stale-since-guard-is-stated`; **owner-ratified 2026-08-10**, the
 wide formulation chosen with the git-argv site sweep filed as its own task)
-(rev 3.78) → this revision.
+(rev 3.78) → §8.5 states the one mutation its door accepts: a dropped,
+internally consistent `task_links` row is admitted and builds a different
+database, the parser seeing only grammar and §7's DB-only rules only internal
+consistency, so the residue is named with its three watchers — §8.4's
+sidecar, R1's first conjunct, the tracked dump's git diff
+(`dump-mutation-residue-stated`, §8.5; accepted by delegated ruling under the
+PO #139 autonomous regime, the owner's 2026-08-11 ruling leaving the hole
+open and parking a header row-count/checksum on the first §8.6 version bump)
+(rev 3.79) → this revision.
 
 Markers: **[DECIDED]** — settled by the owner. **[RESOLVED-BY-EVIDENCE]** —
 adopts the verdict of documented research (cited); owner can veto.
@@ -1651,6 +1659,22 @@ mechanically, not by hope:
    terminal state never survives to the rename), then atomic rename. (`SQLITE_DBCONFIG_DEFENSIVE` is unreachable through the
    pure-Go driver — documented; the whitelist parser is the primary defense.)
 4. §16 mandates fuzzing the parser — it is the security boundary.
+
+One residue is accepted and stated (amendment `dump-mutation-residue-stated`;
+the S8-A mutation battery's `data-line-dropped` class, the single
+semantics-changing acceptance among its 31 byte-level mutations): dropping a
+whole, internally consistent `task_links` row from a dump is **accepted** by
+this door and builds a different database, because the whitelist parser above
+validates a dump's grammar and §7's DB-only rules validate the built
+database's internal consistency, so neither holds an external truth against
+which a removed-but-consistent row is missing — the controls that do see it
+sit outside this door and are three, §8.4's sidecar comparison, R1's first
+conjunct (the dump regenerated from the live database must byte-equal the
+tracked one) and the tracked dump's own git diff, and the hole stays open by
+owner ruling 2026-08-11, a dump-header row-count/checksum being parked as a
+piggyback on the first future §8.6 schema-version bump (it defends only
+against accidental truncation, since a hostile author forges it alongside the
+dump, and alone would cost the whole §8.6 subsystem for a new version).
 
 ### 8.6 Schema evolution — versioned rebuild **[DECIDED]** (D12)
 
