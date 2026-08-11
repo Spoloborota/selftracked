@@ -407,9 +407,13 @@ pre-publication review of what a stranger meets on the hosting platform
 found that this document opened with four hundred lines of revision history
 before saying what it is, so an orientation paragraph now stands under the
 title and this history and the markers-and-provenance blocks carry headings
-of their own. No existing line moved, no sentence was reworded, and no
-normative statement changed — the delta is navigation, which is why the
-number moves by a hundredth and no amendment stands behind it
+of their own. The opening line was split at its sentence boundary so the
+history could take a heading — the status sentence kept the line, the
+`Revision history: rev 1 →` clause moved onto its own line beneath the new
+heading, and both fragments read word for word as before. Nothing else in
+the document moved, no sentence was reworded, and no normative statement
+changed — the delta is navigation, which is why the number moves by a
+hundredth and no amendment stands behind it
 (rev 3.80) → this revision.
 
 ## Markers and provenance
