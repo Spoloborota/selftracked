@@ -1307,7 +1307,8 @@ type ruleFixture struct {
 // per rule, enumerated so a rule added to the engine without one is caught
 // here rather than by a manual second pass (the way R7/R8 were the first
 // time). wantRules is the authoritative list of what the §7 engine can emit
-// (Stage 0's fk plus every Stage-1 rule except R14, deferred to S8c); adding
+// (Stage 0's fk plus every Stage-1 rule except R14, which S8c folded into
+// R1 as check 3, so it emits no rule name of its own); adding
 // a rule to the engine means adding it here AND a fixture below, or this
 // test fails. integrity_check is excluded: its red state (a corrupt page)
 // is not constructible hermetically without risking an unopenable DB.

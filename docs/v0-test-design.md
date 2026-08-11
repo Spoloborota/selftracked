@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 20, 2026-08-11.
+Revision 21, 2026-08-11.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -212,6 +212,14 @@ shape bound that keeps a non-citation `commits` cell away from `git show`).
 Section 12's platform row gains a named carve-out, cross-OS dump equality
 being §16's own gate rather than a platform semantic. No class changes and
 section 13's counts are recomputed by the script.
+Revision 21 records a design correction rather than a landing, the one task
+**#143** filed when #129 landed: `TC-META-35` asserted **exit 1** for a dump
+whose `meta` lacks `schema_version`, while §8.5 puts a refusal at that door
+at exit 2 (`docs/v0-spec.md` §8.5 step 2) and `internal/load/verb.go`'s
+`classifyRefusal` maps every refusal to 2 — the neighbouring `TC-META-37`
+already asserted exit 2 for the same door and the same section. The cell now
+reads exit 2. One row is edited, none is added or removed, no class changes,
+and section 13's counts are unaffected.
 
 ## 1. How to read this document
 
@@ -1569,7 +1577,7 @@ produces.
 | TC-META-32 | E-META / Creation | contract | cli | `idle_days` row removed by raw SQL → `verify` → R10 reports an infrastructure failure | spec:§9 |
 | TC-META-33 | E-META / Creation | contract | cli | `prime_cap` row removed by raw SQL → `prime` → falls back silently to the seeded default, no warning | spec:§9 |
 | TC-META-34 | E-META / Creation | contract | cli | `production_globs` row removed by raw SQL → commit touching production paths → the post-commit warning silently disarms | spec:§9 |
-| TC-META-35 | E-META / Creation | contract | cli | dump whose `meta` lacks `schema_version` → `load` → hard refusal naming the missing row, exit 1 | spec:§8.5 |
+| TC-META-35 | E-META / Creation | contract | cli | dump whose `meta` lacks `schema_version` → `load` → hard refusal naming the missing row, **exit 2** (§8.5's own exit for input that failed the boundary) | spec:§8.5 |
 | TC-META-36 | E-META / Creation | contract | cli | dump whose `meta` lacks `events_archived_through` → `load` → hard refusal naming the missing row | spec:§8.5 |
 | TC-META-37 | E-META / Creation | contract | cli | dump carrying a `meta` key outside the closed schema-v1 set → `load` → hard refusal naming the key, **exit 2** (§8.5's own exit for input that failed the boundary, as its step-2 refusals carry), database not built | spec:§8.5, #129 |
 | TC-META-38 | E-META / Creation | contract | cli | dump carrying `idle_days = -1` → `load` → hard refusal naming the key and the domain `config set` enforces | spec:§8.5 (rev 3.65), #129 |
