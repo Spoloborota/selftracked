@@ -131,6 +131,11 @@ by: a comment that describes an earlier world, read later as current fact.
 **Class:** code (comment). **Proposed disposition:** correct `:1310` to
 describe the landed state.
 
+**Done when.** `grep -n "deferred to S8c" internal/verify/verify_test.go`
+returns nothing — the stale phrase is gone — and the corrected comment at
+that site agrees with the landed state described at
+`internal/verify/verify_test.go:92`.
+
 ## 4. `NOTICE` omits test-only dependencies, one of them weak-copyleft
 
 **Found.** S8-A added `pgregory.net/rapid v1.3.0` (MPL-2.0) — the first
@@ -150,12 +155,26 @@ when the licence warrants a note. rapid is unmodified and not linked into
 the released binary, so the omission is defensible — but it is currently
 implicit, and the next test-only dependency inherits the same silence.
 
-**Class:** owner. **Proposed disposition:** the owner decides between
-listing test-only dependencies in `NOTICE` under their own heading with the
-not-linked reason stated, and stating once — in `NOTICE` itself — that
-test-only dependencies are deliberately not listed and why. Either closes
-the silence; the coordinating agent should not pick for the owner, because
-the choice is about what this project asserts publicly about its licensing.
+**Class:** owner **and** process — the split item 7 already demonstrates.
+Owner for the licensing-content judgment, which stays reserved to him;
+process for the ungated check: no script and no gate would catch a future
+test-only dependency missing from `NOTICE` (`scripts/check-pins.sh` carries
+no licence clause — "nothing gates this", above), which is this document's
+own definition of a process defect. **Proposed disposition:** the owner
+decides between listing test-only dependencies in `NOTICE` under their own
+heading with the not-linked reason stated, and stating once — in `NOTICE`
+itself — that test-only dependencies are deliberately not listed and why.
+Either closes the silence; the coordinating agent should not pick for the
+owner, because the choice is about what this project asserts publicly about
+its licensing.
+
+**Done when — the prose-only case, stated rather than left implicit.** No
+command confirms this item: nothing reads `NOTICE`, so there is no gate to
+exit 0. Done is a **human re-read** of `NOTICE` against `go.mod`'s test-only
+dependency list — the owner's chosen wording present, and every test-only
+module in `go.mod` either listed under it or covered by the blanket sentence.
+The check becomes mechanical only if the process half above is closed by a
+gate; until then this item is confirmed by reading, and says so.
 
 ## 5. The dump's accepted mutation class owes a spec sentence
 
@@ -180,8 +199,25 @@ shape this project's own §8.5 exists to avoid.
 **Class:** spec. **Proposed disposition:** one sentence in §8.5 naming the
 residue and its three watchers, through the amendment flow. Whether the hole
 should instead be *closed* is a separate question the critic round should
-put: a row-count or checksum in the dump header would close it, at the cost
-of a schema-version change.
+put: a row-count or checksum in the dump header would close it — and a new
+dump-header field is a **schema-version change**, which in this project means
+the entire §8.6 versioned-rebuild subsystem for the new version
+(`docs/v0-spec.md:1655`): a compiled-in canonical DDL for it, a loader
+whitelist for it, a pure-Go row transform `T_k`, and the migration-gate work
+around them — the read-verb escalation out of `query_only`, the EXCLUSIVE
+lock, the re-run of the Stage-0 and §8.5 load battery over the rebuilt file,
+and the atomic rename. That is one of the largest single obligations the spec
+defines; it is the cost of closing the hole, not a caveat trailing a one-line
+fix.
+
+**Adjudicated default (precedence between the two halves).** (a) The §8.5
+sentence proceeds **unconditionally**, through the amendment flow, whatever
+answer (b) receives and whenever it receives it: a stated boundary with an
+unstated hole is wrong to leave standing even for a hole that is later
+closed, and the sentence costs nothing that closing would waste. (b) —
+closing the hole — is a **separate question reserved to the owner**, because
+it re-scopes a §8.5 security boundary (and, per the paragraph above, buys a
+§8.6 rebuild); its being open does **not** block (a).
 
 ## 6. The pre-publication audit run did not close, and its evidence is unconfirmed
 
@@ -266,8 +302,13 @@ answered honestly without it.
 
 **Found.** B6-L7B screened `--reason` and `--resolution` for whitespace-only
 values, as its task scoped. The wider class was left: `--why`, `--title`,
-`--goal`, `--evidence`, `--commits` and their siblings still accept a value
-that is non-empty by `len()` and empty in meaning.
+`--goal`, `--evidence` and `--commits` still accept a value that is non-empty
+by `len()` and empty in meaning. The class is defined mechanically, not by
+example: **every free-text flag value read through the verbs' flag doors and
+checked today by a bare `== ""` rather than by `strings.TrimSpace(…) == ""`**,
+enumerated by grepping those flag-reading sites under `internal/verb/`. The
+enumeration rule is itself the scope definition, so completeness is checkable
+by re-running the same grep rather than by trusting a hand-written list.
 
 **Evidence.** Task **#163**, filed 2026-08-10, carries the enumeration
 instruction; the sites themselves are to be enumerated from the code by
@@ -276,8 +317,19 @@ whoever implements it, not from that note.
 **Class:** code. **Proposed disposition:** one shared trimmed-non-empty
 predicate applied at the flag-reading doors, with the site list derived from
 the code. The critic round should ask whether any door legitimately wants a
-whitespace-only value — the answer is expected to be no, and an expected
-answer is exactly the kind a critic should try to break.
+whitespace-only value — the expected answer was no, and an expected answer is
+exactly the kind a critic should try to break.
+
+**The expectation breaks once, and the break bounds the class.** The spec
+already sanctions a whitespace-only value: `docs/v0-spec.md:1242`, the
+`config` verb row, states that an empty or whitespace-only `production_globs`
+is a **sanctioned opt-out** — it disables the post-commit untraced-production
+warning, that key's single consumer, and the silence is then configuration,
+not a defect. That value reaches the binary as a positional VALUE of `config
+set`, not through a `flag.Parse` flag, so it lies outside this item, whose
+class is hereby bounded to the **flag-reading doors** (`flag.Parse`-based
+flags) and does not extend to positional operands. The trimmed predicate must
+therefore not be carried over to `production_globs`.
 
 ## 9. The git-argv sweep's remainder
 
