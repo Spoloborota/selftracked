@@ -1,17 +1,19 @@
 # selftracked v0 — residue register and remediation spec
 
-Status: **DRAFT, revision 1** — for the critic round, then the coordinating
+Status: **DRAFT, revision 2** — for the critic round, then the coordinating
 agent's refute-by-default adjudication, then the owner's ratification of the
-two classes critic-protocol rule 6 reserves to him (an accepted deviation
-from the spec or the plan; any privacy- or security-class finding). No item
-in this document has been implemented. It exists because implementing a
+two classes critic-protocol rule 6 reserves to the owner (an accepted
+deviation from the spec or the plan; any privacy- or security-class finding).
+No item in this document has been implemented. It exists because implementing a
 finding at the moment it is found spreads unreviewed decisions across a run;
 the owner's instruction of 2026-08-11 is that findings are collected here
 first, critiqued as a set, and implemented only afterwards. Tracker record:
 task **#167**, epic `hardening`. The tasks schema carries no story column,
 so the task is not placed under a story; per the task's own note this
 document is input to story **S9** (consolidation and close audit, review
-tier FULL).
+tier FULL). Revision 2 applied this critic round's adjudicated corrections —
+the ledger's 44 upheld findings — including items 11–15, which the round's
+completeness passes restored.
 
 Scope: everything discovered during the `hardening` run (stories S1–S8,
 2026-08-10 → 2026-08-11) that is **neither landed nor explicitly accepted**.
@@ -36,7 +38,12 @@ untracked digest the owner reads before publishing; §6 records only the
 
 Each item carries: what was found, the **evidence** (a command or a
 `file:line` verified when this document was written), why it matters, its
-**class**, and a **proposed disposition** — a proposal, not a decision.
+**class**, a **proposed disposition** — a proposal, not a decision — and
+**Done when**: the command whose exit status or output proves the item
+resolved, or, where no command can, an explicit declaration of the prose-only
+case naming what is re-read and by whom. Non-negotiable #3 — "done means a
+command exited 0" — is why the field is mandatory and why the prose-only case
+is declared rather than left as a silent absence.
 
 Classes: **code** (a defect in shipped behaviour) · **spec** (a sentence the
 documents owe) · **process** (a rule or gate that failed to prevent
@@ -94,6 +101,13 @@ mechanical-enforcement option is routed as a **separate tracker task for the
 owner's triage**, and its non-resolution does not block the rule sentence:
 an unanswered "should this also be mechanical?" is not a reason to leave the
 two verbs undocumented for another run.
+
+**Done when.** The new rule sentence is present in **both**
+`internal/scaffold/templates/claude_rule.md` and the installed
+`.claude/rules/selftracked.md` (the same `grep -n` for it finds it in each),
+`make gates` exits 0 with its `scripts/check-installed-copies.sh` step passing
+on the pair, and the separate mechanical-enforcement task exists in the
+tracker for the owner's triage.
 
 ## 2. The property suite writes its failure artifacts into the tracked tree
 
@@ -164,7 +178,7 @@ the released binary, so the omission is defensible — but it is currently
 implicit, and the next test-only dependency inherits the same silence.
 
 **Class:** owner **and** process — the split item 7 already demonstrates.
-Owner for the licensing-content judgment, which stays reserved to him;
+Owner for the licensing-content judgment, which stays reserved to the owner;
 process for the ungated check: no script and no gate would catch a future
 test-only dependency missing from `NOTICE` (`scripts/check-pins.sh` carries
 no licence clause — "nothing gates this", above), which is this document's
@@ -227,6 +241,13 @@ closing the hole — is a **separate question reserved to the owner**, because
 it re-scopes a §8.5 security boundary (and, per the paragraph above, buys a
 §8.6 rebuild); its being open does **not** block (a).
 
+**Done when.** `grep -n` over `docs/v0-spec.md` finds the new §8.5 sentence
+naming the accepted `data-line-dropped` residue (the dropped, internally
+consistent `task_links` row) together with its three watchers — §8.4's
+sidecar, R1's first check, and the tracked dump's git diff — and that sentence
+landed through an accepted amendment under `openspec/changes/`, not as a bare
+edit.
+
 ## 6. The pre-publication audit run did not close, and its evidence is unconfirmed
 
 **Found.** A pre-publication disclosure audit of the unpushed range was run
@@ -263,6 +284,15 @@ paragraph — the "publishing is a deliberate, separate act" sentence at
 the rule-6 escalation above. If the owner wants the run closed rather than
 caveated, that is a fresh run of the owner's own tooling — work that is not
 this repository's.
+
+**Done when — the prose-only case, and an owner ruling.** No command confirms
+this item: the audit's evidence lies outside this tree, so there is nothing
+here to exit 0. Done is the owner having ruled on the rule-6 escalation and,
+if the confirmation-status rule is adopted, the sentence requiring any
+audited-before-publication claim to name the run's confirmation status being
+present in `CONTRIBUTING.md`'s publication paragraph — confirmed by reading
+it there. A ruling that declines the rule closes the item equally, with the
+decision recorded.
 
 ## 7. Four of the epic's stories carry no definition of done
 
@@ -311,6 +341,13 @@ change made at S6 or silent drift? It is routed with the same disposition as
 the halves above rather than filed as its own item, and (b) cannot be
 answered honestly without it.
 
+**Done when.** The four stories' records are backfilled: the tracked dump's
+story rows for **S6, S7 and S8** carry non-empty `dod` (with the
+`consumes`/`produces` emptiness either populated in the same pass or routed as
+its own recorded question), **S9**'s `dod` is recorded by the orchestrating
+agent before S9's implementation begins, and task **#166**'s false universal
+sentence — "every story (S1..S9)" — is corrected to name S6–S9.
+
 ## 8. Whitespace-only values pass the non-empty check on most flags
 
 **Found.** B6-L7B screened `--reason` and `--resolution` for whitespace-only
@@ -343,6 +380,13 @@ set`, not through a `flag.Parse` flag, so it lies outside this item, whose
 class is hereby bounded to the **flag-reading doors** (`flag.Parse`-based
 flags) and does not extend to positional operands. The trimmed predicate must
 therefore not be carried over to `production_globs`.
+
+**Done when.** The shared trimmed-non-empty predicate exists and is applied at
+the flag-reading doors; re-running the item's own enumeration grep — bare
+`== ""` checks on free-text flag values under `internal/verb/` — returns only
+the sites that intentionally remain (`production_globs`'s sanctioned opt-out
+and any door recorded here as deliberately unchanged); and each changed door
+has a test that fails on a whitespace-only value.
 
 ## 9. The git-argv sweep's remainder
 
@@ -388,6 +432,12 @@ precedent); were it a reversal rather than a clarification, it would travel
 as a new superseding ADR instead. Never as an edit made outside either
 route.
 
+**Done when.** Task **#164** is DONE citing
+`docs/research/2026-08-11-git-argv-sweep.md` as its evidence, and each of the
+two open halves — the ADR-0001 sentence question and the sweep's F4
+(leading-dash roots at `pathroot.Bound`) — carries either a recorded owner
+ruling or an owning amendment proposal under `openspec/changes/`.
+
 ## 10. A commit message misstates a count it can no longer correct
 
 **No action — already recorded.** This item is resolved as it stands: the
@@ -413,6 +463,8 @@ Accepted as stated. Correcting it means rewriting a commit, and this project has
 history rewrite costs — it invalidates signatures and the tracker's own
 commit citations. The correction is recorded in story S8's `review` field,
 which is where a reader of the tracker meets it.
+
+**Done when.** None — resolved-no-action; the record stands.
 
 ## 11. A design row and the load door disagree on a refusal's exit class
 
