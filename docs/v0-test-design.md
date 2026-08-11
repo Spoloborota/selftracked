@@ -252,8 +252,15 @@ Revision 24 is presentational and adds no case: a pre-publication review of
 what a stranger meets on the hosting platform found this document's opening
 screen carried a fifteen-hundred-word revision-history run with no
 navigational heading, so the history now sits under a heading of its own.
-No existing line moved, nothing was reworded, and section 13's counts are
-untouched.
+The same bump also carries a rendering repair made earlier, while the
+document still bore revision 23: `TC-DB-31` and `TC-DIM-41` each quote a
+verb's refusal message around a bare placeholder, and GitHub's renderer
+takes such an angle-bracket run for an unknown HTML tag and drops it from
+the page, so both messages reached a reader with the placeholder they pin
+missing; the `<N>` placeholder in each cell — inside `schema v<N>` in the
+first and `criterion <N>` in the second — now carries backticks of its
+own. Beyond those two cells no line moved and nothing was reworded, and
+section 13's counts are untouched.
 
 ## 1. How to read this document
 

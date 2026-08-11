@@ -410,10 +410,16 @@ title and this history and the markers-and-provenance blocks carry headings
 of their own. The opening line was split at its sentence boundary so the
 history could take a heading — the status sentence kept the line, the
 `Revision history: rev 1 →` clause moved onto its own line beneath the new
-heading, and both fragments read word for word as before. Nothing else in
-the document moved, no sentence was reworded, and no normative statement
-changed — the delta is navigation, which is why the number moves by a
-hundredth and no amendment stands behind it
+heading, and both fragments read word for word as before. The same bump
+also carries a rendering repair made earlier, while the document still bore
+rev 3.79: §6.3's opening transcript block dropped its `console` info string
+and now opens on a bare fence, the corpus tagging forty structurally
+identical command transcripts with nothing and that one alone with
+`console`, so the lone outlier was brought to the corpus rather than the
+corpus to the outlier. Nothing else in the document moved, no sentence was
+reworded, and no normative statement changed — the delta is presentational
+in both halves, which is why the number moves by a hundredth and no
+amendment stands behind it
 (rev 3.80) → this revision.
 
 ## Markers and provenance
