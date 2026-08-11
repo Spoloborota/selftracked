@@ -19,6 +19,14 @@ A finding fixed inside its own landing, or accepted with a recorded reason,
 is not repeated here — those live in the tracker's DONE notes and in the
 stories' `review` fields.
 
+Sources consumed: the run's close reviews and landing reports, the audit's
+process findings, and tasks **#163**, **#164** and **#166** — and, added by
+this round's completeness passes, the oracle's spec-silent and tension
+registers (`docs/v0-entity-state-reference.md` §12–§13) and task **#143**.
+The first draft named no sources and read neither of the last two, which is
+why items 11, 12, 13 and 15 were absent from it by construction rather than
+by judgment.
+
 Out of scope, deliberately: the findings of the pre-publication disclosure
 audit. They map this project's own exposure surface and stay in the local
 untracked digest the owner reads before publishing; §6 records only the
@@ -405,6 +413,183 @@ Accepted as stated. Correcting it means rewriting a commit, and this project has
 history rewrite costs — it invalidates signatures and the tracker's own
 commit citations. The correction is recorded in story S8's `review` field,
 which is where a reader of the tracker meets it.
+
+## 11. A design row and the load door disagree on a refusal's exit class
+
+**Found.** Task **#143** — OPEN, epic `hardening`, filed 2026-08-10 during S2
+and never touched since (its `created_at` and `updated_at` are the same
+instant) — records a live design-versus-code contradiction this register
+omitted. `docs/v0-test-design.md:1572`'s **TC-META-35** asserts "hard refusal
+naming the missing row, exit 1" for a dump whose `meta` lacks
+`schema_version`, while `internal/load/verb.go:197-201` maps **every**
+`ErrRefused` to exit 2, and §8.5 puts a boundary refusal at exit 2
+(`docs/v0-spec.md:1610`). The spec and the code agree, so the design cell is
+the likely defect — exit 1 → exit 2, a design correction rather than a code
+change. Apart from **#167**, this register's own task, #143 is the epic's
+only non-DONE task, and all three of this round's completeness passes found
+it independently.
+
+**Evidence.** `docs/v0-test-design.md:1572` — the TC-META-35 row, `contract`
+class, asserting exit 1 and citing `spec:§8.5`. `internal/load/verb.go:197-201`
+— `classifyRefusal` returns `&cli.CodedError{… Status: infra}` with
+`const infra = 2` for every `ErrRefused`, its comment naming §8.5.
+`docs/v0-spec.md:1610` — §8.5 step 2, "is a hard refusal (exit 2)" — with
+`docs/v0-spec.md:1611-1615`, step 3's explicit required-rows check, which is
+the branch TC-META-35 exercises. The task row: `.selftracked/dump.sql:511`.
+The neighbouring design row `docs/v0-test-design.md:1574` (TC-META-37) already
+asserts **exit 2** for the closed-key-set refusal at the same door, citing the
+same section — so the two cells contradict each other inside one table.
+
+**Why it matters.** A §8.5 security-boundary exit class is asserted two
+different ways by two normative documents. TC-META-35 is a **contract** row,
+so the wrong cell would eventually pin a wrong test.
+
+**Class:** code/design. **Proposed disposition:** adjudicate the cell as S9
+work — correct TC-META-35 to exit 2 citing §8.5, and close #143 with that
+evidence.
+
+**Done when.** `grep -n "TC-META-35" docs/v0-test-design.md` shows the row
+asserting exit 2, and task **#143** is DONE.
+
+## 12. Four oracle open questions were filed during the run and never routed
+
+**Found.** `SS-61`, `SS-62`, `SS-63` and `SS-66` of the oracle's spec-silent
+register (`docs/v0-entity-state-reference.md:3479-3484`, §12) were filed
+**during** this run — by task **#138**'s candidate sweep, whose DONE note
+records "SS-60..SS-66 filed as questions (oracle revision 4)" — and none of
+the four has since been answered, withdrawn, or given an owning task. They
+were missed by construction: this register's first draft named no sources at
+all, and the oracle's SS/T register was not among the inputs it read.
+
+**Evidence.** `docs/v0-entity-state-reference.md:3479` (SS-61 — `criteria add`
+given `--text` and `--criterion` with identical values), `:3480` (SS-62 —
+which layer refuses a `create --status` value outside the stated domain),
+`:3481` (SS-63 — the re-added `(from, type, to)` edge: verb pre-check or
+PRIMARY KEY abort), `:3484` (SS-66 — dispatcher-versus-verb order on a
+`config set` VALUE that both violates the key's domain and begins with `-`).
+None carries a "Withdrawn" marker or a task id, unlike `SS-64` and `SS-65`
+between them, which do (`:3482`, `:3483`). Task **#138**'s row:
+`.selftracked/dump.sql:506` (DONE). `SS-60`, filed by the same sweep, is
+deliberately **not** in this item: its reconciliation is already task **#140**
+(`docs/v0-entity-state-reference.md:3478`).
+
+**Why it matters.** Each of the four is a stated-behaviour gap the oracle
+itself marks unstated. Leaving them unrouted when the epic closes orphans
+them: the sweep that produced them is DONE, so nothing else will come back
+for them.
+
+**Class:** process/spec. **Proposed disposition:** route them as S9 work —
+either answer each through the adjudication route the run's **#140–#153**
+tasks travelled, or file one tracker task carrying all four for post-close
+triage. The register's sources sentence gains the oracle register in the same
+pass (front matter, above), so the omission cannot recur silently.
+
+**Done when.** Each of the four has an owning tracker task or a recorded
+answer in the oracle.
+
+## 13. SS-16's third question — whether `paths set` creates the root — was never answered
+
+**Found.** `docs/v0-entity-state-reference.md:3434` records SS-16 as answered
+on two of its three questions and live on the third: whether `paths set`
+creates the root directory as `init` does — "which is unanswered and is why a
+freshly registered class still turns R2 red". Task **#118** (DONE) landed the
+other halves — the `CLASS[@SCOPE]` token-validation defects and the ratified
+upsert — and touched directory creation nowhere. The code agrees the gap is
+real: `pathsSet` calls no `MkdirAll`, and the file's only `MkdirAll` sits in a
+different function. No tracker task names the question.
+
+**Evidence.** `docs/v0-entity-state-reference.md:3434` (the entry, with its
+"stays live on the third" clause). `internal/verb/dict.go:211-261` — the whole
+of `pathsSet`: token parse, root bound, `--note` validation, one upsert into
+`path_dictionary` and its `paths` event, no filesystem call of any kind.
+`internal/verb/dict.go:439` — `os.MkdirAll(filepath.Dir(newRoot), dirMode)`,
+inside `moveFiles` (`:428`), the root-move path. Task #118's row:
+`.selftracked/dump.sql:486`, whose note enumerates what landed and names no
+directory creation.
+
+**Why it matters.** The unanswered half is the one with a visible
+consequence: registering a class turns R2 red on the very next `verify`, and
+until the question is ruled, no document says whether that red is the
+intended contract or a defect.
+
+**Class:** spec/code. **Proposed disposition:** route as S9 work or as its own
+task — decide whether `paths set` creates the root; if the answer changes
+§5.2's stated behaviour it travels the amendment flow, not the fix flow.
+
+**Done when.** The question has an owning task or a recorded ruling.
+
+## 14. `make fuzz` cannot run the fuzz targets, and its fallback misreports why
+
+**Found.** `Makefile:79-82`'s `fuzz` target runs
+`$(GO) test -run '^$$' -fuzz . -fuzztime 10s $(PKGS)` with `PKGS := ./...`
+(`Makefile:13`). The go command refuses `-fuzz` when the pattern matches more
+than one package ("cannot use -fuzz flag with multiple packages"), `2>/dev/null`
+discards that refusal, and the `|| echo "fuzz: no fuzz targets yet"` fallback
+then prints a reason that is false: four fuzz targets exist, in two packages.
+The target predates the epic — its help text still reads "seeds only until a
+target exists" — and S2 and S8 added the targets without revisiting it.
+
+**Evidence.** `Makefile:79-82` (the target), `Makefile:13` (`PKGS := ./...`).
+The four targets: `FuzzWhitelistParser` (`internal/load/fuzz_test.go:19`),
+`FuzzLoadDoorMeta` (`internal/load/fuzz_meta_test.go:30`),
+`FuzzPathRootDoors` (`internal/verb/fuzz_pathroot_test.go:36`) and
+`FuzzConfigSetIntegerDomain` (`internal/verb/fuzz_configdomain_test.go:31`).
+Nothing catches the breakage: `fuzz` is absent from the `gates` prerequisite
+list (`Makefile:117`), and `.github/workflows/ci.yml` contains no occurrence of
+`fuzz` (grepped case-insensitively over `.github/`, no match). The go command's
+refusal text is quoted from the toolchain's own behaviour and was not re-run
+when this item was written.
+
+**Why it matters.** Epic `hardening`'s criterion 5 names whitelist fuzzing
+among the §16 gate classes that must "exist and are green in CI"
+(`.selftracked/dump.sql:350`; `met = 0`, evidence empty). A criteria recount
+that trusted `make fuzz`'s output would score a broken entry point as green
+by silence — the target exits 0 while executing nothing.
+
+**Class:** code. **Proposed disposition:** S9 work — run the fuzz targets per
+package (loop over the packages that contain `Fuzz` functions, or fuzz one
+package at a time), and make the fallback message honest.
+
+**Done when.** `make fuzz` exits 0 having actually executed the four targets,
+and the false fallback message is gone.
+
+## 15. The oracle kept four riders the amendment already cleared in the spec
+
+**Found.** The accepted amendment `landed-code-clears-its-riders` corrected
+six "routed as a task" riders whose enforcement had landed, but its stated
+target is `docs/v0-spec.md` alone. `docs/v0-entity-state-reference.md` — the
+oracle the test design reads — still carries at least four of the same rider
+sites, which now contradict the corrected spec text. One site the amendment's
+own delta names, `SS-26`, **was** updated in the oracle, so the sweep was
+partial rather than absent.
+
+**Evidence.** `openspec/changes/landed-code-clears-its-riders/proposal.md:9`
+("Target: `docs/v0-spec.md`") and `:16-34` (the six-site delta, naming tasks
+#157, #132, #133, #158, #113 and #134). The four stale oracle sites:
+`docs/v0-entity-state-reference.md:1299` — E-WORKLOG's `commits` attribute,
+"enforcement routed as a code task", against task **#158**'s landed
+`commitsFormOK` (`.selftracked/dump.sql:526`, DONE); `:2863` — "routed as a
+code task with the re-pin" on `hookFinding`'s chaining branch, against task
+**#157**'s landed exec-bit check (`.selftracked/dump.sql:525`, DONE); `:3322`
+— "The message is routed as task **#134**", against its landed
+`refuseUnknownSection` (`.selftracked/dump.sql:502`, DONE); `:3461` — SS-43's
+"(template update routed as task #133)", against the four staging patterns
+task **#133** landed (`.selftracked/dump.sql:501`, DONE). The updated site is
+`docs/v0-entity-state-reference.md:3444`, which records the landed
+artifact-link class where a rider used to stand.
+
+**Why it matters.** Two normative documents now contradict each other on four
+landed behaviours, and the oracle is the **test design's** oracle: a stale
+rider seeds a wrong expectation in whatever the design derives from it.
+
+**Class:** spec/docs. **Proposed disposition:** S9 work — sweep the oracle's
+rider sites against DONE tasks and clear the stale ones through the same
+amendment's documented mechanism: a follow-up application of an accepted
+amendment, not a new decision.
+
+**Done when.** `grep -n "routed as a code task\|routed as a task"
+docs/v0-entity-state-reference.md` returns no site whose task is DONE with the
+enforcement landed.
 
 ---
 
