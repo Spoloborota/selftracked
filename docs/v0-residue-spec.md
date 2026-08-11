@@ -221,35 +221,40 @@ it re-scopes a §8.5 security boundary (and, per the paragraph above, buys a
 
 ## 6. The pre-publication audit run did not close, and its evidence is unconfirmed
 
-**Found.** A full disclosure audit ran over the unpushed range on
-2026-08-10/11. Its structural validator closed at exit 0. Its **mandatory
-replay pass** — which re-executes a seeded sample of the recorded commands
-against the live repository and compares output with the recorded
-evidence — returned exit 4: **five rows sampled, none matched**.
+**Found.** A pre-publication disclosure audit of the unpushed range was run
+on 2026-08-10/11 with the owner's private tooling. Its independent
+confirmation stage did not complete, so the run's evidence is **not
+machine-confirmed** — and any statement this repository makes about having
+been audited before publication must carry that qualifier.
 
-**Evidence.** The run's own artifacts, which are untracked by policy and
-named in the owner digest. Per the audit skill's contract, exit 4 is a
-BLOCKER-class integrity failure of the *run* and is not re-driven by the
-same actors, so it was not.
+**Evidence.** None inside this tree. The audit's artifacts live outside this
+repository by policy, and nothing here can confirm or refute the run's
+outcome. This item's factual base is therefore declared **unverifiable from
+this repository**; the register states that provenance plainly rather than
+pretending to the `file:line` standard the other items meet.
 
-**Why it matters, precisely.** No finding of that audit is machine-confirmed
-on the sampled rows; they rest on the units' word. Read-only diagnosis
-attributes all five diffs to recording form rather than to fabricated
-evidence — two because the repository moved past the audit's pinned HEAD
-after evidence collection, one because a command cell was declared in an
-abbreviated form the recorded output does not come from, two because prose
-and code fences were interleaved inside the salvage span — but "attributed"
-is not "verified". Separately, the commits made after the pinned HEAD were
-never audited at all.
+**Why it matters, precisely.** No finding of that audit is machine-confirmed;
+its results rest on the reporting units' own word. A publication decision
+taken on that basis is taken without the independent check the audit existed
+to provide.
 
-**Class:** process. **Proposed disposition:** none inside this repository —
-the audit tooling is the owner's, lives outside this tree, and was already
-corrected twice during this run. What belongs here is the standing
+**Class:** process, with a security-and-publication dimension: the question
+it raises is whether this repository is published on the strength of an
+audit whose evidence is not machine-confirmed. **Per critic-protocol rule 6
+this item escalates to the owner** — that publication decision is the
+owner's alone, and this register routes the question upward rather than
+presupposing the owner already knows it is open.
+
+**Proposed disposition:** none inside this repository — the audit tooling is
+the owner's and lives outside this tree. What belongs here is the standing
 consequence: **any statement this repository makes about having been audited
-before publication must name the run's replay status**, or it overstates. If
-the owner wants the run closed rather than caveated, that is a fresh run
-against the current HEAD after the evidence-format contract is tightened —
-work that is not this repository's.
+before publication must name the run's confirmation status**, or it
+overstates. The rule's proposed home is `CONTRIBUTING.md`'s publication
+paragraph — the "publishing is a deliberate, separate act" sentence at
+`CONTRIBUTING.md:47` — and its adoption is the owner's to ratify, alongside
+the rule-6 escalation above. If the owner wants the run closed rather than
+caveated, that is a fresh run of the owner's own tooling — work that is not
+this repository's.
 
 ## 7. Four of the epic's stories carry no definition of done
 
