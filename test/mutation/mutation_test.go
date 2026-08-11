@@ -250,7 +250,7 @@ func mutationClasses() []class {
 
 				return strings.Join(lines, "\n") + "\n"
 			},
-			want: refused, wantMsg: load.ErrRefused.Error(),
+			want: refused, wantMsg: "statement outside the whitelist grammar",
 		},
 		{
 			name: "pragma-appended-outside-the-whitelist",
