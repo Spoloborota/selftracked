@@ -132,13 +132,13 @@ func criterionFlag(fs *flag.FlagSet, text, criterion string) (string, string, er
 // the §8.1 control-character refusal quotes the spelling the operator typed
 // rather than the one the code prefers.
 func criteriaAdd(e *cli.Env, slug, text, flagName string) error {
-	if text == "" {
+	if blankText(text) {
 		// Names both spellings (§6.2): the reader who reached an empty
 		// `criteria add` from the corpus side is looking for `--criterion`,
 		// and a refusal that mentions only `--text` sends them guessing a
 		// third name.
 		return refuse("usage",
-			"criteria add requires --%s (or --%s, the same flag under the corpus's "+
+			"criteria add requires --%s carrying text (or --%s, the same flag under the corpus's "+
 				"historical spelling)", criterionName, criterionAlias)
 	}
 	if err := validateText(flagName, text); err != nil {
@@ -211,8 +211,8 @@ func criteriaMet(e *cli.Env, slug, seqTok, evidence string) error {
 	if err != nil {
 		return refuse("usage", "%q is not a criterion seq", seqTok)
 	}
-	if evidence == "" {
-		return refuse("usage", "criteria met requires --evidence")
+	if blankText(evidence) {
+		return refuse("usage", "criteria met requires --evidence carrying text")
 	}
 	if err := validateText("--evidence", evidence); err != nil {
 		return err

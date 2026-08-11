@@ -45,8 +45,8 @@ func EpicVerbs() []cli.Verb {
 			Name: "pause", Arity: 1, Usage: "epic pause SLUG --why TEXT [--json]",
 			Flags: func(fs *flag.FlagSet) { fs.StringVar(&why, "why", "", "the pause reason (required)") },
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
-				if why == "" {
-					return refuse("usage", "epic pause requires --why")
+				if blankText(why) {
+					return refuse("usage", "epic pause requires --why carrying text")
 				}
 				return epicTransition(e, pos[0], epicPaused, why)
 			},
@@ -55,8 +55,8 @@ func EpicVerbs() []cli.Verb {
 			Name: "dissolve", Arity: 1, Usage: "epic dissolve SLUG --why TEXT [--json]",
 			Flags: func(fs *flag.FlagSet) { fs.StringVar(&why, "why", "", "the dissolve reason (required)") },
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
-				if why == "" {
-					return refuse("usage", "epic dissolve requires --why")
+				if blankText(why) {
+					return refuse("usage", "epic dissolve requires --why carrying text")
 				}
 				return epicDissolve(e, pos[0], why)
 			},
@@ -93,8 +93,8 @@ func epicCreate(e *cli.Env, slug, goal string) error {
 	if !slugOK(slug) {
 		return refuse("usage", "%q is not a kebab-case slug", slug)
 	}
-	if goal == "" {
-		return refuse("usage", "epic create requires --goal")
+	if blankText(goal) {
+		return refuse("usage", "epic create requires --goal carrying text")
 	}
 	if err := validateText("--goal", goal); err != nil {
 		return err

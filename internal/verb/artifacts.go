@@ -135,6 +135,12 @@ func linkArtifact(e *cli.Env, targetTok, artTok, role string) error {
 	if err != nil {
 		return err
 	}
+	// Bare `== ""`, deliberately (task #163): `--role` is not free text but a
+	// CLOSED vocabulary, and checkLinkRole answers for every value that is
+	// not one of its members — a whitespace-only role is refused there, by
+	// the message that names the vocabulary, which is the answer the caller
+	// needs. A trimmed predicate here would only change which of two
+	// refusals arrives first.
 	if role == "" {
 		return refuse("usage", "link requires --role from the closed vocabulary")
 	}

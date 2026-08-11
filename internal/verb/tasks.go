@@ -229,6 +229,11 @@ func createVerb() cli.Verb {
 // of unbounded prose repeatedly, while a create happens once per task and
 // its note is the same kind of payload a transition note is.
 func createDetail(title, note string) string {
+	// Bare `== ""`, deliberately (task #163): this branch RENDERS, it does
+	// not gate. It decides whether the detail carries a note segment, and
+	// `--note` is optional and non-destructive at creation — nothing it can
+	// overwrite exists yet. Trimming here would put the stored column and
+	// the events detail on two different readings of the same value.
 	if note == "" {
 		return title
 	}
@@ -244,8 +249,8 @@ func createTarget(title, note, epic, status string, label bool) (string, error) 
 			return "", err
 		}
 	}
-	if title == "" {
-		return "", refuse("usage", "create requires --title")
+	if blankText(title) {
+		return "", refuse("usage", "create requires --title carrying text")
 	}
 	switch {
 	case label && status != "":
@@ -900,8 +905,8 @@ func reopenVerb() cli.Verb {
 			if err != nil {
 				return err
 			}
-			if why == "" {
-				return refuse("usage", "reopen requires --why")
+			if blankText(why) {
+				return refuse("usage", "reopen requires --why carrying text")
 			}
 			if err := validateText("--why", why); err != nil {
 				return err
@@ -982,8 +987,8 @@ func parkVerb() cli.Verb {
 			if err != nil {
 				return err
 			}
-			if why == "" {
-				return refuse("usage", "park requires --why")
+			if blankText(why) {
+				return refuse("usage", "park requires --why carrying text")
 			}
 			if err := validateText("--why", why); err != nil {
 				return err
@@ -1126,6 +1131,12 @@ func runEdit(e *cli.Env, r ref.Ref, f editFields) error {
 		if err := refuseCrossDomain(f.crossDomainForEpic()); err != nil {
 			return err
 		}
+		// Bare `== ""` here and at the three presence tests below — the
+		// story branch's flag gate, editStory's per-field application and
+		// validateEdit's task gate — deliberately (task #163): on `edit`
+		// the empty string IS the absent-flag sentinel, and a value
+		// carrying no text never reaches these lines, editFields.validate
+		// and validateEdit having refused it at the door.
 		if f.goal == "" {
 			return refuse("usage", "editing an epic takes %s", flagGoalArg)
 		}
@@ -1141,6 +1152,13 @@ func runEdit(e *cli.Env, r ref.Ref, f editFields) error {
 // validate screens every free-text operand every ref kind may carry. `--title`
 // is here rather than in validateEdit because two kinds now take it — tasks
 // and, since `story-titles-are-editable`, stories.
+//
+// Two screens run per flag: §8.1's control-character gate, and task #163's
+// blank-overwrite gate. The second belongs HERE rather than at the
+// presence tests below because on this verb the empty string is the
+// absent-flag sentinel, so a whitespace-only value is not "no flag given" —
+// it is a field flag given with nothing in it, which every branch would
+// otherwise apply, replacing a recorded value with blanks.
 func (f editFields) validate() error {
 	for _, pair := range [][2]string{
 		{flagTitleArg, f.title},
@@ -1150,6 +1168,9 @@ func (f editFields) validate() error {
 		{flagProducesArg, f.produces},
 	} {
 		if err := validateText(pair[0], pair[1]); err != nil {
+			return err
+		}
+		if err := refuseBlankOverwrite(pair[0], pair[1]); err != nil {
 			return err
 		}
 	}
@@ -1361,6 +1382,13 @@ func validateEdit(r ref.Ref, title, note, epic string, detach bool) error {
 		if err := validateText(f[0], f[1]); err != nil {
 			return err
 		}
+	}
+	// `--note` is the task branch's own free-text field and takes the
+	// blank-overwrite screen editFields.validate runs on the other five
+	// (task #163). `--epic` does not: it is a slug, whose domain the epic
+	// lookup and the foreign key answer for.
+	if err := refuseBlankOverwrite(flagNoteArg, note); err != nil {
+		return err
 	}
 	if epic != "" && detach {
 		return refuse("usage", "--epic and --detach are mutually exclusive")

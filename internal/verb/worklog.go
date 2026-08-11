@@ -38,6 +38,11 @@ func worklogVerb() cli.Verb {
 }
 
 func worklogAdd(e *cli.Env, slug, story, state, commits, gate, review, note string, corrects int64) error {
+	// Bare `== ""`, deliberately (task #163): neither flag is free text.
+	// `--story` carries a story id or the `V-[0-9]+` shape, and `--state` a
+	// four-member episode vocabulary the `worklog.state` CHECK holds; a
+	// whitespace-only value fails its own domain, and the refusal that names
+	// the domain is more use than one that names the blank.
 	if story == "" || state == "" {
 		return refuse("usage", "worklog add requires --story and --state")
 	}

@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 21, 2026-08-11.
+Revision 22, 2026-08-11.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -220,6 +220,17 @@ at exit 2 (`docs/v0-spec.md` §8.5 step 2) and `internal/load/verb.go`'s
 already asserted exit 2 for the same door and the same section. The cell now
 reads exit 2. One row is edited, none is added or removed, no class changes,
 and section 13's counts are unaffected.
+Revision 22 records the nineteenth landing, task **#163** — the residue
+register's item 8, which widens to its whole class what #98 landed on
+`--reason` and `--resolution` alone: one shared trimmed-non-empty predicate
+at every free-text flag door, with the doors deliberately left on the bare
+`== ""` test naming their reason in the code. One row is ADDED,
+`TC-REG-30`, and none is edited or removed; §10's preamble names it as the
+one member of the regression population filed outside the two audits, and
+its case states the class's BOUND as well as the class — `config set
+production_globs` keeps the spec's sanctioned whitespace opt-out, positional
+operands being outside the flag-door class. No class changes; section 13's
+counts move by that one row and are recomputed by the script.
 
 ## 1. How to read this document
 
@@ -2959,6 +2970,15 @@ wrong no longer occurs) and names whose decision fixes the rest; it never
 invents a contract the note does not state. #98 is a bundle task and carries
 one checklist case over its ten items, cited to `#98` as a whole.
 
+One row joins that population from outside it, and is named here so the
+derivation rule above stays readable: **#163**, filed by the hardening run
+and adjudicated in the residue register (`docs/v0-residue-spec.md` item 8),
+carries the class `#98`'s item (7) opened and did not close — the
+whitespace-only value at every OTHER free-text flag door. It sits beside
+`TC-REG-06` rather than in the entity sections because its subject is the
+same surface that row pins, and a whitespace contract split across five
+sections is one a reader finds by luck.
+
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
 | TC-REG-01 | `#93` — `E-TASK / DUPLICATE × set-status … DUPLICATE --dup-of`; E-TASK invariant (b) | regression | cli | task A DUPLICATE `--dup-of B` → `set-status A DUPLICATE --dup-of C` → exactly one `duplicates` edge (A→C) and `dup_of = C`, `verify` green on R7; re-affirming the **same** target no longer surfaces a raw `UNIQUE constraint failed: task_links…` abort | `#93`, `audit:first-pass §2.1 (C-1)`, `spec:§5.6`, `spec:§7 R7` |
@@ -2990,6 +3010,7 @@ one checklist case over its ten items, cited to `#98` as a whole.
 | TC-REG-27 | `#121` — `E-HOOKS / incumbent location, neither chained (or hooksPath unset) × init re-run`; E-HOOKS invariant (b) | regression | cli | host repository whose only incumbent hook is `commit-msg` (then `prepare-commit-msg`, then `pre-push`) → `init` prints the **chaining recipe covering both hooks** and never the `core.hooksPath` takeover command, the takeover printing only where `core.hooksPath` is unset **and** the incumbent hook location is empty; following the printed advice disables no host gate | `#121`, `audit:second-pass §2.1`, `audit:second-pass §2.4 (5)`, `spec:§9` |
 | TC-REG-28 | `#122` — `this reference §5.1.2 / criteria check × CLOSED (by verb) / CLOSED (by import) / DISSOLVED` | regression | cli | terminal epic (all three provenances) carrying one runnable criterion → `criteria check SLUG` records **nothing**: no `criteria` events row, no `dump.sql`/`STATE.md`/sidecar regeneration, and it prints that it did not, while still exiting 1 on a failing criterion — unless the owner's ruling on #122 amends the §6.2 sentence instead | `#122`, `audit:second-pass §2.1`, `spec:§6.2`, `spec:§6.4` |
 | TC-REG-29 | `#123` — `this reference §10.1 / Date sourcing, per row, best primary source first` | regression | cli | corpus row citing `a..b` where `b` is unresolvable and `a` resolves, and a second row whose range is written newest-to-oldest → the row is dated by the newest **resolvable** cited commit's author date rather than falling through to the explicit date, and a calendar-day (UTC) disagreement warns with both values recorded | `#123`, `audit:second-pass §2.1`, `spec:§6.2` |
+| TC-REG-30 | `#163` — continues `TC-REG-06` item (7): the free-text flag doors of `E-TASK`, `E-EPIC`, `E-STORY` and `E-CRIT` | regression | cli | the class item (7) opened and did not close: every free-text flag whose door tested its value by a bare `== ""` — `create --title`, `epic create --goal`, `epic pause`/`epic dissolve --why`, `story add --title`, `story done --commits`/`--gate`, `story dissolve --why`, `reopen --why`, `park --why`, `criteria add --text`/`--criterion`, `criteria met --evidence`, and `edit`'s `--title`/`--note`/`--goal`/`--dod`/`--consumes`/`--produces` — refuses a value that is whitespace only as a `usage` refusal at exit 1, writing nothing; ONE shared trimmed predicate stands at all of them and `--reason`/`--resolution` migrate to it. The BOUND is asserted in the same case: `config set production_globs '   '` still succeeds, that value being a positional operand and the spec's sanctioned opt-out rather than a flag door. On `edit` the empty string stays the absent-flag sentinel — a blank value is refused as an overwrite carrying no text, not read as a flag not given | `#163`, `spec:§6.2`, `spec:§6.1` |
 
 
 ## 11. The sequence suite — the 1-switch escalations
@@ -3083,8 +3104,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 20: **1586 cases** across 28 section prefixes —
-`contract` 1377, `char` 180, `regression` 29, and no `pending` row left.
+As of revision 22: **1587 cases** across 28 section prefixes —
+`contract` 1377, `char` 180, `regression` 30, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3101,7 +3122,7 @@ As of revision 20: **1586 cases** across 28 section prefixes —
 | TC-EVENT | 49 | TC-IMP | 65 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
-| TC-REG | 29 | TC-SW | 21 |
+| TC-REG | 30 | TC-SW | 21 |
 
 The `pending` class is EMPTY as of revision 16: every routed amendment task
 it traced to has landed (#132 landed, its five rows now `contract`; #133
@@ -3115,7 +3136,9 @@ landed, its one, TC-EVENT-39, with them; #134 landed, its one, TC-IMP-46,
 with them; the owner design rulings #142 and #146 landed as one R12 code
 change, #135's facet (b) row TC-IMP-07 with the first and TC-TASK-153 with
 the second).
-The `regression` rows trace to #93–#98 and #101–#123, one row per task. When one of those tasks
+The `regression` rows trace to #93–#98 and #101–#123, one row per task, plus
+#163 — the residue register's continuation of #98's item (7), the one row in
+the class filed outside the two audits (§10 names it). When one of those tasks
 lands, its `regression` cases flip from expected-fail to
 required-pass, and the flip is the landing's acceptance evidence — phase
 4 wires that mechanism.

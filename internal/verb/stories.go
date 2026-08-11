@@ -121,8 +121,8 @@ func printStoryState(e *cli.Env, slug, sid, status string) error {
 }
 
 func storyAdd(e *cli.Env, slug, title string) error {
-	if title == "" {
-		return refuse("usage", "story add requires --title")
+	if blankText(title) {
+		return refuse("usage", "story add requires --title carrying text")
 	}
 	if err := validateText("--title", title); err != nil {
 		return err
@@ -304,11 +304,12 @@ func storyStart(e *cli.Env, slug, sid string) error {
 }
 
 func storyBlock(e *cli.Env, slug, sid, reason string) error {
-	// TrimSpace, not the bare empty test (task #98): the reason is stored in
-	// `stories.blocked` and appended VERBATIM to a BLOCKED-ON-OWNER episode
-	// the worklog can never withdraw, and a value of nothing but spaces
-	// passes the schema's `<> ''` CHECK while recording no reason at all.
-	if strings.TrimSpace(reason) == "" {
+	// The trimmed predicate, not the bare empty test (task #98, shared across
+	// the whole class by #163): the reason is stored in `stories.blocked` and
+	// appended VERBATIM to a BLOCKED-ON-OWNER episode the worklog can never
+	// withdraw, and a value of nothing but spaces passes the schema's `<> ''`
+	// CHECK while recording no reason at all.
+	if blankText(reason) {
 		return refuse("usage", "story block requires --reason carrying text")
 	}
 	if err := validateText("--reason", reason); err != nil {
@@ -336,11 +337,11 @@ func storyBlock(e *cli.Env, slug, sid, reason string) error {
 // was an owner question, the resolution starts with the literal `PO:`
 // prefix and quotes the verdict; presence-of-text is verb-enforced only.
 func storyUnblock(e *cli.Env, slug, sid, resolution string) error {
-	// TrimSpace for `storyBlock`'s reason (task #98), and more sharply: §6.2
-	// makes this text the DURABLE record of what cleared the block — there is
-	// no worklog row, only the events detail — so a blank resolution closes a
-	// block having recorded nothing anywhere.
-	if strings.TrimSpace(resolution) == "" {
+	// The same predicate `storyBlock`'s reason takes (task #98), and more
+	// sharply: §6.2 makes this text the DURABLE record of what cleared the
+	// block — there is no worklog row, only the events detail — so a blank
+	// resolution closes a block having recorded nothing anywhere.
+	if blankText(resolution) {
 		return refuse("usage", "story unblock requires --resolution carrying text (what cleared the block)")
 	}
 	if err := validateText("--resolution", resolution); err != nil {
@@ -364,8 +365,12 @@ func storyUnblock(e *cli.Env, slug, sid, resolution string) error {
 // storyDone: the status flip and the DONE worklog row are one
 // transaction — no non-atomic path exists (§6.2).
 func storyDoneVerb(e *cli.Env, slug, sid, commits, gate, review string) error {
-	if commits == "" || gate == "" {
-		return refuse("usage", "story done requires --commits and --gate")
+	// `--gate` is free text and reaches `worklog.gate` verbatim; `--commits`
+	// has its own three-form grammar below, which a whitespace-only cell
+	// already fails, and it is screened here anyway so the class has one
+	// answer at the door rather than two refusals depending on the flag.
+	if blankText(commits) || blankText(gate) {
+		return refuse("usage", "story done requires --commits and --gate carrying text")
 	}
 	for _, f := range [][2]string{{"--commits", commits}, {"--gate", gate}, {"--review", review}} {
 		if err := validateText(f[0], f[1]); err != nil {
@@ -408,8 +413,8 @@ func storyDoneVerb(e *cli.Env, slug, sid, commits, gate, review string) error {
 // CLOSED epic that no `epic close` produced — refuseTerminalEpicExcept
 // checks provenance, not status.
 func storyDissolve(e *cli.Env, slug, sid, why string) error {
-	if why == "" {
-		return refuse("usage", "story dissolve requires --why")
+	if blankText(why) {
+		return refuse("usage", "story dissolve requires --why carrying text")
 	}
 	if err := validateText("--why", why); err != nil {
 		return err

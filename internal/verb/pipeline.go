@@ -413,6 +413,38 @@ func divergenceCore(ctx context.Context, dbPath string) error {
 	}
 }
 
+// blankText reports whether a free-text flag value carries no text at all:
+// empty, or nothing but whitespace. It is the ONE predicate every free-text
+// flag door tests for emptiness, so the class cannot drift back into per-door
+// spellings — task #163, widening to the whole class what task #98 landed on
+// `--reason` and `--resolution` alone. A value of nothing but spaces is
+// non-empty by `len()` and empty in meaning: it satisfies every non-empty
+// CHECK the schema declares, and the row it writes records nothing while
+// looking recorded.
+//
+// The class is bounded to the FLAG doors. Positional operands are outside it,
+// and one of them is a sanctioned whitespace opt-out by specification — an
+// empty or whitespace-only `production_globs` VALUE at `config set` disables
+// the untraced-production warning on purpose (§6.2's `config` row) — so this
+// predicate is never carried there.
+func blankText(s string) bool { return strings.TrimSpace(s) == "" }
+
+// refuseBlankOverwrite screens a flag that is OPTIONAL but destructive when
+// given: `edit` replaces the field it names, so a value carrying no text
+// overwrites a recorded one with nothing, and the empty string is already
+// spoken for as this surface's absent-flag sentinel (§6.1 flag presence).
+// The message says how a field is left alone, because that is the caller's
+// actual intent when the value came out blank.
+func refuseBlankOverwrite(flagName, s string) error {
+	if s != "" && blankText(s) {
+		return refuse("usage",
+			"%s carries no text; a field is left unchanged by omitting its flag, not by blanking it",
+			flagName)
+	}
+
+	return nil
+}
+
 // validateText enforces §8.1's write-time rule: control characters never
 // enter the database, so the one-line-per-row dump grammar can never be
 // broken by data. Every user-supplied string passes through here.

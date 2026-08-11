@@ -194,6 +194,11 @@ type importer struct {
 // Write. Git resolution (read-only, external) happens BEFORE Write, so the
 // transaction only INSERTs already-computed rows.
 func runImport(e *cli.Env, file, format string, legacy bool) error {
+	// Bare `== ""`, deliberately (task #163): `--file` carries a filesystem
+	// path, not free text. A path of spaces is a legal name on this
+	// platform, so trimming it would refuse a file the operator can actually
+	// have; an unreadable one is answered by the `not-found` refusal below,
+	// which names the path and the OS error.
 	if file == "" {
 		return refuse("usage", "import requires --file")
 	}

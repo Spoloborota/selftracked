@@ -1,6 +1,8 @@
 // Package surface_test holds the verb-surface regression checklists that
 // span more than one package: the minor-warts bundle of task #98
-// (TC-REG-06) and the three residues of task #162.
+// (TC-REG-06), the three residues of task #162, and the whitespace-only
+// flag-value class of task #163 (TC-REG-30), which item (7) of the #98
+// bundle opened on two flags and did not close on the rest.
 //
 // They live together because they share one vehicle — a scratch instance
 // driven through the shipped catalog — and because each item is a statement
@@ -259,6 +261,77 @@ func TestStoryShowJSONCarriesAnEpisodeArray(t *testing.T) {
 	require.Contains(t, doc, "episodes")
 	assert.JSONEq(t, "[]", string(doc["episodes"]),
 		"an empty section is an empty array; null makes every consumer special-case the empty case")
+}
+
+// TestWhitespaceOnlyFreeTextFlagsRefused is TC-REG-30: task #163, the class
+// TC-REG-06's item (7) opened and did not close. Item (7) screened `--reason`
+// and `--resolution`; every other free-text flag whose door tested its value
+// by a bare `== ""` still admitted a value non-empty by `len()` and empty in
+// meaning — a title of three spaces, a `--why` of a tab.
+//
+// The cases are driven as one table because the contract is a CLASS, not a
+// per-verb wart: a free-text flag value carrying no text is a `usage` refusal
+// at exit 1, wherever the door stands. Every case here is a refusal, so the
+// seeded state survives the whole table and the subtests are order-free.
+//
+// Two doors are deliberately absent, and their absence is the item's bound.
+// `config set production_globs '   '` stays ACCEPTED — an empty or
+// whitespace-only value is the spec's sanctioned opt-out from the untraced-
+// production warning (§6.2's `config` row) — and it is asserted here so the
+// predicate cannot be carried to it by a later sweep. Positional operands are
+// out of scope with it.
+func TestWhitespaceOnlyFreeTextFlagsRefused(t *testing.T) {
+	inst := seedEpicWithStory(t)
+	inst.MustRun("epic", "create", "second", "--goal", "the epic the dissolve case names")
+	inst.MustRun("criteria", "add", "demo", "--text", "an owner-attested criterion")
+	inst.MustRun("story", "ready", "demo", "S1")
+	inst.MustRun("story", "start", "demo", "S1")
+	inst.MustRun("create", "--title", "a live task")
+	inst.MustRun("create", "--title", "a task to close")
+	inst.MustRun("set-status", "#2", "DONE", "--note", "closed for the reopen case")
+
+	for _, c := range []struct {
+		name string
+		argv []string
+	}{
+		{"create --title", []string{"create", "--title", "   "}},
+		{"epic create --goal", []string{"epic", "create", "third", "--goal", "  "}},
+		{"epic pause --why", []string{"epic", "pause", "demo", "--why", "  "}},
+		{"epic dissolve --why", []string{"epic", "dissolve", "second", "--why", "   "}},
+		{"story add --title", []string{"story", "add", "demo", "--title", "  "}},
+		{"story block --reason", []string{"story", "block", "demo", "S1", "--reason", "   "}},
+		{"story done --gate", []string{
+			"story", "done", "demo", "S1", "--commits", "legacy: none", "--gate", "  ",
+		}},
+		{"story done --commits", []string{
+			"story", "done", "demo", "S1", "--commits", "   ", "--gate", "go test ./...",
+		}},
+		{"story dissolve --why", []string{"story", "dissolve", "demo", "S1", "--why", "  "}},
+		{"reopen --why", []string{"reopen", "#2", "--why", "  "}},
+		{"park --why", []string{"park", "#1", "--why", "   "}},
+		{"criteria add --text", []string{"criteria", "add", "demo", "--text", "  "}},
+		{"criteria add --criterion", []string{"criteria", "add", "demo", "--criterion", "  "}},
+		{"criteria met --evidence", []string{"criteria", "met", "demo", "1", "--evidence", "   "}},
+		{"edit --title", []string{"edit", "#1", "--title", "  "}},
+		{"edit --note", []string{"edit", "#1", "--note", "   "}},
+		{"edit --goal", []string{"edit", "epic:demo", "--goal", "  "}},
+		{"edit --dod", []string{"edit", "epic:demo/S1", "--dod", "  "}},
+		{"edit --consumes", []string{"edit", "epic:demo/S1", "--consumes", "   "}},
+		{"edit --produces", []string{"edit", "epic:demo/S1", "--produces", "  "}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := inst.Run(c.argv...)
+			require.Equalf(t, 1, r.Code,
+				"%v: a value that is whitespace only records nothing and must be refused, "+
+					"not stored; stderr %s stdout %s", c.argv, r.Stderr, r.Stdout)
+			code, _ := errorMessage(t, r.Stderr)
+			assert.Equal(t, "usage", code, "the caller's mistake is a usage refusal (§6.1)")
+		})
+	}
+
+	t.Run("config-set-production-globs-keeps-its-sanctioned-opt-out", func(_ *testing.T) {
+		inst.MustRun("config", "set", "production_globs", "   ")
+	})
 }
 
 // readRepoFile reads a tracked source file by repository-relative path, for
