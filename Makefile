@@ -91,14 +91,16 @@ vuln: ## Scan dependencies for known vulnerabilities
 # `set -e` aborts on a failed assignment but ignores a failed substitution in
 # a loop header, so a broken `go list` or `go test -list` stops the run
 # instead of quietly shortening it. The one tolerated failure is the `grep`
-# that filters a listing, which is allowed to match nothing. PKGS reaches
-# `go list` unquoted, as in every other target here, because it is a pattern
-# list the shell must still split into words; every other expansion is quoted.
+# that filters a listing, which is allowed to match nothing. Every expansion
+# this recipe passes to a command is quoted, PKGS included: its value is a
+# single pattern (`./...`), and an override carrying several patterns would
+# have to be re-thought here rather than silently word-split into a shell
+# statement list.
 .PHONY: fuzz
 fuzz: ## Fuzz every discovered target briefly, one target at a time
 	@set -eu; \
 	n=0; \
-	pkgs=$$($(GO) list $(PKGS)); \
+	pkgs=$$($(GO) list "$(PKGS)"); \
 	for pkg in $$pkgs; do \
 		listed=$$($(GO) test -list '^Fuzz' "$$pkg"); \
 		targets=$$(printf '%s\n' "$$listed" | grep '^Fuzz' || true); \

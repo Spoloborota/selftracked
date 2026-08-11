@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 10, 2026-08-11.
+Revision 11, 2026-08-11.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -215,6 +215,20 @@ sentence still routed work — `SS-43` (§12, task #133) and `SS-65` (§12,
 task #158) — say that the enforcement landed. Each task was read as
 DONE and each enforcement confirmed in the code before its rider was
 cleared.
+
+**Revision 11** is the correction pass story **S9**'s own close round
+owes this document: the round found two defects in **revision 10's own
+text** and repairs both here. It adds no derivation against a later
+specification revision — revision 9's base stands — and adds, deletes
+or renumbers no `SS-n` or `T-n` id; no register entry is added or
+removed, and no cell content beyond the two repairs changed. (a)
+Revision 10's own paragraph did not let a reader arrive at the **Eight
+sites** it claims: its item (b) bundled two loci silently where item
+(f) named its two explicitly, so that item now names both — §7.4.1's
+divergence-machine prose and its sidecar-**absent** cell. (b) One of
+revision 10's own rider-clearing sentences left `TC-HOOKS-49`
+"re-pinned" without the connector this document's convention gives it;
+it now reads re-pinned **on** `spec:§7 R11`.
 
 **Provenance grammar.** Every row of every table carries a mark, and a
 claim without one is a defect in this document. **Seven** forms are in use
