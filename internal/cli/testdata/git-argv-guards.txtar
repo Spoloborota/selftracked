@@ -1,9 +1,16 @@
 # The tokens this tool hands to a git subprocess must reach it as data, never
-# as options. A dictionary root is dump-supplied and `--since` is operator-
-# supplied, and git reads a leading-dash argv as a flag (`git diff
-# --output=PATH` writes a file), so both are refused at the sink. Nothing
-# legitimate has this shape: git itself refuses a branch or tag starting
-# with '-'.
+# as options (ADR-0001 class 1, widened 2026-08-10 to any value the verb did
+# not itself compose). This script covers the one guard reachable end to end
+# from the CLI: `--since` is operator-supplied and git reads a leading-dash
+# argv as a flag (`git diff --output=PATH` writes a file), so the verb
+# refuses it before the subprocess. Nothing legitimate has this shape: git
+# itself refuses a branch or tag starting with '-'.
+#
+# The other four sites are covered where their argument is reachable:
+# internal/verify/r5_argv_test.go (R5's commits cell) and
+# internal/verb/git_argv_test.go (`git mv --`, `git log -- <file>`, and the
+# sha-shape bound on `git show`). The full enumeration is
+# docs/research/2026-08-11-git-argv-sweep.md.
 
 seeddb
 

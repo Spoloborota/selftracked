@@ -1329,8 +1329,19 @@ func TestRuleFixtureCoverage(t *testing.T) {
 			h.execNoFK(`INSERT INTO epic_artifacts (epic, artifact, role) VALUES ('ghost', 999, 'home')`)
 			h.regen()
 		}},
+		// R1 carries THREE checks (§7), and one seed can fire all three:
+		// unparseable tracked bytes fail check 1 (they do not equal the
+		// regeneration) and check 2 (they do not reload), and a hand-edited
+		// STATE.md fails check 3. Each is named, because a fixture that
+		// tripped only check 1 would keep this gate green while the folded
+		// R14 or the round trip was deleted outright.
 		"R1": {seed: func(h *harness) {
 			_ = os.WriteFile(filepath.Join(h.dir, "dump.sql"), []byte("garbage\n"), 0o600)
+			_ = os.WriteFile(filepath.Join(h.root, "STATE.md"), []byte("# tampered\n"), 0o600)
+		}, want: []string{
+			"dump.sql does not match the database (dirty dump)",
+			"tracked dump does not reload",
+			"STATE.md does not match the database (stale projection)",
 		}},
 		"R2": {seed: func(h *harness) {
 			h.exec(`INSERT INTO path_dictionary (class, scope, root) VALUES ('research','','docs/research')`)
@@ -1393,9 +1404,32 @@ func TestRuleFixtureCoverage(t *testing.T) {
 			"epic idler is idle (no active story, no append in 14 days)",
 		}},
 		"R11": {seed: func(_ *harness) {}}, // a fresh git repo has no chained hooks
+		// R12 has THREE halves with three different discriminators — the
+		// task existence test, the epic detail correlation, and the
+		// DISSOLVED-story trail — and the amendments that scoped them
+		// (`r12-scopes-detail-correlation-to-epics`,
+		// `r12-story-half-names-its-discriminator`) are exactly the kind of
+		// distinction a single-fixture gate cannot hold: the task half alone
+		// keeps the rule name in the report while either of the others is
+		// removed.
 		"R12": {seed: func(h *harness) {
-			h.exec(`INSERT INTO tasks (title, status, status_note, created_at, updated_at) VALUES ('t','DONE','d','d','d')`)
+			// Task half: a terminal task with no events row at all.
+			h.exec(`INSERT INTO tasks (id, title, status, status_note, created_at, updated_at)
+			        VALUES (1,'t','DONE','d','d','d')`)
+			// Epic half: CLOSED, carrying only its create row — the forged
+			// epic the detail correlation exists to catch.
+			h.exec(`INSERT INTO epics (slug, goal, status, close_sweep, created_at)
+			        VALUES ('forged','g','CLOSED','2026-01-01','d')`)
+			h.exec(`INSERT INTO events (at, entity, event, detail) VALUES ('d','epic:forged','epic','create')`)
+			// Story half: DISSOLVED with neither discriminator — no
+			// dissolution worklog row and no epic import row.
+			h.exec(`INSERT INTO epics (slug, goal, status, created_at) VALUES ('carrier','g','ACTIVE','d')`)
+			h.exec(`INSERT INTO stories (epic, id, title, status) VALUES ('carrier','S1','t','DISSOLVED')`)
 			h.regen()
+		}, want: []string{
+			"terminal task #1 has no events trail",
+			"terminal epic forged has no events row recording the transition into CLOSED",
+			"DISSOLVED story carrier/S1 has no dissolution trail",
 		}},
 		"R13": {seed: func(h *harness) {
 			h.exec(`INSERT INTO tasks (title, status, created_at, updated_at) VALUES ('t','OPEN','d','d')`)

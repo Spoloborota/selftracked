@@ -97,6 +97,17 @@ func seedPathDict(t *testing.T, db *sql.DB) {
 	exec1(t, db, `INSERT INTO path_dictionary (class, scope, root) VALUES ('research', '', 'docs/research')`)
 }
 
+// The three transition sweeps' subtest names. They are constants because
+// TestEveryDeclaredGateHasARedFixture names them as the fixtures covering
+// the three transition triggers, and a name spelled twice is a name that
+// drifts: the sweep would keep passing under a new name while the coverage
+// gate went on citing the old one.
+const (
+	tasksTransitionSweep   = "tasks-illegal-status-transition-raises-abort"
+	storiesTransitionSweep = "stories-illegal-status-transition-raises-abort"
+	epicsTransitionSweep   = "epics-illegal-status-transition-raises-abort"
+)
+
 // gateCase is one red (or deliberately green) fixture.
 type gateCase struct {
 	name    string
@@ -107,9 +118,13 @@ type gateCase struct {
 	green   bool   // the write must SUCCEED — a stated absence, not a gate
 }
 
-func TestGates(t *testing.T) {
-	t.Parallel()
-	cases := []gateCase{
+// gateCases is the red-fixture table, hoisted out of TestGates so
+// TestEveryDeclaredGateHasARedFixture can enumerate it. The list is the
+// fixture inventory; the coverage gate maps every gate the DDL declares onto
+// a name in it, and a fixture nobody's gate names is as much a defect as a
+// gate nobody's fixture covers.
+func gateCases() []gateCase {
+	return []gateCase{
 		// --- meta / path_dictionary ---
 		{
 			name: "meta-duplicate-key-rejected",
@@ -658,8 +673,11 @@ func TestGates(t *testing.T) {
 			wantSub: "written only by epic close",
 		},
 	}
+}
 
-	for _, tc := range cases {
+func TestGates(t *testing.T) {
+	t.Parallel()
+	for _, tc := range gateCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			db := fresh(t)
@@ -707,7 +725,7 @@ func sweepTransitions(t *testing.T, statuses []string, legal map[string][]string
 
 func TestGatesTasksTransitionMatrix(t *testing.T) {
 	t.Parallel()
-	t.Run("tasks-illegal-status-transition-raises-abort", func(t *testing.T) {
+	t.Run(tasksTransitionSweep, func(t *testing.T) {
 		t.Parallel()
 		statuses := []string{"OPEN", "IN-REVIEW", "NEEDS-TRIAGE", "DONE", "WONT-DO", "DUPLICATE", "LABEL"}
 		legal := map[string][]string{
@@ -747,7 +765,7 @@ func TestGatesTasksTransitionMatrix(t *testing.T) {
 
 func TestGatesStoriesTransitionMatrix(t *testing.T) {
 	t.Parallel()
-	t.Run("stories-illegal-status-transition-raises-abort", func(t *testing.T) {
+	t.Run(storiesTransitionSweep, func(t *testing.T) {
 		t.Parallel()
 		statuses := []string{"PLANNED", "READY", "BLOCKED", "IN-PROGRESS", "DONE", "DISSOLVED"}
 		legal := map[string][]string{
@@ -776,7 +794,7 @@ func TestGatesStoriesTransitionMatrix(t *testing.T) {
 
 func TestGatesEpicsTransitionMatrix(t *testing.T) {
 	t.Parallel()
-	t.Run("epics-illegal-status-transition-raises-abort", func(t *testing.T) {
+	t.Run(epicsTransitionSweep, func(t *testing.T) {
 		t.Parallel()
 		statuses := []string{"BACKLOG", "ACTIVE", "PAUSED", "CLOSED", "DISSOLVED"}
 		legal := map[string][]string{

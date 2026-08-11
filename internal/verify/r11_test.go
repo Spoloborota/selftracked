@@ -84,6 +84,17 @@ func TestHookReferencesStatedResidual(t *testing.T) {
 //
 // The rows drive r11 itself against real repositories: the resolution is
 // git's answer, not a string this test could have written both sides of.
+//
+// The SPELLING rows at the end (S8-B) close the gap between the two tables.
+// §7 names one variant table, and the accepted hand-edited spellings, the
+// two commented-reference directions and the unrelated hook were driven
+// only against `hookReferences` — a unit whose caller decides whether its
+// verdict reaches a finding at all. A spelling that the matcher accepts and
+// the rule then discards (because the mode test, the location resolution or
+// the per-hook loop swallows it) would leave the matcher table green and the
+// gate silent, which is this rule's fail-open direction. Every spelling
+// therefore rides end to end here too, including §16's must-not-match
+// commented-out reference.
 func TestHookLocationVariantTable(t *testing.T) {
 	// t.Setenv, so no t.Parallel: r11 shells out to git, which would
 	// otherwise read the developer's own global core.hooksPath.
@@ -260,6 +271,68 @@ func TestHookLocationVariantTable(t *testing.T) {
 				{"post-commit hook at", "is not executable"},
 			},
 		},
+		// --- the spelling rows: §7's matcher variants, driven end to end ---
+		{
+			// `sh <path>` instead of `exec <path>`: the same chain, one of
+			// the hand-edited spellings §7 names.
+			label: "incumbent-wrappers-sh-prefixed",
+			build: incumbent(func(name string) string {
+				return "#!/bin/sh\nsh .selftracked/hooks/" + name + "\n"
+			}),
+		},
+		{
+			// The `$(dirname "$0")` idiom a hand-written wrapper reaches for.
+			label: "incumbent-wrappers-quoted-path",
+			build: incumbent(func(name string) string {
+				return "#!/bin/sh\n\"$(dirname \"$0\")/.selftracked/hooks/" + name + "\" \"$@\"\n"
+			}),
+		},
+		{
+			label: "incumbent-wrappers-variable-prefixed",
+			build: incumbent(func(name string) string {
+				return "#!/bin/sh\nHOOK=.selftracked/hooks/" + name + "; exec \"$HOOK\" \"$@\"\n"
+			}),
+		},
+		{
+			// §16's must-not-match commented-out reference, at the rule's
+			// own level: the wrapper names the counterpart on a `#` line and
+			// runs something else. Silence here is the fail-open direction —
+			// a disabled chain reading as a live one.
+			label: "incumbent-wrappers-referencing-only-in-a-whole-line-comment",
+			build: incumbent(func(name string) string {
+				return "#!/bin/sh\n# formerly: .selftracked/hooks/" + name + "\nexec ./legacy-hook\n"
+			}),
+			want: [][]string{
+				{"pre-commit hook does not chain .selftracked/hooks/pre-commit"},
+				{"post-commit hook does not chain .selftracked/hooks/post-commit"},
+			},
+		},
+		{
+			// The subtler half of the same direction: a LIVE line whose only
+			// reference sits after an inline `#`. A naive
+			// line-starts-with-`#` filter plus a substring search calls this
+			// chained.
+			label: "incumbent-wrappers-referencing-only-after-an-inline-comment",
+			build: incumbent(func(name string) string {
+				return "#!/bin/sh\necho building   # runs .selftracked/hooks/" + name + "\n"
+			}),
+			want: [][]string{
+				{"pre-commit hook does not chain .selftracked/hooks/pre-commit"},
+				{"post-commit hook does not chain .selftracked/hooks/post-commit"},
+			},
+		},
+		{
+			// §7's "an unrelated hook (must warn)": the location holds a
+			// runnable hook of the host project's own that chains nothing.
+			label: "incumbent-location-holding-an-unrelated-hook",
+			build: incumbent(func(_ string) string {
+				return "#!/bin/sh\nexec ./other-tool --check\n"
+			}),
+			want: [][]string{
+				{"pre-commit hook does not chain .selftracked/hooks/pre-commit"},
+				{"post-commit hook does not chain .selftracked/hooks/post-commit"},
+			},
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.label, func(t *testing.T) {
@@ -281,6 +354,25 @@ func TestHookLocationVariantTable(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// incumbent builds the layout every spelling row shares: the generated pair
+// installed, `core.hooksPath` unset so git's own `.git/hooks` is the
+// effective location, and a wrapper of the row's spelling in it — EXECUTABLE,
+// so the chaining clause's mode condition never decides a spelling row and
+// the verdict is the matcher's alone.
+func incumbent(body func(name string) string) func(t *testing.T) string {
+	return func(t *testing.T) string {
+		t.Helper()
+		root := initRepo(t)
+		dir := trackerDir(t, root)
+		writeGeneratedPair(t, dir)
+		for _, name := range hookNames {
+			writeExec(t, filepath.Join(root, ".git", "hooks", name), body(name))
+		}
+
+		return dir
 	}
 }
 

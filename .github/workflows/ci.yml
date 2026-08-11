@@ -6,6 +6,12 @@ name: gates
 # byte-determinism (the serializer emits identical LF bytes across OS). Hook
 # scripts and CLI behaviour are POSIX-only by design and are exercised on the
 # POSIX runners; full Windows support is out of v0 scope (tracked separately).
+#
+# The determinism claim is TWO jobs, not one: `dump-determinism` proves the
+# property a runner can prove alone (same bytes twice, same bytes from a
+# second process, no host-chosen byte in them), and
+# `dump-determinism-agree` proves the half no single runner can see — that
+# the three of them produced the same bytes.
 
 on:
   push:
@@ -67,13 +73,25 @@ jobs:
       - name: vulnerabilities
         run: go tool govulncheck ./...
 
-  windows-dump-determinism:
-    # v0 targets POSIX; on Windows the spec asks only that the serializer emit
-    # the same LF bytes it does elsewhere (docs/v0-spec.md §16). Just the dump
-    # package, cgo-free, no race detector — the POSIX-only hook/CLI tests are
-    # deliberately not run here.
-    name: dump determinism (windows)
-    runs-on: windows-latest
+  dump-determinism:
+    # §16's "dump byte-determinism across OS runners (incl. Windows)". v0
+    # targets POSIX; on Windows the spec asks only that the serializer emit
+    # the same LF bytes it does elsewhere. Just the dump package and the
+    # determinism suite, cgo-free, no race detector — the POSIX-only hook/CLI
+    # tests are deliberately not run here.
+    #
+    # Each runner recomputes the digest of the dump built from the COMMITTED
+    # corpus (test/determinism/testdata/corpus.sql) and uploads it; the job
+    # below compares them. Nothing golden is stored in the repository: a
+    # committed digest would go stale on the next schema or serializer change
+    # and would be refreshed by whoever broke it, which is not a gate. The
+    # LF checkout the comparison rests on is `.gitattributes`' job.
+    name: dump determinism (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
 
@@ -83,7 +101,49 @@ jobs:
           cache: true
 
       - name: dump byte-determinism
-        run: go test ./internal/dump/...
+        shell: bash
+        env:
+          SELFTRACKED_DUMP_DIGEST_FILE: ${{ github.workspace }}/dump-digest.txt
+        run: go test ./internal/dump/... ./test/determinism/...
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dump-digest-${{ matrix.os }}
+          path: dump-digest.txt
+          if-no-files-found: error
+
+  dump-determinism-agree:
+    # The cross-runner half. It cannot live inside a matrix job — a matrix
+    # leg sees only its own runner — so the comparison is a job that `needs`
+    # every leg and reads their uploaded digests. The count check is what
+    # keeps a silently-missing leg from passing as agreement.
+    name: dump determinism (runners agree)
+    needs: dump-determinism
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dump-digest-*
+          path: digests
+
+      - name: every runner serialized the fixture to the same bytes
+        shell: bash
+        run: |
+          set -eu
+          mapfile -t files < <(find digests -name dump-digest.txt | sort)
+          if [ "${#files[@]}" -ne 3 ]; then
+            echo "expected one digest per runner (3), found ${#files[@]}" >&2
+            printf '%s\n' "${files[@]}" >&2
+            exit 1
+          fi
+          for f in "${files[@]}"; do
+            printf '%s  %s\n' "$(cat "$f")" "$f"
+          done
+          if [ "$(cat "${files[@]}" | sort -u | wc -l)" -ne 1 ]; then
+            echo "the runners disagree about the fixture's dump bytes" >&2
+            exit 1
+          fi
+          echo "all runners agree: $(head -1 "${files[0]}")"
 
   policy:
     name: policy gates

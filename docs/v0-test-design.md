@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 19, 2026-08-10.
+Revision 20, 2026-08-11.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -196,6 +196,22 @@ rules are functions of the final state, the write pipeline regenerates the
 tracked dump after every action, and the split is what keeps the suite
 inside a gate's budget (measured: ~30x per invocation). No row is added or
 removed, no class changes, and §13's counts are recomputed by the script.
+Revision 20 records the eighteenth landing, S8's landing B: the dump
+byte-determinism matrix, the schema-gate completeness gate, the git-argv
+sweep of task **#164** and R11's variant-table extension. Eighteen rows are
+ADDED and none is edited or removed: `TC-OBS-87`-`TC-OBS-93` (the
+serializer's determinism, seam by seam, and the cross-runner digest
+comparison the CI matrix owns), `TC-DB-73`/`TC-DB-74` (every CHECK and
+trigger the DDL declares must name a red fixture, plus the guard on the
+parser that enumerates them), `TC-HOOKS-50`-`TC-HOOKS-55` (§7's chaining
+spellings and its two must-not-match comment directions, driven through R11
+itself rather than through the matcher alone), `TC-PATH-39`, `TC-IMP-64` and
+`TC-IMP-65` (the three git-argv defenses that had no test: the `--`
+terminator at `paths move` and at `import`'s source-file bound, and the
+shape bound that keeps a non-citation `commits` cell away from `git show`).
+Section 12's platform row gains a named carve-out, cross-OS dump equality
+being §16's own gate rather than a platform semantic. No class changes and
+section 13's counts are recomputed by the script.
 
 ## 1. How to read this document
 
@@ -1493,6 +1509,7 @@ still pinning an open question.
 | TC-PATH-36 | E-PATH / Deletion | contract | unit | registered row → raw `DELETE FROM path_dictionary` → BEFORE DELETE refusal trigger aborts, exit 1 | spec:§5 |
 | TC-PATH-37 | this reference §6.3.1 / `paths ls` | contract | cli | seeded instance plus two added rows → `paths ls` → every registered row printed with its root and ephemeral flag | spec:§6.2 |
 | TC-PATH-38 | this reference §6.3.1 / `paths ls` | char | cli | many registered rows → `paths ls` → pin the ordering and whether any cap applies | SS-48 |
+| TC-PATH-39 | `E-PATH / paths move --with-files, git transport × an option-shaped root` | contract | unit | dictionary root spelled `-force` (in bound: §5.2 refuses absolute, escaping, whole-repo and backslash-bearing roots, not option-shaped ones), tracked, inside a git repository → `moveFiles` → `git mv -- <old> <new>` moves it as a PATH, and the control running the same two roots without the `--` is refused by git. ADR-0001 class 1 (widened 2026-08-10): a repository-supplied value must never reach git as an option | spec:§6.2, spec:§14, adr:0001 |
 
 ### 4.4 TC-META — E-META (the reference §6.4)
 
@@ -1874,6 +1891,8 @@ binary, not against a shipped transform.
 | TC-DB-70 | E-DB / Invariants (b) | contract | unit | the same connection → `locking_mode` is **not** EXCLUSIVE, so a failed `BEGIN` does not hold the SHARED lock until close | spec:§3.1 |
 | TC-DB-71 | E-DB / Invariants (b) | contract | unit | the same connection → `synchronous` is at the driver default, the sentinel mark being its one durable write and its loss on crash being safe | spec:§3.1 |
 | TC-DB-72 | E-DB / Invariants (c) | contract | unit | a connection opened without the DSN pragmas → CHECKs, the WIP unique index, STRICT typing and NOT NULL still bind, while foreign keys do not; FKs bind per-connection and the rest bind any process | spec:§1.1 |
+| TC-DB-73 | E-DB / Attributes & constraints | contract | unit | the compiled-in DDL parsed for every CHECK constraint and every trigger it declares → each must name a red fixture that exists, and each named fixture must be a declared subtest → a planted extra trigger, a reworded CHECK and a mistyped fixture name all fail, in both directions and on the count | spec:§5, spec:§16 |
+| TC-DB-74 | E-DB / Attributes & constraints | contract | unit | the same parser driven directly → it finds at least 30 gates and names two known ones; the completeness gate above is only evidence while the parser reads the schema, and an empty parse would report perfect agreement with an empty map | spec:§5, spec:§16 |
 
 ### 5.4 TC-SIDE — E-SIDECAR (the reference §7.4)
 
@@ -2089,6 +2108,12 @@ defect verdict.
 | TC-HOOKS-47 | `E-HOOKS / §7.6.1 (R11 mode condition, #126 fixture 3)` | contract | cli | `core.hooksPath` resolving to a directory holding a **non-executable** generated hook → `verify` → warns for that hook and only that hook; git would not run it, so it does not satisfy the rule, and restoring the bit clears the finding | spec:§7 R11 (rev 3.48), #126 |
 | TC-HOOKS-48 | `E-HOOKS / §7.6.1 (R11 relativity condition, #126 fixture 4)` | contract | cli | tracker one directory below the repository root, so the two candidate bases differ: a relative `core.hooksPath` whose string is `.selftracked/hooks` — right from the tracker's own directory, wrong where git reads it — → `verify` → warns; the same directory named as the repository root sees it (`proj/.selftracked/hooks`) → silent. The rule never matches by path string, and it resolves where git runs hooks from | spec:§7 R11 (rev 3.48), #126 |
 | TC-HOOKS-49 | `E-HOOKS / §7.6.1 (R11's chaining clause and the executable bit)` | contract | unit | `core.hooksPath` at an incumbent directory whose pre-commit and post-commit both chain the generated pair **and carry no executable bit** (0644) → R11 → warns once per hook, each warning naming the missing mode, exactly as an unchained hook is reported. The chaining clause carries the same executable-bit condition as the first (amendment `chaining-clause-requires-executability`), so a location git will run nothing from satisfies neither. The row pinned that state's SILENCE as a `char` case while the amendment was a proposal | spec:§7 R11 (rev 3.69), #157 |
+| TC-HOOKS-50 | `E-HOOKS / §7.6.1 (R11 chaining spelling: sh-prefixed)` | contract | unit | incumbent `.git/hooks` holding executable wrappers spelled `sh .selftracked/hooks/<name>` → R11 → silent. §7's variant table names the hand-edited spellings; driven through the rule, not only through the matcher, because a spelling the matcher accepts and the rule then discards leaves the gate silent in exactly the state it exists to warn about | spec:§7 R11, spec:§16 |
+| TC-HOOKS-51 | `E-HOOKS / §7.6.1 (R11 chaining spelling: quoted path)` | contract | unit | same layout, wrappers spelled `"$(dirname "$0")/.selftracked/hooks/<name>" "$@"` → R11 → silent | spec:§7 R11, spec:§16 |
+| TC-HOOKS-52 | `E-HOOKS / §7.6.1 (R11 chaining spelling: variable-prefixed)` | contract | unit | same layout, wrappers spelled `HOOK=.selftracked/hooks/<name>; exec "$HOOK" "$@"` → R11 → silent | spec:§7 R11, spec:§16 |
+| TC-HOOKS-53 | `E-HOOKS / §7.6.1 (R11 must-not-match: whole-line comment)` | contract | unit | same layout, wrappers naming the counterpart only on a `#` line and running something else → R11 → warns per hook, `does not chain .selftracked/hooks/<name>`. §16 names this must-not-match case; silence here is the fail-open direction, a disabled chain reading as a live one | spec:§7 R11, spec:§16 |
+| TC-HOOKS-54 | `E-HOOKS / §7.6.1 (R11 must-not-match: trailing inline comment)` | contract | unit | same layout, wrappers whose only reference sits after an inline `#` on a LIVE line → R11 → warns per hook. The case a line-starts-with-`#` filter plus a substring search gets wrong | spec:§7 R11, spec:§16 |
+| TC-HOOKS-55 | `E-HOOKS / §7.6.1 (R11 unrelated hook)` | contract | unit | same layout, wrappers running an unrelated tool and naming no counterpart → R11 → warns per hook. §7's variant table names the unrelated hook as a must-warn row | spec:§7 R11, spec:§16 |
 
 ### 5.7 TC-SCAF — E-SCAFFOLD (the reference §7.7)
 
@@ -2700,6 +2725,13 @@ CLI also accepts), `epic:SLUG`, `SLUG/SID`.
 | TC-OBS-84 | this reference §9.1 / JSON renders tasks as `"#14"` | contract | cli | JSON output renders a task id as the string `"#14"`; the CLI accepts `14`, `#14`, `epic:SLUG` and `SLUG/SID` as refs, an unquoted `#` starting a shell comment | spec:§4 |
 | TC-OBS-85 | this reference §9.1 / `prime` is read-only except for creating the salt | contract | cli | `prime` on a tracker with no salt → the salt is created and nothing else is written; the verb's own body is otherwise read-only | spec:§6.1, §11.1 |
 | TC-OBS-86 | this reference §9.1 / `prime` is read-only except for creating the salt | contract | cli | the version gate escalates ahead of the body: a read verb against an older `user_version` migrates, then runs its body `query_only` | spec:§6.1, §8.6 |
+| TC-OBS-87 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | unit | fixed corpus of planted rows (no clock, no git object) built into a fresh database → serialize twice in ONE process → byte-equal; catches per-call iteration order | spec:§8.1, spec:§16 |
+| TC-OBS-88 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | unit | the same corpus built by TWO fresh processes, each into its own database → the two dumps' digests agree with each other and with the spawning process's; catches per-process randomness one process cannot observe | spec:§8.1, spec:§16 |
+| TC-OBS-89 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | unit | the same dump → no carriage return anywhere and a trailing newline; §8.1 fixes LF on every platform | spec:§8.1, spec:§16 |
+| TC-OBS-90 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | unit | corpus carrying case-twin keys (`Alpha`/`alpha`, `Research`/`research`) inserted out of primary-key order → the dump orders rows by BYTE, not by a locale-aware or case-folding collation, and emission order is the serializer's ORDER BY rather than insertion order | spec:§8.1, spec:§16 |
+| TC-OBS-91 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | unit | corpus of forward-slash roots and relpaths and stored date strings → the dump carries no backslash and copies every timestamp verbatim; neither the host separator nor a locale re-render reaches the bytes | spec:§8.1, spec:§16 |
+| TC-OBS-92 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | unit | corpus carrying a quote, the three NULL-bearing columns and the code points U+0080 and U+2028 → the doubled quote is the only escape, NULL is emitted bare, and both code points survive as UTF-8 bytes | spec:§8.1, spec:§16 |
+| TC-OBS-93 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | unit | each CI runner (ubuntu, macos, windows) recomputes the same corpus's dump digest and uploads it; a job needing all three requires exactly three digests and one distinct value. Nothing golden is committed — a stored digest would go stale on the next schema change and be refreshed by whoever broke it | spec:§8.1, spec:§16 |
 
 
 ## 9. The bulk producers
@@ -2810,6 +2842,8 @@ counterpart.
 | TC-IMP-61 | this reference §10.1 / What does not migrate | contract | cli | owner steer recorded in campaign prose → import → lands as a task/epic note and **no** unblock events row is written | spec:§10 |
 | TC-IMP-62 | this reference §10.1 / What does not migrate | contract | cli | corpus carrying a prose registry, a narrative planning document and per-file status headers with index-sync gates → import → nothing is inserted for any of the three | spec:§10 |
 | TC-IMP-63 | this reference §10.1 / Preconditions on the source | contract | cli | corpus whose closed epic still carries non-terminal task cards → import → inserted as given, no reconciliation by the importer; the inconsistency surfaces only at `verify` | spec:§10 |
+| TC-IMP-64 | this reference §10.1 / the source-file date bound | contract | unit | corpus file named `-oneline`, committed with a known author date → `firstCommitDate` → `git log --format=%aI --follow -- <file>` reads it as a PATH and returns the bound, while the control without the `--` is refused by git. The caller-supplied path is ADR-0001 class 1 since the 2026-08-10 widening | spec:§6.2, spec:§14, adr:0001 |
+| TC-IMP-65 | this reference §10.1 / commits-cell classification | contract | unit | option-shaped `commits` cells — including hex-only ones with a leading dash (`-e0decaf`, `-deadbee..-deadbef`) — → never classify as a citation, and `gitDate` on any non-citation class resolves nothing, so `git show -s --format=%aI <sha>^{commit}` never receives them. The argument is a REVISION, which `--` cannot defend (git reads a pathspec after it), so the defense is the shape bound; a bare sha still resolves, as the positive control shows | spec:§6.2, spec:§14, adr:0001 |
 
 ### 9.2 TC-LOAD — load (the reference §10.2)
 
@@ -3012,7 +3046,7 @@ decision.
 | Multi-writer merge, the web UI, doc-lint for prose, the prose/authoring layer, harness configuration beyond the three-branch fallback | P9 | the reference §11's stated v0 non-goals and exclusions |
 | Deferred verbs and machinery: `search`, `stats`, `events archive`, `gc`'s sweep and durable-role list, `redact`, `story move`/`split`, priority ordering, MCP, preupdate-hook auto-events, story-level artifact links, the `external` class's indirection | P9 | named deferrals with no v0 state; the two reserved boundaries that do bind v0 are covered (R9's zero boundary, the load high-water guard) |
 | `epic reopen` | P9 | not deferred — never (spec:§5, §17); its absence is asserted by TC-EPIC refusal rows rather than covered as a verb |
-| The POSIX-sh hook scripts on non-POSIX shells; platform-specific filesystem semantics | P9 | §9 states the hooks are exercised on POSIX runners; nothing platform-conditional is modeled by the reference |
+| The POSIX-sh hook scripts on non-POSIX shells; platform-specific filesystem semantics | P9 | §9 states the hooks are exercised on POSIX runners; nothing platform-conditional is modeled by the reference. One carve-out, named because §16 asks for it by name: the dump's byte equality ACROSS operating systems is covered, at TC-OBS-87…93 — the property is the serializer's, not the platform's, and its cross-runner half is a CI job rather than a `go test` |
 | R11's quoted-`#`-in-a-live-string residual | P9 | the reference §7.6.1 states it as an accepted residual; there is no contract to assert |
 | Performance and latency; concurrency beyond the stated same-machine migration races | P9 | the reference models neither; SS-55's write-verb race is pinned at the gate function `loserOutcome` (TC-DB-31), the race itself being unreachable in this build, and deeper interleavings are not enumerated |
 | The amendment-flow halves of #108, #109, #113, #116, #117 | P9 | their regression rows (§10) assert only the adjudicated halves; the halves awaiting a ruling have no contract yet to assert |
@@ -3041,22 +3075,22 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 16: **1568 cases** across 28 section prefixes —
-`contract` 1359, `char` 180, `regression` 29, and no `pending` row left.
+As of revision 20: **1586 cases** across 28 section prefixes —
+`contract` 1377, `char` 180, `regression` 29, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
 | TC-EPIC | 166 | TC-SALT | 19 |
-| TC-CRIT | 59 | TC-DB | 72 |
+| TC-CRIT | 59 | TC-DB | 74 |
 | TC-STORY | 110 | TC-SIDE | 55 |
 | TC-WLOG | 48 | TC-SKIP | 23 |
-| TC-TASK | 201 | TC-HOOKS | 49 |
+| TC-TASK | 201 | TC-HOOKS | 55 |
 | TC-TLINK | 45 | TC-SCAF | 46 |
 | TC-ART | 48 | TC-PAIR | 55 |
 | TC-ALINK | 21 | TC-DISP | 43 |
-| TC-PATH | 38 | TC-DIM | 74 |
-| TC-META | 55 | TC-OBS | 86 |
-| TC-EVENT | 49 | TC-IMP | 63 |
+| TC-PATH | 39 | TC-DIM | 74 |
+| TC-META | 55 | TC-OBS | 93 |
+| TC-EVENT | 49 | TC-IMP | 65 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 29 | TC-SW | 21 |
