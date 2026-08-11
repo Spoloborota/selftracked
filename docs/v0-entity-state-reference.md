@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 11, 2026-08-11.
+Revision 12, 2026-08-11.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -17,6 +17,8 @@ below; its recommendations 4–5 (switch and pairwise coverage) belong to
 phase 3, and no test design appears here. No source file, test, generated
 document or database was consulted, by design: an oracle that has seen the
 implementation cannot testify about it.
+
+## Revision history
 
 **Revision note.** The paragraph above describes **revision 1**, and it was
 true of it. Revision 2 applies task #99: the corrections the two phase-2
@@ -229,6 +231,17 @@ divergence-machine prose and its sidecar-**absent** cell. (b) One of
 revision 10's own rider-clearing sentences left `TC-HOOKS-49`
 "re-pinned" without the connector this document's convention gives it;
 it now reads re-pinned **on** `spec:§7 R11`.
+
+**Revision 12** is presentational and changes no cell: a pre-publication
+review of what a stranger meets on the hosting platform found this
+document's opening screen ran a long revision-history block with no
+navigational heading, so that history and the provenance-grammar,
+section-reference and contents blocks below it now carry headings of their
+own. No existing line moved, nothing was reworded, and no `SS-n` or `T-n`
+id was added, deleted or renumbered. The **Contents** list still enumerates
+only the numbered sections, as its own lead sentence scopes it.
+
+## Provenance grammar, section references, and contents
 
 **Provenance grammar.** Every row of every table carries a mark, and a
 claim without one is a defect in this document. **Seven** forms are in use

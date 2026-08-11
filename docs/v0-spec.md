@@ -1,6 +1,20 @@
 # selftracked v0 — Specification
 
-Status: **DRAFT, revision 3.79 — for owner review.** Revision history: rev 1 →
+This document is the specification of **selftracked** v0 — a local-first,
+git-native self-tracking and self-documentation core for repositories
+developed by a small crew (one or two people) through AI agents, whose
+primary *user is the agent* (§1). It is addressed to the owner, who reviews
+it (see the status line below), and to the implementation phase that is
+built from it and re-proves its driver-dependent claims (§16). Read §1,
+"What this is and why", first: the sections are numbered and cited as `§N`
+throughout, and the revision history below is a record of how the draft got
+here, not an introduction to it.
+
+Status: **DRAFT, revision 3.80 — for owner review.**
+
+## Revision history
+
+Revision history: rev 1 →
 five-lens adversarial critic round + paper-migration fit analysis + two
 research passes (see `docs/research/`) → rev 2 → second critic round with
 empirical schema testing + delta fit analysis → rev 3 → third (convergence)
@@ -388,7 +402,17 @@ sidecar, R1's first conjunct, the tracked dump's git diff
 (`dump-mutation-residue-stated`, §8.5; accepted by delegated ruling under the
 PO #139 autonomous regime, the owner's 2026-08-11 ruling leaving the hole
 open and parking a header row-count/checksum on the first §8.6 version bump)
-(rev 3.79) → this revision.
+(rev 3.79) → a presentational revision, and the only one so far: a
+pre-publication review of what a stranger meets on the hosting platform
+found that this document opened with four hundred lines of revision history
+before saying what it is, so an orientation paragraph now stands under the
+title and this history and the markers-and-provenance blocks carry headings
+of their own. No existing line moved, no sentence was reworded, and no
+normative statement changed — the delta is navigation, which is why the
+number moves by a hundredth and no amendment stands behind it
+(rev 3.80) → this revision.
+
+## Markers and provenance
 
 Markers: **[DECIDED]** — settled by the owner. **[RESOLVED-BY-EVIDENCE]** —
 adopts the verdict of documented research (cited); owner can veto.

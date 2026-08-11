@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 23, 2026-08-11.
+Revision 24, 2026-08-11.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -18,6 +18,9 @@ recommendations 4–5 (0-switch floor with reserved 1-switch escalation;
 pairwise across entity-state factors), which that document assigned to
 phase 3. **This document designed tests; phase 4 implements them.** The
 implementation vehicle, ordering and governance are phase 4's to settle.
+
+## Revision history
+
 Revision 2 records phase 4's first landing, task **#129**: the nine `pending`
 rows the load door's amendments carried are `contract`, and the four paired
 rows that pinned the pre-fix door are re-pointed at the amended contract.
@@ -245,6 +248,12 @@ required-rows check at step 3, and states exit 2 at step 2, where the
 whitelist's "hard refusal (exit 2)" is spelled out; the paragraph had put
 both on step 2. One row is edited, none added or removed, no class changes,
 and section 13's counts are unaffected.
+Revision 24 is presentational and adds no case: a pre-publication review of
+what a stranger meets on the hosting platform found this document's opening
+screen carried a fifteen-hundred-word revision-history run with no
+navigational heading, so the history now sits under a heading of its own.
+No existing line moved, nothing was reworded, and section 13's counts are
+untouched.
 
 ## 1. How to read this document
 
@@ -3118,7 +3127,7 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 23: **1587 cases** across 28 section prefixes —
+As of revision 24: **1587 cases** across 28 section prefixes —
 `contract` 1377, `char` 180, `regression` 30, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
