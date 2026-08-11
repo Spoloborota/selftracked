@@ -1,0 +1,283 @@
+# selftracked v0 — residue register and remediation spec
+
+Status: **DRAFT, revision 1 — for the critic round, then the owner.** No item
+in this document has been implemented. It exists because implementing a
+finding at the moment it is found spreads unreviewed decisions across a run;
+the owner's instruction of 2026-08-11 is that findings are collected here
+first, critiqued as a set, and implemented only afterwards. Tracker record:
+task **#167**, under epic `hardening`, story **S9** (consolidation and close
+audit, review tier FULL).
+
+Scope: everything discovered during the `hardening` run (stories S1–S8,
+2026-08-09 → 2026-08-11) that is **neither landed nor explicitly accepted**.
+A finding fixed inside its own landing, or accepted with a recorded reason,
+is not repeated here — those live in the tracker's DONE notes and in the
+stories' `review` fields.
+
+Out of scope, deliberately: the findings of the pre-publication disclosure
+audit. They map this project's own exposure surface and stay in the local
+untracked digest the owner reads before publishing; §6 records only the
+**process** conclusions that bear on the repository's own gates.
+
+## How to read an item
+
+Each item carries: what was found, the **evidence** (a command or a
+`file:line` verified when this document was written), why it matters, its
+**class**, and a **proposed disposition** — a proposal, not a decision.
+
+Classes: **code** (a defect in shipped behaviour) · **spec** (a sentence the
+documents owe) · **process** (a rule or gate that failed to prevent
+something) · **owner** (a judgment reserved to the owner) · **residue** (a
+gap that may be accepted as stated rather than closed).
+
+The critic round's job is to refute these, not to polish them. An item that
+survives refutation is implemented; an item that does not is struck with its
+reason recorded here.
+
+---
+
+## 1. Two verbs read like readers and are not
+
+**Found.** An implementer running S8-B ran `criteria check` believing it a
+read verb; it appended an events row, which its tail carried into the
+tracked dump and `STATE.md`. The S8 close reviewer, working under an
+explicitly read-only mandate, ran the property suite's red-proof toggle and
+wrote a `rapid` failure artifact into the tracked tree. Two agents, two
+different read-only mandates, one day.
+
+**Evidence.** `internal/verb/criteria.go:310` returns an `Event` from
+`criteriaCheck`'s write closure on a non-terminal epic (on a terminal epic
+the same function returns `errReportOnly` and records nothing — §6.4's own
+carve-out). `internal/verb/state_verb.go:32` — `stateRun` mutates no tracker
+row but rewrites the tracked `STATE.md`. Neither fact appears in
+`.claude/rules/selftracked.md`, whose only statement on the subject is that
+"the read verbs (`list`, `show`, `log`, `prime`) are cheaper" — a sentence
+about cost, not about safety.
+
+**Why it matters.** A critic that mutates the artifact under review has
+destroyed the property the review exists to establish, and neither agent
+noticed until after the fact. The rule file is the one document every fresh
+agent reads.
+
+**Class:** process. **Proposed disposition:** state the trap in
+`internal/scaffold/templates/claude_rule.md` and copy it to the installed
+`.claude/rules/selftracked.md` (the drift gate `scripts/check-installed-copies.sh`
+guards the pair, so the template is the side that changes). The sentence
+names the two verbs, says what each writes, and lists the verbs that touch
+nothing. Source-file citations do not belong in the template — an adopter
+installs the binary, not this source tree.
+
+**Open question for the critic:** is a rule sentence sufficient, or should
+the read-only contract be mechanical — e.g. a `--dry-run` on `criteria
+check`, or an environment flag a critic sets that makes every write verb
+refuse? A rule that depends on being read has already failed twice.
+
+## 2. The property suite writes its failure artifacts into the tracked tree
+
+**Found.** `SELFTRACKED_PROP_REDPROOF=1 go test ./test/prop` produces a
+`rapid` failure file under `test/prop/testdata/rapid/`. Nothing ignores it.
+
+**Evidence.** `git check-ignore -v test/prop/testdata/rapid/TestX-20260811.fail`
+→ no output, exit 1 (not ignored). The toggle is documented as a permanent
+part of the suite at `test/prop/prop_test.go:134-149`.
+
+**Why it matters.** The documented way to demonstrate the suite can fail
+leaves an untracked artifact in a repository whose working tree is expected
+to be clean, and `rapid`'s replay mechanism (TC-SW-21) depends on that file
+existing — so it cannot simply be deleted by the test.
+
+**Class:** process. **Proposed disposition:** decide between ignoring the
+path in `.gitignore` and directing the artifact elsewhere; the choice is
+constrained by TC-SW-21, whose contract is that a persisted failure replays.
+Whatever is chosen, `test/prop/prop_test.go`'s red-proof documentation says
+where the file lands and whether it is tracked.
+
+## 3. A stale in-code comment contradicts what landed
+
+**Found.** `internal/verify/verify_test.go:1310` describes the rule-fixture
+population as "Stage 0's fk plus every Stage-1 rule except R14, deferred to
+S8c". R14 landed: the same file at `:92` says the assertion "(the folded
+R14, S8c) now asserts STATE.md byte-equals its render."
+
+**Evidence.** Both lines read when this document was written; they
+contradict each other inside one file.
+
+**Why it matters.** Small, but it is the class this project has been burned
+by: a comment that describes an earlier world, read later as current fact.
+
+**Class:** code (comment). **Proposed disposition:** correct `:1310` to
+describe the landed state.
+
+## 4. `NOTICE` omits test-only dependencies, one of them weak-copyleft
+
+**Found.** S8-A added `pgregory.net/rapid v1.3.0` (MPL-2.0) — the first
+weak-copyleft library in the test path. `NOTICE` does not list it, and does
+not list the two test-only libraries that predate it.
+
+**Evidence.** `go.mod:16` (`pgregory.net/rapid v1.3.0`), `go.mod:13-14`
+(`github.com/rogpeppe/go-internal`, `github.com/stretchr/testify`). `NOTICE`
+read in full (26 lines): it lists build-time tools (golangci-lint GPL-3.0,
+govulncheck) and runtime dependencies linked into the binary (the four
+`modernc.org` libraries), and no test-only library. `scripts/check-pins.sh`
+grepped for a licence clause: none — nothing gates this.
+
+**Why it matters.** `NOTICE` already carries a build-time GPL tool *with a
+stated reason*, which sets the precedent that non-linked tooling is listed
+when the licence warrants a note. rapid is unmodified and not linked into
+the released binary, so the omission is defensible — but it is currently
+implicit, and the next test-only dependency inherits the same silence.
+
+**Class:** owner. **Proposed disposition:** the owner decides between
+listing test-only dependencies in `NOTICE` under their own heading with the
+not-linked reason stated, and stating once — in `NOTICE` itself — that
+test-only dependencies are deliberately not listed and why. Either closes
+the silence; the coordinating agent should not pick for the owner, because
+the choice is about what this project asserts publicly about its licensing.
+
+## 5. The dump's accepted mutation class owes a spec sentence
+
+**Found.** S8-A's mutation battery classifies 31 byte-level mutations of a
+valid dump. One — deleting a whole, internally consistent `task_links` row —
+is **accepted** by the load door and produces a different database. It is
+pinned as an explicit third expectation kind so a future widening shows as a
+diff, and the argument for accepting it is that §8.5's parser validates
+grammar and §7's DB-only rules validate internal consistency, so neither has
+an external truth against which a removed-but-consistent row is missing; the
+controls that do see it are §8.4's sidecar, R1's first check, and the
+tracked dump's own git diff.
+
+**Evidence.** The class table in `test/mutation/mutation_test.go`; the
+argument is recorded in the S8-A landing commit and in the test's own
+comment, and nowhere in `docs/v0-spec.md`.
+
+**Why it matters.** The load door's perimeter is a security boundary the
+spec describes at length. A stated boundary with an unstated hole is the
+shape this project's own §8.5 exists to avoid.
+
+**Class:** spec. **Proposed disposition:** one sentence in §8.5 naming the
+residue and its three watchers, through the amendment flow. Whether the hole
+should instead be *closed* is a separate question the critic round should
+put: a row-count or checksum in the dump header would close it, at the cost
+of a schema-version change.
+
+## 6. The pre-publication audit run did not close, and its evidence is unconfirmed
+
+**Found.** A full disclosure audit ran over the unpushed range on
+2026-08-10/11. Its structural validator closed at exit 0. Its **mandatory
+replay pass** — which re-executes a seeded sample of the recorded commands
+against the live repository and compares output with the recorded
+evidence — returned exit 4: **five rows sampled, none matched**.
+
+**Evidence.** The run's own artifacts, which are untracked by policy and
+named in the owner digest. Per the audit skill's contract, exit 4 is a
+BLOCKER-class integrity failure of the *run* and is not re-driven by the
+same actors, so it was not.
+
+**Why it matters, precisely.** No finding of that audit is machine-confirmed
+on the sampled rows; they rest on the units' word. Read-only diagnosis
+attributes all five diffs to recording form rather than to fabricated
+evidence — two because the repository moved past the audit's pinned HEAD
+after evidence collection, one because a command cell was declared in an
+abbreviated form the recorded output does not come from, two because prose
+and code fences were interleaved inside the salvage span — but "attributed"
+is not "verified". Separately, the commits made after the pinned HEAD were
+never audited at all.
+
+**Class:** process. **Proposed disposition:** none inside this repository —
+the audit tooling is the owner's, lives outside this tree, and was already
+corrected twice during this run. What belongs here is the standing
+consequence: **any statement this repository makes about having been audited
+before publication must name the run's replay status**, or it overstates. If
+the owner wants the run closed rather than caveated, that is a fresh run
+against the current HEAD after the evidence-format contract is tightened —
+work that is not this repository's.
+
+## 7. The epic's stories carry no definition of done
+
+**Found.** Every story of epic `hardening` (S1–S9) has an empty `dod` field.
+The phase-4 spec obliges the opposite: stories are created with DoDs derived
+from its §2, and "the DoD text of each story is owner-visible in the tracker
+before its work starts, per the standing rule that the implementing agent
+never edits its own stage's scope."
+
+**Evidence.** Task **#166**, filed 2026-08-11, carries the reproduction: the
+`dod` column read from the tracked dump for S7, S8 and S9 is empty in each.
+
+**Why it matters.** Eight stories were implemented and closed against the
+spec's §2/§3 text rather than against a tracker-visible DoD. The *gate* held
+— every close carries gate and review evidence — but the property the rule
+protects (scope fixed and visible before the implementer starts) did not.
+
+**Class:** process, with an owner half. **Proposed disposition:** two
+separable halves, and the critic round should keep them separate. (a)
+Backfill the DoDs for the record; for the eight closed stories this is
+documentation, and **S9's own DoD must not be written by S9's implementer**.
+(b) Decide whether the spec sentence should be amended to describe what this
+epic actually did — that half is the owner's and must not be self-resolved.
+
+## 8. Whitespace-only values pass the non-empty check on most flags
+
+**Found.** B6-L7B screened `--reason` and `--resolution` for whitespace-only
+values, as its task scoped. The wider class was left: `--why`, `--title`,
+`--goal`, `--evidence`, `--commits` and their siblings still accept a value
+that is non-empty by `len()` and empty in meaning.
+
+**Evidence.** Task **#163**, filed 2026-08-10, carries the enumeration
+instruction; the sites themselves are to be enumerated from the code by
+whoever implements it, not from that note.
+
+**Class:** code. **Proposed disposition:** one shared trimmed-non-empty
+predicate applied at the flag-reading doors, with the site list derived from
+the code. The critic round should ask whether any door legitimately wants a
+whitespace-only value — the answer is expected to be no, and an expected
+answer is exactly the kind a critic should try to break.
+
+## 9. The git-argv sweep's remainder
+
+**Found.** Task **#164** commissioned a sweep of every git subprocess site
+against ADR-0001's widened class 1. S8-B executed it: thirteen sites
+classified, five carrying a non-composed element, every one already
+defended, three defenses given tests they lacked. The task is still open
+because the sweep also **corrected its own commissioning note** — the note
+claimed a `--` terminator at a site where there is none and must be none,
+because git reads a pathspec after `--` and the argument there is a
+revision.
+
+**Evidence.** `docs/research/2026-08-11-git-argv-sweep.md` carries the table
+and the correction; the three new controls live in
+`internal/verb/git_argv_test.go`.
+
+**Class:** residue. **Proposed disposition:** close #164 against the landed
+sweep, and decide whether the "`--` defends paths; revisions are defended by
+shape or refusal" rule earned by that correction deserves a sentence in
+ADR-0001 beside the class-1 text it qualifies.
+
+## 10. A commit message misstates a count it can no longer correct
+
+**Found.** The S8-A landing commit message says the property suite declares
+"23 legal + 14 illegal action kinds". The code declares 24 and 16.
+
+**Evidence.** The S8 close reviewer extracted and deduplicated every `case`
+label in `applyLegal` and `applyIllegal` and reported 24 and 16; the
+discrepancy exists only in the commit message, which no source comment or
+design row repeats.
+
+**Class:** residue. **Proposed disposition:** accept as stated. Correcting
+it means rewriting a commit, and this project has already learned what a
+history rewrite costs — it invalidates signatures and the tracker's own
+commit citations. The correction is recorded in story S8's `review` field,
+which is where a reader of the tracker meets it.
+
+---
+
+## What this document does not claim
+
+It does not claim to be complete. It was assembled from one run's reviews
+and reports by an agent that participated in that run, which is the weakest
+possible provenance for a completeness claim — the critic round should treat
+"what is missing" as its first question, not its last. Three specific places
+to look: the four INFO findings the audit's own units filed but no ledger
+row cites; the parked task list, which has not been re-read against the
+epic's current state since S5; and the eight closed stories' `review`
+fields, which carry findings that were fixed at close and may have left
+residue nobody re-checked.
