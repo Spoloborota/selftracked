@@ -1,15 +1,20 @@
 # selftracked v0 — residue register and remediation spec
 
-Status: **DRAFT, revision 1 — for the critic round, then the owner.** No item
+Status: **DRAFT, revision 1** — for the critic round, then the coordinating
+agent's refute-by-default adjudication, then the owner's ratification of the
+two classes critic-protocol rule 6 reserves to him (an accepted deviation
+from the spec or the plan; any privacy- or security-class finding). No item
 in this document has been implemented. It exists because implementing a
 finding at the moment it is found spreads unreviewed decisions across a run;
 the owner's instruction of 2026-08-11 is that findings are collected here
 first, critiqued as a set, and implemented only afterwards. Tracker record:
-task **#167**, under epic `hardening`, story **S9** (consolidation and close
-audit, review tier FULL).
+task **#167**, epic `hardening`. The tasks schema carries no story column,
+so the task is not placed under a story; per the task's own note this
+document is input to story **S9** (consolidation and close audit, review
+tier FULL).
 
 Scope: everything discovered during the `hardening` run (stories S1–S8,
-2026-08-09 → 2026-08-11) that is **neither landed nor explicitly accepted**.
+2026-08-10 → 2026-08-11) that is **neither landed nor explicitly accepted**.
 A finding fixed inside its own landing, or accepted with a recorded reason,
 is not repeated here — those live in the tracker's DONE notes and in the
 stories' `review` fields.
@@ -275,9 +280,29 @@ which is where a reader of the tracker meets it.
 It does not claim to be complete. It was assembled from one run's reviews
 and reports by an agent that participated in that run, which is the weakest
 possible provenance for a completeness claim — the critic round should treat
-"what is missing" as its first question, not its last. Three specific places
-to look: the four INFO findings the audit's own units filed but no ledger
-row cites; the parked task list, which has not been re-read against the
-epic's current state since S5; and the eight closed stories' `review`
-fields, which carry findings that were fixed at close and may have left
-residue nobody re-checked.
+"what is missing" as its first question, not its last.
+
+That same participation is a constraint, not only a caveat. This register is
+S9's de facto work list, so the agent that drafted and adjudicated it must
+not implement the surviving items unmediated — non-negotiable #4 governs
+this document itself, not merely the definition-of-done sub-case item 7
+describes. The named mediation is the critic round's ledger discipline plus
+the owner's ratification of the two reserved classes.
+
+Three specific places to look: the four INFO findings the audit's own units
+filed but no ledger row cites; the parked task list, which was **not** re-read against the
+epic's current state since S5 — its security-adjacent members are tasks
+**#71**, **#72** and **#73** (the unbounded identifier, story-id and slug
+length classes, measured at up to ~200 KB of refusal output pushed into the
+session-start channel), and the phase-4 spec §7 already routes every parked
+pre-hardening task to post-close re-triage, which is where those three go;
+this register records the gap rather than implying the check happened; and
+the eight closed stories' `review` fields, whose findings were fixed at close: the paired today-truth rows for
+the three decision-gated cases — #113, the SS-16 half of #118, and #119 —
+were never independently re-walked after their rulings landed, and that
+re-walk rides S9's close audit.
+
+Nor does it claim the epic is at its gate. Epic `hardening`'s criteria 2–5
+currently stand unmet, with empty evidence cells in the tracker; recording
+their evidence via a programmatic recount is S9's own remaining work, not a
+lost obligation.
