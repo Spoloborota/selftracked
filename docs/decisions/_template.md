@@ -1,8 +1,8 @@
-# ADR NNNN: <short title of the decision>
+# ADR NNNN: `<short title of the decision>`
 
 - **Status:** proposed | accepted | superseded by ADR-NNNN
 - **Date:** YYYY-MM-DD (from `date`, never the session narrative)
-- **Deciders:** <who>
+- **Deciders:** `<who>`
 
 ## Context
 

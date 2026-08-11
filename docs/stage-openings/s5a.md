@@ -75,7 +75,7 @@ executable by S5a's verbs/pipeline.
 | INV-331 | ok | ok | create-bumps-seq-header-plus-entity-line |
 | INV-344 | ok | ok | write-verb-commit-then-render-temp-rename-then-sidecar |
 | INV-345 | ok | ok | crash-between-steps-leaves-stale-derived-next-write-heals |
-| INV-348 | ok | ok — the state-trails-git-by-one-commit property is observable at a write | ok | dump-refreshed-by-last-write-rides-next-commit |
+| INV-348 | ok | ok — the state-trails-git-by-one-commit property is observable at a write | dump-refreshed-by-last-write-rides-next-commit |
 | INV-352 | ok | ok | sidecar-mismatch-regenerates-in-memory-first |
 | INV-353 | ok | ok | dump-matches-sidecar-write-proceeds |
 | INV-355 | ok | ok | tracked-dump-changed-under-us-refuses-naming-load |

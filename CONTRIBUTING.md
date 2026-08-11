@@ -31,7 +31,7 @@ this project's normal mode. The conditions:
   command exited 0": `make gates` green locally is the floor, and an
   agent's assertion that something works is not evidence — the
   reviewer re-runs the commands.
-- Do not submit content whose license or origin you cannot certify —
+- **Do not submit content whose license or origin you cannot certify** —
   that is a DCO violation regardless of who or what produced it.
 
 ## The mechanics

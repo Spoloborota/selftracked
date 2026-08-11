@@ -1262,7 +1262,7 @@ Deferred verbs (§17): `search` (FTS5), `stats`, `events archive`, `redact`,
 
 ### 6.3 Examples
 
-```console
+```
 $ selftracked create --title "Extract dump writer into internal/dump" --epic v0-core
 #14
 $ selftracked story start v0-core S3

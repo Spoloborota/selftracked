@@ -38,7 +38,7 @@ line was dropped that changes a verdict.
 
 R13 is the advisory "an OPEN task has somewhere its narrative lives":
 
-```
+```sql
 -- internal/verify/rules_fs.go:303-305 (inside r13, lines 301-311)
 SELECT t.id FROM tasks t
 WHERE t.status = 'OPEN' AND NOT EXISTS (
@@ -89,7 +89,7 @@ Surfaces checked and also silent: `prime`, `list`, `show --json`,
 explicit, force-flagged act. The question is only whether the *advisory
 census* should notice afterwards.
 
-### Options
+### Options for Question A
 
 | | Behaviour | Cost | Consequence |
 |---|---|---|---|
@@ -223,7 +223,7 @@ epic_criteria('v0-bootstrap', 2, '$ selftracked verify', met=1,
 One `criteria check v0-bootstrap` executed while the gates are not green
 overwrites that close-time evidence, on this repository, today.
 
-### Options
+### Options for Question B
 
 **B1 — terminal means write-locked.** Refuse the mutating verbs on
 CLOSED/DISSOLVED epics, preserving the two sanctioned exceptions: V-rows
@@ -269,7 +269,7 @@ repair verbs carved out, or B4's correction shape to replace them.
 
 **B1 — verb guards.** One shared helper refusing on terminal epics:
 
-```
+```json
 {"code":"terminal","message":"epic:<slug> is CLOSED; post-close work is V-rows (worklog add --story V-N) or a correction row"}
 ```
 
