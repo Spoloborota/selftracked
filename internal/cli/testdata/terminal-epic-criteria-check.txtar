@@ -51,6 +51,8 @@ cp STATE.md state-verb.md
 expectexit 0 selftracked criteria check byverb
 stdout 'criterion 1: PASS'
 stdout 'results reported, not recorded'
+# The report-only path reports; it does not summarise a run it did not record.
+! stdout 'counted, not judged'
 cmp .selftracked/dump.sql dump-verb.sql
 cmp .selftracked/dump.hash hash-verb.txt
 cmp STATE.md state-verb.md

@@ -249,26 +249,40 @@ func criteriaMet(e *cli.Env, slug, seqTok, evidence string) error {
 	return nil
 }
 
-// reportCheck writes the check's own account: the per-criterion lines and,
-// on a terminal epic, the disclaimer that nothing was recorded. Under
-// --json the two are FIELDS of one document rather than two printed lines,
-// since a JSON answer is one value and nothing beside it (§6.1, task #108).
-func reportCheck(e *cli.Env, slug string, output []string, reportOnly bool) error {
+// reportCheck writes the check's own account: the per-criterion lines and
+// then a summary — what executed, what passed, and how many owner-attested
+// criteria were counted and left alone — or, on a terminal epic, the
+// disclaimer that nothing was recorded. The summary is what an epic with no
+// runnable criterion has to show for a run that still wrote an events row;
+// its attested tally is information and never a verdict, because an
+// attested criterion is close condition (3)'s to judge (§6.2). Under --json
+// these are FIELDS of one document rather than printed lines, since a JSON
+// answer is one value and nothing beside it (§6.1, task #108).
+func reportCheck(e *cli.Env, slug string, output []string, counts checkCounts, reportOnly bool) error {
 	if e.JSON {
 		if output == nil {
 			output = []string{} // an epic with no runnable criterion marshals [], never null
 		}
+		doc := map[string]any{jsonEpicKey: slug, "output": output, "report_only": reportOnly}
+		if !reportOnly {
+			doc["runnable_executed"] = counts.executed
+			doc["runnable_passed"] = counts.passed
+			doc["attested_not_judged"] = counts.attested
+		}
 
-		return printJSON(e, map[string]any{
-			jsonEpicKey: slug, "output": output, "report_only": reportOnly,
-		})
+		return printJSON(e, doc)
 	}
 	for _, l := range output {
 		_, _ = fmt.Fprintln(e.Stdout, l)
 	}
 	if reportOnly {
 		_, _ = fmt.Fprintf(e.Stdout, "epic:%s is terminal: results reported, not recorded\n", slug)
+
+		return nil
 	}
+	_, _ = fmt.Fprintf(e.Stdout,
+		"epic:%s: %d runnable criterion(s) executed, %d passed; %d owner-attested criterion(s) counted, not judged\n",
+		slug, counts.executed, counts.passed, counts.attested)
 
 	return nil
 }
@@ -277,6 +291,7 @@ func reportCheck(e *cli.Env, slug string, output []string, reportOnly bool) erro
 // engine runs inside epic close's condition (3).
 func criteriaCheck(e *cli.Env, slug string) error {
 	var output []string
+	var counts checkCounts
 	var failed, reportOnly bool
 	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
 		ctx := context.Background()
@@ -293,11 +308,12 @@ func criteriaCheck(e *cli.Env, slug string) error {
 		// Standalone check: only a failed RUNNABLE criterion is a
 		// failure; unmet owner-attested criteria belong to the epic
 		// close's condition (3), not to this verb (§6.2, task #7).
-		_, failedRuns, out, err := runCriteria(ctx, tx, slug, !terminal)
+		_, failedRuns, out, cnt, err := runCriteria(ctx, tx, slug, !terminal)
 		if err != nil {
 			return nil, err
 		}
 		output = out
+		counts = cnt
 		failed = len(failedRuns) > 0
 		if terminal {
 			// "Records NOTHING" is the whole sentence: the criteria rows
@@ -315,7 +331,7 @@ func criteriaCheck(e *cli.Env, slug string) error {
 	if err != nil {
 		return err
 	}
-	if err := reportCheck(e, slug, output, reportOnly); err != nil {
+	if err := reportCheck(e, slug, output, counts, reportOnly); err != nil {
 		return err
 	}
 	if failed {

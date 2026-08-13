@@ -41,7 +41,7 @@ func closeBlockers(ctx context.Context, tx *sql.Tx, slug string) ([]string, []st
 	}
 
 	// (3) criteria: runnables re-executed now, non-runnables met=1.
-	attested, failedRuns, output, err := runCriteria(ctx, tx, slug, true)
+	attested, failedRuns, output, _, err := runCriteria(ctx, tx, slug, true)
 	checkBlockers := make([]string, 0, len(attested)+len(failedRuns))
 	checkBlockers = append(checkBlockers, attested...)
 	checkBlockers = append(checkBlockers, failedRuns...)
@@ -135,16 +135,20 @@ func storyConditions(ctx context.Context, tx *sql.Tx, slug string) ([]string, er
 // lines come back, but nothing is written. That branch exists for a
 // terminal epic's `criteria check`, whose acceptance record must survive
 // the diagnostic (amendment `terminal-epics-refuse-reopening-writes`).
-func runCriteria(ctx context.Context, tx *sql.Tx, slug string, persist bool) ([]string, []string, []string, error) {
+func runCriteria(
+	ctx context.Context, tx *sql.Tx, slug string, persist bool,
+) ([]string, []string, []string, checkCounts, error) {
 	var attested, failedRuns, output []string
+	var counts checkCounts
 	crits, err := loadCriteria(ctx, tx, slug)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, counts, err
 	}
 	stopped := false
 	for _, c := range crits {
 		cmd, isRunnable := runnableCommand(c.criterion)
 		if !isRunnable {
+			counts.attested++
 			if c.met != 1 {
 				attested = append(attested,
 					fmt.Sprintf("(3) criterion %d is owner-attested and not met", c.seq))
@@ -156,7 +160,7 @@ func runCriteria(ctx context.Context, tx *sql.Tx, slug string, persist bool) ([]
 		}
 		line, blocker, err := runOne(ctx, tx, slug, c.seq, cmd, persist)
 		if err != nil {
-			return nil, nil, nil, err
+			return nil, nil, nil, counts, err
 		}
 		output = append(output, line)
 		if blocker != "" {
@@ -164,7 +168,21 @@ func runCriteria(ctx context.Context, tx *sql.Tx, slug string, persist bool) ([]
 			stopped = true
 		}
 	}
-	return attested, failedRuns, output, nil
+	counts.executed = len(output)
+	counts.passed = counts.executed - len(failedRuns)
+
+	return attested, failedRuns, output, counts, nil
+}
+
+// checkCounts is what one pass can honestly be counted as: the runnable
+// criteria that EXECUTED (stop-at-first-failure leaves later ones out of
+// both counts), how many of those passed, and the owner-attested criteria
+// the pass counted without judging — attested is a tally, never a verdict,
+// since those belong to close condition (3).
+type checkCounts struct {
+	executed int
+	passed   int
+	attested int
 }
 
 type crit struct {

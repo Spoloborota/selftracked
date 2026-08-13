@@ -10,6 +10,9 @@ expectexit 0 selftracked criteria add crit --text '$ false'
 expectexit 1 selftracked criteria check crit
 stdout 'criterion 1: PASS'
 stdout 'criterion 3: FAIL'
+# The summary counts the run: criterion 2 is attested, so two runnables
+# executed and one of them passed.
+stdout 'epic:crit: 2 runnable criterion\(s\) executed, 1 passed; 1 owner-attested criterion\(s\) counted, not judged'
 grep 'PASS true @' .selftracked/dump.sql
 
 # met is for owner-attested criteria only; runnables refuse.
@@ -41,3 +44,19 @@ expectexit 0 selftracked criteria add attested --text '$ true'
 expectexit 0 selftracked criteria add attested --text 'the owner still has homework'
 expectexit 0 selftracked criteria check attested
 stdout 'criterion 1: PASS'
+
+# An epic whose criteria are ALL owner-attested still runs, and still writes
+# an events row: the summary is what the run has to show for itself, and it
+# counts the attested criteria without judging them.
+expectexit 0 selftracked epic create quiet --goal g
+expectexit 0 selftracked criteria add quiet --text 'the owner will decide later'
+expectexit 0 selftracked criteria check quiet
+stdout 'epic:quiet: 0 runnable criterion\(s\) executed, 0 passed; 1 owner-attested criterion\(s\) counted, not judged'
+! stdout 'met'
+grep 'check: 0 line' .selftracked/dump.sql
+
+# The same counts ride the --json document beside `output`.
+expectexit 0 selftracked criteria check quiet --json
+stdout '"attested_not_judged":1'
+stdout '"runnable_executed":0'
+stdout '"runnable_passed":0'
