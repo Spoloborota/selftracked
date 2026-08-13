@@ -160,8 +160,19 @@ func TestPrimeCaps(t *testing.T) {
 			`INSERT INTO stories (epic, id, title, status) VALUES ('`+slug+`','S1','wip','IN-PROGRESS')`,
 		)
 	}
+	// Three BACKLOG epics; the slug list caps at 2 while the total keeps 3.
+	for _, slug := range []string{"b1", "b2", "b3"} {
+		primeExec(t, dir,
+			`INSERT INTO epics (slug, goal, status, created_at) VALUES ('`+slug+`','g','BACKLOG','d')`)
+	}
 	out := buildFromDB(t, dir)
 
+	if !reflect.DeepEqual(out.EpicsBacklog, []string{"b1", "b2"}) {
+		t.Fatalf("epics_backlog = %v, want [b1 b2] (slug ASC, capped)", out.EpicsBacklog)
+	}
+	if out.Totals.EpicsBacklog != 3 {
+		t.Fatalf("totals.epics_backlog = %d, want the full 3", out.Totals.EpicsBacklog)
+	}
 	if len(out.Triage) != 2 {
 		t.Fatalf("triage capped to %d, want 2", len(out.Triage))
 	}

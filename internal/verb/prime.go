@@ -300,22 +300,21 @@ func fillEpicLists(ctx context.Context, db *sql.DB, out *primeOutput, capN int) 
 	return nil
 }
 
+// cappedSlugs reads the capped list and its uncapped total from ONE
+// statement: the window count is evaluated over every matching row before
+// LIMIT truncates, so the pair cannot tear between two read transactions.
 func cappedSlugs(ctx context.Context, db *sql.DB, status string, capN int) ([]string, int, error) {
-	var total int
-	if err := db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM epics WHERE status = ?`, status).Scan(&total); err != nil {
-		return nil, 0, fmt.Errorf("prime: epic count: %w", err)
-	}
 	rows, err := db.QueryContext(ctx,
-		`SELECT slug FROM epics WHERE status = ? ORDER BY slug LIMIT ?`, status, capN)
+		`SELECT slug, COUNT(*) OVER () FROM epics WHERE status = ? ORDER BY slug LIMIT ?`, status, capN)
 	if err != nil {
 		return nil, 0, fmt.Errorf("prime: epic list: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	var slugs []string
+	var total int
 	for rows.Next() {
 		var s string
-		if err := rows.Scan(&s); err != nil {
+		if err := rows.Scan(&s, &total); err != nil {
 			return nil, 0, fmt.Errorf("prime: epic list: %w", err)
 		}
 		slugs = append(slugs, s)
@@ -344,19 +343,18 @@ func cappedSlugs(ctx context.Context, db *sql.DB, status string, capN int) ([]st
 // total below reads in the negative — the column is NOT NULL with an empty
 // default, so "not parked" is one value and not a NULL case.
 func fillTaskLists(ctx context.Context, db *sql.DB, out *primeOutput, capN int) error {
-	ready, nReady, err := cappedTaskRefs(ctx, db, `SELECT id FROM v_ready`, `SELECT COUNT(*) FROM v_ready`, capN)
+	ready, nReady, err := cappedTaskRefs(ctx, db,
+		`SELECT id, COUNT(*) OVER () FROM v_ready ORDER BY id`, capN)
 	if err != nil {
 		return err
 	}
 	triage, nTriage, err := cappedTaskRefs(ctx, db,
-		`SELECT id FROM tasks WHERE status = 'NEEDS-TRIAGE' AND parked = '' ORDER BY id`,
-		`SELECT COUNT(*) FROM tasks WHERE status = 'NEEDS-TRIAGE' AND parked = ''`, capN)
+		`SELECT id, COUNT(*) OVER () FROM tasks WHERE status = 'NEEDS-TRIAGE' AND parked = '' ORDER BY id`, capN)
 	if err != nil {
 		return err
 	}
 	inReview, nInReview, err := cappedTaskRefs(ctx, db,
-		`SELECT id FROM tasks WHERE status = 'IN-REVIEW' ORDER BY id`,
-		`SELECT COUNT(*) FROM tasks WHERE status = 'IN-REVIEW'`, capN)
+		`SELECT id, COUNT(*) OVER () FROM tasks WHERE status = 'IN-REVIEW' ORDER BY id`, capN)
 	if err != nil {
 		return err
 	}
@@ -371,22 +369,20 @@ func fillTaskLists(ctx context.Context, db *sql.DB, out *primeOutput, capN int) 
 	return nil
 }
 
-// cappedTaskRefs runs listQ (which must already order id ASC or be a
-// pre-ordered view) with a LIMIT, and countQ for the full total.
-func cappedTaskRefs(ctx context.Context, db *sql.DB, listQ, countQ string, capN int) ([]string, int, error) {
-	var total int
-	if err := db.QueryRowContext(ctx, countQ).Scan(&total); err != nil {
-		return nil, 0, fmt.Errorf("prime: task count: %w", err)
-	}
+// cappedTaskRefs runs listQ — which must select the id and a `COUNT(*) OVER
+// ()` total, ordered id ASC — with a LIMIT. List and total come from that one
+// statement, so the pair cannot tear between two read transactions.
+func cappedTaskRefs(ctx context.Context, db *sql.DB, listQ string, capN int) ([]string, int, error) {
 	rows, err := db.QueryContext(ctx, listQ+` LIMIT ?`, capN)
 	if err != nil {
 		return nil, 0, fmt.Errorf("prime: task list: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	var refs []string
+	var total int
 	for rows.Next() {
 		var id int64
-		if err := rows.Scan(&id); err != nil {
+		if err := rows.Scan(&id, &total); err != nil {
 			return nil, 0, fmt.Errorf("prime: task list: %w", err)
 		}
 		refs = append(refs, ref.TaskRef(id))
