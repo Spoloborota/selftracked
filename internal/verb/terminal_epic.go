@@ -88,7 +88,7 @@ func refuseTerminalEpicExcept(ctx context.Context, tx *sql.Tx, slug, verb string
 		}
 	}
 	return refuse("terminal", "epic:%s is %s; %s — %s cannot reopen a closed record",
-		slug, status, terminalEpicRoutes(status), verb)
+		bounded(slug), status, terminalEpicRoutes(status), verb)
 }
 
 // terminalEpicRoutes names the post-close vocabulary that the epic's OWN

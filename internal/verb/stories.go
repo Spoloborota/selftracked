@@ -286,9 +286,10 @@ func storyStart(e *cli.Env, slug, sid string) error {
 			// a self-edge is named as the no-op it is.
 			if wip == sid {
 				return nil, refuse("wip",
-					"story %s is already IN-PROGRESS in epic %q; story start applies from READY", sid, slug)
+					"story %s is already IN-PROGRESS in epic %q; story start applies from READY", sid, bounded(slug))
 			}
-			return nil, refuse("wip", "WIP limit: story %s is IN-PROGRESS in epic %q — finish or block it first", wip, slug)
+			return nil, refuse("wip",
+				"WIP limit: story %s is IN-PROGRESS in epic %q — finish or block it first", wip, bounded(slug))
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("story start: %w", err)

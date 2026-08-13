@@ -176,7 +176,7 @@ func requireClosedEpic(ctx context.Context, tx *sql.Tx, slug string) error {
 			return err
 		}
 		return refuse("not-closed",
-			"V-rows are post-close validation; epic %q is %s%s", slug, status, routes)
+			"V-rows are post-close validation; epic %q is %s%s", bounded(slug), status, routes)
 	}
 	return nil
 }
@@ -278,18 +278,19 @@ func closedEpicRouteClause(ctx context.Context, q rules.Querier, slug string) (s
 func dissolvedEpicRouteClause(slug string) string {
 	return fmt.Sprintf("; a correction row (worklog add %q --story SID --state ST --corrects N)"+
 		" is the only append a DISSOLVED epic admits"+
-		" — V-rows are CLOSED-only and every story route is refused here", slug)
+		" — V-rows are CLOSED-only and every story route is refused here", bounded(slug))
 }
 
 // deadZoneClause names both sanctioned routes out of the window in which
 // an epic's stories are all terminal, and marks which authority each needs
 // (§6.2). It is the only branch of the clause that involves the owner.
 func deadZoneClause(slug string) string {
+	epic := bounded(slug)
 	return fmt.Sprintf("; epic %q has no story in a non-terminal status"+
 		" — a new story (story add %q --title T, then story ready and story start)"+
 		" is a scope change and the owner's call;"+
 		" work that does not advance this epic's goal is a standalone task"+
-		" (create --title T)", slug, slug)
+		" (create --title T)", epic, epic)
 }
 
 // storyRouteClause names one existing story and the transition that turns
@@ -316,19 +317,20 @@ func deadZoneClause(slug string) string {
 // agent reads. %q renders those as escapes and still yields a
 // copy-pasteable CLI token.
 func storyRouteClause(slug string, s rules.Story) string {
-	head := fmt.Sprintf("; story %q of epic %q is %s", s.ID, slug, s.Status)
+	epic := bounded(slug)
+	head := fmt.Sprintf("; story %q of epic %q is %s", s.ID, epic, s.Status)
 	switch s.Status {
 	case rules.StoryPlanned:
 		return head + fmt.Sprintf(" — story ready %q %q, then story start %q %q",
-			slug, s.ID, slug, s.ID)
+			epic, s.ID, epic, s.ID)
 	case rules.StoryReady:
-		return head + fmt.Sprintf(" — story start %q %q", slug, s.ID)
+		return head + fmt.Sprintf(" — story start %q %q", epic, s.ID)
 	case rules.StoryBlocked:
 		return head + fmt.Sprintf(" — story unblock %q %q --resolution TEXT, then story start %q %q",
-			slug, s.ID, slug, s.ID)
+			epic, s.ID, epic, s.ID)
 	case rules.StoryInProgress:
 		return head + fmt.Sprintf(" and already holds the WIP slot"+
-			" — story done %q %q --commits RANGE --gate G writes the episode", slug, s.ID)
+			" — story done %q %q --commits RANGE --gate G writes the episode", epic, s.ID)
 	default:
 		// Unreachable: StoryToOffer returns only the four above. A status
 		// added to the schema without a route lands here, and naming the

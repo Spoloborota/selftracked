@@ -1073,10 +1073,12 @@ const editPrefix = 40
 // bounded is the project's one truncation. Besides the edit events above it
 // bounds the values `import`'s identifier refusals quote back (task #63),
 // the value `config set` quotes in a domain refusal (task #131), and every
-// refusal that echoes an argv identifier the tracker resolved to nothing —
-// a slug, a story id, an artifact reference, a flag token (task #73): same
-// reason, a different sink — a message an agent reads rather than a row it
-// stores.
+// refusal that echoes an argv identifier — a slug, a story id, an artifact
+// reference, a flag token (task #73) — whether or not the tracker resolved
+// it to a row: what the message repeats is the ARGV value either way, so
+// the sink is the same — a message an agent reads rather than a row it
+// stores. A refusal that quotes a STORED value is not this: the row's own
+// length is the tracker's to bound, elsewhere.
 //
 // It cuts by RUNE, the way internal/pathroot's Quote and the load parser's
 // clip do: the inputs are corpus- and argv-supplied text, and a multi-byte

@@ -201,7 +201,7 @@ func epicDissolve(e *cli.Env, slug, why string) error {
 			return nil, err
 		} else if len(blockers) > 0 {
 			return nil, refuse("blocked", "epic:%s cannot dissolve:\n  %s",
-				slug, strings.Join(blockers, "\n  "))
+				bounded(slug), strings.Join(blockers, "\n  "))
 		}
 		if err := dissolveStories(ctx, tx, slug, why); err != nil {
 			return nil, err
@@ -403,10 +403,10 @@ func closableStatus(ctx context.Context, tx *sql.Tx, slug string) error {
 		return fmt.Errorf("close: %w", err)
 	}
 	if status == epicBacklog {
-		return refuse("blocked", "epic:%s is BACKLOG — it never ran; dissolve it instead", slug)
+		return refuse("blocked", "epic:%s is BACKLOG — it never ran; dissolve it instead", bounded(slug))
 	}
 	if status != epicActive && status != epicPaused {
-		return refuse("blocked", "epic:%s is %s; close works from ACTIVE or PAUSED", slug, status)
+		return refuse("blocked", "epic:%s is %s; close works from ACTIVE or PAUSED", bounded(slug), status)
 	}
 	return nil
 }
@@ -430,7 +430,7 @@ func epicClose(e *cli.Env, slug string) error {
 		if len(blockers) > 0 {
 			// The COMPLETE blocker list, not the first hit (§6.4).
 			return nil, refuse("blocked", "epic:%s cannot close:\n  %s",
-				slug, strings.Join(blockers, "\n  "))
+				bounded(slug), strings.Join(blockers, "\n  "))
 		}
 
 		if _, err := tx.ExecContext(ctx,
