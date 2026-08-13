@@ -61,3 +61,31 @@ stderr 'no \.selftracked/dump\.sql to load; a tracker exists at \.\./\.\.'
 cd ..
 expectexit 1 selftracked list
 stderr 'a tracker exists at \.\. — run selftracked from that directory'
+
+# A symlinked working directory (task #88): the walk resolves the working
+# directory physically, so the distance it names counts REAL parents. Reached
+# as $WORK/other/link/deep — a symlinked route to sub/deep — the refusal still
+# says "../..", and the hint is the reason it can be trusted: a shell's default
+# logical `cd ../..` from that route lands on $WORK/other, one level BELOW the
+# root and beside it, where a sibling tracker would capture the reader. Only
+# `cd -P ../..` walks the parents the refusal counted.
+cd $WORK
+mkdir other
+symlink other/link -> ../sub
+cd other/link/deep
+expectexit 1 selftracked list
+stderr '"code":"not-found"'
+stderr 'no \.selftracked/db\.sqlite here; a tracker exists at \.\./\.\. — run selftracked from that directory \(a physical path; use ''cd -P'' to follow it through a symlink\)'
+! stderr 'init'
+
+# Load's own first clause carries the same hint.
+expectexit 1 selftracked load
+stderr 'no \.selftracked/dump\.sql to load; a tracker exists at \.\./\.\. — run selftracked from that directory \(a physical path; use ''cd -P'' to follow it through a symlink\)'
+! stderr 'init'
+
+# The hazard, demonstrated: following "../.." logically leaves the reader at
+# $WORK/other, from which the walk names a DIFFERENT distance — proof that the
+# logical route did not arrive at the root the first refusal pointed to.
+cd ../..
+expectexit 1 selftracked list
+stderr 'a tracker exists at \.\. — run selftracked from that directory'

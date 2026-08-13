@@ -44,11 +44,13 @@ func Verb() cli.Verb {
 // clause: a missing DUMP is a different fact from a missing database, and
 // this message never advised `init` — but run from a subdirectory it still
 // owes the reader the root the walk found (amendment
-// `resolution-names-the-root-it-found`).
+// `resolution-names-the-root-it-found`), and with it the same
+// physical-distance hint the shared refusal carries.
 func noDumpMessage(dumpPath string) string {
 	msg := "no " + dumpPath + " to load"
 	if root := instance.AncestorTracker(); root != "" {
-		msg += "; a tracker exists at " + root + " — run selftracked from that directory"
+		msg += "; a tracker exists at " + root +
+			" — run selftracked from that directory" + instance.PhysicalHint
 	}
 	return msg
 }

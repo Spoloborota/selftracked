@@ -40,6 +40,12 @@ const (
 	dumpFileName = "dump.sql"
 )
 
+// PhysicalHint is the clause every §6.1 refusal that names a found root
+// appends to it. It is a constant rather than a literal per site because
+// the sites compose their own first clauses but must state the SAME thing
+// about the distance they print, and two copies of a sentence drift.
+const PhysicalHint = " (a physical path; use 'cd -P' to follow it through a symlink)"
+
 // Digest returns the tracker identity §11.1 specifies: the leading 48 bits
 // of SHA-256(salt || path) as 12 hex characters. dir is the instance
 // directory as the verb resolves it (".selftracked"). The path half is the
@@ -243,11 +249,15 @@ func trackerAt(dir string) (bool, bool) {
 // in an ancestor the message names that root and never mentions `init` —
 // a reader following that advice would create a second, nested tracker —
 // and with none anywhere up the tree the historical message stands
-// verbatim, because there `init` is correct advice.
+// verbatim, because there `init` is correct advice. The distance it names
+// is counted on the physical path the walk resolves, so the message says
+// so: from a symlinked working directory only `cd -P` follows that
+// distance to the root the walk found, where a shell's default logical
+// `cd` can land on a sibling directory holding a different tracker.
 func NotFoundMessage(missing string) string {
 	if root := AncestorTracker(); root != "" {
 		return "no " + missing + " here; a tracker exists at " + root +
-			" — run selftracked from that directory"
+			" — run selftracked from that directory" + PhysicalHint
 	}
 	return "no " + missing + " here; run selftracked init first"
 }
