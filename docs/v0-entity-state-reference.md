@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 16, 2026-08-13.
+Revision 17, 2026-08-13.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -298,6 +298,20 @@ card, state or invariant moves, and R2's own model is untouched: the
 amendment changes neither its predicate nor its message nor its `--fast`
 partition, and adds no ephemeral exemption. The specification this document
 is read against is now **revision 3.85**.
+
+**Revision 17** applies one amendment to §9's observation surfaces:
+`show-surfaces-what-the-row-stores` (spec rev 3.86, two owner rulings on
+tasks #30 and #42, bundled by the owner as one read-surface amendment)
+gives `show` four columns the schema fills and no reader printed — a
+DUPLICATE task's `dup_of` and a story's `dod`, `consumes` and `produces`,
+each absent when unset, none of them clipped. Two places change: the
+`show <ref>` row of §9's table gains them in both its cells, and §9.1's
+reading rule that this text is "fetched per entity via `show`/`log`"
+records that the redirect only now delivers — `show` omitted the DoD and
+`log` clips it at 40 runes. No `SS-n`/`T-n` id is added, removed or
+renumbered, no card, state or invariant moves, and no entry opens or
+closes: this amendment answers no question of this document's own. The
+specification this document is read against is now **revision 3.86**.
 
 ## Provenance grammar, section references, and contents
 
@@ -3403,7 +3417,7 @@ text on stdout at exit 0 rather than an error at all `spec:§6.1`,
 |---|---|---|---|
 | `prime` | The session-start digest, fourteen fields: `instance`, `epics_active[]`, `epics_paused[]`, `epics_backlog[]`, `ready[]`, `triage[]`, `in_review[]`, `stale[]`, `dump_divergence`, `dump_requires_newer_binary`, `migrated` (**present only when this invocation migrated**), `sprint_goals[]`, `notices[]`, `totals{}` — listed in an order honouring the two adjacencies §11.1 pins: `instance` is the **first field of the payload struct, immediately before `epics_active[]`**, and `notices[]` sits **immediately after `sprint_goals[]` and before `totals{}`** | Backlog-type lists capped at `prime_cap` (default 20): id ASC, `stale[]` path ASC, slug ASC for epic lists. `sprint_goals[]`, `epics_active[]` and `notices[]` are **never capped**. Field order is contractual, and the two adjacencies above are pinned outright; what is stated by reference to the payload struct rather than by the section's own enumeration is the order of everything else: `T-8` | spec:§11.1 |
 | `prime` human digest | The same content rendered for a human; **explicitly outside the stable contract**, and the place each notice becomes a sentence before its counter line | `instance` is the first token of the first line, before `active epics:` | spec:§11.1 |
-| `show <ref>` | One entity, both link directions: a task or epic lists its linked artifacts (forward), an artifact lists its linked tasks and epics (reverse), a story shows its episodes | Artifacts ordered class → scope → relpath; archived marked `(role, archived)` | spec:§6.2 |
+| `show <ref>` | One entity, both link directions: a task or epic lists its linked artifacts (forward), an artifact lists its linked tasks and epics (reverse), a story shows its episodes. It also exposes four columns the schema fills and no other reader prints (amendment `show-surfaces-what-the-row-stores`, spec rev 3.86): a **DUPLICATE** task names its canonical as `dup-of:#NN` / the `dup_of` key, read from `tasks.dup_of` directly — a second, independent reader beside `rel tree`'s reading of the `duplicates` link R7 pairs it with — and a **story** prints `dod`, `consumes` and `produces` when non-empty. Absence is contractual on all four: a non-duplicate and an empty field print no line and carry no key | Artifacts ordered class → scope → relpath; archived marked `(role, archived)`. The story's three fields ride **above** the episode list; none of the four fields is clipped — §11.1's render bound governs the channels that render automatically and in aggregate, not this one-entity pull surface | spec:§6.2 |
 | `list` / `ready` | The backlog and the ready frontier; `ready` is `v_ready` (OPEN, unparked, every `depends` target terminal) | `ready`: id order, stated for the view itself and in the verb's own row; `list`'s ordering is stated nowhere (`SS-48`) — `v_backlog` carries `ORDER BY id`, but no section ties the verb to the view. v0 has no priority or rank ordering either (a named deferral) | spec:§5, §6.2, §17 |
 | `epic list [--active]` / `epic show SLUG` | Epics, and one epic with its criteria, stories and linked artifacts | Whether terminal epics appear by default is `SS-21`. `epic show`'s **artifact ordering is stated** — class → scope → relpath, archived marked `(role, archived)` — in the same §6.2 clause that states it for `show`; what is stated for neither surface is an ordering over epics, criteria or stories, or any cap: `SS-48` | spec:§6.2 |
 | `log <ref> [--limit N]` | The events trail for one entity — the ratification record, where superseded verdicts survive | Filtered by the `events_entity` index; beyond that filter no ordering is stated for the output (`SS-48`), and `--limit`'s value when the flag is omitted is `SS-41` | spec:§5.9, §6.2 |
@@ -3429,7 +3443,7 @@ text on stdout at exit 0 rather than an error at all `spec:§6.1`,
 | A **terminal epic appears in none of `prime`'s epic lists at all** | Which is why the terminal refusal class has to be documented in the generated contract rather than discovered | spec:§9, §11.3 |
 | A `sprint_goals[]` entry can belong to a **PAUSED** epic | `ready[]`/`blocked[]` nest under `epics_active[]` only, so this entry is the one window into a paused epic's in-flight work; dropping it would hide that work | spec:§11.1 |
 | Advisory findings (R10, R11, R13, R15, R16) **never affect the exit code** | And `--quiet` still prints exactly one stderr line naming the advisory rules — not their instances — when the run is red-free but advisories exist | spec:§7 |
-| Note, verdict, reason and DoD text never ride in `prime` | Fetched per entity via `show`/`log`; this exclusion is what keeps `prime` output O(active), never O(history) | spec:§11.1 |
+| Note, verdict, reason and DoD text never ride in `prime` | Fetched per entity via `show`/`log`; this exclusion is what keeps `prime` output O(active), never O(history). The redirect became true only at spec rev 3.86 (amendment `show-surfaces-what-the-row-stores`): until then `show` omitted a story's DoD text and `log` clipped it at 40 runes, so the named remedy reached no complete route | spec:§11.1 |
 | JSON renders tasks as `"#14"`, while the CLI also accepts the bare integer | An unquoted `#` starts a shell comment | spec:§4 |
 | `prime` is read-only **except** for creating the salt, and any verb may migrate | Not two contradictory claims: §6.1 scopes "no side effects" to the verb's **own body** and discloses the version-gate escalation in the same sentence. Recorded as `T-5`, **withdrawn — misfiled** on that reading | spec:§6.1, §8.6 |
 | `totals.triage` counts parked NEEDS-TRIAGE tasks, and so does `triage[]` — **a defect, not a convention** | The refinement loop re-primes "until `totals.triage` reaches 0", which cannot terminate while any triaged-later task is parked. `SS-34` asked the question on the premise that `triage[]` excluded parked rows — §6.2's `park` row says parked tasks leave "`ready` AND the `prime` triage queue" — and the premise was false: neither the list nor the count excludes them. The entry is therefore withdrawn as a code bug rather than answered as a ratification candidate; the fix is task **#97** | spec:§6.2, §11.1, §11.3; audit:first-pass §2.1 (H-1) |

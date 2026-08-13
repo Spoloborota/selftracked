@@ -163,6 +163,7 @@ func TestScripts(t *testing.T) {
 			"gitsha":     gitSHA,
 			"metaline":   metaLine,
 			"pathrow":    pathRow,
+			"repeat":     repeatVar,
 			"storyrow":   storyRow,
 		},
 	})
@@ -389,6 +390,25 @@ func storyRow(ts *testscript.TestScript, neg bool, args []string) {
 		ts.Fatalf("storyrow: the dump carries no %s/%s row", args[0], args[1])
 	}
 	ts.Check(os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600))
+}
+
+// repeatVar binds an environment variable to UNIT repeated COUNT times, so a
+// scenario can pass an argv value past a render bound without a kilobyte-long
+// script line — the same reason `metaline -repeat N` exists. The value goes
+// through the environment because testscript expands an unquoted argument
+// without resplitting it, so the whole repetition lands in one argv element.
+//
+// Usage: `repeat <envvar> <count> <unit>`.
+func repeatVar(ts *testscript.TestScript, neg bool, args []string) {
+	const repeatArgs = 3
+	if neg || len(args) != repeatArgs {
+		ts.Fatalf("usage: repeat <envvar> <count> <unit>")
+	}
+	n, err := strconv.Atoi(args[1])
+	if err != nil || n <= 0 {
+		ts.Fatalf("repeat: %q is not a positive count", args[1])
+	}
+	ts.Setenv(args[0], strings.Repeat(args[2], n))
 }
 
 // metaInsertHead is the serializer's `meta` statement head: one line per

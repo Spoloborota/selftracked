@@ -29,11 +29,16 @@ surface a DUPLICATE task's canonical; the ruling takes shape (a)) and
 directing in both that they be bundled as **one read-surface amendment** ·
 both raised 2026-07-25 (`events` rows 126 and 142, read from the tracked
 dump) · review tier FULL (plan §5, D-EP7 — mandatory for anything touching
-the spec) · **not yet applied**; the ruling for #42 states the code lands
-after ratification.
+the spec) · **applied rev 3.86 spec-side** (§6.2's `show` row) on
+2026-08-13, with `docs/v0-entity-state-reference.md` rev 17 and
+`docs/v0-test-design.md` rev 30 riding along; **code applied 2026-08-13** —
+the `dup_of` column on the task arm, the three story columns on the story
+arm, both render modes, and the eight test shapes below. The ruling for #42
+states the code lands after ratification, and it landed in the same pass.
 
 Every line citation in the body is a **drafting-time** one, true against
-commit `baa54d0`.
+commit `baa54d0`; this landing moved some of them, and the landed locations
+are named in the two application addenda at the end.
 
 ## Why
 
@@ -573,3 +578,151 @@ Code read this pass: `internal/verb/tasks.go` — `scanTask` (`:136-154`),
 (`:61`); `internal/load/parse.go` (`:42`); `internal/verb/import.go`
 (`:137-139`, `:148`); `internal/verb/import_mdtable.go` (`:438-439`);
 `internal/scaffold/templates/PROMPT.md` (`:200-207`).
+
+## Application addendum (2026-08-13, spec-side application)
+
+Recorded at application time, when the proposal's wording met the live
+documents. Every judgment call the proposal did not pin is declared here.
+
+1. **Revision 3.85 → 3.86**, the status line (`docs/v0-spec.md:13`) and the
+   history entry (`:492`) both. The entry states the premise — four columns
+   the schema fills with no reader, `rel tree` reading the link and not the
+   column, the three story fields selected outside the tests only by the
+   verb that writes them — what §6.2 now says on both halves, why none of
+   the four clips, and the cost actually paid: no schema change, no new
+   verb, no new flag, no new query on either arm.
+2. **§6.2's wording landed verbatim, appended to the `show` cell**
+   (`docs/v0-spec.md:1390`), after the `show-verbs-print-linked-artifacts`
+   sentence the row already ends on. The proposal's markdown emphasis was
+   kept as `**…**` rather than rendered as CAPS: §6.2's cells use `**…**`
+   throughout, unlike §5.2's DDL comment block, where the sibling amendment
+   had to capitalise.
+3. **One sentence was ADDED beyond the proposal's quoted wording: the
+   landed spellings** (same line, final sentence). The proposal fixes the
+   output contract in its own body but leaves the spellings to the applier
+   as unpinned choices 1, 2, 4 and 5 — and nothing else in the specification
+   would then state them, while the neighbouring artifact clause in the same
+   cell does state its render form (`class[@scope]:relpath (role)`). The
+   sentence names the four: the `dup-of:#NN` token and its slot, the three
+   `  LABEL: VALUE` lines in schema column order above the episodes, the
+   four JSON key spellings, and `dup_of`'s `"#NN"` string value. It adds
+   precision to the ruling, it does not change it; declared here because it
+   is an addition to normative text the ruling did not quote.
+4. **§11.1 is untouched** — not its bound, not its sink list, not its
+   exclusion of DoD text from `prime` — as the proposal excludes. §5, §5.9,
+   §6.1, §14 and §17 are untouched too, and so is `internal/schema/ddl.sql`.
+5. **`docs/v0-entity-state-reference.md` rev 16 → 17, three places, and no
+   entry opens or closes.** The `show <ref>` row of §9 (`:3420`) gains the
+   four fields in its "what it exposes" cell — **appended**, unpinned
+   choice 9 taken as recommended, the existing link-direction sentence
+   staying true — and the "Ordering / caps" cell of the same row gains the
+   two facts that belong there: the field lines ride above the episodes,
+   and none of the four clips. §9.1's reading rule that this text is
+   "fetched per entity via `show`/`log`" (`:3446`) records that the redirect
+   only now delivers. The revision note is at `:302`. No `SS-n`/`T-n` id is
+   added, removed or renumbered: this amendment answers no open question of
+   that document's own, unlike the sibling that closed `SS-16`.
+6. **`docs/v0-test-design.md` rev 29 → 30, eight rows added
+   (`TC-OBS-112`–`TC-OBS-119`, `:2881`–`:2888`), none rewritten and none
+   reclassified.** Eight rather than the proposal's ten obligations because
+   obligation 9 asks that five existing rows stay green and NOT be
+   rewritten — which is an instruction to the applier, not a case — and
+   obligation 10 is the vehicle. Every other obligation is one row, §1's
+   rule being one row per case. The rows sit immediately after `TC-OBS-17`,
+   where the `show` cases live, and take the next free ids as unpinned
+   choice 7 directs. §13's counts were recomputed by
+   `scripts/check-test-design.py`, never by hand: 1681 cases, `TC-OBS`
+   111 → 119, `contract` 1465 → 1473; `char` and `regression` unmoved. The
+   revision-history entry is at `:387`.
+7. **The generated agent contract was checked and deliberately not
+   edited.** `internal/scaffold/templates/PROMPT.md:206` states `show
+   <ref>` bare with no field list, and so do the two installed copies
+   (`PROMPT.md:206`, `internal/scaffold/testdata/golden/PROMPT.md:206`) —
+   grepped, not assumed. Nothing there goes stale and no golden fixture
+   regenerates.
+
+## Application addendum, code side (2026-08-13)
+
+Each item is an implementation judgment the proposal did not pin.
+
+1. **The task half is one column on the existing SELECT and one field on
+   `taskRow`.** `scanTask`'s statement gains `dup_of`
+   (`internal/verb/tasks.go:148-149`) and the field is **unexported**,
+   `dupOf sql.NullInt64` (`:137`), alongside `renderID`: `taskRow`'s json
+   tags are not the door this value leaves by — `show` builds its document
+   literally and `list` has its own item struct (`:713`) — so an exported
+   field with a tag would have implied a shape neither verb emits.
+   `list`, `ready` and every other `scanTask` caller are unaffected: the
+   scan target is new, the projection they read is not.
+2. **Unpinned choices 1, 2, 3 and 6 taken as recommended.** The text token
+   is `dup-of:#NN` (`:350-351`), placed after the epic token and before
+   `parked`; no canonical title rides beside the ref; and the predicate is
+   `t.dupOf.Valid` — the column, not `status = 'DUPLICATE'`. The comment at
+   `:344-349` states the order fact for the code's reader, the two tokens
+   being unable to co-occur.
+3. **The JSON key is conditional on a map built literally** (`:326-337`).
+   `dup_of` is added after the map literal rather than inside it, which is
+   the only shape that yields absence; the three always-present empty keys
+   `note`, `parked` and `epic` are **not** touched, as the proposal
+   requires. The value is `ref.TaskRef(...)`, the `"#NN"` string.
+4. **The story half's three fields go through one helper, `storyFields`
+   (`:536`), returning `[][2]string`** — label and value, in the schema's
+   column order, non-empty only. One filtered list drives both arms
+   (`:466-482`), so the text lines and the JSON keys cannot drift into two
+   different notions of "empty". The labels are plain string literals and
+   not derived from the `--dod`/`--consumes`/`--produces` flag constants:
+   the column name is what both the label and the key are, and deriving one
+   spelling from another by slicing off `--` would have been a pun rather
+   than a link.
+5. **`showStory`'s episode drain was extracted to `storyEpisodes`
+   (`:506`) and its local `episode` type raised to package scope as
+   `storyEpisode` (`:493`).** This is a measured gate failure, not a
+   preference: with the three fields inline `showStory` reached cyclomatic
+   complexity 11 against the `cyclop` ceiling of 10 (`golangci-lint`,
+   `internal/verb/tasks.go:451`). The extraction is behaviour-preserving —
+   same query, same order, same empty-slice-never-nil posture — and the
+   §6.1 comment that explains the posture moved with the code.
+6. **The values are echoed UNCLIPPED and UNESCAPED**, as the proposal's
+   render-bound section and its terminal-injection consequence both state.
+   `internal/textrules` gains no caller here; task **#198** stays the home
+   of the class-wide escaping fix, and patching escaping into three fields
+   would have forked the text-render convention mid-class.
+7. **Unpinned choice 8 taken as recommended: one e2e file per half.**
+   `test/e2e/testdata/TC-OBS-112-show-names-a-duplicates-canonical.txtar`
+   carries obligations 1–3 and
+   `test/e2e/testdata/TC-OBS-115-show-prints-a-storys-stored-fields.txtar`
+   carries 4–8; each is named for its lead id and lists the rest in its
+   header. They need different fixtures — a second task and a `set-status`
+   for one, an epic, four stories and three `edit`s for the other — and a
+   single file would have interleaved two unrelated setups.
+8. **One testscript command was added to the e2e harness: `repeat <envvar>
+   <count> <unit>`** (`test/e2e/e2e_test.go:402`, registered at `:166`).
+   Obligation 7 needs a `--dod` past 1024 runes, and a script line carrying
+   1200 literal characters is what `metaline -repeat N` already exists to
+   avoid on the dump side. The value travels through the environment
+   because testscript expands an unquoted argument without resplitting it,
+   so the whole repetition lands in one argv element. The no-clip
+   assertions pin the **full** length rather than a prefix —
+   `x{600}x{600}` under `^`/`$` anchors, Go's regexp capping a single
+   repeat count at 1000 — and assert the absence of `textrules.ClipMark`.
+9. **Obligation 9 was checked and its premise corrected.** `TC-OBS-13`–
+   `TC-OBS-17` carry no implementation of their own — a grep for those ids
+   across `internal/`, `test/` and every `.txtar` returns nothing but the
+   new scenario's own prose mention, this being a phase-3 design whose
+   phase-4 implementation is partial. What DOES assert today's `show`
+   behaviour was re-run rather than assumed and is green: the task arm in
+   `internal/cli/testdata/tasks-read.txtar:5-11`, the story arm in
+   `test/e2e/testdata/TC-REG-03-story-titles-are-editable.txtar:27,38,54,62`
+   and `test/e2e/testdata/commits-shape-is-gated-at-both-doors.txtar:62`,
+   the epic arm in
+   `test/e2e/testdata/TC-REG-16-show-epic-lists-its-artifacts.txtar`, the
+   `--json` shape sweep in `test/jsonsweep/jsonsweep_test.go:71`, and the
+   empty-episodes posture in `test/surface/surface_test.go:255-264`. None
+   was edited: the byte-invisibility of the change on a story with no
+   fields set and a task that is not a duplicate is what let them stand,
+   and that invisibility is itself pinned by `TC-OBS-113` and `TC-OBS-117`.
+10. **No schema change, no schema-version bump, no dump migrates**;
+    `internal/schema/ddl.sql`, `internal/rules/rules.go`,
+    `internal/verb/relations.go` and `internal/verb/epics.go` are
+    untouched. The changed code is `internal/verb/tasks.go` and the e2e
+    harness. `make gates` exits 0.

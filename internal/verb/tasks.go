@@ -122,7 +122,11 @@ func printJSON(e *cli.Env, v any) error {
 	return cli.EmitJSON(e, v) //nolint:wrapcheck // the encoder's own error prose is the contract
 }
 
-// taskRow is a task as verbs read and print it.
+// taskRow is a task as verbs read and print it. `dupOf` is unexported like
+// `renderID`: it is scanned and rendered inside this package and never
+// marshalled through these tags — `show` builds its document literally and
+// `list` has its own item struct (amendment
+// `show-surfaces-what-the-row-stores`).
 type taskRow struct {
 	ID       int64  `json:"ref"`
 	Title    string `json:"title"`
@@ -130,6 +134,7 @@ type taskRow struct {
 	Note     string `json:"note,omitempty"`
 	Parked   string `json:"parked,omitempty"`
 	Epic     string `json:"epic,omitempty"`
+	dupOf    sql.NullInt64
 	renderID string
 }
 
@@ -140,8 +145,8 @@ func scanTask(ctx context.Context, q interface {
 	var t taskRow
 	var epic sql.NullString
 	err := q.QueryRowContext(ctx,
-		`SELECT id, title, status, status_note, parked, COALESCE(epic, '') FROM tasks WHERE id = ?`, id).
-		Scan(&t.ID, &t.Title, &t.Status, &t.Note, &t.Parked, &epic.String)
+		`SELECT id, title, status, status_note, parked, COALESCE(epic, ''), dup_of FROM tasks WHERE id = ?`, id).
+		Scan(&t.ID, &t.Title, &t.Status, &t.Note, &t.Parked, &epic.String, &t.dupOf)
 	if errors.Is(err, sql.ErrNoRows) {
 		return t, refuse("not-found", "no task %s", ref.TaskRef(id))
 	}
@@ -318,15 +323,32 @@ func showTask(ctx context.Context, e *cli.Env, db *sql.DB, id int64) error {
 		return err
 	}
 	if e.JSON {
-		return printJSON(e, map[string]any{
+		doc := map[string]any{
 			jsonRefKey: t.renderID, jsonTitleKey: t.Title,
 			jsonStatusKey: t.Status, "note": t.Note, jsonParkedKey: t.Parked, jsonEpicKey: t.Epic,
 			jsonArtifactsKey: arts,
-		})
+		}
+		// Conditional, unlike the three always-present empty keys above: a
+		// non-duplicate carries no `dup_of` key at all (§6.2, amendment
+		// `show-surfaces-what-the-row-stores`). The value is the `#NN` ref
+		// string §4 fixes for JSON, not the integer.
+		if t.dupOf.Valid {
+			doc["dup_of"] = ref.TaskRef(t.dupOf.Int64)
+		}
+		return printJSON(e, doc)
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s %s [%s]", t.renderID, t.Title, t.Status)
 	if t.Epic != "" {
 		_, _ = fmt.Fprintf(e.Stdout, " %s%s", epicPrefix, t.Epic)
+	}
+	// The predicate is the column, not the status: the CHECK at
+	// internal/schema/ddl.sql:80 makes the two one, so testing `dup_of`
+	// reports the fact R7 watches rather than the status meant to accompany
+	// it. A parked DUPLICATE is impossible (the `parked` CHECK), so the
+	// order against the token below is unobservable and is fixed here for
+	// the code's reader alone.
+	if t.dupOf.Valid {
+		_, _ = fmt.Fprintf(e.Stdout, " dup-of:%s", ref.TaskRef(t.dupOf.Int64))
 	}
 	if t.Parked != "" {
 		_, _ = fmt.Fprintf(e.Stdout, " parked:%s", t.Parked)
@@ -427,54 +449,99 @@ func epicArtifactLines(ctx context.Context, db *sql.DB, slug string) ([]string, 
 }
 
 func showStory(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error {
-	var title, status string
+	var title, status, dod, consumes, produces string
 	err := db.QueryRowContext(ctx,
-		`SELECT title, status FROM stories WHERE epic = ? AND id = ?`, r.Epic, r.Story).Scan(&title, &status)
+		`SELECT title, status, dod, consumes, produces FROM stories WHERE epic = ? AND id = ?`,
+		r.Epic, r.Story).Scan(&title, &status, &dod, &consumes, &produces)
 	if errors.Is(err, sql.ErrNoRows) {
 		return refuse("not-found", "no story %s in epic %q", bounded(r.Story), bounded(r.Epic))
 	}
 	if err != nil {
 		return fmt.Errorf("read story: %w", err)
 	}
-	// Stories show their episodes (§6.2).
-	rows, err := db.QueryContext(ctx,
-		`SELECT seq, date, state, commits, note FROM worklog
-		 WHERE epic = ? AND story = ? ORDER BY seq`, r.Epic, r.Story)
+	episodes, err := storyEpisodes(ctx, db, r)
 	if err != nil {
-		return fmt.Errorf("read episodes: %w", err)
+		return err
 	}
-	defer func() { _ = rows.Close() }()
-	type episode struct {
-		Seq     int64  `json:"seq"`
-		Date    string `json:"date"`
-		State   string `json:"state"`
-		Commits string `json:"commits,omitempty"`
-		Note    string `json:"note,omitempty"`
-	}
-	// Empty slice, never nil, so --json marshals [] (the §6.1 posture epic
-	// show's sections and the artifact listings already keep; task #162 —
-	// the #110 fix applied it to artifacts and left this one section null).
-	episodes := []episode{}
-	for rows.Next() {
-		var ep episode
-		if err := rows.Scan(&ep.Seq, &ep.Date, &ep.State, &ep.Commits, &ep.Note); err != nil {
-			return fmt.Errorf("read episodes: %w", err)
-		}
-		episodes = append(episodes, ep)
-	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("read episodes: %w", err)
-	}
+	fields := storyFields(dod, consumes, produces)
 	if e.JSON {
-		return printJSON(e, map[string]any{
+		doc := map[string]any{
 			jsonEpicKey: r.Epic, jsonStoryKey: r.Story, jsonTitleKey: title, jsonStatusKey: status, "episodes": episodes,
-		})
+		}
+		for _, f := range fields {
+			doc[f[0]] = f[1]
+		}
+		return printJSON(e, doc)
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "epic:%s/%s [%s] %s\n", r.Epic, r.Story, status, title)
+	// Above the episodes: that list grows without bound over a story's life,
+	// and a field printed after it walks off the screen at exactly the age
+	// when the story is worth reading.
+	for _, f := range fields {
+		_, _ = fmt.Fprintf(e.Stdout, "  %s: %s\n", f[0], f[1])
+	}
 	for _, ep := range episodes {
 		_, _ = fmt.Fprintf(e.Stdout, "  %d %s %s %s %s\n", ep.Seq, ep.Date, ep.State, ep.Commits, ep.Note)
 	}
 	return nil
+}
+
+// storyEpisode is one worklog row as `show <story-ref>` renders it. It was a
+// function-local type until the story's stored fields joined the same two
+// render arms; the drain moved out with it so showStory stays inside the
+// complexity ceiling.
+type storyEpisode struct {
+	Seq     int64  `json:"seq"`
+	Date    string `json:"date"`
+	State   string `json:"state"`
+	Commits string `json:"commits,omitempty"`
+	Note    string `json:"note,omitempty"`
+}
+
+// storyEpisodes drains a story's worklog rows in seq order — stories show
+// their episodes (§6.2). Empty slice, never nil, so --json marshals [] (the
+// §6.1 posture epic show's sections and the artifact listings already keep;
+// task #162 — the #110 fix applied it to artifacts and left this one
+// section null).
+func storyEpisodes(ctx context.Context, db *sql.DB, r ref.Ref) ([]storyEpisode, error) {
+	rows, err := db.QueryContext(ctx,
+		`SELECT seq, date, state, commits, note FROM worklog
+		 WHERE epic = ? AND story = ? ORDER BY seq`, r.Epic, r.Story)
+	if err != nil {
+		return nil, fmt.Errorf("read episodes: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	episodes := []storyEpisode{}
+	for rows.Next() {
+		var ep storyEpisode
+		if err := rows.Scan(&ep.Seq, &ep.Date, &ep.State, &ep.Commits, &ep.Note); err != nil {
+			return nil, fmt.Errorf("read episodes: %w", err)
+		}
+		episodes = append(episodes, ep)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read episodes: %w", err)
+	}
+	return episodes, nil
+}
+
+// storyFields is a story's three prose columns in the schema's own column
+// order, kept only where non-empty (§6.2, amendment
+// `show-surfaces-what-the-row-stores`): an absent field prints no line and
+// carries no key, so a story with none renders as it did before the
+// amendment. The values ride UNCLIPPED — §11.1's render bound sits on the
+// channels that render automatically and in aggregate (`prime`, `STATE.md`,
+// quoted values), and §11.1 itself names `show` as where this text is
+// fetched per entity.
+func storyFields(dod, consumes, produces string) [][2]string {
+	all := [][2]string{{"dod", dod}, {"consumes", consumes}, {"produces", produces}}
+	out := make([][2]string, 0, len(all))
+	for _, f := range all {
+		if f[1] != "" {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 func showArtifact(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error {

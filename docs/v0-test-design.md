@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 29, 2026-08-13.
+Revision 30, 2026-08-13.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -383,6 +383,25 @@ so what remains is a stated contract. It is the only class change and the
 only rewritten row; every added row is `contract`. Section 13's counts are
 recomputed by the script. With this landing §4.3's `TC-PATH` preamble no
 longer names an open question, `SS-16` having closed in the reference.
+
+Revision 30 records the twenty-fifth landing, the amendment
+`show-surfaces-what-the-row-stores` (spec rev 3.86), applied spec and code
+together. **Eight rows are ADDED and none is rewritten or reclassified.**
+The block is `TC-OBS-112`–`TC-OBS-119` in §8.2, beside the `show` rows it
+extends. Three cover the DUPLICATE half: the canonical named in text and
+`--json` with the `"#NN"` string form §4 fixes (`TC-OBS-112`), the negative
+control without which an unconditional key would pass (`TC-OBS-113`), and
+the disappearance after `reopen`, the one path that clears `dup_of`
+(`TC-OBS-114`). Five cover the story half: all three fields
+(`TC-OBS-115`), exactly one of them with the other two absent rather than
+present-and-empty (`TC-OBS-116`), none of them on a bare `story add` with
+the episodes still rendering (`TC-OBS-117`), a `dod` past §11.1's
+1024-rune prose bound emitted whole (`TC-OBS-118`), and the placement of
+the field lines above the episode lines (`TC-OBS-119`). `TC-OBS-13`–
+`TC-OBS-17` are untouched and must stay green — `TC-OBS-15`, the story's
+episode listing, is the closest neighbour and the new lines ride above it.
+Every added row is `contract`; no class changes. Section 13's counts are
+recomputed by the script.
 
 ## 1. How to read this document
 
@@ -2859,6 +2878,14 @@ stated.
 | TC-OBS-15 | this reference §9 / `show <ref>` | contract | cli | story ref → `show` lists its episodes | spec:§6.2 |
 | TC-OBS-16 | this reference §9 / `show <ref>` | contract | cli | artifacts ordered class → scope → relpath, with the fixture inserted in the reverse of that order | spec:§6.2 |
 | TC-OBS-17 | this reference §9 / `show <ref>` | contract | cli | an archived artifact is marked `(role, archived)` in the listing | spec:§6.2 |
+| TC-OBS-112 | this reference §9 / `show <ref>` | contract | cli | task in status DUPLICATE → `show` names its canonical: the inline `dup-of:#NN` token in text and the `dup_of` key in `--json`, whose value is the `"#NN"` **string** §4 fixes for output and never the integer the import corpus takes as input | `spec:§4`, `spec:§6.2` (rev 3.86), #30 |
+| TC-OBS-113 | this reference §9 / `show <ref>` | contract | cli | a task in any non-DUPLICATE status → no `dup-of` token in text and **no `dup_of` key** in `--json`: the negative control without which the suite cannot tell a correct conditional from an unconditional one | `spec:§6.2` (rev 3.86), #30 |
+| TC-OBS-114 | this reference §9 / `show <ref>` | contract | cli | DUPLICATE task → `reopen`, which clears `dup_of` → the following `show` loses both the token and the key: the absence is as contractual as the presence, and this is the only path that produces it | `spec:§6.2` (rev 3.86), #30 |
+| TC-OBS-115 | this reference §9 / `show <ref>` | contract | cli | story carrying all three of `dod`, `consumes` and `produces` → three `LABEL: VALUE` lines in the schema's own column order and three keys, text and `--json` | `spec:§6.2` (rev 3.86), #42 |
+| TC-OBS-116 | this reference §9 / `show <ref>` | contract | cli | story carrying exactly one of the three — the live shape, the columns being populated on different rows → exactly one line and exactly one key, the other two **absent** rather than present-and-empty | `spec:§6.2` (rev 3.86), #42 |
+| TC-OBS-117 | this reference §9 / `show <ref>` | contract | cli | story as a bare `story add` leaves it → no field lines, no field keys, and the episodes still render: the row that proves the change is byte-invisible on the common path, `TC-OBS-15` being its neighbour | `spec:§6.2` (rev 3.86), #42 |
+| TC-OBS-118 | this reference §9 / `show <ref>` | contract | cli | `dod` longer than §11.1's 1024-rune prose bound → `show` emits it whole in both modes, asserted on the FULL length and on the absence of the `…` clip marker; the `edit` event beside it still clips both operands at 40 runes | `spec:§6.2` (rev 3.86), `spec:§11.1`, #42 |
+| TC-OBS-119 | this reference §9 / `show <ref>` | contract | cli | story with the fields set AND episodes present → the three field lines precede the episode lines: the episode list grows without bound, and a field printed after it walks off the screen at exactly the age when the story is worth reading | `spec:§6.2` (rev 3.86), #42 |
 | TC-OBS-18 | this reference §9 / `list` / `ready` | contract | cli | `ready` is `v_ready`: OPEN, unparked, every `depends` target terminal → a task with one non-terminal `depends` target is absent; with all targets terminal it appears | spec:§5, §6.2 |
 | TC-OBS-19 | this reference §9 / `list` / `ready` | contract | cli | `ready` emits id order, stated for the view and restated in the verb's row | spec:§5, §6.2 |
 | TC-OBS-20 | this reference §9 / `list` / `ready` | char | cli | `list`'s own ordering is stated nowhere — `v_backlog`'s `ORDER BY id` is the view's property and no section ties the verb to it; pin what `list` emits | SS-48 |
@@ -3358,8 +3385,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 29: **1673 cases** across 28 section prefixes —
-`contract` 1465, `char` 178, `regression` 30, and no `pending` row left.
+As of revision 30: **1681 cases** across 28 section prefixes —
+`contract` 1473, `char` 178, `regression` 30, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3372,7 +3399,7 @@ As of revision 29: **1673 cases** across 28 section prefixes —
 | TC-ART | 48 | TC-PAIR | 55 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 50 | TC-DIM | 74 |
-| TC-META | 55 | TC-OBS | 111 |
+| TC-META | 55 | TC-OBS | 119 |
 | TC-EVENT | 49 | TC-IMP | 83 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |

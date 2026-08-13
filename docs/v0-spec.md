@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.85 — for owner review.**
+Status: **DRAFT, revision 3.86 — for owner review.**
 
 ## Revision history
 
@@ -489,7 +489,26 @@ the write and the rule the durable detector. No schema change
 (`paths-set-does-not-create-the-root`, §§5.2, 6.2; joint owner ruling
 **user-signed 2026-08-13** on tasks #171 and #37; spec and code applied
 together)
-(rev 3.85) → this revision.
+(rev 3.85) → `show` surfaces what the row stores: four columns the schema
+fills had no reader at all. `tasks.dup_of` is the one fact the DUPLICATE
+status exists to record — three write gates and R7 guard it — yet the only
+verb rendering the relationship, `rel tree`, reads the `duplicates` LINK,
+so the column itself was legible only in the tracked dump; and a story's
+`dod`, `consumes` and `produces` were selected outside the tests by one
+verb, `edit`, which writes them, while the `edit` event clips both operands
+at 40 runes by design, leaving §11.1's own promise that DoD text is
+"fetched per entity via `show`/`log`" true of neither route. §6.2's `show`
+row states both halves: the canonical named in text and `--json`, absent on
+a non-duplicate; the three story fields printed when non-empty, an empty
+field printing no line and carrying no key. None of the four is clipped —
+§11.1's bound sits on the channels that render automatically and in
+aggregate, and `show` renders one entity on explicit request. No schema
+change, no new verb, no new flag and no new query on either arm: both
+halves are columns added to a SELECT that already ran
+(`show-surfaces-what-the-row-stores`, §6.2; two owner rulings **user-signed
+2026-08-13** on tasks #30 and #42, bundled by the owner as one read-surface
+amendment; spec and code applied together)
+(rev 3.86) → this revision.
 
 ## Markers and provenance
 
@@ -1368,7 +1387,7 @@ prefixed) — stated as an invariant the grammar must preserve.
 |---|---|---|
 | `init` | `init [--force]` | §9 (incl. `--force`) |
 | `create` | `create --title T [--status OPEN\|IN-REVIEW\|NEEDS-TRIAGE (default NEEDS-TRIAGE)] [--note N] [--epic SLUG] [--label] [--json]` | Prints `#NN` (RETURNING). The status alternation **names its default in the signature** (amendment `contract-answers-the-first-hour`): bare `create` lands `NEEDS-TRIAGE` deliberately — an untriaged item's status is unknown and unknown is data — and an alternation that merely lists three statuses reads as if the first were the default, which it is not; the usage string this row is the normative source for carries the same parenthetical. Terminal statuses at creation exist only via `import`. `--label` creates the LABEL marker row. The `create` events row's detail carries the title **and, when `--note` is given, that note verbatim** (amendment `create-notes-reach-the-trail`; the detail contract is §5.9's): `status_note` is a single overwritten column and the trail is where a superseded note survives, so a create-time note that never reached the trail was erased outright by the first later `set-status` without `--note`. |
-| `show` | `show <ref>` | Any §4 ref; artifacts list their linked tasks/epics (reverse lookup); tasks and epics list their linked artifacts (forward lookup — also in `epic show`, text and `--json`): `class[@scope]:relpath (role)`, archived marked `(role, archived)`, ordered class → scope → relpath; stories show episodes (amendment `show-verbs-print-linked-artifacts`). |
+| `show` | `show <ref>` | Any §4 ref; artifacts list their linked tasks/epics (reverse lookup); tasks and epics list their linked artifacts (forward lookup — also in `epic show`, text and `--json`): `class[@scope]:relpath (role)`, archived marked `(role, archived)`, ordered class → scope → relpath; stories show episodes (amendment `show-verbs-print-linked-artifacts`). A task in status **DUPLICATE** also names its canonical, in text and `--json`; a task that is not a duplicate prints no such field and carries no such key (amendment `show-surfaces-what-the-row-stores`). It is read from `tasks.dup_of` directly, so `show` is a **second, independent reader** of the column beside `rel tree`'s reading of the `duplicates` link R7 pairs it with. A **story** reference also prints `dod`, `consumes` and `produces` **when non-empty**, in text and `--json`, an empty field printing no line and carrying no key: §11.1 already names `show` as where DoD text is fetched per entity, the `edit` event clips both operands at 40 runes (§5.9), and no other reader prints these columns at all, so without this the tracked dump is their only readback. None of the four is clipped — §11.1's render bound governs the channels that render **automatically and in aggregate** (`prime`, `STATE.md`, and every message quoting a stored value), whereas `show` renders one entity on explicit request and is where §11.1 says DoD text is fetched per entity. The landed spellings, stated here because the amendment left them to the applier and nothing else fixes them: the task token is `dup-of:#NN` inline in the headline, in the slot `epic:SLUG` and `parked:REASON` occupy; the story fields are three `  LABEL: VALUE` lines labelled with their own column names, in the schema's column order, **above** the episode list; the four JSON keys are `dup_of`, `dod`, `consumes`, `produces`, and `dup_of`'s value is the `"#NN"` string form §4 fixes, never the integer. |
 | `list` | `list [--status S] [--epic SLUG] [--parked] [--labels]` | |
 | `ready` | `ready [--epic SLUG]` | `v_ready` (OPEN, unparked, deps terminal, id order). |
 | `set-status` | `set-status <id> <STATUS> [--note] [--dup-of <id>]` | Matrix-checked. Refuses terminal→OPEN (that is `reopen`'s job). `DUPLICATE --dup-of` also writes the duplicates link. **`--dup-of` must point at the OLDER task** — the id it names is lower than the id being marked, so the newer of the pair is the duplicate (amendment `duplicate-points-backward`): the tracked dump inserts `tasks` in id order and `dup_of` is a plain FK, so a forward reference produces a dump that does not rebuild, the same bound the import door documents (`docs/migration-guide.md` §3). The verb refuses it (exit 1), after the no-chain checks. Any transition **out of IN-REVIEW** requires `--note` carrying the owner's verdict — the ratification record for the question the task existed to ask; non-emptiness is trigger-backed (`tasks_inreview_exit_note`), and when the exit goes straight to DONE/WONT-DO the one note serves both duties (verdict + closure reason) — write it as both. An IN-REVIEW flagged in error exits with a note SAYING that («flagged in error — no question was pending»): the note explains the exit, it never fabricates a verdict. The column holds the latest note; superseded verdicts survive verbatim in the events trail (§5.9). Story-side counterpart: `story unblock --resolution`. |
