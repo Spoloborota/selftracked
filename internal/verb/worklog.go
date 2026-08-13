@@ -162,7 +162,7 @@ func requireClosedEpic(ctx context.Context, tx *sql.Tx, slug string) error {
 	var status string
 	err := tx.QueryRowContext(ctx, `SELECT status FROM epics WHERE slug = ?`, slug).Scan(&status)
 	if errors.Is(err, sql.ErrNoRows) {
-		return refuse("not-found", "no epic %q", slug)
+		return refuse("not-found", "no epic %q", bounded(slug))
 	}
 	if err != nil {
 		return fmt.Errorf("worklog add: %w", err)
@@ -348,7 +348,7 @@ func validateCorrection(ctx context.Context, tx *sql.Tx, slug, story, state stri
 		`SELECT story, state, corrects FROM worklog WHERE epic = ? AND seq = ?`,
 		slug, corrects).Scan(&targetStory, &targetState, &targetCorrects)
 	if errors.Is(err, sql.ErrNoRows) {
-		return refuse("not-found", "no worklog row %d on epic %q to correct", corrects, slug)
+		return refuse("not-found", "no worklog row %d on epic %q to correct", corrects, bounded(slug))
 	}
 	if err != nil {
 		return fmt.Errorf("correction: %w", err)
@@ -358,11 +358,12 @@ func validateCorrection(ctx context.Context, tx *sql.Tx, slug, story, state stri
 			"row %d is itself a correction; correcting a correction is a second correction of the SAME original", corrects)
 	}
 	if targetStory != story {
-		return refuse("mismatch", "row %d belongs to story %s, not %s", corrects, targetStory, story)
+		return refuse("mismatch", "row %d belongs to story %s, not %s", corrects, targetStory, bounded(story))
 	}
 	if targetState != state {
 		return refuse("mismatch",
-			"a correction mirrors the corrected row's state: row %d is %s, not %s", corrects, targetState, state)
+			"a correction mirrors the corrected row's state: row %d is %s, not %s",
+			corrects, targetState, bounded(state))
 	}
 	return nil
 }

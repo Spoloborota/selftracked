@@ -552,7 +552,8 @@ func configSet(e *cli.Env, pos []string) error {
 		// keys (schema_version, events_archived_through, active_verb) are
 		// equally unsettable here (§5.1, §6.2).
 		return refuse("unknown-key",
-			"%q is not a configuration key; the closed list: idle_days, prime_cap, production_globs", key)
+			"%q is not a configuration key; the closed list: idle_days, prime_cap, production_globs",
+			bounded(key))
 	}
 	if err := validateText("VALUE", value); err != nil {
 		return err

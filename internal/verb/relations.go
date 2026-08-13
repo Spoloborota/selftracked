@@ -75,7 +75,7 @@ func relType(tok string, forAdd bool) (string, error) {
 		}
 		return "", refuse("usage", "rel has no duplicates type; reopen is its single remover")
 	}
-	return "", refuse("usage", "unknown relation type %q", tok)
+	return "", refuse("usage", "unknown relation type %q", bounded(tok))
 }
 
 func relAdd(e *cli.Env, pos []string, note string) error {

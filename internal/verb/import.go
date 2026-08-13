@@ -372,7 +372,7 @@ func parseCorpus(data []byte, format string) (corpus, string, error) {
 		c, err := parseMdTable(data)
 		return c, formatMdTable, err
 	}
-	return corpus{}, "", refuse("usage", "unknown --format %q (want json or md-table)", format)
+	return corpus{}, "", refuse("usage", "unknown --format %q (want json or md-table)", bounded(format))
 }
 
 func looksJSON(data []byte) bool {

@@ -264,7 +264,8 @@ func createTarget(title, note, epic, status string, label bool) (string, error) 
 	case statusOpen, statusInReview, statusTriage:
 		return status, nil
 	}
-	return "", refuse("status", "create cannot produce status %q; terminal statuses exist only via import", status)
+	return "", refuse("status", "create cannot produce status %q; terminal statuses exist only via import",
+		bounded(status))
 }
 
 // ---- show ----
@@ -365,7 +366,7 @@ func epicHeader(ctx context.Context, db *sql.DB, slug string) (string, string, e
 	var goal, status string
 	err := db.QueryRowContext(ctx, `SELECT goal, status FROM epics WHERE slug = ?`, slug).Scan(&goal, &status)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", "", refuse("not-found", "no epic %q", slug)
+		return "", "", refuse("not-found", "no epic %q", bounded(slug))
 	}
 	if err != nil {
 		return "", "", fmt.Errorf("read epic: %w", err)
@@ -429,7 +430,7 @@ func showStory(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error {
 	err := db.QueryRowContext(ctx,
 		`SELECT title, status FROM stories WHERE epic = ? AND id = ?`, r.Epic, r.Story).Scan(&title, &status)
 	if errors.Is(err, sql.ErrNoRows) {
-		return refuse("not-found", "no story %s in epic %q", r.Story, r.Epic)
+		return refuse("not-found", "no story %s in epic %q", bounded(r.Story), bounded(r.Epic))
 	}
 	if err != nil {
 		return fmt.Errorf("read story: %w", err)
@@ -481,7 +482,7 @@ func showArtifact(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error 
 		`SELECT id FROM artifacts WHERE class = ? AND scope = ? AND relpath = ?`,
 		r.Class, r.Scope, r.Rel).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
-		return refuse("not-found", "no artifact %s", pos0(r))
+		return refuse("not-found", "no artifact %s", bounded(pos0(r)))
 	}
 	if err != nil {
 		return fmt.Errorf("read artifact: %w", err)
@@ -1070,8 +1071,10 @@ func unparkVerb() cli.Verb {
 const editPrefix = 40
 
 // bounded is the project's one truncation. Besides the edit events above it
-// bounds the values `import`'s identifier refusals quote back (task #63) and
-// the value `config set` quotes in a domain refusal (task #131): same
+// bounds the values `import`'s identifier refusals quote back (task #63),
+// the value `config set` quotes in a domain refusal (task #131), and every
+// refusal that echoes an argv identifier the tracker resolved to nothing —
+// a slug, a story id, an artifact reference, a flag token (task #73): same
 // reason, a different sink — a message an agent reads rather than a row it
 // stores.
 //
@@ -1267,7 +1270,7 @@ func editEpicGoal(e *cli.Env, slug, goal string) error {
 		}
 		var old string
 		if err := tx.QueryRowContext(ctx, `SELECT goal FROM epics WHERE slug = ?`, slug).Scan(&old); err != nil {
-			return nil, refuse("not-found", "no epic %q", slug)
+			return nil, refuse("not-found", "no epic %q", bounded(slug))
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE epics SET goal = ? WHERE slug = ?`, goal, slug); err != nil {
 			return nil, err //nolint:wrapcheck // constraint codes ride to the mapper
@@ -1344,7 +1347,7 @@ func editStory(ctx context.Context, tx *sql.Tx, r ref.Ref, f editFields) ([]Even
 		`SELECT title, dod, consumes, produces FROM stories WHERE epic = ? AND id = ?`,
 		r.Epic, r.Story).Scan(&was.title, &was.dod, &was.consumes, &was.produces)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, refuse("not-found", "no story %s in epic %q", r.Story, r.Epic)
+		return nil, refuse("not-found", "no story %s in epic %q", bounded(r.Story), bounded(r.Epic))
 	}
 	if err != nil {
 		return nil, fmt.Errorf("read story: %w", err)
@@ -1366,7 +1369,7 @@ func editStory(ctx context.Context, tx *sql.Tx, r ref.Ref, f editFields) ([]Even
 			return nil, err //nolint:wrapcheck // constraint codes ride to the mapper
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
-			return nil, refuse("not-found", "no story %s in epic %q", r.Story, r.Epic)
+			return nil, refuse("not-found", "no story %s in epic %q", bounded(r.Story), bounded(r.Epic))
 		}
 		changes = append(changes, fmt.Sprintf("%s: %s→%s", fld.col, bounded(fld.old), bounded(fld.val)))
 	}

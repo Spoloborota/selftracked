@@ -195,7 +195,7 @@ func lookupCriterion(ctx context.Context, tx *sql.Tx, slug string, seq int64) (s
 	err := tx.QueryRowContext(ctx,
 		`SELECT criterion FROM epic_criteria WHERE epic = ? AND seq = ?`, slug, seq).Scan(&criterion)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", refuse("not-found", "no criterion %d on epic %q", seq, slug)
+		return "", refuse("not-found", "no criterion %d on epic %q", seq, bounded(slug))
 	}
 	if err != nil {
 		return "", fmt.Errorf("read criterion %d on epic %q: %w", seq, slug, err)
@@ -209,7 +209,7 @@ func lookupCriterion(ctx context.Context, tx *sql.Tx, slug string, seq int64) (s
 func criteriaMet(e *cli.Env, slug, seqTok, evidence string) error {
 	seq, err := strconv.ParseInt(seqTok, 10, 64)
 	if err != nil {
-		return refuse("usage", "%q is not a criterion seq", seqTok)
+		return refuse("usage", "%q is not a criterion seq", bounded(seqTok))
 	}
 	if blankText(evidence) {
 		return refuse("usage", "criteria met requires --evidence carrying text")

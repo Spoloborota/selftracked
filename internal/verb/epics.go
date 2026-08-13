@@ -91,7 +91,7 @@ func slugOK(slug string) bool { return slugShape.MatchString(slug) }
 
 func epicCreate(e *cli.Env, slug, goal string) error {
 	if !slugOK(slug) {
-		return refuse("usage", "%q is not a kebab-case slug", slug)
+		return refuse("usage", "%q is not a kebab-case slug", bounded(slug))
 	}
 	if blankText(goal) {
 		return refuse("usage", "epic create requires --goal carrying text")
@@ -134,7 +134,7 @@ func epicTransition(e *cli.Env, slug, target, note string) error {
 		// matched nothing is not a transition, and returning the events row
 		// anyway would write an `epic:<slug>` entity R8 cannot resolve.
 		if n, _ := res.RowsAffected(); n == 0 {
-			return nil, refuse("not-found", "no epic %q", slug)
+			return nil, refuse("not-found", "no epic %q", bounded(slug))
 		}
 		detail := strings.ToLower(target)
 		if note != "" {
@@ -397,7 +397,7 @@ func closableStatus(ctx context.Context, tx *sql.Tx, slug string) error {
 	var status string
 	err := tx.QueryRowContext(ctx, `SELECT status FROM epics WHERE slug = ?`, slug).Scan(&status)
 	if errors.Is(err, sql.ErrNoRows) {
-		return refuse("not-found", "no epic %q", slug)
+		return refuse("not-found", "no epic %q", bounded(slug))
 	}
 	if err != nil {
 		return fmt.Errorf("close: %w", err)

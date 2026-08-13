@@ -219,7 +219,7 @@ func moveStory(ctx context.Context, tx *sql.Tx, slug, sid string, m move) ([]Eve
 	err := tx.QueryRowContext(ctx,
 		`SELECT status FROM stories WHERE epic = ? AND id = ?`, slug, sid).Scan(&cur)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, refuse("not-found", "no story %s in epic %q", sid, slug)
+		return nil, refuse("not-found", "no story %s in epic %q", bounded(sid), bounded(slug))
 	}
 	if err != nil {
 		return nil, fmt.Errorf("story transition: %w", err)
@@ -299,7 +299,7 @@ func storyStart(e *cli.Env, slug, sid string) error {
 			return nil, err //nolint:wrapcheck // matrix/DoR CHECKs speak through the mapper
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
-			return nil, refuse("not-found", "no story %s in epic %q", sid, slug)
+			return nil, refuse("not-found", "no story %s in epic %q", bounded(sid), bounded(slug))
 		}
 		if err := appendWorklog(ctx, tx, slug, sid, storyInProgress, "", "", "", ""); err != nil {
 			return nil, err

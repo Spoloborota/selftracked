@@ -121,7 +121,7 @@ func epicIsTerminal(ctx context.Context, tx *sql.Tx, slug string) (bool, string,
 	var status string
 	err := tx.QueryRowContext(ctx, `SELECT status FROM epics WHERE slug = ?`, slug).Scan(&status)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, "", refuse("not-found", "no epic %q", slug)
+		return false, "", refuse("not-found", "no epic %q", bounded(slug))
 	}
 	if err != nil {
 		return false, "", fmt.Errorf("epic status: %w", err)
