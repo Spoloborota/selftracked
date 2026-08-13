@@ -130,33 +130,56 @@ func writeHookFile(t *testing.T, workdir, name string) string {
 // generated pre-commit (INV-426–433).
 func TestGeneratedPreCommitBranches(t *testing.T) {
 	cases := []struct {
-		name       string
-		env        map[string]string
-		install    bool // stub selftracked on PATH?
-		makeFiles  bool // create .selftracked/dump.sql + STATE.md so `git add` works
-		wantExit   int
-		wantStderr string
+		name      string
+		env       map[string]string
+		install   bool // stub selftracked on PATH?
+		makeFiles bool // create .selftracked/dump.sql + STATE.md so `git add` works
+		wantExit  int
+		// Every entry must appear in stderr; a branch whose message carries
+		// two contracts (the RED one does) pins both, so improving the
+		// wording cannot silently drop half of it.
+		wantStderr []string
 	}{
 		// One row per pre-commit branch; INV refs in the function doc above.
-		{"binary missing (INV-426)", nil, false, false, 0, "binary not installed"},
-		{"skip (INV-427)", map[string]string{"SELFTRACKED_SKIP": "1"}, true, false, 0, ""},
+		{"binary missing (INV-426)", nil, false, false, 0, []string{"binary not installed"}},
+		{"skip (INV-427)", map[string]string{"SELFTRACKED_SKIP": "1"}, true, false, 0, nil},
 		{
 			"skip marker write fails (INV-427)",
 			map[string]string{"SELFTRACKED_SKIP": "1", "STUB_SKIP_FAIL": "1"},
-			true, false, 0, "could not record skip marker",
+			true, false, 0,
+			[]string{"could not record skip marker"},
 		},
-		{"verify rc=2 (INV-428)", map[string]string{"STUB_VERIFY_RC": "2"}, true, false, 1, "did not complete"},
+		{"verify rc=2 (INV-428)", map[string]string{"STUB_VERIFY_RC": "2"}, true, false, 1, []string{"did not complete"}},
 		{
 			"verify signal death rc=130 (INV-428)",
 			map[string]string{"STUB_VERIFY_RC": "130"},
-			true, false, 1, "not bypassable as RED",
+			true, false, 1,
+			[]string{"not bypassable as RED"},
 		},
-		{"verify RED (INV-429)", map[string]string{"STUB_VERIFY_RC": "1"}, true, false, 1, "bypasses ONCE"},
-		{"dump fails (INV-430)", map[string]string{"STUB_DUMP_RC": "1"}, true, false, 1, "dump refresh FAILED"},
-		{"state fails (INV-431)", map[string]string{"STUB_STATE_RC": "1"}, true, false, 1, "STATE.md refresh FAILED"},
-		{"git add fails (INV-432)", nil, true, false, 1, "staging dump/STATE.md FAILED"},
-		{"green + staged echo (INV-432)", nil, true, true, 0, "staged refreshed dump.sql + STATE.md"},
-		{"stale non-blocking (INV-433)", map[string]string{"STUB_STALE_RC": "1"}, true, true, 0, ""},
+		{
+			// The message names the partition it ran (amendment
+			// `the-gate-names-its-partition`) AND keeps the bypass hint: a
+			// green gate is a weaker statement than a green `verify`, and
+			// the operator in a hurry looks for the second phrase.
+			"verify RED (INV-429)",
+			map[string]string{"STUB_VERIFY_RC": "1"},
+			true, false, 1,
+			[]string{
+				"RED in the --fast partition",
+				"the rules this gate skips (serialization; filesystem/git)",
+				"bypasses ONCE",
+			},
+		},
+		{"dump fails (INV-430)", map[string]string{"STUB_DUMP_RC": "1"}, true, false, 1, []string{"dump refresh FAILED"}},
+		{
+			"state fails (INV-431)",
+			map[string]string{"STUB_STATE_RC": "1"},
+			true, false, 1,
+			[]string{"STATE.md refresh FAILED"},
+		},
+		{"git add fails (INV-432)", nil, true, false, 1, []string{"staging dump/STATE.md FAILED"}},
+		{"green + staged echo (INV-432)", nil, true, true, 0, []string{"staged refreshed dump.sql + STATE.md"}},
+		{"stale non-blocking (INV-433)", map[string]string{"STUB_STALE_RC": "1"}, true, true, 0, nil},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -174,8 +197,10 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 			if code != c.wantExit {
 				t.Errorf("exit = %d, want %d (stderr: %s)", code, c.wantExit, stderr)
 			}
-			if c.wantStderr != "" && !strings.Contains(stderr, c.wantStderr) {
-				t.Errorf("stderr missing %q; got: %s", c.wantStderr, stderr)
+			for _, want := range c.wantStderr {
+				if !strings.Contains(stderr, want) {
+					t.Errorf("stderr missing %q; got: %s", want, stderr)
+				}
 			}
 		})
 	}

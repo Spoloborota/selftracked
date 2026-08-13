@@ -8,7 +8,7 @@ if [ "$SELFTRACKED_SKIP" = "1" ]; then
 fi
 selftracked verify --fast --quiet; rc=$?
 if [ "$rc" = 1 ]; then
-  echo "selftracked: verify RED — 'selftracked verify' for details; SELFTRACKED_SKIP=1 bypasses ONCE (recorded)" >&2; exit 1
+  echo "selftracked: verify RED in the --fast partition — 'selftracked verify' for details and for the rules this gate skips (serialization; filesystem/git); SELFTRACKED_SKIP=1 bypasses ONCE (recorded)" >&2; exit 1
 elif [ "$rc" != 0 ]; then
   echo "selftracked: verify did not complete (rc=$rc — interrupted or environment failure) — re-run; not bypassable as RED" >&2; exit 1
 fi

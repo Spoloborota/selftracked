@@ -173,3 +173,50 @@ jobs:
 
       # traceability accounting retired at S10 with the inventory it checked
       # (plan section 9); scripts/check-inventory.py stays for the file in git history.
+
+  tracker:
+    # §16's tracked-tracker verify step, and §7's answer to what the commit
+    # gate cannot see: the pre-commit runs `verify --fast`, so R2's path
+    # roots, R3's artifacts and R5's cited commits commit cleanly and stay
+    # red with nothing re-checking them. The test suite runs full `verify`
+    # many times, but only ever against synthetic fixtures — never against
+    # the tracker in git. A separate job rather than a step inside `policy`:
+    # the full-history checkout below is this step's requirement alone, and
+    # the pin/probe/copy-drift checks need no history.
+    name: tracker (this repository's own)
+    runs-on: ubuntu-latest
+    steps:
+      # fetch-depth: 0 is load-bearing, not hygiene. R5 resolves every
+      # non-`legacy:` commits cell through git, and on the action's default
+      # depth-1 checkout the tracker's own citations are absent wholesale
+      # (82 R5 violations, measured on a --depth 1 clone) — a shallow run
+      # would be a permanently red gate saying nothing about the tracker.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Built, not `go run`: the two invocations below share one compiled
+      # artifact, as `make binaries` builds it. The tool verifies its own
+      # tracker with the code of the commit under test.
+      - name: build the binary under test
+        run: go build -trimpath -o bin/selftracked ./cmd/selftracked
+
+      # `.selftracked/db.sqlite` is gitignored (§9), so a checkout carries the
+      # tracked dump and no database, and `verify` refuses it. `load` builds
+      # the database from the dump through §8.5's whitelist parser — which is
+      # why a tracked dump that does not satisfy the load grammar fails here,
+      # before `verify` is reached. Both files it creates are gitignored.
+      - name: materialize the database from the tracked dump
+        run: ./bin/selftracked load
+
+      # Full verify, no flags: its own exit code is the verdict, so no
+      # wrapper interprets it. Advisories never affect that code, which is
+      # what keeps the step green in a checkout where no hooks are active
+      # (R11's two "gate inactive" findings are structural there).
+      - name: full verify against the tracked tracker
+        run: ./bin/selftracked verify

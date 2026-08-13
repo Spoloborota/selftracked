@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 31, 2026-08-13.
+Revision 32, 2026-08-13.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -419,6 +419,24 @@ population that section derives itself from. Five rows named by the
 amendment stay green and are NOT rewritten — `TC-REG-02`, `TC-TASK-181`,
 `TC-DIM-24`, `TC-OBS-115` and `TC-OBS-119`. Section 13's counts are
 recomputed by the script.
+
+Revision 32 records the twenty-seventh landing, the amendment
+`the-gate-names-its-partition` (spec rev 3.88), applied spec, hooks and CI
+together. **Two rows are ADDED and none is rewritten or reclassified**,
+both `contract`. `TC-HOOKS-56` sits beside `TC-HOOKS-32` in §5.6: the
+rc-triage RED row asserts the refusal, and the new row asserts what the
+refusal now SAYS — the partition it ran and the rule classes it skipped —
+so the message contract and the exit contract fail separately.
+`TC-PAIR-56` sits beside `TC-PAIR-08` and `TC-PAIR-54` in §5.8, the
+fresh-clone `load` cell and the R1-in-`--fast` row: it pins the CI step
+§16 now carries, `load` then full `verify` against this repository's own
+tracked tracker. Neither row is a `regression` case and no `TC-REG` row is
+added for task **#46**: the family §10 derives is one expected-fail case
+per adjudicated code defect, and what this landing asserts is a message's
+wording and a repository gate's contract, both traced through the `cites`
+cells instead. `TC-HOOKS-32`, the rest of the `TC-HOOKS` rc-triage and
+chaining families, `TC-PAIR-07`, `TC-PAIR-20` and `TC-SCAF-17` stay green
+and are NOT rewritten. Section 13's counts are recomputed by the script.
 
 ## 1. How to read this document
 
@@ -2374,6 +2392,7 @@ defect verdict.
 | TC-HOOKS-53 | `E-HOOKS / §7.6.1 (R11 must-not-match: whole-line comment)` | contract | unit | same layout, wrappers naming the counterpart only on a `#` line and running something else → R11 → warns per hook, `does not chain .selftracked/hooks/<name>`. §16 names this must-not-match case; silence here is the fail-open direction, a disabled chain reading as a live one | spec:§7 R11, spec:§16 |
 | TC-HOOKS-54 | `E-HOOKS / §7.6.1 (R11 must-not-match: trailing inline comment)` | contract | unit | same layout, wrappers whose only reference sits after an inline `#` on a LIVE line → R11 → warns per hook. The case a line-starts-with-`#` filter plus a substring search gets wrong | spec:§7 R11, spec:§16 |
 | TC-HOOKS-55 | `E-HOOKS / §7.6.1 (R11 unrelated hook)` | contract | unit | same layout, wrappers running an unrelated tool and naming no counterpart → R11 → warns per hook. §7's variant table names the unrelated hook as a must-warn row | spec:§7 R11, spec:§16 |
+| TC-HOOKS-56 | `E-HOOKS / field 3 (rc triage) — what the RED refusal says` | contract | unit | hooks activated, `rc = 1` → the refusal message names the partition the gate ran (`RED in the --fast partition`) **and** the rule classes it skipped (`serialization; filesystem/git`), **and** still carries the bypass hint (`SELFTRACKED_SKIP=1 bypasses ONCE`): a green gate is a weaker statement than a green `verify`, and an assertion pinning only one of the three would go green against a message that dropped the others. Topic and those phrases; TC-HOOKS-32 keeps the exit contract, so wording and refusal fail separately | spec:§7, spec:§9, `#46` |
 
 ### 5.7 TC-SCAF — E-SCAFFOLD (the reference §7.7)
 
@@ -2524,6 +2543,7 @@ write that creates an entity (high-water bumps) / a write that creates none
 | TC-PAIR-53 | `PAIR / §7.8 bounding property — state trails git by one commit` | contract | cli | write verb, no commit → compare `HEAD`'s `.selftracked/dump.sql` with the working tree → they differ; the refreshed dump rides in the **next** commit | spec:§8.3, spec:§11.3 |
 | TC-PAIR-54 | `PAIR / §7.8 bounding property — R1 in --fast` | contract | cli | stale pair → `verify --fast` → R1 not evaluated, no dirty-dump finding; the same tree under a full `verify` goes red | spec:§7 |
 | TC-PAIR-55 | `PAIR / §7.8 closing silences` | char | cli | fresh pair → `dump --stdout` → pin whether the sidecar is updated | SS-33 |
+| TC-PAIR-56 | `PAIR / fresh (both equal their regeneration) × load — §16's tracked-tracker CI step` | contract | cli | a full-history checkout carrying the tracked dump and **no** database → `load` → full `verify` → exit 0, the run's advisories (R11 gate-inactive, R13 no-home) not affecting it; the same sequence on a tracker carrying a planted R2, R3 or R5 violation exits 1 — the fast partition's red-capable residue, which the commit gate waves through (§7) and this step is the only thing that re-checks. A shallow checkout is the boundary partner: R5 resolves cited commits against git, so a depth-1 clone reports them absent wholesale | spec:§7, spec:§16, `#46` |
 
 
 ## 6. The dispatcher and the shared invariants
@@ -3413,8 +3433,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 31: **1683 cases** across 28 section prefixes —
-`contract` 1473, `char` 178, `regression` 32, and no `pending` row left.
+As of revision 32: **1685 cases** across 28 section prefixes —
+`contract` 1475, `char` 178, `regression` 32, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3422,9 +3442,9 @@ As of revision 31: **1683 cases** across 28 section prefixes —
 | TC-CRIT | 83 | TC-DB | 74 |
 | TC-STORY | 112 | TC-SIDE | 55 |
 | TC-WLOG | 48 | TC-SKIP | 23 |
-| TC-TASK | 201 | TC-HOOKS | 55 |
+| TC-TASK | 201 | TC-HOOKS | 56 |
 | TC-TLINK | 45 | TC-SCAF | 46 |
-| TC-ART | 48 | TC-PAIR | 55 |
+| TC-ART | 48 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 50 | TC-DIM | 74 |
 | TC-META | 55 | TC-OBS | 119 |

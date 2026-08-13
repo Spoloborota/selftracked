@@ -36,7 +36,13 @@ Status: **accepted** · owner ruling on task **#46** ("The commit gate sees
 only the fast verify partition", raised 2026-07-25), user-signed
 2026-08-13 and recorded verbatim in the task's `status_note`
 (`.selftracked/dump.sql:414`) · review tier FULL (plan §5, D-EP7 —
-mandatory for anything touching the spec).
+mandatory for anything touching the spec) · **applied 2026-08-13** — spec
+rev 3.87 → 3.88 (§7's sentence, §9's verbatim block, and one new §16
+clause), the three hook copies, `internal/scaffold/hookscript_test.go`'s
+RED case, and a new `tracker` job in `.github/workflows/ci.yml`, with
+`docs/v0-test-design.md` rev 32 and `docs/v0-entity-state-reference.md`
+rev 19 riding along. Every judgment call the ruling and this proposal did
+not pin is declared in the application addendum at the end.
 
 The ruling, quoted as the ground of everything below: "Note corrected
 2026-08-13: the R1 half of the premise was false - the hook's
@@ -52,7 +58,9 @@ section 7 + section 9 + three hook copies + hookscript test. The hook's
 unconditional pair-overwrite is #185."
 
 Every line citation in this document is a **drafting-time** one, true
-against commit `8156884cb3e4`, working tree clean.
+against commit `8156884cb3e4`, working tree clean; this landing moved some
+of them, and the landed locations are named in the application addendum at
+the end.
 
 ## Why
 
@@ -624,3 +632,115 @@ mapping `:64-69`, its `Status: 1` at `:68`); `internal/verify/rules_fs.go` (`r2`
 not-compared note `:88-112`); `.github/workflows/ci.yml` (whole file);
 `Makefile` (the `gates` target `:146`); `docs/v0-spec.md` §7
 (`:1567-1620`), §9's hook block (`:2227-2260`), §16 (`:2801-2840`).
+
+## Application addendum (2026-08-13)
+
+Recorded at application time, when the proposal's wording met the live
+documents. Every judgment call the ruling and this proposal did not pin is
+declared here, and the line citations are the **landed** ones.
+
+1. **Revision 3.87 → 3.88**, the status line (`docs/v0-spec.md:13`) and the
+   history entry (`:541`) both. The entry states the premise — a RED
+   message that said only that verify was red, so a green gate read as a
+   green `verify` — the correction that R1 is not the residue, what §7,
+   §9 and §16 now say, and the cost actually paid: no rule changes
+   partition, nothing new blocks a commit, no schema change, no new verb,
+   no new flag, no `--json` document changes.
+2. **Unpinned choice 1 taken as recommended: the RED wording is the
+   proposal's string, byte for byte**
+   (`docs/v0-spec.md:2271`, and `:11` of each of the three hook copies).
+   Class words, not rule ids, and the class words are §7's own **two**.
+   Measured on the two strings: 103 runes → 193.
+3. **The four copies were edited as four files and are byte-identical**
+   (`internal/scaffold/templates/hooks/pre-commit:11`, its golden
+   `internal/scaffold/testdata/golden/.selftracked/hooks/pre-commit:11`,
+   this repository's installed `.selftracked/hooks/pre-commit:11`, and the
+   spec block). Obligation 4's exposure is why the installed copy is on
+   that list: no gate compares it. The golden was edited by hand rather
+   than regenerated with `-update-golden`, and `TestInitGolden` is what
+   makes that safe rather than a claim — it compares the golden against
+   the bytes `init` writes, so its passing IS the proof that the hand edit
+   equals the generated output. The `-update-golden` route was declined
+   because it deletes and rewrites the whole golden tree to change one
+   line.
+4. **Unpinned choices 2 and 3 taken as recommended: a new job named
+   `tracker`** (`.github/workflows/ci.yml:177`, `name:` at `:186`), beside
+   `gates`, `dump-determinism`, `dump-determinism-agree` and `policy`. Its
+   four steps are `actions/checkout@v4` with `fetch-depth: 0`,
+   `actions/setup-go@v5` with `go-version-file: go.mod`, the build, then
+   `load` and `verify`. It declares **no** `permissions:` block of its
+   own: the workflow's top-level `contents: read` (`:22-23`) is what it
+   inherits, and a job-level block here could only widen it.
+5. **Unpinned choice 4 taken as recommended: the binary is built**, not
+   `go run` — `go build -trimpath -o bin/selftracked ./cmd/selftracked`,
+   the `-trimpath` and the output path both matching `make binaries`
+   (`Makefile:31`), and the two invocations share the one artifact.
+6. **Unpinned choice 5 taken as recommended: no new red fixture script.**
+   The step is an invocation of a battery whose every rule already ships
+   one; §16's clause says so in those words rather than leaving the
+   omission silent, and the ability to fail is demonstrated by the
+   measurement rather than asserted (a shallow clone of this repository,
+   `load` green, `verify` exit 1 on **82** R5 violations, re-derived at
+   application time).
+7. **Unpinned choice 6 taken as recommended: §16 gains one clause**
+   (`docs/v0-spec.md:2872-2893`), so §7's "this repository's own such step
+   is §16's" is not a dangling pointer. Three properties are normative
+   there — the full-history checkout, the `load` that materializes the
+   gitignored database, and `verify`'s own exit code as the verdict — and
+   the clause states what the step does **not** ship (a red fixture of its
+   own) and that it writes no tracked file.
+8. **§7's sentence landed as drafted** (`docs/v0-spec.md:1614-1627`),
+   appended to the paragraph that ended "Full Stage 1 runs in `verify`
+   proper and CI." The `elif` did-not-complete branch, the skip branch,
+   the binary-absent branch, `post-commit` and the chaining recipe are
+   untouched, and `T-16` is left open exactly as the proposal requires:
+   the sentence is worded over the **red-capable** rules.
+9. **Unpinned choice 7 taken as recommended: `wantStderr` is now a
+   `[]string`** (`internal/scaffold/hookscript_test.go:141`), every entry
+   required to appear, so the one-row-per-branch invariant survives. The
+   RED row pins **three** phrases rather than the proposal's two
+   (`:164-172`): the partition, the skipped classes, and `bypasses ONCE`.
+   The two silent rows carry `nil`, which the assertion loop (`:200`)
+   treats as "assert nothing", as the old empty-string sentinel did.
+   Obligation 2 is discharged empirically, not asserted: HEAD's
+   pre-amendment hook bytes were run under `/bin/sh` with a verify-rc=1
+   stub, and of the three phrases two are **ABSENT** from its stderr and
+   only `bypasses ONCE` is present — so the new case is red against the
+   old script and green against the new one, never vacuous.
+10. **Unpinned choice 8 taken as recommended, and the family is declared:
+    two new `contract` rows, no `TC-REG` row.** `TC-HOOKS-56`
+    (`docs/v0-test-design.md:2395`) carries obligation 6 beside
+    `TC-HOOKS-32`, which keeps the exit contract; `TC-PAIR-56` (`:2546`)
+    carries obligation 7's CI-step contract beside `TC-PAIR-08`'s
+    fresh-clone `load` and `TC-PAIR-54`'s R1-in-`--fast`. Task **#46**
+    gets no `regression` row although §10's convention is one case per
+    adjudicated defect task: that family's rows are expected-fail cases
+    over a code defect, and what this landing asserts is a message's
+    wording and a repository gate's contract. Both rows trace #46 through
+    their `cites` cell instead, and the revision-32 note (`:423`) states
+    the decision so a later reader does not read the absence as an
+    oversight. Document revision 31 → 32; §13's counts were recomputed by
+    `scripts/check-test-design.py`, never by hand — 1685 cases,
+    `contract` 1473 → 1475, `TC-HOOKS` 55 → 56, `TC-PAIR` 55 → 56, `char`
+    and `regression` unmoved (`:3436`).
+11. **Unpinned choice 9 taken as recommended:
+    `docs/v0-entity-state-reference.md` rev 18 → 19, one edit.** §9's
+    `verify` row (`:3468`) gains what the partition costs at the commit
+    boundary and what re-checks the residue; the hook cells of §7.8's pair
+    table and the R1-skip passage beneath it are untouched, being already
+    true. No `SS-n`/`T-n` id is added, removed or renumbered — `T-16`
+    stays open — and no entry opens or closes. The revision note is at
+    `:332`.
+12. **Obligation 5 and the rest of #199 are NOT closed here.** Nothing
+    gates §9's verbatim block against the template, and the installed hook
+    joins no drift-gate pair table: both halves stay task #199's, and this
+    landing exercised the exposure rather than removing it — the four
+    copies were kept in step by hand and by `TestInitGolden`, which covers
+    exactly one of the three pairs.
+13. **No schema change, no schema-version bump, no dump migrates, no new
+    verb, no new flag, no `--json` document change**;
+    `internal/schema/ddl.sql`, `internal/rules/`, `internal/verify/` and
+    `internal/verb/` are untouched, and no rule's predicate, message,
+    severity or partition membership moves. The one code file edited is a
+    test. `make gates` exits 0 at the applying commit; the new job's own
+    green run is CI's to report, since no local target runs it.

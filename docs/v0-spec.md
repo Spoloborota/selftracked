@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.87 — for owner review.**
+Status: **DRAFT, revision 3.88 — for owner review.**
 
 ## Revision history
 
@@ -538,7 +538,25 @@ verb, no new flag, no change to any verb's arity
 (`every-door-takes-the-form-the-tool-prints`, §6.2; two owner rulings
 **user-signed 2026-08-13** on tasks #43 and #22, directed by the #43 ruling
 to be carried as one amendment; spec and code applied together)
-(rev 3.87) → this revision.
+(rev 3.87) → the gate names its partition, and CI checks what the gate
+cannot: the pre-commit runs `verify --fast --quiet` and its RED message
+said only that verify was red, so a green gate read as a green `verify`
+while four red-capable rules — R1, R2, R3, R5 — sat outside the fast set.
+R1 is not the residue: the hook regenerates and stages the pair
+immediately after the gate, so the commit object carries a fresh one. R2,
+R3 and R5 are — they commit cleanly, stay red, and nothing re-checked
+them, no CI step running `verify` against this repository's own tracked
+tracker. The gate's message now names its partition and the classes it
+skips, §7 states that a red only full `verify` can see does not fail a
+commit and what a project runs in CI to re-check that residue, and §16
+carries the step: a full-history checkout, `load` to materialize the
+gitignored database from the tracked dump, then full `verify`, whose own
+exit code is the verdict. The gate is **not** widened — no rule changes
+partition, the fast set is the set it was, and nothing new blocks a
+commit. No schema change, no new verb, no new flag, no `--json` document
+changes (`the-gate-names-its-partition`, §7, §9, §16; owner ruling
+**user-signed 2026-08-13** on task #46)
+(rev 3.88) → this revision.
 
 ## Markers and provenance
 
@@ -1593,7 +1611,20 @@ immediately after (§9), so the pair is fresh by construction and the whole
 hook still costs **one** serialization pass (at multi-year event volume that
 pass is the hook's dominant cost — long-horizon research doc) — while the
 detection rules, R12's forgery signature among them, DO run at the commit
-boundary. Full Stage 1 runs in `verify` proper and CI.
+boundary. Full Stage 1 runs in `verify` proper and CI. **A red only full
+`verify` can see therefore does not fail a commit.** Four red-capable rules
+sit outside the fast set — R1, R2, R3, R5 — and R1 is healed by the hook
+itself, which regenerates and stages the dump/`STATE.md` pair immediately
+after the gate (§9), so a commit made while R1 was red still carries a fresh
+pair; R2, R3 and R5 commit cleanly and stay red afterwards, which is why the
+sentence above names CI and not the gate. A project that wants that residue
+re-checked runs full `verify` against **its own tracked tracker** in CI —
+materializing the database from the tracked dump with `load`, the database
+being gitignored by design (§9), on a **full-history** checkout, since R5
+resolves cited commits against git and a shallow one holds none of them;
+this repository's own such step is §16's. The pre-commit's RED message names
+its partition (§9), so the gate's own voice does not overstate what it
+checked.
 
 Stage 1:
 
@@ -2237,7 +2268,7 @@ if [ "$SELFTRACKED_SKIP" = "1" ]; then
 fi
 selftracked verify --fast --quiet; rc=$?
 if [ "$rc" = 1 ]; then
-  echo "selftracked: verify RED — 'selftracked verify' for details; SELFTRACKED_SKIP=1 bypasses ONCE (recorded)" >&2; exit 1
+  echo "selftracked: verify RED in the --fast partition — 'selftracked verify' for details and for the rules this gate skips (serialization; filesystem/git); SELFTRACKED_SKIP=1 bypasses ONCE (recorded)" >&2; exit 1
 elif [ "$rc" != 0 ]; then
   echo "selftracked: verify did not complete (rc=$rc — interrupted or environment failure) — re-run; not bypassable as RED" >&2; exit 1
 fi
@@ -2838,6 +2869,28 @@ Open: none.
   diff, and either side can be the right one), and runs on no adopted
   repository — the drift it catches is the drift of the project that
   ships the templates, the only place both sides exist.
+- **Tracked-tracker `verify` step** (amendment
+  `the-gate-names-its-partition`): CI runs full `selftracked verify`
+  against **this repository's own tracked tracker** — the step §7's
+  closing sentence points at, and the half of "full Stage 1 runs in
+  `verify` proper and CI" that the test corpus's synthetic fixtures do
+  not cover. Three properties are normative. (1) The checkout is
+  **full-history**: R5 resolves every non-`legacy:` commits cell against
+  git, and on a depth-1 checkout the tracker's own citations are absent
+  wholesale, so a shallow run is a permanently red gate that says nothing
+  about the tracker. (2) The database is **materialized by `load`** from
+  the tracked dump, `.selftracked/db.sqlite` being gitignored (§9) and
+  `verify` refusing a checkout that carries none; a tracked dump that
+  does not satisfy §8.5's grammar therefore fails at `load`, before
+  `verify` is reached. (3) The verdict is `verify`'s **own exit code**,
+  read by no wrapper — so advisories never fail the step, R11's
+  gate-inactive findings being structural in a CI checkout where no hooks
+  are active and a step red on them being red on arrival. What the step
+  adds over the commit gate is exactly the fast partition's red-capable
+  residue (§7) — R2, R3 and R5 commit cleanly and nothing else re-checks
+  them — and it ships **no red fixture of its own**: it is an invocation
+  of the rule battery above, every rule of which already ships one, not a
+  new comparison implementation. It writes no tracked file.
 - Implementation-phase re-verification of research-pass findings before
   reliance (each currently documented, with method, in
   `docs/research/2026-07-18-sqlite-advanced-features.md`): driver
