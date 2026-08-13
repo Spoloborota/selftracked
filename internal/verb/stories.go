@@ -109,6 +109,22 @@ func appendWorklog(ctx context.Context, tx *sql.Tx,
 
 func storyEntity(slug, sid string) string { return epicPrefix + slug + "/" + sid }
 
+// maxStoryNum is the highest numeric suffix among an epic's story ids, or 0
+// when the epic carries none. The database is asked for the maximum alone
+// and the successor is Go's: SQLite's integer arithmetic falls back to a
+// float on overflow, so a `+ 1` inside the query answers a saturated stored
+// id with 9.223372036854776e+18, which no int64 scan can take — and a verb
+// that owes a verdict dies as an infrastructure error instead (task #71).
+func maxStoryNum(ctx context.Context, tx *sql.Tx, epic string) (int64, error) {
+	var highest int64
+	if err := tx.QueryRowContext(ctx, `
+		SELECT COALESCE(MAX(CAST(substr(id, 2) AS INTEGER)), 0)
+		FROM stories WHERE epic = ?`, epic).Scan(&highest); err != nil {
+		return 0, fmt.Errorf("story add: %w", err)
+	}
+	return highest, nil
+}
+
 // printStoryState is the one --json document every story TRANSITION emits:
 // the two halves of the story's reference and the status it reached (§6.1,
 // task #108). Six verbs share it because the six text lines are one shape
@@ -133,14 +149,11 @@ func storyAdd(e *cli.Env, slug, title string) error {
 		if err := refuseTerminalEpic(ctx, tx, slug, "story add"); err != nil {
 			return nil, err
 		}
-		var next int64
-		err := tx.QueryRowContext(ctx, `
-			SELECT COALESCE(MAX(CAST(substr(id, 2) AS INTEGER)), 0) + 1
-			FROM stories WHERE epic = ?`, slug).Scan(&next)
+		highest, err := maxStoryNum(ctx, tx, slug)
 		if err != nil {
-			return nil, fmt.Errorf("story add: %w", err)
+			return nil, err
 		}
-		sid = fmt.Sprintf("S%d", next)
+		sid = fmt.Sprintf("S%d", highest+1)
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO stories (epic, id, title) VALUES (?, ?, ?)`, slug, sid, title); err != nil {
 			return nil, err //nolint:wrapcheck // FK and CHECKs speak through the mapper
