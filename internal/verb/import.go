@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 // evImport is the events name every import row carries (§5.9). R12 accepts
@@ -190,6 +191,27 @@ type importer struct {
 	storiesInserted int
 }
 
+// readCorpus reads the corpus file and judges it as BYTES, above the reader
+// selection and above the empty-corpus refusal (§6.2, §10). The check cannot
+// live inside a reader, because the two fail differently: md-table carries an
+// invalid sequence through to the write-time gate, while the JSON decoder has
+// already replaced it with U+FFFD by the time it returns — so a check inside
+// either one leaves the other's failure standing, and the JSON half is not
+// catchable downstream at all, its evidence having been consumed by the
+// decoder. The refusal names the file and the byte offset and nothing of the
+// content: a message carrying the sequence would be the defect's second copy.
+func readCorpus(file string) ([]byte, error) {
+	data, err := os.ReadFile(file) //nolint:gosec // the corpus path is an explicit operator argument
+	if err != nil {
+		return nil, refuse("not-found", "cannot read %s: %v", file, err)
+	}
+	if at, bad := textrules.InvalidUTF8(data); bad {
+		return nil, refuse("format",
+			"%s is not valid UTF-8 (first invalid byte at offset %d)", file, at)
+	}
+	return data, nil
+}
+
 // runImport parses, resolves dates, then commits the whole batch in one
 // Write. Git resolution (read-only, external) happens BEFORE Write, so the
 // transaction only INSERTs already-computed rows.
@@ -197,14 +219,14 @@ func runImport(e *cli.Env, file, format string, legacy bool) error {
 	// Bare `== ""`, deliberately (task #163): `--file` carries a filesystem
 	// path, not free text. A path of spaces is a legal name on this
 	// platform, so trimming it would refuse a file the operator can actually
-	// have; an unreadable one is answered by the `not-found` refusal below,
-	// which names the path and the OS error.
+	// have; an unreadable one is answered by readCorpus's `not-found`
+	// refusal, which names the path and the OS error.
 	if file == "" {
 		return refuse("usage", "import requires --file")
 	}
-	data, err := os.ReadFile(file) //nolint:gosec // the corpus path is an explicit operator argument
+	data, err := readCorpus(file)
 	if err != nil {
-		return refuse("not-found", "cannot read %s: %v", file, err)
+		return err
 	}
 	c, reader, err := parseCorpus(data, format)
 	if err != nil {

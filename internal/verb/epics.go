@@ -202,7 +202,16 @@ func epicTransition(e *cli.Env, slug, target, note string) error {
 // `epic activate`, `epic pause`, `park`, `unpark` and `config set` each
 // guard their own UPDATE now, so no verb in the family writes an events row
 // over an UPDATE that matched no row.
+//
+// The gate stands at the door and not at each write, because `why` reaches
+// three columns from here — the epic's status_note, the epic event's detail,
+// and every auto-dissolved story's worklog note through dissolveStories — and
+// this verb reached none of §8.1's write-time text rules at all: a lone
+// invalid byte and a raw control byte alike landed in the dump (task #194).
 func epicDissolve(e *cli.Env, slug, why string) error {
+	if err := validateText("--why", why); err != nil {
+		return err
+	}
 	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
 		ctx := context.Background()
 		if err := refuseTerminalEpic(ctx, tx, slug, "epic dissolve"); err != nil {

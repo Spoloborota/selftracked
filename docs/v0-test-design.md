@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 25, 2026-08-13.
+Revision 26, 2026-08-13.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -295,6 +295,27 @@ assertion moved to `TC-IMP-67`. Section 12 loses the slug-kebab half of one
 omission row, the grammar having gained a stated gate at both layers. No
 class changes — every added row is `contract` — and section 13's counts are
 recomputed by the script.
+Revision 26 records the twenty-first landing, the amendment
+`invalid-utf8-is-refused-at-every-text-door` (spec rev 3.82), applied spec
+and code together. **Nine rows are ADDED** and one is REWRITTEN. The
+argv doors are `TC-DISP-48` (the refusal itself, over a seven-door column
+sample), `TC-DISP-49` (the two tracked artifacts still decoding, asserted
+on their bytes), `TC-DISP-50` (`epic dissolve --why`, the door that
+reached neither write-time text rule — task **#194** — with its three
+write sites), `TC-DISP-51` (the shared predicate, including the lawfully
+encoded U+FFFD that separates the rule from a decoder's substitution) and
+`TC-DISP-52` (lawful multi-byte content still stored). The corpus file is
+`TC-IMP-69`–`TC-IMP-71`, the JSON half carrying the assertion no exit code
+can make — that the store holds no `EF BF BD` the operator never wrote.
+R17's new clause is `TC-OBS-111`, reached the only way its state is
+reachable. `TC-DISP-43` is REWRITTEN rather than extended: its property
+now reads as three disjuncts, the invalid-UTF-8 seed moves to the refused
+side — the row previously certified the defect by leaving that seed on the
+stored side and asserting it round-trips — the round-trip clause is scoped
+to stored values, and the artifacts-decode clause joins it. Its
+neighbours `TC-DISP-34`, `TC-DISP-35` and `TC-DISP-40` are untouched:
+they are about valid UTF-8 throughout. No class changes — every added row
+is `contract` — and section 13's counts are recomputed by the script.
 
 ## 1. How to read this document
 
@@ -2488,8 +2509,13 @@ representatives here and are not duplicated.
 | TC-DISP-40 | this reference §2.2 / invariant 2 | contract | cli | grammar-preservation claim: a title holding U+2028 and U+0080 → `dump` → the dump is still one line per row, and a `load` of it round-trips byte-equally | spec:§8.1 |
 | TC-DISP-41 | this reference §2.2 / invariant 2 | char | cli | the gate's refusal carries a JSON `error.code` the specification never names — pin the token the binary emits | SS-1 |
 | TC-DISP-42 | this reference §2.2 / invariant 2 | contract | unit | the escape contract behind the gate: a title holding a single quote → stored, and the dump escapes it by doubling only, no backslash form | spec:§8.1 |
-| TC-DISP-43 | this reference §2.2 / invariant 2 | contract | fuzz | seed family for the §16 campaign: the write-gate domain seeded at `\x00`, `\x1f`, `\x20`, `\x7e`, `\x7f`, U+0080, U+2028, U+2029 and an invalid UTF-8 byte, over `create --title` — property: a value is refused exactly when it holds a codepoint below `\x20` or equal to `\x7f`, and every stored value survives a dump/load round trip | spec:§8.1, §16 |
+| TC-DISP-43 | this reference §2.2 / invariant 2 | contract | fuzz | seed family for the §16 campaign: the write-gate domain seeded at `\x00`, `\x1f`, `\x20`, `\x7e`, `\x7f`, U+0080, U+2028, U+2029 and an invalid UTF-8 byte, over `create --title` — property, **three disjuncts**: a value is refused exactly when it holds a codepoint below `\x20`, or equal to `\x7f`, **or is not valid UTF-8**. The invalid-UTF-8 seed sits on the **refused** side, said outright rather than left to be derived from the predicate — that derivation is what put it on the stored side before. **Every value that is stored survives a dump/load round trip**, that clause scoped to stored values because a refused one has nothing to round-trip; and after any refusal in this family `dump.sql` and `STATE.md` **decode as UTF-8**, which is the damage the rule exists to prevent and what no other row asserts | spec:§8.1, §16 |
 | TC-DISP-47 | this reference §2.2 / invariant 2 — the shared predicate | contract | unit | the one predicate the write door and §7's R17 both call, over §8.1's set: NUL at the head and NUL past it, TAB, LF, `\x1f` and DEL are found; SPACE, U+0080 and U+2028 are not; and the position a finding reports is counted in RUNES, not bytes. Stating the class once is what keeps the detection half from drifting from the door it re-checks | spec:§8.1 |
+| TC-DISP-48 | this reference §2.2 / invariant 2 — the UTF-8 validity refusal | contract | cli | a lone `0xff` into `create --title`, `edit <id> --title`, `epic create --goal`, `park --why`, `criteria add --text`, `story block --reason` and **`epic dissolve --why`** → refused on each, exit 1, `{"code":"invalid-utf8"}`, the message naming the field and the byte offset of the first invalid sequence and quoting no fragment of the value; no row inserted. The last door is the one that reached no gate at all, which is why a sample built from the doors that already validate would have passed green over it | spec:§8.1, §6.1 |
+| TC-DISP-49 | this reference §2.2 / invariant 2 — the artifacts | contract | cli | after every refusal of TC-DISP-48, `dump.sql` and `STATE.md` decode as UTF-8 and are byte-unchanged, asserted on the file bytes. This is the assertion that failed before the rule landed: a test checking only the exit code passes against the broken binary for the doors it does not cover | spec:§8.1 |
+| TC-DISP-50 | this reference §2.2 / invariant 2 — `epic dissolve --why` | contract | cli | the door that reached **neither** write-time text rule (#194): `--why` carrying a lone `0xff`, and `--why` carrying `\x1f`, each landed raw in the dump through the verb's three write sites — the epic's `status_note`, the epic event's `detail`, and every auto-dissolved story's worklog note. Both are refused now, `invalid-utf8` and `control-chars`, and the store is byte-unchanged after each, which is what covers the cascade a check on the first site alone would leave writing | spec:§8.1, #194 |
+| TC-DISP-51 | this reference §2.2 / invariant 2 — the shared predicate | contract | unit | the validity predicate both write doors and §7's R17 call: a lone `0xff`, an invalid byte at the head, a truncated three-byte sequence and a lone continuation byte are found, each with the **byte** offset of the sequence — bytes, not runes, an invalid sequence being no codepoint; plain ASCII, U+0080, U+2028 and a **lawfully encoded U+FFFD** are not found, the last being what separates the rule from a decoder's own replacement character. Both entry points, over bytes and over a string, answer alike | spec:§8.1 |
+| TC-DISP-52 | this reference §2.2 / invariant 2 — lawful content | contract | cli | `create --title` carrying U+2605, U+0080 and U+2028 → stored, and the value reaches `dump.sql` verbatim. The regression this guards is a validity check written as an ASCII check, which would refuse the two codepoints the control-character gate deliberately stores | spec:§8.1 |
 
 ## 7. Orthogonal dimensions — the pairwise plan
 
@@ -2787,6 +2813,7 @@ tracker and then verified — rather than by driving a verb.
 | TC-OBS-102 | this reference §9 / `verify` — R17 green | contract | unit | a tracker whose every row a verb could have written, and this repository's own tracked dump built into a scratch database → no R17 finding in either partition; the tracked dump is the population §4's bounds were sized against, and it is read rather than touched | spec:§7 R17 |
 | TC-OBS-103 | this reference §9 / `verify [--quiet] [--fast]` — R17's partition membership | contract | unit | asserted directly, never inferred: one red fixture reports R17 under full `verify` **and** under `--fast`, R17 is red and never advisory in either, and `rules.DBOnly` — the set `load` runs alone — returns no R17 finding at all, §8.5's door staying bounded to grammar and execution posture | spec:§7 R17, §8.5 |
 | TC-OBS-104 | this reference §9 / `verify` — the joint reproduction | contract | unit | end to end: a hostile dump is ACCEPTED by §8.5's door (plain `load`, no `--force`) and the very next `verify` is red naming R17 — the write-time text rules' detection half, standing against the one door that bypasses write time | spec:§7 R17, §8.5 |
+| TC-OBS-111 | this reference §9 / `verify` — R17, the UTF-8 validity clause | contract | unit | a crafted dump seating an invalid sequence inside an epic `goal`, LOADED by plain `load` (no `--force`) — after this amendment the only remaining way to reach the state, no door producing it — → `verify` red naming R17, the finding naming the column and the **byte** offset, quoting nothing of the value, carrying the repair clause, and itself valid UTF-8 | spec:§7 R17, §8.1 |
 
 ### 8.4 TC-OBS — the file, dump and history surfaces (the reference §9)
 
@@ -2963,6 +2990,9 @@ counterpart.
 | TC-IMP-66 | this reference §10.1 / Preconditions on the source × §4's identifier bounds | contract | unit | JSON corpus declaring a 65-rune epic slug → `import` → refused, §6.1's coded error at exit 1 naming §4's 1-64-rune bound; `import` is the second write door and §4 binds it as it binds the verbs | spec:§4, §10, §6.1 |
 | TC-IMP-67 | this reference §10.1 / Preconditions on the source × the story-id domain | contract | unit | corpus declaring `S9223372036854775808`, then one declaring `S1x` — the shape `ddl.sql`'s GLOB admits → `import` → refused on both at exit 1, the message naming §4's int64 ceiling. The identifier battery stands ahead of `validateTerminal`, which is why TC-REG-18's story-id leg is pinned here rather than there | spec:§4, §10 |
 | TC-IMP-68 | this reference §10.1 / Preconditions on the source × the dictionary bounds | contract | unit | corpus declaring a 65-rune path class, then one declaring a 513-rune root → `import` → refused on each at exit 1, naming §4's bound for that token | spec:§4, §10 |
+| TC-IMP-69 | this reference §10.1 / Preconditions on the source × the corpus file's encoding | contract | unit | md-table corpus whose `## tasks` cell carries a lone `0xff` → `import` → refused, exit 1, `{"code":"format"}`, the message naming the file and the byte offset of the first invalid sequence and nothing of its content; no row inserted, both artifacts unchanged and valid UTF-8 | spec:§6.2, §10 |
+| TC-IMP-70 | this reference §10.1 / Preconditions on the source × the corpus file's encoding | contract | unit | the same byte inside a JSON string → `import` → refused **before decoding**, and — the assertion that matters — **no `EF BF BD` anywhere in the store**, checked on the dump bytes. The JSON reader substituted U+FFFD at exit 0 with no warning, so a test asserting only the exit code cannot tell this door from a decoder that substituted and then refused for another reason | spec:§6.2, §10 |
+| TC-IMP-71 | this reference §10.1 / Preconditions on the source × lawful content | contract | unit | a corpus carrying U+2605, U+0080 and U+2028 in a task title → imports and stores, the value reaching the dump verbatim: the file-level byte check refuses invalid sequences, never multi-byte text | spec:§6.2, §10 |
 | TC-IMP-65 | this reference §10.1 / commits-cell classification | contract | unit | option-shaped `commits` cells — including hex-only ones with a leading dash (`-e0decaf`, `-deadbee..-deadbef`) — → never classify as a citation, and `gitDate` on any non-citation class resolves nothing, so `git show -s --format=%aI <sha>^{commit}` never receives them. The argument is a REVISION, which `--` cannot defend (git reads a pathspec after it), so the defense is the shape bound; a bare sha still resolves, as the positive control shows | spec:§6.2, spec:§14, adr:0001 |
 
 ### 9.2 TC-LOAD — load (the reference §10.2)
@@ -3205,8 +3235,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 25: **1620 cases** across 28 section prefixes —
-`contract` 1410, `char` 180, `regression` 30, and no `pending` row left.
+As of revision 26: **1629 cases** across 28 section prefixes —
+`contract` 1419, `char` 180, `regression` 30, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3217,10 +3247,10 @@ As of revision 25: **1620 cases** across 28 section prefixes —
 | TC-TASK | 201 | TC-HOOKS | 55 |
 | TC-TLINK | 45 | TC-SCAF | 46 |
 | TC-ART | 48 | TC-PAIR | 55 |
-| TC-ALINK | 23 | TC-DISP | 47 |
+| TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 42 | TC-DIM | 74 |
-| TC-META | 55 | TC-OBS | 110 |
-| TC-EVENT | 49 | TC-IMP | 68 |
+| TC-META | 55 | TC-OBS | 111 |
+| TC-EVENT | 49 | TC-IMP | 71 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 30 | TC-SW | 21 |

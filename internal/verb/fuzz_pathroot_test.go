@@ -239,7 +239,13 @@ func checkRootRefusal(t *testing.T, door, raw string, err error) {
 	if coded.Status != refusal {
 		t.Fatalf("%s refused root %q with status %d; want %d", door, raw, coded.Status, refusal)
 	}
-	if coded.Code != "containment" && coded.Code != "control-chars" {
+	// Two tokens joined the pair with the amendment
+	// `invalid-utf8-is-refused-at-every-text-door`, and which one a door
+	// answers with is the amendment's own geometry: the two argv doors refuse
+	// `invalid-utf8` at the write-time gate, while `import` never reaches it —
+	// the corpus FILE is judged as bytes above the reader, `format`.
+	if coded.Code != "containment" && coded.Code != "control-chars" &&
+		coded.Code != codeInvalidUTF8 && coded.Code != "format" {
 		t.Fatalf("%s refused root %q with code %q", door, raw, coded.Code)
 	}
 	// The clip bound is 30 runes; the rest of the message is fixed prose.

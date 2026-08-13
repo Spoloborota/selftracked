@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/Spoloborota/selftracked/internal/dump"
 	"github.com/Spoloborota/selftracked/internal/load"
@@ -124,6 +125,14 @@ func TestR17RedOnePerClause(t *testing.T) {
 			old: `'a lawful goal'`, replacement: "'\x00a lawful goal'",
 			want: `epic "zz-epic": goal holds a control character (0x00) at rune 0`,
 		},
+		// Validity, the clause the amendment
+		// `invalid-utf8-is-refused-at-every-text-door` added. After that
+		// amendment a crafted dump is the ONLY way to reach this state: no
+		// door will produce it, which is R17's whole subject.
+		"an invalid sequence in a goal": {
+			old: `'a lawful goal'`, replacement: "'a lawful\xffgoal'",
+			want: `epic "zz-epic": goal is not valid UTF-8 (first invalid byte at offset 8)`,
+		},
 		"a control byte in a story title": {
 			old: `'a lawful title'`, replacement: "'a lawful\x7ftitle'",
 			want: `story "zz-epic"/"S1": title holds a control character (0x7f)`,
@@ -172,6 +181,11 @@ func TestR17RedOnePerClause(t *testing.T) {
 			for _, m := range got {
 				if !strings.Contains(m, "no verb wrote this value") {
 					t.Errorf("a finding without its repair clause: %q", m)
+				}
+				// Asserted on bytes: a report about an undecodable value must
+				// not be undecodable itself.
+				if !utf8.ValidString(m) {
+					t.Errorf("a finding is not valid UTF-8: %q", m)
 				}
 			}
 		})

@@ -20,9 +20,12 @@ Status: **accepted** · owner ruling **user-signed 2026-08-13**, recorded
 verbatim in task #83's `status_note` · raised 2026-07-26 by task #83
 under epic `hardening`, re-scoped by the same ruling from "import
 silently replaces invalid UTF-8" to the whole door class · review tier
-FULL (plan §5, D-EP7) · **not yet applied**: this document is the
-proposal the ruling directs, and the spec text lands after its critic
-round.
+FULL (plan §5, D-EP7) · **applied rev 3.82 spec-side** (§§6.2, 7, 8.1,
+10) on 2026-08-13, with `docs/v0-entity-state-reference.md` rev 13 and
+`docs/v0-test-design.md` rev 26 riding along; **code applied
+2026-08-13** — both mechanisms, the `epic dissolve --why` door (task
+#194) and R17's validity clause, the second-lander interaction items of
+the Ordering section landing with them.
 
 ## Why
 
@@ -482,3 +485,120 @@ own `.selftracked/`.
   `docs/v0-entity-state-reference.md:575-594` (§2.2 invariant 2).
 - The ruling, verbatim in the tracker: `tasks.status_note` for #83 in the
   tracked dump.
+## Application addendum (2026-08-13, spec-side application)
+
+Recorded at application time, when the proposal's wording met the live
+documents. The sibling `text-rules-gain-a-bound-and-a-detection-half` had
+already landed (spec rev 3.81, code `72de5af`), so this is the **second**
+lander and owes the interaction items of the Ordering section.
+
+1. **The §8.1 paragraph's anchor moved with the sibling.** The proposal
+   pins the insertion point by line (`docs/v0-spec.md:1474-1498`, one
+   paragraph, no internal breaks). The sibling appended its class
+   sentence to that same paragraph, so the new paragraph landed after the
+   paragraph **as the sibling left it** — still §8.1's single body
+   paragraph, still the first blank line after it. The applied paragraph
+   ends with the amendment slug in parentheses, this document's habit for
+   a normative paragraph a proposal introduced.
+2. **The C0+DEL re-wording landed inside the parenthetical.** The
+   proposal's replacement clause ends with a full sentence, so the
+   parenthetical now closes after "the file's stated encoding)" and the
+   serializer's semicolon chain resumes at "; NULL emitted only for …"
+   unchanged.
+3. **Interaction item 1** (the sibling's class enumeration) landed as
+   "this control-character gate, **the UTF-8 validity refusal**, and §4's
+   identifier grammar and bounds".
+4. **Interaction item 2 needed a second clause in the same R17 row.**
+   The one clause the Ordering section names — "and every text column
+   holds valid UTF-8" — landed after the control-character clause, with
+   the amendment slug. The row also **enumerates the predicate family**
+   the rule computes ("control-set membership, §4's grammar regexp,
+   rune-count bounds"), and a row that names three predicates while the
+   rule runs four is false about itself, so the enumeration gained UTF-8
+   validity and the note that this one is judged over **bytes** while the
+   other three stay rune-wise. That edit is part of this amendment's
+   application, not a separate change (precedent: the sibling's own
+   addendum item 1).
+5. **§6.2's clause landed at the END of the `import` cell**, after the
+   empty-corpus material, because the clause's own reasoning points at it
+   ("for the same reason the empty-corpus refusal does") and a mid-cell
+   insertion would have split that reference from its referent.
+6. **§10's obligation landed as the closing sentences of the
+   importer-obligations bullet**, with the proposal's framing — this is
+   the amendment's own new rule, and the two existing clauses are named
+   because they establish §10's disposition, not because they covered the
+   case — landed as normative text rather than as a note.
+7. **`docs/v0-entity-state-reference.md` rev 12 → 13.** Invariant 2's
+   verbatim quote is refreshed to the landed possessive ("this gate's
+   job"), the rider naming the second rule sits after the
+   "grammar-preservation gate" sentence so that sentence's "So …" still
+   follows the quote it draws on, and the heading is deliberately not
+   rewritten. The item was re-wrapped to a uniform fill: the edits left
+   ragged lines in a document that wraps evenly.
+8. **`docs/v0-test-design.md` rev 25 → 26**, nine rows added
+   (`TC-DISP-48`–`TC-DISP-52`, `TC-IMP-69`–`TC-IMP-71`, `TC-OBS-111`) and
+   `TC-DISP-43` rewritten per the direction above; `TC-DISP-34`/`35`/`40`
+   untouched; §13's counts recomputed by `scripts/check-test-design.py`.
+9. **The `epic dissolve --why` row is `contract`, not `regression`.**
+   §13 fixes the `regression` class to the audit tasks (#93–#98,
+   #101–#123, plus #163), one row per task, and those ids drive
+   `test/expected-fail.txt`'s inversion logic — a row for a defect fixed
+   in the same landing must not enter it. The row cites #194 in its
+   `cites` cell instead.
+10. **The §8.1 paragraph says the refusal "names the field"**, which is
+    true of mechanism 1; mechanism 2 names the **file**, and §6.2/§10
+    state that half. The paragraph landed verbatim rather than
+    generalized, the two rules having two homes.
+11. **The residue "What this change does NOT do" records is CLOSED.**
+    That section leaves the detection half open conditionally — "if that
+    proposal does not land, this residue is open". The sibling landed
+    (rev 3.81), and this application added its R17 clause in both the row
+    and the code, so a tracker already seating an invalid byte now goes
+    red on its next `verify` instead of staying green.
+
+## Application addendum, code side (2026-08-13)
+
+Each item is an implementation judgment the proposal did not pin.
+
+1. **The predicate lives in `internal/textrules`**, beside the control-set
+   one, as `InvalidUTF8` (bytes) and `InvalidUTF8String` — the pair mirrors
+   the standard library's `utf8.Valid`/`ValidString` so the corpus's bytes
+   need no copy into a string to be asked. Three layers call the one
+   implementation: the write doors, the corpus file check and R17, which is
+   the package's stated reason for existing.
+2. **The four choices the proposal left open landed as proposed**: the
+   `invalid-utf8` token at the verb doors, `format` at the corpus file, a
+   byte offset in both messages, and the validity check ahead of the
+   codepoint loop.
+3. **Mechanism 2 landed in a `readCorpus` helper** holding `os.ReadFile`
+   and the validity check, called from `runImport` immediately above
+   `parseCorpus`. The normative placement is preserved exactly — above the
+   reader selection, above the empty-corpus refusal — and the extraction
+   was forced by the `cyclop` gate, which `runImport` sat one branch below.
+4. **The corpus refusal echoes the operator-supplied path unbounded**,
+   matching the `not-found` refusal at the same door two lines above it;
+   §11.1's render bound governs stored values and argv tokens quoted back,
+   not the file argument this door already echoes.
+5. **R17 gained the validity clause in code, not only in the row.** It is
+   checked FIRST per column, for `validateText`'s reason: the control-set
+   loop reads an invalid byte as U+FFFD, a byte it was handed but cannot
+   see. The finding quotes nothing and reports a byte offset. Its red
+   fixture is one more row of the existing crafted-dump table.
+6. **Two fuzz targets asserted closed refusal-code sets this rule
+   widens**, and both were widened with the reason stated in place:
+   `FuzzConfigSetIntegerDomain` gains `invalid-utf8` (the gate stands ahead
+   of the domain validator), and `FuzzPathRootDoors` gains `invalid-utf8`
+   at the two argv doors and `format` at `import`, whose corpus file is
+   judged before a root reaches any gate. Both were re-run generatively
+   after the edit.
+7. **Three test-file verb-name constants and one rule-name constant** were
+   added (`verbStory`, `verbCriteria`, `subDissolve` in the package's
+   existing "spelled once" block; `ruleR17` in `internal/rules/r17.go`):
+   `goconst` counts the third occurrence of a literal, and the new tests
+   supplied it.
+8. **No e2e txtar case was added.** Every obligation here is an assertion
+   on the bytes of a value, a message or a tracked file, which the Go tests
+   state directly.
+9. **No schema, loader or §8.5 change**, as the proposal excludes: the
+   changed files are the two write doors, the shared predicate, R17, their
+   tests and the documents.

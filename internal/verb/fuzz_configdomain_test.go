@@ -152,7 +152,11 @@ func checkConfigRefusal(t *testing.T, key, value string, err error) {
 		t.Fatalf("config set %s refused %q with status %d; want %d",
 			key, value, coded.Status, refusal)
 	}
-	if coded.Code != "invalid" && coded.Code != codeControlChars {
+	// `invalid-utf8` joined the pair with the amendment
+	// `invalid-utf8-is-refused-at-every-text-door`: validateText stands ahead
+	// of the domain validator, so a value that is not valid UTF-8 never
+	// reaches the question of whether it spells a canonical decimal.
+	if coded.Code != "invalid" && coded.Code != codeControlChars && coded.Code != codeInvalidUTF8 {
 		t.Fatalf("config set %s refused %q with code %q", key, value, coded.Code)
 	}
 	// The echo is bounded by `bounded`; the rest of the message is fixed

@@ -50,6 +50,51 @@ func TestControlRuneNamesTheSetAndThePosition(t *testing.T) {
 	}
 }
 
+// TestInvalidUTF8FindsTheSequenceAndItsByteOffset pins §8.1's validity
+// refusal. Its hardest case is the lawfully encoded U+FFFD: a decoder answers
+// RuneError for that value and for an invalid sequence alike, so a predicate
+// written on the rune alone would refuse text an operator legitimately typed.
+// The offset is in BYTES here, unlike ControlRune's — an invalid sequence is
+// not a codepoint, and a byte offset is what finds it in an editor.
+//
+// Both entry points are driven from one table: two implementations of one
+// predicate is the drift this package exists to prevent.
+func TestInvalidUTF8FindsTheSequenceAndItsByteOffset(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		in   string
+		at   int
+		want bool
+	}{
+		"a lone 0xff":                     {in: "bad\xffvalue", at: 3, want: true},
+		"an invalid byte at the head":     {in: "\xfeabc", at: 0, want: true},
+		"a truncated three-byte sequence": {in: "a\xe2\x82", at: 1, want: true},
+		"a lone continuation byte":        {in: "a\x80b", at: 1, want: true},
+		"the offset is in BYTES":          {in: "★\xff", at: 3, want: true},
+		"plain ASCII":                     {in: "a plain value"},
+		"U+0080 is lawfully encoded":      {in: "a\u0080b"},
+		"U+2028 is lawfully encoded":      {in: "a\u2028b"},
+		"a lawfully encoded U+FFFD":       {in: "a\ufffdb"},
+		"the empty string":                {in: ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			at, found := textrules.InvalidUTF8String(tc.in)
+			if found != tc.want {
+				t.Fatalf("InvalidUTF8String found = %v, want %v", found, tc.want)
+			}
+			if found && at != tc.at {
+				t.Fatalf("InvalidUTF8String offset = %d, want %d", at, tc.at)
+			}
+			bat, bfound := textrules.InvalidUTF8([]byte(tc.in))
+			if bfound != found || (found && bat != at) {
+				t.Fatalf("InvalidUTF8 answered (%d, %v); the string half answered (%d, %v)",
+					bat, bfound, at, found)
+			}
+		})
+	}
+}
+
 // TestStoryNumIsStricterThanTheSchemaGlob: `ddl.sql`'s `CHECK (id GLOB
 // 'S[0-9]*')` constrains nothing after the first digit, and says nothing at
 // all about the ceiling. §4 does both.

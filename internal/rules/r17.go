@@ -23,11 +23,15 @@ const r17Repair = "no verb wrote this value — it arrived through `load` or raw
 // magic string elsewhere.
 const colSeq = "seq"
 
-// textCol is one column R17 reads. Every column is scanned for §8.1's
-// control set; `ident` is set only on the columns §4 gives a grammar or a
-// bound, and `quote` is how far a finding about this column may quote it —
-// §11.1's identifier bound, so a report never reproduces the flood it
-// detects.
+// ruleR17 is the name every finding here carries. One rule, three clauses,
+// one spelling.
+const ruleR17 = "R17"
+
+// textCol is one column R17 reads. Every column is scanned for §8.1's two
+// rules — UTF-8 validity and the control set; `ident` is set only on the
+// columns §4 gives a grammar or a bound, and `quote` is how far a finding
+// about this column may quote it — §11.1's identifier bound, so a report
+// never reproduces the flood it detects.
 type textCol struct {
 	name  string
 	quote int
@@ -131,10 +135,11 @@ var textScans = []textScan{
 }
 
 // R17 re-checks every STORED value against the write-time text rule it was
-// written under (§7): §8.1's control set, and §4's identifier grammar and
-// bounds. It is the detection half of a class of rules §8.5's loader does not
-// enforce — the loader validates statement shape and literal token form, not
-// value domains — so no verb can produce a finding here.
+// written under (§7): §8.1's UTF-8 validity refusal and its control set, and
+// §4's identifier grammar and bounds. It is the detection half of a class of
+// rules §8.5's loader does not enforce — the loader validates statement shape
+// and literal token form, not value domains — so no verb can produce a finding
+// here.
 //
 // The rule FETCHES in SQL and JUDGES in Go, and that split is not a
 // preference. On this project's driver SQLite's text functions (LENGTH, GLOB,
@@ -205,11 +210,21 @@ func (sc textScan) judge(vals []any) []Violation {
 	var out []Violation
 	for i, c := range sc.cols {
 		v := asText(vals[len(sc.keys)+i])
+		// Validity first, for validateText's reason: an invalid sequence is
+		// no codepoint, and the control-set loop reads one as U+FFFD — a
+		// byte it was handed but cannot see. The offset is in bytes and the
+		// finding quotes nothing, the value's own bytes being the defect.
+		if at, bad := textrules.InvalidUTF8String(v); bad {
+			out = append(out, Violation{Rule: ruleR17, Message: fmt.Sprintf(
+				"%s: %s is not valid UTF-8 (first invalid byte at offset %d); %s",
+				where, c.name, at, r17Repair)})
+			continue
+		}
 		// The offending byte is named and its position given; the value
 		// itself is NOT quoted here, because a control-bearing value cannot
 		// be shown without either escaping it into noise or emitting it.
 		if r, at, found := textrules.ControlRune(v); found {
-			out = append(out, Violation{Rule: "R17", Message: fmt.Sprintf(
+			out = append(out, Violation{Rule: ruleR17, Message: fmt.Sprintf(
 				"%s: %s holds a control character (0x%02x) at rune %d; %s",
 				where, c.name, r, at, r17Repair)})
 			continue
@@ -218,7 +233,7 @@ func (sc textScan) judge(vals []any) []Violation {
 			continue
 		}
 		if defect, bad := c.ident(v); bad {
-			out = append(out, Violation{Rule: "R17", Message: fmt.Sprintf(
+			out = append(out, Violation{Rule: ruleR17, Message: fmt.Sprintf(
 				"%s: %s %q %s; %s",
 				where, c.name, textrules.Quote(v, c.quote), defect, r17Repair)})
 		}

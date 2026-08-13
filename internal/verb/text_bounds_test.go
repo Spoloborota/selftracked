@@ -19,11 +19,14 @@ import (
 // tokens are literals elsewhere in this package and a second copy per case
 // would read as a magic string.
 const (
-	verbEpic   = "epic"
-	verbPaths  = "paths"
-	verbLink   = "link"
-	verbCreate = "create"
-	verbMove   = "move"
+	verbEpic     = "epic"
+	verbPaths    = "paths"
+	verbLink     = "link"
+	verbCreate   = "create"
+	verbMove     = "move"
+	verbStory    = "story"
+	verbCriteria = "criteria"
+	subDissolve  = "dissolve"
 )
 
 // over builds a value one rune past a §4 bound, out of a filler rune whose

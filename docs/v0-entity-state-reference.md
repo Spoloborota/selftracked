@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 12, 2026-08-11.
+Revision 13, 2026-08-13.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -240,6 +240,18 @@ section-reference and contents blocks below it now carry headings of their
 own. No existing line moved, nothing was reworded, and no `SS-n` or `T-n`
 id was added, deleted or renumbered. The **Contents** list still enumerates
 only the numbered sections, as its own lead sentence scopes it.
+
+**Revision 13** applies one amendment to §2.2's invariant 2, whose text
+quotes §8.1's framing clause verbatim and therefore ages with it: the
+amendment `invalid-utf8-is-refused-at-every-text-door` (spec rev 3.82)
+re-worded that clause's possessive — "the gate's one job" became "this
+gate's job" — and added a **second** write-time rule on text bytes, the
+UTF-8 validity refusal. The invariant's quote is refreshed to the landed
+wording and gains a rider naming the second rule; its heading, "C0 and
+DEL never enter the store", is deliberately not rewritten, the invariant
+it names being still true. No card, no table cell and no `SS-n` or `T-n`
+id is added, removed or renumbered, and the specification this document
+is read against is now **revision 3.82**.
 
 ## Provenance grammar, section references, and contents
 
@@ -573,25 +585,32 @@ otherwise be restated nineteen times or, worse, nowhere.
    consequence for corrections) and why `created_at`/`updated_at`/`at`/
    `worklog.date` never appear in a signature.
 2. **C0 and DEL never enter the store.** The serializer's escape contract
-   is "single-quote doubling as the only escape (control characters
-   refused at write time)", so the refusal sits at the write boundary
-   rather than at serialization `spec:§8.1`. Revision 1 headed this
-   invariant "control characters never enter the store" and inherited the
-   phrase's widest reading, the whole Unicode `Cc` category. §8.1 now
-   names the set: **deliberately C0 plus DEL** (`r < 0x20 || r == 0x7f`)
-   and not `Cc` at large — "the gate's one job is that data can never
-   break the one-line-per-row dump grammar, every codepoint that could is
-   in C0, and the C1 range and U+2028/U+2029 pass through as the ordinary
-   text they are to this serializer" `spec:§8.1` (rev 3.58, amendment
-   `the-control-character-gate-names-its-set`). So the invariant is a
-   grammar-preservation gate, not a text-sanitizer: every text column in
-   every card inherits **that** set, and a C1 or line-separator codepoint
-   is stored as data. This rule is one of the two classes the accepted
-   decision record keeps **in** scope: repository-supplied text entering
-   the database, bounded by the loader's whitelist and these write-time
-   text rules `adr:0001`. Two doors were found not passing the gate at
-   all — the `paths`/`link` leading positionals (task #105) — which is a
-   defect against this invariant rather than a narrowing of it
+   is "single-quote doubling as the only escape (control characters refused
+   at write time)", so the refusal sits at the write boundary rather than
+   at serialization `spec:§8.1`. Revision 1 headed this invariant "control
+   characters never enter the store" and inherited the phrase's widest
+   reading, the whole Unicode `Cc` category. §8.1 now names the set:
+   **deliberately C0 plus DEL** (`r < 0x20 || r == 0x7f`) and not `Cc` at
+   large — "this gate's job is that data can never break the
+   one-line-per-row dump grammar, every codepoint that could is in C0, and
+   the C1 range and U+2028/U+2029 pass through as the ordinary text they
+   are to this serializer" `spec:§8.1` (rev 3.58, amendment
+   `the-control-character-gate-names-its-set`; the possessive re-worded at
+   rev 3.82). So the invariant is a grammar-preservation gate, not a
+   text-sanitizer: every text column in every card inherits **that** set,
+   and a C1 or line-separator codepoint is stored as data. That gate is now
+   **one of two** write-time rules on text bytes: §8.1 also refuses a value
+   that is not valid UTF-8 — a separate predicate protecting the dump
+   file's stated encoding rather than the line grammar, so a value can
+   break either without breaking the other `spec:§8.1` (rev 3.82, amendment
+   `invalid-utf8-is-refused-at-every-text-door`). The heading above stays
+   accurate: the invariant it names is still true, and this rider records
+   that it is no longer the only one. This rule is one of the two classes
+   the accepted decision record keeps **in** scope: repository-supplied
+   text entering the database, bounded by the loader's whitelist and these
+   write-time text rules `adr:0001`. Two doors were found not passing the
+   gate at all — the `paths`/`link` leading positionals (task #105) — which
+   is a defect against this invariant rather than a narrowing of it
    `audit:second-pass §2.1`.
 
 Both are referenced again where they bite hardest: E-EVENT's attributes

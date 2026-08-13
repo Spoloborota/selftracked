@@ -1,6 +1,6 @@
 // Package textrules holds the write-time text rules §8.1 names as a class —
-// the control-character gate and §4's identifier grammar and bounds — plus
-// §11.1's render-time clip.
+// the control-character gate, the UTF-8 validity refusal, and §4's identifier
+// grammar and bounds — plus §11.1's render-time clip.
 //
 // It exists as a leaf package for internal/pathroot's reason, applied to a
 // second column family: three layers must agree on one predicate. The write
@@ -95,6 +95,38 @@ func ControlRune(s string) (rune, int, bool) {
 		}
 	}
 	return 0, 0, false
+}
+
+// InvalidUTF8 returns the byte offset of the first sequence in b that is not
+// valid UTF-8, and whether one was found. The offset is counted in BYTES and
+// not in runes, unlike every other position this package reports: an invalid
+// sequence is not a codepoint, and a byte offset is what finds it in an editor
+// or a hex dump. The pair of entry points is `utf8.Valid`/`utf8.ValidString`'s
+// — a caller holding bytes must not have to copy them into a string to ask.
+func InvalidUTF8(b []byte) (int, bool) {
+	for i := 0; i < len(b); {
+		r, size := utf8.DecodeRune(b[i:])
+		// DecodeRune answers RuneError for an invalid sequence AND for a
+		// lawfully encoded U+FFFD; the one-byte width tells them apart.
+		if r == utf8.RuneError && size <= 1 {
+			return i, true
+		}
+		i += size
+	}
+	return 0, false
+}
+
+// InvalidUTF8String is InvalidUTF8 over a value already taken for text.
+func InvalidUTF8String(s string) (int, bool) {
+	for i, r := range s {
+		if r != utf8.RuneError {
+			continue
+		}
+		if _, size := utf8.DecodeRuneInString(s[i:]); size <= 1 {
+			return i, true
+		}
+	}
+	return 0, false
 }
 
 // Clip cuts s to limit runes, marking a cut value with ClipMark. The cut falls

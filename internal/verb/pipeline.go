@@ -40,8 +40,13 @@ const (
 	codeDiverged = "diverged"
 	// codeNotFound marks a missing local instance.
 	codeNotFound = "not-found"
-	// codeControlChars marks every §8.1 text-hygiene refusal.
+	// codeControlChars marks the §8.1 control-character gate's refusal.
 	codeControlChars = "control-chars"
+	// codeInvalidUTF8 marks §8.1's UTF-8 validity refusal — a separate token
+	// from codeControlChars because §6.1's tokens name the caller's mistake
+	// and the two mistakes are different: one breaks the one-line-per-row
+	// grammar, the other the dump file's stated encoding.
+	codeInvalidUTF8 = "invalid-utf8"
 	// codeConstraint is the token internal/cli's mapper gives every
 	// SQLITE_CONSTRAINT-family failure. A door that composes such a refusal
 	// itself (amendment `constraint-refusals-compose-their-messages`, §6.1)
@@ -446,10 +451,25 @@ func refuseBlankOverwrite(flagName, s string) error {
 	return nil
 }
 
-// validateText enforces §8.1's write-time rule: control characters never
-// enter the database, so the one-line-per-row dump grammar can never be
+// validateText enforces §8.1's two write-time rules on text bytes: a stored
+// value is valid UTF-8, so the dump file's stated encoding holds, and it
+// carries no control character, so the one-line-per-row grammar can never be
 // broken by data. Every user-supplied string passes through here.
+//
+// Validity is judged FIRST. A value that is not valid UTF-8 has no codepoints
+// to report, and the control-character loop ranges over runes — an invalid
+// byte reaches it as U+FFFD, which is in neither checked set, so it would
+// both miss the defect and be able to name a codepoint the input never held.
 func validateText(flagName, s string) error {
+	if at, found := textrules.InvalidUTF8String(s); found {
+		return &cli.CodedError{
+			Code: codeInvalidUTF8,
+			Message: fmt.Sprintf(
+				"%s is not valid UTF-8 (first invalid byte at offset %d)",
+				flagName, at),
+			Status: refusal,
+		}
+	}
 	if r, _, found := textrules.ControlRune(s); found {
 		return &cli.CodedError{
 			Code: codeControlChars,
