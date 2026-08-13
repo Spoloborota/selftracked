@@ -10,10 +10,11 @@ _none_
 
 - open: 39
 - in review: 0
-- needs triage: 7
+- needs triage: 6
 
 ## Recent activity
 
+- `2026-08-13T02:10:14Z` #190 set-status: LANDED 2026-08-13 in 1911070: README Status block retitled 'v0, under active development' and gained a 'No compatibility promises yet' paragraph - schema and verb surface may change between commits; schema-versioned trackers migrate forward automatically, an older binary refuses newer data (spec 8.6); adopters pin the commit until a first tagged release. Read back after the edit; blockquote grammar kept (single quote, >-separated paragraphs).
 - `2026-08-13T02:09:48Z` #190 create: README states the v0 compatibility posture (active development, no promises before a tagged release); note: Owner-commissioned 2026-08-13: the Status block should say plainly that v0 makes no compatibility guarantee yet - schema and verb surface may change between commits - while pointing at the spec 8.6 forward-only migration machinery honestly (it exists, one schema version shipped, no live transform yet). Adopters pin the commit they build from.
 - `2026-08-13T02:00:36Z` #73 edit: note: Re-scoped 2026-08-13; owner ruling user-…→Re-scoped 2026-08-13; owner ruling user-…
 - `2026-08-13T02:00:25Z` #71 edit: note: Adjudicated 2026-08-13, split: (1) force…→Adjudicated 2026-08-13, split: (1) crash…
@@ -23,4 +24,3 @@ _none_
 - `2026-08-13T01:59:33Z` #2 set-status: Re-derived 2026-08-12: the count-vs-list tear is real for prime (measured 3.1 percent torn contracts under a concurrent writer); the state half of the old note was wrong (state has no count/list pair - its exposure is cross-section only). Owner ruling 2026-08-13: narrow fix now; the higher-stakes dump/verify untransacted exposure is #180. LANDED 2026-08-13 in a19b81e: cappedSlugs/cappedTaskRefs fold count+list into ONE statement (COUNT(*) OVER ()) so the pair cannot tear; TestPrimeCaps extended to pin cap-vs-total. Independent verifier: all requirements LANDED, full suite green.
 - `2026-08-13T00:02:09Z` #4 edit: note: Parked at the first-commit review: chang…→Owner ruling 2026-08-13: option B - supe…
 - `2026-08-13T00:02:09Z` #176 edit: note: Found by the public-docs round 2026-08-1…→Owner ruling 2026-08-13: renderer-side e…
-- `2026-08-13T00:02:09Z` #175 edit: note: Routed by S9's close round (finding SL-2…→Owner ratification user-signed 2026-08-1…
