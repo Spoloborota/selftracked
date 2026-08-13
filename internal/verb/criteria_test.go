@@ -101,7 +101,7 @@ func TestCriterionFlagResolution(t *testing.T) {
 			}
 			text := criterionFlagValue(t, fs, criterionName)
 			criterion := criterionFlagValue(t, fs, criterionAlias)
-			value, flagName, err := criterionFlag(fs, text, criterion)
+			value, flagName, err := criterionFlag(fs, doorAdd, text, criterion)
 			if tc.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("%v: want a refusal mentioning %q, got value=%q flag=%q err=%v",
@@ -176,9 +176,9 @@ func TestLookupCriterionClassesItsErrors(t *testing.T) {
 
 	// The present row is read, not refused.
 	err = inTx(t, db, func(tx *sql.Tx) error {
-		text, lookupErr := lookupCriterion(context.Background(), tx, "e", 1)
-		if lookupErr == nil && text != "the tests pass" {
-			t.Fatalf("criterion text %q, want %q", text, "the tests pass")
+		row, lookupErr := lookupCriterion(context.Background(), tx, "e", 1)
+		if lookupErr == nil && row.criterion != "the tests pass" {
+			t.Fatalf("criterion text %q, want %q", row.criterion, "the tests pass")
 		}
 
 		return lookupErr

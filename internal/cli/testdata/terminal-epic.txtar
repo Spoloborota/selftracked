@@ -77,6 +77,14 @@ stderr 'wrong-state'
 expectexit 1 selftracked criteria met term 1 --evidence 'attested late'
 stderr 'terminal'
 
+# criteria edit refuses at the same guard and does NOT take
+# refuseTerminalEpicExcept's carve-out (amendment
+# `a-criterion-can-be-corrected`): a misworded criterion an epic already
+# closed on stays misworded, the stored row byte-identical after.
+expectexit 1 selftracked criteria edit term 1 --text '$ test -f rewritten.flag'
+stderr 'terminal'
+grep '..term., 1, .\$ test -f marker.flag., 1,' .selftracked/dump.sql
+
 # criteria check still RUNS on a terminal epic - the diagnostic question
 # is legitimate - but records nothing: the close-time PASS survives even
 # when the condition now fails.
@@ -133,11 +141,15 @@ expectexit 0 selftracked verify
 # passed a close gate, so it holds no claim to restore.
 expectexit 0 selftracked epic create gone --goal g
 expectexit 0 selftracked story add gone --title s1
+expectexit 0 selftracked criteria add gone --text 'a criterion the abandonment strands'
 expectexit 0 selftracked epic dissolve gone --why 'abandoned'
 expectexit 1 selftracked story dissolve gone S1 --why 'tidy up'
 stderr 'terminal'
 expectexit 1 selftracked story add gone --title s2
 stderr 'terminal'
+expectexit 1 selftracked criteria edit gone 1 --text 'a late correction'
+stderr 'terminal'
+grep '..gone., 1, .a criterion the abandonment strands., 0,' .selftracked/dump.sql
 
 # Neither did an epic that arrived CLOSED through `import`: the corpus
 # declares the status, no `epic close` ever ran, so R16 makes no claim
@@ -150,12 +162,19 @@ expectexit 0 selftracked verify
 ! stdout 'closed epic foreign'
 expectexit 1 selftracked story dissolve foreign S1 --why 'tidy up'
 stderr 'terminal'
+# The correction door reads the same way: status alone closes it, so an
+# epic the corpus declared CLOSED refuses exactly as the verb-closed one
+# does, and its criterion survives the refusal unchanged.
+expectexit 1 selftracked criteria edit foreign 1 --text 'a late correction'
+stderr 'terminal'
+grep '..foreign., 1, .declared by the corpus., 0,' .selftracked/dump.sql
 
 -- late-story.json --
 {"stories": [{"epic":"term","id":"S3","title":"arrived after the close","status":"PLANNED"}]}
 -- foreign-closed.json --
 {
-  "epics": [{"slug":"foreign","goal":"closed elsewhere","status":"CLOSED","close_sweep":"2026-01-05"}],
+  "epics": [{"slug":"foreign","goal":"closed elsewhere","status":"CLOSED","close_sweep":"2026-01-05",
+             "criteria":[{"text":"declared by the corpus"}]}],
   "stories": [{"epic":"foreign","id":"S1","title":"never worked","status":"PLANNED"},
               {"epic":"foreign","id":"S2","title":"abandoned elsewhere","status":"DISSOLVED"}]
 }

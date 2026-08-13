@@ -223,7 +223,11 @@ The catalog, with signatures:
   - `worklog add SLUG --story SID|V-N --state ST [--corrects N]
     [--commits] [--gate] [--review] [--note]`
   - `criteria add SLUG --text|--criterion T` ·
-    `criteria met SLUG SEQ --evidence E` · `criteria check SLUG`
+    `criteria met SLUG SEQ --evidence E` · `criteria check SLUG` ·
+    `criteria edit SLUG SEQ --text|--criterion T` (corrects one stored
+    criterion in place at the same `seq` and clears its `met`/`evidence`:
+    an attestation attests a wording, so the correction is re-checked or
+    re-attested afterwards. The row itself is undeletable.)
 - **Paths & config:**
   - `paths ls` · `paths set CLASS[@SCOPE] ROOT [--ephemeral] [--note N]`
     (`set` on a CLASS[@SCOPE] that already has a row re-roots that row in
@@ -261,7 +265,8 @@ no config file.
 
 An epic that is `CLOSED` or `DISSOLVED` is **terminal**, and a terminal
 epic refuses every write that would re-open one of the conditions it was
-closed on: `criteria add`, `criteria met`, `story add`, every story
+closed on: `criteria add`, `criteria met`, `criteria edit`, `story add`,
+every story
 transition, `create --epic`, `edit --epic`, `reopen` of a task homed
 there, and `edit` of the epic's goal or of a story's fields. Each of
 them refuses with `{"code":"terminal"}`, exit 1. That refusal is the

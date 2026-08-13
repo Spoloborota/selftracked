@@ -375,6 +375,16 @@ func TestWhitespaceOnlyFreeTextFlagsRefused(t *testing.T) {
 			"usage", "criteria met requires --evidence carrying text",
 		},
 		{
+			"criteria edit --text",
+			[]string{"criteria", "edit", "demo", "1", "--text", "  "},
+			"usage", "criteria edit requires --text carrying text",
+		},
+		{
+			"criteria edit --criterion",
+			[]string{"criteria", "edit", "demo", "1", "--criterion", "  "},
+			"usage", "criteria edit requires --text carrying text",
+		},
+		{
 			"edit --title",
 			[]string{"edit", "#1", "--title", "  "},
 			"usage", "--title carries no text",

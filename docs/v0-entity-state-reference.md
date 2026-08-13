@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 14, 2026-08-13.
+Revision 15, 2026-08-13.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -265,6 +265,23 @@ sitting above the reader selection. One row is added; no existing row
 moves, no card and no invariant changes, and no `SS-n` or `T-n` id is
 added, removed or renumbered. The specification this document is read
 against is now **revision 3.83**.
+
+**Revision 15** applies one amendment that answers this document's own
+`T-7` and half of its `SS-12`: `a-criterion-can-be-corrected` (spec rev
+3.84) gives `epic_criteria` the correction path it never had, a fourth
+`criteria` subverb `edit` rewriting one row's text in place at the same
+`seq` and resetting `met`/`evidence` on it. Three places change. E-CRIT's
+**Deletion** field (§5.2 item 6) said "No verb edits criterion text
+either" and now separates the two halves the amendment separates: the row
+is still undeletable, the text no longer immutable. §5.1.2's epic-status
+guard table gains one row, `criteria edit`, refused on all three terminal
+columns exactly as `criteria add` and `criteria met` are — the door takes
+no provenance carve-out. `T-7` is **answered** and `SS-12`'s second half
+with it, both kept in place with their answers recorded, the way this
+document records every answered entry; no id is added, removed or
+renumbered, and no card, state or invariant beyond E-CRIT's Deletion field
+moves. The specification this document is read against is now **revision
+3.84**.
 
 ## Provenance grammar, section references, and contents
 
@@ -941,6 +958,7 @@ while the write addresses something else `spec:§6.4`.
 |---|---|---|---|---|---|---|---|
 | `criteria add` | allowed | allowed | allowed | `X:terminal` | `X:terminal` | `X:terminal` | spec:§6.4 |
 | `criteria met` | allowed | allowed | allowed | `X:terminal` | `X:terminal` | `X:terminal` | spec:§6.4 |
+| `criteria edit` | allowed | allowed | allowed | `X:terminal` | `X:terminal` — the door takes no provenance carve-out: `refuseTerminalEpicExcept`'s `allowClosed` is false here, as it is for `criteria add` and `criteria met` | `X:terminal` | spec:§6.2, §6.4 |
 | `criteria check` | runs, records | runs, records | runs, records | runs, **records nothing**, prints that it did not | same as verb-closed — the report-only rule is §6.2's, stated for "a **terminal** epic" with no provenance clause, and R16 relies on it | runs, records nothing | spec:§6.2, §7 R16 |
 | `story add` | allowed | allowed | allowed | `X:terminal` | `X:terminal` | `X:terminal` | spec:§6.4 |
 | story transitions (`ready`, `start`, `block`, `unblock`, `done`) | per E-STORY | per E-STORY | per E-STORY | `X:terminal` | `X:terminal` | `X:terminal` | spec:§6.4 |
@@ -1102,10 +1120,19 @@ prints and no commit ever fails on `spec:§7 R16`.
    migration rebuild reach the table as whole-database producers, bounded
    by this reference §10 `spec:§8.5`, `spec:§8.6`.
 6. **Deletion** — impossible: `epic_criteria` is an entity table with a
-   BEFORE DELETE refusal trigger `spec:§5`. No verb edits criterion text
-   either — `edit`'s flag set is `--title`, `--goal`, `--note`, `--dod`,
-   `--consumes`, `--produces`, `--epic|--detach` `spec:§6.2` — so a
-   criterion is permanent and immutable once added (`SS-12`, `T-7`).
+   BEFORE DELETE refusal trigger `spec:§5`. The ROW is therefore permanent,
+   and a criterion added by mistake stays. Its TEXT is not: since
+   `a-criterion-can-be-corrected` (spec rev 3.84) a fourth `criteria`
+   subverb, `criteria edit SLUG SEQ --text|--criterion T`, rewrites one
+   stored criterion in place at the same `seq` and **resets `met` to 0 and
+   `evidence` to empty** on the edited row, under every text gate
+   `criteria add` carries plus a `no-change` refusal, and refused on a
+   terminal epic `spec:§5`, `spec:§6.2`, `spec:§6.4`. The generic `edit`
+   verb is still not that door — its flag set is `--title`, `--goal`,
+   `--note`, `--dod`, `--consumes`, `--produces`, `--epic|--detach`
+   `spec:§6.2` — and the correction lives on the `criteria` family, where
+   the epic slug and the `seq` already are. That answers `T-7` and the
+   second half of `SS-12`.
 7. **Lifetime** — the epic's lifetime.
 
 #### 5.2.1 State transitions
@@ -3521,7 +3548,7 @@ register by either.
 | SS-9 | Which operations bump `tasks.updated_at`. Still a silence, and revision 2 records the one part of it the amendment flow has since settled: `edit`'s **flag-presence and repeat semantics** are now stated — an optional string flag counts as *given* only when its value is non-empty, so an explicit `--flag ""` neither sets nor clears (clearing travels a dedicated route), and a value flag whose supplied value equals the stored one refuses `no-change` — with **`--detach` as the stated exemption**, the idempotent repair that writes and logs its event even when the task is already unhomed `spec:§6.1`, `spec:§6.2` (rev 3.50, amendment `edit-flag-presence-and-no-change-are-stated`). The consequence for this entry: `edit` bumps `updated_at` only on a real change, and `--detach` is the instance that bumps without one. What no section still states is the mapping for every other operation. **The code's answer** (`audit:first-pass §4`): the observed bump map — `create`, `set-status` (self-edges included), `reopen`, `park` and `unpark` (idempotent repeats included) all bump `updated_at`; `rel add` and `rel rm` never touch it; and `edit`'s real-change-only rule is the one this row already states | §5.5, §6.1, §6.2 |
 | SS-10 | How `story add` allocates the S-id — the verb takes `SLUG` and `--title` only. **The code's answer** (`audit:first-pass §4`): `story add` allocates `MAX(CAST(substr(id,2) AS INTEGER))+1` per epic and renders it `S%d` — max plus one, gaps ignored | §6.2 |
 | SS-11 | Which operation inserts the `artifacts` row; `link` is the only candidate producer in the catalog and the specification never says it inserts. **The code's answer** (`audit:first-pass §4`): `link` is the sole production inserter of `artifacts` rows; no `import` and no `load` path touches the table | §5.8, §6.2 |
-| SS-12 | The refusal shape of `criteria met` on a runnable criterion, and whether any path can correct a criterion's text (no `edit` flag; no delete). **The code's answer** (`audit:first-pass §4`): `criteria met` on a runnable criterion refuses `runnable`, "criterion N is runnable; `criteria check` is its only judge", exit 1; and no path corrects a criterion's text (`T-7`) | §5.4, §6.2 |
+| SS-12 | The refusal shape of `criteria met` on a runnable criterion, and whether any path can correct a criterion's text (no `edit` flag; no delete). **The code's answer** (`audit:first-pass §4`): `criteria met` on a runnable criterion refuses `runnable`, "criterion N is runnable; `criteria check` is its only judge", exit 1; and no path corrects a criterion's text (`T-7`). **The second half is now answered by a landed amendment** (rev 3.83→3.84, `a-criterion-can-be-corrected`, task **#65**): `criteria edit SLUG SEQ --text|--criterion T` corrects the text in place at the same `seq`, resetting `met` and `evidence` on the edited row and refusing `no-change` when the new text equals the stored one; the first half is unchanged — the runnable refusal stands, and this door gives the operator a way to fix the *command*, never a way to attest it by hand | §5.4, §6.2 |
 | SS-13 | `criteria check` on an epic with **no** runnable criterion at all: §6.2 states what `check` does with the criteria it finds and never what it does with none. **Not** the exit code on the terminal-epic path — that is stated: "exits 1 on any failure" is a clause of the verb's contract, and the terminal carve-out is scoped by its own reasoning to persistence ("records NOTHING … because persisting would overwrite the acceptance record"), so it does not reach the exit code. **The code's answer** (`audit:first-pass §4`): exit 0, silent, and it still writes its `criteria` events row, `check: 0 line(s), failed=false`. The terminal-epic branch is not a ratification candidate: it resolved as defect **#122** — that run records an events row and regenerates the derived pair while printing that it recorded nothing — so the branch travels as a task (`audit:second-pass §2.1`) | §6.2 |
 | SS-14 | The **shape** of `epic close`'s refusal on an already-CLOSED epic — its message, its JSON code, and whether it reads like the BACKLOG refusal. **Not** whether it refuses: §6.2 names the verb's admissible sources exhaustively, "`close` works from ACTIVE or PAUSED", excluding BACKLOG with a reason, so CLOSED is outside the set and the refusal is verb-level. What no section supplies is a mechanism, and the *schema* supplies none: the matrix permits the self-edge and the close gate's `active_verb` condition is satisfied by the verb itself. **The code's answer** (`audit:first-pass §4`): the re-close of a CLOSED epic refuses `blocked`, "epic:S is CLOSED; close works from ACTIVE or PAUSED", exit 1. The second pass corrects the first pass's superset reading: the BACKLOG refusal is not that message with a clause added — it reads only "epic:S is BACKLOG — it never ran; dissolve it instead" and drops the admissible-source half entirely; the two are exclusive branches (`epics.go:334-339`) (`audit:second-pass §3`) | §5, §6.2, §6.4 |
 | SS-15 | How close condition (2) reads a story with **no** worklog row at all. **The code's answer** (`audit:first-pass §4`): such a story is invisible to condition (2) — never selected, never a blocker; a DONE story in that state is caught by condition (5) instead | §6.4 |
@@ -3606,7 +3633,7 @@ the specification's own vocabulary, which needs no pointer to be found.
 | T-4 | "A dangling home is unrecordable (the artifact must exist to be linked)" versus ephemeral dictionary rows being existence-exempt by design — a `home` role filed under an ephemeral row is both recordable and dangling, and `stale` ignores it. The second pass widens the bite from recordable to **counted**: R13's `NOT EXISTS` clause tests only `role='home' AND archived=0` — never whether the dictionary row exists, never whether it is ephemeral — so the dangling home satisfies it and the OPEN task holding it is suppressed from the exact advisory whose stated rationale is catching that state; R3 and `stale` skip the row as well (`audit:second-pass §3`) | E-ALINK's invariants (this reference §6.2); R3; R13 | spec:§5.8, §6.2 |
 | T-5 | **Withdrawn — misfiled.** The reading that raised it was that "no side effects on tracker state, with exactly one named exception" is contradicted by the version gate's migration. §6.1's sentence scopes the promise to the verb's own body and discloses the escalation ahead of it, in the same sentence: gate first, "the verb's own body **then** runs `query_only`". So the exception count and the escalation describe different phases and never competed. The id is kept for numbering stability; nothing cites it as live | (formerly `prime` and every read verb; E-DB) | spec:§6.1, §8.6 |
 | T-6 | R13 is listed among the filesystem/git-bound rules `--fast` skips, yet §7's own `--quiet` example line reads `verify: advisory R10, R13 (run 'selftracked verify' for detail)` — the pre-commit path cannot report a rule it does not run | `verify --fast --quiet` (this reference §9); the pre-commit hook (this reference §7.6) | spec:§7 |
-| T-7 | A criterion's text is permanent: `epic_criteria` carries a no-delete trigger and `edit`'s flag set has no criteria flag, so a typo in a criterion — including a runnable one the close gate executes — has no correction path, against `edit`'s stated role as the corrections door | E-CRIT (this reference §5.2); `epic close` condition (3) | spec:§5, §5.4, §6.2 |
+| T-7 | **Answered: §6.2 (rev 3.84).** The tension it raised was real and was measured live: `epic_criteria` carried a no-delete trigger and `edit`'s flag set had no criteria flag, so a typo in a criterion — including a runnable one the close gate executes — had no correction path, against `edit`'s stated role as the corrections door. A misworded RUNNABLE criterion was the severe case: `criteria met` refuses a runnable one, `criteria check` re-runs the stored command and fails forever, and close condition (3) consumes that same engine, so the epic was permanently uncloseable and `epic dissolve` was the only terminal state left. The amendment `a-criterion-can-be-corrected` (owner-ratified 2026-08-13, task **#65**) resolves it without touching the schema: a fourth `criteria` subverb, `edit`, rewrites the text in place at the same `seq` and resets `met`/`evidence` on the edited row, the trigger banning DELETE and not UPDATE. It resolves the tension in the direction the entry named and not by widening `edit`: the corrections door for a criterion is `criteria edit`, where the epic slug and the `seq` already are, and §6.2's `edit` row is unchanged. The residue the amendment declares rather than closes: the ROW is still undeletable, and a criterion an epic already closed on stays misworded, the terminal guard being absolute at this door. The id and its row stay in place: this is where a reader arriving from E-CRIT's Deletion field, from `SS-12`, or from the test design's `TC-CRIT-20` meets the resolution | E-CRIT (this reference §5.2); `epic close` condition (3) | spec:§5, §5.4, §6.2 |
 | T-8 | `prime`'s field order is declared "part of this contract" while the same paragraph admits its own enumeration "has never been in payload order" and directs the reader to the struct instead, so the normative order is stated by reference to an artifact this document cannot read. The tension is **narrower than the whole payload**: §11.1 pins two adjacencies in contract text rather than by struct reference — `instance` is the first field of the payload struct, "immediately before `epics_active[]`", and `notices[]` sits "immediately after `sprint_goals[]` and before `totals{}`". What this entry keeps open is the order of everything else — and the second pass finds one divergence inside it: both pinned adjacencies hold in the payload struct, but the struct declares `dump_divergence`, `dump_requires_newer_binary` and `migrated` **after** `totals{}`, where this reference §9's fourteen-field enumeration lists the three between `stale[]` and `sprint_goals[]` (`audit:second-pass §3`) | `prime`'s payload; this reference §9's `prime` row | spec:§11.1 |
 | T-9 | The skip marker is converted by "the next write verb — **or `load`**, which is what runs after a divergence", but plain `load` "refuses any existing" database, and after a divergence one exists; only `load --force` can run there, and that is the branch that discards state | E-SKIP (this reference §7.5); §8.4's recovery | spec:§6.2, §8.4, §11.1 |
 | T-10 | **Withdrawn — misfiled.** The reading that raised it was that the matrix permitting DONE/WONT-DO/DUPLICATE → OPEN while `set-status` refuses that edge is two answers to one question. It is one design, stated: §5's schema-gates comment says "Transition matrices (UPDATE paths). INSERT paths are deliberately open for import (§1.1); **R12 is the compensating detection control**"; §1.1 gives the reason, "prevention is impossible in an embedded database; **detection** is the contract instead"; and §6.2 names the edge's owner, `set-status` refusing terminal→OPEN "(that is `reopen`'s job)". Looseness, owner and controls are all named — R12 for forged terminal state, R7 for the `dup_of`/duplicates-link invariant a raw UPDATE would break. The observation the entry carried, that a raw UPDATE reaches OPEN without `reopen`'s clearing, is true model content and lives in E-TASK's DONE row. The id is kept for numbering stability; nothing cites it as live | (formerly E-TASK's DONE row; R7) | spec:§1.1, §5, §6.2, §7 |

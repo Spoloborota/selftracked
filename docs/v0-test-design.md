@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 27, 2026-08-13.
+Revision 28, 2026-08-13.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -335,6 +335,32 @@ refusal's quality rather than a green exit. `TC-IMP-81` is the bound and
 `TC-IMP-82` the JSON reader, untouched by a rule that lives inside the
 md-table one. No class changes — every added row is `contract` — and
 section 13's counts are recomputed by the script.
+Revision 28 records the twenty-third landing, the amendment
+`a-criterion-can-be-corrected` (spec rev 3.84), applied spec and code
+together. **Twenty-four rows are ADDED and one is REWRITTEN.** The added
+block is `TC-CRIT-60`–`TC-CRIT-83`, one per shape of the new `criteria
+edit` door: the red-then-green motivating case (`TC-CRIT-60`, the only row
+that pins what the verb EXISTS for rather than what it does), the reset on
+both routes an acceptance arrives by (`TC-CRIT-61`, `TC-CRIT-62`), the
+event in all three of its shapes plus its bound (`TC-CRIT-63`–`TC-CRIT-66`,
+the bound asserted against an independent oracle rather than by calling the
+bounding function under test), the terminal guard on all three terminal
+provenances (`TC-CRIT-67`–`TC-CRIT-69`, the import-closed one explicit
+because the carve-out exists and this door does not take it), the
+identifier refusals (`TC-CRIT-70`–`TC-CRIT-72`), the two-spellings pair and
+its boundary (`TC-CRIT-73`, `TC-CRIT-74`), the four text gates including
+the bare-prefix bypass test (`TC-CRIT-75`–`TC-CRIT-78`), `no-change`
+(`TC-CRIT-79`), the kind flip in both directions (`TC-CRIT-80`,
+`TC-CRIT-81`), and the `--json` document with the registry sweep beside it
+(`TC-CRIT-82`, `TC-CRIT-83`). `TC-CRIT-20` is REWRITTEN, not deleted:
+exactly half of its claim — that no route rewrites a criterion's text — is
+now false, the other half — that no route removes the row, and that the
+generic `edit` verb still does not reach criterion text — stays true and is
+what it now asserts. That row also changes CLASS, `char` → `contract`: it
+was a characterization of an unanswered question (`T-7`, `SS-12`), and the
+question is answered, so what remains is a stated contract. It is the only
+class change; every added row is `contract`. Section 13's counts are
+recomputed by the script.
 
 ## 1. How to read this document
 
@@ -782,7 +808,7 @@ non-empty for both `criterion` and `evidence`.
 | TC-CRIT-17 | `E-CRIT / attributes: FK tier` | contract | unit | criterion row written by a connection with `foreign_keys` off, naming a slug no epic holds → `verify` → Stage 0 `foreign_key_check` reports it | spec:§1.1, §7 |
 | TC-CRIT-18 | `E-CRIT / Creation, seq allocation` | char | cli | ACTIVE epic → three `criteria add` calls, then one on a second epic → pin the `seq` values allocated and whether they are per-epic | SS-36 |
 | TC-CRIT-19 | `E-CRIT / Deletion` | contract | unit | criterion row present → `DELETE FROM epic_criteria` → BEFORE DELETE trigger aborts, row survives | spec:§5 |
-| TC-CRIT-20 | `E-CRIT / Deletion, no correction path` | char | cli | criterion holding a typo → `edit` with each of its flags, and a delete attempt → pin that no route rewrites the text and none removes the row | T-7, SS-12 |
+| TC-CRIT-20 | `E-CRIT / Deletion, and the generic edit verb` | contract | cli | criterion holding a typo → `edit` with each of its flags, and a delete attempt → the row is neither rewritten nor removed by either: the generic `edit` verb still addresses tasks, epics and stories only, and `epic_criteria` still has no delete. Half of this row's original claim — that NO route rewrites the text — was answered by `a-criterion-can-be-corrected` and moves to TC-CRIT-60–83; the half asserted here is the half that stayed true | spec:§5, §6.2, #65 |
 | TC-CRIT-21 | `E-CRIT / unmet, runnable ($ prefix) × criteria met SEQ --evidence` | char | cli | runnable criterion → `criteria met SLUG SEQ --evidence E` → pin the refusal's message and JSON code | SS-12 |
 | TC-CRIT-22 | `E-CRIT / Creation, import` | contract | cli | JSON corpus carrying a `criteria` section under an `epics[]` row → `import --format json` → rows inserted; producer detail deferred to the reference §10 | spec:§10 |
 | TC-CRIT-23 | `E-CRIT / Creation, import` | contract | cli | md-table corpus → `import --format md-table` → no criteria reach the table: the md-table reader carries no `criteria` section at all | spec:§10 |
@@ -839,6 +865,39 @@ case** — the list declared beneath the reference §5.2.1's table.
 | TC-CRIT-57 | `E-CRIT / observation: criteria check output` | contract | cli | epic with two runnable criteria, the first passing → `criteria check SLUG` → the output reports the pass/fail outcome of each criterion it reached | spec:§6.2 |
 | TC-CRIT-58 | `E-CRIT / observation: prime.criteria_unmet` | contract | cli | ACTIVE epic with two unmet criteria carrying distinctive text → `prime` → `epics_active[].criteria_unmet` is the count 2 and no criterion text appears anywhere in the payload | spec:§11.1 |
 | TC-CRIT-59 | `E-CRIT / observation: prime.criteria_unmet scope` | contract | cli | PAUSED and BACKLOG epics with unmet criteria → `prime` → their list entries carry slugs only, no `criteria_unmet` field | spec:§11.1 |
+
+**The correction door** — `criteria edit SLUG SEQ --text|--criterion T`,
+added by the amendment `a-criterion-can-be-corrected` (task #65). Every row
+asserts the **stored** row after the call and not only the exit code: a
+correction verb whose refusal fires after the UPDATE would be the defect in
+its own repair.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-CRIT-60 | `E-CRIT / correction: the motivating case` | contract | cli | ACTIVE epic, two stories DONE with commits and gates, one runnable criterion holding a typo → `epic close` blocked naming criterion 1 → `criteria edit SLUG 1 --text '$ <a command that passes>'` → exit 0 → the same `epic close` → exit 0. The red-then-green proof of the premise: before the door, this epic was permanently uncloseable | spec:§6.2, §6.4, #65 |
+| TC-CRIT-61 | `E-CRIT / correction: met and evidence reset (attested)` | contract | cli | attested criterion at `met = 1` with evidence → `criteria edit` → the stored row reads `met = 0`, `evidence = ''` | spec:§6.2, #65 |
+| TC-CRIT-62 | `E-CRIT / correction: met and evidence reset (runnable)` | contract | cli | runnable criterion whose `criteria check` recorded a `PASS` line → `criteria edit` → the same two columns cleared, asserted on the stored row and not on the printed line | spec:§6.2, #65 |
+| TC-CRIT-63 | `E-CRIT / correction: the event, plain shape` | contract | cli | criterion at `met = 0` with empty evidence → `criteria edit` → exactly one new `criteria` events row on the epic, detail `edit N: old→new` | spec:§5.9, §6.2, #65 |
+| TC-CRIT-64 | `E-CRIT / correction: the event names a destroyed attestation` | contract | cli | criterion at `met = 1` → `criteria edit` → detail `edit N (was met; evidence cleared): old→new` — the parenthesis is the only trace the destroyed attestation leaves | spec:§5.9, §6.2, #65 |
+| TC-CRIT-65 | `E-CRIT / correction: the event names a cleared evidence line` | contract | cli | criterion at `met = 0` holding a recorded `FAIL` line → `criteria edit` → detail `edit N (evidence cleared): old→new` | spec:§5.9, §6.2, #65 |
+| TC-CRIT-66 | `E-CRIT / correction: both operands bounded` | contract | unit | old and new texts each longer than the 40-rune edit bound → `criteria edit` → both operands clipped with the `…` marker, the expectation built by an INDEPENDENT oracle rather than by calling the bounding function under test; the stored row keeps the full new value | spec:§5.9, §11.1, #65 |
+| TC-CRIT-67 | `E-CRIT / correction × epic terminal (verb-closed)` | contract | cli | epic closed by this tracker's `epic close` → `criteria edit` → `{"code":"terminal"}`, exit 1, the criterion row byte-identical after | spec:§6.4, #65 |
+| TC-CRIT-68 | `E-CRIT / correction × epic terminal (import-closed)` | contract | cli | epic that arrived CLOSED through `import` → `criteria edit` → `{"code":"terminal"}`, exit 1, row unchanged: this door does not take `refuseTerminalEpicExcept`'s provenance carve-out | spec:§6.4, #65 |
+| TC-CRIT-69 | `E-CRIT / correction × epic terminal (DISSOLVED)` | contract | cli | DISSOLVED epic → `criteria edit` → `{"code":"terminal"}`, exit 1, row unchanged | spec:§6.4, #65 |
+| TC-CRIT-70 | `E-CRIT / correction: unknown seq` | contract | cli | ACTIVE epic, no criterion at that `seq` → `criteria edit SLUG 9 --text T` → `{"code":"not-found"}`, exit 1, no row anywhere changed | spec:§6.1, §6.2, #65 |
+| TC-CRIT-71 | `E-CRIT / correction: unknown slug` | contract | cli | no epic by that slug → `criteria edit` → `{"code":"not-found"}`, exit 1: the guard resolves the slug first rather than passing silently | spec:§6.1, §6.2, #65 |
+| TC-CRIT-72 | `E-CRIT / correction: non-integer seq` | contract | cli | `criteria edit SLUG one --text T` → `{"code":"usage"}`, exit 1, the token bounded — `criteria met`'s precedent verbatim | spec:§6.1, §6.2, #65 |
+| TC-CRIT-73 | `E-CRIT / correction: the both-flags refusal` | contract | cli | `criteria edit SLUG N --text A --criterion B` → `{"code":"usage"}`, exit 1, nothing written, the message naming this door and both spellings | spec:§6.2, #65 |
+| TC-CRIT-74 | `E-CRIT / correction: the both-flags boundary` | contract | cli | `criteria edit SLUG N --text A --criterion A` → the refusal does **not** fire and the edit lands: the stated condition is *different* values | spec:§6.2, #65 |
+| TC-CRIT-75 | `E-CRIT / correction: blank text` | contract | cli | neither text flag given, and a whitespace-only value → `{"code":"usage"}`, exit 1, the message naming **both** spellings, the stored criterion unchanged | spec:§6.2, #65 |
+| TC-CRIT-76 | `E-CRIT / correction: invalid UTF-8` | contract | cli | replacement value carrying an invalid UTF-8 sequence → `{"code":"invalid-utf8"}`, exit 1, the message naming the byte offset and the flag spelling the caller used and quoting none of the bytes; the derived pair byte-identical after | spec:§8.1, §6.2, #65 |
+| TC-CRIT-77 | `E-CRIT / correction: control character` | contract | cli | replacement value carrying a C0 control character → `{"code":"control-chars"}`, exit 1, the rune rendered `0x%02x` and never raw, the flag spelling named, the stored criterion unchanged | spec:§8.1, §6.2, #65 |
+| TC-CRIT-78 | `E-CRIT / correction: the bare runnable-prefix bypass test` | contract | cli | replacement value `$ `, and `$ ` followed by whitespace only → `{"code":"usage"}`, exit 1: the runnable-names-a-command gate refuses here exactly as it refuses at `criteria add`, so the correction door is not a bypass of a gate the creation door holds | spec:§5.4, §6.2, #65 |
+| TC-CRIT-79 | `E-CRIT / correction: no-change` | contract | cli | replacement text equal to the stored text → `{"code":"no-change"}`, exit 1, **and `met`/`evidence` unchanged** — the second assertion is the one that matters, the refusal existing to protect them | spec:§6.2, #65 |
+| TC-CRIT-80 | `E-CRIT / correction: kind flip, attested → runnable` | contract | cli | attested criterion edited into `$ <command>` → `criteria check` now executes it and `criteria met` refuses it as runnable: the post-edit classification asserted through the other verbs' behaviour, kind having no column | spec:§5.4, §6.2, #65 |
+| TC-CRIT-81 | `E-CRIT / correction: kind flip, runnable → attested` | contract | cli | runnable criterion edited into attested prose → `criteria met` accepts it and `criteria check` no longer executes it; this is the repair for a bare-`$ ` row seated by `import` or `load`, which is otherwise unsettleable | spec:§5.4, §6.2, §10, #65 |
+| TC-CRIT-82 | `E-CRIT / correction: --json success shape` | contract | cli | `criteria edit … --json` → stdout parses as ONE document carrying exactly `epic`, `seq`, `action` and `met`, nothing beside it, its keys carrying what the text line says and agreeing with the stored row | spec:§6.1, #65 |
+| TC-CRIT-83 | `E-CRIT / correction: the registry sweep still passes` | contract | unit | the registry-walking `--json` sweep run with a fourth `criteria` sub registered → it still passes; it asserts flag PRESENCE and never document content, which is why TC-CRIT-82 exists beside it | spec:§6.1, #65 |
 
 
 ### 3.3 TC-STORY — E-STORY (the reference §5.3)
@@ -3266,13 +3325,13 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 27: **1641 cases** across 28 section prefixes —
-`contract` 1431, `char` 180, `regression` 30, and no `pending` row left.
+As of revision 28: **1665 cases** across 28 section prefixes —
+`contract` 1456, `char` 179, `regression` 30, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
 | TC-EPIC | 168 | TC-SALT | 19 |
-| TC-CRIT | 59 | TC-DB | 74 |
+| TC-CRIT | 83 | TC-DB | 74 |
 | TC-STORY | 112 | TC-SIDE | 55 |
 | TC-WLOG | 48 | TC-SKIP | 23 |
 | TC-TASK | 201 | TC-HOOKS | 55 |

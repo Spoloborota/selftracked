@@ -51,7 +51,19 @@ beta), recorded verbatim in task #65's `status_note`, with the severity
 re-derived in the same ruling · raised 2026-07-25 as task #65, unhomed,
 from the spec-derived oracle's `T-7`
 (`docs/v0-entity-state-reference.md:3609`) and `SS-12` (`:3524`) · review
-tier FULL (plan §5, D-EP7) · **not yet applied**.
+tier FULL (plan §5, D-EP7) · **applied rev 3.84 spec-side** (§5's
+`epic_criteria` commentary, §6.2's `criteria` row, §6.4's terminal list,
+§7 R16's enumeration) on 2026-08-13, with
+`docs/v0-entity-state-reference.md` rev 15 and
+`docs/v0-test-design.md` rev 28 riding along and the generated agent
+contract regenerated with them; **code applied 2026-08-13** — the
+`criteria edit` sub, the text gate it and `criteria add` now share, and
+the twenty-four test shapes below.
+
+Every line citation in the body below is a **drafting-time** one, true
+against commit `8c11010`; the riders this landing edited moved some of
+them, and the landed locations are named in the two application addenda at
+the end.
 
 ## Why
 
@@ -510,3 +522,170 @@ The five-step reproduction in "Why" was run 2026-08-13 against a binary
 built from this working tree, in a throwaway tracker under a scratch
 directory outside this repository; no command in it touched this
 repository's own `.selftracked/`.
+
+## Application addendum (2026-08-13, spec-side application)
+
+Recorded at application time, when the proposal's wording met the live
+documents. Every judgment call the proposal did not pin is declared here.
+
+1. **Revision 3.83 → 3.84**, the status line (`docs/v0-spec.md:13`) and the
+   history entry (`:459`) both. The entry states the premise the change
+   exists for — the misworded runnable criterion with no route at all — the
+   four sections touched, and the "no schema change" reason, and it says
+   plainly what did NOT change: the row stays permanent, only its text does
+   not.
+2. **The §6.2 contract landed as one paragraph at the END of the `criteria`
+   cell, after `met`'s sentence and before the threat model**
+   (`docs/v0-spec.md:1355`). Placement is not arbitrary: the threat model is
+   the cell's closing clause and is about `check`'s execution surface, so an
+   insertion after it would have separated that clause from the verb it
+   describes; and the paragraph's first sentence leans on `met`'s, which now
+   sits immediately above it.
+3. **The catalog signature lists `edit` LAST**, after `check`
+   (`docs/v0-spec.md:1355`). The proposal fixes no order. Last rather than
+   beside `add` because the three existing subverbs are in the order an
+   epic's criteria are worked — declare, attest, execute — and a correction
+   door is what is reached after all three, not between two of them.
+4. **§6.4's list gains `criteria edit` immediately after `criteria met`**
+   (`docs/v0-spec.md:1422`), and the parenthetical amendment list gains this
+   slug as its third member. **One sentence was added that the proposal did
+   not specify**: that this entry takes no provenance carve-out, an
+   import-closed epic refusing it exactly as a verb-closed one does. It is
+   stated because §6.4's neighbourhood is where `refuseTerminalEpicExcept`'s
+   one carve-out is documented, and a reader meeting a new entry in that
+   list has no way to tell which side of it the entry falls on.
+5. **R16's enumeration gained exactly one word class** (`docs/v0-spec.md:1519`):
+   `criteria add`/`met` became `criteria add`/`met`/`edit`. Nothing else in
+   R16 moved, as the proposal's "Target" requires.
+6. **§5's commentary was corrected, not deleted, and the correction is
+   longer than the sentence it replaces** (`docs/v0-spec.md:829-836`). The
+   proposal says one sentence is falsified. Applied, the paragraph had to
+   separate two claims that its original wording ran together — "the door is
+   the only place it is refusable" and "a stored one is permanent" — because
+   after this change the first is still true (of two doors now) and the
+   second is true of the ROW and false of the TEXT. The applied text says
+   both write doors refuse the shape, that the row cannot be removed, that
+   the text can be rewritten, and that the rewrite is the repair for a shape
+   another door seated. `internal/schema/ddl.sql` was **not** touched: its
+   `epic_criteria` comment (`:53-57`) carries none of this material, which
+   is what made the correction free.
+7. **`docs/v0-entity-state-reference.md` rev 14 → 15, three places.** E-CRIT's
+   Deletion field (`:1122`) is rewritten to separate the row from its text;
+   §5.1.2's guard table gains one row, `criteria edit` (`:961`), placed
+   after `criteria met` and before `criteria check` so the three criteria
+   writes read in the order §6.2 now lists them minus `check`'s special
+   case; `T-7` (`:3636`) is marked **answered** and `SS-12` (`:3551`) records
+   the answer to its second half. No `SS-n`/`T-n` id is added, removed or
+   renumbered.
+8. **`T-7` is "Answered", not "Withdrawn — misfiled".** The two existing
+   forms in that table are different verdicts: `T-2`, `T-5`, `T-10` and
+   `T-11` say the tension never existed, while `T-12` says it existed and a
+   revision answered it. `T-7` is the second kind — the tension was real and
+   was measured live — so it takes `T-12`'s form. It also **departs from
+   `T-12`'s closing clause**: `T-12` ends "nothing cites it as live", which
+   would be false here, since `TC-CRIT-20` cites `T-7` in its provenance
+   cell. The row says instead that it is where a reader arriving from those
+   citations meets the resolution.
+9. **`docs/v0-test-design.md` rev 27 → 28, twenty-four rows added
+   (`TC-CRIT-60`–`TC-CRIT-83`, `:877`–`:900`) and one rewritten.**
+   Twenty-four rather than eleven: the proposal's obligations 3, 4, 5, 6, 7
+   and 9 each name two to four distinct shapes, and §1's rule is one row per
+   case with no ranges, so each shape is its own row. `TC-CRIT-20`'s
+   **class changes**, `char` → `contract` (`:811`): it characterized an
+   unanswered question (`T-7`, `SS-12`), the question is answered, and what
+   is left is a stated contract. That is the landing's only class change and
+   the only rewritten row; every added row is `contract`, per §13's rule
+   that the `regression` class is the audit tasks' and #65 is not one of
+   them. §13's counts were recomputed by `scripts/check-test-design.py`,
+   never by hand.
+10. **The generated agent contract states the reset, not just the
+    signature** (`internal/scaffold/templates/PROMPT.md:225-230`, with
+    `PROMPT.md` and `internal/scaffold/testdata/golden/PROMPT.md`
+    regenerated). The proposal asks for the catalog line; the applied line
+    carries a parenthetical saying the edit clears `met`/`evidence` and that
+    the row is undeletable, because the catalog is the only place an agent
+    meets this verb and a signature alone would hide the destructive half —
+    the same reason the success line names it. The terminal-refusal list
+    gains `criteria edit` (`:268`).
+11. **No `docs/migration-guide.md` change.** The guide documents the corpus
+    formats and the adopter's import path; `criteria edit` is a live verb
+    reachable only after import, and the guide's §4.1 refusal list is the
+    md-table reader's. Checked and deliberately not edited.
+
+## Application addendum, code side (2026-08-13)
+
+Each item is an implementation judgment the proposal did not pin.
+
+1. **The four text gates were EXTRACTED into `criterionText`**
+   (`internal/verb/criteria.go:179`), which `criteria add` and `criteria
+   edit` both call. The proposal specifies that the correction door carries
+   the same gates; sharing one function is what makes that a mechanical
+   guarantee rather than a duplicated spelling that drifts. `criteria add`'s
+   messages are byte-identical to what they were, the door name having been
+   the only thing hard-coded in them.
+2. **`criterionFlag` gained a `door` parameter**
+   (`internal/verb/criteria.go:139`). Its both-flags refusal spelled
+   "criteria add:" literally; reused unchanged at the new door it would have
+   named the wrong verb. The parameter is the minimal fix and leaves
+   `criteria add`'s message unchanged.
+3. **`lookupCriterion` now returns a `storedCriterion` value**
+   (`internal/verb/criteria.go:249`, `:268`) rather than the text alone.
+   `criteria edit` needs `met` and `evidence` to name what it destroyed, and
+   a second reader would have duplicated the `sql.ErrNoRows`-versus-driver-
+   failure classification task #120 landed — the exact defect that split
+   costs. `criteria met`'s one call site travels with it; its behaviour is
+   unchanged.
+4. **The three event shapes are one helper, `clearedNote`**
+   (`internal/verb/criteria.go:283`), stated as an exhaustive switch whose
+   comment records why the three arms are exhaustive: the §5.4 CHECK makes
+   `met = 1` imply non-empty evidence, so the met arm subsumes the evidence
+   one and there is no fourth state.
+5. **The refusal ORDER is: seq parse, then the text gates, then — inside the
+   transaction — the terminal guard, the row lookup, `no-change`, and only
+   then the UPDATE** (`internal/verb/criteria.go:311`). The proposal fixes
+   no order; this one puts every refusal before the write, which is what the
+   test obligations' "the stored state after the call" demands, and it puts
+   the argv-shaped refusals (a non-integer `seq`, a malformed text) outside
+   the transaction, where they cost no database work.
+6. **The `no-change` message names the epic as well as the seq** —
+   `criterion N on epic "SLUG" already reads that`. The slug is bounded, as
+   every argv identifier a refusal echoes is.
+7. **The sub is registered LAST among the four**
+   (`internal/verb/criteria.go:109`), matching the catalog order item 3 of
+   the spec-side addendum explains, and its name is a new constant `subEdit`
+   rather than the existing `evEdit`: `evEdit` names the events family `edit
+   --goal` writes on an `epic:` entity, and this write stays in the
+   `criteria` family, so reusing the constant would have made the code say
+   the opposite of choice 1 in "Choices this ruling does not pin".
+8. **A `metName` constant was added** (`internal/verb/criteria.go:28`) for
+   the word `met`, which after this change occurs three times in the file —
+   the subverb's name and the key in two success documents — and tripped the
+   `goconst` gate. The constant is documented as the column's one spelling.
+9. **The tests are split across three files by what each vehicle can see.**
+   `internal/cli/testdata/criteria-edit.txtar` carries the scenarios the CLI
+   states end to end: the red-then-green close, the three event shapes read
+   out of the dump, the kind flip in both directions, the `--json`
+   document's exact bytes, and the refusal set.
+   `internal/cli/testdata/terminal-epic.txtar` gains the guard's three
+   provenances beside the guard's other writes, where the verb-closed,
+   import-closed and DISSOLVED epics already exist — a fourth fixture would
+   have rebuilt them. `internal/verb/criteria_edit_test.go` carries what a
+   fixture cannot see: the stored columns after the reset and after the
+   `no-change` refusal, the bound checked against an independent oracle, and
+   the invalid-UTF-8 and control-character cases, whose values are built
+   from escaped Go literals so no tracked file in this repository holds
+   them.
+10. **Two sweeps outside the amendment's scope needed a row each, and both
+    are gates rather than fixtures**: `test/jsonsweep`'s
+    `TestEveryRegisteredSubEmitsJSONOnSuccess` requires a success document
+    from every registered sub and went red on the fourth `criteria` sub the
+    moment it registered — its scenario now edits the criterion and
+    re-attests it before the close, because the reset would otherwise block
+    close condition (3); and `test/surface`'s whitespace-only free-text
+    sweep gains the two spellings of this door's flag. Neither is a test
+    obligation of this proposal; both are the existing gates noticing the
+    new door, which is what they exist for.
+11. **`internal/schema/ddl.sql` is untouched, no dump migrates, no schema
+    version moves**, as the proposal excludes: the changed code is
+    `internal/verb/criteria.go` and the test files above, plus the two sweep
+    scenarios. `make gates` exits 0.

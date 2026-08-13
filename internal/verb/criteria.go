@@ -16,6 +16,25 @@ import (
 
 const evCriteria = "criteria"
 
+// subEdit is the correction subverb's name and its `action` value. It is
+// deliberately NOT evEdit: that constant names the events family `edit
+// --goal` writes on an `epic:` entity, while this write stays in the
+// `criteria` family (amendment `a-criterion-can-be-corrected`).
+const subEdit = "edit"
+
+// metName is the `met` column's one spelling: it names the attesting
+// subverb, the key both criteria writes carry in their success documents,
+// and the column itself — three sites of one word.
+const metName = "met"
+
+// doorAdd and doorEdit are the two criterion-text write doors as an
+// invocation spells them — the token their shared refusals quote back, so a
+// message names the door the operator actually typed.
+const (
+	doorAdd  = "criteria add"
+	doorEdit = "criteria edit"
+)
+
 // criterionTimeout bounds each runnable criterion (§6.2 "per-command
 // timeout"): long enough for a test suite, short enough that a hung
 // command cannot hang the close.
@@ -66,7 +85,7 @@ func CriteriaVerbs() []cli.Verb {
 					"the same flag as --text, under the corpus's historical spelling")
 			},
 			Run: func(e *cli.Env, pos []string, fs *flag.FlagSet) error {
-				value, flagName, err := criterionFlag(fs, text, criterion)
+				value, flagName, err := criterionFlag(fs, doorAdd, text, criterion)
 				if err != nil {
 					return err
 				}
@@ -74,7 +93,7 @@ func CriteriaVerbs() []cli.Verb {
 			},
 		},
 		{
-			Name: "met", Arity: pairArity, Usage: "criteria met SLUG SEQ --evidence E [--json]",
+			Name: metName, Arity: pairArity, Usage: "criteria met SLUG SEQ --evidence E [--json]",
 			Flags: func(fs *flag.FlagSet) { fs.StringVar(&evidence, "evidence", "", "why it is met (required)") },
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return criteriaMet(e, pos[0], pos[1], evidence)
@@ -84,6 +103,22 @@ func CriteriaVerbs() []cli.Verb {
 			Name: "check", Arity: 1, Usage: "criteria check SLUG [--json]",
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return criteriaCheck(e, pos[0])
+			},
+		},
+		{
+			Name: subEdit, Arity: pairArity,
+			Usage: "criteria edit SLUG SEQ --text|--criterion T [--json]",
+			Flags: func(fs *flag.FlagSet) {
+				fs.StringVar(&text, criterionName, "", "the replacement criterion (prefix '$ ' makes it runnable)")
+				fs.StringVar(&criterion, criterionAlias, "",
+					"the same flag as --text, under the corpus's historical spelling")
+			},
+			Run: func(e *cli.Env, pos []string, fs *flag.FlagSet) error {
+				value, flagName, err := criterionFlag(fs, doorEdit, text, criterion)
+				if err != nil {
+					return err
+				}
+				return criteriaEdit(e, pos[0], pos[1], value, flagName)
 			},
 		},
 	}}}
@@ -102,7 +137,11 @@ func CriteriaVerbs() []cli.Verb {
 // distinguishable from an absent `--text`, and the both-given refusal below
 // fires on a real contradiction rather than on a default. It returns the
 // resolved text and the flag name it arrived under, in that order.
-func criterionFlag(fs *flag.FlagSet, text, criterion string) (string, string, error) {
+//
+// `criteria edit` resolves through the same helper (amendment
+// `a-criterion-can-be-corrected`), so `door` names the invocation the
+// refusal quotes: one resolution, one contradiction rule, two doors.
+func criterionFlag(fs *flag.FlagSet, door, text, criterion string) (string, string, error) {
 	var gotText, gotCriterion bool
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
@@ -116,9 +155,9 @@ func criterionFlag(fs *flag.FlagSet, text, criterion string) (string, string, er
 	case gotText && gotCriterion:
 		if text != criterion {
 			return "", "", refuse("usage",
-				"criteria add: --%s and --%s are one flag under two names, "+
+				"%s: --%s and --%s are one flag under two names, "+
 					"and they were given different values; supply either one",
-				criterionName, criterionAlias)
+				door, criterionName, criterionAlias)
 		}
 		return text, "--" + criterionName, nil
 	case gotCriterion:
@@ -128,18 +167,24 @@ func criterionFlag(fs *flag.FlagSet, text, criterion string) (string, string, er
 	}
 }
 
-// criteriaAdd takes the resolved text and the flag name it arrived under, so
-// the §8.1 control-character refusal quotes the spelling the operator typed
-// rather than the one the code prefers.
-func criteriaAdd(e *cli.Env, slug, text, flagName string) error {
+// criterionText screens a criterion's text for the gates EVERY criterion
+// write door carries. It takes the door's own name and the flag name the
+// value arrived under, so the §8.1 control-character refusal quotes the
+// spelling the operator typed rather than the one the code prefers.
+//
+// It is shared rather than duplicated because `criteria edit` would
+// otherwise be a BYPASS of gates `criteria add` holds (amendment
+// `a-criterion-can-be-corrected`): a criterion no surface settles honestly
+// could be written by editing a lawful one into that shape.
+func criterionText(door, text, flagName string) error {
 	if blankText(text) {
 		// Names both spellings (§6.2): the reader who reached an empty
-		// `criteria add` from the corpus side is looking for `--criterion`,
-		// and a refusal that mentions only `--text` sends them guessing a
+		// door from the corpus side is looking for `--criterion`, and a
+		// refusal that mentions only `--text` sends them guessing a
 		// third name.
 		return refuse("usage",
-			"criteria add requires --%s carrying text (or --%s, the same flag under the corpus's "+
-				"historical spelling)", criterionName, criterionAlias)
+			"%s requires --%s carrying text (or --%s, the same flag under the corpus's "+
+				"historical spelling)", door, criterionName, criterionAlias)
 	}
 	if err := validateText(flagName, text); err != nil {
 		return err
@@ -149,15 +194,26 @@ func criteriaAdd(e *cli.Env, slug, text, flagName string) error {
 	// is a criterion no surface can settle honestly: `criteria met` refuses
 	// it as runnable, while `criteria check` and close condition (3) execute
 	// an empty command that trivially succeeds and record that as evidence
-	// (task #119). The door is the only place the shape is refusable —
-	// `epic_criteria` has no delete, so a stored one is permanent — and the
-	// message names the shape rather than the character count, because the
-	// caller's next move is to supply the command, not to pad the text.
+	// (task #119). The two write doors are the only places the shape is
+	// refusable — `import`, `load` and raw SQL seat rows past them, and no
+	// `verify` rule checks for this shape — so `criteria edit` is such a
+	// row's repair, never its detection. The message names the shape rather
+	// than the character count, because the caller's next move is to supply
+	// the command, not to pad the text.
 	if cmd, runnable := runnableCommand(text); runnable && strings.TrimSpace(cmd) == "" {
 		return refuse("usage",
 			"criterion %q is runnable but names no command: a runnable criterion is '$ '"+
 				" followed by the command `criteria check` runs, and an owner-attested one"+
 				" does not start with '$ '", bounded(text))
+	}
+
+	return nil
+}
+
+// criteriaAdd seats a new criterion at the epic's next free `seq`.
+func criteriaAdd(e *cli.Env, slug, text, flagName string) error {
+	if err := criterionText(doorAdd, text, flagName); err != nil {
+		return err
 	}
 	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
 		ctx := context.Background()
@@ -190,18 +246,117 @@ func criteriaAdd(e *cli.Env, slug, text, flagName string) error {
 // at exit 2. A bare `err != nil` used to answer both with the refusal, which
 // made that tier unreachable from this path and told the caller a criterion
 // was absent on the evidence of a failed question.
-func lookupCriterion(ctx context.Context, tx *sql.Tx, slug string, seq int64) (string, error) {
-	var criterion string
+func lookupCriterion(ctx context.Context, tx *sql.Tx, slug string, seq int64) (storedCriterion, error) {
+	var row storedCriterion
 	err := tx.QueryRowContext(ctx,
-		`SELECT criterion FROM epic_criteria WHERE epic = ? AND seq = ?`, slug, seq).Scan(&criterion)
+		`SELECT criterion, met, evidence FROM epic_criteria WHERE epic = ? AND seq = ?`,
+		slug, seq).Scan(&row.criterion, &row.met, &row.evidence)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", refuse("not-found", "no criterion %d on epic %q", seq, bounded(slug))
+		return storedCriterion{}, refuse("not-found", "no criterion %d on epic %q", seq, bounded(slug))
 	}
 	if err != nil {
-		return "", fmt.Errorf("read criterion %d on epic %q: %w", seq, slug, err)
+		return storedCriterion{}, fmt.Errorf("read criterion %d on epic %q: %w", seq, slug, err)
 	}
 
-	return criterion, nil
+	return row, nil
+}
+
+// storedCriterion is one `epic_criteria` row as the verbs that READ before they
+// write need it: the text `criteria met` classifies and `criteria edit`
+// compares against, plus the acceptance state the edit destroys and must
+// name in its event.
+type storedCriterion struct {
+	criterion string
+	met       bool
+	evidence  string
+}
+
+// clearedNote names what the edit's write DESTROYED, for the reader who
+// arrives at the events trail later (§5.9). The reset itself is the verb's
+// fixed semantics and needs no per-row restatement; which of the three
+// states the row stood in before the write is a fact about the row, and
+// nothing else records it — for a criterion seated by `import`, whose
+// insert returns no event at all, this is the only record there will be.
+//
+// `met = 1` implies non-empty evidence (the §5.4 CHECK), so the three
+// clauses are exhaustive and the met arm subsumes the evidence one.
+func clearedNote(row storedCriterion) string {
+	switch {
+	case row.met:
+		return " (was met; evidence cleared)"
+	case row.evidence != "":
+		return " (evidence cleared)"
+	default:
+		return ""
+	}
+}
+
+// criteriaEdit rewrites one stored criterion in place and resets its
+// acceptance state (amendment `a-criterion-can-be-corrected`). Before it,
+// `epic_criteria` had no correction path of any kind: a misworded RUNNABLE
+// criterion could not be attested (`criteria met` refuses a runnable one),
+// could not be made to pass (`criteria check` re-runs the stored command),
+// and blocked close condition (3) forever — the epic was permanently
+// uncloseable and `epic dissolve` was the only terminal state left.
+//
+// `seq` is never reallocated: the criterion keeps the identity every
+// blocker line, prior events row and owner's note already points at, and
+// the dump's `(epic, seq)` ordering means an in-place rewrite moves nothing.
+//
+// `met` and `evidence` reset because an attestation attests a WORDING.
+// Neither an owner's prose about the criterion as it then read nor a
+// recorded PASS/FAIL line naming a command survives a change of the thing it
+// is about; keeping `met = 1` across an edit would let an epic close on a
+// criterion nobody attested and no command ever ran.
+func criteriaEdit(e *cli.Env, slug, seqTok, text, flagName string) error {
+	seq, err := strconv.ParseInt(seqTok, 10, 64)
+	if err != nil {
+		return refuse("usage", "%q is not a criterion seq", bounded(seqTok))
+	}
+	if err := criterionText(doorEdit, text, flagName); err != nil {
+		return err
+	}
+	err = Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
+		ctx := context.Background()
+		if err := refuseTerminalEpic(ctx, tx, slug, doorEdit); err != nil {
+			return nil, err
+		}
+		row, err := lookupCriterion(ctx, tx, slug, seq)
+		if err != nil {
+			return nil, err
+		}
+		// Refused BEFORE the UPDATE, and refused at all: an edit that
+		// changes nothing would still blank `met` and `evidence`, destroying
+		// a valid attestation for no benefit.
+		if row.criterion == text {
+			return nil, refuse("no-change", "criterion %d on epic %q already reads that", seq, bounded(slug))
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE epic_criteria SET criterion = ?, met = 0, evidence = '' WHERE epic = ? AND seq = ?`,
+			text, slug, seq); err != nil {
+			return nil, err //nolint:wrapcheck // constraint codes ride to the mapper
+		}
+		// §5.9's old→new detail with BOTH operands bounded: the trail
+		// carries pointers, not archives — the full new value is in the row
+		// and every dump after this write, the full old value in the prior
+		// committed dump where one exists.
+		return []Event{{
+			Entity: epicPrefix + slug, Event: evCriteria,
+			Detail: fmt.Sprintf("edit %d%s: %s→%s",
+				seq, clearedNote(row), bounded(row.criterion), bounded(text)),
+		}}, nil
+	})
+	if err != nil {
+		return err
+	}
+	if e.JSON {
+		return printJSON(e, map[string]any{
+			jsonEpicKey: slug, "seq": seq, jsonActionKey: subEdit, metName: false,
+		})
+	}
+	_, _ = fmt.Fprintf(e.Stdout, "criterion %d edited; met and evidence cleared\n", seq)
+
+	return nil
 }
 
 // criteriaMet is for owner-attested (non-runnable) criteria only —
@@ -222,11 +377,11 @@ func criteriaMet(e *cli.Env, slug, seqTok, evidence string) error {
 		if err := refuseTerminalEpic(ctx, tx, slug, "criteria met"); err != nil {
 			return nil, err
 		}
-		criterion, err := lookupCriterion(ctx, tx, slug, seq)
+		row, err := lookupCriterion(ctx, tx, slug, seq)
 		if err != nil {
 			return nil, err
 		}
-		if _, runnable := runnableCommand(criterion); runnable {
+		if _, runnable := runnableCommand(row.criterion); runnable {
 			return nil, refuse("runnable", "criterion %d is runnable; `criteria check` is its only judge", seq)
 		}
 		if _, err := tx.ExecContext(ctx,
@@ -243,7 +398,7 @@ func criteriaMet(e *cli.Env, slug, seqTok, evidence string) error {
 		return err
 	}
 	if e.JSON {
-		return printJSON(e, map[string]any{jsonEpicKey: slug, "seq": seq, "met": true})
+		return printJSON(e, map[string]any{jsonEpicKey: slug, "seq": seq, metName: true})
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "criterion %d met\n", seq)
 	return nil

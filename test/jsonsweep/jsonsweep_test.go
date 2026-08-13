@@ -113,6 +113,13 @@ func scriptSteps() []step {
 		{covers: "criteria add", args: []string{"criteria", "add", "demo", "--text", "the owner accepted the sweep"}},
 		{covers: "criteria met", args: []string{"criteria", "met", "demo", "1", "--evidence", "the sweep attests it"}},
 		{covers: "criteria check", args: []string{"criteria", "check", "demo"}},
+		// The correction door clears `met` on the row it rewrites, so the
+		// attestation is re-made before the close: condition (3) still wants
+		// every non-runnable criterion at `met = 1`.
+		{covers: "criteria edit", args: []string{
+			"criteria", "edit", "demo", "1", "--text", "the owner accepted the amended sweep",
+		}},
+		{args: []string{"criteria", "met", "demo", "1", "--evidence", "the sweep re-attests it"}},
 		{covers: "epic close", args: []string{"epic", "close", "demo"}},
 
 		// A second epic carries the two transitions a closed one cannot.
