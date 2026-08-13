@@ -631,6 +631,14 @@ documents. Every judgment call the proposal did not pin is declared here.
    one row per task, and those ids drive `test/expected-fail.txt`'s
    inversion logic — a row for a defect fixed in the same landing must not
    enter it. The four ruling shapes cite #85 in their `cites` cell instead.
+9. **§10's applied sentence departs from the proposed wording in two
+   places** (declared post-application, caught by the verification pass):
+   "a fenced or indented" gained an article ("or an indented"), and "and
+   the refusal names the construct and the line" became ", the refusal
+   naming the construct and the line" — a conjunction dropped for the
+   participial form, to read as one clause inside the bullet it joins.
+   The refusal's substance (construct + line, refused whole, before any
+   row) is unchanged; the amendment-slug parenthetical rides as in §6.2.
 
 ## Application addendum, code side (2026-08-13)
 
