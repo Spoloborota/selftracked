@@ -13,10 +13,16 @@ Tasks file themselves as agents work. Statuses stay true because an integrity
 engine checks them against git itself. A session starts by reading `prime`,
 not by re-reading prose.
 
-> **Status — v0.** selftracked is self-hosted: `.selftracked/` in this
-> repository is its own live state, and it has run its first external import
-> pilot. Early, but real — `make gates` is green and the integrity engine
-> gates every commit.
+> **Status — v0, under active development.** selftracked is self-hosted:
+> `.selftracked/` in this repository is its own live state, and it has run
+> its first external import pilot. Early, but real — `make gates` is green
+> and the integrity engine gates every commit.
+>
+> **No compatibility promises yet.** The schema and the verb surface may
+> change between commits. Trackers are schema-versioned, and a newer binary
+> migrates an older tracker forward automatically (forward-only — an older
+> binary refuses newer data rather than touching it; spec §8.6), but until a
+> first tagged release, pin the commit you build from.
 
 ## Why
 
