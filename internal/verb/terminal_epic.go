@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/Spoloborota/selftracked/internal/rules"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 // refuseTerminalEpic refuses a write that would re-open one of §6.4's
@@ -149,10 +150,12 @@ func refuseTerminalEpicOfTask(ctx context.Context, tx *sql.Tx, id int64, verb st
 		return err
 	}
 	if terminal {
+		// The slug here is the STORED one, not an argv token: `bounded`'s 40
+		// is the argv tier, so §11.1's identifier bound applies instead.
 		return refuse("terminal",
 			"#%d is homed to epic:%s, which is %s; detach it first (selftracked edit %d --detach) "+
 				"or leave it terminal — %s would put workable work back under a closed record",
-			id, slug.String, status, id, verb)
+			id, textrules.Clip(slug.String, textrules.SlugMax), status, id, verb)
 	}
 	return nil
 }

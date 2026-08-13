@@ -6,11 +6,11 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 const (
@@ -83,15 +83,26 @@ func EpicVerbs() []cli.Verb {
 	}}}
 }
 
-// slugOK enforces kebab-case, permanent slugs (§4): lowercase words
-// joined by single dashes.
-var slugShape = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+// slugOK enforces §4's permanent-slug rule: the kebab grammar AND the
+// 1–64-rune bound. Both halves live in internal/textrules, so §7's R17
+// re-checks the predicate this door applied rather than a second copy of it.
+func slugOK(slug string) bool {
+	return textrules.SlugShape(slug) && textrules.InBounds(slug, textrules.SlugMax)
+}
 
-func slugOK(slug string) bool { return slugShape.MatchString(slug) }
+// refuseSlugBound is the §4 bound's own refusal, kept apart from the grammar's
+// so a caller learns which of the two rules the value broke.
+func refuseSlugBound(slug string) error {
+	return refuse("usage", "%q is %d runes; §4 bounds an epic slug to %d",
+		bounded(slug), textrules.RuneLen(slug), textrules.SlugMax)
+}
 
 func epicCreate(e *cli.Env, slug, goal string) error {
-	if !slugOK(slug) {
+	if !textrules.SlugShape(slug) {
 		return refuse("usage", "%q is not a kebab-case slug", bounded(slug))
+	}
+	if !textrules.InBounds(slug, textrules.SlugMax) {
+		return refuseSlugBound(slug)
 	}
 	if blankText(goal) {
 		return refuse("usage", "epic create requires --goal carrying text")

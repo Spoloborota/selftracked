@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/ref"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 // taskTerminal / epicTerminal / storyTerminal are the statuses that need
@@ -126,22 +127,23 @@ func (c *corpus) validateFutureIncrement() error {
 }
 
 // The §4 identifier shapes the import door checks. An epic slug reuses
-// `slugOK`, the very predicate `epic create` gates the front door with; a
-// story id is `S<number>`; a worklog row may reference `V-<number>` instead
-// — a post-close validation row, not a story. None of this can live in the
-// schema as it stands: `epics.slug` carries no shape CHECK at all, and
-// `stories.id`'s `GLOB 'S[0-9]*'` admits anything after the first digit
-// (`S1a`, `S1.5`, `S1-x`). §1.1 puts exactly this at the verb layer —
-// schema teeth stop accidents, the verbs state the grammar.
-var (
-	storyIDShape = regexp.MustCompile(`^S[0-9]+$`)
-	vRowShape    = regexp.MustCompile(`^V-[0-9]+$`)
-)
+// `slugOK`, the very predicate `epic create` gates the front door with — its
+// grammar and its bound both; a story id reuses `textrules.StoryNum`, so the
+// ceiling `story add` refuses at is the ceiling a corpus meets too; a worklog
+// row may reference `V-<number>` instead — a post-close validation row, not a
+// story. None of this can live in the schema as it stands: `epics.slug`
+// carries no shape CHECK at all, and `stories.id`'s `GLOB 'S[0-9]*'` admits
+// anything after the first digit (`S1a`, `S1.5`, `S1-x`). §1.1 puts exactly
+// this at the verb layer — schema teeth stop accidents, the verbs state the
+// grammar.
+var vRowShape = regexp.MustCompile(`^V-[0-9]+$`)
 
 const (
-	slugRule     = `kebab-case: lowercase letters and digits joined by single dashes, as in "token-rotation"`
-	storyIDRule  = `S<number>, as in "S12"`
-	storyRefRule = `S<number>, or V-<number> for a post-close validation row, as in "S12" or "V-1"`
+	slugRule = `kebab-case: lowercase letters and digits joined by single dashes, ` +
+		`1-64 runes, as in "token-rotation"`
+	storyIDRule  = `S<number> inside the int64 ceiling, as in "S12"`
+	storyRefRule = `S<number> inside the int64 ceiling, or V-<number> for a post-close ` +
+		`validation row, as in "S12" or "V-1"`
 )
 
 // validateIdentifiers enforces §4's grammar on every identifier the corpus
@@ -165,7 +167,7 @@ func (c *corpus) validateIdentifiers() error {
 		if err := checkEpicSlug(where, s.Epic); err != nil {
 			return err
 		}
-		if !storyIDShape.MatchString(s.ID) {
+		if _, ok := textrules.StoryNum(s.ID); !ok {
 			return refuseIdentifier(where, "story id", s.ID, storyIDRule)
 		}
 	}
@@ -193,8 +195,32 @@ func (c *corpus) validateWorklogIdentifiers() error {
 		if err := checkEpicSlug(where, w.Epic); err != nil {
 			return err
 		}
-		if !storyIDShape.MatchString(w.Story) && !vRowShape.MatchString(w.Story) {
+		if _, ok := textrules.StoryNum(w.Story); !ok && !vRowShape.MatchString(w.Story) {
 			return refuseIdentifier(where, "story reference", w.Story, storyRefRule)
+		}
+	}
+	return c.validatePathIdentifiers()
+}
+
+// validatePathIdentifiers applies §4's bounds to the `paths[]` token columns.
+// The root travels `boundRoot` at insert time — the door `paths set` shares —
+// but class and scope reach `path_dictionary` from this corpus with no shape
+// or length rule of their own, so this is where their bound lives.
+func (c *corpus) validatePathIdentifiers() error {
+	for i, p := range c.Paths {
+		where := fmt.Sprintf("paths[] row %d", i+1)
+		for _, f := range []struct {
+			what  string
+			value string
+			max   int
+		}{
+			{"class", p.Class, textrules.ClassMax},
+			{"scope", p.Scope, textrules.ScopeMax},
+		} {
+			if !textrules.InBounds(f.value, f.max) {
+				return refuse("usage", "%s: %s %q is %d runes; §4 bounds it to %d",
+					where, f.what, bounded(f.value), textrules.RuneLen(f.value), f.max)
+			}
 		}
 	}
 	return nil
@@ -403,7 +429,7 @@ func (im *importer) insertEpics(ctx context.Context, tx *sql.Tx, epics []epicRow
 	for _, e := range epics {
 		// An epic slug already in the DB is a clean refusal, not a raw UNIQUE
 		// driver string (RC-3). The slug is `bounded` on `refuseIdentifier`'s
-		// reasoning: `slugOK` bounds the charset, never the length.
+		// reasoning: §4's 64-rune bound is far past the 40 a message quotes.
 		exists, err := epicExists(ctx, tx, e.Slug)
 		if err != nil {
 			return err

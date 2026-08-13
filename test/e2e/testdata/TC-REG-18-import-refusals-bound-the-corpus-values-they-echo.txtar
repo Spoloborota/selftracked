@@ -26,7 +26,9 @@ stderr 'z{40}…'
 ! stderr 'DROP-TABLE'
 cmp .selftracked/dump.sql $WORK/before-1.sql
 
-# (2) validateTerminal, the epic slug.
+# (2) validateTerminal, the epic slug. The slug is 57 runes: past the 40-rune
+# echo bound this case pins, and inside §4's 64-rune bound, so the terminal
+# refusal is still the one reached.
 cp .selftracked/dump.sql $WORK/before-2.sql
 expectexit 1 selftracked import --file epic.json --format json
 stderr '"code":"legacy-required"'
@@ -46,15 +48,19 @@ stderr 'z{40}…'
 ! stderr 'DROP-TABLE'
 cmp .selftracked/dump.sql $WORK/before-3.sql
 
-# (4) validateTerminal, the story's epic AND its id — both bounded, and both
-# quoted: this site formatted them with %s, dropping the escaping half of the
-# two-part defence.
+# (4) validateTerminal, the story's epic AND its id — both quoted: this site
+# formatted them with %s, dropping the escaping half of the two-part defence.
+# The epic carries the bound; the story id no longer can, and that is §4's
+# doing rather than a lost assertion — a story id long enough to reach the
+# 40-rune cut is past the int64 ceiling, so `validateIdentifiers` refuses it
+# before `validateTerminal` is reached (amendment
+# `text-rules-gain-a-bound-and-a-detection-half`). The over-bound story id is
+# pinned at its own door instead.
 cp .selftracked/dump.sql $WORK/before-4.sql
 expectexit 1 selftracked import --file story.json --format json
 stderr '"code":"legacy-required"'
-stderr 'story \\"a{40}…\\"/\\"S1{39}…\\" is terminal \(DONE\)'
+stderr 'story \\"a{40}…\\"/\\"S12\\" is terminal \(DONE\)'
 ! stderr 'a{41}'
-! stderr '1{40}'
 ! stderr 'drop-table'
 cmp .selftracked/dump.sql $WORK/before-4.sql
 
@@ -75,7 +81,7 @@ stdout '0 violation'
 -- epic.json --
 {
   "epics": [
-    {"slug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-drop-table-tasks", "goal": "g", "status": "CLOSED"}
+    {"slug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-drop-table-tasks", "goal": "g", "status": "CLOSED"}
   ]
 }
 -- task.json --
@@ -87,6 +93,6 @@ stdout '0 violation'
 -- story.json --
 {
   "stories": [
-    {"epic": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-drop-table-tasks", "id": "S11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "title": "t", "status": "DONE"}
+    {"epic": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-drop-table-tasks", "id": "S12", "title": "t", "status": "DONE"}
   ]
 }

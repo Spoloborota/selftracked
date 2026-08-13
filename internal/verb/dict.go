@@ -14,6 +14,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/configdomain"
 	"github.com/Spoloborota/selftracked/internal/pathroot"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 const (
@@ -77,6 +78,17 @@ func classScope(tok string) (string, string, error) {
 		return "", "", refuse("usage",
 			"%q has a ':' in its scope; a reference reads the first ':' as the start of the relpath, "+
 				"so no class@scope:relpath would name the row", bounded(tok))
+	}
+	// §4's bound on the same two token columns the artifact door bounds: this
+	// table carries a no-delete trigger and no verb rewrites a class or a
+	// scope, so an over-bound token here is permanent.
+	if !textrules.InBounds(class, textrules.ClassMax) {
+		return "", "", refuse("usage", "the class is %d runes; §4 bounds it to %d",
+			textrules.RuneLen(class), textrules.ClassMax)
+	}
+	if !textrules.InBounds(scope, textrules.ScopeMax) {
+		return "", "", refuse("usage", "the scope is %d runes; §4 bounds it to %d",
+			textrules.RuneLen(scope), textrules.ScopeMax)
 	}
 	return class, scope, nil
 }
@@ -203,6 +215,12 @@ func boundRoot(raw string) (string, error) {
 	root, err := pathroot.Check(raw)
 	if err != nil {
 		return "", refuse("containment", "ROOT %s %s", pathroot.Quote(raw), err)
+	}
+	// §4's bound applies to the value that gets STORED, so it is measured on
+	// the cleaned form Check returned, not on the caller's spelling.
+	if !textrules.InBounds(root, textrules.PathRootMax) {
+		return "", refuse("usage", "ROOT is %d runes; §4 bounds a path-dictionary root to %d",
+			textrules.RuneLen(root), textrules.PathRootMax)
 	}
 
 	return root, nil

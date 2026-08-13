@@ -7,6 +7,27 @@ import (
 	"strings"
 )
 
+// tokenClip bounds an argv token a dispatcher refusal quotes back. It is the
+// landed 40 of internal/verb's `bounded` and internal/ref's `clip`, on the
+// same kind of value and for the same reason: §11.1 fixes the argv tier at
+// 40, and a refusal that echoes an unbounded token pours the caller's own
+// flood into the diagnostic another agent reads. The constant is declared
+// here rather than imported because the dispatcher is the base of the
+// package graph — internal/verb's bound is package-local to it, and inverting
+// the dependency to share one number would put the catalog above the
+// dispatcher that runs it.
+const tokenClip = 40
+
+// clip is that bound, cut by RUNE so a multi-byte character is never halved,
+// with the trailing marker §5.9's `detail` convention uses.
+func clip(s string) string {
+	runes := []rune(s)
+	if len(runes) <= tokenClip {
+		return s
+	}
+	return string(runes[:tokenClip]) + "…"
+}
+
 // Run dispatches one invocation and returns the process exit code. It owns
 // every §3.2 parsing obligation:
 //
@@ -82,7 +103,7 @@ func parseFlags(e *Env, verb *Verb, sub *Sub, remainder []string) (*flag.FlagSet
 		return nil, false, Usage("%s: %v", name(verb, sub), err)
 	}
 	if extra := fs.Args(); len(extra) > 0 {
-		return nil, false, Usage("%s: unexpected argument %q; usage: %s", name(verb, sub), extra[0], sub.Usage)
+		return nil, false, Usage("%s: unexpected argument %q; usage: %s", name(verb, sub), clip(extra[0]), sub.Usage)
 	}
 	return fs, false, nil
 }
@@ -99,7 +120,7 @@ func resolveVerb(r *Registry, e *Env, args []string) (*Verb, []string, bool, err
 	}
 	verb, ok := r.verbs[args[0]]
 	if !ok {
-		return nil, nil, false, Usage("unknown verb %q; one of: %s", args[0], strings.Join(r.Names(), " "))
+		return nil, nil, false, Usage("unknown verb %q; one of: %s", clip(args[0]), strings.Join(r.Names(), " "))
 	}
 	return verb, args[1:], false, nil
 }
@@ -125,7 +146,7 @@ func resolveSub(e *Env, verb *Verb, rest []string) (*Sub, []string, bool, error)
 			return &verb.Subs[i], rest[1:], false, nil
 		}
 	}
-	return nil, nil, false, Usage("unknown %s subverb %q; one of: %s", verb.Name, rest[0], subNames(verb))
+	return nil, nil, false, Usage("unknown %s subverb %q; one of: %s", verb.Name, clip(rest[0]), subNames(verb))
 }
 
 // splitPositionals enforces §3.2 (a)'s front half and the leading-dash
@@ -146,7 +167,7 @@ func splitPositionals(e *Env, verb *Verb, sub *Sub, rest []string) ([]string, []
 			return nil, nil, true, nil
 		}
 		return nil, nil, false, Usage("%s: %q cannot be a positional (positionals never start with '-'); usage: %s",
-			name(verb, sub), rest[available], sub.Usage)
+			name(verb, sub), clip(rest[available]), sub.Usage)
 	}
 	return nil, nil, false, Usage("%s expects %d positional(s), got %d; usage: %s",
 		name(verb, sub), sub.Arity, available, sub.Usage)

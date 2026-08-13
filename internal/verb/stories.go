@@ -11,6 +11,7 @@ import (
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/rules"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 const (
@@ -152,6 +153,15 @@ func storyAdd(e *cli.Env, slug, title string) error {
 		highest, err := maxStoryNum(ctx, tx, slug)
 		if err != nil {
 			return nil, err
+		}
+		// §4's ceiling: there is deliberately no big-integer story id, so the
+		// verb composes the refusal rather than letting the Go `+1` wrap
+		// negative into ddl.sql's `CHECK (id GLOB 'S[0-9]*')`, whose driver
+		// string would arrive as an infrastructure error at exit 2.
+		if highest >= textrules.StoryCeiling {
+			return nil, refuse("ceiling",
+				"epic %q already holds story S%d, §4's ceiling; there is no big-integer story id",
+				bounded(slug), textrules.StoryCeiling)
 		}
 		sid = fmt.Sprintf("S%d", highest+1)
 		if _, err := tx.ExecContext(ctx,

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/ref"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 // Verbs returns the S5a task-lifecycle catalog entries.
@@ -1091,6 +1092,17 @@ func bounded(s string) string {
 	}
 	return string(runes[:editPrefix]) + "…"
 }
+
+// storedSlug / storedStoryID are the OTHER tier §11.1 fixes: a message
+// quoting an identifier read from a ROW clips it at that identifier's own §4
+// bound, never at `bounded`'s argv 40. The distinction is the spec's and is
+// load-bearing in both directions — extending the 40 to stored values would
+// clip a lawful 50-rune slug out of a command the message tells the reader to
+// run, while leaving a stored value unclipped is the flood §8.5's door lets
+// through.
+func storedSlug(s string) string { return textrules.Clip(s, textrules.SlugMax) }
+
+func storedStoryID(s string) string { return textrules.Clip(s, textrules.StoryIDMax) }
 
 func editVerb() cli.Verb {
 	var f editFields

@@ -13,6 +13,7 @@ import (
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/ref"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 // linkArity: <target> <artifact-ref>.
@@ -123,7 +124,32 @@ func artifactRef(tok string) (ref.Ref, error) {
 	if err != nil || r.Kind != ref.Artifact {
 		return r, refuse("usage", "%q is not a class[@scope]:relpath artifact reference", bounded(tok))
 	}
+	if err := artifactBounds(r); err != nil {
+		return ref.Ref{}, err
+	}
 	return r, nil
+}
+
+// artifactBounds applies §4's rune bounds to the three identifier columns
+// this door writes. The grammar is package ref's and the size is §4's; below
+// this door nothing re-checks either, the artifacts table carrying a
+// no-delete trigger and no verb rewriting a relpath.
+func artifactBounds(r ref.Ref) error {
+	for _, f := range []struct {
+		what  string
+		value string
+		max   int
+	}{
+		{"class", r.Class, textrules.ClassMax},
+		{"scope", r.Scope, textrules.ScopeMax},
+		{"relpath", r.Rel, textrules.RelpathMax},
+	} {
+		if !textrules.InBounds(f.value, f.max) {
+			return refuse("usage", "the %s %q is %d runes; §4 bounds it to %d",
+				f.what, bounded(f.value), textrules.RuneLen(f.value), f.max)
+		}
+	}
+	return nil
 }
 
 func linkArtifact(e *cli.Env, targetTok, artTok, role string) error {

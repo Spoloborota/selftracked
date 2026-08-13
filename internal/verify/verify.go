@@ -2,9 +2,9 @@
 // opens the tracker read-only and never heals or writes: verify observes,
 // the write pipeline heals. Stage 0 is the container check (integrity /
 // foreign keys); Stage 1 is the rule battery. Rules split two ways —
-// red (R1–R9, R12: a violation fails the run) and advisory (R10, R11, R13,
+// red (R1–R9, R12, R17: a violation fails the run) and advisory (R10, R11, R13,
 // R15, R16: reported, exit unaffected) — and the pre-commit `--fast` partition
-// runs only the pure-SQL rules (R10 among them) plus R15, skipping
+// runs the pure-SQL rules (R10 among them), R15 and R17, skipping
 // serialization/filesystem/git work (§7). R14 / R1 check 3 (STATE.md byte-equals its render) lands
 // here at S8c with the renderer (amendment r14-rides-its-renderer-at-s8c).
 package verify
@@ -36,7 +36,7 @@ var advisoryRules = map[string]bool{"R10": true, "R11": true, "R13": true, "R15"
 
 // Report is one verify run's outcome, findings already split by severity.
 type Report struct {
-	Red      []rules.Violation // R1–R9, R12, Stage 0 — a non-empty Red fails the run
+	Red      []rules.Violation // R1–R9, R12, R17, Stage 0 — a non-empty Red fails the run
 	Advisory []rules.Violation // R10, R11, R13, R15, R16 — reported only
 	Fast     bool              // whether this was the --fast partition
 }
@@ -113,8 +113,10 @@ func stage0(ctx context.Context, db *sql.DB, rep *Report, fast bool) error {
 	return nil
 }
 
-// stage1 runs the rule battery. --fast runs only the pure-SQL rules (R4 +
-// DBOnly's R6–R9/R12, plus the pure-SQL advisory R10) and R15; full verify
+// stage1 runs the rule battery. --fast runs the pure-SQL rules (R4 +
+// DBOnly's R6–R9/R12, plus the pure-SQL advisory R10), R15 and R17 — which
+// fetches by SQL and judges in Go, and joins the fast set on the same
+// grounds: cheap, serialization-free, no filesystem/git access; full verify
 // adds the serialization (R1), filesystem (R2, R3), git (R5) and the
 // remaining advisory (R11, R13, R16) rules.
 func stage1(ctx context.Context, db *sql.DB, dir string, rep *Report, fast bool) error {
@@ -129,6 +131,15 @@ func stage1(ctx context.Context, db *sql.DB, dir string, rep *Report, fast bool)
 	}
 	rep.route(dbOnly)
 	dbOnlyClean := len(dbOnly) == 0 // gates R1 check 2 — see r1's doc
+
+	// R17 takes R4's placement exactly (§7): red, in both partitions, and
+	// deliberately outside DBOnly — it fetches by SQL but judges in Go, and
+	// §8.5's door stays bounded to grammar and execution posture.
+	r17, err := rules.R17(ctx, db)
+	if err != nil {
+		return fmt.Errorf("verify: %w", err)
+	}
+	rep.route(r17)
 
 	// The two advisory rules cheap enough for the commit boundary: R15 is a
 	// bare file check, and R10 is pure SQL (an idle_days lookup, two epic

@@ -18,7 +18,8 @@ Status: **accepted** · one **joint** ruling on three tasks, each half
 · raised 2026-07-26 by tasks #71/#72/#73 under epic `hardening` ·
 **applied rev 3.81 spec-side** (§§4, 6.1, 7, 8.1, 11.1) on 2026-08-13; the
 code half — R17 and its fixtures, the render clip, the write-door bounds
-and the two remaining raw-echo sites — is routed as its own task.
+and the two remaining raw-echo sites — is routed as its own task; **code
+applied 2026-08-13**.
 
 Two halves of the same tasks have **already landed in code** and are
 ratified rather than proposed here: #73's refusal-**echo** half
@@ -487,3 +488,39 @@ document:
    serialization-free, no filesystem/git access." — the tail clause
    restates the enumeration's own grounds and is part of the applied
    sentence.
+
+## Application addendum, code side (2026-08-13)
+
+Recorded when the code half landed; each item is an implementation
+judgment the proposal did not pin, adjudicated by the orchestrator:
+
+1. The shared predicate lives in a new leaf package
+   `internal/textrules` (the `internal/pathroot` precedent): write doors,
+   R17 and the renderers all call one implementation, so the detection
+   half cannot drift from the door it re-checks.
+2. `events.entity` in STATE.md clips at a derived 642 (64+1+64+1+512 —
+   the largest lawful `class@scope:relpath` composite); `events.at` is
+   left unclipped (no §11.1 tier names a timestamp).
+3. The worklog route-clause family (`closedEpicRouteClause`,
+   `dissolvedEpicRouteClause`, `deadZoneClause`, `storyRouteClause`) now
+   quotes STORED slugs/story ids at their §4 bound rather than the 40 the
+   echo batches used — §11.1 forbids the argv 40 on stored values.
+   `requireClosedEpic` keeps `bounded()`: it echoes the caller's argv.
+4. `import` now refuses `S0` and other out-of-range story ids (§4 fixes
+   `[1, 2^63-1]` at every write door); leading zeros stay admitted — the
+   grammar is the regexp, and the door is not made stricter than §4's
+   text.
+5. R17's repair clause is one shared sentence covering both branches;
+   its finding count is uncapped (each finding individually bounded) —
+   no existing rule caps counts, and a cap would be invented behavior.
+6. `worklog.story` is not grammar-checked by R17: R4 owns its shape
+   bidirectionally, and double-reporting one defect is what R12's story
+   half was amended to avoid.
+7. TC-REG-18's fixtures adapted: its long-identifier legs (213-rune slug,
+   201-rune story id) are now refused by §4's bounds before they reach
+   the echo path they used to exercise; the slug leg re-seeded at 61
+   runes (past 40, inside 64), the story-id clip assertion moved to
+   `TestImportRefusesOverBoundIdentifiers` (a story id long enough to
+   clip is past the int64 ceiling by construction). The test-design
+   doc's TC-REG-18 row and an R17 row set are routed as a follow-up
+   doc task, not silently skipped.

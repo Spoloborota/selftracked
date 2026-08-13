@@ -16,11 +16,21 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
+
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 // recentEvents is the fixed window §9 renders: the last N events, newest
 // first. Bounded so STATE.md stays O(active), never O(history) (D15).
 const recentEvents = 10
+
+// entityMax bounds the one rendered value §11.1's identifier list does not
+// name outright: `events.entity`, a §4 REFERENCE composed of the identifiers
+// it does name. The bound is their sum for the widest form,
+// `class@scope:relpath` — 64 + 1 + 64 + 1 + 512 — so no reference a verb
+// could have written is ever altered here, which is the invariant §11.1 puts
+// on the identifier tier.
+const entityMax = textrules.ClassMax + 1 + textrules.ScopeMax + 1 + textrules.RelpathMax
 
 // Render returns the deterministic STATE.md bytes for db: UTF-8, LF,
 // trailing newline, fixed sections in fixed order.
@@ -65,8 +75,12 @@ func renderActiveEpics(ctx context.Context, db *sql.DB, b *strings.Builder) erro
 			return fmt.Errorf("state: active epics: %w", err)
 		}
 		found = true
+		// §11.1's render bound: the slug at its §4 bound, the goal at the
+		// prose one. A value either verb door would have accepted renders
+		// whole, so the projection is unchanged for every lawful tracker.
 		fmt.Fprintf(b, "- **%s** — %s\n  (stories: %d done, %d in progress, %d ready, %d blocked)\n",
-			slug, goal, done, inProgress, ready, blocked)
+			textrules.Clip(slug, textrules.SlugMax), textrules.Clip(goal, textrules.ProseMax),
+			done, inProgress, ready, blocked)
 	}
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("state: active epics: %w", err)
@@ -122,10 +136,16 @@ func renderRecentActivity(ctx context.Context, db *sql.DB, b *strings.Builder) e
 			return fmt.Errorf("state: recent activity: %w", err)
 		}
 		found = true
+		// §11.1 names this section by name: `detail` is prose-class, the
+		// entity a §4 reference (see entityMax). `event` is a schema-pinned
+		// closed vocabulary; `at` is a timestamp §11.1 assigns to no tier
+		// and it is therefore left as stored.
+		entity = textrules.Clip(entity, entityMax)
 		if detail == "" {
 			fmt.Fprintf(b, "- `%s` %s %s\n", at, entity, event)
 		} else {
-			fmt.Fprintf(b, "- `%s` %s %s: %s\n", at, entity, event, detail)
+			fmt.Fprintf(b, "- `%s` %s %s: %s\n", at, entity, event,
+				textrules.Clip(detail, textrules.ProseMax))
 		}
 	}
 	if err := rows.Err(); err != nil {

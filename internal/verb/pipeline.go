@@ -24,6 +24,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/dump"
 	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 const (
@@ -449,15 +450,13 @@ func refuseBlankOverwrite(flagName, s string) error {
 // enter the database, so the one-line-per-row dump grammar can never be
 // broken by data. Every user-supplied string passes through here.
 func validateText(flagName, s string) error {
-	for _, r := range s {
-		if r < 0x20 || r == 0x7f {
-			return &cli.CodedError{
-				Code: codeControlChars,
-				Message: fmt.Sprintf(
-					"%s contains a control character (0x%02x); dump rows are one line each",
-					flagName, r),
-				Status: refusal,
-			}
+	if r, _, found := textrules.ControlRune(s); found {
+		return &cli.CodedError{
+			Code: codeControlChars,
+			Message: fmt.Sprintf(
+				"%s contains a control character (0x%02x); dump rows are one line each",
+				flagName, r),
+			Status: refusal,
 		}
 	}
 	return nil

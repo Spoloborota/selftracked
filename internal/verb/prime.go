@@ -20,6 +20,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/ref"
 	"github.com/Spoloborota/selftracked/internal/rules"
 	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 // defaultPrimeCap is the fallback when the meta row is somehow absent; the
@@ -233,8 +234,15 @@ func fillActiveEpics(ctx context.Context, db *sql.DB, out *primeOutput, _ int) e
 		if err != nil {
 			return err
 		}
+		// §11.1's render bound. Every query above ran on the RAW slug — the
+		// clip is the payload's, never the lookup's — and a §4-legal value
+		// passes through it unaltered, so `epics_active[].slug` still
+		// round-trips back into `epic show`.
 		out.EpicsActive = append(out.EpicsActive, activeEpic{
-			Slug: slug, Goal: goals[slug], Stories: st, CriteriaUnmet: unmet,
+			Slug:          textrules.Clip(slug, textrules.SlugMax),
+			Goal:          textrules.Clip(goals[slug], textrules.ProseMax),
+			Stories:       st,
+			CriteriaUnmet: unmet,
 		})
 	}
 	return nil
@@ -264,9 +272,9 @@ func epicStoryTally(ctx context.Context, db *sql.DB, slug string) (epicStories, 
 		case storyPlanned:
 			st.Planned++
 		case storyReady:
-			st.Ready = append(st.Ready, id)
+			st.Ready = append(st.Ready, textrules.Clip(id, textrules.StoryIDMax))
 		case storyBlocked:
-			st.Blocked = append(st.Blocked, id)
+			st.Blocked = append(st.Blocked, textrules.Clip(id, textrules.StoryIDMax))
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -317,7 +325,7 @@ func cappedSlugs(ctx context.Context, db *sql.DB, status string, capN int) ([]st
 		if err := rows.Scan(&s, &total); err != nil {
 			return nil, 0, fmt.Errorf("prime: epic list: %w", err)
 		}
-		slugs = append(slugs, s)
+		slugs = append(slugs, textrules.Clip(s, textrules.SlugMax))
 	}
 	if err := rows.Err(); err != nil {
 		return nil, 0, fmt.Errorf("prime: epic list: %w", err)
@@ -413,7 +421,7 @@ func fillStale(ctx context.Context, db *sql.DB, out *primeOutput, capN int) erro
 	var stale []string
 	for p := range changed {
 		if linked[p] {
-			stale = append(stale, p)
+			stale = append(stale, textrules.Clip(p, textrules.RelpathMax))
 		}
 	}
 	sort.Strings(stale) // path ASC (INV-467)
@@ -439,6 +447,9 @@ func fillSprintGoals(ctx context.Context, db *sql.DB, out *primeOutput, _ int) e
 		if err := rows.Scan(&g.Epic, &g.Story, &g.Title); err != nil {
 			return fmt.Errorf("prime: sprint goals: %w", err)
 		}
+		g.Epic = textrules.Clip(g.Epic, textrules.SlugMax)
+		g.Story = textrules.Clip(g.Story, textrules.StoryIDMax)
+		g.Title = textrules.Clip(g.Title, textrules.ProseMax)
 		out.SprintGoals = append(out.SprintGoals, g)
 	}
 	if err := rows.Err(); err != nil {
@@ -463,7 +474,9 @@ func fillNotices(ctx context.Context, db *sql.DB, out *primeOutput, _ int) error
 		return fmt.Errorf("prime: notices: %w", err)
 	}
 	for _, slug := range homeless {
-		out.Notices = append(out.Notices, notice{Code: noticeNoWorkableStory, Epic: slug})
+		out.Notices = append(out.Notices, notice{
+			Code: noticeNoWorkableStory, Epic: textrules.Clip(slug, textrules.SlugMax),
+		})
 	}
 	// The contract's order is code ASC, then epic ASC.
 	//
@@ -577,6 +590,11 @@ func ensureEmpty(out *primeOutput) {
 // printPrimeDigest is the human fallback when --json is absent: a terse
 // count-oriented summary. The machine contract is the --json form; this is a
 // convenience, not part of the stable contract.
+//
+// It renders the payload the fill steps built, so §11.1's render bound
+// reaches this channel through them — there is no second, unclipped read of
+// the database here, and adding one would reopen the flood on the human side
+// alone.
 func printPrimeDigest(e *cli.Env, out *primeOutput) {
 	// The instance identity is the first token of the first line (§11.1):
 	// an agent that reads the state before learning whose state it is has

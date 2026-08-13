@@ -1,0 +1,338 @@
+package verify_test
+
+import (
+	"context"
+	"database/sql"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Spoloborota/selftracked/internal/dump"
+	"github.com/Spoloborota/selftracked/internal/load"
+	"github.com/Spoloborota/selftracked/internal/rules"
+	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/textrules"
+)
+
+// R17's fixtures are built the only way its state is reachable (§7): a
+// crafted dump LOADED into a scratch tracker — plain `load`, no `--force` —
+// and then verified. A fixture that reached the state by raw SQL would test
+// the rule against a state the rule's own message says arrives another way.
+//
+// Every hostile byte is constructed here from an ESCAPED Go literal. No
+// tracked file in this repository stores a raw control character, so `cat`,
+// `diff` and a CI log cannot re-emit into a terminal the bytes the rule
+// exists to keep out of one.
+
+// The lawful seed each fixture starts from. Distinctive tokens, so a textual
+// mutation below names exactly one column family.
+var r17Seed = []string{
+	`INSERT INTO path_dictionary (class, scope, root) VALUES ('zzclass', 'zzscope', 'docs/zz')`,
+	`INSERT INTO epics (slug, goal, status, created_at) ` +
+		`VALUES ('zz-epic', 'a lawful goal', 'ACTIVE', '2026-01-01T00:00:00Z')`,
+	`INSERT INTO stories (epic, id, title) VALUES ('zz-epic', 'S1', 'a lawful title')`,
+	`INSERT INTO artifacts (class, scope, relpath) VALUES ('zzclass', 'zzscope', 'docs/zz/a.md')`,
+}
+
+// loadCrafted rebuilds the harness's database from text through §8.5's own
+// door — load.Build is the function the `load` verb calls, and the rename is
+// `land`'s. It returns the loader's verdict so a caller can assert the dump
+// was ACCEPTED: R17's whole subject is state that passes this door.
+func (h *harness) loadCrafted(text []byte) error {
+	h.t.Helper()
+	parsed, err := load.Parse(text)
+	if err != nil {
+		return err
+	}
+	built, err := load.Build(context.Background(), h.dir, parsed)
+	if err != nil {
+		return err
+	}
+	if err := os.Rename(built, filepath.Join(h.dir, "db.sqlite")); err != nil {
+		h.t.Fatal(err)
+	}
+	// The derived pair is regenerated from what landed, so R1 stays green and
+	// R17 is the only rule with anything to say.
+	h.regen()
+	return nil
+}
+
+// craft seeds a lawful tracker, serializes it, replaces one literal in the
+// dump text, and loads the result back. `old` must be present, so a fixture
+// whose anchor drifts fails loudly instead of testing nothing.
+func craft(t *testing.T, old, replacement string) *harness {
+	t.Helper()
+	h := newHarness(t)
+	for _, stmt := range r17Seed {
+		h.exec(stmt)
+	}
+	var text []byte
+	h.withDB(func(db *sql.DB) {
+		var err error
+		text, err = dump.Serialize(context.Background(), db)
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
+	if !strings.Contains(string(text), old) {
+		t.Fatalf("the fixture anchor %q is not in the serialized dump", old)
+	}
+	crafted := strings.ReplaceAll(string(text), old, replacement)
+	if err := h.loadCrafted([]byte(crafted)); err != nil {
+		t.Fatalf("the crafted dump must LOAD (plain load, no --force): %v", err)
+	}
+	return h
+}
+
+// r17Findings is every R17 message in a report, in order.
+func r17Findings(vs []rules.Violation) []string {
+	var out []string
+	for _, v := range vs {
+		if v.Rule == "R17" {
+			out = append(out, v.Message)
+		}
+	}
+	return out
+}
+
+func requireR17(t *testing.T, h *harness, want string) []string {
+	t.Helper()
+	got := r17Findings(h.verify(false).Red)
+	for _, m := range got {
+		if strings.Contains(m, want) {
+			return got
+		}
+	}
+	t.Fatalf("no red R17 finding containing %q; got %v", want, got)
+	return nil
+}
+
+// TestR17RedOnePerClause is §7's fixture obligation: one row per clause of
+// the rule, each asserted by rule name AND by message content, each reached
+// by loading a crafted dump.
+func TestR17RedOnePerClause(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct{ old, replacement, want string }{
+		"a control byte in a goal": {
+			old: `'a lawful goal'`, replacement: "'a lawful\x01goal'",
+			want: `epic "zz-epic": goal holds a control character (0x01) at rune 8`,
+		},
+		// The case a SQL predicate cannot see, and therefore the one that
+		// proves the verdict is computed in Go.
+		"a NUL-prefixed goal": {
+			old: `'a lawful goal'`, replacement: "'\x00a lawful goal'",
+			want: `epic "zz-epic": goal holds a control character (0x00) at rune 0`,
+		},
+		"a control byte in a story title": {
+			old: `'a lawful title'`, replacement: "'a lawful\x7ftitle'",
+			want: `story "zz-epic"/"S1": title holds a control character (0x7f)`,
+		},
+		"a non-kebab slug": {
+			old: `'zz-epic'`, replacement: `'Not_Kebab'`,
+			want: `slug "Not_Kebab" is not §4's kebab grammar`,
+		},
+		"an over-bound slug": {
+			old: `'zz-epic'`, replacement: `'` + strings.Repeat("z", textrules.SlugMax+1) + `'`,
+			want: `is 65 runes, past §4's 64-rune bound`,
+		},
+		// `S1x` is the shape ddl.sql's `CHECK (id GLOB 'S[0-9]*')` admits.
+		"a story id the schema GLOB admits": {
+			old: `'S1'`, replacement: `'S1x'`,
+			want: "id \"S1x\" is not `S` followed by a decimal number inside §4's int64 ceiling",
+		},
+		"a story id past the int64 ceiling": {
+			old: `'S1'`, replacement: `'S9223372036854775808'`,
+			want: "id \"S9223372036854775808\" is not `S` followed by a decimal number",
+		},
+		"an over-bound artifact class": {
+			old: `'zzclass'`, replacement: `'` + strings.Repeat("c", textrules.ClassMax+1) + `'`,
+			want: `class "` + strings.Repeat("c", textrules.ClassMax) + textrules.ClipMark +
+				`" is 65 runes, past §4's 64-rune bound on a class`,
+		},
+		"an over-bound scope": {
+			old: `'zzscope'`, replacement: `'` + strings.Repeat("s", textrules.ScopeMax+1) + `'`,
+			want: `is 65 runes, past §4's 64-rune bound on a scope`,
+		},
+		"an over-bound relpath": {
+			old: `'docs/zz/a.md'`, replacement: `'` + strings.Repeat("r", textrules.RelpathMax+1) + `'`,
+			want: `is 513 runes, past §4's 512-rune bound on a relpath`,
+		},
+		"an over-bound path root": {
+			old: `'docs/zz'`, replacement: `'` + strings.Repeat("p", textrules.PathRootMax+1) + `'`,
+			want: `is 513 runes, past §4's 512-rune bound on a root`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			h := craft(t, tc.old, tc.replacement)
+			got := requireR17(t, h, tc.want)
+			// R16's convention: every finding says what can and cannot clear
+			// it, and R17's subject is state no verb wrote.
+			for _, m := range got {
+				if !strings.Contains(m, "no verb wrote this value") {
+					t.Errorf("a finding without its repair clause: %q", m)
+				}
+			}
+		})
+	}
+}
+
+// TestR17SeesWhatSQLCannot pins the reason §7 excludes a pure-SQL predicate:
+// on this project's driver a stored value prefixed with 0x00 measures as
+// EMPTY to SQLite's text functions while the bytes are genuinely stored. The
+// SQL half of the assertion is what makes the Go half necessary.
+func TestR17SeesWhatSQLCannot(t *testing.T) {
+	t.Parallel()
+	h := craft(t, `'a lawful goal'`, "'\x00a lawful goal'")
+	h.withDB(func(db *sql.DB) {
+		var sqlLen int
+		if err := db.QueryRowContext(context.Background(),
+			`SELECT LENGTH(goal) FROM epics WHERE slug = 'zz-epic'`).Scan(&sqlLen); err != nil {
+			t.Fatal(err)
+		}
+		if sqlLen != 0 {
+			t.Fatalf("LENGTH() = %d; the premise of R17's Go-side verdict is that it reads 0", sqlLen)
+		}
+		var goal string
+		if err := db.QueryRowContext(context.Background(),
+			`SELECT goal FROM epics WHERE slug = 'zz-epic'`).Scan(&goal); err != nil {
+			t.Fatal(err)
+		}
+		if goal != "\x00a lawful goal" {
+			t.Fatalf("the stored bytes are %q; the value must survive the load whole", goal)
+		}
+	})
+	requireR17(t, h, "control character (0x00)")
+}
+
+// TestR17OutputIsSafe is asserted on BYTES, not on a human reading of the
+// report: the finding emits no raw control byte, and quotes no value past
+// §11.1's identifier bound. The oracle counts filler runes independently —
+// a test that asked the clip for its own expectation would pass against any
+// bound at all.
+func TestR17OutputIsSafe(t *testing.T) {
+	t.Parallel()
+	flood := strings.Repeat("z", 4000)
+	h := craft(t, `'zz-epic'`, `'`+flood+"\x01"+`'`)
+	got := r17Findings(h.verify(false).Red)
+	if len(got) == 0 {
+		t.Fatal("the fixture produced no R17 finding")
+	}
+	for _, m := range got {
+		if r, _, found := textrules.ControlRune(m); found {
+			t.Errorf("a finding emitted a raw control byte (0x%02x): %q", r, m)
+		}
+		if run := longestRun(m, 'z'); run > textrules.SlugMax {
+			t.Errorf("a finding quoted %d filler runes, past the %d-rune identifier bound: %q",
+				run, textrules.SlugMax, m)
+		}
+	}
+}
+
+// longestRun counts the longest unbroken run of r in s, independently of any
+// clip under test.
+func longestRun(s string, r rune) int {
+	best, cur := 0, 0
+	for _, c := range s {
+		if c == r {
+			cur++
+			if cur > best {
+				best = cur
+			}
+			continue
+		}
+		cur = 0
+	}
+	return best
+}
+
+// TestR17PartitionMembership asserts §7's placement DIRECTLY rather than
+// inferring it: R17 runs in full `verify` and in `--fast`, and is absent from
+// rules.DBOnly — the set `load` runs alone, whose door §8.5 keeps bounded to
+// grammar and execution posture.
+func TestR17PartitionMembership(t *testing.T) {
+	t.Parallel()
+	h := craft(t, `'a lawful goal'`, "'\x00a lawful goal'")
+	for _, fast := range []bool{false, true} {
+		rep := h.verify(fast)
+		if len(r17Findings(rep.Red)) == 0 {
+			t.Errorf("R17 produced no red finding with fast=%v", fast)
+		}
+		if len(r17Findings(rep.Advisory)) != 0 {
+			t.Errorf("R17 is red, never advisory (fast=%v)", fast)
+		}
+	}
+	h.withDB(func(db *sql.DB) {
+		vs, err := rules.DBOnly(context.Background(), db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := len(r17Findings(vs)); n != 0 {
+			t.Errorf("DBOnly returned %d R17 finding(s); R17 must not enter the load battery", n)
+		}
+	})
+}
+
+// TestR17HostileDumpLoadsThenVerifyGoesRed is the joint assertion the
+// reproduction makes: the dump is ACCEPTED by §8.5's door — the loader
+// validates statement shape, not value domains — and the very next verify
+// is red naming R17.
+func TestR17HostileDumpLoadsThenVerifyGoesRed(t *testing.T) {
+	t.Parallel()
+	h := craft(t, `'zz-epic'`, `'`+strings.Repeat("z", 500)+`'`)
+	rep := h.verify(false)
+	if len(rep.Red) == 0 {
+		t.Fatal("verify must be red after a hostile dump loads")
+	}
+	requireR17(t, h, "past §4's 64-rune bound")
+}
+
+// TestR17GreenOnLawfulContent: a tracker whose every row a verb could have
+// written yields no R17 finding.
+func TestR17GreenOnLawfulContent(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	for _, stmt := range r17Seed {
+		h.exec(stmt)
+	}
+	h.regen()
+	for _, fast := range []bool{false, true} {
+		rep := h.verify(fast)
+		if got := r17Findings(append(rep.Red, rep.Advisory...)); len(got) != 0 {
+			t.Errorf("R17 fired on lawful content (fast=%v): %v", fast, got)
+		}
+	}
+}
+
+// TestR17GreenOnThisRepositorysOwnDump is the population the §4 bounds were
+// sized against: this tracker's own tracked dump loads and R17 has nothing to
+// say about it. It reads the dump and builds elsewhere — no tracked file and
+// no live instance is touched.
+func TestR17GreenOnThisRepositorysOwnDump(t *testing.T) {
+	t.Parallel()
+	text, err := os.ReadFile(filepath.Join("..", "..", ".selftracked", "dump.sql"))
+	if err != nil {
+		t.Fatalf("read the tracked dump: %v", err)
+	}
+	parsed, err := load.Parse(text)
+	if err != nil {
+		t.Fatalf("the tracked dump must parse: %v", err)
+	}
+	path, err := load.Build(context.Background(), t.TempDir(), parsed)
+	if err != nil {
+		t.Fatalf("the tracked dump must build: %v", err)
+	}
+	db, err := schema.OpenRead(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	vs, err := rules.R17(context.Background(), db)
+	if err != nil {
+		t.Fatalf("R17: %v", err)
+	}
+	if len(vs) != 0 {
+		t.Fatalf("R17 fired on this repository's own dump: %v", vs)
+	}
+}
