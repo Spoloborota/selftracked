@@ -43,8 +43,9 @@ its own, and a number copied here is a number that goes stale unnoticed.
 5. **Reviews report, they do not fix.** Review passes run read-only, enumerate
    defects with evidence, and propose nothing; the fixes are decided
    afterwards, and anything touching privacy, security, or a deviation from
-   the spec is ratified by the owner. The full protocol —
-   `.claude/rules/critic-protocol.md`; the plan §5 is its authority.
+   the spec is ratified by the owner. The full protocol is the owner's
+   user-level CLAUDE.md ("Running critic / adversarial subagents") and the
+   installed `critic-ledger` plugin it delegates to; this repo keeps no copy.
 6. **Commit freely, never push.** Local commits are made as often as work
    reaches a coherent state — they cost nothing and are the only restore
    point untracked files do not have. **Publishing is a separate act and is
