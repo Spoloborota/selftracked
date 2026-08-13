@@ -16,7 +16,10 @@ still resolve.
 
 The seed is deliberately minimal (five classes). Register more with
 `selftracked paths set <class>[@scope] <root>` only when a project needs
-them. Recommended opt-in classes with conventional roots — **not**
+them. The **directory is yours to create**: `paths set` registers the row
+and warns on stderr when the root is missing, `verify` reporting it until
+it exists — put a tracked file in it too, since an empty directory reaches
+no clone. Recommended opt-in classes with conventional roots — **not**
 pre-registered:
 
 - `runbook` — operational runbooks.

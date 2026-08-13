@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 28, 2026-08-13.
+Revision 29, 2026-08-13.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -361,6 +361,28 @@ was a characterization of an unanswered question (`T-7`, `SS-12`), and the
 question is answered, so what remains is a stated contract. It is the only
 class change; every added row is `contract`. Section 13's counts are
 recomputed by the script.
+
+Revision 29 records the twenty-fourth landing, the amendment
+`paths-set-does-not-create-the-root` (spec rev 3.85), applied spec and code
+together. **Eight rows are ADDED and one is REWRITTEN.** The added block is
+`TC-PATH-43`–`TC-PATH-50`, one per shape of the new missing-root warning:
+the `--json` mode, where STDOUT stays the one document and the warning rides
+STDERR as the overlap warning does (`TC-PATH-43`); the negative control
+without which an unconditional warning would pass (`TC-PATH-44`); the
+both-warnings call that pins their order (`TC-PATH-45`); the ephemeral row,
+warned because R2 has no ephemeral exemption (`TC-PATH-46`); the re-set,
+warned because the warning is keyed on the root and not on the row's
+novelty (`TC-PATH-47`); the default-scope token spelling, which is
+`dictToken`'s and not the overlap warning's `research@` (`TC-PATH-48`); the
+R2 arc from the warned set to green (`TC-PATH-49`); and the regular file at
+the root path, which does not warn because R2 does not report it either
+(`TC-PATH-50`). `TC-PATH-35` is REWRITTEN and changes CLASS, `char` →
+`contract`: it characterized the last open question of `SS-16` — whether
+`paths set` creates the root as `init` does — and the question is answered,
+so what remains is a stated contract. It is the only class change and the
+only rewritten row; every added row is `contract`. Section 13's counts are
+recomputed by the script. With this landing §4.3's `TC-PATH` preamble no
+longer names an open question, `SS-16` having closed in the reference.
 
 ## 1. How to read this document
 
@@ -1654,8 +1676,11 @@ mutable afterwards; and whether `paths set` creates the root directory as
 `init` does — and each got its own `char` row (TC-PATH-33, TC-PATH-34,
 TC-PATH-35), none asserting a contract. The amendment
 `paths-set-is-the-upsert` (spec rev 3.73, task #118) answered the first two:
-those rows are `contract` on the stated upsert, and TC-PATH-35 is the one
-still pinning an open question.
+those rows are `contract` on the stated upsert. The third is answered by
+`paths-set-does-not-create-the-root` (spec rev 3.85, tasks #171 and #37):
+`paths set` does not create the root, it warns on STDERR when the root is
+absent, and R2 reports the row until the directory exists — so TC-PATH-35 is
+`contract` too and no row of this block pins an open question.
 
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
@@ -1693,7 +1718,7 @@ still pinning an open question.
 | TC-PATH-32 | E-PATH / Creation | contract | cli | dump carrying `path_dictionary` rows → `load` into an empty instance → rows restored; producer detail defers to the reference §10 | spec:§8.5, spec:§8.6 |
 | TC-PATH-33 | E-PATH / Creation | contract | cli | `(class, scope)` already registered → `paths set` it again at a different root → it RE-ROOTS the row, the re-set being the upsert, and the `paths` event records the change `old→new`; it neither refuses nor duplicates `paths move` without `--with-files`, which keeps its own refusals and its files-stayed note | `SS-16`, `spec:§6.2` (rev 3.73) |
 | TC-PATH-34 | E-PATH / Creation | contract | cli | registered row → `paths set` it again with `--ephemeral` and a new `--note` → both fields are rewritten from the flags AS GIVEN, so a later re-set that omits them clears them: the invocation states the whole row | `SS-16`, `spec:§6.2` (rev 3.73) |
-| TC-PATH-35 | E-PATH / Creation | char | cli | `paths set notes docs/notes` where `docs/notes` does not exist → pin whether the root directory is created as `init` does | SS-16 |
+| TC-PATH-35 | E-PATH / Creation | contract | cli | `paths set notes docs/notes` where `docs/notes` does not exist → the row is written, exit 0, the directory is NOT created, STDOUT carries only the `notes -> docs/notes` line, and STDERR carries the missing-root warning naming the token and the root | `SS-16`, `spec:§5.2` (rev 3.85), `spec:§6.2` (rev 3.85) |
 | TC-PATH-36 | E-PATH / Deletion | contract | unit | registered row → raw `DELETE FROM path_dictionary` → BEFORE DELETE refusal trigger aborts, exit 1 | spec:§5 |
 | TC-PATH-37 | this reference §6.3.1 / `paths ls` | contract | cli | seeded instance plus two added rows → `paths ls` → every registered row printed with its root and ephemeral flag | spec:§6.2 |
 | TC-PATH-38 | this reference §6.3.1 / `paths ls` | char | cli | many registered rows → `paths ls` → pin the ordering and whether any cap applies | SS-48 |
@@ -1701,6 +1726,14 @@ still pinning an open question.
 | TC-PATH-40 | E-PATH / Creation, the class and scope bounds | contract | unit | `paths set` with a 65-rune CLASS, then again with a 65-rune SCOPE under a lawful class → exit 1 on each, JSON code `usage`, the message naming the measured 65 runes and §4's 64-rune bound on that token | spec:§4, §6.1 |
 | TC-PATH-41 | E-PATH / Creation, the root bound | contract | unit | `paths set CLASS ROOT` with a 513-rune ROOT → exit 1, code `usage`, "ROOT is 513 runes; §4 bounds a path-dictionary root to 512" | spec:§4, §6.1 |
 | TC-PATH-42 | `E-PATH / paths move`, the root bound | contract | unit | `paths move CLASS ROOT` with the same 513-rune ROOT → refused identically: §4's bound sits at every write door, not only at the first one a reader thinks of | spec:§4, §6.1 |
+| TC-PATH-43 | E-PATH / Creation, the missing-root warning | contract | cli | the same call with `--json` → STDOUT is exactly the one document `{"action":"set","root":…,"token":…}` and the warning is on STDERR, the overlap warning being the precedent measured in both modes | `spec:§6.1`, `spec:§6.2` (rev 3.85), #171 |
+| TC-PATH-44 | E-PATH / Creation, the missing-root warning | contract | cli | `paths set` at a root that DOES exist → STDERR empty, exit 0: the negative control without which the suite cannot tell a correct warning from an unconditional one | `spec:§6.2` (rev 3.85), #171 |
+| TC-PATH-45 | E-PATH / Creation, the missing-root warning | contract | cli | a root that overlaps a same-class scope AND does not exist → two STDERR lines, the overlap first and the existence second, each naming its own fact, exit 0, row written | `spec:§5.2` (rev 3.85), `spec:§6.2` (rev 3.85), #171 |
+| TC-PATH-46 | E-PATH / Creation, the missing-root warning | contract | cli | `paths set scratch work/scratch --ephemeral` at an absent root → warned like any other row: R2 selects every dictionary row and carries no ephemeral exemption, unlike R3, so a warning silent here would announce less than the rule it points at | `spec:§5.2` (rev 3.85), `spec:§7` R2, #171 |
+| TC-PATH-47 | E-PATH / Creation, the missing-root warning | contract | cli | registered row → re-set onto a still-absent root → warned again: the warning is keyed on the ROOT, not on whether the row is new, the upsert moving the population R2 reads exactly as a first set does | `spec:§6.2` (rev 3.85), #171 |
+| TC-PATH-48 | E-PATH / Creation, the missing-root warning | contract | cli | default-scope class at an absent root → the warning names the row `CLASS`, without the trailing `@` the overlap warning prints for the same row (#197), so the warning and the R2 line the operator meets next name it identically | `spec:§6.2` (rev 3.85), #171, #197 |
+| TC-PATH-49 | E-PATH / Invariants (b) | contract | cli | warned `paths set` at an absent root → `verify` red on R2 for that row; the directory is then created → `verify` green: the arc the warning announces, and the reason the row's red is the stated contract rather than a defect | `spec:§5.2` (rev 3.85), `spec:§7` R2, #171 |
+| TC-PATH-50 | E-PATH / Creation, the missing-root warning | contract | cli | a regular FILE at the root path → no warning, exit 0: the predicate is R2's `os.Stat` verbatim, and R2 does not report that row either; tightening it is a change to R2's predicate and is not this amendment's | `spec:§7` R2, #171 |
 
 ### 4.4 TC-META — E-META (the reference §6.4)
 
@@ -3325,8 +3358,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 28: **1665 cases** across 28 section prefixes —
-`contract` 1456, `char` 179, `regression` 30, and no `pending` row left.
+As of revision 29: **1673 cases** across 28 section prefixes —
+`contract` 1465, `char` 178, `regression` 30, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3338,7 +3371,7 @@ As of revision 28: **1665 cases** across 28 section prefixes —
 | TC-TLINK | 45 | TC-SCAF | 46 |
 | TC-ART | 48 | TC-PAIR | 55 |
 | TC-ALINK | 23 | TC-DISP | 52 |
-| TC-PATH | 42 | TC-DIM | 74 |
+| TC-PATH | 50 | TC-DIM | 74 |
 | TC-META | 55 | TC-OBS | 111 |
 | TC-EVENT | 49 | TC-IMP | 83 |
 | TC-SEQ | 14 | TC-LOAD | 35 |

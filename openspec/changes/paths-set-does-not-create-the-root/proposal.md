@@ -32,12 +32,18 @@ Status: **accepted** · one **joint** owner ruling on two tasks, user-signed
 (the fork itself: no creation, plus the stderr warning) and **#37** (the
 refuse arm of the same fork, which the ruling does not take) · raised
 2026-08-11 as task #171 by the residue register's item 13 (epic
-`hardening`, story S9) and 2026-07-25 as task #37 · **not yet applied**;
-this proposal is the artifact the ruling names · review tier FULL (plan §5,
-D-EP7 — mandatory for anything touching the spec).
+`hardening`, story S9) and 2026-07-25 as task #37 · review tier FULL (plan §5,
+D-EP7 — mandatory for anything touching the spec) · **applied rev 3.85
+spec-side** (§5.2's `path_dictionary` commentary, §6.2's `paths` row) on
+2026-08-13, with `docs/v0-entity-state-reference.md` rev 16 and
+`docs/v0-test-design.md` rev 29 riding along and the generated agent
+contract regenerated with them; **code applied 2026-08-13** — the
+missing-root warning on `paths set`, its emission helper, and the nine test
+shapes below.
 
 Every line citation in the body is a **drafting-time** one, true against
-commit `e01a1a0`.
+commit `e01a1a0`; the riders this landing edited moved some of them, and the
+landed locations are named in the two application addenda at the end.
 
 ## Why
 
@@ -461,3 +467,133 @@ Code read this pass: `internal/verb/dict.go` — `pathsSet` (`:229-279`, no
 `r3`'s ephemeral filter (`:212`), `classScope` (`:563-569`);
 `internal/verb/artifacts.go` — `rootedAtRepo` (`:432-442`);
 `internal/schema/ddl.sql` — `path_dictionary_no_delete` (`:255-256`).
+
+## Application addendum (2026-08-13, spec-side application)
+
+Recorded at application time, when the proposal's wording met the live
+documents. Every judgment call the proposal did not pin is declared here.
+
+1. **Revision 3.84 → 3.85**, the status line (`docs/v0-spec.md:13`) and the
+   history entry (`:476`) both. The entry states the premise — a silent
+   exit 0 whose consequence arrived later and elsewhere as a red R2 — why
+   **neither** arm of the fork is taken, what §5.2 and §6.2 now say, and
+   that R2 is untouched in all four of its parts.
+2. **§5.2's paragraph landed inside the `path_dictionary` DDL comment
+   block, appended after the overlap sentence** (`docs/v0-spec.md:821-830`),
+   not as prose beneath the fence. That block is where §5.2's commentary
+   lives, and it is already **spec-only in part**: the thirteen-line
+   "Repo-relative is ENFORCED at every door" paragraph (`:800-812`) has no
+   counterpart in `internal/schema/ddl.sql`, whose `path_dictionary` comment
+   is the init-seed block alone (`internal/schema/ddl.sql:30-37`, the eight
+   lines the spec repeats at `:813-820`). So the
+   addition is free of schema cost for the same reason
+   `a-criterion-can-be-corrected`'s §5 correction was: the bytes the loader
+   compares are `ddl.sql`'s, and this paragraph is not among them.
+   `internal/schema/ddl.sql` is **untouched**.
+3. **The proposal's markdown emphasis was rendered as CAPS**, not as `**…**`
+   — "does NOT create", "the SEED's alone". Every other emphasis in the
+   spec's DDL comments is capitalised ("init CREATES every root", "the SAME
+   class"); `**` occurs in that whole block only inside a glob literal. The
+   wording is otherwise the proposal's verbatim.
+4. **§6.2's sentence landed immediately after the overlap sentence and
+   before the bound sentence** (`docs/v0-spec.md:1384`), which is where the
+   proposal puts it — "both sentences are in the same cell so a reader meets
+   them together". The existing "overlapping roots of the same class only"
+   keeps its `only`, untouched.
+5. **`docs/v0-entity-state-reference.md` rev 15 → 16, three places, and
+   `SS-16` CLOSES** (`:3577`). The entry keeps its text and records the
+   answer the way this document records every answered entry; the word
+   "unanswered" goes with the old clause. The two prose restatements are
+   rewritten: §6.3 item 5's `import` paragraph (`:2085-2089`) and the `paths
+   move` paragraph beneath the card (`:2107-2112`), the latter now saying
+   all three questions are answered rather than that they are all `SS-16`.
+   No `SS-n`/`T-n` id is added, removed or renumbered; the revision note is
+   at `:286`.
+6. **`docs/v0-test-design.md` rev 28 → 29, eight rows added
+   (`TC-PATH-43`–`TC-PATH-50`, `:1729`–`:1736`) and one rewritten.** Eight
+   rather than the proposal's three: obligations 2, 3 and 4 name three
+   shapes, and three more the proposal states as *consequences accepted*
+   would otherwise ship undefended — the ephemeral row (`TC-PATH-46`), the
+   re-set (`TC-PATH-47`) and the default-scope token spelling
+   (`TC-PATH-48`) — while `TC-PATH-49` pins the R2 arc the warning announces
+   and `TC-PATH-50` pins unpinned choice 5, the regular file that does not
+   warn. §1's rule is one row per case with no ranges, so each is its own
+   row. `TC-PATH-35`'s class changes `char` → `contract` (`:1721`), the
+   landing's only class change and only rewritten row; every added row is
+   `contract`. The §4.3 preamble loses its "TC-PATH-35 is the one still
+   pinning an open question" clause and records the landing (`:1683`).
+   §13's counts were recomputed by `scripts/check-test-design.py`, never by
+   hand: 1673 cases, `TC-PATH` 50, `char` 179 → 178.
+7. **The generated agent contract states the adopter's obligation, not only
+   the absence** (`internal/scaffold/templates/PROMPT.md:232-238`, with
+   `PROMPT.md` and `internal/scaffold/testdata/golden/PROMPT.md`
+   regenerated). The proposal asks for the no-creation clause; the applied
+   parenthesis adds "create it and put a tracked file in it, or a clone
+   arrives without it", because the catalog is where an agent meets this
+   verb and the empty-directory half is the part that makes the naive fix
+   wrong.
+8. **Unpinned choice 7 taken as recommended**
+   (`internal/scaffold/templates/readme_work.md:19-23`): the opt-in-classes
+   paragraph gains one clause saying the directory is the adopter's to
+   create, warned on stderr and reported by `verify`, with the tracked-file
+   rider. The golden scaffold fixtures regenerated from the code
+   (`go test ./internal/scaffold -update-golden`), never hand-edited;
+   `internal/scaffold/content_test.go`'s seven `work/README.md` assertions
+   (`:184-190`) were **re-read and re-run**, not assumed — they are
+   whitespace-normalised substring checks and all seven still pass.
+9. **`docs/migration-guide.md` was checked and deliberately not edited.**
+   Its one `paths set` mention (`:313`) describes scoped rows pointing at a
+   subproject's *real* doc roots and makes no claim about creation.
+
+## Application addendum, code side (2026-08-13)
+
+Each item is an implementation judgment the proposal did not pin.
+
+1. **The two warnings are emitted by one helper, `warnPathsSet`**
+   (`internal/verb/dict.go:285`), called once from `pathsSet` (`:274`). Two
+   inline `if`s pushed `pathsSet` to cyclomatic complexity 11 against the
+   `cyclop` ceiling of 10 — a measured gate failure, not a preference — and
+   the helper is also where the stated ORDER now lives as a single readable
+   fact instead of as the accident of two adjacent statements.
+2. **`os.Stat` runs in `missingRootWarning` (`:407`), called after `Write`
+   returned nil**, exactly as the proposal's mechanism paragraph requires.
+   Nothing filesystem-shaped entered the transaction callback.
+3. **The message is the proposal's proposed shape byte-for-byte** —
+   `warning: notes root "docs/notes" does not exist (R2 reports it until it
+   does)`. Unpinned choice 3 leaves the wording to the applier; the proposed
+   shape was kept because it is already structurally the overlap warning's
+   and adding words to it would only weaken the grep line the both-warnings
+   case depends on.
+4. **The root is echoed UNCLIPPED, with `%q`.** Unpinned choice 3 mentions
+   §5.9's bounded echo, and the premise it rests on — "a dump-supplied value
+   can reach this door via a re-set" — does not hold for the value this
+   message carries: `paths set`'s ROOT is always argv and always arrives
+   through `boundRoot`, which refuses anything past §4's 512-rune bound
+   before the transaction opens. Both neighbours echo the same value the
+   same way — the overlap warning in this function and R2's own message —
+   and `bounded()` would clip at 40 runes, so a bounded echo would name a
+   directory the operator cannot act on in the one message that tells them
+   to create it. Declared rather than silently taken.
+5. **Unpinned choice 1 taken as recommended**: the token is `dictToken`'s
+   (`:274`), so the warning and the R2 line an operator meets next name the
+   row identically. Unpinned choice 2 taken as recommended too: the overlap
+   warning's own `research@` spelling is **not** corrected here; it stays
+   task #197's. `TC-PATH-48` drives one call that prints both, so the
+   divergence is visible in the suite rather than only in a note.
+6. **Unpinned choices 4, 5 and 6 taken as recommended and unchanged**:
+   overlap first then existence, one `Fprintln` each; a regular file at the
+   root path does not warn; neither `import` nor `paths move` gains the
+   warning, and neither was touched.
+7. **The nine test shapes are one e2e scenario**
+   (`test/e2e/testdata/TC-PATH-35-paths-set-does-not-create-the-root.txtar`),
+   not an `internal/cli` fixture. Three of the obligations need what only
+   the e2e vehicle has: the negative control needs a root that exists and
+   the R2 arc needs a `verify` that is green to begin with, both of which
+   `init` in a real git repository supplies and `internal/cli`'s `seeddb`
+   does not, and the overlap case needs the seeded `research` row. The file
+   is named for `TC-PATH-35` and its header lists all nine ids.
+8. **No schema change, no schema-version bump, no dump migrates**, as the
+   proposal excludes; `internal/schema/ddl.sql` is untouched and R2's code
+   (`internal/verify/rules_fs.go`) was not edited. The changed code is
+   `internal/verb/dict.go` plus the two scaffold templates and their
+   regenerated copies. `make gates` exits 0.

@@ -271,11 +271,24 @@ func pathsSet(e *cli.Env, pos []string, ephemeral bool, note string) error {
 	if err != nil {
 		return err
 	}
-	if warned != "" {
-		_, _ = fmt.Fprintln(e.Stderr, warned)
-	}
+	warnPathsSet(e, warned, dictToken(class, scope), root)
 
 	return reportPathsSet(e, pos[0], root)
+}
+
+// warnPathsSet emits both of `paths set`'s warnings, on STDERR and only after
+// the write committed, so neither can describe a row that was never written:
+// a refused or failed call prints neither of them. The overlap line comes
+// first and the missing-root line second, each `Fprintln`'d on its own line —
+// the order is stated rather than incidental, and merging them would defeat
+// the reader who greps for one of the two facts.
+func warnPathsSet(e *cli.Env, overlap, token, root string) {
+	if overlap != "" {
+		_, _ = fmt.Fprintln(e.Stderr, overlap)
+	}
+	if missing := missingRootWarning(token, root); missing != "" {
+		_, _ = fmt.Fprintln(e.Stderr, missing)
+	}
 }
 
 // reportPathsSet writes the set's own account. The overlap warning stays on
@@ -361,6 +374,42 @@ func overlapWarning(ctx context.Context, tx *sql.Tx, class, scope, root string) 
 
 	return fmt.Sprintf("warning: %s@%s root %q overlaps %s (ownership ambiguity)",
 		class, scope, root, strings.Join(overlaps, ", ")), nil
+}
+
+// missingRootWarning is `paths set`'s second warning: the row is lawful, and
+// the directory it names is not there (amendment
+// `paths-set-does-not-create-the-root`, §5.2, §6.2). `set` never creates it —
+// a verb-made empty directory is tracked by nothing, so creating one would
+// green the instance on the machine that ran the verb and leave every clone
+// red at the same R2 line, while `init`'s seeded roots survive a clone
+// because `init` writes a tracked README into each.
+//
+// The stat runs AFTER the write commits, never inside its callback: there it
+// would hold the SQLite write lock for as long as the stat takes, which a
+// symlinked or unavailable target can stretch without bound, and the warning
+// is owed only to a write that succeeded — a refused `paths set` prints
+// neither warning.
+//
+// The predicate is R2's own — os.Stat through `rootedAtRepo`, the repository
+// root being the base r2 resolves against — so the warning and the rule it
+// sends the operator to cannot disagree about a base, which a warning
+// computed against the process working directory would do on every
+// invocation from a subdirectory. That copies R2's edges too: a regular file
+// at the root path does not warn, because R2 does not report it either, and
+// an ephemeral row warns like any other, R2 carrying no ephemeral exemption.
+//
+// The token is `dictToken`'s spelling, not the overlap warning's `%s@%s`,
+// which renders a default-scope row as `research@` (task #197): the R2 line
+// the operator meets next names the row without the trailing `@`. The root is
+// echoed the way both neighbours echo it — `%q`, unclipped, as the overlap
+// warning above and R2's own message do — the value having come from argv
+// through `boundRoot`, which refuses anything past §4's 512-rune bound.
+func missingRootWarning(token, root string) string {
+	if _, err := os.Stat(rootedAtRepo(root)); err == nil {
+		return ""
+	}
+
+	return fmt.Sprintf("warning: %s root %q does not exist (R2 reports it until it does)", token, root)
 }
 
 func pathsMove(e *cli.Env, pos []string, withFiles bool) error {

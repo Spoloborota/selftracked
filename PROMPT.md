@@ -231,7 +231,11 @@ The catalog, with signatures:
 - **Paths & config:**
   - `paths ls` · `paths set CLASS[@SCOPE] ROOT [--ephemeral] [--note N]`
     (`set` on a CLASS[@SCOPE] that already has a row re-roots that row in
-    place — the upsert; `move` is the one that can carry the files) ·
+    place — the upsert; `move` is the one that can carry the files. `set`
+    registers the row and does **not** create the directory: it warns on
+    stderr when the root is missing, and `verify` reports it until the
+    directory exists — create it and put a tracked file in it, or a clone
+    arrives without it.) ·
     `paths move CLASS[@SCOPE] NEWROOT [--with-files]`
   - `config ls` · `config set <production_globs|idle_days|prime_cap> VALUE`
 - **Maintenance & state:** `prime` (the session-start read) ·

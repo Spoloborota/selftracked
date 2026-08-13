@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 15, 2026-08-13.
+Revision 16, 2026-08-13.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -282,6 +282,22 @@ document records every answered entry; no id is added, removed or
 renumbered, and no card, state or invariant beyond E-CRIT's Deletion field
 moves. The specification this document is read against is now **revision
 3.84**.
+
+**Revision 16** applies one amendment that answers the last open question
+of this document's own `SS-16`, and CLOSES that entry:
+`paths-set-does-not-create-the-root` (spec rev 3.85, joint ruling on tasks
+#171 and #37) rules that `paths set` does not create the root directory the
+way `init` does and warns on STDERR instead — same stream as the overlap
+warning, exit 0, row written — R2 continuing to report the row until the
+directory exists. Three places change, all of them restatements of the same
+question: `SS-16` (§12) records the answer and closes, and the two places
+E-PATH's prose carried the open question — §6.3 item 5's `import`
+paragraph and the `paths move` paragraph beneath the card — state the
+answer instead. No `SS-n`/`T-n` id is added, removed or renumbered, no
+card, state or invariant moves, and R2's own model is untouched: the
+amendment changes neither its predicate nor its message nor its `--fast`
+partition, and adds no ephemeral exemption. The specification this document
+is read against is now **revision 3.85**.
 
 ## Provenance grammar, section references, and contents
 
@@ -2066,9 +2082,12 @@ git-changed files `spec:§6.2`, `spec:§7`.
    adds `spec:§5.2`.
    `import` can also insert path-dictionary rows — the importer registers
    **one row per (class, scope)**, and the import counts line names them
-   `spec:§6.2`, `spec:§10`. Whether `paths set` creates the root directory
-   the way `init` does is part of `SS-16`: §5.2 states the creation only
-   for the seed. `load` and the §8.6 migration rebuild reach
+   `spec:§6.2`, `spec:§10`. `paths set` does **not** create the root
+   directory the way `init` does — §5.2 states the creation for the seed
+   alone, and the door warns on STDERR when the root is absent, exit 0 and
+   the row written, R2 reporting it until the directory exists
+   `spec:§5.2`, `spec:§6.2` (the answered third question of `SS-16`).
+   `load` and the §8.6 migration rebuild reach
    `path_dictionary` as whole-database producers, bounded by this
    reference §10 `spec:§8.5`, `spec:§8.6`.
 6. **Deletion** — impossible: `path_dictionary` is an entity table with a
@@ -2087,7 +2106,10 @@ longer resolves `spec:§7`. Whether `paths
 set` against an existing (class, scope) re-roots, refuses, or duplicates
 `paths move` without `--with-files`, whether `ephemeral`/`note` are
 mutable afterwards, and whether `paths set` creates the root directory as
-`init` does, are all `SS-16`.
+`init` does, were all `SS-16`, and all three are now answered there: the
+re-set is the upsert and rewrites both fields from the flags as given, and
+`paths set` does not create the root but warns on STDERR that it is absent
+`spec:§6.2`.
 
 > **Not to be confused.** `ephemeral` is a property of the **dictionary
 > row**, which is keyed `(class, scope)` — not of the artifact, and not of
@@ -3552,7 +3574,7 @@ register by either.
 | SS-13 | `criteria check` on an epic with **no** runnable criterion at all: §6.2 states what `check` does with the criteria it finds and never what it does with none. **Not** the exit code on the terminal-epic path — that is stated: "exits 1 on any failure" is a clause of the verb's contract, and the terminal carve-out is scoped by its own reasoning to persistence ("records NOTHING … because persisting would overwrite the acceptance record"), so it does not reach the exit code. **The code's answer** (`audit:first-pass §4`): exit 0, silent, and it still writes its `criteria` events row, `check: 0 line(s), failed=false`. The terminal-epic branch is not a ratification candidate: it resolved as defect **#122** — that run records an events row and regenerates the derived pair while printing that it recorded nothing — so the branch travels as a task (`audit:second-pass §2.1`) | §6.2 |
 | SS-14 | The **shape** of `epic close`'s refusal on an already-CLOSED epic — its message, its JSON code, and whether it reads like the BACKLOG refusal. **Not** whether it refuses: §6.2 names the verb's admissible sources exhaustively, "`close` works from ACTIVE or PAUSED", excluding BACKLOG with a reason, so CLOSED is outside the set and the refusal is verb-level. What no section supplies is a mechanism, and the *schema* supplies none: the matrix permits the self-edge and the close gate's `active_verb` condition is satisfied by the verb itself. **The code's answer** (`audit:first-pass §4`): the re-close of a CLOSED epic refuses `blocked`, "epic:S is CLOSED; close works from ACTIVE or PAUSED", exit 1. The second pass corrects the first pass's superset reading: the BACKLOG refusal is not that message with a clause added — it reads only "epic:S is BACKLOG — it never ran; dissolve it instead" and drops the admissible-source half entirely; the two are exclusive branches (`epics.go:334-339`) (`audit:second-pass §3`) | §5, §6.2, §6.4 |
 | SS-15 | How close condition (2) reads a story with **no** worklog row at all. **The code's answer** (`audit:first-pass §4`): such a story is invisible to condition (2) — never selected, never a blocker; a DONE story in that state is caught by condition (5) instead | §6.4 |
-| SS-16 | `paths set` against an existing (class, scope) — re-root, refuse, or duplicate `paths move`; whether `ephemeral`/`note` stay mutable; whether `paths set` creates the root directory the way `init` does. **The code's answer** (`audit:first-pass §4`): it upserts — re-roots the row and overwrites `ephemeral` and `note` — and it does not create the root directory. The second pass names the consequence: `pathsSet` calls no `MkdirAll` anywhere, so registering a class turns R2 red on the very next `verify` — "path root %q (%s) does not exist" — R2 stating every dictionary row and carrying no ephemeral exemption, unlike R3 (`audit:second-pass §3`). **The upsert half is now ratified** (revision 8; rev 3.72→3.73, amendment `paths-set-is-the-upsert`, task **#118**): `paths set` on an existing (class, scope) **is** the upsert — it re-roots the row and rewrites `ephemeral` and `note` **from the flags as given**, so an omitted flag clears the value the row held, the invocation stating the whole row; re-setting is therefore also the repair route for a mistyped `--note` or a wrongly-`--ephemeral` row, the dictionary having no delete. The `paths` event now records the re-root as `old→new`, both roots bounded. That answers two of this entry's three questions; it stays live on the third — whether `paths set` creates the root directory as `init` does — which is unanswered and is why a freshly registered class still turns R2 red | §5.2, §6.2 |
+| SS-16 | `paths set` against an existing (class, scope) — re-root, refuse, or duplicate `paths move`; whether `ephemeral`/`note` stay mutable; whether `paths set` creates the root directory the way `init` does. **The code's answer** (`audit:first-pass §4`): it upserts — re-roots the row and overwrites `ephemeral` and `note` — and it does not create the root directory. The second pass names the consequence: `pathsSet` calls no `MkdirAll` anywhere, so registering a class turns R2 red on the very next `verify` — "path root %q (%s) does not exist" — R2 stating every dictionary row and carrying no ephemeral exemption, unlike R3 (`audit:second-pass §3`). **The upsert half is now ratified** (revision 8; rev 3.72→3.73, amendment `paths-set-is-the-upsert`, task **#118**): `paths set` on an existing (class, scope) **is** the upsert — it re-roots the row and rewrites `ephemeral` and `note` **from the flags as given**, so an omitted flag clears the value the row held, the invocation stating the whole row; re-setting is therefore also the repair route for a mistyped `--note` or a wrongly-`--ephemeral` row, the dictionary having no delete. The `paths` event now records the re-root as `old→new`, both roots bounded. That answers two of this entry's three questions. **The third is now answered too, and this entry closes** (revision 16; rev 3.84→3.85, amendment `paths-set-does-not-create-the-root`, joint ruling on tasks **#171** and **#37**): `paths set` does **not** create the root directory — neither arm of the fork is taken, a `MkdirAll` greening only the machine that ran the verb (an empty directory is tracked by nothing, while `init` writes a tracked README into each seeded root) and a refusal repealing §6.2's sanctioned no-`--with-files` red window and locking the ratified re-set repair route. Instead the door **warns on STDERR** when the root does not exist — same stream, same exit 0, row written, the predicate and the base R2's own — and R2 keeps reporting the row until the directory exists. That a freshly registered class turns R2 red is therefore the stated contract, announced at the moment it is created rather than met at the next `verify` | §5.2, §6.2 |
 | SS-17 | `sqlite_sequence` constraints and deletion semantics; the schema declares nothing over it. One reading would reach it — §5's schema-gates comment ends "every other table: a BEFORE DELETE refusal trigger", and read literally that covers every table the enumeration omits, this one included. That is the same literal reading `T-1` applies to `meta`; the two differ only in what the reading meets — a *stated* deletion in `meta`'s case, nothing at all here — which is why one is a tension and this is a silence. **The code's answer** (`audit:first-pass §4`): nothing is declared over `sqlite_sequence` in code either — no CHECK, no trigger; only `load`'s seeding and R9's read touch it. The silence is mirrored, not resolved | §5, §8.1 |
 | SS-18 | Whether `import` can create artifacts, artifact links or task links. `--format md-table`'s five sections are enumerated exactly and write none of the three; `--format json` is described only as carrying "every section the importer writes", an open set the specification never enumerates — so for the JSON reader the exclusion cannot be read off the text at all. **The code's answer** (`audit:first-pass §4`): `import` creates none of the three under either reader — the corpus struct lacks the fields and the JSON decoder uses `DisallowUnknownFields`, so a stray `"artifacts"` key is refused — and the only `task_links` row it ever writes is the `duplicates` pair riding `dup_of` | §6.2, §10 |
 | SS-19 | Whether any verb other than `prime` reports the `instance` field. **The code's answer** (`audit:first-pass §4`): no verb but `prime` reports `instance` — it holds the only `instance.Digest` call site | §11.1 |

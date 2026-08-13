@@ -1,0 +1,94 @@
+# `paths set` does not create the root, and says so — the amendment
+# `paths-set-does-not-create-the-root` (spec rev 3.85), the joint owner
+# ruling on tasks #171 and #37. Registering a class at a directory that does
+# not exist used to exit 0 with an EMPTY stderr, and the operator met the
+# consequence later and elsewhere, as a red R2 from an unrelated `verify`.
+# Neither arm of the fork is taken: a `MkdirAll` would green only the machine
+# that ran the verb, an empty directory reaching no clone, and a refusal would
+# lock the re-set repair route the dictionary has instead of a delete.
+#
+# Rows pinned here: TC-PATH-35 (the warned set), TC-PATH-43 (`--json`),
+# TC-PATH-44 (the negative control), TC-PATH-45 (both warnings and their
+# order), TC-PATH-46 (an ephemeral row warns too), TC-PATH-47 (a re-set warns
+# again), TC-PATH-48 (the default-scope token spelling), TC-PATH-49 (the R2
+# arc), TC-PATH-50 (a regular file at the root path does not warn).
+
+exec git init
+expectexit 0 selftracked init
+
+# --- TC-PATH-35: the row is written, the directory is not, stderr says so ---
+expectexit 0 selftracked paths set notes docs/notes
+stdout '^notes -> docs/notes$'
+! stdout 'warning'
+stderr '^warning: notes root "docs/notes" does not exist \(R2 reports it until it does\)$'
+! exists docs/notes
+grep 'path_dictionary .* VALUES ..notes., .., .docs/notes.' .selftracked/dump.sql
+
+# --- TC-PATH-43: under --json stdout is the one document, unchanged ---
+# The overlap warning is the precedent: it rides STDERR in both modes because
+# stdout carries the one document (section 6.1).
+expectexit 0 selftracked paths set notes-json docs/notes-json --json
+stdout '^\{"action":"set","root":"docs/notes-json","token":"notes-json"\}$'
+! stdout 'warning'
+stderr '^warning: notes-json root "docs/notes-json" does not exist \(R2 reports it until it does\)$'
+
+# --- TC-PATH-44: the negative control — an existing root is silent ---
+# Without it the suite cannot tell a correct warning from an unconditional
+# one. `docs` is there because `init` seeded two classes underneath it.
+expectexit 0 selftracked paths set docsroot docs
+stdout '^docsroot -> docs$'
+! stderr 'does not exist'
+! stderr 'warning'
+
+# --- TC-PATH-45: both warnings fire, overlap first, one line each ---
+# `docs/research` is a seeded root of the same class, so the ownership
+# ambiguity and the missing directory are two different facts about one call
+# and a reader greps for one of them.
+expectexit 0 selftracked paths set research@b docs/research/sub
+stdout '^research@b -> docs/research/sub$'
+stderr 'overlaps scope "" root "docs/research" \(ownership ambiguity\)\nwarning: research@b root "docs/research/sub" does not exist'
+grep 'path_dictionary .* VALUES ..research., .b., .docs/research/sub.' .selftracked/dump.sql
+
+# --- TC-PATH-46: an ephemeral row warns like any other ---
+# R2 selects every dictionary row and carries no ephemeral exemption (R3 is
+# the rule that filters on the flag), so a warning silent here would announce
+# less than the rule it points at.
+expectexit 0 selftracked paths set scratch work/scratch --ephemeral
+stderr '^warning: scratch root "work/scratch" does not exist \(R2 reports it until it does\)$'
+
+# --- TC-PATH-47: a re-set onto a still-absent root warns again ---
+# The warning is keyed on the ROOT, not on whether the row is new: the upsert
+# moves the population R2 reads exactly as a first set does.
+expectexit 0 selftracked paths set notes docs/notes-moved
+stderr '^warning: notes root "docs/notes-moved" does not exist \(R2 reports it until it does\)$'
+
+# --- TC-PATH-48: the token is the row's own spelling, not `CLASS@` ---
+# One call prints both warnings about the same default-scope row, so the two
+# spellings sit on adjacent lines: the overlap warning's historical `research@`
+# (task #197, a defect in a shipped message this amendment does not touch) and
+# this warning's `research`, which is what R2 will name next.
+expectexit 0 selftracked paths set research docs/research/sub/deeper
+stderr '^warning: research@ root "docs/research/sub/deeper" overlaps'
+stderr '^warning: research root "docs/research/sub/deeper" does not exist'
+
+# --- TC-PATH-50: a regular FILE at the root path does not warn ---
+# The predicate is R2's `os.Stat` verbatim, and R2 does not report that row
+# either; tightening it would be a change to R2 and is not this amendment's.
+exec touch docs/a-file
+expectexit 0 selftracked paths set filecls docs/a-file
+! stderr 'does not exist'
+! stderr 'warning'
+
+# --- TC-PATH-49: the arc the warning announces ---
+# Every warned row is R2-red, and the red is the stated contract, not a
+# defect: it clears the moment the adopter creates the directory.
+expectexit 1 selftracked verify
+stdout 'FAIL R2: path root "docs/notes-json" \(notes-json\) does not exist'
+stdout 'FAIL R2: path root "docs/notes-moved" \(notes\) does not exist'
+stdout 'FAIL R2: path root "docs/research/sub" \(research@b\) does not exist'
+stdout 'FAIL R2: path root "docs/research/sub/deeper" \(research\) does not exist'
+stdout 'FAIL R2: path root "work/scratch" \(scratch\) does not exist'
+! stdout 'FAIL R2: path root "docs/a-file"'
+exec mkdir -p docs/notes-json docs/notes-moved docs/research/sub/deeper work/scratch
+expectexit 0 selftracked verify
+stdout '0 violation'
