@@ -932,11 +932,15 @@ Each item is an implementation judgment the proposal did not pin.
    "S1"` where the caller typed the prefix — which is the wanted answer,
    the advice then being a command the caller can run as typed. Second, its
    bound: a message quoting some OTHER value that happens to equal the
-   stripped slug is respelled too. The only reachable instance is an epic
-   and a story sharing a name (`story ready epic:S1 S1` refusing `no story
-   "S1" in epic "S1"`), which is cosmetic, confined to a refusal, and
-   cheaper than the alternative — a message that names a working spelling
-   as the one that failed.
+   stripped slug is respelled too. No ordinary CLI path reaches this — a
+   verb-created slug is lowercase kebab and a story id is `S`+digits, two
+   disjoint lexical domains — so the collision needs a `load`-seated slug
+   outside the verbs' grammar (the loophole `internal/verb/worklog.go`'s
+   own comment records: `epics.slug` carries no DB CHECK). Cosmetic,
+   confined to a refusal, and cheaper than the alternative — a message
+   that names a working spelling as the one that failed. (This paragraph's
+   earlier draft used a same-name example no writing verb can construct;
+   corrected by the verification pass.)
 4. **The strip's own refusal names the door**
    (`stripEpicPrefix`, `internal/cli/dispatch.go:181`): `epic show: "epic:"
    carries no slug; an epic is named SLUG or epic:SLUG`. The door prefix
