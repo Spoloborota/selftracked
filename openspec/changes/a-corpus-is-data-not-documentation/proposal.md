@@ -15,7 +15,12 @@ time (3.82 is current at drafting, `docs/v0-spec.md:447`).
 Status: **accepted** · owner ruling **user-signed 2026-08-13**, recorded
 verbatim in task #85's `status_note` (severity corrected in the same
 ruling: **not** the bounded-wrong-message class it was filed as) · raised
-2026-07-26 by task #85, unhomed · review tier FULL (plan §5, D-EP7).
+2026-07-26 by task #85, unhomed · review tier FULL (plan §5, D-EP7) ·
+**applied rev 3.83 spec-side** (§§6.2, 10) on 2026-08-13, with
+`docs/v0-entity-state-reference.md` rev 14, `docs/migration-guide.md` §4.1
+and `docs/v0-test-design.md` rev 27 riding along; **code applied
+2026-08-13** — the pre-pass ahead of `splitSections`, with the two
+recognizers named rather than inlined and the twelve test shapes below.
 
 ## Why
 
@@ -570,3 +575,121 @@ outside this repository; no command touched this repository's own
   indented known section headings anywhere in the tracked tree.
 - The ruling, verbatim in the tracker: `tasks.status_note` for #85 in the
   tracked dump.
+
+## Application addendum (2026-08-13, spec-side application)
+
+Recorded at application time, when the proposal's wording met the live
+documents. Every judgment call the proposal did not pin is declared here.
+
+1. **The §6.2 clause landed VERBATIM, at the END of the `import` cell**,
+   after the UTF-8 material. No collision: the clause's own reasoning
+   points at the two checks that sit above the reader selection ("the
+   opposite of the empty-corpus and UTF-8 file checks"), and those are the
+   two clauses the cell closes on, so a mid-cell insertion would have split
+   the reference from its referent.
+2. **One editorial addition to the verbatim wording: the amendment slug.**
+   The proposal's blockquote carries none; every normative clause this cell
+   holds names the amendment that introduced it, so an `(amendment …)`
+   parenthetical naming this slug landed after the opening bold sentence,
+   that sentence's period moving out of the bold span and to the end of the
+   parenthetical — the one and only character-level departure from the
+   blockquote, machine-diffed against it at application time. Nothing else
+   in the clause was re-worded, re-ordered or dropped.
+3. **§10's obligation landed as the closing sentences of the
+   importer-obligations bullet**, after the UTF-8 obligation and in the
+   same framing that obligation established one revision earlier — the
+   amendment's own new rule, with the two neighbouring clauses named
+   because they establish §10's disposition and not because they covered
+   the case. The distinguishing sentence is this amendment's own: the two
+   clauses are about rows the author **meant**, and neither says anything
+   about rows the author did not.
+4. **Revision 3.82 → 3.83**, the status line and the history entry both.
+   The entry states the defect, the two sections, the message's three
+   named parts, and the mirror-case reading, and it names the worklog as
+   where the cost is unrecoverable.
+5. **`docs/v0-entity-state-reference.md` rev 13 → 14, one row added to
+   §10.1** and no other change: no existing row moves, no card, no
+   invariant, no `SS-n`/`T-n` id. The row carries the construct set, the
+   code and exit, what the message names, the placement inside the reader,
+   the known-heading scope, and the accepted false positive — the same
+   shape as the two reader-level refusal rows beside it.
+6. **`docs/migration-guide.md` §4.1 gains two sentences, not one.** The
+   proposal specifies one, worded for an author; the second names the list
+   continuation and its repair, because §4.1 is the only place an adopter
+   meets this reader's refusals and the accepted false positive is the one
+   a lawful author is most likely to hit. The guide loses nothing — it
+   carries no fenced md-table example, as the sweep measured.
+7. **`docs/v0-test-design.md` rev 26 → 27, twelve rows added
+   (`TC-IMP-72`–`TC-IMP-83`) and none edited.** Twelve rather than ten:
+   obligation 6 is two red cases (the unclosed fence, the close-length
+   rule) and the accepted false positive is pinned as its own row beside
+   the over-detection regression, its assertion being a refusal rather
+   than a green exit. §13's counts were recomputed by
+   `scripts/check-test-design.py`, never by hand.
+8. **The rows are `contract`, not `regression`.** §13 fixes the
+   `regression` class to the audit tasks (#93–#98, #101–#123, plus #163),
+   one row per task, and those ids drive `test/expected-fail.txt`'s
+   inversion logic — a row for a defect fixed in the same landing must not
+   enter it. The four ruling shapes cite #85 in their `cites` cell instead.
+
+## Application addendum, code side (2026-08-13)
+
+Each item is an implementation judgment the proposal did not pin.
+
+1. **The two recognizers were extracted and named** — `mdHeading` and
+   `mdPipeRow` — and `splitSections` and `parseTable` now call them instead
+   of spelling their predicates inline. That is what makes "the pre-pass
+   asks the reader's own two recognizers" a mechanical guarantee rather
+   than a duplicated spelling; both walkers are byte-equivalent to what
+   they did before.
+2. **The pre-pass is `refuseHiddenRecords`**, called from `parseMdTable`
+   after the `looksJSON` guard and before `splitSections`, exactly where
+   the mechanism section places it. `parseMdTable` now converts the corpus
+   bytes to a string once and passes that string to both.
+3. **Both construct names carry their article**, as a two-field
+   `codeBlock` value (`a fenced code block` / `an indented code block`,
+   `a fenced example` / `an indented example`). The proposal's template
+   reads "is inside a %s" and says `indented code block` substitutes for
+   `fenced code block`; substituting the noun phrase alone would have
+   produced "a indented code block" and left the trailing clause saying
+   "a fenced example" about an indented one. The article and the adjective
+   travel together so the refusal reads as a sentence in both forms and
+   says something true in both.
+4. **The fence close is a helper, `closesFence`**, applying CommonMark on
+   both dimensions plus the info-string rule: a closing fence carries
+   nothing but whitespace after its run. The extraction was forced by the
+   `cyclop` gate, which the inlined form sat two branches above.
+5. **A fence line is recognized only below four spaces of indentation.**
+   CommonMark's own rule, and it is the strict direction: a deeper line is
+   indented-code content, so a four-space-indented run of backticks inside
+   an open fence does not close it. The loose reading would end the state
+   early and put a line a renderer still shows as an illustration back in
+   front of the recognizers, silent and green.
+6. **Indentation is judged per line, not carried as a state.** CommonMark
+   ends an indented code block at the first non-blank line indented below
+   four spaces, which is exactly what the per-line test computes; and while
+   a fence is open the indent test is never reached, so the
+   first-opened-owns-the-lines rule holds without a second state variable.
+7. **The heading arm is scoped to a KNOWN heading**, per the proposal's
+   choice 4: a fenced `## Tasks` still meets `refuseUnknownSection`, its
+   stated home. The pipe-row arm has no such scope — every pipe row inside
+   a block refuses, the separator row included, though in a fenced table
+   the heading is the first offender in document order.
+8. **The info string of an OPENING backtick fence is not validated.**
+   CommonMark forbids a backtick in it; admitting one opens a fence where
+   CommonMark opens none, which over-detects and therefore refuses loudly
+   rather than dropping silently — the asymmetry the ruling decided on.
+9. **The tests live in `internal/verb/import_codeblocks_test.go`**, the
+   per-amendment file convention the UTF-8 sibling established. Every
+   hostile corpus is built at run time from Go string literals, so no
+   tracked file in this repository holds a shape the reader must refuse,
+   and no txtar fixture was added: every obligation is an assertion on a
+   message or on the serialized store, which the Go tests state directly.
+10. **"No row was written" is asserted as a byte-identical derived pair**
+    (`requireUnchanged`, the UTF-8 sibling's helper), which covers every
+    column the verb would have touched without naming them one by one;
+    shape 3 adds an explicit read of the post-refusal dump for `S1` and for
+    any `worklog` insert, since those are the rows the rule exists for.
+11. **No schema, loader, §8.5 or JSON-reader change**, as the proposal
+    excludes: the changed code is `internal/verb/import_mdtable.go` and its
+    new test file.

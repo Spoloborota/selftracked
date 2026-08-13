@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 26, 2026-08-13.
+Revision 27, 2026-08-13.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -316,6 +316,25 @@ to stored values, and the artifacts-decode clause joins it. Its
 neighbours `TC-DISP-34`, `TC-DISP-35` and `TC-DISP-40` are untouched:
 they are about valid UTF-8 throughout. No class changes — every added row
 is `contract` — and section 13's counts are recomputed by the script.
+Revision 27 records the twenty-second landing, the amendment
+`a-corpus-is-data-not-documentation` (spec rev 3.83), applied spec and code
+together. **Twelve rows are ADDED and none is edited**, the sweep the
+proposal ran having found no tracked fixture, corpus or template whose
+behaviour the rule changes — the change is purely additive against the
+fixture population, so every row below needed a new fixture rather than an
+adapted one. The four shapes the ruling names are `TC-IMP-72`–`TC-IMP-75`,
+each asserting **no row of any kind was written** rather than the exit code
+alone; the state machine's own termination behaviour is `TC-IMP-77` and
+`TC-IMP-78` (the close rule in both dimensions, the red case the naive
+reading imports green) and its precedence `TC-IMP-79`/`TC-IMP-80`, which
+pin the two states in both directions so neither an early exit nor a
+stuck-open state is discovered after the fact. `TC-IMP-76` is the
+over-detection regression and `TC-IMP-83` its accepted counterpart — the
+four-space list continuation that now refuses, where what is pinned is the
+refusal's quality rather than a green exit. `TC-IMP-81` is the bound and
+`TC-IMP-82` the JSON reader, untouched by a rule that lives inside the
+md-table one. No class changes — every added row is `contract` — and
+section 13's counts are recomputed by the script.
 
 ## 1. How to read this document
 
@@ -2994,6 +3013,18 @@ counterpart.
 | TC-IMP-70 | this reference §10.1 / Preconditions on the source × the corpus file's encoding | contract | unit | the same byte inside a JSON string → `import` → refused **before decoding**, and — the assertion that matters — **no `EF BF BD` anywhere in the store**, checked on the dump bytes. The JSON reader substituted U+FFFD at exit 0 with no warning, so a test asserting only the exit code cannot tell this door from a decoder that substituted and then refused for another reason | spec:§6.2, §10 |
 | TC-IMP-71 | this reference §10.1 / Preconditions on the source × lawful content | contract | unit | a corpus carrying U+2605, U+0080 and U+2028 in a task title → imports and stores, the value reaching the dump verbatim: the file-level byte check refuses invalid sequences, never multi-byte text | spec:§6.2, §10 |
 | TC-IMP-65 | this reference §10.1 / commits-cell classification | contract | unit | option-shaped `commits` cells — including hex-only ones with a leading dash (`-e0decaf`, `-deadbee..-deadbef`) — → never classify as a citation, and `gitDate` on any non-citation class resolves nothing, so `git show -s --format=%aI <sha>^{commit}` never receives them. The argument is a REVISION, which `--` cannot defend (git reads a pathspec after it), so the defense is the shape bound; a bare sha still resolves, as the positive control shows | spec:§6.2, spec:§14, adr:0001 |
+| TC-IMP-72 | this reference §10.1 / A record hidden in a code block | contract | unit | prose plus one ```` ```markdown ```` block holding `## tasks` and a data row → `import` → exit 1, `{"code":"format"}`, the message naming a **fenced code block**, a **section heading**, the 1-based line and the bounded heading; **no task inserted**, asserted on the serialized store rather than on the exit code. The same document with the fence removed imports, so the fence and not the prose is the discriminator | spec:§6.2, §10 (rev 3.83), #85 |
+| TC-IMP-73 | this reference §10.1 / A record hidden in a code block | contract | unit | a lawful `## tasks` section whose block also carries a fenced pipe row → `import` → exit 1, the message naming a **pipe row** and its line; **neither** row inserted, the lawful one included, the batch being refused whole | spec:§6.2, §10 (rev 3.83), #85 |
+| TC-IMP-74 | this reference §10.1 / A record hidden in a code block | contract | unit | a `## worklog` section carrying a genuine `IN-PROGRESS` episode for `S1` and a fenced `DONE` illustration of the same story → `import` → exit 1, and the assertions the exit code cannot make: **no worklog row** and **no story `S1`**, read off the store as the refusal left it. A refusal firing after the append would leave exactly the rows no verb can withdraw | spec:§6.2, §10 (rev 3.83), #85 |
+| TC-IMP-75 | this reference §10.1 / A record hidden in a code block | contract | unit | `## tasks` and its table indented four spaces, then the same indented with a tab → `import` → exit 1 on both, the message naming an **indented code block**; the reader's `TrimSpace` treats the two alike, so excluding tabs would leave a hole shaped like the one being closed | spec:§6.2, §10 (rev 3.83), #85 |
+| TC-IMP-76 | this reference §10.1 / A record hidden in a code block | contract | unit | the over-detection regression: a lawful table whose cells hold backticks and the word `code`, a table led by one to three spaces, and a corpus whose fence carries no record at all → `import` → all import; the rule is about a line's POSITION in a block, never about its content, and CommonMark's ATX allowance below four spaces is what every existing fixture relies on | spec:§6.2 (rev 3.83) |
+| TC-IMP-77 | this reference §10.1 / A record hidden in a code block | contract | unit | a corpus whose fence opens and never closes, a lawful heading and table following it → `import` → refused; everything after an unclosed opening fence is inside the block, and the state machine's termination behaviour is pinned rather than discovered | spec:§6.2 (rev 3.83) |
+| TC-IMP-78 | this reference §10.1 / A record hidden in a code block | contract | unit | the close rule in both dimensions: a four-backtick fence holding a three-backtick line, then `## tasks` and a row → refused, the shorter run being content; and a `~~~` fence holding a ```` ``` ```` line → refused likewise. The naive reading — any run of three or more toggling the state — imports both green, which is this defect re-created inside its own repair | spec:§6.2 (rev 3.83) |
+| TC-IMP-79 | this reference §10.1 / A record hidden in a code block | contract | unit | a four-space-indented region containing a fence line and then `## tasks` and a row → exit 1, the message naming an **indented code block**: the indent opened first and owns the lines, and the fence line inside it opened nothing | spec:§6.2 (rev 3.83) |
+| TC-IMP-80 | this reference §10.1 / A record hidden in a code block | contract | unit | an open fence containing four-space-indented lines and then `## tasks` and a row → exit 1, the message naming a **fenced code block** and not an indented one, the refusal firing at the fence's close rule rather than at a dedent. With TC-IMP-79 this pins the precedence in both directions, so neither an early state exit nor a stuck-open state is discovered after the fact | spec:§6.2 (rev 3.83) |
+| TC-IMP-81 | this reference §10.1 / A record hidden in a code block | contract | unit | an offending line of 500 runes → the refusal quotes it clipped at the 40-rune bound with the `…` marker, asserted against an independent oracle rather than by calling the function under test, and the payload riding past the bound is absent from the message | spec:§6.2, §11.1 (rev 3.83) |
+| TC-IMP-82 | this reference §10.1 / Reader asymmetry × A record hidden in a code block | contract | unit | a JSON corpus whose string value contains ```` ``` ```` and a four-space-indented line → `import` → green, the value surviving verbatim: the rule sits inside the md-table reader, a code block being a construct the JSON reader has no concept of | spec:§6.2 (rev 3.83) |
+| TC-IMP-83 | this reference §10.1 / A record hidden in a code block | contract | unit | the accepted false positive, asserted rather than avoided: a corpus whose list continuation carries a table indented four spaces → refused, where it imported at `2 task(s)` before. What is pinned is the refusal's QUALITY — the construct and the line number that point at the single dedent that repairs it | spec:§6.2 (rev 3.83), #85 |
 
 ### 9.2 TC-LOAD — load (the reference §10.2)
 
@@ -3235,8 +3266,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 26: **1629 cases** across 28 section prefixes —
-`contract` 1419, `char` 180, `regression` 30, and no `pending` row left.
+As of revision 27: **1641 cases** across 28 section prefixes —
+`contract` 1431, `char` 180, `regression` 30, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3250,7 +3281,7 @@ As of revision 26: **1629 cases** across 28 section prefixes —
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 42 | TC-DIM | 74 |
 | TC-META | 55 | TC-OBS | 111 |
-| TC-EVENT | 49 | TC-IMP | 71 |
+| TC-EVENT | 49 | TC-IMP | 83 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 30 | TC-SW | 21 |

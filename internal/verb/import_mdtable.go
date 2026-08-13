@@ -21,6 +21,20 @@ const (
 	// minPipeRows is the smallest table that carries data columns: a header
 	// row and its `--- | ---` separator. Fewer means no table.
 	minPipeRows = 2
+
+	// minFenceRun is CommonMark's shortest code fence, and indentLead its
+	// indented-code-block trigger — the two constructs the pre-pass tracks.
+	minFenceRun = 3
+	indentLead  = "    "
+)
+
+// codeBlock names one of the two constructs a corpus can hide a record in.
+// Both fields carry their article, the refusal being a sentence.
+type codeBlock struct{ block, example string }
+
+var (
+	fencedBlock   = codeBlock{"a fenced code block", "a fenced example"}
+	indentedBlock = codeBlock{"an indented code block", "an indented example"}
 )
 
 // mdTable is one parsed pipe table: the header column names and the data
@@ -53,9 +67,13 @@ func parseMdTable(data []byte) (corpus, error) {
 	if looksJSON(data) {
 		return corpus{}, refuse("format", "--format md-table but the file begins with a JSON object")
 	}
+	doc := string(data)
+	if err := refuseHiddenRecords(doc); err != nil {
+		return corpus{}, err
+	}
 	var c corpus
 	seen := map[string]bool{}
-	for _, sec := range splitSections(string(data)) {
+	for _, sec := range splitSections(doc) {
 		if _, ok := knownColumns[sec.kind]; !ok {
 			return corpus{}, refuseUnknownSection(sec.kind)
 		}
@@ -103,6 +121,126 @@ func mdTableVocabulary() string {
 		`", each followed by one pipe table`
 }
 
+// refuseHiddenRecords is the pre-pass ahead of splitSections (amendment
+// `a-corpus-is-data-not-documentation`, spec:§6.2): a code block is data to
+// this reader, so a known section heading or a pipe row inside a fenced or an
+// indented one is refused rather than imported. It is the loud-refusal
+// contract's mirror case — A9 makes the reader refuse rather than read LESS
+// than the file says, this makes it refuse rather than read MORE — and it
+// refuses instead of skipping because a detector bug then refuses a lawful
+// corpus loudly rather than dropping a lawful row silently.
+//
+// A pre-pass rather than a check inside the walkers, for two reasons: the
+// refusal is deterministic in document order, the first offending construct in
+// the file being the one named; and it asks the walkers' own two recognizers,
+// so the two cannot disagree about what a heading is.
+//
+// The two states do not overlap — whichever construct opened first owns the
+// lines until its own close condition. A state that exited early would put an
+// illustration back in front of the recognizers, silent and green, which is
+// this defect re-created inside its own repair.
+func refuseHiddenRecords(doc string) error {
+	var fence byte
+	var fenceLen, num int
+	for line := range strings.SplitSeq(doc, "\n") {
+		num++
+		switch {
+		case fenceLen > 0:
+			if closesFence(line, fence, fenceLen) {
+				fenceLen = 0
+				continue
+			}
+			if err := refuseHidden(line, num, fencedBlock); err != nil {
+				return err
+			}
+		case indentedLine(line):
+			if err := refuseHidden(line, num, indentedBlock); err != nil {
+				return err
+			}
+		default:
+			if char, run, _, ok := fenceMarker(line); ok {
+				fence, fenceLen = char, run
+			}
+		}
+	}
+	return nil
+}
+
+// refuseHidden asks the two recognizers whether one line inside a code block
+// would be read as a record. The heading arm is scoped to a KNOWN heading: a
+// fenced `## Tasks` keeps the unknown-section refusal, which is its stated
+// home. Both echoes are bounded, like every corpus-supplied token this door
+// quotes, and both carry the 1-based line number — a 40-rune clip of a pipe
+// row often ends inside the second cell, and the author has to find the place.
+func refuseHidden(line string, num int, in codeBlock) error {
+	if kind, ok := mdHeading(line); ok {
+		if _, known := knownColumns[kind]; known {
+			return refuse("format",
+				`section heading "## %s" at line %d is inside %s; md-table reads `+
+					`every line of the corpus, so %s imports as data`,
+				bounded(kind), num, in.block, in.example)
+		}
+	}
+	if mdPipeRow(line) {
+		return refuse("format",
+			"pipe row %q at line %d is inside %s; md-table reads every line of "+
+				"the corpus, so %s imports as data",
+			bounded(strings.TrimSpace(line)), num, in.block, in.example)
+	}
+	return nil
+}
+
+// closesFence applies CommonMark's close rule in BOTH dimensions: the same
+// character as the opening run AND a run at least as long, with nothing but
+// whitespace after it. The naive reading — any run of three or more toggling
+// the state — pins only the character and lets an inner SHORTER run close the
+// outer block: every line after it is still fenced to a renderer but reaches
+// the recognizers un-fenced, and imports green.
+func closesFence(line string, char byte, length int) bool {
+	c, run, info, ok := fenceMarker(line)
+
+	return ok && c == char && run >= length && strings.TrimSpace(info) == ""
+}
+
+// fenceMarker reads a code-fence line: a run of three or more backticks or
+// tildes at fewer than four spaces of indentation, deeper being indented-code
+// content. It returns the run's character, its length and what follows it.
+func fenceMarker(line string) (byte, int, string, bool) {
+	if indentedLine(line) {
+		return 0, 0, "", false
+	}
+	rest := strings.TrimLeft(line, " ")
+	if rest == "" || (rest[0] != '`' && rest[0] != '~') {
+		return 0, 0, "", false
+	}
+	char := rest[0]
+	run := len(rest) - len(strings.TrimLeft(rest, string(char)))
+	if run < minFenceRun {
+		return 0, 0, "", false
+	}
+	return char, run, rest[run:], true
+}
+
+// indentedLine reports CommonMark's indented-code-block lead, which the
+// reader's TrimSpace erases in exactly the place CommonMark makes it decisive.
+// A tab counts: excluding it would leave a hole shaped like the one being
+// closed. One to three spaces stay admitted — CommonMark's own ATX allowance,
+// which every existing fixture relies on.
+func indentedLine(line string) bool {
+	return strings.HasPrefix(line, indentLead) || strings.HasPrefix(line, "\t")
+}
+
+// mdHeading and mdPipeRow are the reader's two recognizers, named rather than
+// inlined so the pre-pass asks the very predicates the walkers use.
+func mdHeading(line string) (string, bool) {
+	header, ok := strings.CutPrefix(strings.TrimSpace(line), "## ")
+	return strings.TrimSpace(header), ok
+}
+
+func mdPipeRow(line string) bool {
+	return strings.HasPrefix(strings.TrimSpace(line), "|")
+}
+
 // splitSections walks the document, pairing each `## <kind>` header with the
 // lines that follow it, preserving order and every occurrence.
 func splitSections(doc string) []section {
@@ -116,9 +254,9 @@ func splitSections(doc string) []section {
 		kind, block = "", nil
 	}
 	for line := range strings.SplitSeq(doc, "\n") {
-		if header, ok := strings.CutPrefix(strings.TrimSpace(line), "## "); ok {
+		if header, ok := mdHeading(line); ok {
 			flush()
-			kind = strings.TrimSpace(header)
+			kind = header
 			continue
 		}
 		block = append(block, line)
@@ -133,7 +271,7 @@ func splitSections(doc string) []section {
 func parseTable(kind string, block []string) (mdTable, error) {
 	var pipes []string
 	for _, line := range block {
-		if strings.HasPrefix(strings.TrimSpace(line), "|") {
+		if mdPipeRow(line) {
 			pipes = append(pipes, line)
 		}
 	}
