@@ -29,20 +29,20 @@ func EpicVerbs() []cli.Verb {
 	var activeOnly bool
 	return []cli.Verb{{Name: "epic", Subs: []cli.Sub{
 		{
-			Name: evCreate, Arity: 1, Usage: "epic create SLUG --goal G [--json]",
+			Name: evCreate, Arity: 1, EpicSlug: true, Usage: "epic create SLUG --goal G [--json]",
 			Flags: func(fs *flag.FlagSet) { fs.StringVar(&goal, "goal", "", "the epic's goal (required)") },
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return epicCreate(e, pos[0], goal)
 			},
 		},
 		{
-			Name: "activate", Arity: 1, Usage: "epic activate SLUG [--json]",
+			Name: "activate", Arity: 1, EpicSlug: true, Usage: "epic activate SLUG [--json]",
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return epicTransition(e, pos[0], epicActive, "")
 			},
 		},
 		{
-			Name: "pause", Arity: 1, Usage: "epic pause SLUG --why TEXT [--json]",
+			Name: "pause", Arity: 1, EpicSlug: true, Usage: "epic pause SLUG --why TEXT [--json]",
 			Flags: func(fs *flag.FlagSet) { fs.StringVar(&why, "why", "", "the pause reason (required)") },
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				if blankText(why) {
@@ -52,7 +52,7 @@ func EpicVerbs() []cli.Verb {
 			},
 		},
 		{
-			Name: "dissolve", Arity: 1, Usage: "epic dissolve SLUG --why TEXT [--json]",
+			Name: "dissolve", Arity: 1, EpicSlug: true, Usage: "epic dissolve SLUG --why TEXT [--json]",
 			Flags: func(fs *flag.FlagSet) { fs.StringVar(&why, "why", "", "the dissolve reason (required)") },
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				if blankText(why) {
@@ -62,7 +62,7 @@ func EpicVerbs() []cli.Verb {
 			},
 		},
 		{
-			Name: "show", Arity: 1, Usage: "epic show SLUG [--json]",
+			Name: "show", Arity: 1, EpicSlug: true, Usage: "epic show SLUG [--json]",
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return epicShowFull(e, pos[0])
 			},
@@ -75,7 +75,7 @@ func EpicVerbs() []cli.Verb {
 			},
 		},
 		{
-			Name: "close", Arity: 1, Usage: "epic close SLUG [--json]",
+			Name: "close", Arity: 1, EpicSlug: true, Usage: "epic close SLUG [--json]",
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return epicClose(e, pos[0])
 			},
@@ -99,7 +99,13 @@ func refuseSlugBound(slug string) error {
 
 func epicCreate(e *cli.Env, slug, goal string) error {
 	if !textrules.SlugShape(slug) {
-		return refuse("usage", "%q is not a kebab-case slug", bounded(slug))
+		// The refusal names BOTH accepted spellings (§6.2, amendment
+		// `every-door-takes-the-form-the-tool-prints`): this is the one slug
+		// door that shape-checks before it writes, so it is the only one whose
+		// refusal can teach the closed list to a caller who guessed a third.
+		// The token quoted is the caller's own — the dispatcher restores it —
+		// so a stripped residue is never printed back as the thing that failed.
+		return refuse("usage", "%q is not a kebab-case slug; an epic is named SLUG or epic:SLUG", bounded(slug))
 	}
 	if !textrules.InBounds(slug, textrules.SlugMax) {
 		return refuseSlugBound(slug)

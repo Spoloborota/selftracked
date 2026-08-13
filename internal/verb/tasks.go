@@ -66,6 +66,9 @@ const (
 	flagNote    = "note"
 	flagNoteArg = "--note"
 	flagEpicArg = "--epic"
+	// flagEpic is that same flag under the spelling the FlagSet and the
+	// registry's strip marker use — the name, without the dashes.
+	flagEpic = "epic"
 	// The remaining `edit` field flags, spelled once: each is named both by
 	// the text screen and by a branch's cross-domain refusal.
 	flagTitleArg    = "--title"
@@ -164,7 +167,7 @@ func createVerb() cli.Verb {
 	var title, status, note, epic string
 	var label bool
 	return cli.Verb{Name: "create", Subs: []cli.Sub{{
-		Arity: 0,
+		Arity: 0, EpicFlags: []string{flagEpic},
 		// The alternation names its default (§6.2's `create` row, amendment
 		// `contract-answers-the-first-hour`): three statuses listed bare read
 		// as if the first were the default, and it is not — bare `create`
@@ -607,7 +610,7 @@ func listVerb() cli.Verb {
 	var status, epic string
 	var parked, labels bool
 	return cli.Verb{Name: "list", Subs: []cli.Sub{{
-		Arity: 0,
+		Arity: 0, EpicFlags: []string{flagEpic},
 		Usage: "list [--status S] [--epic SLUG] [--parked] [--labels] [--json]",
 		Flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&status, "status", "", "filter by status")
@@ -620,6 +623,9 @@ func listVerb() cli.Verb {
 				return err
 			}
 			return Read(context.Background(), func(ctx context.Context, db *sql.DB) error {
+				if err := checkEpicFilter(ctx, db, epic); err != nil {
+					return err
+				}
 				// v_backlog already hides LABEL (§5); --labels widens to the
 				// raw table instead.
 				q := `SELECT id, title, status, status_note, parked, COALESCE(epic,'') FROM tasks WHERE 1=1`
@@ -671,14 +677,48 @@ func checkStatusFilter(status string) error {
 		bounded(status), strings.Join(statusVocabulary, ", "))
 }
 
+// checkEpicFilter refuses an `--epic` value that names no epic, at `list` and
+// at `ready` alike (task #22, amendment
+// `every-door-takes-the-form-the-tool-prints`). It is checkStatusFilter's
+// argument on the sibling flag: the filter is an equality test, so a slug no
+// epic carries matches nothing BY CONSTRUCTION, and an empty listing at exit 0
+// is indistinguishable from "this epic has no tasks" — a real and common
+// state. The vocabulary is the difference, and the reason this costs a query
+// where the status filter costs none: an epic's domain lives in the database,
+// not in a compile-time slice.
+//
+// One rule, existence: a malformed slug names no epic either, and takes the
+// same refusal rather than a second class. The empty string is §6.1's
+// absent-flag sentinel and is admitted unchanged — it means "no filter", and
+// the one value that could have reached here empty by other means, the bare
+// token `epic:`, is refused at the dispatcher's strip before this runs.
+func checkEpicFilter(ctx context.Context, db *sql.DB, slug string) error {
+	if slug == "" {
+		return nil
+	}
+	var one int
+	err := db.QueryRowContext(ctx, `SELECT 1 FROM epics WHERE slug = ?`, slug).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return refuse("not-found", "no epic %q", bounded(slug))
+	}
+	if err != nil {
+		return fmt.Errorf("epic filter: %w", err)
+	}
+
+	return nil
+}
+
 func readyVerb() cli.Verb {
 	var epic string
 	return cli.Verb{Name: subReady, Subs: []cli.Sub{{
-		Arity: 0,
+		Arity: 0, EpicFlags: []string{flagEpic},
 		Usage: "ready [--epic SLUG] [--json]",
 		Flags: func(fs *flag.FlagSet) { fs.StringVar(&epic, "epic", "", "filter by epic") },
 		Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 			return Read(context.Background(), func(ctx context.Context, db *sql.DB) error {
+				if err := checkEpicFilter(ctx, db, epic); err != nil {
+					return err
+				}
 				q := `SELECT id, title, status, status_note, parked, COALESCE(epic,'') FROM v_ready`
 				var args []any
 				if epic != "" {
@@ -1174,7 +1214,7 @@ func storedStoryID(s string) string { return textrules.Clip(s, textrules.StoryID
 func editVerb() cli.Verb {
 	var f editFields
 	return cli.Verb{Name: "edit", Subs: []cli.Sub{{
-		Arity: 1,
+		Arity: 1, EpicFlags: []string{flagEpic},
 		Usage: "edit <ref> [--title T] [--note N] [--goal G] [--dod D] [--consumes C] [--produces P]" +
 			" [--epic SLUG|--detach] [--json]",
 		Flags: func(fs *flag.FlagSet) {

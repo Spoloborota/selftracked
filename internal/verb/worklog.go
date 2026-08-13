@@ -20,7 +20,7 @@ func worklogVerb() cli.Verb {
 	var story, state, commits, gate, review, note string
 	var corrects int64
 	return cli.Verb{Name: "worklog", Subs: []cli.Sub{{
-		Name: subAdd, Arity: 1,
+		Name: subAdd, Arity: 1, EpicSlug: true,
 		Usage: "worklog add SLUG --story SID|V-N --state ST [--corrects N] [--commits] [--gate] [--review] [--note] [--json]",
 		Flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&story, "story", "", "story id, or V-<n> on a CLOSED epic")

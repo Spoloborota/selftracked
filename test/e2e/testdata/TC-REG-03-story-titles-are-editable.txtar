@@ -19,7 +19,7 @@ expectexit 0 selftracked init
 expectexit 0 selftracked epic create ep --goal 'g'
 expectexit 0 selftracked epic activate ep
 expectexit 0 selftracked story add ep --title 'the orignal title'
-stdout 'ep/S1 \[PLANNED\]'
+stdout 'epic:ep/S1 \[PLANNED\]'
 
 # (1) --title beside another story flag: BOTH land, and both are logged.
 expectexit 0 selftracked edit 'epic:ep/S1' --title 'the original title' --dod '$ true'

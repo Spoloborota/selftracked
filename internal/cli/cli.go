@@ -43,6 +43,18 @@ type Sub struct {
 	Flags func(fs *flag.FlagSet)
 	// Run receives exactly Arity positionals and the parsed FlagSet.
 	Run func(e *Env, pos []string, fs *flag.FlagSet) error
+
+	// EpicSlug marks the FIRST positional as an epic-naming token, and
+	// EpicFlags names the sub's flags whose values are one. The dispatcher
+	// strips a leading `epic:` from every marked value at its one
+	// normalization point (§6.2, amendment
+	// `every-door-takes-the-form-the-tool-prints`), so Run and everything
+	// below it see the bare slug. Declaring the shape here rather than
+	// calling a helper per door is what makes the tolerance a property of
+	// the registry: a door registered tomorrow with the marker inherits the
+	// rule, and one registered without it cannot half-apply it.
+	EpicSlug  bool
+	EpicFlags []string
 }
 
 // Verb is a named entry in the closed set.
@@ -78,6 +90,16 @@ func (r *Registry) Register(v Verb) error {
 	if len(v.Subs) == 0 {
 		return fmt.Errorf("%w: %q needs at least one runnable form", ErrRegistration, v.Name)
 	}
+	if err := checkSubs(&v); err != nil {
+		return err
+	}
+	r.verbs[v.Name] = &v
+	return nil
+}
+
+// checkSubs validates the runnable forms of one verb: the named/unnamed
+// consistency, the arity and Run every sub owes, and the §6.2 strip markers.
+func checkSubs(v *Verb) error {
 	named := v.Subs[0].Name != ""
 	for i := range v.Subs {
 		s := &v.Subs[i]
@@ -87,8 +109,35 @@ func (r *Registry) Register(v Verb) error {
 		if s.Arity < 0 || s.Run == nil {
 			return fmt.Errorf("%w: %q %q needs an arity and a Run", ErrRegistration, v.Name, s.Name)
 		}
+		if err := checkEpicMarkers(v, s); err != nil {
+			return err
+		}
 	}
-	r.verbs[v.Name] = &v
+
+	return nil
+}
+
+// checkEpicMarkers validates the §6.2 strip markers at registration time: a
+// positional the dispatcher will rewrite has to exist, and a marked flag has
+// to be one this sub declares. Both mistakes are silent otherwise — a marked
+// flag nobody registered is simply never stripped — and a tolerance that is
+// only sometimes applied is worse than one that is not applied at all.
+func checkEpicMarkers(v *Verb, s *Sub) error {
+	if s.EpicSlug && s.Arity == 0 {
+		return fmt.Errorf("%w: %q %q marks an epic positional but takes none",
+			ErrRegistration, v.Name, s.Name)
+	}
+	if len(s.EpicFlags) == 0 {
+		return nil
+	}
+	fs := flagSet(v.Name, s.Name, s, new(bool))
+	for _, flagName := range s.EpicFlags {
+		if fs.Lookup(flagName) == nil {
+			return fmt.Errorf("%w: %q %q marks flag %q, which it does not declare",
+				ErrRegistration, v.Name, s.Name, flagName)
+		}
+	}
+
 	return nil
 }
 

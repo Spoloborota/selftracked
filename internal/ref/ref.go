@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 // Kind says which entity a reference names.
@@ -85,12 +87,32 @@ func Parse(s string) (Ref, error) {
 	}
 	head, rest, found := strings.Cut(s, ":")
 	if !found || head == "" || rest == "" {
-		return Ref{}, fmt.Errorf("%w: %q", ErrInvalid, clip(s))
+		return Ref{}, fmt.Errorf("%w: %q%s", ErrInvalid, clip(s), prefixedForms(s))
 	}
 	if head == "epic" {
 		return parseEpicOrStory(s, rest)
 	}
 	return parseArtifact(s, head, rest)
+}
+
+// prefixedForms is the teaching half of §6.2's one-directional tolerance
+// (amendment `every-door-takes-the-form-the-tool-prints`). A slug door accepts
+// both `SLUG` and `epic:SLUG`; a reference door accepts only the prefixed
+// forms, and it must stay that way — a bare kebab token read as an epic would
+// make `link archive <ref>` ambiguous between the keyword and an epic named
+// `archive`, the invariant §6.2 says the grammar must preserve. Since the
+// direction cannot be relaxed, the refusal is the only place a reader can
+// learn it, and `invalid reference: "demo"` alone teaches nothing.
+//
+// It lives here, beside clip, for that function's reason: `show`, `edit`,
+// `log`, `link` and `unlink` all quote this package's text, so a message
+// improved at one door leaves the other four saying the old thing.
+func prefixedForms(s string) string {
+	if !textrules.SlugShape(s) {
+		return ""
+	}
+
+	return " — an epic is epic:SLUG and a story is epic:SLUG/SID"
 }
 
 // parseTask reads #NN, or the bare integer the CLI accepts because an

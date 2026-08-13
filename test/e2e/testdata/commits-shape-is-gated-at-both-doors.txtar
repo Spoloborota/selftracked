@@ -64,20 +64,20 @@ stdout 'IN-PROGRESS'
 
 # Form 1 — a bare sha.
 expectexit 0 selftracked story done shapes S1 --commits $SEED --gate 'make gates'
-stdout 'shapes/S1 -> DONE'
+stdout 'epic:shapes/S1 -> DONE'
 
 # Form 2 — a range. Both endpoints are sha-shaped, which is what makes the
 # token a citation rather than prose.
 expectexit 0 selftracked story ready shapes S2
 expectexit 0 selftracked story start shapes S2
 expectexit 0 selftracked story done shapes S2 --commits $SEED..$SEED --gate 'make gates'
-stdout 'shapes/S2 -> DONE'
+stdout 'epic:shapes/S2 -> DONE'
 
 # Form 3 — the relaxation, with its why.
 expectexit 0 selftracked story ready shapes S3
 expectexit 0 selftracked story start shapes S3
 expectexit 0 selftracked story done shapes S3 --commits 'legacy: pre-tracker increment' --gate 'make gates'
-stdout 'shapes/S3 -> DONE'
+stdout 'epic:shapes/S3 -> DONE'
 
 expectexit 0 selftracked epic close shapes
 stdout 'CLOSED'

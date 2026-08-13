@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 30, 2026-08-13.
+Revision 31, 2026-08-13.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -401,6 +401,23 @@ the field lines above the episode lines (`TC-OBS-119`). `TC-OBS-13`–
 `TC-OBS-17` are untouched and must stay green — `TC-OBS-15`, the story's
 episode listing, is the closest neighbour and the new lines ride above it.
 Every added row is `contract`; no class changes. Section 13's counts are
+recomputed by the script.
+
+Revision 31 records the twenty-sixth landing, the amendment
+`every-door-takes-the-form-the-tool-prints` (spec rev 3.87), applied spec
+and code together. **Two rows are ADDED and none is rewritten or
+reclassified**, both `regression`: `TC-REG-31` for task **#43** and
+`TC-REG-32` for task **#22**, the two tasks the #43 ruling directed to be
+carried as one amendment. Two rows rather than one because §10's derivation
+is one case per adjudicated defect task and a shared row would leave one
+task id untraceable here; `TC-REG-31` is a checklist case over the
+tolerance's nine obligations, the shape `TC-REG-06` already uses for a
+bundle, and the registry-driven obligation inside it follows `TC-REG-14`'s
+precedent of a single registry-walking case rather than twenty-two copies of
+one. §10's naming paragraph gains both tasks, since neither belongs to the
+population that section derives itself from. Five rows named by the
+amendment stay green and are NOT rewritten — `TC-REG-02`, `TC-TASK-181`,
+`TC-DIM-24`, `TC-OBS-115` and `TC-OBS-119`. Section 13's counts are
 recomputed by the script.
 
 ## 1. How to read this document
@@ -3260,6 +3277,15 @@ whitespace-only value at every OTHER free-text flag door. It sits beside
 same surface that row pins, and a whitespace contract split across five
 sections is one a reader finds by luck.
 
+Two more join it from outside the population, for the same reason and named
+for the same one: **#43** and **#22**, both raised 2026-07-25 and adjudicated
+together by two owner rulings user-signed 2026-08-13, the #43 ruling
+directing that they be carried as one amendment. They take one row each —
+`TC-REG-31` and `TC-REG-32` — because the derivation above is one case per
+adjudicated defect task, and a shared row would leave one of the two task ids
+untraceable in §13. `TC-REG-31` is a checklist case over its amendment's
+obligations, as `TC-REG-06` is over #98's items.
+
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
 | TC-REG-01 | `#93` — `E-TASK / DUPLICATE × set-status … DUPLICATE --dup-of`; E-TASK invariant (b) | regression | cli | task A DUPLICATE `--dup-of B` → `set-status A DUPLICATE --dup-of C` → exactly one `duplicates` edge (A→C) and `dup_of = C`, `verify` green on R7; re-affirming the **same** target no longer surfaces a raw `UNIQUE constraint failed: task_links…` abort | `#93`, `audit:first-pass §2.1 (C-1)`, `spec:§5.6`, `spec:§7 R7` |
@@ -3292,6 +3318,8 @@ sections is one a reader finds by luck.
 | TC-REG-28 | `#122` — `this reference §5.1.2 / criteria check × CLOSED (by verb) / CLOSED (by import) / DISSOLVED` | regression | cli | terminal epic (all three provenances) carrying one runnable criterion → `criteria check SLUG` records **nothing**: no `criteria` events row, no `dump.sql`/`STATE.md`/sidecar regeneration, and it prints that it did not, while still exiting 1 on a failing criterion — unless the owner's ruling on #122 amends the §6.2 sentence instead | `#122`, `audit:second-pass §2.1`, `spec:§6.2`, `spec:§6.4` |
 | TC-REG-29 | `#123` — `this reference §10.1 / Date sourcing, per row, best primary source first` | regression | cli | corpus row citing `a..b` where `b` is unresolvable and `a` resolves, and a second row whose range is written newest-to-oldest → the row is dated by the newest **resolvable** cited commit's author date rather than falling through to the explicit date, and a calendar-day (UTC) disagreement warns with both values recorded | `#123`, `audit:second-pass §2.1`, `spec:§6.2` |
 | TC-REG-30 | `#163` — continues `TC-REG-06` item (7): the free-text flag doors of `E-TASK`, `E-EPIC`, `E-STORY` and `E-CRIT` | regression | cli | the class item (7) opened and did not close: every free-text flag whose door tested its value by a bare emptiness test — `create --title`, `epic create --goal`, `epic pause`/`epic dissolve --why`, `story add --title`, `story done --commits`/`--gate`, `story dissolve --why`, `reopen --why`, `park --why`, `set-status --note` on a DONE/WONT-DO close (the one door written `!= ""`, which the `== ""` sweep did not see and the S9 close round found), `criteria add --text`/`--criterion`, `criteria met --evidence`, and `edit`'s `--title`/`--note`/`--goal`/`--dod`/`--consumes`/`--produces` — refuses a value that is whitespace only at exit 1, writing nothing: a `usage` refusal at every flag door, and at `set-status --note` the `constraint` class its own gate composes; ONE shared trimmed predicate stands at all of them and `--reason`/`--resolution` migrate to it. The BOUND is asserted in the same case: `config set production_globs '   '` still succeeds, that value being a positional operand and the spec's sanctioned opt-out rather than a flag door. On `edit` the empty string stays the absent-flag sentinel — a blank value is refused as an overwrite carrying no text, not read as a flag not given | `#163`, `spec:§6.2`, `spec:§6.1` |
+| TC-REG-31 | `#43` — `spec:§6.2 signature conventions` (the epic half, stated nowhere); the twenty-two slug doors of `E-EPIC`, `E-CRIT`, `E-STORY`, `E-WORKLOG` and `E-TASK` | regression | cli | one checklist case over the tolerance the amendment `every-door-takes-the-form-the-tool-prints` lands, all nine items: (1) driven off the REGISTRY table and not a door list, the way `TC-REG-14` is driven off it — for **every** registered door carrying the strip marker, the same invocation with `SLUG` and with `epic:SLUG` produces byte-identical stdout, exit code and resulting dump, and the four `--epic` doors carry the same assertion for `--epic=epic:SLUG` as for `--epic epic:SLUG`, the strip being defined over the parsed value; (2) ONE strip, not a loop — `epic:epic:SLUG` refuses at every door and the refusal quotes what was TYPED, never the `epic:SLUG` residue this amendment makes a valid spelling (asserted on the message, not only on the code); (3) leading and exact case only — `EPIC:SLUG` and `SLUG:epic` are refused, each in its own door's existing class (`usage` at `epic create`, which shape-checks before it writes; `not-found` at the twenty-one resolving doors), the divergence asserted deliberately rather than papered into one class; (4) the combined form is still not a positional — `story ready epic:SLUG/SID` refuses on arity at exit 2, and beside a story id it refuses because the residue carries a `/`; (5) the prefix reaches no column — `stories.epic` holds the bare slug, `events.entity` the unchanged combined form, and the regenerated dump is the one the bare invocation produces (asserted on the dump, not on the verb's echo); (6) the reverse tolerance is ABSENT deliberately — `show`, `log`, `edit` and `link` still refuse a bare slug, `link archive <artifact-ref>` still dispatches on the keyword with an epic named `archive` present, and the reference door's refusal names the prefixed forms; (7) each of the seven story print sites emits `epic:SLUG/SID` and the emitted token is fed to `show` in the same case and accepted — the round trip closing is the contract, not the string; (8) the story transitions' `--json` is unchanged, three split keys, no combined one; (9) the bare token `epic:` is refused `usage` at exit 1 at **every** door, positional and flag alike, never read as an absent flag or a missing argument, and asserted against the dump at the write doors, driven off the same registry walk as item (1) | `#43`, `spec:§6.2`, `spec:§4`, `spec:§6.1` |
+| TC-REG-32 | `#22` — `spec:§6.2 / list [--epic SLUG]` and `/ ready [--epic SLUG]`; `E-TASK` read surface | regression | cli | `list --epic` and `ready --epic` over an epic that exists and one that does not: an unknown slug refuses `not-found` at exit 1 with empty stdout, where both flags used to append an equality test with no existence check and answer at exit 0 — indistinguishable from "this epic has no tasks"; a malformed slug takes the SAME refusal, existence being the one rule and no second shape gate standing at these two doors; `epic:<existing>` returns exactly the rows the bare form returns at exit 0; `--epic ""` stays §6.1's absent-flag sentinel and lists everything at exit 0 (the sentinel's negative control); and `--epic epic:` — the value that becomes empty BY the strip — refuses `usage` at exit 1 with empty stdout, the case whose regression is silent, an unrefused `epic:` printing the whole backlog at exit 0 | `#22`, `spec:§6.2`, `spec:§6.1` |
 
 
 ## 11. The sequence suite — the 1-switch escalations
@@ -3385,8 +3413,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 30: **1681 cases** across 28 section prefixes —
-`contract` 1473, `char` 178, `regression` 30, and no `pending` row left.
+As of revision 31: **1683 cases** across 28 section prefixes —
+`contract` 1473, `char` 178, `regression` 32, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3403,7 +3431,7 @@ As of revision 30: **1681 cases** across 28 section prefixes —
 | TC-EVENT | 49 | TC-IMP | 83 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
-| TC-REG | 30 | TC-SW | 21 |
+| TC-REG | 32 | TC-SW | 21 |
 
 The `pending` class is EMPTY as of revision 16: every routed amendment task
 it traced to has landed (#132 landed, its five rows now `contract`; #133
@@ -3418,8 +3446,9 @@ with them; the owner design rulings #142 and #146 landed as one R12 code
 change, #135's facet (b) row TC-IMP-07 with the first and TC-TASK-153 with
 the second).
 The `regression` rows trace to #93–#98 and #101–#123, one row per task, plus
-#163 — the residue register's continuation of #98's item (7), the one row in
-the class filed outside the two audits (§10 names it). When one of those tasks
+three filed outside the two audits, each named in §10: #163 — the residue
+register's continuation of #98's item (7) — and #43 and #22, the pair the
+amendment `every-door-takes-the-form-the-tool-prints` carries together. When one of those tasks
 lands, its `regression` cases flip from expected-fail to
 required-pass, and the flip is the landing's acceptance evidence — phase
 4 wires that mechanism.

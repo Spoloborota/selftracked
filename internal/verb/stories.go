@@ -39,33 +39,33 @@ func StoryVerbs() []cli.Verb {
 	var title, reason, resolution, commits, gate, review, why string
 	return []cli.Verb{{Name: "story", Subs: []cli.Sub{
 		{
-			Name: subAdd, Arity: 1, Usage: "story add SLUG --title T [--json]",
+			Name: subAdd, Arity: 1, EpicSlug: true, Usage: "story add SLUG --title T [--json]",
 			Flags: func(fs *flag.FlagSet) { fs.StringVar(&title, "title", "", "the story title (required)") },
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return storyAdd(e, pos[0], title)
 			},
 		},
 		{
-			Name: subReady, Arity: storyArity, Usage: "story ready SLUG SID [--json]",
+			Name: subReady, Arity: storyArity, EpicSlug: true, Usage: "story ready SLUG SID [--json]",
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return storyReadyVerb(e, pos[0], pos[1])
 			},
 		},
 		{
-			Name: "start", Arity: storyArity, Usage: "story start SLUG SID [--json]",
+			Name: "start", Arity: storyArity, EpicSlug: true, Usage: "story start SLUG SID [--json]",
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return storyStart(e, pos[0], pos[1])
 			},
 		},
 		{
-			Name: "block", Arity: storyArity, Usage: "story block SLUG SID --reason TEXT [--json]",
+			Name: "block", Arity: storyArity, EpicSlug: true, Usage: "story block SLUG SID --reason TEXT [--json]",
 			Flags: func(fs *flag.FlagSet) { fs.StringVar(&reason, "reason", "", "what blocks it (required)") },
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return storyBlock(e, pos[0], pos[1], reason)
 			},
 		},
 		{
-			Name: "unblock", Arity: storyArity, Usage: "story unblock SLUG SID --resolution TEXT [--json]",
+			Name: "unblock", Arity: storyArity, EpicSlug: true, Usage: "story unblock SLUG SID --resolution TEXT [--json]",
 			Flags: func(fs *flag.FlagSet) {
 				fs.StringVar(&resolution, "resolution", "", "what cleared the block (required)")
 			},
@@ -74,7 +74,7 @@ func StoryVerbs() []cli.Verb {
 			},
 		},
 		{
-			Name: "done", Arity: storyArity,
+			Name: "done", Arity: storyArity, EpicSlug: true,
 			Usage: "story done SLUG SID --commits RANGE --gate G [--review R] [--json]",
 			Flags: func(fs *flag.FlagSet) {
 				fs.StringVar(&commits, "commits", "", "the proving commit range (required)")
@@ -86,7 +86,7 @@ func StoryVerbs() []cli.Verb {
 			},
 		},
 		{
-			Name: "dissolve", Arity: storyArity, Usage: "story dissolve SLUG SID --why TEXT [--json]",
+			Name: "dissolve", Arity: storyArity, EpicSlug: true, Usage: "story dissolve SLUG SID --why TEXT [--json]",
 			Flags: func(fs *flag.FlagSet) { fs.StringVar(&why, "why", "", "the dissolve reason (required)") },
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return storyDissolve(e, pos[0], pos[1], why)
@@ -178,7 +178,7 @@ func storyAdd(e *cli.Env, slug, title string) error {
 			jsonEpicKey: slug, jsonStoryKey: sid, jsonStatusKey: storyPlanned, jsonActionKey: subAdd,
 		})
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "%s/%s [PLANNED]\n", slug, sid)
+	_, _ = fmt.Fprintf(e.Stdout, "epic:%s/%s [PLANNED]\n", slug, sid)
 	return nil
 }
 
@@ -267,7 +267,7 @@ func storyReadyVerb(e *cli.Env, slug, sid string) error {
 	if e.JSON {
 		return printStoryState(e, slug, sid, storyReady)
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "%s/%s -> READY\n", slug, sid)
+	_, _ = fmt.Fprintf(e.Stdout, "epic:%s/%s -> READY\n", slug, sid)
 	return nil
 }
 
@@ -323,7 +323,7 @@ func storyStart(e *cli.Env, slug, sid string) error {
 	if e.JSON {
 		return printStoryState(e, slug, sid, storyInProgress)
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "%s/%s -> IN-PROGRESS\n", slug, sid)
+	_, _ = fmt.Fprintf(e.Stdout, "epic:%s/%s -> IN-PROGRESS\n", slug, sid)
 	return nil
 }
 
@@ -352,7 +352,7 @@ func storyBlock(e *cli.Env, slug, sid, reason string) error {
 	if e.JSON {
 		return printStoryState(e, slug, sid, storyBlocked)
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "%s/%s -> BLOCKED\n", slug, sid)
+	_, _ = fmt.Fprintf(e.Stdout, "epic:%s/%s -> BLOCKED\n", slug, sid)
 	return nil
 }
 
@@ -382,7 +382,7 @@ func storyUnblock(e *cli.Env, slug, sid, resolution string) error {
 	if e.JSON {
 		return printStoryState(e, slug, sid, storyReady)
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "%s/%s -> READY\n", slug, sid)
+	_, _ = fmt.Fprintf(e.Stdout, "epic:%s/%s -> READY\n", slug, sid)
 	return nil
 }
 
@@ -422,7 +422,7 @@ func storyDoneVerb(e *cli.Env, slug, sid, commits, gate, review string) error {
 	if e.JSON {
 		return printStoryState(e, slug, sid, storyDone)
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "%s/%s -> DONE\n", slug, sid)
+	_, _ = fmt.Fprintf(e.Stdout, "epic:%s/%s -> DONE\n", slug, sid)
 	return nil
 }
 
@@ -457,6 +457,6 @@ func storyDissolve(e *cli.Env, slug, sid, why string) error {
 	if e.JSON {
 		return printStoryState(e, slug, sid, storyDissolved)
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "%s/%s -> DISSOLVED\n", slug, sid)
+	_, _ = fmt.Fprintf(e.Stdout, "epic:%s/%s -> DISSOLVED\n", slug, sid)
 	return nil
 }

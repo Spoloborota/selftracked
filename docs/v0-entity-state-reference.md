@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 17, 2026-08-13.
+Revision 18, 2026-08-13.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -312,6 +312,22 @@ records that the redirect only now delivers — `show` omitted the DoD and
 renumbered, no card, state or invariant moves, and no entry opens or
 closes: this amendment answers no question of this document's own. The
 specification this document is read against is now **revision 3.86**.
+
+**Revision 18** applies one amendment to the argument surface:
+`every-door-takes-the-form-the-tool-prints` (spec rev 3.87, two owner
+rulings on tasks #43 and #22, directed by the #43 ruling to be carried as
+one amendment). Every door naming an epic takes the bare slug **and** the
+`epic:SLUG` form the tool itself prints, a leading `epic:` stripped once
+above every verb body; the six story transitions and `story add` print
+`epic:SLUG/SID` where they printed the bare pair; and `list --epic` /
+`ready --epic` refuse a slug that names no epic instead of answering it
+with an empty listing at exit 0. Three places change: E-EPIC's **Identity**
+field states the epic half of the naming convention this document had
+inherited silence on, E-STORY's states what the split pair does with it and
+what the story verbs now print, and §9's `list` / `ready` row states the
+refusal. No `SS-n`/`T-n` id is added, removed or renumbered, no card, state
+or invariant moves, and no entry opens or closes. The specification this
+document is read against is now **revision 3.87**.
 
 ## Provenance grammar, section references, and contents
 
@@ -794,7 +810,11 @@ and by nothing in the other `spec:§5`.
 
 1. **Identity** — `slug`, kebab-case, permanent, the primary key
    `spec:§4`, `spec:§5.3`. Slugs are never reused because rows are never
-   deleted (field 6, **Deletion**, below).
+   deleted (field 6, **Deletion**, below). Every door naming an epic — the
+   `SLUG` positional and the `--epic` flag — takes the bare slug **and**
+   the `epic:SLUG` reference form, a leading `epic:` being stripped once
+   before any lookup; the tolerance runs one way only, a reference door
+   never taking a bare slug `spec:§6.2`.
 2. **Purpose** — a goal that decomposes into ≥2 stories and carries goal
    text, machine-checkable acceptance criteria, stories, worklog and a
    close-out `spec:§2`.
@@ -1234,7 +1254,12 @@ document's `spec:§6.2`, `spec:§6.4`, `spec:§7`.
    worklog rows and is therefore never a story id `spec:§4`, `spec:§5.7`.
    The reference grammar for a story is `epic:SLUG/SID`, but the story
    verbs take the **split** positional pair `SLUG SID` `spec:§4`,
-   `spec:§6.2`.
+   `spec:§6.2`. The pair survives the epic half of that convention: the
+   `SLUG` in it takes the bare slug and the `epic:SLUG` form alike, while
+   the combined `epic:SLUG/SID` is never admitted as a single positional —
+   the strip removes one leading `epic:` and what is left carries a `/`,
+   which is not a lawful slug. The six transitions and `story add` PRINT
+   `epic:SLUG/SID`, the reference form `show` takes `spec:§6.2`.
 2. **Purpose** — one increment of an epic; its DoD is a command or
    invariant rather than prose — an authoring discipline, not a schema or
    verb gate, since no check distinguishes a command from prose
@@ -3418,7 +3443,7 @@ text on stdout at exit 0 rather than an error at all `spec:§6.1`,
 | `prime` | The session-start digest, fourteen fields: `instance`, `epics_active[]`, `epics_paused[]`, `epics_backlog[]`, `ready[]`, `triage[]`, `in_review[]`, `stale[]`, `dump_divergence`, `dump_requires_newer_binary`, `migrated` (**present only when this invocation migrated**), `sprint_goals[]`, `notices[]`, `totals{}` — listed in an order honouring the two adjacencies §11.1 pins: `instance` is the **first field of the payload struct, immediately before `epics_active[]`**, and `notices[]` sits **immediately after `sprint_goals[]` and before `totals{}`** | Backlog-type lists capped at `prime_cap` (default 20): id ASC, `stale[]` path ASC, slug ASC for epic lists. `sprint_goals[]`, `epics_active[]` and `notices[]` are **never capped**. Field order is contractual, and the two adjacencies above are pinned outright; what is stated by reference to the payload struct rather than by the section's own enumeration is the order of everything else: `T-8` | spec:§11.1 |
 | `prime` human digest | The same content rendered for a human; **explicitly outside the stable contract**, and the place each notice becomes a sentence before its counter line | `instance` is the first token of the first line, before `active epics:` | spec:§11.1 |
 | `show <ref>` | One entity, both link directions: a task or epic lists its linked artifacts (forward), an artifact lists its linked tasks and epics (reverse), a story shows its episodes. It also exposes four columns the schema fills and no other reader prints (amendment `show-surfaces-what-the-row-stores`, spec rev 3.86): a **DUPLICATE** task names its canonical as `dup-of:#NN` / the `dup_of` key, read from `tasks.dup_of` directly — a second, independent reader beside `rel tree`'s reading of the `duplicates` link R7 pairs it with — and a **story** prints `dod`, `consumes` and `produces` when non-empty. Absence is contractual on all four: a non-duplicate and an empty field print no line and carry no key | Artifacts ordered class → scope → relpath; archived marked `(role, archived)`. The story's three fields ride **above** the episode list; none of the four fields is clipped — §11.1's render bound governs the channels that render automatically and in aggregate, not this one-entity pull surface | spec:§6.2 |
-| `list` / `ready` | The backlog and the ready frontier; `ready` is `v_ready` (OPEN, unparked, every `depends` target terminal) | `ready`: id order, stated for the view itself and in the verb's own row; `list`'s ordering is stated nowhere (`SS-48`) — `v_backlog` carries `ORDER BY id`, but no section ties the verb to the view. v0 has no priority or rank ordering either (a named deferral) | spec:§5, §6.2, §17 |
+| `list` / `ready` | The backlog and the ready frontier; `ready` is `v_ready` (OPEN, unparked, every `depends` target terminal). Both `--epic` filters **refuse** a slug that names no epic — `not-found`, exit 1, nothing on stdout — rather than answering it with an empty listing at exit 0, which reads as "this epic has no tasks"; the rule is existence alone, so a malformed slug takes the same refusal, and `--epic ""` stays the absent-flag sentinel | `ready`: id order, stated for the view itself and in the verb's own row; `list`'s ordering is stated nowhere (`SS-48`) — `v_backlog` carries `ORDER BY id`, but no section ties the verb to the view. v0 has no priority or rank ordering either (a named deferral) | spec:§5, §6.2, §17 |
 | `epic list [--active]` / `epic show SLUG` | Epics, and one epic with its criteria, stories and linked artifacts | Whether terminal epics appear by default is `SS-21`. `epic show`'s **artifact ordering is stated** — class → scope → relpath, archived marked `(role, archived)` — in the same §6.2 clause that states it for `show`; what is stated for neither surface is an ordering over epics, criteria or stories, or any cap: `SS-48` | spec:§6.2 |
 | `log <ref> [--limit N]` | The events trail for one entity — the ratification record, where superseded verdicts survive | Filtered by the `events_entity` index; beyond that filter no ordering is stated for the output (`SS-48`), and `--limit`'s value when the flag is omitted is `SS-41` | spec:§5.9, §6.2 |
 | `state` / `STATE.md` | The generated project state: fixed sections, fixed ordering, **last 10 events** | Deterministic by contract; R1 checks it byte-equals its render — one of R1's three conjuncts and one of the two that **always run**, the other being the dump against its regeneration; the third, the tracked dump's own in-memory round trip, is gated behind a clean DB-only set (the `verify` row above) | spec:§6.2, §7 (rev 3.59) |

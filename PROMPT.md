@@ -191,6 +191,10 @@ use, so a single `grep PO:` always finds every owner ruling.
 Every verb accepts `--json` for machine-readable output; `--help` prints
 its signature. Wherever a signature says `<ref>`, the grammar is: `NN` or
 `#NN` for a task, `epic:SLUG` for an epic, `epic:SLUG/SID` for a story.
+Wherever one says `SLUG` — a positional or `--epic` — the bare slug and the
+`epic:SLUG` form are the same argument: a leading `epic:` is stripped once,
+so the token every epic verb PRINTS is a token every slug door takes. The
+tolerance is one-directional: a `<ref>` door does not take a bare slug.
 The catalog, with signatures:
 
 - **Tasks:**

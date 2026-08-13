@@ -47,10 +47,17 @@ conventions differ per verb", raised 2026-07-25) and **#22** ("`list
 0 rows, exit 0", raised 2026-07-25) — the #43 ruling directing that they be
 carried as **one amendment** and the #22 ruling recording the same joint
 adjudication. Review tier FULL (plan §5, D-EP7 — mandatory for anything
-touching the spec).
+touching the spec) · **applied rev 3.87 spec-side** (§6.2's conventions
+paragraph and its `list`, `ready` and `story` rows) on 2026-08-13, with
+`docs/v0-entity-state-reference.md` rev 18 and `docs/v0-test-design.md`
+rev 31 riding along; **code applied 2026-08-13** — the dispatcher's one
+normalization point and its respell, the registry's strip markers on all
+twenty-two doors, the seven story print sites, the `list`/`ready` existence
+check, the reference doors' teaching refusal, and the test shapes below.
 
 Every line citation in the body is a **drafting-time** one, true against
-commit `73914f5c1542`.
+commit `73914f5c1542`; this landing moved some of them, and the landed
+locations are named in the two application addenda at the end.
 
 ## Why
 
@@ -814,3 +821,184 @@ sub registrations `:79-124`); `internal/verb/terminal_epic.go`
 (`epicIsTerminal` `:119-131`); `internal/verb/import_insert.go`
 (`checkEpicSlug` `:229`); `internal/scaffold/templates/PROMPT.md`
 (`:193`, `:198-227`).
+
+## Application addendum (2026-08-13, spec-side application)
+
+Recorded at application time, when the proposal's wording met the live
+documents. Every judgment call the proposal did not pin is declared here.
+
+1. **Revision 3.86 → 3.87**, the status line (`docs/v0-spec.md:13`) and the
+   history entry (`:511`) both. The entry states the premise — one entity
+   named in two spellings, each surface accepting the other one — what §6.2
+   now says on all three halves (the strip, the printed form, the two
+   filters), the one-directionality and its `link archive` ground, and the
+   cost actually paid: two shipped exit codes, seven shipped stdout lines,
+   no schema change, no new verb, no new flag, no change to any verb's
+   arity.
+2. **§6.2's conventions paragraph landed close to the proposal's wording**
+   (`docs/v0-spec.md:1415`), appended to the sentence about `link
+   archive|unarchive` the paragraph already ended on. Two departures from
+   the quoted text, both additions rather than changes: the "both accepted
+   spellings" clause of unpinned choice 4 is folded into the refusal
+   sentence, since the proposal states it in a later section and §6.2 is
+   where a reader looks for it; and the reference-door half names the forms
+   that door's refusal now prints, which the proposal states in "The
+   teaching shape of both surfaces' refusals" and nothing else in the
+   specification would then fix. The proposal's markdown emphasis was kept
+   as `**…**`, §6.2's cells using it throughout.
+3. **The `list` and `ready` rows carry ONE note, spelled identically**
+   (`:1443`, `:1444`), rather than one row stating the rule and the other
+   pointing at it. The two flags are the same filter on the same domain and
+   are read one at a time; a cross-reference between adjacent rows would
+   save four lines and cost the reader the lookup. `ready`'s row adds one
+   sentence the `list` row cannot carry — this is that verb's first refusal
+   of any kind from its own body.
+4. **The `story` row states the printed form and the unchanged `--json`**
+   (`:1453`), ahead of the sentence about which transitions append a
+   worklog row. Unpinned choice 2 is taken as recommended: `story add`
+   joins the six transitions, so the shape is one shape.
+5. **§4, §5, §6.1, §6.3, §6.4, §10, §11.1 and §14 are untouched**, as the
+   proposal excludes, and so is `internal/schema/ddl.sql`. No schema change,
+   no schema-version bump, no dump migrates.
+6. **`docs/v0-entity-state-reference.md` rev 17 → 18, three places, and no
+   entry opens or closes.** E-EPIC's **Identity** field states the epic half
+   of the naming convention this document had inherited the specification's
+   silence on; E-STORY's **Identity** field states what the split pair does
+   with the tolerance and what the story verbs print; §9's `list` / `ready`
+   row states the refusal, in its "what it is" cell rather than its
+   "Ordering / caps" cell — a refusal is not an ordering. The revision note
+   is at `:316`. No `SS-n`/`T-n` id is added, removed or renumbered.
+7. **`docs/v0-test-design.md` rev 30 → 31, two rows added
+   (`TC-REG-31` `:3321`, `TC-REG-32` `:3322`), none rewritten and none
+   reclassified.** Two rather than the proposal's ten obligations because
+   §10's derivation is one case per adjudicated defect task and unpinned
+   choice 9 takes two rows for the two tasks; obligation 1's registry-driven
+   case is one row inside `TC-REG-31`, per unpinned choice 8, and the other
+   eight obligations are its checklist items — the shape `TC-REG-06` already
+   uses for a bundle. Obligations 10, 11 and 12 are instructions to the
+   applier, not cases: 10 is discharged by the naming paragraph of §10
+   (`:3280`), 11 by leaving five rows untouched, 12 by editing four fixture
+   lines. §13's counts were recomputed by `scripts/check-test-design.py`,
+   never by hand: 1683 cases, `TC-REG` 30 → 32, `regression` 30 → 32;
+   `contract` and `char` unmoved. The revision-history entry is at `:406`.
+8. **`internal/scaffold/templates/PROMPT.md` gains three sentences, not
+   one** (`:194`), unpinned choice 6 taken as recommended and slightly
+   widened. One sentence states the tolerance; the second says the token
+   every epic verb prints is a token every slug door takes, which is the
+   fact the contradiction cost the reader; the third states the
+   one-directionality, without which an agent reading the tolerance would
+   try `show demo` next. The two installed copies were regenerated by
+   copying the template, and `make check-copies` is green.
+
+## Application addendum, code side (2026-08-13)
+
+Each item is an implementation judgment the proposal did not pin.
+
+1. **Unpinned choice 3's remaining fork is taken as recommended: a
+   declarative marker on `cli.Sub`, honoured by the dispatcher.** `Sub`
+   gains `EpicSlug bool` and `EpicFlags []string`
+   (`internal/cli/cli.go:56-57`), and `normalizeEpicTokens`
+   (`internal/cli/dispatch.go:119`) applies the strip to every marked value
+   of one invocation at a single point in `runSub` (`:97`), between the
+   version gate and `sub.Run`. The registry is where a door already declares
+   its shape, and the marker makes the tolerance structural: a door that
+   marks nothing is not stripped, and one that marks a positional it does
+   not take, or a flag it does not declare, is refused at REGISTRATION
+   (`checkEpicMarkers`, `internal/cli/cli.go:125`) rather than silently
+   never stripped. Twenty-two markers, eighteen positional and four flag.
+2. **The strip's refusal sits AFTER the version gate, not with the §3.2
+   shape work.** Arity and flag-parse refusals precede the gate because they
+   are shape; this one is a value-domain refusal at exit 1, and §6.1's rule
+   that every verb begins with the version gate is what puts it below.
+3. **The refusal's other half is `respell`
+   (`internal/cli/dispatch.go:209`), and it is the one part of this landing
+   the proposal's structure did not supply.** The proposal requires both
+   that every door below the strip see only the stripped value and that a
+   refusal quote the caller's own spelling; those two cannot both hold
+   inside a verb body that was handed the stripped value. So the
+   de-normalization sits at the same single point as the normalization: on
+   the way out, the `%q`-quoted stripped token is replaced by the `%q`-quoted
+   typed one, after the same 40-rune clip every echoing door already applies
+   (`bounded`, `internal/verb/tasks.go`; `clip`, `internal/cli/dispatch.go`).
+   Only the quoted form is substituted — a message naming the epic in the
+   prefixed `epic:%s` shape is already correct — and nothing happens at all
+   when no strip fired. The alternative considered and rejected was
+   threading the typed spelling through every refusal site below: eight
+   functions across five files would have carried a parameter used only for
+   a message, and the `%q` sites are already a single funnel by convention.
+   Two consequences are recorded rather than discovered later. First, the
+   substitution reaches a quoted slug ANYWHERE in the message, including the
+   route advice `worklog add`'s refusals compose — `story ready "epic:demo"
+   "S1"` where the caller typed the prefix — which is the wanted answer,
+   the advice then being a command the caller can run as typed. Second, its
+   bound: a message quoting some OTHER value that happens to equal the
+   stripped slug is respelled too. The only reachable instance is an epic
+   and a story sharing a name (`story ready epic:S1 S1` refusing `no story
+   "S1" in epic "S1"`), which is cosmetic, confined to a refusal, and
+   cheaper than the alternative — a message that names a working spelling
+   as the one that failed.
+4. **The strip's own refusal names the door**
+   (`stripEpicPrefix`, `internal/cli/dispatch.go:181`): `epic show: "epic:"
+   carries no slug; an epic is named SLUG or epic:SLUG`. The door prefix
+   follows every other dispatcher-composed refusal; the code is `usage` and
+   the status is 1, as the proposal's transcript states, which is why the
+   error is built literally rather than through `Usage` (that helper is the
+   exit-2 shape refusal).
+5. **Unpinned choice 4 is taken as recommended, with one exclusion.**
+   `epic create`'s kebab refusal names both spellings
+   (`internal/verb/epics.go:108`); `refuseSlugBound` does not. That refusal
+   names a LENGTH, not a spelling — a caller who broke the 64-rune bound did
+   not guess a third form — and appending the closed list there would
+   answer a question the caller did not ask.
+6. **Unpinned choice 5 is taken as recommended: the reference doors'
+   teaching refusal is extended in `ref`** (`prefixedForms`,
+   `internal/ref/ref.go:110`), so all five doors that quote that package's
+   text improve together. It fires only where the token is a lawful kebab
+   slug — the case the proposal names — so `show 'a b'` still gets the bare
+   `invalid reference`. `internal/ref` gains one import,
+   `internal/textrules`, rather than a second copy of §4's grammar; that
+   package is a leaf of the same kind and imports nothing of `ref`'s.
+7. **Unpinned choices 1 and 2 are taken as recommended.** `epic create`
+   joins the tolerance, so the rule is "every door that takes a slug"; and
+   `story add` joins the six transitions in the printed form
+   (`internal/verb/stories.go:181`, `:270`, `:326`, `:355`, `:385`, `:425`,
+   `:460`).
+8. **`checkEpicFilter` (`internal/verb/tasks.go:695`) is one function on both
+   doors**, called inside each verb's `Read` body before its query. It is
+   `checkStatusFilter`'s argument on the sibling flag and says so in its own
+   comment, including the difference that makes it cost a query: an epic's
+   domain lives in the database, not in a compile-time slice.
+9. **The registry-driven obligations live in a new suite,
+   `test/epicslug`**, beside `test/jsonsweep` for the same reason that one
+   exists: it drives the SHIPPED catalog through `test/scratch` and asserts
+   a contract over the whole registry. The positive case runs one script
+   twice — once bare, once prefixed — and requires the two runs to agree
+   step by step on stdout and exit code and to leave the same tracked dump.
+   Timestamps are normalized away before that comparison and nothing else
+   is: two runs are two moments, and the alternative (a fixed clock) would
+   be a test hook in production code. The refusal sweep reuses the same
+   step table, so the two tables cannot drift.
+10. **The surface obligations live in two e2e fixtures**, named for their
+    lead ids: `TC-REG-31-story-verbs-print-the-reference-form.txtar` carries
+    the printed form, the round trip, the unchanged `--json`, the split pair
+    and the reverse tolerance's negative control; and
+    `TC-REG-32-epic-filters-refuse-an-unknown-slug.txtar` carries the two
+    filters. They are e2e rather than in-process because what they assert is
+    what a caller SEES — stdout shape and exit code — and because the
+    `link archive` control needs a real artifact on a real path root.
+11. **Obligation 12's four fixture lines were edited, and they were not
+    failing.** `stdout` patterns in txtar are unanchored regexes, so
+    `shapes/S1 -> DONE` still matched inside `epic:shapes/S1 -> DONE`; the
+    lines were edited anyway, because a pattern that matches a substring of
+    the new spelling pins nothing. The two neighbouring lines that already
+    assert `epic:SLUG/SID` (`TC-REG-03:28`, `TC-OBS-115:28`) are untouched
+    and green.
+12. **`internal/cli`'s `Register` and `dispatch` each lost a branch to a new
+    helper** (`checkSubs`, `internal/cli/cli.go:102`; `runSub`,
+    `internal/cli/dispatch.go:97`). This is a measured gate requirement, not
+    a preference: both reached cyclomatic complexity 11 against the `cyclop`
+    ceiling of 10. Both extractions are behaviour-preserving.
+13. **No schema change, no schema-version bump, no dump migrates**;
+    `internal/schema/ddl.sql`, `internal/rules/rules.go` and
+    `internal/verb/import_insert.go` are untouched, and no stored value
+    moves. `make gates` exits 0.

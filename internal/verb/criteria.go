@@ -78,7 +78,7 @@ func CriteriaVerbs() []cli.Verb {
 	var text, criterion, evidence string
 	return []cli.Verb{{Name: "criteria", Subs: []cli.Sub{
 		{
-			Name: subAdd, Arity: 1, Usage: "criteria add SLUG --text|--criterion T [--json]",
+			Name: subAdd, Arity: 1, EpicSlug: true, Usage: "criteria add SLUG --text|--criterion T [--json]",
 			Flags: func(fs *flag.FlagSet) {
 				fs.StringVar(&text, criterionName, "", "the criterion (prefix '$ ' makes it runnable)")
 				fs.StringVar(&criterion, criterionAlias, "",
@@ -93,20 +93,20 @@ func CriteriaVerbs() []cli.Verb {
 			},
 		},
 		{
-			Name: metName, Arity: pairArity, Usage: "criteria met SLUG SEQ --evidence E [--json]",
+			Name: metName, Arity: pairArity, EpicSlug: true, Usage: "criteria met SLUG SEQ --evidence E [--json]",
 			Flags: func(fs *flag.FlagSet) { fs.StringVar(&evidence, "evidence", "", "why it is met (required)") },
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return criteriaMet(e, pos[0], pos[1], evidence)
 			},
 		},
 		{
-			Name: "check", Arity: 1, Usage: "criteria check SLUG [--json]",
+			Name: "check", Arity: 1, EpicSlug: true, Usage: "criteria check SLUG [--json]",
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return criteriaCheck(e, pos[0])
 			},
 		},
 		{
-			Name: subEdit, Arity: pairArity,
+			Name: subEdit, Arity: pairArity, EpicSlug: true,
 			Usage: "criteria edit SLUG SEQ --text|--criterion T [--json]",
 			Flags: func(fs *flag.FlagSet) {
 				fs.StringVar(&text, criterionName, "", "the replacement criterion (prefix '$ ' makes it runnable)")

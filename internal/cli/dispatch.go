@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -86,7 +87,142 @@ func dispatch(r *Registry, e *Env, args []string) error {
 		return err
 	}
 
-	return sub.Run(e, pos, fs)
+	return runSub(e, verb, sub, pos, fs)
+}
+
+// runSub is the last two steps, kept together because they are one rule read
+// in both directions: §6.2's strip normalizes every epic-naming token on the
+// way in, and respell puts the caller's own spelling back into whatever
+// refusal comes out.
+func runSub(e *Env, verb *Verb, sub *Sub, pos []string, fs *flag.FlagSet) error {
+	pos, typed, err := normalizeEpicTokens(verb, sub, pos, fs)
+	if err != nil {
+		return err
+	}
+
+	return respell(sub.Run(e, pos, fs), typed)
+}
+
+// epicPrefix is §4's epic reference head, the one spelling §6.2's strip
+// removes: exact case, leading only.
+const epicPrefix = "epic:"
+
+// epicToken records one normalization: what the caller typed, and the value
+// every door below saw instead. It exists so a refusal can quote the
+// caller's own spelling — the strip moves the lookup, not the message.
+type epicToken struct{ typed, normal string }
+
+// normalizeEpicTokens is §6.2's ONE strip point: every marked value of this
+// invocation, positional and flag alike, in one place above the verb bodies.
+// No door can order its lookup before the strip, and a door that gains the
+// marker tomorrow inherits the rule rather than a call it might forget.
+func normalizeEpicTokens(v *Verb, s *Sub, pos []string, fs *flag.FlagSet) ([]string, []epicToken, error) {
+	var typed []epicToken
+	if s.EpicSlug {
+		normal, stripped, err := stripEpicPrefix(v, s, pos[0])
+		if err != nil {
+			return nil, nil, err
+		}
+		if stripped {
+			// The slice is rebuilt rather than written through: `pos` is a
+			// window on the caller's argv, and a dispatcher that edited argv
+			// in place would hand its next reader a value nobody typed.
+			out := make([]string, len(pos))
+			copy(out, pos)
+			out[0] = normal
+			typed = append(typed, epicToken{typed: pos[0], normal: normal})
+			pos = out
+		}
+	}
+	if err := normalizeEpicFlags(v, s, fs, &typed); err != nil {
+		return nil, nil, err
+	}
+
+	return pos, typed, nil
+}
+
+// normalizeEpicFlags applies the same strip to a marked flag's PARSED value,
+// which is why `--epic epic:SLUG` and `--epic=epic:SLUG` are one invocation:
+// the stdlib parser has already reduced both spellings to the same value by
+// the time this runs, so a rule written over the value cannot depend on which
+// of two equivalent spellings the caller typed.
+func normalizeEpicFlags(v *Verb, s *Sub, fs *flag.FlagSet, typed *[]epicToken) error {
+	for _, flagName := range s.EpicFlags {
+		f := fs.Lookup(flagName)
+		if f == nil {
+			continue // the registry refused this at startup; nothing to strip
+		}
+		normal, stripped, err := stripEpicPrefix(v, s, f.Value.String())
+		if err != nil {
+			return err
+		}
+		if !stripped {
+			continue
+		}
+		*typed = append(*typed, epicToken{typed: f.Value.String(), normal: normal})
+		if err := fs.Set(flagName, normal); err != nil {
+			return Usage("%s: --%s: %v", name(v, s), flagName, err)
+		}
+	}
+
+	return nil
+}
+
+// stripEpicPrefix removes ONE leading `epic:` and reports whether it did.
+//
+// The rules are the amendment's, and each has a reason the code cannot infer:
+// once, so `epic:epic:demo` becomes `epic:demo` and is refused rather than
+// quietly becoming a different epic's name; leading and exact-case, because
+// §4 fixes the reference head as the literal `epic`; and a value that becomes
+// EMPTY by stripping is refused here rather than handed on, because the empty
+// string is §6.1's absent-flag sentinel and `list --epic epic:` would
+// otherwise print the whole backlog at exit 0. A value that was empty BEFORE
+// the strip carries no prefix, is untouched, and keeps that sentinel meaning.
+func stripEpicPrefix(v *Verb, s *Sub, value string) (string, bool, error) {
+	if !strings.HasPrefix(value, epicPrefix) {
+		return value, false, nil
+	}
+	normal := value[len(epicPrefix):]
+	if normal == "" {
+		return "", false, &CodedError{
+			Code: "usage",
+			Message: fmt.Sprintf("%s: %q carries no slug; an epic is named SLUG or epic:SLUG",
+				name(v, s), clip(value)),
+			Status: exitRefusal,
+		}
+	}
+
+	return normal, true, nil
+}
+
+// respell restores the caller's own spelling in a refusal the doors below
+// composed from the stripped value. It is the strip's other half and sits at
+// the same single point: `epic show epic:ghost` refuses `no epic
+// "epic:ghost"` exactly as it did before the tolerance existed.
+//
+// The alternative — echoing the residue — mis-teaches: `epic:epic:demo`
+// strips once to `epic:demo`, which this amendment makes a VALID spelling, so
+// the refusal would print a working spelling as the one that failed. Only the
+// %q-quoted form is substituted, and only after the same 40-rune clip every
+// echoing door already applies, so a message that names the epic in the
+// prefixed `epic:%s` shape is already correct and is left alone.
+func respell(err error, typed []epicToken) error {
+	if err == nil || len(typed) == 0 {
+		return err
+	}
+	var coded *CodedError
+	if !errors.As(err, &coded) {
+		return err
+	}
+	message := coded.Message
+	for _, t := range typed {
+		message = strings.ReplaceAll(message, strconv.Quote(clip(t.normal)), strconv.Quote(clip(t.typed)))
+	}
+	if message == coded.Message {
+		return err
+	}
+
+	return &CodedError{Code: coded.Code, Message: message, Status: coded.Status}
 }
 
 // parseFlags runs §3.2 (b) and (c) plus (a)'s back half: parse errors are
