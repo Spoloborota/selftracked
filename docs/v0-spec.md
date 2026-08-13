@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.80 — for owner review.**
+Status: **DRAFT, revision 3.81 — for owner review.**
 
 ## Revision history
 
@@ -420,7 +420,18 @@ corpus to the outlier. Nothing else in the document moved, no sentence was
 reworded, and no normative statement changed — the delta is presentational
 in both halves, which is why the number moves by a hundredth and no
 amendment stands behind it
-(rev 3.80) → this revision.
+(rev 3.80) → the write-time text rules gain a bound and a detection half:
+§4 bounds every identifier and refuses a story id past the int64 ceiling,
+§8.1 names the write-time text rules as a class whose detection half is
+§7's new **R17** — a Go-judged re-check of every stored value, red, in
+`verify` and `--fast` and never in the `DBOnly` set — and §11.1 bounds
+what the session-start channel, the generated `STATE.md` and every
+message quoting a stored value may emit, §6.1's error convention pointing
+at that bound (`text-rules-gain-a-bound-and-a-detection-half`, §§4, 6.1,
+7, 8.1, 11.1; one joint owner ruling on three tasks, each half
+**user-signed 2026-08-13**; spec-side only, the code half routed as its
+own task)
+(rev 3.81) → this revision.
 
 ## Markers and provenance
 
@@ -669,6 +680,19 @@ kebab-case, permanent. Story ids `S<number>` per epic; `V-<number>` reserved
 for post-close validation worklog rows. Scopes exist for multi-root
 repositories (e.g. a monorepo whose subprojects each keep a `research/`);
 single-root classes use the default scope `''`.
+
+**Every identifier is bounded.** An epic slug is 1–64 runes of the kebab
+grammar above; an artifact `class` is 1–64 runes and its `scope` 0–64 (the
+empty default scope included); an artifact relpath and a `path_dictionary`
+root are 1–512 runes. A story id is `S` followed by a decimal number in
+`[1, 2^63-1]` — twenty characters at the ceiling — and there is
+deliberately **no big-integer story id**: `story add` against an epic whose
+highest story number is already at that ceiling **refuses**, with a message
+the tool composes naming the epic and the ceiling (amendment
+`constraint-refusals-compose-their-messages`), never a driver CHECK string
+and never an infrastructure error. Every bound is enforced at every write
+door — the verbs and `import` — and **re-checked afterwards by §7's R17**,
+because §8.5's loader seats rows no write door ever saw.
 
 ---
 
@@ -1108,7 +1132,12 @@ CREATE VIEW v_backlog AS
 - Binary `selftracked`; alias `strk` **[DECIDED]** (D3: `st`/`stk` were
   disqualified by collision evidence — forks research doc; owner picked
   `strk` over `sdt`/none).
-- `--json` on every verb; errors as `{"error":{"code","message"}}`. The flag
+- `--json` on every verb; errors as `{"error":{"code","message"}}`. **What
+  that `message` may quote is bounded by §11.1's render bound** (amendment
+  `text-rules-gain-a-bound-and-a-detection-half`), argv token and stored
+  value alike; it is stated here rather than only under a SessionStart
+  heading, because a message rule living there is one a reader of the error
+  convention will not find. The flag
   is honoured on **success** by every registered sub, not only on refusal
   (amendment `json-success-shapes-are-stated`): a successful run under
   `--json` writes **a single JSON document** to stdout and nothing beside
@@ -1395,7 +1424,10 @@ foreign_key_check` (the former does not cover FKs — research doc); `--fast`
 (the pre-commit path) = `quick_check` + `foreign_key_check` + every pure-SQL
 Stage-1 rule (R4, R6–R10, R12 — cheap queries needing no serialization and no
 filesystem/git access; R4's correction-row structure check among them, so a
-malformed correction is caught at the commit boundary) + R15. It skips
+malformed correction is caught at the commit boundary) + R15, and R17 —
+which fetches by SQL but judges in Go (its own row states why) and joins
+the fast set on the same grounds: cheap, serialization-free, no
+filesystem/git access. It skips
 only the serialization-bound rules (R1, and R14 folded into it) and the
 filesystem/git-bound ones (R2, R3, R5, R11, R13). R10 joined the fast set
 with amendment `r10-sees-the-window-it-was-meant-to-watch`: it is pure-SQL
@@ -1435,8 +1467,14 @@ Stage 1:
 | R13 | Advisory: OPEN tasks with no **live** `home` link — an archived home is history, not a home: R3 stops checking an archived artifact's existence, so counting one here would let an OPEN task hold a home pointing at a deleted file with no signal anywhere (amendment `r13-counts-live-homes`) |
 | R15 | Advisory: pending `.selftracked/skip-pending` marker (unconverted gate skip) |
 | R16 | Advisory: a CLOSED epic no longer satisfies the conditions it was closed on — a non-terminal story, a task in OPEN/IN-REVIEW/NEEDS-TRIAGE homed to it, or a criterion with stored `met = 0`. Scoped to epics THIS tracker closed (an `epic` event carrying the close stamp): one that arrived CLOSED through `import` never passed the gate, so there is no claim to re-check. It re-executes nothing — `met` is read as stored, because reusing close condition (3)'s engine would run repo-state shell commands inside `verify`, which its read-only connection forbids and whose execution surface `verify` must not own (amendment `terminal-epic-conditions-stay-true`). **Every finding names its repair** (amendment `r16-reports-only-what-a-verb-can-clear`): the homed task → `edit <id> --detach` or set it terminal; the non-terminal story → `story dissolve <slug> <sid> --why …`, the carve-out §6.4 opens for exactly this; the unmet criterion → **no verb writes that state** on a verb-closed epic (`criteria add`/`met` refuse, `criteria check` is report-only, `import` refuses to re-declare an existing epic), so the clause is a raw-SQL signature of R12's family and says so. The condition's **ordinary producer is a repeat or delta `import`** (amendment `guide-documents-the-format-and-the-remote`): a corpus that omits an epic from its `epics` list and merely references the slug from a story or a task inserts those children under an epic a verb has closed (a corpus that re-declares the epic is refused `epic-exists`, so the seam is exactly the children-only shape) — and because R16 is **advisory**, the operator's only notice is a line `verify` prints and no commit ever fails on. The migration guide states this where an operator meets it |
+| R17 | Every **stored** value satisfies the write-time text rule it was written under (§8.1): no text column holds a C0 control character or DEL — NUL (`0x00`) is a member of that checked set, and it is deliberately that set and not the wider Unicode `Cc` category, amendment `the-control-character-gate-names-its-set` — and every identifier matches §4's grammar **and** its bound: the epic slug's kebab shape and 64-rune bound, the story id's `S<decimal>` inside the int64 ceiling, the artifact class/scope/relpath and the path-dictionary root inside theirs. The rule **fetches raw values in SQL and judges them in Go**: SQL selects each text column, and the verdict is computed rune-wise by the same predicate family the write-time gate uses — control-set membership, §4's grammar regexp, rune-count bounds — so the grammar re-check is the write door's own predicate rather than a second, weaker one. A **pure-SQL** predicate is excluded and the reason is stated so it is not re-invented: on this project's driver SQLite's text functions (`LENGTH`, `GLOB`, `LIKE`, `substr`) treat a stored TEXT value as NUL-terminated, so a value prefixed with `0x00` reads as empty to all of them while the bytes are genuinely stored — a SQL scan would report neither its control bytes nor its length. The same choice closes the story-id tail: the shape is re-checked in Go and not by `ddl.sql`'s `CHECK (id GLOB 'S[0-9]*')`, whose `*` constrains nothing after the first digit. **Red.** Runs in full `verify` **and** in `--fast` — a scan of the text columns — but is **not** in the `DBOnly` set, which is R4's placement exactly (`internal/rules/rules.go:24-29,48-50`) and is load-bearing in both directions: `load` runs `DBOnly` alone (§8.5), and §8.5's door is bounded to grammar and execution posture by ratified decision, so R17 must not enter it; and R1's second conjunct is gated on the `DBOnly` members (amendment `r1s-second-conjunct-gate-is-stated`), whose loader re-run would re-name a precisely named violation as an unhelpful "does not rebuild". **No verb can produce a finding here** — that is the rule's subject, and the R9 precedent it is built on: the state arrived through `load` or through raw SQL. Each finding says so and names the repair **at the source**, per R16's convention that a finding states what can and cannot clear it: re-write the value through its owning verb where one exists; where none does — a slug is permanent (§4) — repair the corpus and re-import, or repair the dump and `load --force`. A tracker that already carries such a value therefore goes **red on its first `verify` after this rule ships**, with the finding stating that no verb wrote it. The finding **bounds and escapes what it quotes**: the offending value is clipped to §11.1's identifier bound and a control byte is rendered as `0x%02x`, never emitted raw — a report that reproduced the flood it detects, or that pushed a control byte into the operator's terminal, would be the defect's second copy |
 
 Every rule ships with a red fixture; a gate that cannot fail is decoration.
+**R17's fixture is built the only way its state is reachable**: a crafted
+dump `load`ed into a scratch tracker — plain `load`, no `--force`, the
+shape #72 reproduced — and then verified. One row per clause. A fixture
+that reached the state by raw SQL would test the rule against a state the
+rule's own message says arrives another way.
 The one textual matcher among the rules (R11) additionally ships a **variant
 table**: the canonical chaining line, common hand-edited spellings (quoted
 path, `sh`-prefixed, variable-prefixed), a whole-line `#`-commented reference
@@ -1495,7 +1533,14 @@ U+2028/U+2029 pass through as the ordinary text they are to this
 serializer — amendment `the-control-character-gate-names-its-set`); NULL
 emitted only for `tasks.dup_of`,
 `tasks.epic` and `worklog.corrects` — the three columns §5 permits to store
-it; no PRAGMAs ever.
+it; no PRAGMAs ever. These **write-time text rules** — this
+control-character gate and §4's identifier grammar and bounds — constrain
+what a **verb** may write, and nothing more. §8.5's loader validates
+statement shape and literal token form, not value domains, so a dump can
+seat text no verb would have accepted; §7's **R17** is this class's
+detection half. It is stated at the class rather than at either rule,
+because both were bypassed through the same door and a detection half
+written for one of them is one the next rule does not inherit.
 
 ### 8.2 Review surface — honest claims
 
@@ -2237,6 +2282,49 @@ the only prose-class payload in the contract. Note/verdict/reason/DoD text
 never rides in `prime` (fetched per entity via `show`/`log`); that exclusion
 is part of what keeps `prime` output O(active), never O(history), at any
 repo age (D15).
+
+**Every rendered value is bounded.** `prime` — both the JSON payload and
+the human digest — the generated `STATE.md`, including its Recent-activity
+section, and every message quoting a **stored** value clip what they emit:
+a prose-class value (`epics_active[].goal`, `sprint_goals[].title`, and the
+`events.detail` STATE.md prints verbatim) at **1024 runes**; an
+identifier — slug, story id, class, scope, relpath, path root — at **its
+own §4 bound**, 64 runes for a slug, class or scope and 512 for a relpath
+or a path root; the argv tokens §6.1's refusals already clip stay at their
+landed **40**. Each cut falls on a **rune boundary**, never mid-codepoint,
+and a clipped value carries the trailing `…` marker §5.9's `detail`
+convention already uses, so a clipped value is visibly clipped and no
+consumer mistakes a prefix for the whole. The bound sits on the **sink**,
+not only on the write doors, for two reasons that are separately
+sufficient: §4's identifier bound alone is measurably insufficient — a
+lawful 18-rune slug carrying a 500 KB `goal` floods the same channel, and
+`epics_active[]` is uncapped by §2 — and only a sink bound covers the
+values §8.5 seated that no write door ever saw.
+
+Two costs are accepted with it, both stated rather than absorbed. **§2's
+"nothing hides" is traded at the margin**: a goal past 1024 runes reaches
+the session truncated, and its full text is one `epic show` away. That is
+the trade this ruling makes deliberately — an unbounded channel hides
+everything by being unreadable, which is the worse form of the same
+failure. And the bound is per **value**, not per payload: `prime` stays
+O(active) in the **number** of entries, which §2 requires, so a tracker
+holding very many ACTIVE epics still renders a large payload. That count
+axis is **not closed here**.
+
+Identifiers clip at §4's own bound and not at that 40 because it makes the
+render bound invisible to lawful data — **no value a verb could have
+written is ever altered by the renderer**. A §4-legal slug is at most 64
+runes, so it always renders whole, and `prime --json` keeps round-tripping:
+an agent that reads `epics_active[].slug` and feeds it back to `epic show`
+gets a token that still matches its row. Only an over-bound value clips,
+and an over-bound value is by construction one no write door accepted — a
+load-seated value R17 already reports red. One residue is accepted with
+that: two distinct slugs sharing their first 64 runes still render alike,
+but such a pair is illegal under §4 in both members, so the ambiguity
+exists only on a tracker `verify` is already calling red. The 40 keeps
+exactly its landed meaning — the argv tokens a refusal echoes — and is not
+extended to stored values, where a second constant for the same class would
+be a second convention.
 
 **The `instance` identity** (amendment `a-tracker-carries-a-name`). No
 verb used to say which tracker it was operating on, and the failure that

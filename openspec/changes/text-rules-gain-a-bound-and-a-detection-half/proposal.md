@@ -16,8 +16,9 @@ Status: **accepted** · one **joint** ruling on three tasks, each half
 #72 (the detection half), #73 (the stored-value half, option C), #71
 (the ceiling, "follows #73's bound") · review tier FULL (plan §5, D-EP7)
 · raised 2026-07-26 by tasks #71/#72/#73 under epic `hardening` ·
-**not yet applied to the spec**: this document is the proposal the three
-rulings direct, and the spec text lands after its critic round.
+**applied rev 3.81 spec-side** (§§4, 6.1, 7, 8.1, 11.1) on 2026-08-13; the
+code half — R17 and its fixtures, the render clip, the write-door bounds
+and the two remaining raw-echo sites — is routed as its own task.
 
 Two halves of the same tasks have **already landed in code** and are
 ratified rather than proposed here: #73's refusal-**echo** half
@@ -444,3 +445,45 @@ All commands run this pass, in this repository.
   #73 in the tracked dump (`grep -o "INSERT INTO tasks (…) VALUES (7[123],…"
   .selftracked/dump.sql`), each recording the 2026-08-13 user-signed
   ruling this proposal implements.
+
+## Application addendum (2026-08-13, spec-side application)
+
+Recorded at application time, when the proposal's wording met the live
+document:
+
+1. **§7's `--fast` enumeration edited for self-consistency.** The
+   pre-existing sentence defined the fast set as "every pure-SQL Stage-1
+   rule (…) + R15"; R17 joins the fast set and is deliberately not
+   pure-SQL, so the enumeration gained "…and R17 — which fetches by SQL
+   but judges in Go (its own row states why) and joins the fast set on
+   the same grounds". Without this the section contradicted its own new
+   row. This edit is part of this amendment's application, not a separate
+   change.
+2. **§8.1 placement.** The control-character parenthetical sits mid-list
+   in the serializer's semicolon-joined clause chain; inserting directly
+   after it would sever that chain, so the class sentence landed at the
+   end of the same single body paragraph.
+3. **§6.1 anchor.** No single bullet fixes a refusal's code, exit and
+   message composer at once; the pointer clause landed on the literal
+   error-shape bullet, so the render bound governs every refusal message.
+4. **Accepted style divergences** (veto welcome): the applied R17 row
+   keeps its `internal/rules/rules.go` citation with line numbers, and
+   the fixture obligation names task #72 in body text — both against the
+   document's usual habit (one line-numberless Go citation; task ids only
+   in revision history). Kept because the proposal's critic-verified
+   wording is quoted verbatim.
+5. **R17 row punctuation.** The applied row drops the proposal's
+   sentence-final period before the closing `|` — no cell in §7's table
+   ends with one.
+6. **§11.1's third paragraph.** The "no value a verb could have written
+   is ever altered by the renderer" invariant lives in this proposal's
+   rationale, not in a quoted block; the application promotes that
+   rationale to normative text as a third paragraph, minus its two
+   line-numbered code citations (they age; the row's own file citation
+   stands), and deliberately does not land the "Why 1024" measurement
+   paragraph (population counts anchored to a dump hash age too).
+7. **Item 1's inserted clause, full text.** The fast-set insertion ends
+   "…and joins the fast set on the same grounds: cheap,
+   serialization-free, no filesystem/git access." — the tail clause
+   restates the enumeration's own grounds and is part of the applied
+   sentence.
