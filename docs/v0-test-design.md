@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 24, 2026-08-11.
+Revision 25, 2026-08-13.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -261,6 +261,40 @@ missing; the `<N>` placeholder in each cell — inside `schema v<N>` in the
 first and `criterion <N>` in the second — now carries backticks of its
 own. Beyond those two cells no line moved and nothing was reworded, and
 section 13's counts are untouched.
+Revision 25 records the twentieth landing, the code half of the amendment
+`text-rules-gain-a-bound-and-a-detection-half` (spec rev 3.81, commit
+`72de5af`), whose own application addendum routes this document as the
+follow-up. **Thirty-three rows are ADDED** and none is removed. R17, the
+detection half of the write-time text rules, is covered by
+`TC-OBS-94`–`TC-OBS-104`: one row per clause of the rule (control character,
+the NUL a SQL predicate cannot see, the kebab grammar, the five identifier
+bounds, the story id the schema's `GLOB` admits), the repair clause every
+finding carries, the safety of the rule's own output asserted on bytes, its
+quoting rule, its green side including this repository's own tracked dump,
+its partition membership asserted directly rather than inferred, and the
+joint load-then-`verify` reproduction. §11.1's render bound is covered at
+`TC-OBS-105`–`TC-OBS-107` (`prime --json` and the human digest) and
+`TC-OBS-108`–`TC-OBS-110` (`STATE.md`, both of its sinks, the
+Recent-activity `detail` included), each set carrying the invariant in the
+other direction — a value a write door would have accepted is never altered
+by a renderer. §4's bounds at the write doors are `TC-EPIC-167`,
+`TC-PATH-40`–`TC-PATH-42`, `TC-ALINK-22`/`TC-ALINK-23` and
+`TC-IMP-66`–`TC-IMP-68`; the story-id ceiling is `TC-STORY-111` with the id
+domain at `TC-STORY-112`; the shared predicate both halves call is
+`TC-EPIC-168` (shape and bound are separate questions) and `TC-DISP-47` (the
+control set and the rune-counted position); and the dispatcher's four
+argv echoes, the echo half's residue, are `TC-DISP-44`–`TC-DISP-46`.
+Three rows are edited to say what the landing made true rather than what
+preceded it: `TC-OBS-45` and `TC-OBS-50` name R17 in the full partition and
+in `--fast` — the fast set is no longer "every pure-SQL Stage-1 rule + R15",
+R17 fetching by SQL and judging in Go — and `TC-REG-18`'s case records that
+its long-story-id leg no longer reaches the echo path it was written for,
+§4's bounds now refusing that id at the identifier battery first; the
+fixture's slug leg was re-seeded inside the 64-rune bound and the story-id
+assertion moved to `TC-IMP-67`. Section 12 loses the slug-kebab half of one
+omission row, the grammar having gained a stated gate at both layers. No
+class changes — every added row is `contract` — and section 13's counts are
+recomputed by the script.
 
 ## 1. How to read this document
 
@@ -665,6 +699,8 @@ one case per cell, fourteen write classes across six state columns.
 | TC-EPIC-163 | `E-EPIC / observation: R16 reads met as stored` | contract | cli | verb-closed epic whose runnable criterion stores `met = 1` while its command would now fail → `verify` → R16 is silent and executes nothing | spec:§7 R16 |
 | TC-EPIC-164 | `E-EPIC / observation: R16 ordinary producer` | contract | cli | verb-closed epic; delta corpus omitting it from `epics` but referencing the slug from a story and a task → `import` then `verify` → children inserted, R16 reports, exit code unaffected (advisory) | spec:§7 R16 |
 | TC-EPIC-165 | `E-EPIC / invariant (e) — R12 matching event` | contract | unit | epic forged into a terminal status by raw SQL, holding nothing but its `epic create` row → `verify` → R12 red: `create`, `close` and `dissolve` share the one event name `epic`, so matching reads the detail's stamp and correlates it with the status the epic is IN — a close stamp on a DISSOLVED epic (and the reverse) is red too, while an `import` row matches on entity and event alone | spec:§7 R12 (rev 3.63), #135 |
+| TC-EPIC-167 | `E-EPIC / Creation (i), the slug bound` | contract | unit | seeded instance → `epic create` with a 65-rune slug → exit 1, JSON code `usage`, and a message the tool composed naming §4's 64-rune bound on an epic slug; no driver CHECK or `constraint failed` text, and the caller's own flood echoed no further than the argv bound | spec:§4, §6.1 |
+| TC-EPIC-168 | `E-EPIC / attributes: slug grammar and slug bound are separate questions` | contract | unit | the predicate the write door and §7's R17 share → a 65-rune run of lowercase letters is still kebab-shaped and is out of bounds, so a refusal can say which of the two a value broke; exactly 64 runes is in bounds, the bound being inclusive; `Not-Kebab`, `a--b` and `-a` fail the grammar at any length | spec:§4 |
 
 ### 3.2 TC-CRIT — E-CRIT (the reference §5.2)
 
@@ -927,6 +963,8 @@ flags naming a `stories` column get their own class representatives.
 | TC-STORY-108 | this reference §5.3.3 / `prime.notices[]` | contract | cli | ACTIVE epic whose only stories are DONE and DISSOLVED → `prime` → one `no-workable-story` notice; add a PLANNED story → the notice is gone | spec:§11.1 |
 | TC-STORY-109 | this reference §5.3.3 / R10(a) | contract | cli | the same epic → `verify` → R10(a) reports the condition and the exit code is unaffected, the rule being advisory | spec:§7 |
 | TC-STORY-110 | this reference §5.3.3 / default listings | char | cli | epic holding a DISSOLVED story → `list`, `epic list`, `epic show SLUG` → pin whether the DISSOLVED story appears | SS-21 |
+| TC-STORY-111 | E-STORY / Creation × the story-id ceiling | contract | unit | epic whose highest story number is already `S9223372036854775807` → `story add SLUG --title T` → exit 1, JSON code `ceiling`, and a composed message naming the epic, the saturated id, and that there is deliberately no big-integer story id; never the driver's account of `ddl.sql`'s `CHECK (id GLOB 'S[0-9]*')`, which the wrapped successor used to reach | spec:§4, §6.1 |
+| TC-STORY-112 | E-STORY / Attributes × `id` inside §4's int64 ceiling | contract | unit | the shared id predicate against the schema's own `CHECK (id GLOB 'S[0-9]*')`, whose `*` constrains nothing after the first digit: `S1` and `S9223372036854775807` accepted; `S1x` and `S1.5` — both admitted by the GLOB — refused, with `S0`, `S9223372036854775808`, a longer run of digits, a bare `S`, `V-1` and the empty string | spec:§4 |
 
 ### 3.4 TC-WLOG — E-WORKLOG (the reference §5.4)
 
@@ -1489,6 +1527,8 @@ TC-ART-39.
 | TC-ALINK-19 | this reference §6.2.1 / R13 | contract | cli | OPEN task with one live `home` link → `verify` → R13 green | spec:§7 |
 | TC-ALINK-20 | this reference §6.2.1 / R13 | contract | cli | OPEN task whose only `home` link points at an archived artifact → `verify` → R13 counts it home-less and reports | spec:§7 |
 | TC-ALINK-21 | this reference §6.2.1 / `show` | contract | cli | link created with a role → `show <id>` and `epic show SLUG` → the role is printed on the link row | spec:§6.2 |
+| TC-ALINK-22 | E-ALINK / Creation, the relpath bound | contract | unit | `link <id> CLASS:RELPATH --role home` with a 513-rune relpath → exit 1, code `usage`, the message naming 513 runes and §4's 512-rune bound | spec:§4, §6.1 |
+| TC-ALINK-23 | E-ALINK / Creation, the class bound | contract | unit | the same door with a 65-rune CLASS and a lawful relpath → exit 1, code `usage`, "is 65 runes; §4 bounds it to 64": a class and a relpath are separately bounded because they are separately shaped, one token-sized and one path-sized | spec:§4, §6.1 |
 
 ### 4.3 TC-PATH — E-PATH (the reference §6.3)
 
@@ -1559,6 +1599,9 @@ still pinning an open question.
 | TC-PATH-37 | this reference §6.3.1 / `paths ls` | contract | cli | seeded instance plus two added rows → `paths ls` → every registered row printed with its root and ephemeral flag | spec:§6.2 |
 | TC-PATH-38 | this reference §6.3.1 / `paths ls` | char | cli | many registered rows → `paths ls` → pin the ordering and whether any cap applies | SS-48 |
 | TC-PATH-39 | `E-PATH / paths move --with-files, git transport × an option-shaped root` | contract | unit | dictionary root spelled `-force` (in bound: §5.2 refuses absolute, escaping, whole-repo and backslash-bearing roots, not option-shaped ones), tracked, inside a git repository → `moveFiles` → `git mv -- <old> <new>` moves it as a PATH, and the control running the same two roots without the `--` is refused by git. ADR-0001 class 1 (widened 2026-08-10): a repository-supplied value must never reach git as an option | spec:§6.2, spec:§14, adr:0001 |
+| TC-PATH-40 | E-PATH / Creation, the class and scope bounds | contract | unit | `paths set` with a 65-rune CLASS, then again with a 65-rune SCOPE under a lawful class → exit 1 on each, JSON code `usage`, the message naming the measured 65 runes and §4's 64-rune bound on that token | spec:§4, §6.1 |
+| TC-PATH-41 | E-PATH / Creation, the root bound | contract | unit | `paths set CLASS ROOT` with a 513-rune ROOT → exit 1, code `usage`, "ROOT is 513 runes; §4 bounds a path-dictionary root to 512" | spec:§4, §6.1 |
+| TC-PATH-42 | `E-PATH / paths move`, the root bound | contract | unit | `paths move CLASS ROOT` with the same 513-rune ROOT → refused identically: §4's bound sits at every write door, not only at the first one a reader thinks of | spec:§4, §6.1 |
 
 ### 4.4 TC-META — E-META (the reference §6.4)
 
@@ -2389,6 +2432,9 @@ sampled as representatives, the other three being the same shape.
 | TC-DISP-22 | this reference §2.1 / A repeated scalar flag is last-wins, and undetected | contract | cli | `create --title first --title second` → exactly one task inserted, its title `second`, exit 0 | spec:§3.2 |
 | TC-DISP-23 | this reference §2.1 / A repeated scalar flag is last-wins, and undetected | contract | cli | `epic create SLUG --goal a --goal b` → the epic's goal is `b`, exit 0 — the rule holds on a subverb as on a bare verb | spec:§3.2 |
 | TC-DISP-24 | this reference §2.1 / A repeated scalar flag is last-wins, and undetected | contract | cli | structural claim: the repeat leaves `fs.Args()` empty, so TC-DISP-07's leftover guard cannot see it — assert exit 0 and an empty leftover set on TC-DISP-21's invocation | spec:§3.2 |
+| TC-DISP-44 | this reference §2.1 / Parse and usage errors are JSON, exit 2 — the echoed token | contract | unit | each of the four sites the dispatcher quotes a caller's token back from — an unknown verb, an unknown subverb, an unexpected trailing token, and a `-`-leading token that cannot be a first positional — driven with a 200 000-rune argument → the echo carries no more than the landed 40-rune argv bound §11.1 keeps, counted by an oracle that never calls the clip under test. The dispatcher runs before any verb, so no verb-level bound stands in front of it | spec:§6.1, §11.1 |
+| TC-DISP-45 | this reference §2.1 / Parse and usage errors are JSON, exit 2 — the echoed token | contract | unit | a token one rune past the bound → the echo ends in the trailing `…` marker, so a clipped token is visibly clipped; a token of exactly 40 runes → echoed byte-identical and unmarked | spec:§6.1, §11.1 |
+| TC-DISP-46 | this reference §2.1 / Parse and usage errors are JSON, exit 2 — the echoed token | contract | unit | a token past the bound spelled in three-byte runes → the cut falls on a rune boundary and the JSON error document stays valid UTF-8; a byte-wise slice at the bound would put a lone lead byte into it | spec:§6.1, §11.1 |
 
 ### 6.2 TC-DISP — invariant 1, dates are the binary's (the reference §2.2)
 
@@ -2443,6 +2489,7 @@ representatives here and are not duplicated.
 | TC-DISP-41 | this reference §2.2 / invariant 2 | char | cli | the gate's refusal carries a JSON `error.code` the specification never names — pin the token the binary emits | SS-1 |
 | TC-DISP-42 | this reference §2.2 / invariant 2 | contract | unit | the escape contract behind the gate: a title holding a single quote → stored, and the dump escapes it by doubling only, no backslash form | spec:§8.1 |
 | TC-DISP-43 | this reference §2.2 / invariant 2 | contract | fuzz | seed family for the §16 campaign: the write-gate domain seeded at `\x00`, `\x1f`, `\x20`, `\x7e`, `\x7f`, U+0080, U+2028, U+2029 and an invalid UTF-8 byte, over `create --title` — property: a value is refused exactly when it holds a codepoint below `\x20` or equal to `\x7f`, and every stored value survives a dump/load round trip | spec:§8.1, §16 |
+| TC-DISP-47 | this reference §2.2 / invariant 2 — the shared predicate | contract | unit | the one predicate the write door and §7's R17 both call, over §8.1's set: NUL at the head and NUL past it, TAB, LF, `\x1f` and DEL are found; SPACE, U+0080 and U+2028 are not; and the position a finding reports is counted in RUNES, not bytes. Stating the class once is what keeps the detection half from drifting from the door it re-checks | spec:§8.1 |
 
 ## 7. Orthogonal dimensions — the pairwise plan
 
@@ -2655,6 +2702,9 @@ reference to a payload struct — `T-8`, pinned once below and never resolved.
 | TC-OBS-10 | this reference §9 / `prime` | contract | cli | orderings: backlog-type lists id ASC, `stale[]` path ASC, epic lists slug ASC — fixtures inserted in a different order than they must be emitted | spec:§11.1 |
 | TC-OBS-11 | this reference §9 / `prime` human digest | contract | cli | `prime` without `--json` → `instance` is the first token of the first line, before `active epics:` | spec:§11.1 |
 | TC-OBS-12 | this reference §9 / `prime` human digest | contract | cli | each notice is rendered as a sentence **before** its counter line; the digest is otherwise outside the stable contract and nothing else about it is asserted | spec:§11.1 |
+| TC-OBS-105 | this reference §9 / `prime` — §11.1's render bound | contract | unit | ACTIVE epic whose `goal` and whose IN-PROGRESS story title are 500 000 runes each, seated by raw SQL — the state §8.5's door seats and no write door ever saw → `prime --json` → each value is clipped to the prose bound plus the trailing `…` marker, and the whole payload lands under a stated ceiling; the human digest renders the same clipped payload and is measured under the same ceiling, so the flood reaches the session through neither channel | spec:§11.1 |
+| TC-OBS-106 | this reference §9 / `prime` — §11.1's render bound | contract | unit | the same flood spelled in three-byte runes → every cut falls on a rune boundary, each clipped value keeps exactly the prose bound in RUNES, and the marshalled payload is valid UTF-8 | spec:§11.1 |
+| TC-OBS-107 | this reference §9 / `prime` — the invariant in the other direction | contract | unit | an epic created through the verb with a slug of exactly §4's 64 runes → `prime --json` → the slug renders byte-identical to the stored one, the payload carries no clip marker anywhere, and the rendered token still selects its row — the round trip, not the byte equality alone: no value a verb could have written is ever altered by the renderer | spec:§11.1, §4 |
 
 ### 8.2 TC-OBS — the entity read surfaces (the reference §9)
 
@@ -2695,7 +2745,11 @@ stated.
 `stale`, `criteria check`, `verify` and the `make gates` drift step. `verify`
 carries the most contract of any surface here — R1's three conjuncts with the
 second one **gated**, and `--fast`'s two-sided partition — and it carries two
-of the three tensions this section pins, `T-6` and `T-16`.
+of the three tensions this section pins, `T-6` and `T-16`. Since spec rev
+3.81 it also carries **R17**, the detection half of the write-time text
+rules; its rows sit at the end of the table because its fixtures are built
+the only way its state is reachable — a crafted dump `load`ed into a scratch
+tracker and then verified — rather than by driving a verb.
 
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
@@ -2709,12 +2763,12 @@ of the three tensions this section pins, `T-6` and `T-16`.
 | TC-OBS-42 | this reference §9 / `criteria check SLUG` | contract | cli | terminal epic → the run happens, **records nothing**, prints that it did not, and still exits 1 on a failure: the carve-out is scoped to persistence | spec:§6.2, §6.4 |
 | TC-OBS-43 | this reference §9 / `criteria check SLUG` | char | cli | an epic with **no runnable criterion at all** is unstated — pin the recorded outcome: exit 0, silent, and a `criteria` events row still written, `check: 0 line(s), failed=false` | SS-13, audit:first-pass §4 |
 | TC-OBS-44 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | Stage 0 is `integrity_check` + `foreign_key_check`; a database failing either is reported before any Stage-1 rule runs | spec:§7 |
-| TC-OBS-45 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | Stage 1 runs R1–R13, R15 and R16 on a full `verify`; each rule id is reachable in the output | spec:§7 |
+| TC-OBS-45 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | Stage 1 runs R1–R13, R15, R16 and R17 on a full `verify`; each rule id is reachable in the output | spec:§7 |
 | TC-OBS-46 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | R1's conjuncts 1 and 3 **always run**: a tracked dump differing from its regeneration is red, and a `STATE.md` differing from its render is red, on any database | spec:§7 R1 |
 | TC-OBS-47 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | R1's conjunct 2 gate, closed side: with a DB-only rule (R6–R9, R12) reporting a violation → the Serialize/Deserialize round trip is **skipped entirely, parse step included** | spec:§7 R1 |
 | TC-OBS-48 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | R1's conjunct 2 gate, open side: with every DB-only rule green → the round trip runs and a tracked dump that violates the load grammar is reported | spec:§7 R1 |
 | TC-OBS-49 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | the accepted consequence: a load-grammar-violating dump stays unreported for exactly as long as a DB-only violation stands, and is reported on the next clean run — detection delayed, never lost | spec:§7 R1 |
-| TC-OBS-50 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | `--fast` = `quick_check` + `foreign_key_check` + every pure-SQL Stage-1 rule + R15, and skips **only** R1, R2, R3, R5, R11 and R13 | spec:§7 |
+| TC-OBS-50 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | `--fast` = `quick_check` + `foreign_key_check` + every pure-SQL Stage-1 rule + R15 + **R17**, which fetches by SQL and judges in Go and joins the fast set on the enumeration's own grounds, and skips **only** R1, R2, R3, R5, R11 and R13 | spec:§7 |
 | TC-OBS-51 | this reference §9 / `verify [--quiet] [--fast]` | char | cli | whether R16 runs under `--fast` is stated both ways by omission in one passage — pin it via `--quiet`'s stderr line, which names the advisory rules that ran | T-16 |
 | TC-OBS-52 | this reference §9 / `verify [--quiet] [--fast]` | char | cli | `--fast` skips R13 while §7's own `--quiet` example line names R13 among the advisories it prints — pin what `verify --fast --quiet` actually names | T-6 |
 | TC-OBS-53 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | `--quiet` prints **exactly one** stderr line when the run is red-free but advisory findings exist; with no advisories and no reds it prints none | spec:§7 |
@@ -2722,6 +2776,17 @@ of the three tensions this section pins, `T-6` and `T-16`.
 | TC-OBS-55 | this reference §9 / `make gates` — the installed-copy drift step | contract | cli | the step names what it does **not** compare (`.claude/settings.json`) and a divergence there is not reported | spec:§16 |
 | TC-OBS-56 | this reference §9 / `make gates` — the installed-copy drift step | contract | cli | the drift step is **one step inside** `make gates` — the target also loads build/vet/test, the red fixtures, lint, govulncheck and the e2e suite — so the target's exit code is not a drift verdict | spec:§16 |
 | TC-OBS-57 | this reference §9 / `make gates` — the installed-copy drift step | char | cli | what the comparison does when one side is **missing** rather than different is unstated — pin the recorded outcome for an absent installed copy: it fails the drift gate exactly like a byte mismatch, "DRIFT … is missing", `failed=1`, exit 1 | SS-44, audit:first-pass §4 |
+| TC-OBS-94 | this reference §9 / `verify` — R17, the control-character clause | contract | unit | crafted dump seating `\x01` inside an epic `goal` and DEL inside a story `title`, LOADED by plain `load` with no `--force` → full `verify` → red, R17 naming the row, the column, the byte as `0x01`/`0x7f` and the offset in runes. The fixture's hostile bytes are constructed from escaped Go literals, so no tracked file stores a raw control character | spec:§7 R17, §8.1 |
+| TC-OBS-95 | this reference §9 / `verify` — R17, the NUL clause | contract | unit | the same door seating a NUL-PREFIXED goal → `SELECT LENGTH(goal)` reads **0** while the stored bytes are the whole value → R17 red naming `0x00` at rune 0. This is the case a pure-SQL predicate cannot see, and therefore the one that proves the verdict is computed in Go | spec:§7 R17 |
+| TC-OBS-96 | this reference §9 / `verify` — R17, the grammar clause | contract | unit | a loaded slug `Not_Kebab` → R17 red naming §4's kebab grammar; the value arrived through a door that validates statement shape and no value domain | spec:§7 R17, §4 |
+| TC-OBS-97 | this reference §9 / `verify` — R17, the bound clause | contract | unit | one loaded fixture per bounded token — a 65-rune slug, a 65-rune artifact class, a 65-rune scope, a 513-rune relpath and a 513-rune path root → one R17 finding each, naming the measured rune count and the §4 bound it passed | spec:§7 R17, §4 |
+| TC-OBS-98 | this reference §9 / `verify` — R17, the story-id clause | contract | unit | loaded story ids `S1x` — the shape `ddl.sql`'s `CHECK (id GLOB 'S[0-9]*')` admits, its `*` constraining nothing after the first digit — and `S9223372036854775808`, one past §4's ceiling → R17 red on each: the shape is re-checked in Go rather than left to the CHECK | spec:§7 R17, §4 |
+| TC-OBS-99 | this reference §9 / `verify` — R17's repair clause | contract | unit | every finding of every fixture above → each carries the statement that no verb wrote the value, per R16's convention that a finding says what can and cannot clear it | spec:§7 R17, §7 R16 |
+| TC-OBS-100 | this reference §9 / `verify` — R17's own output is safe | contract | unit | a fixture whose slug is 4000 filler runes ending in `\x01` → the findings are asserted on BYTES, not on a human reading of the report: no raw control byte anywhere, and no quoted run past §11.1's identifier bound, the oracle counting runes independently of the clip under test | spec:§7 R17, §11.1 |
+| TC-OBS-101 | this reference §9 / `verify` — R17's quoting rule | contract | unit | the shared quoting helper → a control byte renders as `0x%02x` and a value carrying none is returned untouched; the clip is measured on the STORED value BEFORE the escape expands it, so a finding quotes a recognisable prefix rather than a wall of hex | spec:§7 R17, §11.1 |
+| TC-OBS-102 | this reference §9 / `verify` — R17 green | contract | unit | a tracker whose every row a verb could have written, and this repository's own tracked dump built into a scratch database → no R17 finding in either partition; the tracked dump is the population §4's bounds were sized against, and it is read rather than touched | spec:§7 R17 |
+| TC-OBS-103 | this reference §9 / `verify [--quiet] [--fast]` — R17's partition membership | contract | unit | asserted directly, never inferred: one red fixture reports R17 under full `verify` **and** under `--fast`, R17 is red and never advisory in either, and `rules.DBOnly` — the set `load` runs alone — returns no R17 finding at all, §8.5's door staying bounded to grammar and execution posture | spec:§7 R17, §8.5 |
+| TC-OBS-104 | this reference §9 / `verify` — the joint reproduction | contract | unit | end to end: a hostile dump is ACCEPTED by §8.5's door (plain `load`, no `--force`) and the very next `verify` is red naming R17 — the write-time text rules' detection half, standing against the one door that bypasses write time | spec:§7 R17, §8.5 |
 
 ### 8.4 TC-OBS — the file, dump and history surfaces (the reference §9)
 
@@ -2747,6 +2812,9 @@ cases assert determinism and diff shape.
 | TC-OBS-70 | this reference §9 / the post-commit hook's sidecar comparison | contract | cli | a commit carrying a stale `dump.sql` → the post-commit hook warns on the blob/sidecar mismatch — the only in-repo trace a `git commit -n` bypass leaves | spec:§9 |
 | TC-OBS-71 | this reference §9 / the post-commit hook's sidecar comparison | contract | cli | warn-only: the comparison never fails a commit, the commit having already happened — exit 0 with the warning present | spec:§9 |
 | TC-OBS-72 | this reference §9 / `git log -p .selftracked/dump.sql` | contract | cli | a fresh clone → `git log -p .selftracked/dump.sql` reproduces every state change in git's own ordering, with no local database present | spec:§12 |
+| TC-OBS-108 | this reference §9 / `state` / `STATE.md` — §11.1's render bound | contract | unit | a database seating a 500 000-rune slug, a 500 000-rune goal and a 500 000-rune `events.detail` → `state` → the slug renders at §4's own 64-rune bound, the goal and the `detail` the Recent-activity section prints verbatim at the prose bound, each clipped value carrying the `…` marker, and the whole file lands in kilobytes. §11.1 names STATE.md as a whole, so both sections are sinks | spec:§11.1 |
+| TC-OBS-109 | this reference §9 / `state` / `STATE.md` — §11.1's render bound | contract | unit | the same flood in three-byte runes → the render stays valid UTF-8 and keeps exactly the prose bound in runes. The file is tracked and R1's third conjunct asserts it byte-equals this render, so a severed rune would be permanent rather than transient | spec:§11.1, §7 R1 |
+| TC-OBS-110 | this reference §9 / `state` / `STATE.md` — the invariant in the other direction | contract | unit | a slug at exactly 64 runes, a goal at exactly the prose bound and an `events.detail` at exactly the prose bound → each appears in `STATE.md` whole and the projection carries no clip marker: the bound is invisible to every value a write door would have accepted | spec:§11.1 |
 
 ### 8.5 TC-OBS — the reading rules (the reference §9.1)
 
@@ -2892,6 +2960,9 @@ counterpart.
 | TC-IMP-62 | this reference §10.1 / What does not migrate | contract | cli | corpus carrying a prose registry, a narrative planning document and per-file status headers with index-sync gates → import → nothing is inserted for any of the three | spec:§10 |
 | TC-IMP-63 | this reference §10.1 / Preconditions on the source | contract | cli | corpus whose closed epic still carries non-terminal task cards → import → inserted as given, no reconciliation by the importer; the inconsistency surfaces only at `verify` | spec:§10 |
 | TC-IMP-64 | this reference §10.1 / the source-file date bound | contract | unit | corpus file named `-oneline`, committed with a known author date → `firstCommitDate` → `git log --format=%aI --follow -- <file>` reads it as a PATH and returns the bound, while the control without the `--` is refused by git. The caller-supplied path is ADR-0001 class 1 since the 2026-08-10 widening | spec:§6.2, spec:§14, adr:0001 |
+| TC-IMP-66 | this reference §10.1 / Preconditions on the source × §4's identifier bounds | contract | unit | JSON corpus declaring a 65-rune epic slug → `import` → refused, §6.1's coded error at exit 1 naming §4's 1-64-rune bound; `import` is the second write door and §4 binds it as it binds the verbs | spec:§4, §10, §6.1 |
+| TC-IMP-67 | this reference §10.1 / Preconditions on the source × the story-id domain | contract | unit | corpus declaring `S9223372036854775808`, then one declaring `S1x` — the shape `ddl.sql`'s GLOB admits → `import` → refused on both at exit 1, the message naming §4's int64 ceiling. The identifier battery stands ahead of `validateTerminal`, which is why TC-REG-18's story-id leg is pinned here rather than there | spec:§4, §10 |
+| TC-IMP-68 | this reference §10.1 / Preconditions on the source × the dictionary bounds | contract | unit | corpus declaring a 65-rune path class, then one declaring a 513-rune root → `import` → refused on each at exit 1, naming §4's bound for that token | spec:§4, §10 |
 | TC-IMP-65 | this reference §10.1 / commits-cell classification | contract | unit | option-shaped `commits` cells — including hex-only ones with a leading dash (`-e0decaf`, `-deadbee..-deadbef`) — → never classify as a citation, and `gitDate` on any non-citation class resolves nothing, so `git show -s --format=%aI <sha>^{commit}` never receives them. The argument is a REVISION, which `--` cannot defend (git reads a pathspec after it), so the defense is the shape bound; a bare sha still resolves, as the positive control shows | spec:§6.2, spec:§14, adr:0001 |
 
 ### 9.2 TC-LOAD — load (the reference §10.2)
@@ -3028,7 +3099,7 @@ sections is one a reader finds by luck.
 | TC-REG-15 | `#109` — `this reference §10.1 / Ordering and materialization`; `§10.1 / Counts line` | regression | cli | md-table corpus whose worklog carries a DONE row with non-empty `commits` for a story the `stories` section omits → `import` materializes that story with the status its worklog rows imply (not the constant PLANNED), `verify` is green on R6, `load` accepts the dump the same import refreshed, and the counts line reports **rows inserted** including materialized stories, per the one-sentence clarification the fix lands | `#109`, `audit:second-pass §2.1`, `spec:§6.2`, `spec:§7 R6` |
 | TC-REG-16 | `#110` — `this reference §9 / show <ref>` | regression | cli | epic with one linked artifact → `show epic:SLUG` lists it forward as `class[@scope]:relpath (role)`, archived marked `(role, archived)`, ordered class → scope → relpath, and `show epic:SLUG --json` carries an `artifacts` key (empty slice, never nil, when there are none) | `#110`, `audit:second-pass §2.1`, `spec:§6.2` |
 | TC-REG-17 | `#111` — `this reference §9 / stale [--since REF] [--quiet]`; `this reference §2` exit-code contract | regression | cli | git not executable in the sandboxed environment → `stale` exits **2** (environment/infrastructure), not 1: nothing was denied and the verb produced no answer; a git process that RAN and rejected a caller-supplied revision (an unborn `HEAD`, an unknown ref) stays exit **1** carrying git's own stderr, the boundary the amendment `external-tool-failure-names-its-class` assigns, and the leading-dash `--since` guard stays exit 2 as a malformed invocation | `#111`, `audit:second-pass §2.1`, `spec:§6.1` |
-| TC-REG-18 | `#112` — `this reference §10.1 / Two date bounds, neither computing a date`; `§10.1 / The refusal message distinguishes two causes` (bounded echo) | regression | cli | corpus carrying a long printable task title, a long epic slug and a long story id → the refusals from `validateTerminal` (epic slug, task title, story epic+id) and `validateFutureIncrement` (task title) each echo the offending value **bounded** and quoted, exactly as `refuseIdentifier` already does, and a test pins the bound | `#112`, `audit:second-pass §2.1`, `audit:second-pass §2.4 (4)` |
+| TC-REG-18 | `#112` — `this reference §10.1 / Two date bounds, neither computing a date`; `§10.1 / The refusal message distinguishes two causes` (bounded echo) | regression | cli | corpus carrying a long printable task title and a long epic slug → the refusals from `validateTerminal` (epic slug, task title, story epic) and `validateFutureIncrement` (task title) each echo the offending value **bounded** at the 40-rune argv tier and quoted, exactly as `refuseIdentifier` already does, and a test pins the bound. The fixture's identifiers are seeded inside §4's bounds, which the amendment `text-rules-gain-a-bound-and-a-detection-half` put AHEAD of these refusals: the slug is re-seeded past the 40-rune echo bound this row pins and inside the 64-rune one, so the terminal refusal is still the leg reached, and the long-story-id leg is gone — a story id long enough to reach the 40-rune cut is past §4's int64 ceiling by construction, so `validateIdentifiers` refuses it first and TC-IMP-67 pins it at that door instead | `#112`, `audit:second-pass §2.1`, `audit:second-pass §2.4 (4)` |
 | TC-REG-19 | `#113` — `this reference §2 / X:check` (`SS-26`); `E-ALINK / Creation (link)` | regression | cli | `link` with an out-of-vocabulary `--role`, a duplicate `(task, artifact)` pair, and a dangling task/artifact FK → all three stay exit 1 with code `constraint`, and all three carry the message shape #113's ruling fixes for this class — applied identically to the four observed shapes (embedded DDL newlines and indentation, the appended extended code, a PRIMARY KEY reported as "UNIQUE constraint failed", an FK text naming neither side) | `#113`, `SS-26`, `audit:second-pass §2.1`, `spec:§6.1` |
 | TC-REG-20 | `#114` — `E-EPIC / epic close preconditions (5)` and `(2)` (the list declared beneath §5.1.1) | regression | cli | epic whose only DONE-with-commits witness for a DONE story is a **correction** row, and an epic whose trailing worklog row for a `V-` story is non-terminal → `epic close` decides each per the reconciled text, which amendment `close-conditions-state-their-qualifiers` settles by **keeping both conjuncts and stating them**: condition (5)'s witness is an original row (§5.7's exclusion list gains close rule (5) beside rule (2)) and condition (2)'s domain is the story rows, `V-` rows falling outside it. The condition-(2) half is the live one and rides the `cli` vehicle — the state arrives through `import` on a non-CLOSED epic, and the epic then closes; the condition-(5) half is reachable through **no** door (`story done --commits` is required; neither `import` reader carries a `corrects` cell) and is pinned in the unit suite beside the other unreachable-via-CLI conditions, as this document's §"a case's vehicle is a design assignment" note permits. The blocker list's **content** is asserted, its emission order is not — no document states one | `#114`, `audit:second-pass §2.1`, `spec:§6.4` (rev 3.74), `spec:§5.7` |
 | TC-REG-21 | `#115` — `E-TASK / Creation (--note; SS-52)` × `set-status` without `--note` | regression | cli | `create --title T --note N` → `set-status <id> OPEN` with no `--note` → N still exists on the events trail. Amendment `create-notes-reach-the-trail` settles which of the two candidate shapes carries it: the **create** event does (`<title>; note: <N>`), not the transition — §5.9 fixes a `set-status` row's detail as the `--note` text, so a transition logging an earlier verb's note would put a second contract on one field. Asserted over the four unguarded targets — OPEN, NEEDS-TRIAGE, DUPLICATE and the IN-REVIEW self-edge — against the tracked dump, plus the note-less create whose detail stays the bare title | `#115`, `audit:second-pass §2.1`, `spec:§6.2` (rev 3.74), `spec:§5.9` |
@@ -3110,7 +3181,7 @@ decision.
 | Performance and latency; concurrency beyond the stated same-machine migration races | P9 | the reference models neither; SS-55's write-verb race is pinned at the gate function `loserOutcome` (TC-DB-31), the race itself being unreachable in this build, and deeper interleavings are not enumerated |
 | The amendment-flow halves of #108, #109, #113, #116, #117 | P9 | their regression rows (§10) assert only the adjudicated halves; the halves awaiting a ruling have no contract yet to assert |
 | `criteria check`'s per-command timeout duration | P9 | unstated; TC-CRIT-51 asserts termination-and-failure and no duration |
-| Slug kebab-case spelling, `met ∈ {0,1}` enforcement | P9 | no gate is modeled by the reference for either |
+| `met ∈ {0,1}` enforcement | P9 | no gate is modeled by the reference. Slug kebab-case spelling left this row at revision 25: §7's R17 and §4's bounds give the grammar a stated gate at both the write door and the detection half, covered at TC-EPIC-168 and TC-OBS-96 |
 | `sqlite_sequence` deletion semantics beyond the covered SS-17 pin | P7 | the schema declares nothing; SS-17 carries the question |
 
 Register coverage, stated for §14-style honesty: all 52 `SS-n` entries
@@ -3134,22 +3205,22 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 24: **1587 cases** across 28 section prefixes —
-`contract` 1377, `char` 180, `regression` 30, and no `pending` row left.
+As of revision 25: **1620 cases** across 28 section prefixes —
+`contract` 1410, `char` 180, `regression` 30, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
-| TC-EPIC | 166 | TC-SALT | 19 |
+| TC-EPIC | 168 | TC-SALT | 19 |
 | TC-CRIT | 59 | TC-DB | 74 |
-| TC-STORY | 110 | TC-SIDE | 55 |
+| TC-STORY | 112 | TC-SIDE | 55 |
 | TC-WLOG | 48 | TC-SKIP | 23 |
 | TC-TASK | 201 | TC-HOOKS | 55 |
 | TC-TLINK | 45 | TC-SCAF | 46 |
 | TC-ART | 48 | TC-PAIR | 55 |
-| TC-ALINK | 21 | TC-DISP | 43 |
-| TC-PATH | 39 | TC-DIM | 74 |
-| TC-META | 55 | TC-OBS | 93 |
-| TC-EVENT | 49 | TC-IMP | 65 |
+| TC-ALINK | 23 | TC-DISP | 47 |
+| TC-PATH | 42 | TC-DIM | 74 |
+| TC-META | 55 | TC-OBS | 110 |
+| TC-EVENT | 49 | TC-IMP | 68 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 30 | TC-SW | 21 |

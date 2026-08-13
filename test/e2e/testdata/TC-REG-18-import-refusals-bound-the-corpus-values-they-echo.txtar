@@ -26,7 +26,7 @@ stderr 'z{40}…'
 ! stderr 'DROP-TABLE'
 cmp .selftracked/dump.sql $WORK/before-1.sql
 
-# (2) validateTerminal, the epic slug. The slug is 57 runes: past the 40-rune
+# (2) validateTerminal, the epic slug. The slug is 61 runes: past the 40-rune
 # echo bound this case pins, and inside §4's 64-rune bound, so the terminal
 # refusal is still the one reached.
 cp .selftracked/dump.sql $WORK/before-2.sql
