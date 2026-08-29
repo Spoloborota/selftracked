@@ -8,12 +8,13 @@ _none_
 
 ## Task queue
 
-- open: 13
+- open: 12
 - in review: 4
 - needs triage: 0
 
 ## Recent activity
 
+- `2026-08-29T23:27:30Z` #184 set-status: Landed (fix flow, precedent #190): one sentence restating spec section 9 in README, CONTRIBUTING, docs/migration-guide.md, PROMPT.md + template + golden (regenerated via -update-golden); ci.yml line 4 cites section 9. The note's line 71 citation was already gone; lines 60/160 cite section 16 legitimately. Critics A/B on the design (one sweep row added), independent verifier VERIFIED, make gates exit 0. Residue not touched: task #15's parked text still says spec 16 (a park reason recorded at park time; its note is correct); docs/research/2026-07-18-go-stack.md:409 attributes the runners clause to section 16 (a dated research record).
 - `2026-08-29T23:19:09Z` #178 set-status: Landed 2e20aa5 (fix flow: the spec never pinned the abort layer; test-design rev 60, TC-TLINK-01 rewritten to the composed pre-check refuseExistingEdge, cites spec 5.6 + 6.1; no row added or reclassified, 1775 cases unchanged). Critics A/B clean on the diff; check-test-design and make gates exit 0.
 - `2026-08-29T21:58:39Z` #177 set-status: Harness guard landed 2026-08-29 as local, unpublished tooling (gitignored, by the same convention as the existing commit guard): one PreToolUse/Bash hook with two predicates - (a) a session launched with SELFTRACKED_SESSION_READONLY=1 refuses every selftracked/strk write verb (incl. criteria check and state, and go run ./cmd/selftracked) and go test -update-golden; (b) any session refuses a write verb whose effective-cwd tracker root is not the launch root (equality), a root listed in SELFTRACKED_WRITE_ROOTS (prefix) or a sane TMPDIR (prefix; TMPDIR equal to /, HOME or an ancestor of a root is rejected); the same-command assignment idiom D=TMPDIR-derived; cd $D is resolved, any other variable cd before a write fails closed; exit 2 blocks, any crash fails open. Design reviewed by two critics (13 findings applied incl. strk alias, link positional, go run form, TMPDIR sanity, top-level try/except); 33 unit tests OK; 30-row dry run by an independent verifier without mismatch. Checklist item closed by analysis: th…
 - `2026-08-29T21:47:31Z` #185 set-status: Amendment the-hook-refuses-to-overwrite-a-pulled-dump: proposal 87154e9, applied 3aade5a (spec 3.114, test-design rev 59, entity-ref rev 38). The pre-commit hook checks prime --json's dump_divergence before dump and refuses naming both section 8.4 recoveries; dump stays exempt by design (it is the operator's local-database-is-good move); SKIP=1 still exits before the check and overwrites nothing (#46's ruling kept). T-21 resolved; SS-49 open. Critic round: A-1 (instance.salt on first prime), B-1 (check-then-write window) recorded. Independently verified 2026-08-29 incl. a live divergent-tree refusal; make gates exit 0.
@@ -23,4 +24,3 @@ _none_
 - `2026-08-29T20:33:09Z` #215 park: Deferred behind #177's landing; harness-only follow-up the owner may fold or drop
 - `2026-08-29T20:32:58Z` #215 unpark: auto-cleared by status transition
 - `2026-08-29T20:32:58Z` #215 set-status
-- `2026-08-29T20:32:58Z` #214 set-status
