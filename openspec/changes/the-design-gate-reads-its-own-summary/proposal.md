@@ -852,6 +852,72 @@ matching history entry; and `docs/v0-test-design.md:3` reading revision
 42 with §13's figures agreeing with the script's own output — which, from
 this landing, is a thing the gate itself asserts.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Proposal `71f3b69`; applying commit `1de75a8` — five files, 451 insertions,
+10 deletions, one new (`git show --stat 1de75a8`). Citations below are the
+**landed** ones, re-derived from the committed files.
+
+1. **The comparison landed as two functions in `scripts/check-test-design.py`.**
+   `check_section_13` (`:78-177`) locates the `## 13` heading, isolates its
+   body up to the next `## ` heading, and compares the stated revision,
+   totals sentence, class line and `pending` clause against the computed
+   figures — each anchor read through a `one()` helper that fails closed on
+   zero occurrences and reports a named "duplicate" violation on more than
+   one. `check_prefix_table` (`:182-262`) compares the per-prefix table in
+   both directions against `per_prefix`, flagging a row the table omits and
+   a row it invents as distinct violations. Both are wired in via
+   `errors.extend(check_section_13(PATH, lines, total, per_prefix,
+   by_class))` (`:485`), which runs on every invocation, `--manifest` or not.
+2. **The fixture landed as `scripts/check-test-design-fixture.sh`** (147
+   lines, new file). Five assertions in order: (1) an unmodified copy exits
+   0 matching the `OK: N cases, N prefixes` pattern; (2)-(4) three stream-
+   edited plants (`sed 's/…/…/' "$copy" >"$planted"`, never `sed -i`) — a
+   stale prose total, a stale `TC-OBS` per-prefix row, a stale `As of
+   revision` — each exit non-zero naming the field, with the untouched copy
+   re-asserted green after (2); (5) an `awk`-duplicated `As of revision`
+   line inside section 13 exits non-zero reporting the multiplicity. `set
+   -eu` (`:39`) and `trap 'rm -rf "$work"' EXIT INT TERM` (`:59`) on the
+   `mktemp -d` scratch directory; no tracked file is read, written or
+   diffed.
+3. **The Makefile's `check-test-design` target** gained a comment block
+   (fixture-then-check, matching `check-installed-copies`/`check-doc-links`)
+   and now runs `./scripts/check-test-design-fixture.sh` before `python3
+   scripts/check-test-design.py --manifest test/expected-fail.txt`, its
+   `##` help text updated to name the comparison.
+4. **`docs/v0-spec.md` 3.97 → 3.98**, status (`:13`) and history entry
+   (`:731-750`): the gate compares six anchors in both directions, fails
+   closed on absence and duplication, and states what it does not compare
+   (the `pending`-flip and `regression`-provenance narratives). §16 gained
+   the "Design-counts step" bullet (`:3247-3291`) stating the same three
+   normative properties.
+5. **`docs/v0-test-design.md` rev 41 → rev 42** (`:3`). The revision-42
+   paragraph (`:549-558`) records the amendment, one row added, none
+   rewritten. `TC-OBS-127` (`:3124`, contract, task **#202**) asserts the
+   comparison and the four-plant fixture. §13: **1708 cases** (`:3603`),
+   `TC-OBS` row now **127** (`:3617`).
+6. **`docs/v0-entity-state-reference.md` is untouched** — absent from
+   `1de75a8`'s changed-file list (`git show --stat 1de75a8`).
+
+**Judgement calls, disclosed:** the proposal's draft spoke of "three
+plants" in places; the landed fixture, TC-OBS-127 and the revision-42/§16
+prose all state **four** — the artifact's own count shipped, not the
+earlier draft phrasing. The `pending` clause is checked as an anchor
+required exactly once (fail-closed) but compared numerically in one
+direction only — red when it claims emptiness and `pending` rows exist,
+not the reverse — so as not to pin an English phrasing rather than a
+number. Violation messages use plain ASCII field labels rather than the
+anchor patterns themselves.
+
+**Residue:** none. No task was filed against this landing; #202 closed
+directly to DONE.
+
+**Verification status.** Six red plants — including a deleted-sentence and
+a deleted-row case beyond the fixture's own four, exercising the
+fail-closed "not found" branch — each exit 1 naming the field, and all six
+exit 0 against the pre-change script (proving the check is new behaviour,
+not a pre-existing side effect). Fixture passes `shellcheck` and a `dash`
+syntax check. `make gates` exits 0. Independently verified; task **#202**
+moved to DONE and `.selftracked/dump.sql`/`STATE.md` refreshed via
+bookkeeping commit `c8ee0a1` ("#202 DONE — the-design-gate-reads-its-own-
+summary landed end to end (1de75a8, independently verified)").
