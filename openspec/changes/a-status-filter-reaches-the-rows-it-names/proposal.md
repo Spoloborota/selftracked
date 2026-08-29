@@ -470,6 +470,120 @@ field records the fresh-context re-run; and the spec's revision line
 (`docs/v0-spec.md:13`) reading one revision higher than whatever it holds
 when this lands, with the matching history entry.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Recorded at application time, when the proposal's wording met the live
+documents. Proposal commit `c701abf`; applying commit `675a957`, whose
+file list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
+`docs/v0-test-design.md`, `internal/cli/testdata/tasks-read.txtar`,
+`internal/verb/tasks.go` and `test/surface/surface_test.go` — six files,
+175 insertions, 19 deletions (`git show --stat 675a957`). The line
+citations below are the **landed** ones, re-derived from the committed
+files rather than trusted from drafting.
+
+1. **The guard landed as drafted, `checkLabelFilter`**
+   (`internal/verb/tasks.go:694-700`), called from `listVerb`'s `Run`
+   (`:625-627`) between the vocabulary check (`:622-624`) and the `Read`
+   that opens the database (`:628`). The doc comment
+   (`internal/verb/tasks.go:683-693`) states the ordering consequence in
+   the function's own words: vocabulary first, combination second, and an
+   unknown `--epic` given beside `--status LABEL` is never consulted
+   because `checkEpicFilter` runs inside the `Read` closure.
+2. **The refusal message landed byte-identical to the drafted text**:
+   `"--status LABEL requires --labels; the LABEL marker rows are hidden
+   from list without it"` (`internal/verb/tasks.go:699`) — Fork 2 was not
+   taken; the flag-naming wording stands.
+3. **The regression test landed as its own top-level test**, per unpinned
+   choice 1: `TestListStatusLabelRequiresLabels`
+   (`test/surface/surface_test.go:218-305`), not a `TestWartsChecklist`
+   item, its doc comment (`:208-217`) citing TC-REG-33 and the reason it
+   sits outside that checklist. Seven subtests cover the refusal's two
+   flag names (`:231-242`), the positive control (`:244-250`), the two
+   negative controls (`:252-260`), vocabulary-first ordering (`:262-277`),
+   the `--status ""` sentinel (`:279-283`), the guard preceding the epic
+   lookup (`:285-293`), and that nothing was written (`:295-304`).
+4. **The txtar script gained the refusal and its positive-control
+   neighbour, per unpinned choice 2** — both the txtar script and the
+   surface suite carry the assertion, as drafted:
+   `internal/cli/testdata/tasks-read.txtar:21-29`. One judgement call the
+   proposal did not pin: the `stderr` pattern matches `'status LABEL
+   requires --labels'`, without the leading `--` (`:26`) — the txtar
+   comparison operator treats a leading `-` in the pattern argument as a
+   flag, the same reason `check-copies`-style txtar scripts elsewhere in
+   this repository avoid a leading `--` in a `stderr`/`stdout` pattern.
+5. **`docs/v0-spec.md` revision 3.89 → 3.90**, the status line
+   (`docs/v0-spec.md:13`) and the history entry (`:575-592`) both. The
+   entry states the premise — `list` appended `AND status <> 'LABEL'`
+   ahead of the `--status` equality test, the third instance on this verb
+   of the shape #98 and #22 already refuse — and what the landing does:
+   a `usage` refusal at exit 1 from a compile-time guard, naming task #31
+   and routing the `--status DONE --parked` sibling to #188.
+6. **The `list` row gains the second refusal sentence**, appended after
+   the existing `--epic` paragraph exactly as drafted (unpinned choice 3)
+   (`docs/v0-spec.md:1494`): `--status LABEL` refuses without `--labels`,
+   `usage` at exit 1, naming the missing flag, standing after the
+   vocabulary check and before the database opens.
+7. **`docs/v0-test-design.md` revision 33 → 34.** `TC-REG-33`
+   (`docs/v0-test-design.md:3365`) lands under §10 as a `regression` row,
+   per unpinned choice 1 in that proposal (no new `TC-LIST` prefix, Fork 1
+   not taken) — it asserts the refusal message naming both flags, the
+   positive and negative controls, the vocabulary-first ordering, the
+   `--status ""` sentinel, the guard preceding the epic lookup, and the
+   tracked-pair byte-identity, and names `TC-REG-32` and the #98 item as
+   sharing the verb and not being rewritten. `TC-OBS-21`
+   (`docs/v0-test-design.md:2948`) is amended, not replaced — annotated
+   with the new refusal while its recorded default (bare `list` and
+   `--labels` unchanged) stands. §13's counts, recomputed by
+   `scripts/check-test-design.py`: **1689 cases** — `contract` 1478,
+   `char` 178, `regression` 33, no `pending` row left
+   (`docs/v0-test-design.md:3459-3460`, `:3477`); the provenance paragraph
+   now names #31 as the fourth row filed outside the two audits
+   (`:3491-3496`).
+8. **`docs/v0-entity-state-reference.md` revision 20 → 21.** §5.5.3
+   (`docs/v0-entity-state-reference.md:1823-1831`) states that `--labels`
+   is the door back to the hidden rows and that `--status LABEL` alone is
+   now a `usage` refusal, leaving `--parked` and `--status`'s other
+   semantics to `SS-58`. The §9 `list`/`ready` row
+   (`docs/v0-entity-state-reference.md:3482`) gains the same refusal
+   beside the `--epic` one it already carried. The `LABEL` glossary row
+   (`docs/v0-entity-state-reference.md:3445`) drops "what `--labels`
+   admits is not stated" in favour of stating it, and keeps the other
+   three flags' semantics routed to `SS-58`. `SS-58`
+   (`docs/v0-entity-state-reference.md:3695`) is **annotated, not
+   rewritten**, per unpinned choice 4: a new sentence ("The `--labels`
+   facet is now stated and leaves this entry…") is appended in the same
+   shape the entry already used for its repeated-flag facet, and the
+   entry's scope narrows to `config ls`, `--parked` and the comma-list
+   question — the `--status DONE --parked` sibling is named and routed to
+   #188, not decided here.
+9. **Test obligation 8 (guard precedes the epic lookup) is discharged** by
+   `TestListStatusLabelRequiresLabels`'s sixth subtest
+   (`test/surface/surface_test.go:285-293`) and named in `TC-REG-33`'s
+   text — `list --status LABEL --epic no-such-epic` refuses with the
+   LABEL message and never names the epic.
+10. **Existing rows named as staying green and NOT rewritten landed
+    untouched**: `test/surface/surface_test.go:82-92` (#98 item 2),
+    `TC-OBS-18`/`-19`/`-20` (`docs/v0-test-design.md:2945-2947`) and
+    `TC-REG-32` (`:3364`) — confirmed by the diff, none of which touches
+    those ranges.
+11. **No schema change, no schema-version bump, no dump migrates, no new
+    verb, no new flag, no change to any verb's arity or usage string.**
+    The diff touches no file under `internal/schema/`, no `ddl.sql`, and
+    `internal/verb/tasks.go`'s only change is the new function and its
+    one call site — the `list` usage string is unchanged, matching the
+    proposal's own scoping.
+
+**Verification status.** Every post-condition in "Verification" above was
+re-run at application time and passed: `go build ./...`; `go test
+./internal/verb/... ./internal/cli/... ./test/surface/...`, the new test
+named in the output; `python3 scripts/check-test-design.py --manifest
+test/expected-fail.txt`, exit 0, the recomputed §13 counts above; `make
+gates`, exit 0; and the manual transcript (`selftracked list --status
+LABEL` exit 1 with the message, `selftracked list --status LABEL
+--labels` exit 0 with the marker rows, `selftracked list --labels` exit 0
+unchanged, `selftracked list --status LABEL --json` empty stdout and
+stderr carrying §6.1's error document). Independently verified. Task
+**#31** moved to DONE via the bookkeeping commit `cd91664` ("#31 DONE —
+a-status-filter-reaches-the-rows-it-names landed end to end (675a957,
+independently verified)"); task **#188** stays untouched and OPEN, per
+the proposal's own scoping.
