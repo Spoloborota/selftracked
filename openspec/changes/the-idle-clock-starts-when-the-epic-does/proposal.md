@@ -476,6 +476,133 @@ field records the fresh-context re-run; and the spec's revision line
 (`docs/v0-spec.md:13`) reading one revision higher than 3.89 with the
 matching history entry.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Recorded at application time, when the proposal's wording met the live
+documents. Proposal commit `4682cb9`; applying commit `505d73a`, whose file
+list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
+`docs/v0-test-design.md`, `internal/verify/rules_fs.go` and
+`internal/verify/verify_test.go` — five files, 74 insertions, 15 deletions
+(`git show --stat 505d73a`). The line citations below are the **landed**
+ones, re-derived from the committed files rather than trusted from drafting.
+
+1. **The query landed as the scalar `MAX` over the retained `COALESCE`**
+   (`internal/verify/rules_fs.go:381-382`):
+
+   ```sql
+   AND MAX(COALESCE((SELECT MAX(w.date) FROM worklog w
+                     WHERE w.epic = e.slug AND w.corrects IS NULL), ''), e.created_at) < ?
+   ```
+
+   — the reading this proposal adjudicated in "What changes" §2: task #69's
+   own note carried two clauses ("the later of the last non-correction
+   append and created_at" against "the one-line COALESCE change"), and the
+   ruled reading treats "one-line COALESCE change" as naming the *line* the
+   edit lands on, not the *function* it must keep using. The landed code and
+   the landed spec sentence (point 4 below) say the same thing.
+2. **The doc-comment bullet stopped asserting the old design.** The (b)
+   bullet at `internal/verify/rules_fs.go:310-324` (drafted as `:310-314`;
+   the landed rewrite runs longer) replaces the "COALESCE to the empty
+   string" sentence with the anchor, states why the inner `COALESCE`
+   survives — so the scalar `MAX` never sees a `NULL` — and warns against
+   "simplifying" the expression back to the defect, exactly as drafted in
+   "What changes" §3.
+3. **The fixture landed as a standalone func, per unpinned choice 3**:
+   `TestR10FreshEpicIsNotIdle` (`internal/verify/verify_test.go:750-767`),
+   seeded as drafted — an ACTIVE epic with a fresh `created_at`, one PLANNED
+   story, no worklog row — and asserting R10 stays silent. This is
+   `TC-EPIC-169` (point 6 below).
+4. **`docs/v0-spec.md` revision 3.91 → 3.92**, the status line
+   (`docs/v0-spec.md:13`) and the history entry (`:606-624`) both, and the
+   R10 row's anchor sentence landed inside §7 as adjudicated (unpinned
+   choice 1: after the correction parenthetical, before "One epic yields
+   one line") — `docs/v0-spec.md:1707`, one paragraph, the sentence
+   beginning "**The clock is anchored, not open-ended**" through "…an
+   unanchored comparison has none." No rule moved partition, no severity
+   changed, neither message string (`:417`, `:421`) changed, matching "What
+   this change does NOT do".
+5. **`docs/v0-entity-state-reference.md` revision 21 → 22**, one inline
+   sentence in the R10 **(b)** bullet (`docs/v0-entity-state-reference.md
+   :1107-1109`, ending "(rev 3.92, amendment
+   `the-idle-clock-starts-when-the-epic-does`)"), matching the rider drafted
+   in the target line. **This is an inline marker, not a dedicated
+   revision-history paragraph** — the document carries no changelog section
+   of its own, and no such paragraph was drafted or landed; the revision
+   number in the header (`:3`) is the only other place rev 22 appears. The
+   document's separate "read against revision" sentence
+   (`docs/v0-entity-state-reference.md:361`, "The specification this
+   document is read against is now **revision 3.89**.") was **not** touched
+   by this landing and is now stale against spec 3.92 — this proposal never
+   scoped that sentence, and its staleness is filed as residue (point 8,
+   task #205).
+6. **`docs/v0-test-design.md` revision 35 → 36.** One row landed at
+   `docs/v0-test-design.md:849`, `TC-EPIC-169`, in the R10 run beside
+   `TC-EPIC-151` and before `TC-EPIC-152` exactly as drafted, assigned per
+   unpinned choice 2 as its own row rather than folded into `TC-EPIC-151`.
+   §13's counts, recomputed by `scripts/check-test-design.py`
+   (`docs/v0-test-design.md:3464`): **1694 cases** — `contract` 1483,
+   `char` 178, `regression` 33, no `pending` row left; the `TC-EPIC` prefix
+   row in the totals table reads **169** (up from 168).
+7. **This repository's own tracker is unaffected, and the drafting-time
+   prediction of 33 advisories drifted to 32 by application time** —
+   independently re-measured, not assumed. `git show --stat 505d73a`
+   confirms all six epics were already `CLOSED` at landing (`epic list`,
+   above), so R10's `WHERE e.status = 'ACTIVE'` clause selects no row here,
+   matching "What this change does NOT do". Re-derivation: a scratch clone
+   of this repository checked out at `505d73a`, with `core.hooksPath` set
+   to `.selftracked/hooks` (matching this repository's own config) and its
+   dump loaded via `selftracked init && selftracked load --force`, gives
+   `selftracked verify` → **0 violation(s), 32 advisory**, every advisory
+   an `R13` line (`OPEN task #… has no home link`), no `R10` line — the
+   scratch clone's tasks table at that commit runs through `#202`. (An
+   earlier pass of the same reproduction without `core.hooksPath` set
+   showed 34 advisories — the two extra were spurious `R11` "hook missing"
+   lines from the fresh clone's unconfigured `.git/hooks`, an artifact of
+   the scratch environment, not of the tracker; setting `core.hooksPath` to
+   match this repository's actual configuration removed them and yielded
+   32. The same reproduction re-run at the drafting commit `5b0fc87`
+   (Evidence anchor item 4's basis) gives **1 violation(s), 33 advisory**,
+   its highest-numbered `R13` task `#198` — the 1 violation is an artifact
+   of the scratch clone's `R5` commit-hash resolution against a shallow
+   checkout, not a defect in the drafting-time tracker. Four tasks (`#199`
+   through `#202`) were created between the drafting and application
+   measurements, yet the advisory count fell by one rather than rising by
+   four; this landing does not diagnose which of those four intervening
+   writes closed or homed an `R13`-triggering task, that being outside its
+   scope.)
+8. **Residue filed at application**, per "Consequences accepted" items 1
+   and 5 and the operator-visibility gap named in item 3, plus one
+   documentary gap this landing itself left behind — three tasks, current
+   titles (`selftracked show <id>`):
+   - **#203** — "epics.created_at has no shape or range guard at load or
+     import, and R10(b) now anchors on it: a crafted dump or an explicit
+     future corpus created_at silences the idle clock" (Consequences
+     accepted items 1 and 5).
+   - **#204** — "epic show prints no created_at, so R10(b)'s new anchor is
+     invisible to the reader" (Consequences accepted item 3).
+   - **#205** — "entity-ref's revision note still says 'read against
+     revision 3.89' while the header is at rev 22 / spec 3.92" — the stale
+     sentence named in point 5 above, found during application rather than
+     drafted for.
+   All three are `OPEN` at this writing and are counted among the 32
+   advisories above once created — `#203` and `#204` (created before this
+   commit's `verify` run) already are; `#205`, filed after, is not yet
+   reflected in that count.
+
+**Verification status.** The new fixture was confirmed red before and
+green after the query change, by the independent verifier, in a scratch
+copy — not this repository's own tree — matching test obligation 1. All of
+"Verification"'s post-conditions were re-run at application time and
+passed: `go build ./...`; `go test ./internal/verify/`, the new fixture
+included and no existing R10 fixture re-dated (test obligation 2);
+`python3 scripts/check-test-design.py --manifest test/expected-fail.txt`,
+exit 0, `TC-EPIC` one higher than 168 (point 6 above); `make gates`, exit
+0; the throwaway-tracker transcript (`init` → `epic create` → `epic
+activate` → `verify --fast`) carrying the homeless clause and not the idle
+clause; and `selftracked verify` on this repository's own tracker, exit 0,
+output unchanged in substance from before the amendment (point 7 above,
+re-measured rather than merely predicted). Independently verified. Task
+**#69** — parked at drafting — was unparked and moved to DONE via the
+bookkeeping commit `60ae905` ("Bookkeeping: #69 DONE —
+the-idle-clock-starts-when-the-epic-does landed end to end (505d73a,
+independently verified); residue tasks filed").
