@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 33, 2026-08-29.
+Revision 34, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -2945,7 +2945,7 @@ stated.
 | TC-OBS-18 | this reference §9 / `list` / `ready` | contract | cli | `ready` is `v_ready`: OPEN, unparked, every `depends` target terminal → a task with one non-terminal `depends` target is absent; with all targets terminal it appears | spec:§5, §6.2 |
 | TC-OBS-19 | this reference §9 / `list` / `ready` | contract | cli | `ready` emits id order, stated for the view and restated in the verb's row | spec:§5, §6.2 |
 | TC-OBS-20 | this reference §9 / `list` / `ready` | char | cli | `list`'s own ordering is stated nowhere — `v_backlog`'s `ORDER BY id` is the view's property and no section ties the verb to it; pin what `list` emits | SS-48 |
-| TC-OBS-21 | this reference §9 / `list` / `ready` | char | cli | whether the default `list`, `epic list` and `epic show` include **terminal** entities is unstated; pin each surface's recorded default — `list` includes DONE, WONT-DO and DUPLICATE and hides only LABEL, while `epic list` and `epic show`'s stories and criteria are unfiltered | SS-21, audit:first-pass §4 |
+| TC-OBS-21 | this reference §9 / `list` / `ready` | char | cli | whether the default `list`, `epic list` and `epic show` include **terminal** entities is unstated; pin each surface's recorded default — `list` includes DONE, WONT-DO and DUPLICATE and hides only LABEL, while `epic list` and `epic show`'s stories and criteria are unfiltered. Reaching the hidden class now **requires** `--labels`, and asking for it without the flag is a refusal, not an empty listing: `--status LABEL` alone is `usage` at exit 1 (amendment `a-status-filter-reaches-the-rows-it-names`, spec rev 3.90, task #31), which `TC-REG-33` pins; the recorded default this row asserts — what the bare `list` and `--labels` each emit — is unchanged by it | SS-21, audit:first-pass §4, #31 |
 | TC-OBS-22 | this reference §9 / `epic list [--active]` / `epic show SLUG` | contract | cli | `epic show SLUG` artifact ordering **is** stated — class → scope → relpath, archived marked `(role, archived)` — asserted against a reverse-ordered fixture | spec:§6.2 |
 | TC-OBS-23 | this reference §9 / `epic list [--active]` / `epic show SLUG` | char | cli | no ordering over epics, and none over `epic show`'s criteria or stories, and no cap over anything — pin what each emits | SS-48 |
 | TC-OBS-24 | this reference §9 / `log <ref> [--limit N]` | contract | cli | `log <ref>` returns the events of **that entity only**, the `events_entity` index filter being the stated contract | spec:§5.9, §6.2 |
@@ -3362,6 +3362,7 @@ obligations, as `TC-REG-06` is over #98's items.
 | TC-REG-30 | `#163` — continues `TC-REG-06` item (7): the free-text flag doors of `E-TASK`, `E-EPIC`, `E-STORY` and `E-CRIT` | regression | cli | the class item (7) opened and did not close: every free-text flag whose door tested its value by a bare emptiness test — `create --title`, `epic create --goal`, `epic pause`/`epic dissolve --why`, `story add --title`, `story done --commits`/`--gate`, `story dissolve --why`, `reopen --why`, `park --why`, `set-status --note` on a DONE/WONT-DO close (the one door written `!= ""`, which the `== ""` sweep did not see and the S9 close round found), `criteria add --text`/`--criterion`, `criteria met --evidence`, and `edit`'s `--title`/`--note`/`--goal`/`--dod`/`--consumes`/`--produces` — refuses a value that is whitespace only at exit 1, writing nothing: a `usage` refusal at every flag door, and at `set-status --note` the `constraint` class its own gate composes; ONE shared trimmed predicate stands at all of them and `--reason`/`--resolution` migrate to it. The BOUND is asserted in the same case: `config set production_globs '   '` still succeeds, that value being a positional operand and the spec's sanctioned opt-out rather than a flag door. On `edit` the empty string stays the absent-flag sentinel — a blank value is refused as an overwrite carrying no text, not read as a flag not given | `#163`, `spec:§6.2`, `spec:§6.1` |
 | TC-REG-31 | `#43` — `spec:§6.2 signature conventions` (the epic half, stated nowhere); the twenty-two slug doors of `E-EPIC`, `E-CRIT`, `E-STORY`, `E-WORKLOG` and `E-TASK` | regression | cli | one checklist case over the tolerance the amendment `every-door-takes-the-form-the-tool-prints` lands, all nine items: (1) driven off the REGISTRY table and not a door list, the way `TC-REG-14` is driven off it — for **every** registered door carrying the strip marker, the same invocation with `SLUG` and with `epic:SLUG` produces byte-identical stdout, exit code and resulting dump, and the four `--epic` doors carry the same assertion for `--epic=epic:SLUG` as for `--epic epic:SLUG`, the strip being defined over the parsed value; (2) ONE strip, not a loop — `epic:epic:SLUG` refuses at every door and the refusal quotes what was TYPED, never the `epic:SLUG` residue this amendment makes a valid spelling (asserted on the message, not only on the code); (3) leading and exact case only — `EPIC:SLUG` and `SLUG:epic` are refused, each in its own door's existing class (`usage` at `epic create`, which shape-checks before it writes; `not-found` at the twenty-one resolving doors), the divergence asserted deliberately rather than papered into one class; (4) the combined form is still not a positional — `story ready epic:SLUG/SID` refuses on arity at exit 2, and beside a story id it refuses because the residue carries a `/`; (5) the prefix reaches no column — `stories.epic` holds the bare slug, `events.entity` the unchanged combined form, and the regenerated dump is the one the bare invocation produces (asserted on the dump, not on the verb's echo); (6) the reverse tolerance is ABSENT deliberately — `show`, `log`, `edit` and `link` still refuse a bare slug, `link archive <artifact-ref>` still dispatches on the keyword with an epic named `archive` present, and the reference door's refusal names the prefixed forms; (7) each of the seven story print sites emits `epic:SLUG/SID` and the emitted token is fed to `show` in the same case and accepted — the round trip closing is the contract, not the string; (8) the story transitions' `--json` is unchanged, three split keys, no combined one; (9) the bare token `epic:` is refused `usage` at exit 1 at **every** door, positional and flag alike, never read as an absent flag or a missing argument, and asserted against the dump at the write doors, driven off the same registry walk as item (1) | `#43`, `spec:§6.2`, `spec:§4`, `spec:§6.1` |
 | TC-REG-32 | `#22` — `spec:§6.2 / list [--epic SLUG]` and `/ ready [--epic SLUG]`; `E-TASK` read surface | regression | cli | `list --epic` and `ready --epic` over an epic that exists and one that does not: an unknown slug refuses `not-found` at exit 1 with empty stdout, where both flags used to append an equality test with no existence check and answer at exit 0 — indistinguishable from "this epic has no tasks"; a malformed slug takes the SAME refusal, existence being the one rule and no second shape gate standing at these two doors; `epic:<existing>` returns exactly the rows the bare form returns at exit 0; `--epic ""` stays §6.1's absent-flag sentinel and lists everything at exit 0 (the sentinel's negative control); and `--epic epic:` — the value that becomes empty BY the strip — refuses `usage` at exit 1 with empty stdout, the case whose regression is silent, an unrefused `epic:` printing the whole backlog at exit 0 | `#22`, `spec:§6.2`, `spec:§6.1` |
+| TC-REG-33 | `#31` — `spec:§6.2 / list [--status S] … [--labels]`; `E-TASK` read surface, the LABEL marker class | regression | cli | `list --status LABEL` with and without `--labels` over a fixture carrying one LABEL row and one ordinary task: without the flag the verb refuses `usage` at exit 1 with empty stdout and a message naming BOTH `--status LABEL` and `--labels` (asserted on the message, a refusal naming neither flag being the failure mode the guard exists to prevent), where it used to append `AND status <> 'LABEL'` ahead of the `--status` equality test and answer the unsatisfiable pair with an empty listing at exit 0; `--status LABEL --labels` returns the marker row at exit 0 and not the ordinary task (the positive control, without which the suite cannot tell this change from one that broke `--status LABEL` outright); the bare `list` and `--labels` alone are unchanged, the first hiding the marker row and the second widening to it without filtering (the negative controls, which `internal/cli/testdata/tasks-read.txtar` pins in the same script); ORDERING is asserted in the same case — `--status LABELS --labels`, a typo inside the vocabulary's neighbourhood, takes the VOCABULARY refusal whose message prints the seven statuses, while `--status LABEL` takes the combination refusal, the two messages differing; `--status ""` stays §6.1's absent-flag sentinel, listing everything at exit 0 with LABEL still hidden; `list --status LABEL --epic no-such-epic` refuses with the LABEL message and never names the epic, the guard standing before the `Read` that opens the database while `checkEpicFilter` runs inside it; and the tracked `dump.sql`/`STATE.md` pair is byte-identical after every refusal, the way `TC-REG-02`'s RowsAffected sweep asserts it for the `not-found` doors. `TC-REG-32` (#22's `--epic` row) and `TC-REG-06` item (2) (#98's vocabulary row) share this verb and none of this row's clauses, and are NOT rewritten | `#31`, `spec:§6.2`, `spec:§6.1` |
 
 
 ## 11. The sequence suite — the 1-switch escalations
@@ -3455,8 +3456,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 33: **1688 cases** across 28 section prefixes —
-`contract` 1478, `char` 178, `regression` 32, and no `pending` row left.
+As of revision 34: **1689 cases** across 28 section prefixes —
+`contract` 1478, `char` 178, `regression` 33, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3473,7 +3474,7 @@ As of revision 33: **1688 cases** across 28 section prefixes —
 | TC-EVENT | 49 | TC-IMP | 83 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
-| TC-REG | 32 | TC-SW | 21 |
+| TC-REG | 33 | TC-SW | 21 |
 
 The `pending` class is EMPTY as of revision 16: every routed amendment task
 it traced to has landed (#132 landed, its five rows now `contract`; #133
@@ -3488,9 +3489,11 @@ with them; the owner design rulings #142 and #146 landed as one R12 code
 change, #135's facet (b) row TC-IMP-07 with the first and TC-TASK-153 with
 the second).
 The `regression` rows trace to #93–#98 and #101–#123, one row per task, plus
-three filed outside the two audits, each named in §10: #163 — the residue
-register's continuation of #98's item (7) — and #43 and #22, the pair the
-amendment `every-door-takes-the-form-the-tool-prints` carries together. When one of those tasks
+four filed outside the two audits, each named in §10: #163 — the residue
+register's continuation of #98's item (7) — #43 and #22, the pair the
+amendment `every-door-takes-the-form-the-tool-prints` carries together, and
+#31, whose row the amendment `a-status-filter-reaches-the-rows-it-names`
+lands as the third `list`-filter refusal beside those two. When one of those tasks
 lands, its `regression` cases flip from expected-fail to
 required-pass, and the flip is the landing's acceptance evidence — phase
 4 wires that mechanism.

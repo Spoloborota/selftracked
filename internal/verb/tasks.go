@@ -622,6 +622,9 @@ func listVerb() cli.Verb {
 			if err := checkStatusFilter(status); err != nil {
 				return err
 			}
+			if err := checkLabelFilter(status, labels); err != nil {
+				return err
+			}
 			return Read(context.Background(), func(ctx context.Context, db *sql.DB) error {
 				if err := checkEpicFilter(ctx, db, epic); err != nil {
 					return err
@@ -675,6 +678,25 @@ func checkStatusFilter(status string) error {
 
 	return refuse("usage", "%q is not a task status; --status takes one of: %s",
 		bounded(status), strings.Join(statusVocabulary, ", "))
+}
+
+// checkLabelFilter refuses `--status LABEL` without `--labels` (task #31).
+// list hides the LABEL marker rows by default, so the two clauses it
+// builds — `status <> 'LABEL'` and `status = ?` — are unsatisfiable
+// together: the filter matches nothing BY CONSTRUCTION, and an empty
+// listing at exit 0 reads as "no task is in this status" for the one
+// status the vocabulary refusal itself advertises as legal.
+//
+// It runs AFTER checkStatusFilter and before the Read that opens the
+// database: vocabulary first, combination second, so `--status LABELS
+// --labels` takes the vocabulary refusal, and a `--status LABEL` given
+// beside an unknown `--epic` never reaches checkEpicFilter's lookup.
+func checkLabelFilter(status string, labels bool) error {
+	if status != statusLabel || labels {
+		return nil
+	}
+
+	return refuse("usage", "--status LABEL requires --labels; the LABEL marker rows are hidden from list without it")
 }
 
 // checkEpicFilter refuses an `--epic` value that names no epic, at `list` and

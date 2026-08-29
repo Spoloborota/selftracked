@@ -18,6 +18,16 @@ stdout '#1 t'
 expectexit 0 selftracked list --labels
 stdout labelmark
 
+# --status LABEL cannot reach the rows the default hides: refused, not
+# answered with an empty listing at exit 0 (task #31). The two neighbours
+# stay as they were.
+expectexit 1 selftracked list --status LABEL
+stderr '"code":"usage"'
+stderr 'status LABEL requires --labels'
+! stdout labelmark
+expectexit 0 selftracked list --status LABEL --labels
+stdout labelmark
+
 # ready: OPEN, unparked, deps terminal. #1 is NEEDS-TRIAGE — not ready.
 expectexit 0 selftracked ready
 ! stdout '#1'

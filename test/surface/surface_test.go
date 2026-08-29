@@ -205,6 +205,105 @@ func TestWartsChecklist(t *testing.T) {
 	})
 }
 
+// TestListStatusLabelRequiresLabels is TC-REG-33: task #31's ruling, landed
+// by the amendment `a-status-filter-reaches-the-rows-it-names`. `list`
+// appends `AND status <> 'LABEL'` ahead of the `--status` equality test, so
+// `--status LABEL` without `--labels` is unsatisfiable BY CONSTRUCTION — and
+// the empty listing at exit 0 it used to return reads as "no task is in this
+// status" for the one status the vocabulary refusal itself advertises.
+//
+// It is a top-level test and not a `TestWartsChecklist` item: that checklist
+// is bound by its own doc comment to the ten items task #98 collected, and
+// #31 is not one of them.
+func TestListStatusLabelRequiresLabels(t *testing.T) {
+	inst := scratch.New(t)
+	inst.Init()
+	inst.MustRun("create", "--title", "a plain task")
+	inst.MustRun("create", "--title", "labelmark", "--label")
+
+	dump := filepath.Join(inst.Dir, ".selftracked", "dump.sql")
+	state := filepath.Join(inst.Dir, "STATE.md")
+	dumpBefore, err := os.ReadFile(dump)
+	require.NoError(t, err)
+	stateBefore, err := os.ReadFile(state)
+	require.NoError(t, err)
+
+	t.Run("1-the-refusal-names-both-flags", func(t *testing.T) {
+		r := inst.Run("list", "--status", "LABEL")
+		require.Equal(t, 1, r.Code,
+			"a filter the default hide makes unsatisfiable is not a clean empty listing")
+		assert.Empty(t, r.Stdout, "a refusal writes nothing on stdout")
+		code, msg := errorMessage(t, r.Stderr)
+		assert.Equal(t, "usage", code)
+		assert.Contains(t, msg, "--status LABEL",
+			"the refusal names the filter that cannot be served")
+		assert.Contains(t, msg, "--labels",
+			"a refusal that names neither flag is the failure mode this guard exists to prevent")
+	})
+
+	t.Run("2-the-positive-control-lists-the-marker-rows", func(t *testing.T) {
+		r := inst.MustRun("list", "--status", "LABEL", "--labels")
+		assert.Contains(t, r.Stdout, "labelmark",
+			"--status LABEL --labels is unaffected and reaches the marker rows")
+		assert.NotContains(t, r.Stdout, "a plain task",
+			"the status filter still selects; --labels only drops the hide")
+	})
+
+	t.Run("3-the-negative-controls-are-unchanged", func(t *testing.T) {
+		bare := inst.MustRun("list")
+		assert.Contains(t, bare.Stdout, "a plain task")
+		assert.NotContains(t, bare.Stdout, "labelmark", "the bare list still hides LABEL")
+
+		wide := inst.MustRun("list", "--labels")
+		assert.Contains(t, wide.Stdout, "a plain task")
+		assert.Contains(t, wide.Stdout, "labelmark", "--labels widens; it does not filter")
+	})
+
+	t.Run("4-vocabulary-first-combination-second", func(t *testing.T) {
+		typo := inst.Run("list", "--status", "LABELS", "--labels")
+		require.Equal(t, 1, typo.Code)
+		_, typoMsg := errorMessage(t, typo.Stderr)
+		assert.Contains(t, typoMsg, "is not a task status",
+			"a value outside the vocabulary takes the vocabulary refusal, not the combination one")
+		assert.Contains(t, typoMsg, "LABEL", "the vocabulary refusal still prints the closed set")
+
+		combo := inst.Run("list", "--status", "LABEL")
+		require.Equal(t, 1, combo.Code)
+		_, comboMsg := errorMessage(t, combo.Stderr)
+		assert.Contains(t, comboMsg, "requires --labels",
+			"a value inside the vocabulary takes the combination refusal")
+		assert.NotEqual(t, typoMsg, comboMsg,
+			"the ordering is what makes these two refusals rather than one")
+	})
+
+	t.Run("5-the-absent-flag-sentinel-is-untouched", func(t *testing.T) {
+		r := inst.MustRun("list", "--status", "")
+		assert.Contains(t, r.Stdout, "a plain task", "the empty status means no filter")
+		assert.NotContains(t, r.Stdout, "labelmark", "and LABEL stays hidden with it")
+	})
+
+	t.Run("6-the-guard-precedes-the-epic-lookup", func(t *testing.T) {
+		r := inst.Run("list", "--status", "LABEL", "--epic", "no-such-epic")
+		require.Equal(t, 1, r.Code)
+		code, msg := errorMessage(t, r.Stderr)
+		assert.Equal(t, "usage", code,
+			"checkLabelFilter runs before Read opens the database; checkEpicFilter runs inside it")
+		assert.Contains(t, msg, "requires --labels")
+		assert.NotContains(t, msg, "no-such-epic", "the epic lookup is never consulted")
+	})
+
+	t.Run("7-the-refusals-wrote-nothing", func(t *testing.T) {
+		dumpAfter, err := os.ReadFile(dump)
+		require.NoError(t, err)
+		stateAfter, err := os.ReadFile(state)
+		require.NoError(t, err)
+
+		assert.Equal(t, string(dumpBefore), string(dumpAfter),
+			"the refusal precedes Read: no events row, no dump regeneration")
+		assert.Equal(t, string(stateBefore), string(stateAfter), "and no STATE.md touch")
+	})
+}
+
 // TestEditRefusesCrossDomainFlags is residue (1) of task #162: the task
 // branch refuses a flag belonging to another ref kind, and the story and
 // epic branches must refuse theirs the same way rather than accept and drop
