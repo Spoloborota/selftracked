@@ -8,12 +8,15 @@ _none_
 
 ## Task queue
 
-- open: 31
+- open: 32
 - in review: 3
 - needs triage: 0
 
 ## Recent activity
 
+- `2026-08-29T07:33:23Z` #69 unpark
+- `2026-08-29T07:32:31Z` #202 set-status: Triaged on creation: gate-honesty defect observed during an application; small script change.
+- `2026-08-29T07:32:31Z` #202 create: check-test-design.py validates the manifest and row ids but not section 13's prose totals: stale '1689 cases / contract 1478' text passed the gate; note: Found 2026-08-29 while applying the-projection-escapes-the-text-it-embeds (W11): the applier observed the script exit 0 while section 13's prose totals and the TC-OBS prefix-table row were stale from the previous wave; only the row-id/manifest half is checked. Route: extend the script (or the doc-links-style gate) to parse section 13's stated totals and compare them with the computed counts, red on mismatch; a fixture that plants a stale number must go red.
 - `2026-08-29T07:32:15Z` #176 set-status: Amendment the-projection-escapes-the-text-it-embeds: proposal 82a5323, applied 0e66c1b (spec 3.91, test-design rev 35). EscapeMarkdown on the two spans, clip then escape; STATE.md regenerated, R1 green. Critic round: A-1, A-2, B-1 MAJOR + A-3 MINOR fixed; residue (events.entity span) filed as #201. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T07:23:36Z` #31 set-status: Amendment a-status-filter-reaches-the-rows-it-names: proposal c701abf, applied 675a957 (spec 3.90, test-design rev 34, entity-ref rev 21). checkLabelFilter refuses --status LABEL without --labels before Read; TestListStatusLabelRequiresLabels (TC-REG-33). Critic round: A-1 MINOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T07:11:26Z` #201 set-status: Triaged on creation: security-relevant residue named by an adjudicated critic finding; route decided at drafting.
@@ -21,6 +24,3 @@ _none_
 - `2026-08-29T07:11:26Z` #4 set-status: Amendment bare-files-are-the-flow-not-the-fallback: proposal ecab0ca, applied f363600 (execution plan rev 18: section 2.1 rewritten, section 7 rows :371/:375, D-EP1 superseded in place, D-EP15). Critic round: A-1 + B-2 MAJOR, A-2 MINOR fixed; leak lens clean. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T06:42:53Z` #199 set-status: Triage 2026-08-29: genuine owner fork, named as its route by the-gate-names-its-partition. Question: extend check-installed-copies.sh's pair table (+ a section-9 fence gate, new fixture; the hook is overwritten unconditionally by init) or state the exclusion formally. Adjacent to W9 (#81 #79), which just changed make gates.
 - `2026-08-29T06:42:51Z` #198 set-status: Triage 2026-08-29: premise confirmed — show's text mode prints raw control bytes (ESC sequence reaches stdout at exit 0) while --json escapes; textrules.Escape is called only from r17.go. Route: amendment flow, render paths in tasks.go.
-- `2026-08-29T06:42:50Z` #197 set-status: Triage 2026-08-29: confirmed one-line defect, deferred by paths-set-does-not-create-the-root ('not here'). Fix: route overlapWarning's %s@%s through dictToken (dict.go); add a default-scope overlap testdata case.
-- `2026-08-29T06:42:46Z` #196 set-status: Triage 2026-08-29: premise false — test-design rev 26 (commit 2bf974e, before this task was filed) documents the fuzz vehicle for TC-DISP-43 as a design assignment deferred under rule P9; building the harness is separate future work.
-- `2026-08-29T06:42:44Z` #195 set-status: Triage 2026-08-29: genuine owner fork, named as residue by a-corpus-is-data-not-documentation. Question: extend the code-block refusal to HTML comments/blocks and YAML front matter (new amendment, pre-pass grows from 2 to 5 constructs) or WONT-DO. Live repro: HTML-comment-wrapped '## tasks' corpus imports at exit 0.
