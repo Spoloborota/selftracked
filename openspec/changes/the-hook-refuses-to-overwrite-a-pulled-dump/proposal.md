@@ -718,6 +718,129 @@ Code and documents read this pass:
    verifier: divergent state → `git commit` refused, exit 1, pair untouched
    and unstaged → `selftracked dump` → the same commit succeeds.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Proposal `87154e9`; applying commit `3aade5a` — 7 files, 223 insertions, 15
+deletions (`git show --stat 3aade5a`). Bookkeeping `7b03d14` (#185 DONE).
+`selftracked show '#185' --json` at closing: `"status":"DONE"`, note
+recording proposal `87154e9`, applied `3aade5a`, spec 3.114, test-design rev
+59, entity-ref rev 38, T-21 resolved, SS-49 open, critic round's A-1
+(`instance.salt` on first `prime`) and B-1 (check-then-write window)
+recorded, independently verified including a live divergent-tree refusal,
+`make gates` exit 0.
+
+**Landed shape, confirmed against HEAD:** the generated pre-commit
+(`internal/scaffold/templates/hooks/pre-commit:15-18`) inserts, between the
+rc-triage and `selftracked dump`, `divergence=$(selftracked prime --json)`
+with its own "did not complete" rc-triage arm, then on
+`printf '%s' "$divergence" | grep -q '"dump_divergence":true'` prints the
+refusal and exits 1. The four copies — template
+(`internal/scaffold/templates/hooks/pre-commit`), golden
+(`internal/scaffold/testdata/golden/.selftracked/hooks/pre-commit`), this
+repository's installed hook (`.selftracked/hooks/pre-commit`), and §9's
+fenced block (`docs/v0-spec.md:2999-3001`) — are byte-identical: all four
+`sha256sum` to
+`031982d35de0e40906582200fb0e26b85a6cde9b855fa6293a5bd27d5466f347`,
+recomputed now.
+
+**The implementer's disclosed unpinned-choice outcomes, each verified:**
+
+1. **Refusal wording landed byte-for-byte as drafted.**
+   `internal/scaffold/templates/hooks/pre-commit:17`: "the tracked dump
+   changed under this database (a pull or a checkout) — refusing to
+   overwrite it; this hook chose neither recovery and the choice is yours:
+   if the tracked dump is the good side run 'selftracked load --force' (it
+   replaces the local database, discarding every unsynced local write), if
+   the local database is the good side run 'selftracked dump' (it discards
+   nothing), then 'selftracked verify' and the 'selftracked state' its R1
+   may name, then commit; 'selftracked prime' says what this database
+   holds" — same in all four copies.
+2. **No §8.4 citation in the message.** The message names both recoveries
+   in their own operational terms (`load --force`'s discard, `dump`'s "it
+   discards nothing") but cites no section number; §8.4 is named only in
+   the spec's own history entry (`docs/v0-spec.md:1099`), not in the
+   hook's stdout.
+3. **The stub `prime)` arm steered by `STUB_DIVERGENT`/`STUB_PRIME_RC`,
+   real-tracker chain kept as `TC-PAIR-30`'s cli row.**
+   `internal/scaffold/hookscript_test.go:32-43` (verified via `git show
+   3aade5a`): the stub's default answer is non-divergent
+   (`{"ref":"","dump_divergence":false,"totals":{}}`) so every
+   pre-existing branch row keeps testing what it named; `STUB_PRIME_RC`
+   selects the did-not-complete class, `STUB_DIVERGENT=1` the divergent
+   answer. `docs/v0-test-design.md:3066` confirms `TC-PAIR-30` is typed
+   `contract`/`cli` and runs the real `selftracked` binary against a
+   throwaway tracker, not the stub.
+4. **Two lines.** `internal/scaffold/templates/hooks/pre-commit:15-18` adds
+   exactly the `divergence=` assignment line and the `if …grep -q…` block
+   (4 physical lines forming 2 logical statements: the `prime --json`
+   call-and-triage, and the divergence check-and-refusal), matching the
+   diff's `+4` for this file (`git show 3aade5a -- …/pre-commit`).
+5. **`SS-49` gains one clause and stays open; its stale "invokes it there
+   unconditionally" made past tense.**
+   `docs/v0-entity-state-reference.md:4133`: "the generated pre-commit used
+   to invoke it there unconditionally (this reference §7.8) … Since spec
+   rev 3.114 (`the-hook-refuses-to-overwrite-a-pulled-dump`) the generated
+   pre-commit refuses before it reaches `state`, so this silence is no
+   longer reachable through the hook; it stays reachable through a bare
+   `selftracked state`, which is what this entry asks about, and the entry
+   stays **open**."
+6. **`TC-PAIR-29` untouched** — confirmed by `git show 3aade5a --
+   docs/v0-test-design.md`: the diff touches only the rev-59 history
+   paragraph (`:914-930`), `TC-HOOKS-57` (added, `:2941`) and `TC-PAIR-30`
+   (retyped, `:3066`); no hunk names `TC-PAIR-29`.
+
+**Test-design and entity-reference landings, confirmed:**
+`docs/v0-test-design.md:914-930` (Revision 59 paragraph) states `TC-PAIR-30`
+moves `char` → `contract` and `TC-HOOKS-57` is added beside it, owning the
+message-wording assertions the exit/non-overwrite contract does not;
+`docs/v0-test-design.md:2941` is `TC-HOOKS-57`'s row (unit, hooks activated,
+asserts the refusal names both recoveries and chooses neither);
+`docs/v0-test-design.md:3066` is `TC-PAIR-30`'s row (contract/cli, asserts
+exit 1, both recoveries named, and the pair "untouched (byte-identical) and
+unstaged"). `docs/v0-entity-state-reference.md:645-662` (Revision 38
+paragraph) states `SS-49` "stays open and gains one clause only: the hook no
+longer reaches `state` in the divergent state" and draws the line between
+what `SS-49` asks (bare `selftracked state`) and what this amendment
+ratified (the hook path only); `docs/v0-entity-state-reference.md:3806` is
+the pair table's divergence row, updated to the refusal chain;
+`docs/v0-entity-state-reference.md:4195` is `T-21`'s row, marked
+**Resolved**.
+
+**Red proof (implementer's report):** the two new
+`TestGeneratedPreCommitBranches` rows ("divergent pair refuses the commit
+(T-21)", "prime did not complete (T-21)") and
+`TestPreCommitDivergenceLeavesThePairAlone` were run by the implementer
+against HEAD's pre-amendment template bytes (no `prime --json` call, no
+divergence branch) and reported failing: the stub's `prime)` arm was
+unreached, `divergence` was never set, so the hook fell straight through to
+`dump`/`state`/`git add`, exiting 0 and printing "staged refreshed
+dump.sql + STATE.md" where exit 1 and the refusal text were asserted.
+Recorded as the implementer's report; not independently re-executed against
+pre-amendment code by this addendum's author.
+
+**Evidence, re-run now:**
+
+1. `make gates` — exit 0, all packages including `internal/scaffold`
+   passing (8.325s), `check-installed-copies: 3 guarded pairs identical to
+   their templates` (PROMPT.md, the skill file, the rule file — no hook
+   copy among the three guarded rows; task #199 stands as the recorded
+   coverage residue for that gap).
+2. `python3 scripts/check-test-design.py --manifest test/expected-fail.txt`
+   — `OK: 1775 cases, 28 prefixes`, `TC-HOOKS: 57`, `TC-PAIR: 56`.
+3. This addendum's author ran the throwaway-tracker demo independently: a
+   divergent state (`prime --json` reporting `"dump_divergence":true`) made
+   `git commit` exit 1 with the refusal text on stderr, left
+   `.selftracked/dump.sql` and `STATE.md` byte-identical to their
+   pre-commit contents, and left the git index holding only the unrelated
+   staged file — no `dump.sql` or `STATE.md` entry. Running
+   `selftracked dump` (then `state`) after the refusal cleared the
+   divergence, and the same `git commit` then exited 0. A crash-residue
+   leg (stale sidecar hash, non-divergent `prime` answer) still committed
+   successfully, matching `TestPreCommitDivergenceLeavesThePairAlone`'s
+   second sub-test.
+4. The installed hook (`.selftracked/hooks/pre-commit`, sha256 above) ran
+   live on this repository's own commits `ae10067`, `3aade5a` and `7b03d14`
+   — all three non-divergent at commit time, all three passed the
+   `prime --json` check and committed successfully, confirmed by
+   `git log --oneline` showing all three landed with no gap or amendment
+   marking a refusal.
