@@ -692,6 +692,73 @@ records the fresh-context re-run; and the spec's revision line
 (`docs/v0-spec.md:13`) reading one revision higher than 3.89 with the
 matching history entry.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Proposal `ad5df1c`; applying commit `8998c78` — six files, 321 insertions,
+9 deletions, three new (`git show --stat 8998c78`). Citations below are the
+**landed** ones, re-derived from the committed files.
+
+1. **The call site landed as specified.** `readCorpus` in
+   `internal/verb/import.go` calls `data, err := readCorpusFile(file)`
+   (`internal/verb/import.go:209`), replacing the single blocking call; the
+   not-found refusal keeps `os.ReadFile`'s own error text unchanged, per the
+   comment directly above the call.
+2. **`readCorpusFile` landed as two new files, one per platform.**
+   `internal/verb/readcorpus_unix.go` (`//go:build unix`) opens
+   `O_RDONLY|syscall.O_NONBLOCK` (`:27`), clears the flag with
+   `syscall.SetNonblock(int(f.Fd()), false)` (`:32`), then reads with
+   `io.ReadAll(f)` (`:35`) — the three-step shape the proposal specified,
+   each step's error returned raw. `internal/verb/readcorpus_other.go`
+   (`//go:build !unix`) keeps the plain `os.ReadFile(file)` call, unchanged
+   behaviour off unix.
+3. **Four tests landed by name** in `internal/verb/import_fifo_test.go`:
+   `TestImportFIFOWithoutWriterRefusesWithinBound` (TC-IMP-84, `:91`),
+   `TestImportFIFOWithAttachedWriterImports` (TC-IMP-85, `:123`),
+   `TestImportReadsNonRegularSourcesAndKeepsErrorTexts` (TC-IMP-86, `:168`),
+   `TestImportFIFOLateWriterReadsAsEmpty` (TC-IMP-87, `:216`). Measured wall
+   times: TC-IMP-84 0.02 s, TC-IMP-85 0.13 s, TC-IMP-86 0.02 s, TC-IMP-87
+   0.01 s — all well inside TC-IMP-84's 2 s bound. The red proof (obligation
+   4) ran the same test against the pre-amendment `readCorpus`: 2.46 s,
+   the bound firing and the test failing, against a call that never returns
+   on its own.
+4. **`docs/v0-spec.md` 3.95 → 3.96**, status line (`:13`) and history entry
+   (`:693-711`) matching the proposal's drafted text: the `import` row
+   states the open/read split, the build tag, the writer-less-pipe-as-
+   empty-corpus behaviour, and that no refusal code, message or exit changes.
+5. **`docs/v0-test-design.md` rev 39 → rev 40** (`:3`). `TC-IMP-84`..
+   `TC-IMP-87` (`:3233-3236`) landed as the hang-detector, the
+   writer-attached-before-open discriminator, the three non-regular-source
+   legs, and the after-open-writer pin, each citing `spec:§6.2 (rev 3.96),
+   #84`. §13: **1707 cases**, `TC-IMP` row now **87** (`:3503`, `:3518`).
+6. **`docs/v0-entity-state-reference.md` is untouched** — absent from
+   `8998c78`'s changed-file list, confirmed against `git show --stat
+   8998c78`; nothing in this amendment touches a card, state or invariant
+   the reference describes.
+
+**Judgement calls, disclosed:** the three `//nolint:gosec`/`//nolint:wrapcheck`
+directives in `readcorpus_unix.go` (`:26`, `:29`, `:33`, `:35`) and
+`readcorpus_other.go`, lint-driven and reasoned inline — the corpus path is
+an explicit operator argument, and wrapping any of the three errors would
+reword text the spec fixes as `os.ReadFile`'s own; the test corpus needed a
+concrete `date` value, supplied in the fixtures; TC-IMP-85's writer attaches
+through a parked read end rather than a live pipe write, matching the "writer
+attached before the verb, content delayed" case as specified;
+`GOOS=js GOARCH=wasm go vet ./...` fails on a pre-existing sqlite/libc
+reason, proven identical against `HEAD` (unrelated to this change);
+`GOOS=windows GOARCH=amd64 go build ./...` succeeds.
+
+**Residue:** task **#206** (import has no read deadline — a writer that
+attaches and never writes still blocks import forever; filed IN-REVIEW,
+owner decides whether a timed-out read is a new refusal token or the
+existing `format` refusal) and task **#187** (the unbounded-size half of
+the same read, left OPEN and untouched, as stated in "What this change does
+NOT do").
+
+**Verification status.** Before/after transcript: pre-amendment binary
+hangs, `perl -e 'alarm 5; …'` exits 142 after the 5 s bound with nothing on
+either stream and the child still running; applied binary returns the
+existing `{"code":"format"}` empty-corpus refusal in roughly 15 ms.
+Independently verified; `make gates` exit 0. Task **#84** moved to DONE and
+task **#206** filed IN-REVIEW via bookkeeping commit `ee03336` ("#84 DONE —
+import-opens-the-corpus-before-it-reads-it landed end to end (8998c78,
+independently verified); read-deadline residue filed IN-REVIEW (#206)").
