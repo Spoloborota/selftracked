@@ -8,12 +8,13 @@ _none_
 
 ## Task queue
 
-- open: 12
+- open: 11
 - in review: 4
 - needs triage: 0
 
 ## Recent activity
 
+- `2026-08-29T23:37:00Z` #189 set-status: Landed (amendment each-edit-branch-refuses-the-flags-it-does-not-read, proposal 94e846f): spec 3.115 section 6.2 edit row states the three flag domains and the cross-domain refusal (usage, exit 1, before any write, message names the whole foreign set); test-design rev 61 TC-EPIC-178; entity-ref rev 39 SS-60 answered. One subtest added for the task branch (no production code). Critics A/B on the proposal, independent verifier VERIFIED (flag sets re-derived against internal/verb/tasks.go), make gates exit 0.
 - `2026-08-29T23:27:30Z` #184 set-status: Landed (fix flow, precedent #190): one sentence restating spec section 9 in README, CONTRIBUTING, docs/migration-guide.md, PROMPT.md + template + golden (regenerated via -update-golden); ci.yml line 4 cites section 9. The note's line 71 citation was already gone; lines 60/160 cite section 16 legitimately. Critics A/B on the design (one sweep row added), independent verifier VERIFIED, make gates exit 0. Residue not touched: task #15's parked text still says spec 16 (a park reason recorded at park time; its note is correct); docs/research/2026-07-18-go-stack.md:409 attributes the runners clause to section 16 (a dated research record).
 - `2026-08-29T23:19:09Z` #178 set-status: Landed 2e20aa5 (fix flow: the spec never pinned the abort layer; test-design rev 60, TC-TLINK-01 rewritten to the composed pre-check refuseExistingEdge, cites spec 5.6 + 6.1; no row added or reclassified, 1775 cases unchanged). Critics A/B clean on the diff; check-test-design and make gates exit 0.
 - `2026-08-29T21:58:39Z` #177 set-status: Harness guard landed 2026-08-29 as local, unpublished tooling (gitignored, by the same convention as the existing commit guard): one PreToolUse/Bash hook with two predicates - (a) a session launched with SELFTRACKED_SESSION_READONLY=1 refuses every selftracked/strk write verb (incl. criteria check and state, and go run ./cmd/selftracked) and go test -update-golden; (b) any session refuses a write verb whose effective-cwd tracker root is not the launch root (equality), a root listed in SELFTRACKED_WRITE_ROOTS (prefix) or a sane TMPDIR (prefix; TMPDIR equal to /, HOME or an ancestor of a root is rejected); the same-command assignment idiom D=TMPDIR-derived; cd $D is resolved, any other variable cd before a write fails closed; exit 2 blocks, any crash fails open. Design reviewed by two critics (13 findings applied incl. strk alias, link positional, go run form, TMPDIR sanity, top-level try/except); 33 unit tests OK; 30-row dry run by an independent verifier without mismatch. Checklist item closed by analysis: th…
@@ -23,4 +24,3 @@ _none_
 - `2026-08-29T21:13:26Z` #180 set-status: Amendment a-durable-artifact-is-read-from-one-instant: proposal d41f7e0, applied bb4b3c3 (spec 3.111, test-design rev 56). schema.BeginRead + schema.Queryer; standalone dump and verify read inside one deferred read-only transaction, rolled back before any output; write pipeline untouched; prime's divergenceReport is #214. Critic round: A-1 (rules' own Querier/RowsQuerier interfaces, count 34) and B-1 (tx must close before the stdout write) applied. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T20:33:09Z` #215 park: Deferred behind #177's landing; harness-only follow-up the owner may fold or drop
 - `2026-08-29T20:32:58Z` #215 unpark: auto-cleared by status transition
-- `2026-08-29T20:32:58Z` #215 set-status
