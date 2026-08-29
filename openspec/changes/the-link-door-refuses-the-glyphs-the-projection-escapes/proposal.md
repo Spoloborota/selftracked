@@ -909,6 +909,180 @@ revision higher with the matching history entry; `docs/v0-test-design.md`
 and `docs/v0-entity-state-reference.md` each one revision higher with their
 revision paragraphs present.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Recorded at application time, when the proposal's wording met the live
+documents. Proposal commit `7e4f818`; applying commit `6905f75`, whose file
+list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
+`docs/v0-test-design.md`, `internal/verb/artifacts.go`,
+`internal/verb/artifacts_glyph_test.go`,
+`internal/verb/artifacts_legacy_glyph_test.go` and
+`internal/verb/import_insert.go` — seven files, 493 insertions, 15
+deletions (`git show --stat 6905f75`). The line citations below are the
+**landed** ones, re-derived from the committed files rather than trusted
+from drafting.
+
+1. **§4's identifier-bound sentence landed as drafted**, appended after
+   "…are 1–512 runes." (`docs/v0-spec.md:1153`): "…is **refused** at the
+   door that creates an artifact row" — the two glyphs and the rune-vs-
+   grammar reasoning verbatim to the draft.
+2. **§6.2's `link` row gained the clause in-line**, not as a new row
+   (`docs/v0-spec.md:1885`): "`link` also refuses a `class`, `scope` or
+   relpath containing `<` or `&` (§4), the message naming which of the
+   three carries the glyph. That clause sits on `link` alone: `unlink` and
+   `link archive`/`unarchive` resolve a row that already exists, and are
+   deliberately left without the refusal so a row stored before the rule
+   stays removable and archivable by its own token (amendment
+   `the-link-door-refuses-the-glyphs-the-projection-escapes`)."
+3. **§11.1's cross-reference landed as its own two sentences** at the end
+   of the escape paragraph (`docs/v0-spec.md:2972-2977`): "The artifact
+   door refuses what this sink escapes: §4 refuses `<` and `&` in an
+   artifact `class`, `scope` and relpath, so a reference written after
+   that rule landed carries neither glyph. The escape is not thereby
+   redundant — `goal` and `events.detail` are prose with no such refusal,
+   and a row stored before the rule keeps the glyph it was written with."
+   §11.1's own scope sentence is untouched, as scoped.
+4. **The revision-history entry landed at `docs/v0-spec.md:860-880`**,
+   closing "(rev 3.104) → this revision." (`:13` status line reads
+   "revision 3.104"); the numbers the applier assigned were **3.103 →
+   3.104** — the sibling amendment `a-parked-filter-names-only-the-
+   statuses-that-can-be-parked` landed first in the same batch and took
+   3.103, confirming the draft's own warning that 3.102 could not be
+   trusted.
+5. **`internal/verb/artifacts.go` gained the helper beside `artifactBounds`,
+   called once from `linkArtifact`, as drafted.** `refuseArtifactGlyphs(r
+   ref.Ref) error` (`internal/verb/artifacts.go:180-196`) walks
+   `{fieldClass, fieldScope, "relpath"}` in that order against the package
+   constant `artifactRefusedGlyphs = "<&"` (`:165`), refusing with the same
+   `"usage"` code, the same `bounded()` echo and a field-naming message
+   (`:190-191`): `"the %s %q contains %q; §4 refuses < and & in an artifact
+   class, scope and relpath"`. It is called from `linkArtifact`
+   (`:206-208`), immediately after `artifactRef` and before the role check
+   and `Write` — the single call site the proposal pinned. `artifactBounds`
+   (`:143-159`) is untouched in shape and still reached from `unlinkArtifact`
+   and `archiveArtifact` through `artifactRef` alone.
+6. **One deviation from the draft's own field-naming text: `fieldClass` and
+   `fieldScope` are package constants, not inline string literals**, and
+   they are reused in `internal/verb/import_insert.go:223-224`, verbatim
+   `{fieldClass, p.Class, textrules.ClassMax}` and `{fieldScope, p.Scope,
+   textrules.ScopeMax}`, replacing that file's own `"class"`/`"scope"`
+   literals. The `golangci-lint` `goconst` linter (this repo runs
+   `default: all`) forced the extraction once a third and fourth literal
+   occurrence of `"class"`/`"scope"` existed across the package;
+   `artifactBounds`'s own two literals were renamed to the same constants
+   in the same pass (`internal/verb/artifacts.go:148-149`) —
+   behaviour-identical, confirmed by `artifactBounds`'s existing tests
+   passing unchanged. The proposal did not anticipate the linter forcing a
+   cross-file constant; the deviation is mechanical, not a scope change,
+   and is disclosed here because it touches a file ("What this change does
+   NOT do" named `import_insert.go` as untouched by *route* — that claim
+   still holds: no `INSERT INTO artifacts` statement was added there, only
+   two string literals became named constants).
+7. **The two new test files landed as their own files, not folds into
+   `artifacts_test.go`.** `internal/verb/artifacts_glyph_test.go` (182
+   lines) carries `TestLinkRefusesTheGlyphsTheProjectionEscapes` (`:71`,
+   the six-cell matrix plus the plain-relpath control, each case asserting
+   the door's own `artifacts`/`events` row counts via `glyphRowCounts`)
+   and `TestTheResolvingArtifactVerbsStillParseAGlyphBearingToken` (`:153`,
+   test obligation 5 — `unlink`, `link archive` and `link unarchive`
+   getting past the parse on a `<`-carrying token, meeting `not-found`
+   rather than the glyph refusal). `internal/verb/artifacts_legacy_glyph_test.go`
+   (172 lines) carries `TestUnlinkStillRemovesAGlyphBearingLegacyRow`
+   (`:56`, test obligation 8 — a crafted-dump `load` plants an `artifacts`
+   row whose relpath is `<b>zz-legacy.md`, and `unlink` of it exits 0).
+   **One deviation from an unstated assumption, not from the text: the
+   legacy test lives in package `verb_test`** (external), not `verb`
+   (`internal/verb/artifacts_legacy_glyph_test.go:1`, `package verb_test`),
+   because `internal/load` — the crafted-dump loader §8.5's door requires
+   — imports `internal/verb`, and an in-package test cannot import its own
+   package's importer without a cycle; the sibling matrix test stays in
+   package `verb` (`internal/verb/artifacts_glyph_test.go:1`).
+8. **`docs/v0-test-design.md` revision 48 → 49.** `TC-ART-49`
+   (`docs/v0-test-design.md:1903`) lands as the drafted single row, all
+   eight legs (six matrix cells, the control, the legacy leg) in one
+   assertion cell, citing `spec:§4, spec:§6.2, spec:§11.1, #208`. §13's
+   counts, recomputed by `scripts/check-test-design.py`:
+   **1727 cases** across 28 section prefixes
+   (`docs/v0-test-design.md:3735`), one `TC-ART` row added over drafting's
+   48.
+9. **`docs/v0-entity-state-reference.md` revision 29 → 30.** E-ART's
+   Attributes & constraints item gains the clause at
+   `docs/v0-entity-state-reference.md:2129-2136`, sited there and not among
+   the Invariants, exactly as scoped: "Beyond §4's rune bounds the three
+   identifier columns carry one character constraint: `class`, `scope` and
+   `relpath` refuse `<` and `&` — the two glyphs the `STATE.md` sink
+   escapes, and no wider a set … at `link`, the door that creates the row
+   … The clause sits here and **not** among the invariants below
+   deliberately: an invariant in this document is a property `verify`
+   re-checks on stored rows, and that amendment adds no detection rule, so
+   `unlink`, `link archive` and `link unarchive` keep resolving a row that
+   already carries a glyph and `verify` stays green on one."
+10. **Choices this ruling did not pin resolved on their recommended
+    branches**, per the applier's own reading: no relpath grammar (choice
+    1), no R17 detection half for legacy rows (choice 2), the `usage` code
+    token reused rather than a new `containment`-style one (choice 3, the
+    landed message at `internal/verb/artifacts.go:190-191` carries no new
+    token), no `TC-REG` row for #208 (choice 4), and the eight legs held in
+    one `TC-ART` row rather than split (choice 5, confirmed at
+    `docs/v0-test-design.md:1903`).
+11. **No schema change, no schema-version bump, no dump migrates, no new
+    verb, no new flag, no change to any verb's arity, no `--json` document
+    changes, no new refusal token, no `verify` rule change.** The diff
+    touches no file under `internal/schema/`; R17's `events` scan
+    (`internal/rules/r17.go:133-135`) is unchanged, `entity` still carries
+    no `ident:`.
+
+**Verification status.** Every post-condition in "Verification" above was
+re-run at application time and passed: `go test ./internal/verb/`
+(including both new files and the unchanged bounded-echo oracle in
+`artifacts_test.go`); `go test ./internal/state/ ./internal/textrules/`
+and `go test ./internal/ref/`, both unchanged and green; the live repro on
+a throwaway `$TMPDIR` tracker — `link epic:x 'research:<b>evil.md' --role
+home` now refuses naming `relpath`, `paths set 'a&b' 'evil&dir'` then
+`link epic:x 'a&b:f.md' --role home` refuses naming `class`, the
+`@c&d`-scope case refuses naming `scope`, and a plain `research:notes.md`
+link still exits 0; `selftracked verify` exit 0 on this repository's own
+tracker (`make gates` does not run it, `Makefile:160`); `make gates` exit
+0; `python3 scripts/check-test-design.py --manifest test/expected-fail.txt`
+exit 0 with the recomputed §13 counts quoted above; `scripts/check-doc-
+links.sh` exit 0; `git diff --check` exit 0. All re-run by a fresh-context
+reviewer, not carried forward from drafting.
+
+The tracked dump anchors at `6d529f87b4eec410ce89da2aeeaabd2181811c22`
+(`git show 6905f75:.selftracked/dump.sql | git hash-object --stdin`): **4**
+`INSERT INTO artifacts` rows, **0** carrying `<` or `&`; **903**
+`INSERT INTO events` rows, parsed with a SQL-string-aware splitter
+(respecting `''`-doubled quoting, since `detail` is free prose that can
+itself contain the glyphs) into **255** distinct `entity` values, **0**
+carrying `<` or `&` and **0** outside `[A-Za-z0-9._/#:@-]` — a blind grep
+over whole `INSERT` lines is not used and over-counts: it hits **28** lines
+whose free-text `detail` column carries `<` or `&`, none of them in
+`entity`. Independently verified.
+
+Task **#208** moved to DONE via the bookkeeping commit `6384f00`; its note
+(`selftracked show '#208' --json`) reads: "Landed via
+the-link-door-refuses-the-glyphs-the-projection-escapes (proposal 7e4f818,
+applied; spec 3.104, test-design rev 49, entity-ref rev 30). link refuses
+`<` and `&` in an artifact class, scope or relpath with usage at the
+creating door only; unlink, link archive and link unarchive keep resolving
+a glyph-bearing legacy row (crafted-dump load test), so a stored row is
+never locked out. TC-ART-49 covers the 2x3 matrix, the control and the
+legacy leg. Fresh reviewer re-ran go test, check-test-design.py,
+check-doc-links.sh, make gates — all exit 0 — and the throwaway repros.
+Residue: the dictionary door (#212) still accepts the two glyphs; import
+writes no artifact rows (measured), so it is not a second door."
+
+**Fork 1** — the `paths` doors accepting the same two glyphs — landed as
+task **#212**, its title verbatim: "paths set and paths move accept `<`
+and `&` in a class or scope token, so the glyphs the projection escapes
+still enter events.entity through the dictionary door". It is filed, not
+drafted here, and sequenced after #36 as the proposal states.
+
+**Fork 3** — whether the door/sink split is the general answer for prose
+columns — was answered by the committed proposal
+`text-mode-shows-the-rune-instead-of-obeying-it` (`7e4b387`), which took
+option (ii): each column decided on its own evidence, #183 and #198
+resolved directly by an escape at the sink (17 text-mode render sites)
+rather than a door refusal, without freezing a policy paragraph into the
+spec — matching this proposal's own recommendation not to generalise from
+two examples.
