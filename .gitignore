@@ -1,54 +1,29 @@
-# Local agent handoff/context files — never commit
 /HANDOFF.md
 /.claude/settings.local.json
 /.claude/agents/
 /work/local/
 
-# Local security tooling — hardening scripts/hooks that map THIS repo's own
-# attack surface stay local, never published (see the security-posture memo).
 /.claude/hooks/local/
 
-# Build artifacts
 /bin/
 /dist/
 *.test
 __pycache__/
 *.py[cod]
 
-# Local working files
 *.sqlite
 *.sqlite-journal
 .DS_Store
 
-# rapid's failure artifacts, written by the property suite's documented
-# red-proof toggle (SELFTRACKED_PROP_REDPROOF=1). rapid persists a failing
-# case here and REPLAYS it on the next run — TC-SW-21's contract — so the
-# file has to keep existing and cannot be deleted by the test; only git
-# stops seeing it. Anchored, like the tracker's entries above: the
-# unanchored form would also swallow a `testdata/rapid` elsewhere.
 /test/prop/testdata/rapid/
 
-# Editor state — per-machine, never part of the published tree
 /.vscode/
 
-# selftracked dogfooding: local per-machine artifacts (the tool's own design).
-# Anchored: the unanchored form also matched the scaffold test's golden
-# tree, silently untracking a golden (caught by the first-push clean-
-# checkout gates run). The golden .gitignore is itself a live ignore file
-# for git, so its ignored siblings are additionally tracked via add -f.
 /.selftracked/db.sqlite*
 /.selftracked/dump.hash
 /.selftracked/skip-pending
 /.selftracked/instance.salt*
 
-# The four staging files the atomic-rename producers write beside their
-# targets (spec section 9). Each is listed EXPLICITLY: two of them already
-# fell under a prefix above, and a coverage that holds by accident is one
-# a rename of the ignore lines silently drops. A crash orphan under these
-# names is inert — read by nothing, swept by no verb — and must never
-# surface as untracked work. Kept in step with
-# internal/scaffold/templates/gitignore, which this repository's own tracker
-# was scaffolded from.
 /.selftracked/db.sqlite.load-*
 /.selftracked/dump.sql.tmp-*
 /.selftracked/instance.salt.tmp-*
