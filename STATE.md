@@ -8,12 +8,13 @@ _none_
 
 ## Task queue
 
-- open: 33
+- open: 32
 - in review: 3
 - needs triage: 0
 
 ## Recent activity
 
+- `2026-08-29T08:15:46Z` #173 set-status: Amendment blank-text-names-its-invisible-set: proposal cf5babb, applied 7640442 (spec 3.94, test-design rev 38). invisibleRune predicate beside blankText, set measured at 463 runes on go1.26.6, red before / green after. Critic round: B-1, B-2 MINOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T08:00:40Z` #172 set-status: Amendment a-given-flag-carries-text: proposal 8ff5936, applied 812d5ed (spec 3.93, test-design rev 37, entity-ref rev 23). Eight doors incl. the corpus door refuse given-but-blank text; rel add render and set-status non-closing note fixed Go-side; DDL trigger TRIM parked against the first schema bump (residue test TestInReviewExitTriggerStillAdmitsWhitespace). Critic round: A-1 MINOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T07:41:45Z` #205 set-status: Triaged on creation: residue named by an adjudicated critic finding or an applier observation; route decided.
 - `2026-08-29T07:41:45Z` #204 set-status: Triaged on creation: residue named by an adjudicated critic finding or an applier observation; route decided.
@@ -23,4 +24,3 @@ _none_
 - `2026-08-29T07:41:45Z` #203 create: epics.created_at has no shape or range guard at load or import, and R10(b) now anchors on it: a crafted dump or an explicit future corpus created_at silences the idle clock; note: Residue of the-idle-clock-starts-when-the-epic-does (#69, 505d73a), named by its critic round 2026-08-29: normalizeExplicit checks parse shape only and checkBounds (future-date refusal) is applied to worklog/task dates but not to epicCreatedAt (import_dates.go); ddl.sql has no CHECK on created_at; section 8.5 load validation checks DDL/grammar/meta only; R17 scans created_at for UTF-8/control chars without a date-shape check. Route: range-check created_at at import (checkBounds), and either a date-shape ident in R17's created_at column or a load-door check; a fixture that plants a future created_at must go red.
 - `2026-08-29T07:41:45Z` #69 set-status: Amendment the-idle-clock-starts-when-the-epic-does: proposal 4682cb9, applied 505d73a (spec 3.92, entity-ref rev 22, test-design rev 36). Anchor = later of last append and created_at; fresh-epic fixture red before / green after. Critic round: B-1 MAJOR wording fixed, B-2/B-3 named as residue (filed). Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T07:33:23Z` #69 unpark
-- `2026-08-29T07:32:31Z` #202 set-status: Triaged on creation: gate-honesty defect observed during an application; small script change.
