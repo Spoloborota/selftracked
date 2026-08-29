@@ -1,0 +1,53 @@
+# TC-PATH-52 and TC-PATH-53 (#38, amendment git-mv-needs-a-tracked-file):
+# --with-files inside a git repository that holds nothing tracked under the
+# root plain-renames at exit 0. git mv reads the INDEX, so this call used to
+# refuse `git` with git's own "source directory is empty" while the
+# directory held real work. Both halves are states no number of git commands
+# moves onto the git mv arm by accident: the first is every class before the
+# repository's first `git add`, the second is every gitignored root, forever.
+
+seeddb
+exec git init -q .
+exec git config user.email t@example.invalid
+exec git config user.name t
+
+# TC-PATH-52: a fresh repository, nothing added, a root holding a real file.
+exec mkdir -p docs/research
+exec touch docs/research/note.md
+expectexit 0 selftracked paths set research docs/research
+exec git ls-files
+! stdout .
+
+expectexit 0 selftracked paths move research docs/library --with-files
+exists docs/library/note.md
+! exists docs/research
+expectexit 0 selftracked paths ls
+stdout 'docs/library'
+expectexit 0 selftracked verify
+
+# The index is untouched: the plain rename stages nothing, because there was
+# nothing under the root to stage.
+exec git ls-files
+! stdout .
+
+# TC-PATH-53: the permanent case. A gitignored root inside a repository WITH
+# commits: no number of commits ever puts it on the git mv arm, because
+# nothing under it can enter the index while the ignore rule holds.
+exec git add .gitignore
+exec git commit -q -m base
+exec mkdir -p ignored
+exec touch ignored/a.md
+exec git ls-files -- ignored
+! stdout .
+
+expectexit 0 selftracked paths set ig ignored
+expectexit 0 selftracked paths move ig moved --with-files
+exists moved/a.md
+! exists ignored
+expectexit 0 selftracked verify
+exec git ls-files -- moved
+! stdout .
+
+-- .gitignore --
+ignored/
+moved/

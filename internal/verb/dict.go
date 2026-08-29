@@ -1,6 +1,7 @@
 package verb
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -498,8 +499,9 @@ func moveSource(ctx context.Context, tx *sql.Tx, class, scope, token, newRoot st
 	return oldRoot, nil
 }
 
-// moveFiles moves the root directory: `git mv` inside a git repo (rename
-// AND stage — no red window), plain rename otherwise (§6.2).
+// moveFiles moves the root directory: git mv inside a git repo whose index
+// holds at least one path under the root (rename AND stage — no red window),
+// plain rename otherwise (§6.2, amendment git-mv-needs-a-tracked-file).
 func moveFiles(ctx context.Context, oldRoot, newRoot string) error {
 	if _, err := os.Stat(oldRoot); err != nil {
 		return refuse("not-found", "root directory %q does not exist to move", oldRoot)
@@ -514,7 +516,7 @@ func moveFiles(ctx context.Context, oldRoot, newRoot string) error {
 	if err := os.MkdirAll(filepath.Dir(newRoot), dirMode); err != nil {
 		return fmt.Errorf("paths move: %w", err)
 	}
-	if inGitRepo(ctx) {
+	if inGitRepo(ctx) && hasTrackedFiles(ctx, oldRoot) {
 		// The roots come from the path dictionary, not user-typed shell text.
 		// `--` ends option parsing: the roots come from the path dictionary,
 		// which a loaded dump supplies, so a leading-dash root must reach git
@@ -534,6 +536,24 @@ func moveFiles(ctx context.Context, oldRoot, newRoot string) error {
 func inGitRepo(ctx context.Context) bool {
 	err := exec.CommandContext(ctx, "git", "rev-parse", "--is-inside-work-tree").Run()
 	return err == nil
+}
+
+// hasTrackedFiles reports whether the index holds at least one path under
+// root — the second half of the --with-files transport condition (§6.2,
+// amendment git-mv-needs-a-tracked-file). git mv reads the INDEX, so a root
+// with nothing tracked under it is one git mv refuses as an empty source
+// directory while the directory holds real files: every class before the
+// first git add, and permanently every gitignored root. The predicate is
+// non-empty OUTPUT, not the exit code — git ls-files over an untracked
+// directory exits 0 and prints nothing. Any error answers false: a check
+// that cannot run must not report success, and the plain rename is the
+// transport that needs neither git nor an index. The terminator is there
+// for the reason git mv carries one: the root comes from the dictionary,
+// which a loaded dump supplies, and a repository-supplied value must reach
+// git as data (adr:0001).
+func hasTrackedFiles(ctx context.Context, root string) bool {
+	out, err := exec.CommandContext(ctx, "git", "ls-files", "--", root).Output() //nolint:gosec
+	return err == nil && len(bytes.TrimSpace(out)) > 0
 }
 
 // configVerb: the sanctioned editor for the closed schema-v1 key list.

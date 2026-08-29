@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 38, 2026-08-29.
+Revision 39, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1757,6 +1757,22 @@ those rows are `contract` on the stated upsert. The third is answered by
 absent, and R2 reports the row until the directory exists — so TC-PATH-35 is
 `contract` too and no row of this block pins an open question.
 
+The amendment `git-mv-needs-a-tracked-file` (spec rev 3.95, task #38) adds a
+**fifth partition to this block, over the `--with-files` transport
+condition**, which was one condition short: `git mv` reads the index, so the
+`git mv` arm was taken for roots the index had never heard of and the call
+refused them as an empty source directory. The condition is now two
+conjuncts, and the partition is one row per state that distinguishes them —
+the tracked root (TC-PATH-51), the repository with nothing tracked at all
+(TC-PATH-52), the gitignored root (TC-PATH-53), the genuine `git mv` failure
+that must survive a truthful precheck (TC-PATH-54) and the precheck's own
+ADR-0001 class-1 argv (TC-PATH-55). TC-PATH-27's case gains the word its
+expectation always assumed — the artifacts are **tracked**, which is what
+put that row on the `git mv` arm — a clarification and not a
+reclassification; TC-PATH-28 (outside a repository), TC-PATH-29 (no flag),
+TC-PATH-30 and TC-PATH-39 (the option-shaped root at `git mv`) and
+TC-PATH-24 are the arms this amendment must NOT disturb and are unchanged.
+
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
 | TC-PATH-01 | E-PATH / Creation | contract | cli | fresh repository → `init` → five default-scope rows: `research → docs/research`, `adr → docs/decisions`, `workdir → work`, `run → work/runs`, `report → work/reports` | spec:§9, spec:§5.2 |
@@ -1785,7 +1801,7 @@ absent, and R2 reports the row until the directory exists — so TC-PATH-35 is
 | TC-PATH-24 | E-PATH / Invariants (b) | contract | cli | registered root deleted from disk → `verify` → R2 red, resolved against the repository root | spec:§7 R2 |
 | TC-PATH-25 | E-PATH / Invariants (b) | contract | cli | root outside the §5.2 bound present in the dictionary → `verify` → R2 reports it as out-of-bound rather than resolving it, naming which of the three shapes it is, and creating the demoted path does not clear the finding; an artifact filed under such a root (accepted by `link`, whose demoted join finds the file) is reported by R3 in the same terms, never as an unresolved file | spec:§7 R2, spec:§7 R3, spec:§5.2 (rev 3.51), #128 |
 | TC-PATH-26 | E-PATH / Invariants (c) | contract | cli | `paths set research@a docs/research` then `paths set research@b docs/research/sub` → warning on the overlap, exit 0, both rows written; a warning, not a refusal | spec:§5.2 |
-| TC-PATH-27 | E-PATH / not stateful in status terms | contract | cli | class with artifacts, inside a git repository → `paths move CLASS NEWROOT --with-files` → files renamed via `git mv` and staged, row re-rooted, `verify` green | spec:§6.2 |
+| TC-PATH-27 | E-PATH / not stateful in status terms | contract | cli | class with **tracked** artifacts, inside a git repository → `paths move CLASS NEWROOT --with-files` → files renamed via `git mv` and staged, row re-rooted, `verify` green | spec:§6.2 |
 | TC-PATH-28 | E-PATH / not stateful in status terms | contract | cli | same class outside a git repository → `paths move CLASS NEWROOT --with-files` → plain rename, row re-rooted, no red window | spec:§6.2 |
 | TC-PATH-29 | E-PATH / not stateful in status terms | contract | cli | same class → `paths move CLASS NEWROOT` without the flag → row re-roots, files stay; `verify` → R2 red on the new root and R3 red on every non-archived artifact of the non-ephemeral class | spec:§6.2, spec:§7 |
 | TC-PATH-30 | E-PATH / not stateful in status terms | contract | cli | `paths move CLASS --weird-root --with-files` where the new root begins with `-` → the root reaches `git mv` as data, never as an option | spec:§6.2, adr:0001 |
@@ -1809,6 +1825,11 @@ absent, and R2 reports the row until the directory exists — so TC-PATH-35 is
 | TC-PATH-48 | E-PATH / Creation, the missing-root warning | contract | cli | default-scope class at an absent root → the warning names the row `CLASS`, without the trailing `@` the overlap warning prints for the same row (#197), so the warning and the R2 line the operator meets next name it identically | `spec:§6.2` (rev 3.85), #171, #197 |
 | TC-PATH-49 | E-PATH / Invariants (b) | contract | cli | warned `paths set` at an absent root → `verify` red on R2 for that row; the directory is then created → `verify` green: the arc the warning announces, and the reason the row's red is the stated contract rather than a defect | `spec:§5.2` (rev 3.85), `spec:§7` R2, #171 |
 | TC-PATH-50 | E-PATH / Creation, the missing-root warning | contract | cli | a regular FILE at the root path → no warning, exit 0: the predicate is R2's `os.Stat` verbatim, and R2 does not report that row either; tightening it is a change to R2's predicate and is not this amendment's | `spec:§7` R2, #171 |
+| TC-PATH-51 | `E-PATH / paths move --with-files, the transport condition` | contract | unit | root inside a git repository holding one tracked file and one untracked sibling → `moveFiles` → the `git mv` transport: both files at the destination, the tracked one staged as a rename (`R  <old>/… -> <new>/…`), the untracked one carried along and still untracked — one tracked path under the root is the whole precondition | `spec:§6.2` (rev 3.95), #38 |
+| TC-PATH-52 | `E-PATH / paths move --with-files, the transport condition` | contract | cli | git repository with **no** tracked path (fresh `git init`, nothing added), root holding a real file → `paths move CLASS NEWROOT --with-files` → **exit 0**, plain rename, the file at the new root, the row re-rooted, `verify` green, and the index unchanged — the exact call that failed with `{"code":"git"}` and git's own "source directory is empty" before the amendment | `spec:§6.2` (rev 3.95), #38 |
+| TC-PATH-53 | `E-PATH / paths move --with-files, the transport condition` | contract | cli | gitignored root inside a repository **with** commits → the same call → exit 0, plain rename, `verify` green: the permanent case, which no number of commits ever moves onto the `git mv` arm, nothing under an ignored root being able to enter the index while the rule holds | `spec:§6.2` (rev 3.95), #38 |
+| TC-PATH-54 | `E-PATH / paths move --with-files, the transport condition` | contract | unit | root holding a tracked file, `git mv` made to fail after a truthful precheck (the index locked) → the refusal is **`{"code":"git"}`** at exit 1 carrying git's own message, and the source is still at the old root; removing the induced failure lets the same call succeed, so the case proves a real git failure survives the precheck rather than that something merely went wrong — the precondition is not a rescue | `spec:§6.2` (rev 3.95), #38 |
+| TC-PATH-55 | `E-PATH / paths move --with-files, the transport precheck × an option-shaped root` | contract | unit | tracked root spelled `-force` → the precheck runs `git ls-files -- <root>` and reports it tracked, and the CONTROL running the same argument without the `--` is refused by git. ADR-0001 class 1, the sibling of `TC-PATH-39`'s assertion about `git mv`: the amendment adds a second class-1 site and changes neither the first one's argv nor its assertions | `spec:§6.2` (rev 3.95), `spec:§14`, adr:0001, #38 |
 
 ### 4.4 TC-META — E-META (the reference §6.4)
 
@@ -3334,6 +3355,16 @@ adjudicated defect task, and a shared row would leave one of the two task ids
 untraceable in §13. `TC-REG-31` is a checklist case over its amendment's
 obligations, as `TC-REG-06` is over #98's items.
 
+Four more join them on the same ground, each raised outside the two audits
+and adjudicated by an owner ruling, and each taking one row for the same
+traceability reason: **#31** (`TC-REG-33`, the amendment
+`a-status-filter-reaches-the-rows-it-names`), **#172** (`TC-REG-34`, the
+amendment `a-given-flag-carries-text`), **#173** (`TC-REG-35`, the amendment
+`blank-text-names-its-invisible-set`) and **#38** (`TC-REG-36`, the
+amendment `git-mv-needs-a-tracked-file`, raised 2026-07-25 and adjudicated
+by an owner ruling user-signed 2026-08-13 — the transport of `paths move
+--with-files` inside a repository holding nothing tracked under the root).
+
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
 | TC-REG-01 | `#93` — `E-TASK / DUPLICATE × set-status … DUPLICATE --dup-of`; E-TASK invariant (b) | regression | cli | task A DUPLICATE `--dup-of B` → `set-status A DUPLICATE --dup-of C` → exactly one `duplicates` edge (A→C) and `dup_of = C`, `verify` green on R7; re-affirming the **same** target no longer surfaces a raw `UNIQUE constraint failed: task_links…` abort | `#93`, `audit:first-pass §2.1 (C-1)`, `spec:§5.6`, `spec:§7 R7` |
@@ -3371,6 +3402,7 @@ obligations, as `TC-REG-06` is over #98's items.
 | TC-REG-33 | `#31` — `spec:§6.2 / list [--status S] … [--labels]`; `E-TASK` read surface, the LABEL marker class | regression | cli | `list --status LABEL` with and without `--labels` over a fixture carrying one LABEL row and one ordinary task: without the flag the verb refuses `usage` at exit 1 with empty stdout and a message naming BOTH `--status LABEL` and `--labels` (asserted on the message, a refusal naming neither flag being the failure mode the guard exists to prevent), where it used to append `AND status <> 'LABEL'` ahead of the `--status` equality test and answer the unsatisfiable pair with an empty listing at exit 0; `--status LABEL --labels` returns the marker row at exit 0 and not the ordinary task (the positive control, without which the suite cannot tell this change from one that broke `--status LABEL` outright); the bare `list` and `--labels` alone are unchanged, the first hiding the marker row and the second widening to it without filtering (the negative controls, which `internal/cli/testdata/tasks-read.txtar` pins in the same script); ORDERING is asserted in the same case — `--status LABELS --labels`, a typo inside the vocabulary's neighbourhood, takes the VOCABULARY refusal whose message prints the seven statuses, while `--status LABEL` takes the combination refusal, the two messages differing; `--status ""` stays §6.1's absent-flag sentinel, listing everything at exit 0 with LABEL still hidden; `list --status LABEL --epic no-such-epic` refuses with the LABEL message and never names the epic, the guard standing before the `Read` that opens the database while `checkEpicFilter` runs inside it; and the tracked `dump.sql`/`STATE.md` pair is byte-identical after every refusal, the way `TC-REG-02`'s RowsAffected sweep asserts it for the `not-found` doors. `TC-REG-32` (#22's `--epic` row) and `TC-REG-06` item (2) (#98's vocabulary row) share this verb and none of this row's clauses, and are NOT rewritten | `#31`, `spec:§6.2`, `spec:§6.1` |
 | TC-REG-34 | `#172` — `spec:§6.2` signature-conventions preamble, the given-but-blank half of §6.1's flag-presence rule; `E-TASK` invariant (c) and its accepted residue | regression | cli | the half `TC-REG-30` does not carry, for the seven doors that tested emptiness NOT AT ALL plus the corpus door the ruling sends with them. NEGATIVE CONTROLS, which are what keep this change from turning seven optional flags into required ones: each door with the flag OMITTED writes at exit 0; each with the flag carrying REAL text writes at exit 0 and stores the value VERBATIM, leading and trailing whitespace included (`blankText` decides admission, it never edits); and `--note ""`, the explicit empty string, behaves exactly as omission does, §6.1's absent-flag sentinel being untouched by this amendment. ORDERING at `set-status`: `#N DONE --note '   '` and `#N WONT-DO --note '   '` take `constraint` with the closing-note message — `requireClosingNote` runs FIRST and a `usage` there would mean the new screen overtook it — while every non-closing target takes `usage`, and `#N OPEN` with NO `--note` from IN-REVIEW takes the trigger's `constraint` refusal unchanged, the absent-flag case never reaching the new screen. RENDER at `rel add`, mechanical fix 1, asserted on the detail STRING and not on an exit code, only the string showing it: a note-less add emits `add relates #NN` with no trailing `": "`, where it used to emit a colon followed by invisible bytes, and a real note still emits `add relates #NN: <note>` with the note's own padding intact. CORPUS door: a JSON corpus whose `criteria[]` row carries `"text":"   "` is refused `usage` at exit 1 with nothing inserted, in the message and locator the absent-text shape already takes — `epics[] row N (epic "SLUG") criteria[] row M carries no criterion text; supply "text", or "criterion", the corpus's historical spelling` — and the alias spelling `"criterion":"   "` takes the identical refusal, the two spellings being one field; the locator's indices are asserted on a corpus whose SECOND epic's SECOND criterion is the blank one, proving they are the corpus's 1-based positions and not the loop's; `"text":""` keeps its refusal unchanged in class, message and locator, and `"text":"a real criterion"` still imports at exit 0 — together the assertion that this widened a predicate and did not rewrite a door. RESIDUE, asserted as OPEN: `internal/schema/ddl.sql`'s trigger `tasks_inreview_exit_note` is NOT edited and still tests bare emptiness, so a whitespace-only `status_note` written off the verb path passes it, while an EMPTY one is still refused — the `TRIM` edit being schema text §8.5 requires to byte-equal the compiled-in canonical DDL, parked against the first §8.6 schema-version bump, and asserted here so the accepted gap is a measured fact this suite would notice being silently closed or widened | `#172`, `spec:§6.2`, `spec:§6.1`, `spec:§10` |
 | TC-REG-35 | `#173` — `spec:§6.1`'s new text-at-a-flag-door bullet, the enumerated invisible set; the free-text flag doors of `E-TASK`, `E-EPIC`, `E-STORY` and `E-CRIT` that `TC-REG-30` and `TC-REG-34` already enumerate | regression | cli | the class those two rows state for WHITE SPACE, re-asserted for the runes white space does not cover: a flag value that is nothing but INVISIBLE runes is refused at exit 1, writing nothing, and its message is the door's existing one, BYTE-IDENTICAL and naming no rune — the deliberate trade, an operator learning that the value carries no text and not which rune made it so. Every hostile value is built from an ESCAPED literal and never pasted, on `internal/verb/utf8_doors_test.go`'s convention: no tracked file in this repository holds these runes. The set is asserted ONE CASE PER CLASS AND PER NAMED SINGLETON, so a predicate that lost one clause is a failure and not a silent narrowing — the `Cf` class (`U+200B`, `U+200C`, `U+200D`, `U+2060`, `U+FEFF`, `U+00AD`, `U+200E`, `U+202A`, `U+180E`), the C1 controls (`U+0080`, `U+009F`), the variation selectors (`U+FE00`, `U+FE0F`, `U+E0100`, `U+E01EF`), the Hangul fillers (`U+115F`, `U+1160`, `U+3164`, `U+FFA0`) and the blank braille pattern (`U+2800`), each alone and all of them mixed together. THE HALF THAT MATTERS is the negative control, without which this row cannot tell the amendment from one that refused everything: `a` followed by `U+200B`, `U+200B` followed by `a`, `e` followed by the combining acute `U+0301`, an emoji ZWJ sequence, a word carrying an internal `U+200C`, a CJK ideograph, and a Hangul filler beside a real syllable all write at exit 0 and reach the dump VERBATIM, invisible runes included — this rule admits, it never normalizes. Runes deliberately OUTSIDE the set are asserted outside it: the lone combining grapheme joiner `U+034F` and a private-use code point are text, and `U+0000` and `U+007F` are `validateText`'s C0-plus-DEL set and take `control-chars` under their own name, the disjointness that keeps §8.1's ratified gate (R17) unmoved by this amendment. The white-space cases `TC-REG-30` already carries stay green unchanged — the empty string, three spaces, `U+00A0`, `U+2028` — and `U+0085` NEL, the one member of both sets, is asserted blank on either path. THE DOOR half, on `create --title`: exit 1, `{"code":"usage"}`, the message `create requires --title carrying text`, and the derived pair byte-identical after, a refusal that wrote a row not being a refusal. BOUNDS: `config set production_globs` with an invisible-only value is NOT this predicate's business and is not made the sanctioned opt-out either, that opt-out being white space at a positional operand; and no `verify` rule gains a clause, so a tracker already holding an invisible-only value stays green — the residue this amendment deliberately leaves, repaired only by `edit` | `#173`, `spec:§6.1`, `spec:§8.1`, `spec:§7 R17` |
+| TC-REG-36 | `#38` — `spec:§6.2 / paths move CLASS[@SCOPE] NEWROOT [--with-files]`, the transport condition; `E-PATH / not stateful in status terms` | regression | cli | `--with-files` inside a git repository with nothing tracked under the root no longer refuses `git` with git's own "source directory is empty" while the directory holds real files: it plain-renames at exit 0, files and row together, `verify` green and the index unchanged — asserted for BOTH states that reach it, the fresh repository before its first `git add` and the gitignored root in a repository with commits, the second being permanent rather than transient. The NEGATIVE CONTROLS are what keep this from being a change that routed every move to `os.Rename`: a root with one tracked file still takes the `git mv` arm and still arrives STAGED (the untracked sibling riding along, unstaged), and a call outside any git repository still plain-renames as it always did. The precondition is not a rescue, and that half is asserted too: a `git mv` made to fail after a truthful precheck (the index locked) still refuses `git` at exit 1 with git's own message and moves nothing, and the same call succeeds once the induced failure is removed — a fallback-on-error shape would have turned a locked index into a green exit. The `--` boundary is asserted at the new call as it is at `git mv`'s (`TC-PATH-55`), the precheck being a second ADR-0001 class-1 site | `#38`, `spec:§6.2`, adr:0001 |
 
 
 ## 11. The sequence suite — the 1-switch escalations
@@ -3464,8 +3496,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 38: **1697 cases** across 28 section prefixes —
-`contract` 1484, `char` 178, `regression` 35, and no `pending` row left.
+As of revision 39: **1703 cases** across 28 section prefixes —
+`contract` 1489, `char` 178, `regression` 36, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3477,12 +3509,12 @@ As of revision 38: **1697 cases** across 28 section prefixes —
 | TC-TLINK | 45 | TC-SCAF | 46 |
 | TC-ART | 48 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
-| TC-PATH | 50 | TC-DIM | 74 |
+| TC-PATH | 55 | TC-DIM | 74 |
 | TC-META | 55 | TC-OBS | 126 |
 | TC-EVENT | 49 | TC-IMP | 83 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
-| TC-REG | 35 | TC-SW | 21 |
+| TC-REG | 36 | TC-SW | 21 |
 
 The `pending` class is EMPTY as of revision 16: every routed amendment task
 it traced to has landed (#132 landed, its five rows now `contract`; #133
@@ -3497,7 +3529,7 @@ with them; the owner design rulings #142 and #146 landed as one R12 code
 change, #135's facet (b) row TC-IMP-07 with the first and TC-TASK-153 with
 the second).
 The `regression` rows trace to #93–#98 and #101–#123, one row per task, plus
-six filed outside the two audits, each named in §10: #163 — the residue
+seven filed outside the two audits, each named in §10: #163 — the residue
 register's continuation of #98's item (7) — #43 and #22, the pair the
 amendment `every-door-takes-the-form-the-tool-prints` carries together,
 #31, whose row the amendment `a-status-filter-reaches-the-rows-it-names`
@@ -3508,7 +3540,10 @@ sweep over an existing spelling could not see, and #173, whose row the
 amendment `blank-text-names-its-invisible-set` lands as the third: the same
 class of doors, re-asserted for the runes `strings.TrimSpace` never
 reached, with the enumerated invisible set pinned one case per class and
-per named singleton. #172 is the one of the six
+per named singleton, and #38, whose row the amendment
+`git-mv-needs-a-tracked-file` lands over the `--with-files` transport
+condition — the one of the seven that is not a flag-door case at all.
+#172 is the one of the seven
 that also REWRITES an existing row: `TC-REG-30`'s enumeration was
 exhaustive, so after the landing it named a strictly smaller set than the
 code enforces, and a list that is wrong is worse than a list that is

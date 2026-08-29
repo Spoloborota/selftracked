@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 23, 2026-08-29.
+Revision 24, 2026-08-29.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -2046,18 +2046,28 @@ non-verb column to be declared where it appears.
 it is the one event that changes what an artifact row *means* without
 touching it: it re-roots the class. The **filesystem move is conditioned
 on `--with-files`** and on nothing else — with the flag, the move goes via
-`git mv` inside a git repository (renaming **and** staging) or a plain
-rename otherwise, "no red window either way"; **without** it the
+`git mv` inside a git repository **whose index holds at least one path
+under the root** (renaming **and** staging) or a plain rename otherwise,
+"no red window either way". The "and on nothing else" is about **whether**
+files move and stays true; **which transport** carries them is the two-part
+condition the amendment `git-mv-needs-a-tracked-file` states (rev 3.95),
+`git mv` reading the index rather than the disk, so a root with nothing
+tracked under it — every class before the repository's first `git add`, and
+permanently every gitignored root — plain-renames instead of being refused
+as an empty source directory. The promise survives on that arm for its own
+reason: with nothing tracked there is nothing to stage, and the files reach
+the new root in the same transaction that re-roots the row. **Without** it the
 dictionary row re-roots and the files stay where they are, which is the
 window the flag's clause exists to close: R2 goes red on a root that does
 not exist and R3 on every non-archived artifact of a non-ephemeral class
 that no longer resolves `spec:§6.2`, `spec:§7`. What the
 specification states is the dictionary-row change and the flagged file
 move; what it does not state is whether anything on the artifact side is
-recorded (`SS-39`). The `git mv` call is one of the two classes the
-accepted decision record keeps in scope: the roots it passes come from the
-repository's own dictionary, and they must reach the subprocess as data
-rather than as options `adr:0001`.
+recorded (`SS-39`). The `git mv` call **and the `git ls-files -- <root>`
+precheck beside it** are one of the two classes the accepted decision
+record keeps in scope: the roots they pass come from the repository's own
+dictionary, and they must reach the subprocess as data rather than as
+options — the same `--` boundary at both calls `adr:0001`.
 
 > **Not to be confused.** Archived is not deleted, and an archived home is
 > not a home. "History is moved, never deleted" `spec:§1`; R3 stops
@@ -2200,8 +2210,16 @@ git-changed files `spec:§6.2`, `spec:§7`.
 Not stateful in status terms; the mutable field is `root`. `paths move
 CLASS[@SCOPE] NEWROOT [--with-files]` re-roots the class; **the file move
 rides on `--with-files`**, which performs it via `git mv` when in a git
-repository (renaming **and** staging), else a plain rename — "no red
-window either way" `spec:§6.2`. Invoked **without** the flag the row
+repository **and the root holds at least one tracked file** (renaming
+**and** staging), else a plain rename — "no red window either way"
+`spec:§6.2`. The tracked-file half is a precondition read with `git
+ls-files` before the call, never a fallback after a failed one, so a `git
+mv` that fails on a genuinely tracked root is still a `git` refusal
+(amendment `git-mv-needs-a-tracked-file`, rev 3.95): `git mv` reads the
+index, and a root with nothing tracked under it — every class before the
+first `git add`, and permanently every gitignored root — is one it refuses
+as an empty source directory while the directory holds real files.
+Invoked **without** the flag the row
 re-roots alone and the files stay put, which is precisely the red window
 the flag's clause promises to avoid: R2 goes red on a root that does not
 exist, R3 on every non-archived artifact of a non-ephemeral class that no
@@ -3620,7 +3638,7 @@ text could ground them.
 | Web UI; multi-writer merge; doc-lint for prose files; editing prose documents | Stated v0 non-goals; multi-writer is refused "never, by thesis" | spec:§1.1, §17 |
 | The prose/authoring layer: the three durable-doc rules, the `PO:` prefix convention, DoD-as-a-command | Authoring conventions, prompt-enforced, explicitly **not** schema or verb gates — "no check distinguishes a command from prose" | spec:§2, §6.2, §9 |
 | The harness integration's own configuration (the SessionStart hook JSON) | Modeled only where it touches entity state: the three-branch fallback and what each branch can and cannot report | spec:§11.1 |
-| Filesystem containment against a hostile clone | Out of scope by accepted decision; a finding that assumes a stricter boundary than §1.1/§8.5/§14 is a proposal to change the spec and travels the amendment flow. The same record keeps **two narrower classes in scope**, and this document models both rather than treating the ADR as an exclusion only. Class 1 — **repository-supplied** values reaching a `git` operation as an option rather than as data — covers the two the specification names: R5's `git cat-file` over `worklog.commits` (this reference §5.4) and `paths move --with-files`'s `git mv` over the dictionary's own roots (this reference §6.1.1, §6.3). Class 2 — repository-supplied **text entering the database** — is bounded by the loader's whitelist and the write-time control-character rule (this reference §2.2, §10.2) | adr:0001 |
+| Filesystem containment against a hostile clone | Out of scope by accepted decision; a finding that assumes a stricter boundary than §1.1/§8.5/§14 is a proposal to change the spec and travels the amendment flow. The same record keeps **two narrower classes in scope**, and this document models both rather than treating the ADR as an exclusion only. Class 1 — **repository-supplied** values reaching a `git` operation as an option rather than as data — covers the two the specification names: R5's `git cat-file` over `worklog.commits` (this reference §5.4) and `paths move --with-files`'s `git mv` over the dictionary's own roots — together with the `git ls-files -- <root>` transport precheck the amendment `git-mv-needs-a-tracked-file` puts beside it, the same roots across the same `--` boundary (this reference §6.1.1, §6.3). Class 2 — repository-supplied **text entering the database** — is bounded by the loader's whitelist and the write-time control-character rule (this reference §2.2, §10.2) | adr:0001 |
 
 ## 12. Spec-silent register
 

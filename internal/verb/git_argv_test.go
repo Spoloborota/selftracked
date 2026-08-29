@@ -58,6 +58,32 @@ func TestMoveFilesTerminatesOptionsBeforeTheRoots(t *testing.T) {
 	}
 }
 
+// TestHasTrackedFilesTerminatesOptionsBeforeTheRoot covers
+// internal/verb/dict.go's git ls-files -- <root>, the transport precheck the
+// amendment git-mv-needs-a-tracked-file adds beside git mv. It is the same
+// class-1 site as its neighbour above: the root is a dictionary value a
+// loaded dump can supply, pathroot.Bound admits a leading dash, and the
+// terminator is the whole defense.
+func TestHasTrackedFilesTerminatesOptionsBeforeTheRoot(t *testing.T) {
+	dir := gitRepo(t)
+	const root = "-force"
+
+	seedTrackedDir(t, dir, root)
+
+	if !hasTrackedFiles(context.Background(), root) {
+		t.Fatalf("a leading-dash root must reach git ls-files as a PATH")
+	}
+
+	// Control: the same root without the `--`, which is what the site would
+	// hand git if the terminator were dropped.
+	cmd := exec.CommandContext(t.Context(), "git", "ls-files", root)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Fatalf("control: git ls-files accepted %q as a path without the terminator: %s", root, out)
+	}
+}
+
 // TestFirstCommitDateTerminatesOptionsBeforeTheFile covers
 // internal/verb/import_dates.go's `git log --format=%%aI --follow -- <file>`.
 // The file is the operator's own `--file` argument, and the widened class 1
