@@ -455,6 +455,113 @@ At the applying commit, in this order:
    — exits 0, and §13's counts are taken from its output.
 4. `make gates` — exits 0.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Proposal `d41f7e0`; applying commit `852d0a0` — 5 files, 271 insertions, 33
+deletions (`git show --stat 852d0a0`). Bookkeeping `62505dc` (#186 DONE).
+Citations below are the **landed** ones, re-derived from the committed files
+at that commit. `selftracked show '#186' --json` at closing: `"status":"DONE"`,
+note recording proposal `d41f7e0`, applied `852d0a0`, spec 3.112, test-design
+rev 57, entity-ref rev 37, and the critic round's A-1 (§7.8 pair-table cell),
+A-2 and B-1 (rename-failure residual named) as applied.
+
+**The five unpinned choices (§"Choices this ruling does not pin"), each
+landed as its recommended outcome:**
+
+1. **`land` widened to carry the writer and the `exists` verdict, not
+   split.** `land`'s signature is now `land(ctx context.Context, e *cli.Env,
+   dir, dbPath string, text []byte, parsed *Dump, exists bool) error`
+   (`internal/load/verb.go:108-110`), one call site updated at
+   `internal/load/verb.go:86` (`if err := land(ctx, e, dir, dbPath, text,
+   parsed, exists); err != nil`). The announcement call moved inside `land`
+   at `internal/load/verb.go:117-123`, between `Build` (`:111`) and
+   `os.Rename` (`:126`).
+2. **The regression case lives in `test/surface/surface_test.go`, as a Go
+   case.** `TestLoadForceAnnouncesTheDiscardLast`
+   (`test/surface/surface_test.go:230-285`), two subtests: leg 1
+   `1-a-build-stage-refusal-is-silent-on-the-discard` (`:241-270`) asserts
+   exit 2, no announcement (three message strings checked absent,
+   `:256-263`), and the database byte-identical (size and sha256 compared
+   before/after, `:265-269`); leg 2
+   `2-a-passing-dump-still-announces-the-discard-once` (`:272-284`) asserts
+   exit 0, the announcement printed exactly once
+   (`strings.Count(r.Stderr, ...) == 1`, `:280-281`), with the rendered
+   counts text unchanged (`:282-283`). The doc comment
+   (`test/surface/surface_test.go:212-229`) names it `TC-REG-48`.
+3. **`TC-DB-58` amended in place**, not joined by a new row —
+   `docs/v0-test-design.md:2662`: the sentence now reads "...and the discard
+   is the last step, not the first — and the message that ANNOUNCES the
+   discard is printed no earlier, so a §8.5-gate refusal is silent on it
+   (the gate battery itself is §9's; evidenced by `TC-REG-48`, no fixture
+   binding this row by id)". `TC-REG-48` itself is the new row at
+   `docs/v0-test-design.md:3921`.
+4. **§8.3/§8.4 wording landed verbatim as recommended in "What changes"
+   §1/§2.** §8.3, `docs/v0-spec.md:2451-2453`: "`load --force` is the only
+   operation that discards local DB state, and it announces that discard
+   **last**: the divergence summary is printed only after every §8.5 gate
+   has passed, immediately before the atomic rename that performs the
+   discard, so **no gate can refuse after the announcement has been made**."
+   §8.4's aligned clause, `docs/v0-spec.md:2483-2485`: "the §8.3 discard
+   floor, which prints what it discards immediately before discarding it".
+5. **No assertions for the two degraded announcement variants.** Neither
+   `"replacing an unreadable local database"` nor `"replacing a local
+   database that resists inspection"` gets its own fixture; leg 1 only
+   asserts their absence alongside the primary message
+   (`test/surface/surface_test.go:256-263`), matching the recommendation
+   that they are branches inside the moved function, not call sites.
+
+**A sixth item, not among the five listed above but disclosed by the
+implementer and independently confirmed:** no `test/expected-fail.txt`
+manifest entry was added — the fix (`internal/load/verb.go`) and the
+regression test (`test/surface/surface_test.go`) landed in the one
+commit `852d0a0`, so the case was never in a red-and-unmerged state the
+manifest exists to track.
+
+**Red-against-old-code, §"Verification" step 2:** the implementer's report
+is that the new regression case was run against HEAD's pre-reorder
+`internal/load/verb.go` (announcement printed at the top of `run`, before
+`parseAndMigrate`/`land`) and leg 1
+(`1-a-build-stage-refusal-is-silent-on-the-discard`) failed, because the
+announcement was present on stderr before the build-stage CHECK refusal —
+this run is recorded as the implementer's report and was not independently
+re-executed against pre-amendment code. What the verifier independently
+re-derived instead is non-vacuousness from HEAD's `run()`/`land()` ordering
+itself: reading `internal/load/verb.go:58-151` at commit `852d0a0` shows
+`parseAndMigrate` (`:82`) runs before `land` (`:86`), and inside `land`,
+`Build` (`:111`) runs and returns before the `if exists { printDiscardSummary
+... }` block (`:117-123`), which itself precedes `os.Rename` (`:126`) — so a
+`Build` failure returns via `classifyRefusal` (`:113`) before the
+announcement site is ever reached, confirming the ordering the test's leg 1
+depends on is real at HEAD and not merely asserted.
+
+**Deviation from the proposal's letter, disclosed:** the E-DB "Deletion"
+bullet's opening quotation of §8.3 — "prints the divergence summary first"
+— was rewritten to "announces that discard **last**"
+(`docs/v0-entity-state-reference.md:3140`) rather than left as a bare
+quotation update, because leaving the old quoted fragment standing would
+have put a "first" claim in the same sentence as the bullet's own new
+"discards nothing until the dump has passed every §8.5 gate, and announces
+the discard only then" qualifier (`docs/v0-entity-state-reference.md:3140-3142`)
+— a direct contradiction within one bullet. The proposal's "What changes" §4
+did not spell out this specific wording change in advance; it follows from
+the same non-contradiction requirement the proposal states for §7.8's pair
+table ("Without both edits the document would assert two contradictory
+orderings about the same door").
+
+**Verification evidence, re-run:**
+
+1. `make gates` — exit 0.
+2. `python3 scripts/check-test-design.py --manifest test/expected-fail.txt`
+   — `OK: 1772 cases, 28 prefixes` (`docs/v0-test-design.md:4029-4030`:
+   `contract` 1547, `char` 177, `regression` 48).
+3. The verifier's own throwaway demo, independent of the implementer's
+   report: a bogus-status dump (`tasks` row status literal outside the
+   CHECK vocabulary, DDL block untouched) fed to `load --force` on a live
+   database exits 2 with no announcement line and the incumbent
+   `db.sqlite`'s digest unchanged before/after; the same fixture restored
+   to a valid dump then prints exactly one `discarding local database: …`
+   line and exits 0.
+
+Not independently re-executed by the verifier: the implementer's
+red-against-old-code run of leg 1 against pre-amendment
+`internal/load/verb.go` (recorded above as the implementer's report only).
