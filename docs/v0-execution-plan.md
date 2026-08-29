@@ -1,6 +1,6 @@
 # selftracked v0 — Execution governance & staged implementation plan
 
-Status: **FROZEN at the S10 close (2026-07-24), revision 17** — the
+Status: **FROZEN at the S10 close (2026-07-24), revision 18** — the
 bootstrap's historical record, per its own §9: the stage table and artifact
 sections describe retired artifacts and are not maintained further; only
 §2's lifecycle contract remains live, amendable through its own flow. Work
@@ -27,7 +27,12 @@ the S8c open filed `migrated-field-rides-migration-at-s11` (INV-464's
 moves S8c → S11; the contract slot is still built at S8c) → rev 16 → the S9
 open filed `import-guide-reviews-ride-to-s12` (INV-449, INV-450 — two
 migration-guide `review:` rows whose verification reads a document authored at
-S12 — move S9 → S12; no plan DoD prose changes) → this revision.
+S12 — move S9 → S12; no plan DoD prose changes) → rev 17 → amendment
+`bare-files-are-the-flow-not-the-fallback` (D-EP15: D-EP1's install
+clause superseded and struck; §2.1 rewritten so the bare-files
+convention — one `proposal.md` per change, no `tasks.md` — is the stated
+permanent amendment flow; the §7 amendment-flow row's carrier and the §7
+tracking row's exemption both rewritten) → this revision.
 Governs the implementation of `docs/v0-spec.md`
 and the project's spec lifecycle beyond it. Derived from
 `docs/research/2026-07-18-spec-to-execution-planning.md`; tooling facts
@@ -66,50 +71,66 @@ Two layers, deliberately split:
 
 ## 2. Adopted tooling (lifecycle layer)
 
-### 2.1 OpenSpec — spec change management
+### 2.1 The amendment flow — bare files under `openspec/changes/`
 
-Facts verified 2026-07-18 (research doc, Addendum): `Fission-AI/OpenSpec`
-v1.6.0, MIT, actively developed, generated Claude Code skills + `/opsx:*`
-commands; its brownfield guidance explicitly keeps an existing spec doc
-authoritative and unconverted.
+What this project adopted from OpenSpec (`Fission-AI/OpenSpec`, MIT;
+facts verified 2026-07-18 — research doc, Addendum) is the **shape**,
+not the program: proposal → owner review → hand-applied delta →
+archive, one directory per change, the change artifact itself the
+durable record. The tool was never installed here, and D-EP15 settles
+that this is the permanent arrangement rather than a lapse: the
+convention below is the flow, not a degraded substitute for one.
 
-Adopted contract for this repo — and, stated plainly, the **adopted
-surface is a fraction of the tool**: the proposal/review/archive workflow,
-the slash-command ergonomics, and the change-artifact trail. The
-`specs/`-tree delta-merge engine is unused in v0 (D-EP3), and two shipped
-features are deliberately NOT used:
+**The convention** (D-EP15). One change is one directory,
+`openspec/changes/<name>/`, holding exactly one file, `proposal.md`.
+That file carries four things and no fifth is required:
 
-- `/opsx:verify` — a single-pass self-review that emits recommendations;
-  it violates this project's critic constraints (fresh-context,
-  findings-only, no fixes proposed by the reviewer) and does not replace
-  the §5 protocol. It MAY run as a cheap pre-critic smoke check; its
-  output is never a gate.
-- Per-change `tasks.md` checkbox tracking — a change-scoped micro-tracker.
-  Project tracking never lives there (v0: the ledger §6; post-S10: the
-  selftracked tracker itself). Each change's `tasks.md` holds a single
-  pointer line to the governing stage/story. This is the stated exemption
-  to the tracker-collision principle (§7): the collision rule bars
-  *project backlog* tools, and OpenSpec's checklist is confined to one
-  amendment's internals — anything more migrates.
+- **rationale** — why the deviation exists, with the evidence it rests
+  on, cited to file and line;
+- **inline delta** — the exact text of every edit, before and after, for
+  every document the change touches; the delta lives in the proposal, not
+  in a parallel tree;
+- **status** — accepted or not, applied or not, and the review tier
+  (§5, D-EP7) recorded before the work starts;
+- **ratification** — the owner's ruling, quoted, with its date and where
+  it is recorded.
 
-The flow: every deviation discovered during implementation becomes an
-OpenSpec change proposal (`openspec/changes/<name>/` — proposal + spec
-delta) **before the deviating code merges**. A verbal owner approval in a
-working session is not an amendment: the proposal is written first, the
-code lands after — "approved in chat" has the same standing the parent
-project's documented lesson assigns a decision living only in chat: none.
-The owner reviews;
-on acceptance the delta is applied to `docs/v0-spec.md` by hand (revision
-bump, history line), and the change is archived as the durable record. Two
-verification duties attach: the critic pass on an amendment diffs the
-applied spec text against the archived proposal (hand-application is
-itself a "declared done" surface — §8); and the §3 inventory re-walk runs
-on the affected sections.
+There is no `tasks.md`, no `design.md`, and no per-change `specs/` delta
+tree. **Project tracking never lives in a change directory**: since S10
+it lives in `.selftracked/`, where an amendment's implementation is a
+story and its acceptance checks are `criteria` rows (§9). This makes the
+tracker-collision principle (§7) unconditional — the amendment flow adds
+no tracker of any kind, and there is no exemption to state.
 
-Maintenance-risk honesty: OpenSpec's contribution history is dominated by
-a single author (Addendum). Accepted because the exit cost is one
-directory and the flow degrades gracefully to bare-files delta proposals
-(the research's original recommendation) with no data loss.
+Two boundaries that predate this convention still bind, and neither
+depends on a tool being present. A single-pass self-review that emits
+recommendations is never a gate here — it violates this project's critic
+constraints (fresh-context, findings-only, no fixes proposed by the
+reviewer) and does not replace the §5 protocol; it may run as a cheap
+pre-critic smoke check and nothing more. And the `specs/`-tree
+delta-merge model is not used: the spec stays one authoritative house-
+style document (D-EP3, whose revisit trigger — after the first post-v0
+feature epic — remains the only path that reopens this).
+
+The flow: every deviation discovered during implementation becomes a
+change proposal (`openspec/changes/<name>/proposal.md`) **before the
+deviating code merges**. A verbal owner approval in a working session is
+not an amendment: the proposal is written first, the code lands after —
+"approved in chat" has the same standing the parent project's documented
+lesson assigns a decision living only in chat: none. The owner reviews;
+on acceptance the delta is applied to its target document by hand
+(revision bump, history line), and the change directory is the durable
+record. Two verification duties attach: the critic pass on an amendment
+diffs the applied text against the proposal (hand-application is itself
+a "declared done" surface — §8); and the §3 inventory re-walk runs on
+the affected sections — post-S10, on the tracker records the inventory
+became (§9).
+
+Maintenance-risk honesty, restated for what is actually carried: there
+is no dependency to maintain and no upstream whose bus factor matters,
+because nothing is installed. The cost moved rather than vanished — the
+discipline this convention describes is enforced by review, not by a
+program, which is §8's kind of residual and is named there.
 
 ### 2.2 EARS — acceptance-criteria notation
 
@@ -347,11 +368,11 @@ row is authoritative and the ledger mirrors the latest run.
 
 | Capability | Carrier | Ready-made alternative — verdict |
 |---|---|---|
-| Amendment propose/review/merge/archive | **OpenSpec** (adopted surface: §2.1) | Bare-files convention — fallback, retained as exit path |
+| Amendment propose/review/merge/archive | **Bare-files convention** (§2.1, D-EP15) | The OpenSpec tool was evaluated and never installed; bare files are the flow, not the fallback |
 | Acceptance-criteria language | **EARS** (notation) | Free-form — kept for existing text |
 | Spec-id ⇄ stage ⇄ check traceability | **Hand-rolled inventory** | RTM tools exist (Sphinx-Needs, StrictDoc, Doorstop — Addendum) but all require rewriting the spec into their format; rejected on migration cost against an untouchable spec, **not on nonexistence** |
 | Stage decomposition & DoD | **Hand-rolled plan (§4)** | Spec Kit/BMAD decompose their OWN artifacts, not an existing house-style spec |
-| Project progress tracking | **Ledger → selftracked at S10** | Any adopted backlog tool collides with the product; OpenSpec's per-change `tasks.md` is the stated, confined exemption (§2.1) |
+| Project progress tracking | **Ledger → selftracked at S10** | Any adopted backlog tool collides with the product, and the amendment flow is not one: a change directory holds a proposal and nothing else, so there is no exemption to state (§2.1, D-EP15) |
 | Stage-gate review | **§5 critic protocol** | `/opsx:verify` exists but is single-pass, self-reviewing, recommendation-emitting — usable as smoke, never as gate (§2.1) |
 
 ## 8. Enforcement honesty
@@ -412,7 +433,7 @@ live, amendable through its own flow.
 
 All three decided by the owner (2026-07-18):
 
-- **D-EP1 [DECIDED]**: adopt OpenSpec per §2.1 (npm tooling + generated
+- **D-EP1 [SUPERSEDED by D-EP15 — install clause]**: adopt OpenSpec per §2.1 (npm tooling + generated
   commands in the repo), with the §2.1 usage boundaries and the stated
   bus-factor/fallback.
 - **D-EP2 [DECIDED]**: hybrid inventory granularity — obligation-cluster
@@ -492,3 +513,24 @@ close:
   reached their close with rows their stage could not execute: the re-read
   was the only step in the protocol whose omission left no trace, and twice
   it was omitted or truncated exactly where it mattered.
+- **D-EP15 [DECIDED, ratified]** (amendment
+  `bare-files-are-the-flow-not-the-fallback`, 2026-08-13): D-EP1's
+  install clause — "npm tooling + generated commands in the repo" — is
+  **superseded and struck**. It was never executed: no `openspec` binary,
+  no configuration, no generated commands, at any point in the project's
+  history. What D-EP1 adopted besides that clause **stands**: the
+  proposal → review → apply → archive workflow, and the §2.1 usage
+  boundaries. What replaces the struck clause is the convention the
+  repository has practised from its first change directory to its
+  ninety-seventh — one `proposal.md` per change carrying rationale,
+  inline delta, status and ratification; no `tasks.md`, and therefore no
+  per-change tracker and no exemption to §7's collision rule; tracking
+  lives in `.selftracked/`. Ratified on measurements of 2026-08-12: the
+  tool at v1.8.0 refuses every existing proposal without per-change
+  schema and skip-specs metadata, puts `tasks.md` behind a `design.md`
+  this plan never asked for, renames every directory on archive, and is
+  built around the `specs/` delta-merge D-EP3 already excludes — while
+  the bare-files flow had run 88 changes with zero recorded friction.
+  **D-EP3's revisit trigger remains the only path that reopens this**:
+  if the spec is ever split into a `specs/` tree after the first post-v0
+  feature epic, the tooling question returns with it.
