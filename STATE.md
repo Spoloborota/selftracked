@@ -8,12 +8,13 @@ _none_
 
 ## Task queue
 
-- open: 27
+- open: 26
 - in review: 4
 - needs triage: 0
 
 ## Recent activity
 
+- `2026-08-29T09:59:05Z` #202 set-status: Amendment the-design-gate-reads-its-own-summary: proposal 71f3b69, applied 1de75a8 (spec 3.98, test-design rev 42). Six planted-stale cases go red naming the field and all pass against the pre-change script; fixture shellcheck/dash clean. Critic round: A-1, B-1 MAJOR + A-3, B-2 MINOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T09:35:58Z` #205 set-status: Premise false, re-derived 2026-08-29: the 'read against revision 3.89' sentence (entity-ref :361) is the closing line of the Revision 20 paragraph and is historically correct for that landing; the current statement lives in Revision 25's paragraph and already reads 3.97. Nothing to fix.
 - `2026-08-29T09:35:58Z` #207 set-status: Landed 90c1285: eleven per-revision paragraphs added (entity-ref 21-24, test-design 34-40), each verified against the applying commit's diff of that document; revisions not bumped (the log records past landings). make gates exit 0, check-test-design totals unchanged (1707).
 - `2026-08-29T08:55:42Z` #207 set-status: Triaged on creation: documentary gap observed by an independent verifier; small rider.
@@ -23,4 +24,3 @@ _none_
 - `2026-08-29T08:45:52Z` #206 set-status: Owner question: is a timed-out corpus read a new refusal token (ruling C forbade one for the open) or the existing format refusal? Filed from an adjudicated critic finding.
 - `2026-08-29T08:45:52Z` #206 create: import has no read deadline: a writer that attaches to the corpus FIFO and never writes blocks import forever (adjacent to #187's size bound, not covered by it); note: Residue of import-opens-the-corpus-before-it-reads-it (#84, 8998c78), named by its critic round 2026-08-29: the non-blocking open ends only the wait for a writer that never attaches; once one attaches and sends nothing, io.ReadAll blocks as before. #187 bounds bytes read (LimitReader), which does not end a zero-growth stall. Route: a read deadline on the corpus read (ruling C forbade a new refusal token for the open; a deadline is a separate decision — owner ruling needed on whether a timed-out read is a new refusal or the existing format refusal).
 - `2026-08-29T08:45:52Z` #84 set-status: Amendment import-opens-the-corpus-before-it-reads-it: proposal ad5df1c, applied 8998c78 (spec 3.96, test-design rev 40). Non-blocking open, flag cleared, blocking read; writer-less FIFO -> existing format refusal in ~15 ms (was a hang). Critic round: B-1 MAJOR fixed (residue routed to its own task), leak lens clean. Independently verified 2026-08-29; make gates exit 0.
-- `2026-08-29T08:31:59Z` #38 set-status: Amendment git-mv-needs-a-tracked-file: proposal bace6d5, applied 7f88881 (spec 3.95, entity-ref rev 24, test-design rev 39). Precondition git ls-files -- ROOT before git mv; five-row transport table red before / green after. Critic round: B-3 MINOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
