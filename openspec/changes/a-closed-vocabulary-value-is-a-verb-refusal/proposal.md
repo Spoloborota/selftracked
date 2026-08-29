@@ -626,6 +626,53 @@ records the fresh-context re-run; and the three documents' revision lines
 `docs/v0-test-design.md:3`) each reading one revision higher than 3.89, 20
 and 33 respectively, with the matching history entries.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Proposal `f10a15a`; applying commit `b14cac6` — three docs, zero code
+(`git show --stat b14cac6`: `docs/v0-entity-state-reference.md`,
+`docs/v0-spec.md`, `docs/v0-test-design.md`). Bookkeeping `b210f7e` (#170
+and #179 DONE). Citations below are the **landed** ones, re-derived from
+the committed files at `b14cac6`.
+
+1. **Spec: status and history.** `docs/v0-spec.md:13` reads "DRAFT,
+   revision 3.97"; history entry `:711-731`, ending "(rev 3.97) → this
+   revision." (`:731`). §6.1's narrowing sentence landed as drafted before
+   "a verb-body refusal exits **1**" (`:1489` region): "That fourth item is
+   **narrower than it reads, and the layer is the discriminator, not the
+   token's shape**" … "only a leading-dash **positional** exits 2."
+2. **§3.2's catalog** (`:936-960` region) now reads "…ids, slugs, S-ids,
+   statuses, refs, roots, and `config set`'s KEY and VALUE — admits a
+   leading `-`", followed by the `production_globs` consequence, quoting
+   the owner's clause verbatim: "a dash-leading `production_globs` value is
+   admissible at the load door but unwritable through the verb — stated,
+   not escaped" (task #170, 2026-08-13).
+3. **Entity-ref: revision 25**, `:3`. Revision 25 paragraph `:363-370`
+   names the amendment, spec rev 3.97, the ruling, "four §12 entries
+   withdraw and none opens." `SS-61` (`:3753`), `SS-62` (`:3754`), `SS-63`
+   (`:3755`), `SS-66` (`:3758`) each carry exactly one `**Withdrawn —
+   answered: …**` clause, matching `SS-64`'s shape.
+4. **Test-design: revision 41**, `:3`. `TC-META-11` (`:1877`) rewritten:
+   before — "`config set prime_cap -1` → refused, exit 1 | spec:§6.2";
+   after — "refused by §3.2's leading-dash positional guard … `usage`,
+   exit **2** … | spec:§3.2, spec:§6.2, #179". `TC-TLINK-01` (`:1567`)
+   untouched. §13 unchanged: **1707 cases** (`:3512`).
+
+**Code truth**, re-derived against the applying binary on a throwaway
+tracker: `create --status -X` → `status`, exit 1; `set-status <id> BOGUS`
+→ `constraint`, exit 1; `config set prime_cap -1` → `usage`, exit 2;
+`config set production_globs '-src/**'` → `usage`, exit 2; `config set
+prime_cap 0` → `invalid`, exit 1 — all matching the spec as landed.
+
+**Residue.** `#178` (TC-TLINK-01's stale PRIMARY KEY attribution) stays
+open, untouched. `internal/cli/dispatch.go:290`'s comment still lists
+§3.2's pre-amendment six-domain catalog, now shorter than the spec's;
+left as noted, not filed, per the drafter-fork recommendation.
+
+**Incident, disclosed.** The independent verifier's throwaway probe ran
+with an empty `SELFTRACKED_DIR`, landing on the repository's own tracker
+and creating a stray task #207. The uncommitted `dump.sql`/`STATE.md`
+were reverted to `HEAD` and the database rebuilt with `load --force`
+before the applying commit; `verify` reported 0 violations after.
+
+**Verification status.** Independently verified; `make gates` exit 0;
+`./scripts/check-doc-links.sh` exit 0.

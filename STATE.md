@@ -8,12 +8,14 @@ _none_
 
 ## Task queue
 
-- open: 28
+- open: 29
 - in review: 4
 - needs triage: 0
 
 ## Recent activity
 
+- `2026-08-29T08:55:42Z` #207 set-status: Triaged on creation: documentary gap observed by an independent verifier; small rider.
+- `2026-08-29T08:55:42Z` #207 create: entity-ref revs 21-24 and test-design revs 34-40 (landed 2026-08-29) carry no 'Revision N' paragraph, breaking both documents' unbroken per-revision log; note: Found 2026-08-29 at the close of conveyor W10-W18: the first applier of the day (W12, entity-ref rev 21 / test-design rev 34) bumped only line 3 and edited cells inline; the next five appliers cited that as precedent. The W18 verifier re-derived the convention: every prior revision (entity-ref 2..20, test-design 2..33) added a 'Revision N applies/records ...' paragraph, and W18 (rev 25 / rev 41) did too. Route: one docs-only rider adding the seven missing paragraphs (entity-ref 21, 22, 23, 24; test-design 34..40), each naming its amendment and commit, in the documents' own shape; no revision bump needed if the log is treated as a record of past landings — say which in the rider. Related: #205 (the stale 'read against revision 3.89' sentence in entity-ref).
 - `2026-08-29T08:55:00Z` #179 set-status: Closed by a-closed-vocabulary-value-is-a-verb-refusal (b14cac6): TC-META-11 now states exit 2 by section 3.2's leading-dash positional guard, citing spec section 3.2, section 6.2 and #179 — its Done-when verbatim. #178 (TC-TLINK-01 attribution) stays open.
 - `2026-08-29T08:55:00Z` #170 set-status: Amendment a-closed-vocabulary-value-is-a-verb-refusal: proposal f10a15a, applied b14cac6 (spec 3.97, entity-ref rev 25, test-design rev 41). SS-62 Option A landed as the section 6.1 narrowing sentence, SS-66 as section 3.2's catalog + production_globs consequence, SS-61/63 withdrawn as answered with empirical grounds; zero code change. Critic round: A-1 MAJOR + A-2 MINOR fixed, leak lens clean. Independently verified 2026-08-29 (the verifier's stray tracker write, #207, was reverted via load --force before this commit); make gates exit 0.
 - `2026-08-29T08:45:52Z` #206 set-status: Owner question: is a timed-out corpus read a new refusal token (ruling C forbade one for the open) or the existing format refusal? Filed from an adjudicated critic finding.
@@ -22,5 +24,3 @@ _none_
 - `2026-08-29T08:31:59Z` #38 set-status: Amendment git-mv-needs-a-tracked-file: proposal bace6d5, applied 7f88881 (spec 3.95, entity-ref rev 24, test-design rev 39). Precondition git ls-files -- ROOT before git mv; five-row transport table red before / green after. Critic round: B-3 MINOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T08:15:46Z` #173 set-status: Amendment blank-text-names-its-invisible-set: proposal cf5babb, applied 7640442 (spec 3.94, test-design rev 38). invisibleRune predicate beside blankText, set measured at 463 runes on go1.26.6, red before / green after. Critic round: B-1, B-2 MINOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T08:00:40Z` #172 set-status: Amendment a-given-flag-carries-text: proposal 8ff5936, applied 812d5ed (spec 3.93, test-design rev 37, entity-ref rev 23). Eight doors incl. the corpus door refuse given-but-blank text; rel add render and set-status non-closing note fixed Go-side; DDL trigger TRIM parked against the first schema bump (residue test TestInReviewExitTriggerStillAdmitsWhitespace). Critic round: A-1 MINOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
-- `2026-08-29T07:41:45Z` #205 set-status: Triaged on creation: residue named by an adjudicated critic finding or an applier observation; route decided.
-- `2026-08-29T07:41:45Z` #204 set-status: Triaged on creation: residue named by an adjudicated critic finding or an applier observation; route decided.
