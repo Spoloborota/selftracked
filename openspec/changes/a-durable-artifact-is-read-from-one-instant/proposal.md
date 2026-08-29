@@ -731,6 +731,110 @@ Run at application time; every one must exit 0.
    own tracker produce the same bytes and the same verdict as before the
    landing.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Proposal `d41f7e0`; applying commit `bb4b3c3` — 13 files, 624 insertions, 61
+deletions (`git show --stat bb4b3c3`). Bookkeeping `9dd3c70` (#180 DONE).
+Citations below are the **landed** ones, re-derived from the committed files
+at that commit. `selftracked show '#180' --json` at closing: `"status":"DONE"`,
+note recording proposal `d41f7e0`, applied `bb4b3c3`, spec 3.111, test-design
+rev 56, and the critic-round findings A-1 (rules' own `Querier`/`RowsQuerier`,
+count 34) and B-1 (the transaction must close before the stdout write) as
+applied.
+
+**The eight unpinned choices, each landed as its recommended outcome:**
+
+1. **`sql.TxOptions{ReadOnly: true}`, not `nil`.** `schema.BeginRead`
+   (`internal/schema/schema.go:107-113`) calls
+   `db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})` — the driver accepts it
+   with no error, matching the drafting-time probe.
+2. **The seam mechanism is the unexported package-level hook, nil in
+   production.** `afterTable` (`internal/dump/serialize.go:268`, called at
+   `:257-258`), `afterReadClose` (`internal/dump/verb.go:55`, called at
+   `:84-85`) and `afterRule` (`internal/verify/verify.go:201`, called at
+   `:190-191`) are each a nil package-level `func` variable set only by the
+   in-package tests `internal/dump/read_instant_test.go` (`afterTable` at
+   `:103-116`, `afterReadClose` at `:163-171`) and
+   `internal/verify/read_instant_test.go` (`afterRule` at `:90-113`); no
+   probabilistic-loop companion was added.
+3. **`Rollback`, not `Commit`, closes the read transaction.**
+   `internal/dump/verb.go:83` (`_ = tx.Rollback()`, before the output
+   branch) and `internal/verify/verify.go:79` (`defer func() { _ =
+   tx.Rollback() }()`, the error-path close) / `:89` (the clean-path close
+   before rendering).
+4. **`Queryer` lives in `internal/schema`, beside `BeginRead`.**
+   `internal/schema/schema.go:90-93`, one definition; `internal/dump`,
+   `internal/verify` and `internal/rules` all import it rather than each
+   carrying a copy.
+5. **`internal/rules`' own `Querier`/`RowsQuerier` were left coexisting, not
+   consolidated.** `internal/rules/stories.go:16` (`Querier`) and `:24`
+   (`RowsQuerier`) are unchanged; `EpicsWithoutWorkableStory`
+   (`internal/rules/stories.go:103`), `StoryToOffer` (`:159`) and
+   `EpicClosedByVerb` (`internal/rules/epics.go:54`) keep their original
+   signatures and compile unchanged against `schema.Queryer`'s superset
+   method set. Every other function in `internal/rules/rules.go` (`DBOnly`,
+   `R4`, `r6`, `r7`, `r8`, `refExists`, `r9`, `boundaryViolation`, `r12`) was
+   retyped onto `schema.Queryer` directly.
+6. **No rider on `docs/v0-entity-state-reference.md`.** Not edited — the
+   working tree at `bb4b3c3` carries no change to that file; rev 36 stands
+   from the `the-timestamp-form-is-judged-in-every-column-that-holds-it`
+   landing.
+7. **§3.1's addition is its own bullet**, not a sentence folded into the
+   write-connection bullet — `docs/v0-spec.md:1202-1223`, following the
+   write-pragmas bullet as a separate list item.
+8. **`TC-REG-46`/`TC-REG-47` (not `TC-CRIT-90`), `TC-DB-75`,
+   `TC-OBS-140`/`TC-OBS-141`/`TC-OBS-142`** are the ids actually assigned —
+   the drafting placeholder `TC-CRIT-90` for obligation 2 was replaced by a
+   `TC-REG` row instead, so the two regression rows sit together in §10
+   rather than split across `TC-REG`/`TC-CRIT`: `TC-REG-46`
+   (`docs/v0-test-design.md:3886`, the serializer's seam) and `TC-REG-47`
+   (`:3887`, the battery's seam); `TC-DB-75` (`:2647`, §5.3's posture
+   family, the reader's-first-statement negative control); `TC-OBS-140`
+   (`:3517`, the close point), `TC-OBS-141` (`:3518`, determinism), and
+   `TC-OBS-142` (`:3482`, R1's rebuilt-temp exemption). Test-design revision
+   56's own paragraph is at `docs/v0-test-design.md:839-863`.
+
+**Deviations from the proposal's letter, disclosed:**
+
+1. **`internal/state/state.go` was widened to `schema.Queryer`, which the
+   proposal's blast-radius list did not name.** `r1StateCheck`
+   (`internal/verify/rules_fs.go:93-94`) is R1's check 3 (the folded R14)
+   and calls `state.Render(ctx, db)` with the same `db` that carries
+   `verify`'s read transaction; since `Run`'s `tx` (`internal/verify/verify.go:71`)
+   is passed all the way down through `stage1`, `state.Render` and its three
+   private renderers had to widen from `*sql.DB` too, or `r1StateCheck`
+   could not compile against the transaction. Landed: `Render`
+   (`internal/state/state.go:38`), `renderActiveEpics` (`:56`),
+   `renderTaskQueue` (`:102`) and `renderRecentActivity` (`:131`) all take
+   `schema.Queryer` in place of `*sql.DB` — a fourth package touched beyond
+   `internal/dump`, `internal/verify` and `internal/rules`.
+2. **Five `//nolint:gosec` directives were replaced by prose comments, not
+   carried over.** `internal/rules/rules.go` held five gosec suppressions
+   guarding `fmt.Sprintf`-built SQL over package-level literals; once the
+   surrounding functions took an interface (`schema.Queryer`) instead of a
+   concrete `*sql.DB`, `nolintlint` flags a suppression the linter no longer
+   sees a finding to suppress at that call shape. Each directive was
+   reworded to a plain comment stating the same fact — e.g.
+   `internal/rules/rules.go:88` now reads "The names come from the fixed
+   list above, never from input." where `//nolint:gosec // names from the
+   fixed list above` stood before, and `:115` reads "The operands are
+   package-level SQL fragments over source literals." — no suppression, no
+   behavior change, `make gates`' lint step stays green.
+
+**Verification evidence, re-run:**
+
+1. `make gates` — exit 0.
+2. `python3 scripts/check-test-design.py --manifest test/expected-fail.txt`
+   — `OK: 1771 cases, 28 prefixes`.
+3. `selftracked verify` and `selftracked dump --stdout` on this repository's
+   own tracker: sha256 of `dump --stdout`'s output equals the sha256 of the
+   tracked `.selftracked/dump.sql` — the determinism obligation's byte
+   check, confirming the transaction changed no byte with no concurrent
+   writer.
+
+One procedural note: during drafting, the working-tree dump briefly
+disagreed with the `f35e7942282e` evidence-anchor commit because the
+sibling proposal round (`d41f7e0`) had already filed task **#214** against
+the tracker before this amendment applied — noted by the sibling critic
+round's finding A-1 — and is not an effect of this amendment's own
+application.
