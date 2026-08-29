@@ -724,6 +724,64 @@ the owner does not want to decide.
    can any longer produce, on a set no `import` door refuses, would be red
    with no bounded repair path for a corpus-seated value.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Proposal commit `cf5babb`; applying commit `7640442` — five files, 272
+insertions, 10 deletions (`git show --stat 7640442`). Citations below are
+the **landed** ones, re-derived from the committed files.
+
+1. **`blankText` and `invisibleRune` landed as one pair**
+   (`internal/verb/pipeline.go:454-500`): `blankText` walks
+   `strings.TrimSpace(s)` and refuses only when every remaining rune fails
+   `invisibleRune`; `invisibleRune` tests the `Cf` class, the C1 range
+   `U+0080`-`U+009F`, the variation-selector blocks, and five named
+   singletons declared as `rune` consts — `hangulChoseongFiller`,
+   `hangulJungseongFiller`, `hangulFiller`, `halfwidthHangulFiller`,
+   `brailleBlankPattern` (`pipeline.go:477-483`). The five named consts are
+   a disclosed deviation from the proposal's literal `switch` shape,
+   added to satisfy the `mnd` linter over the bare magic-number code
+   points the draft used.
+2. **Two tests landed by name.** `TestInvisibleRuneEnumeratesTheSpecSet`
+   (`internal/verb/pipeline_test.go:53-101`) walks the enumerated set one
+   member at a time, unpadded and whitespace-padded, plus the full mixture
+   and the pre-amendment blank cases unchanged. `TestCreateRefusesAnInvisibleOnlyTitle`
+   (`internal/verb/utf8_doors_test.go:200-230`) is the door test: a
+   ZWSP-only `--title` refuses `usage` at exit 1 with the door's existing,
+   unchanged message, naming no rune and echoing none; the positive
+   control mixes the same rune with a visible one and asserts it reaches
+   the dump verbatim.
+3. **`docs/v0-spec.md` 3.93 → 3.94**, status line (`:13`) and history
+   entry (`:653-676`). §6.1's new "Text at a flag door" bullet landed at
+   `:1461-1487`. Its first sentence: "a free-text flag whose door requires
+   a value \"carrying text\" refuses a value that carries none, as a
+   `usage` refusal at exit 1 writing nothing — and a value carries no text
+   when, after leading and trailing **white space** is trimmed, every
+   remaining rune is **invisible**." One clause was reworded from the
+   proposal's draft at landing: where the draft said `import`'s corpus
+   "does not pass through it (§10)", the landed text says the corpus
+   "reaches it at the one place rev 3.93 already joined to the flag
+   doors — the `criteria[]` text — and nowhere else" — verified true
+   against `internal/verb/import_insert.go:103-116`, whose
+   `validateCriterionText` calls `blankText(cr.text())` at `:106`.
+4. **`docs/v0-test-design.md` rev 37 → 38.** New rows `TC-CRIT-84`
+   (`:997`) and `TC-REG-35` (`:3373`). §13 recomputed: **1697 cases** —
+   `contract` 1484, `char` 178, `regression` 35, no `pending` row.
+5. **`docs/v0-entity-state-reference.md` untouched** — no diff against
+   the state it landed at under `a-given-flag-carries-text` (`812d5ed`).
+6. **Measurements re-derived from the committed body** (go1.26.6, per
+   `go.mod`'s toolchain directive): the enumerated set has **463**
+   members, **0** in ASCII, **1** overlapping `unicode.IsSpace` (U+0085
+   NEL), **4** satisfying `unicode.IsLetter` (the four Hangul fillers) —
+   all matching the proposal's and the commit message's figures.
+
+**Residue**, already carried in "Consequences accepted": CGJ (U+034F),
+private-use code points and unassigned code points still count as text;
+a stored invisible-only value is not flagged by `verify`; `import`'s
+`epics[].title`/other non-criterion text paths do not call `blankText`.
+
+**Verification status.** Red before / green after re-run in a scratch
+copy (`TestInvisibleRuneEnumeratesTheSpecSet`,
+`TestCreateRefusesAnInvisibleOnlyTitle`); independently verified;
+`make gates` exit 0. Task **#173** moved to DONE via bookkeeping commit
+`f5688be` ("#173 DONE — blank-text-names-its-invisible-set landed end to
+end (7640442, independently verified)").
