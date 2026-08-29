@@ -11,6 +11,11 @@ The binary is `selftracked`; `strk` is the same binary under its short
 name, and every command in this file works under either. It is expected
 on `PATH`, installed once per machine and from outside this repository.
 
+selftracked v0 targets POSIX environments: its hooks are POSIX `sh`
+and its gate suite is exercised by CI on Linux and macOS, while on
+Windows the hooks run under Git-for-Windows' `sh` and CI covers only
+the dump's byte-determinism there — a stated limitation (spec §9).
+
 When it is not on `PATH`, two invocations still work. They are given
 here **as shapes, never as literal paths**, because this file is written
 by a verb — `init` — and selftracked's own verbs never write hostnames,

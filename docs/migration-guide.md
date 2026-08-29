@@ -25,6 +25,11 @@ subprocess call added to yours. Abandonment is deleting the
 you added to your own hook (a call to a deleted script would otherwise
 fail your hook loudly).
 
+selftracked v0 targets POSIX environments: its hooks are POSIX `sh` and
+its gate suite is exercised by CI on Linux and macOS, while on Windows
+the hooks run under Git-for-Windows' `sh` and CI covers only the dump's
+byte-determinism there — a stated limitation (spec §9).
+
 ## 2. What migrates, and what does not
 
 **Migrates** (through `import`):

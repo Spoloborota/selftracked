@@ -1,7 +1,7 @@
 name: gates
 
 # Authored at stage S0 (execution plan, D-EP8); first exercised at the first
-# push. v0 targets POSIX (docs/v0-spec.md §16): the full gate suite runs on
+# push. v0 targets POSIX (docs/v0-spec.md §9): the full gate suite runs on
 # ubuntu + macos, and Windows verifies only what the spec asks of it — dump
 # byte-determinism (the serializer emits identical LF bytes across OS). Hook
 # scripts and CLI behaviour are POSIX-only by design and are exercised on the

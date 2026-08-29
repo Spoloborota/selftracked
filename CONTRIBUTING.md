@@ -36,6 +36,10 @@ this project's normal mode. The conditions:
 
 ## The mechanics
 
+- selftracked v0 targets POSIX environments: its hooks are POSIX `sh`
+  and its gate suite is exercised by CI on Linux and macOS, while on
+  Windows the hooks run under Git-for-Windows' `sh` and CI covers only
+  the dump's byte-determinism there — a stated limitation (spec §9).
 - `make gates` runs everything a change needs to pass: build, vet,
   tests (race detector on), lint, modern-idiom check, vulnerability
   scan, pin checks, the installed-copy drift check (this repository's

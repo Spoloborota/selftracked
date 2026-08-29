@@ -58,6 +58,11 @@ that — small, offline, and honest about what it has and has not verified.
 
 ## Quick start
 
+selftracked v0 targets POSIX environments: its hooks are POSIX `sh` and its
+gate suite is exercised by CI on Linux and macOS, while on Windows the hooks
+run under Git-for-Windows' `sh` and CI covers only the dump's byte-determinism
+there — a stated limitation (spec §9).
+
 Install (Go 1.25+):
 
 ```sh
