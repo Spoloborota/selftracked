@@ -1031,6 +1031,87 @@ At application time, in this order:
 7. `scripts/check-test-design.py` recomputes §13's counts; the
    test-design's own gate (`make check-test-design`) is green.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Proposal commit `8ff5936`; applying commit `812d5ed` — 14 files, 592
+insertions, 24 deletions (`git show --stat 812d5ed`). Citations below are
+the **landed** ones, re-derived from the committed files.
+
+1. **The predicate landed as drafted**: `refuseBlankGiven(door, flagName,
+   s string) error` (`internal/verb/pipeline.go:480-485`), testing
+   `s != "" && blankText(s)`, identical message at all eight sites.
+2. **Both mechanical fixes landed first, as ordered.** `relAddTx`'s
+   detail branch (`internal/verb/relations.go:132-138`) guards on
+   `!blankText(note)`. `setStatus`'s two `--note` screens were extracted
+   into `screenTransitionNote` (`internal/verb/tasks.go:924-929`) —
+   `requireClosingNote` first, `refuseBlankGiven` second; the extraction
+   itself is a lint-driven refactor, not drafted (judgement call below),
+   behaviour unchanged.
+3. **The eight call sites landed at the drafted doors, all in `verb`**:
+   `create --note` (`tasks.go:272`); `set-status --note`, non-closing
+   (`tasks.go:885`, via `screenTransitionNote`); `worklog add
+   --note`/`--gate`/`--review` (`worklog.go:130-138`, a second loop in
+   `validateWorklogText`, using new `flagGateArg`/`flagReviewArg`
+   constants — judgement call below); `story done --review`
+   (`stories.go:407`); `paths set --note` (`dict.go:246`); `rel add
+   --note` (`relations.go:99`, before `Write`). `import_insert.go:106`'s
+   `validateCriterionText` widened to `!blankText(cr.text())`, message
+   and locator unchanged, per choice 7 — no `refuseBlankGiven` call.
+4. **All eight cited tests landed by name**: surface suite's
+   `TestGivenFlagCarriesText` (TC-REG-34, `test/surface/surface_test.go:629`)
+   beside `TestWhitespaceOnlyFreeTextFlagsRefused` (`:403`, TC-REG-30);
+   `TestSetStatusScreensBlankGivenNote` (`tasks_test.go:531`);
+   `TestInReviewExitTriggerStillAdmitsWhitespace` (`:585-608`, the
+   residue test — the trigger still admits whitespace off the verb path
+   and still refuses empty, measured not claimed);
+   `TestRelAddDetailTrimsABlankNote` (`relations_test.go:76`);
+   `TestImportCriterionWhitespaceOnlyRefused` (`import_test.go:947`).
+5. **`docs/v0-spec.md` 3.92 → 3.93**, status line (`:13`) and history
+   entry (`:624-651`). §6.2's new paragraph landed at `:1550-1567` as
+   drafted, one drop: the `(internal/verb/pipeline.go)` source-path
+   citation at its close was omitted (judgement call below).
+6. **`docs/v0-test-design.md` rev 36 → 37.** `TC-REG-30` (`:3367`)
+   rewritten in place into the two named classes; a new `TC-REG-34`
+   (`:3371`; `-31`–`-33` were already taken by sibling conveyor waves)
+   carries the negative controls, ordering, render, corpus door and
+   residue in one row's prose. §13 recomputed (`:3465-3466`): **1695
+   cases** — `contract` 1483, `char` 178, `regression` 34, no `pending`.
+7. **`docs/v0-entity-state-reference.md` rev 22 → 23.** Invariant (c)
+   (`:1670-1690`) gained "the gap is now half-closed" as drafted; §5.5.1's
+   preamble (`:1743-1763`) gained the matching "there IS a verb-side
+   layer" correction, narrower than and composing with the trigger.
+8. **Unpinned choices, resolved at landing:** (1) messages name the door;
+   (2) `refuseBlankGiven` stands; (3) `validateWorklogText` grew a second
+   loop, not inlined; (4) the new row is `TC-REG-34` (numbering shifted
+   by the conveyor), `TC-REG-30` kept its id; (6) revisions landed 3.93 /
+   37 / 23; (7) one message serves all five corpus shapes.
+9. **Judgement calls, not drafted.** `screenTransitionNote`'s extraction
+   is a `gocyclo`-driven refactor, behaviour identical. `flagGateArg`/
+   `flagReviewArg` (`tasks.go:83-84`, beside `flagNoteArg` at `:67`) were
+   added to satisfy `goconst` over the repeated `"--gate"`/`"--review"`
+   literals; the proposal's own snippets used bare literals. The §6.2
+   paragraph dropped its source-path citation, spec prose citing no
+   internal file path elsewhere in §6.2. The test-design's own revision
+   log was not extended for rev 37, per precedent since rev 34.
+10. **Residue.** The DDL trigger's `TRIM` edit stays parked against the
+    first §8.6 schema-version bump (Fork A, α+γ) — no fresh task filed,
+    the proposal's own "Residue" already names it. Kept visible by
+    `TestInReviewExitTriggerStillAdmitsWhitespace` (item 4).
+11. **One doc-comment quote pair was reworded after the verifier's
+    pass.** A quoted empty-string pair in the residue test's leading comment
+    (`tasks_test.go`) came out as curly quotes under `gofmt`'s reflow — flagged NOT
+    VERIFIED, reworded to avoid the pair, `gofmt -l` re-run clean,
+    `make gates` re-run to exit 0. The committed text carries no such
+    pair.
+
+**Verification status.** All "Verification" commands re-run at
+application time: the two mechanical fixes green alone before the
+predicate existed; `make gates` exit 0 with the full change; `go test
+./test/surface/...` green; the eight-door and two-corpus transcript
+matching "Evidence anchor"; `selftracked verify` 0 violations;
+`scripts/check-test-design.py` recomputing §13 to item 6's figures.
+Independently verified — NOT VERIFIED once on the curly-quote comment
+(item 11), fixed and re-verified, `gofmt` clean, `make gates` exit 0.
+Task **#172** moved to DONE via bookkeeping commit `8ea1df1` ("#172 DONE
+— a-given-flag-carries-text landed end to end (812d5ed, independently
+verified)").
