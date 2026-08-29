@@ -577,6 +577,142 @@ lines (`docs/v0-spec.md:13`,
 reading one revision higher than the number that stood when the applier
 began, with the matching history entries.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Recorded at application time, when the proposal's wording met the live
+documents. Proposal commit `a4a0428`; applying commit `f102dc4`, whose
+file list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
+`docs/v0-test-design.md`, `internal/verb/dict.go` and
+`internal/verb/dict_token_test.go` — five files, 169 insertions, 10
+deletions (`git show --stat f102dc4`). The line citations below are the
+**landed** ones, re-derived from the committed files rather than trusted
+from drafting.
+
+1. **The guard landed as drafted, `reservedClass`**
+   (`internal/verb/dict.go:120-135`), called from `classScope`
+   (`:90-92`) between the empty/colon shape test (`:85-87`) and the
+   scope-emptiness test (`:93-96`) — the doc comment's own ordering
+   sentence (`internal/verb/dict.go:88-89`) states why: `epic@back` must
+   refuse as the reserved class and not as a scope defect. `classScope`
+   is the one call both `paths set` and `paths move` route their
+   positional through, so the reservation sits at both writing doors from
+   a single call site, as the proposal's Evidence anchor row 5 required.
+2. **Two lint-driven deviations from a literal reading of the draft,
+   both reproduced against a throwaway copy of the landed tree for this
+   addendum.** First, `reservedClass` had to stay its own function rather
+   than fold into `classScope`: inlining its two branches back into
+   `classScope` raises that function's `cyclop` score to 11 against the
+   linter's default ceiling of 10 (`internal/verb/dict.go:80:1:
+   calculated cyclomatic complexity for function classScope is 11, max is
+   10 (cyclop)`), and production code carries every linter at
+   `.golangci.yml:7-8`, `:57-63`'s test-only exclusion not reaching
+   `dict.go`. Second, the two reserved spellings landed as named
+   constants — `epicRefHead = jsonEpicKey` and `taskIDPrefix = "#"`
+   (`internal/verb/dict.go:35-36`), with the doc comment explaining the
+   alias (`:31-34`) — because writing the bare literal `"epic"` at its
+   `reservedClass` call site is goconst's fifth occurrence of that string
+   in the package and the linter names the fix by pointing at the
+   existing constant it already has (`internal/verb/dict.go:116:14:
+   string \`epic\` has 5 occurrences, but such constant \`evEpic\`
+   already exists (goconst)`); the landed code reuses `jsonEpicKey`
+   rather than `evEpic`, both already equal to `"epic"`, since the
+   refusal message is closer in kind to the JSON-facing token the former
+   names. `go tool golangci-lint run ./internal/verb/...` against the
+   actually-landed tree: **0 issues**.
+3. **The refusal messages landed byte-identical to the drafted text**,
+   each echoing the offending token and naming the grammar rule that
+   claims the spelling: `"%q names the reserved class %q; §4 reads
+   epic:SLUG as the epic reference, so no epic[@scope]:relpath would name
+   the row"` (`internal/verb/dict.go:122-125`) and `"%q has a class
+   starting with %q; §4 reads a leading %q as a task id, so no
+   #class:relpath would name the row"` (`:128-131`).
+4. **The regression tests landed as two new functions in
+   `dict_token_test.go`**, beside the existing token-shape suite rather
+   than inside it: five new table rows in
+   `TestClassScopeRefusesTheShapesAReferenceRefuses`
+   (`internal/verb/dict_token_test.go:48-51`) — the `epic` class scoped
+   and unscoped, a `#`-prefixed class word-shaped and task-shaped, and
+   the numeric-class negative control — and a standalone
+   `TestBothPathsDoorsRefuseTheReservedClasses`
+   (`:87-115`) that drives both `pathsSet` and `pathsMove` directly, per
+   Evidence anchor row 5's point that one `classScope` call closes two
+   doors and nothing shorter would catch a future caller that parsed its
+   own positional. No e2e `txtar` fixture was added: the proposal's own
+   Evidence anchor ran every probe as a unit-layer call
+   (`pathsSet`/`pathsMove`/`classScope`), the sibling rows this change
+   sits beside in `dict_token_test.go` are unit tests, and `paths` carries
+   no `internal/cli/testdata/*.txtar` script for any of its other shape
+   refusals to extend.
+5. **`docs/v0-spec.md` revision 3.101 → 3.102**, the status line
+   (`docs/v0-spec.md:13`) and the history entry (`:815-837`) both. The
+   entry states the premise — §6.2's `paths` cell stated the ROOT bound
+   at every door and said nothing about the CLASS token, while
+   `classScope` refused only the empty, colon-bearing and over-long
+   spellings — and what the landing does: two class spellings §4 already
+   reserves, `epic` and any class beginning with `#`, now refuse at both
+   writing doors, `usage` at exit 1, naming task #36.
+6. **The `paths` row's CLASS-token sentence gains the reservation
+   clause**, appended in the middle of the existing paragraph exactly as
+   drafted (`docs/v0-spec.md:1839`): the sentence enumerating what
+   `classScope` refuses now closes with "and the two **reserved class
+   spellings**: `epic` … and any class beginning with `#`", naming the
+   amendment and stating that the gate is the two verbs' alone — `import`
+   seats path rows without it, the 2026-08-13 acceptance named again
+   rather than silently repeated.
+7. **`docs/v0-test-design.md` revision 46 → 47.** `TC-PATH-56`–`TC-PATH-59`
+   (`docs/v0-test-design.md:2015-2018`) land under §9's E-PATH block —
+   three refusal rows (the `epic` class scoped and unscoped, a
+   `#`-prefixed class word-shaped and task-shaped, and the same two
+   tokens at the second door) and one negative control, per the
+   revision-history entry's own accounting (`:618-631`). `TC-PATH-40`–
+   `TC-PATH-42`, the §4-bound rows the new ones sit beside, are
+   confirmed unrewritten by the diff. §13's counts, recomputed by
+   `scripts/check-test-design.py`: **1725 cases** — `contract` 1511,
+   `char` 178, `regression` 36, no `pending` row left
+   (`docs/v0-test-design.md:3696-3697`); `TC-PATH`'s row total moves from
+   55 to 59 in the per-prefix table.
+8. **`docs/v0-entity-state-reference.md` revision 27 → 28.** E-PATH's
+   item 3 (`docs/v0-entity-state-reference.md:2277`) gains the class/scope
+   shape clause the card never carried: the reserved-spellings sentence
+   (`:2298-2310`) states that `paths set` and `paths move` refuse `epic`
+   (scoped or not) and any class beginning with `#` at exit 1 with
+   `usage`, and that `import`, the third door, applies **none** of this
+   gate — the asymmetry the card previously left unstated. The
+   revision-history entry (`:454-466`) records this as an
+   addition, not a correction: no `SS-n`/`T-n` id added, removed or
+   renumbered, no §12 entry opens or closes, no card, state or invariant
+   moves.
+9. **The three owner forks resolved on the conservative branch, as
+   drafted, with no dissent recorded.** Fork 1: `import` stays ungated
+   for path rows — `insertPaths` writes `class` and `scope` with no shape
+   test, per the owner's 2026-08-13 acceptance, restated rather than
+   revisited; §6.2 and E-PATH both now state the asymmetry instead of
+   leaving it implicit. Fork 2: no new `verify` rule for a pre-existing
+   unnameable row — none exists on this instance (five path-dictionary
+   rows, none reserved), and the amendment closes the door for the future
+   without reaching into the past. Fork 3: task **#36** closes on this
+   landing; its closing note records the `import` half as accepted on
+   2026-08-13 rather than left open, matching the conservative branch of
+   fork 3 exactly.
+10. **No schema change, no schema-version bump, no dump migrates, no new
+    verb, no new flag, no change to any verb's arity or usage string.**
+    The diff touches no file under `internal/schema/`, no `ddl.sql`, and
+    `internal/verb/dict.go`'s only changes are the two constants and the
+    new `reservedClass` function plus its one call site — the `paths set`
+    and `paths move` usage strings are unchanged.
+
+**Verification status.** Every post-condition in "Verification" above was
+re-run at application time and passed, per task #36's closing note: `go
+test ./internal/verb/ ./internal/cli/... ./test/surface/...`; `python3
+scripts/check-test-design.py --manifest test/expected-fail.txt`, exit 0,
+the recomputed §13 counts above; `scripts/check-doc-links.sh`, exit 0;
+`make gates`, exit 0; and the throwaway-tracker repros, re-confirmed by a
+fresh build for this addendum: `paths set epic somewhere/x --json` and
+`paths move epic other/z --json` each exit 1 with the reserved-class
+message quoted in point 3 above, `paths set '#foo' somewhere/y --json`
+exits 1 with the `#`-prefix message, and the negative control `paths set
+12 num/root --json` exits 0 and writes the row. `go tool golangci-lint
+run ./internal/verb/...` reports **0 issues** against the landed tree.
+Independently verified. Task **#36** moved to DONE via the bookkeeping
+commit `13e12a7` ("#36 DONE — the dictionary refuses a class no reference
+can address (f102dc4, independently verified)").
