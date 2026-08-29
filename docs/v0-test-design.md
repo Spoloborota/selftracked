@@ -457,6 +457,86 @@ true with a further step inside the target and is NOT rewritten;
 `TC-OBS-54`–`TC-OBS-57` and the rest of the `TC-SCAF` drift family stay
 green. Section 13's counts are recomputed by the script.
 
+Revision 34 records the twenty-ninth landing, the amendment
+`a-status-filter-reaches-the-rows-it-names` (spec rev 3.90), applied spec
+and code together. **One row is ADDED and one is rewritten, neither
+reclassified**: `TC-REG-33` (regression, task **#31**) pins the new
+`--status LABEL` / `--labels` refusal, its positive and negative controls,
+and the ordering against the vocabulary refusal; `TC-OBS-21` is widened to
+record that reaching the hidden LABEL class now requires `--labels`, while
+the recorded default it already asserted stays unchanged. Section 13's
+counts are recomputed by the script.
+
+Revision 35 records the thirtieth landing, the amendment
+`the-projection-escapes-the-text-it-embeds` (spec rev 3.91), applied spec
+and code together. **Four rows are ADDED and none is rewritten or
+reclassified**, all `contract`: `TC-OBS-123`–`TC-OBS-126` sit beside the
+render-bound family in §8.4/§8.5, one row per facet of the new Markdown
+escape — the `textrules` helper's own truth table, the Active-epics span,
+the Recent-activity span (and the clip-then-escape composition order), and
+the empty-tracker document pinned whole against a pre-change literal.
+Section 13's counts are recomputed by the script.
+
+Revision 36 records the thirty-first landing, the amendment
+`the-idle-clock-starts-when-the-epic-does` (spec rev 3.92), applied spec
+and code together. **One row is ADDED and none is rewritten or
+reclassified**: `TC-EPIC-169` (contract, task **#69**) sits beside the R10
+family, asserting that a freshly created and activated epic with no
+worklog row at all stays silent under trigger (b), since the clock now
+measures from the later of the last non-correction append and
+`epics.created_at`. Section 13's counts are recomputed by the script.
+
+Revision 37 records the thirty-second landing, the amendment
+`a-given-flag-carries-text` (spec rev 3.93), applied spec and code
+together. **One row is ADDED and one is rewritten, neither reclassified**:
+`TC-REG-30` is split into two named classes — the bare-emptiness doors
+task **#163** already carried, and the never-tested doors task **#172**'s
+amendment newly screens — since the two were reached by different
+findings and carry different message shapes; `TC-REG-34` (regression, task
+**#172**) carries that second class's negative controls, the `set-status`
+ordering against the closing-note gate, the `rel add` render fix, the
+corpus door, and the accepted trigger residue, asserted as still open.
+Section 13's counts are recomputed by the script.
+
+Revision 38 records the thirty-third landing, the amendment
+`blank-text-names-its-invisible-set` (spec rev 3.94), applied spec and
+code together. **Two rows are ADDED and none is rewritten or
+reclassified**: `TC-CRIT-84` (contract, task **#173**) pins a criterion
+text built entirely of invisible runes refused at the existing door
+message, unchanged in wording; `TC-REG-35` (regression, task **#173**)
+re-asserts the class `TC-REG-30`/`TC-REG-34` state for white space, now
+for the enumerated invisible set — one case per named class and singleton,
+with the negative controls that keep genuine text, combining marks and
+private-use code points admitted. Section 13's counts are recomputed by
+the script.
+
+Revision 39 records the thirty-fourth landing, the amendment
+`git-mv-needs-a-tracked-file` (spec rev 3.95), applied spec and code
+together. **Six rows are ADDED and one is rewritten, none reclassified**:
+`TC-PATH-51`–`TC-PATH-55` (contract) form a fifth partition of the
+`--with-files` transport-condition block — the tracked root, the
+repository with nothing tracked, the gitignored root, a genuine `git mv`
+failure surviving a truthful precheck, and the precheck's own ADR-0001
+class-1 argv; `TC-REG-36` (regression, task **#38**) carries the same
+partition's negative controls and the fallback-on-error case a fixed
+precheck must not become. `TC-PATH-27` gains the word its case always
+assumed — the artifacts are **tracked** — a clarification and not a
+reclassification; `TC-PATH-24`, `TC-PATH-28`–`TC-PATH-30` and `TC-PATH-39`
+are the arms this amendment must not disturb and are unchanged. Section
+13's counts are recomputed by the script.
+
+Revision 40 records the thirty-fifth landing, the amendment
+`import-opens-the-corpus-before-it-reads-it` (spec rev 3.96), applied spec
+and code together. **Four rows are ADDED and none is rewritten or
+reclassified**, all `contract`: `TC-IMP-84`–`TC-IMP-87` sit in §9.1's
+reader family, one row per facet of the non-blocking open — a writer-less
+FIFO taking the existing empty-corpus refusal inside a 2s hang-detector
+bound rather than blocking forever, a delayed writer still being read in
+full, the process-substitution and missing-path/directory refusals
+surviving unmoved, and a writer that attaches only after the open still
+producing the empty-corpus refusal by name rather than a wait. Section
+13's counts are recomputed by the script.
+
 Revision 41 records the amendment
 `a-closed-vocabulary-value-is-a-verb-refusal` (spec rev 3.97). **One row is
 rewritten and none is added or reclassified** — `TC-META-11`, whose exit and

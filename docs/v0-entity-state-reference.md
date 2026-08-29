@@ -360,6 +360,58 @@ renumbered, no card, state or invariant moves, and no entry opens or
 closes. The specification this document is read against is now
 **revision 3.89**.
 
+**Revision 21** applies one amendment to §5.5's `list` surface:
+`a-status-filter-reaches-the-rows-it-names` (spec rev 3.90, owner ruling on
+task #31). One clause of `list`'s four flags is now stated: `--labels` is
+the door back to the LABEL rows, and asking for them without it —
+`--status LABEL` alone — is a `usage` refusal at exit 1 rather than an
+empty listing, the two clauses `list` builds being unsatisfiable together.
+Three places change: the LABEL row of the value-domain table, the
+`list`/`ready` row of §9's observation table, and `SS-58` in §12, which
+narrows rather than closes — the `--labels` facet leaves the entry and
+what `--parked` and the rest of `--status`'s membership semantics admit
+stays open. No `SS-n`/`T-n` id is added, removed or renumbered, no card,
+state or invariant moves, and no entry opens or closes. The specification
+this document is read against is now **revision 3.90**.
+
+**Revision 22** applies one amendment to §7 R10's idle-clock trigger (b):
+`the-idle-clock-starts-when-the-epic-does` (spec rev 3.92, owner ruling on
+task #69). One place changes: the R10(b) passage now states the clock's
+anchor — the **later of** the last non-correction worklog append and
+`epics.created_at` — so an epic with no such append at all is idle only
+once the window has passed **since it was created**, never from second
+zero. No `SS-n`/`T-n` id is added, removed or renumbered, no card, state
+or invariant moves, and no entry opens or closes. The specification this
+document is read against is now **revision 3.92**.
+
+**Revision 23** applies one amendment to invariant (c)'s IN-REVIEW
+exit-note gap: `a-given-flag-carries-text` (spec rev 3.93, owner ruling on
+task #172). Two places change, both narrowing the "no verb-side layer"
+claim rather than retracting it: the invariant-(c) passage records that
+`set-status` now refuses a given-but-blank `--note` `usage` at exit 1
+before the transaction opens, while the trigger's own bare-emptiness test
+— and the `TRIM` edit that would close it, parked against the first
+§8.6 schema-version bump — is unchanged; and the later passage that had
+asserted no verb-side layer exists is corrected to state that one now
+does, strictly narrower than and composing with the trigger rather than
+replacing it. No `SS-n`/`T-n` id is added, removed or renumbered, no card,
+state or invariant moves, and no entry opens or closes. The specification
+this document is read against is now **revision 3.93**.
+
+**Revision 24** applies one amendment to `paths move --with-files`'s
+`git mv` transport: `git-mv-needs-a-tracked-file` (spec rev 3.95, owner
+ruling on task #38). Three places change: both prose descriptions of the
+flagged file move now state the two-conjunct condition — a git repository
+**whose index holds at least one tracked path under the root** — rather
+than git-repository membership alone, since `git mv` reads the index and
+previously refused an untracked root as an empty source directory while
+it held real files; and §12's ADR-0001 out-of-scope row widens Class 1 to
+name the `git ls-files -- <root>` precheck beside `git mv` itself, the
+same roots crossing the same `--` boundary at both calls. No `SS-n`/`T-n`
+id is added, removed or renumbered, no card, state or invariant moves, and
+no entry opens or closes. The specification this document is read against
+is now **revision 3.95**.
+
 **Revision 25** applies one amendment
 (`a-closed-vocabulary-value-is-a-verb-refusal`, spec rev 3.97, owner ruling
 of 2026-08-13 on task #170); **four §12 entries withdraw and none opens** —
