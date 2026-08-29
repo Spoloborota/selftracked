@@ -9,6 +9,7 @@ import (
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/ref"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 // relTripleArity: <id> <type> <id>.
@@ -329,7 +330,8 @@ func relTree(e *cli.Env, pos []string) error {
 			return printJSON(e, map[string]any{jsonRefKey: ref.TaskRef(id), "edges": edges})
 		}
 		for _, edge := range edges {
-			_, _ = fmt.Fprintf(e.Stdout, "%s %s %s %s\n", ref.TaskRef(id), edge.Type, edge.Other, edge.Note)
+			_, _ = fmt.Fprintf(e.Stdout, "%s %s %s %s\n", ref.TaskRef(id), edge.Type, edge.Other,
+				textrules.EscapeInvisible(edge.Note))
 		}
 		return nil
 	})
@@ -430,7 +432,8 @@ func logVerb() cli.Verb {
 					return printJSON(e, map[string]any{"entity": entity, "events": events})
 				}
 				for _, ev := range events {
-					_, _ = fmt.Fprintf(e.Stdout, "%d %s %s %s\n", ev.Seq, ev.At, ev.Event, ev.Detail)
+					_, _ = fmt.Fprintf(e.Stdout, "%d %s %s %s\n", ev.Seq, ev.At, ev.Event,
+						textrules.EscapeInvisible(ev.Detail))
 				}
 				return nil
 			})

@@ -81,9 +81,12 @@ func renderActiveEpics(ctx context.Context, db *sql.DB, b *strings.Builder) erro
 		// whole, so the projection is unchanged for every lawful tracker.
 		// The goal is free text in Markdown prose, so it is escaped after
 		// the clip — §11.1's bound is on the stored value, not the render.
+		// §11.1's text-mode render escape runs LAST, over the Markdown
+		// escape's output: clip, then EscapeMarkdown, then EscapeInvisible.
 		fmt.Fprintf(b, "- **%s** — %s\n  (stories: %d done, %d in progress, %d ready, %d blocked)\n",
 			textrules.Clip(slug, textrules.SlugMax),
-			textrules.EscapeMarkdown(textrules.Clip(goal, textrules.ProseMax)),
+			textrules.EscapeInvisible(
+				textrules.EscapeMarkdown(textrules.Clip(goal, textrules.ProseMax))),
 			done, inProgress, ready, blocked)
 	}
 	if err := rows.Err(); err != nil {
@@ -145,12 +148,17 @@ func renderRecentActivity(ctx context.Context, db *sql.DB, b *strings.Builder) e
 		// closed vocabulary; `at` is a timestamp §11.1 assigns to no tier
 		// and is backtick-wrapped, so both render as stored. The two spans
 		// that reach prose are escaped after the clip and never before it.
-		entity = textrules.EscapeMarkdown(textrules.Clip(entity, entityMax))
+		// §11.1's text-mode render escape then runs over that output, last
+		// of the three (amendment
+		// `text-mode-shows-the-rune-instead-of-obeying-it`).
+		entity = textrules.EscapeInvisible(
+			textrules.EscapeMarkdown(textrules.Clip(entity, entityMax)))
 		if detail == "" {
 			fmt.Fprintf(b, "- `%s` %s %s\n", at, entity, event)
 		} else {
 			fmt.Fprintf(b, "- `%s` %s %s: %s\n", at, entity, event,
-				textrules.EscapeMarkdown(textrules.Clip(detail, textrules.ProseMax)))
+				textrules.EscapeInvisible(
+					textrules.EscapeMarkdown(textrules.Clip(detail, textrules.ProseMax))))
 		}
 	}
 	if err := rows.Err(); err != nil {

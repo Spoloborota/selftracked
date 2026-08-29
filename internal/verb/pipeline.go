@@ -18,7 +18,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/derived"
@@ -453,53 +452,12 @@ func divergenceCore(ctx context.Context, dbPath string) error {
 // admissible.
 func blankText(s string) bool {
 	for _, r := range strings.TrimSpace(s) {
-		if !invisibleRune(r) {
+		if !textrules.Invisible(r) {
 			return false
 		}
 	}
 
 	return true
-}
-
-// invisibleRune reports whether r is in §6.1's enumerated invisible set
-// (amendment `blank-text-names-its-invisible-set`, task #173). The set is
-// written out rather than inferred from a category, because the two
-// categories that look right are wrong in both directions: `Cc` would
-// swallow C0, which is §8.1's ratified set and refuses under its own name
-// (R17), and `Mn` would swallow the combining marks that make ordinary
-// words in a dozen scripts. `Cf` is used as a whole class because §6.1
-// names it as one, which is also why a Unicode update that adds a format
-// character widens this set on purpose.
-// The named singletons of §6.1's invisible set. The four Hangul fillers are
-// letters by Unicode category and nothing by rendering, which is the reason
-// the set could never have been "everything that is not a letter or a
-// digit"; the braille pattern is the one whose dot count is zero.
-const (
-	hangulChoseongFiller  rune = 0x115F
-	hangulJungseongFiller rune = 0x1160
-	hangulFiller          rune = 0x3164
-	halfwidthHangulFiller rune = 0xFFA0
-	brailleBlankPattern   rune = 0x2800
-)
-
-func invisibleRune(r rune) bool {
-	switch {
-	case unicode.Is(unicode.Cf, r):
-		// Format characters: ZWSP, ZWNJ and ZWJ, the word joiner, the
-		// byte-order mark, the soft hyphen, U+180E and every bidi control.
-		return true
-	case r >= 0x0080 && r <= 0x009F:
-		return true // C1 controls
-	case r >= 0xFE00 && r <= 0xFE0F, r >= 0xE0100 && r <= 0xE01EF:
-		return true // variation selectors, both blocks
-	case r == hangulChoseongFiller, r == hangulJungseongFiller,
-		r == hangulFiller, r == halfwidthHangulFiller:
-		return true
-	case r == brailleBlankPattern:
-		return true
-	}
-
-	return false
 }
 
 // refuseBlankOverwrite screens a flag that is OPTIONAL but destructive when

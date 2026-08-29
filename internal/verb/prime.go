@@ -606,7 +606,8 @@ func printPrimeDigest(e *cli.Env, out *primeOutput) {
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "%sactive epics: %d\n", prefix, len(out.EpicsActive))
 	for _, ep := range out.EpicsActive {
-		_, _ = fmt.Fprintf(e.Stdout, "  %s — %s (unmet criteria: %d)\n", ep.Slug, ep.Goal, ep.CriteriaUnmet)
+		_, _ = fmt.Fprintf(e.Stdout, "  %s — %s (unmet criteria: %d)\n", ep.Slug,
+			textrules.EscapeInvisible(ep.Goal), ep.CriteriaUnmet)
 	}
 	// Each notice renders as a sentence BEFORE the counter line — the whole
 	// point of the field: a bare `sprint goals: 0` reads the same for a

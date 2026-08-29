@@ -357,7 +357,7 @@ func showTask(ctx context.Context, e *cli.Env, db *sql.DB, id int64) error {
 		}
 		return printJSON(e, doc)
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "%s %s [%s]", t.renderID, t.Title, t.Status)
+	_, _ = fmt.Fprintf(e.Stdout, "%s %s [%s]", t.renderID, textrules.EscapeInvisible(t.Title), t.Status)
 	if t.Epic != "" {
 		_, _ = fmt.Fprintf(e.Stdout, " %s%s", epicPrefix, t.Epic)
 	}
@@ -374,7 +374,7 @@ func showTask(ctx context.Context, e *cli.Env, db *sql.DB, id int64) error {
 		_, _ = fmt.Fprintf(e.Stdout, " parked:%s", t.Parked)
 	}
 	if t.Note != "" {
-		_, _ = fmt.Fprintf(e.Stdout, "\n  note: %s", t.Note)
+		_, _ = fmt.Fprintf(e.Stdout, "\n  note: %s", textrules.EscapeInvisible(t.Note))
 	}
 	_, _ = fmt.Fprintln(e.Stdout)
 	for _, a := range arts {
@@ -425,7 +425,7 @@ func epicHeader(ctx context.Context, db *sql.DB, slug string) (string, string, s
 
 // printEpicHeadline writes that header: the reference, the status, the goal.
 func printEpicHeadline(e *cli.Env, slug, status, goal string) {
-	_, _ = fmt.Fprintf(e.Stdout, "epic:%s [%s] %s\n", slug, status, goal)
+	_, _ = fmt.Fprintf(e.Stdout, "epic:%s [%s] %s\n", slug, status, textrules.EscapeInvisible(goal))
 }
 
 // printEpicCreatedAt writes the stored anchor verbatim, immediately below the
@@ -434,7 +434,7 @@ func printEpicHeadline(e *cli.Env, slug, status, goal string) {
 // reading. The value is not reformatted, parsed or clipped — R10 compares
 // the stored string, so any other rendering would name a value no rule uses.
 func printEpicCreatedAt(e *cli.Env, createdAt string) {
-	_, _ = fmt.Fprintf(e.Stdout, "  %s: %s\n", jsonCreatedAtKey, createdAt)
+	_, _ = fmt.Fprintf(e.Stdout, "  %s: %s\n", jsonCreatedAtKey, textrules.EscapeInvisible(createdAt))
 }
 
 func showEpic(ctx context.Context, e *cli.Env, db *sql.DB, slug string) error {
@@ -509,15 +509,16 @@ func showStory(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error {
 		}
 		return printJSON(e, doc)
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "epic:%s/%s [%s] %s\n", r.Epic, r.Story, status, title)
+	_, _ = fmt.Fprintf(e.Stdout, "epic:%s/%s [%s] %s\n", r.Epic, r.Story, status, textrules.EscapeInvisible(title))
 	// Above the episodes: that list grows without bound over a story's life,
 	// and a field printed after it walks off the screen at exactly the age
 	// when the story is worth reading.
 	for _, f := range fields {
-		_, _ = fmt.Fprintf(e.Stdout, "  %s: %s\n", f[0], f[1])
+		_, _ = fmt.Fprintf(e.Stdout, "  %s: %s\n", f[0], textrules.EscapeInvisible(f[1]))
 	}
 	for _, ep := range episodes {
-		_, _ = fmt.Fprintf(e.Stdout, "  %d %s %s %s %s\n", ep.Seq, ep.Date, ep.State, ep.Commits, ep.Note)
+		_, _ = fmt.Fprintf(e.Stdout, "  %d %s %s %s %s\n", ep.Seq, ep.Date, ep.State,
+			textrules.EscapeInvisible(ep.Commits), textrules.EscapeInvisible(ep.Note))
 	}
 	return nil
 }
@@ -913,7 +914,7 @@ func listQuery(ctx context.Context, e *cli.Env, db *sql.DB, q string, args ...an
 		return printJSON(e, items)
 	}
 	for _, t := range out {
-		_, _ = fmt.Fprintf(e.Stdout, "%s %s [%s]\n", t.renderID, t.Title, t.Status)
+		_, _ = fmt.Fprintf(e.Stdout, "%s %s [%s]\n", t.renderID, textrules.EscapeInvisible(t.Title), t.Status)
 	}
 	return nil
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Spoloborota/selftracked/internal/dump"
 	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 // TestWritePipelineOrder proves INV-180 as an ORDER, not an
@@ -76,7 +77,7 @@ func TestInvisibleRuneEnumeratesTheSpecSet(t *testing.T) {
 	var all strings.Builder
 	for name, r := range invisible {
 		all.WriteRune(r)
-		if !invisibleRune(r) {
+		if !textrules.Invisible(r) {
 			t.Errorf("invisibleRune(%s, U+%04X) = false, want true", name, r)
 		}
 		if !blankText(string(r)) {
@@ -138,7 +139,7 @@ func TestInvisibleRuneEnumeratesTheSpecSet(t *testing.T) {
 		"a grapheme joiner":   '\u034f',
 		"a private-use point": '\ue000',
 	} {
-		if invisibleRune(r) {
+		if textrules.Invisible(r) {
 			t.Errorf("invisibleRune(%s, U+%04X) = true; it is outside the enumerated set", name, r)
 		}
 	}

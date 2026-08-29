@@ -447,7 +447,7 @@ func reportCheck(e *cli.Env, slug string, output []string, counts checkCounts, r
 		return printJSON(e, doc)
 	}
 	for _, l := range output {
-		_, _ = fmt.Fprintln(e.Stdout, l)
+		_, _ = fmt.Fprintln(e.Stdout, textrules.EscapeInvisible(l))
 	}
 	if reportOnly {
 		_, _ = fmt.Fprintf(e.Stdout, "epic:%s is terminal: results reported, not recorded\n", slug)

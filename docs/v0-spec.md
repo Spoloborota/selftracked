@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.107 — for owner review.**
+Status: **DRAFT, revision 3.108 — for owner review.**
 
 ## Revision history
 
@@ -937,7 +937,30 @@ schema constraint stays in place as the backstop that binds every writer,
 still emits the generic driver shape, which is the proof the class was not
 muted (`three-doors-compose-the-refusal-the-driver-used-to-print`, §6.1;
 task **#28**)
-(rev 3.107) → this revision.
+(rev 3.107) → text mode shows the rune instead of obeying it: §11.1 stated
+exactly one shape transform on a stored value — the Markdown escape of `<`
+and `&` in the three spans `STATE.md` embeds — and stated it with an
+exclusivity clause, so every other render of a stored prose value emitted
+the value's bytes unaltered **by contract**: a bidi override in a lawfully
+admitted title reversed the operator's line (task **#183**) and a control
+byte seated by `load` or by raw SQL opened a CSI sequence in the terminal,
+class-wide across seven columns (task **#198**). §11.1 gains a **second,
+separate** transform with its own set, its own sinks and its own form: every
+text-mode render of a stored prose value escapes the **rendered-invisible
+set** — an invalid UTF-8 byte, C0 plus DEL, §6.1's enumerated invisible set
+taken from that rule's own predicate rather than restated, and `U+2028` /
+`U+2029` — as `\u{HHHH}` and `\x{HH}`, uppercase and brace-delimited, at
+the sink and nowhere else. §6.1's bullet gains the sentence that keeps the
+two apart: it governs **admission**, §11.1 governs the render, and one
+enumeration serves both. **No write door changes** — `U+2028` and `U+2029`
+join the sink's set and no door's, so a value admitted today is admitted
+after — and **no `--json` document changes**, `--json` and the dump staying
+the faithful channels a reader falls back to. No schema change, no
+schema-version bump, no new verb, no new flag, no new refusal token, and
+R17 is untouched in set, predicate, message, severity and partition
+(`text-mode-shows-the-rune-instead-of-obeying-it`, §§11.1, 6.1; tasks
+**#183** and **#198**)
+(rev 3.108) → this revision.
 
 ## Markers and provenance
 
@@ -1788,7 +1811,11 @@ CREATE VIEW v_backlog AS
   **not** §8.1's write-time gate — that gate's set is C0 plus DEL and stays
   exactly that (R17), because the two protect different claims: §8.1
   protects the dump's one-line-per-row grammar, this rule protects the
-  claim that a stored value records something.
+  claim that a stored value records something. The rule governs
+  **admission** only; what a surface does with an invisible rune it
+  lawfully admitted is §11.1's text-mode render rule, which reuses this
+  set's predicate rather than a second copy of it — admitted at the door,
+  shown escaped at the sink.
 - Write verbs: version gate (§8.6 — every verb begins with it) → check
   dump-divergence sidecar (§8.4) → EXCLUSIVE connection →
   transaction (mutate + events) → commit → regenerate `dump.sql` + `STATE.md`
@@ -3040,9 +3067,11 @@ backslash inserted immediately before each such glyph, and nothing else
 altered — after the rune clip and never before it, so that a stored value
 shaped like an HTML tag or a character reference is displayed as the text
 it is rather than interpreted as markup. Exactly those two glyphs and
-exactly those three spans are in scope; the escape applies to **stored**
-values on their way to this one file and to nothing else — no other
-surface, no JSON payload and no value in the database is altered by it.
+exactly those three spans are in scope for **this** escape; it applies to
+**stored** values on their way to this one file and to no other surface, no
+JSON payload and no value in the database. The text-mode render escape
+stated below is a **separate** transform with its own set, its own sinks
+and its own form, and neither is defined in terms of the other.
 The escaped file is still what R1's third conjunct compares against a
 fresh render, so escaping changes what `STATE.md` holds and changes
 nothing about how it is checked. The artifact door refuses what this sink
@@ -3051,6 +3080,38 @@ relpath, so a reference written after that rule landed carries neither
 glyph. The escape is not thereby redundant — `goal` and `events.detail` are
 prose with no such refusal, and a row stored before the rule keeps the
 glyph it was written with.
+
+**Every text-mode render of a stored prose value escapes the runes the sink
+would obey instead of show.** A stored value printed for a human — the
+`show`, `list`, `ready`, `epic show`, `epic list`, `log`, `rel list`, `rel
+tree`, `paths ls`, `criteria check` and `prime`-digest text arms, and the
+three spans the generated `STATE.md` embeds — is written with every member
+of the **rendered-invisible set** replaced by a visible escape, and nothing
+else altered: no quoting, no wrapping, no clipping, no normalization of the
+stored value. **This paragraph is the set's only statement**; no other
+section, and no comment in the tree, enumerates it a second time. The set
+has four members and is closed: a **byte that is not valid UTF-8**; the
+**C0 controls** `U+0000`–`U+001F`, TAB and LF included, and **DEL**
+`U+007F` — §8.1's own gate set, every one of these sinks being a single
+line so that neither TAB nor LF has a rendering to preserve; §6.1's
+**enumerated invisible set**, taken from that rule's own predicate rather
+than restated, so that the two can never drift apart; and the two
+**line-breaking runes** `U+2028` LINE SEPARATOR and `U+2029` PARAGRAPH
+SEPARATOR (`Zl` and `Zp`), which are members for the same reason the C0
+line breaks are: every sink in this rule is a single line, and these two
+are the only runes that break that invariant while passing §8.1's
+write-time gate — they are below neither `U+0020` nor `U+007F`, and they
+are not `Cf`, so neither §8.1's set nor §6.1's reaches them. They are
+escaped **at the sink only**: no write door refuses them, and the value a
+door admits and the dump carries is unchanged. The escape form is
+`\u{HHHH}` for a rune and `\x{HH}` for an invalid byte — uppercase
+hexadecimal, brace-delimited, at least two digits — chosen because it
+carries neither `<` nor `&` and so survives the Markdown escape that runs
+before it at the `STATE.md` spans, and because the closing brace ends the
+escape where a bare `\uHHHH` would run into the next hexadecimal character
+of real text. The escape is a property of what a **human surface prints**:
+`--json`, the serialized dump and every stored value are untouched by it,
+and no `verify` rule reads it.
 
 Two costs are accepted with it, both stated rather than absorbed. **§2's
 "nothing hides" is traded at the margin**: a goal past 1024 runes reaches
@@ -3064,9 +3125,11 @@ axis is **not closed here**.
 
 Identifiers clip at §4's own bound and not at that 40 because it makes the
 render bound invisible to lawful data — **no value a verb could have
-written is ever clipped by the renderer**. (One transform does reach a
-lawful value, and only in the generated `STATE.md`: the Markdown escape
-above, which puts a backslash before a `<` or an `&` in the `entity` span.
+written is ever clipped by the renderer**. (The Markdown escape above
+reaches a lawful value only in the generated `STATE.md`, while the
+text-mode escape of the invisible set reaches every text-mode render as
+the paragraph above states: the Markdown escape puts a backslash before a
+`<` or an `&` in the `entity` span.
 It alters no value's identity — the escape is a property of one file's
 bytes, is applied to no other surface, and `prime --json`, `show` and every
 other reader still emit the stored token exactly — and it exists because §4

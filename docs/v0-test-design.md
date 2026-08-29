@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 52, 2026-08-29.
+Revision 53, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -751,6 +751,42 @@ wording as `TC-TASK-168`. §13's `regression` provenance paragraph names #28
 among the rows filed outside the two audits; its counts are recomputed by
 the script, which also checks them.
 
+Revision 53 records the amendment
+`text-mode-shows-the-rune-instead-of-obeying-it` (spec rev 3.108, tasks
+**#183** and **#198**), which closes the render side of two rune classes at
+once: §11.1 stated ONE shape transform on a stored value and stated it with
+an exclusivity clause, so every text-mode render emitted the value's bytes
+unaltered by contract — a lawfully admitted bidi override reversed the
+operator's line, and a `load`-seated or raw-SQL-seated control byte opened a
+CSI sequence in the terminal across seven columns. The rule §11.1 gains is
+class-wide, its set closed and stated once, and the escape runs AT THE SINK
+ONLY: no write door changes, and `--json` and the dump stay the faithful
+channels. **Thirteen rows are ADDED and none is rewritten or reclassified.**
+The added ones are `TC-OBS-131` (the helper's own table, with the negative
+controls that are the row's load-bearing half), `TC-OBS-132` (the three
+`STATE.md` spans and the pinned composition order) and `TC-OBS-133`
+(`prime`'s digest against its JSON payload); `TC-TASK-202` and `TC-TASK-203`
+for `show`, `list` and `ready`; `TC-EPIC-177` for the epic surfaces,
+carrying the artifacts sub-row that proves the composed-line reading of site
+9; `TC-STORY-113`, `TC-EVENT-50`, `TC-TLINK-46`, `TC-PATH-60` and
+`TC-CRIT-89` for the remaining site families, one per family because a
+single combined assertion would pass with fifteen of seventeen sites
+unpatched; and `TC-REG-44` and `TC-REG-45` in §10, one per adjudicated
+defect task, the first planted through an ORDINARY door and the second
+through a CRAFTED DUMP — the two planting routes both exercised, because a
+fixture that planted everything by crafted dump would leave unproved the
+fact that makes #183 a defect at all. `TC-REG-35` stays green with its
+ASSERTIONS UNCHANGED and only its call sites renamed to
+`textrules.Invisible`, which is the proof §6.1's predicate MOVED rather
+than being copied; `TC-OBS-123`–`TC-OBS-126` (the Markdown escape's own
+family), `TC-OBS-108`–`TC-OBS-110` (the render-bound family), `TC-EPIC-176`
+(`created_at` is not clipped — the escape adds no clip) and `TC-CRIT-88`
+(the sink's deliberate non-widening, a STORAGE question this render rule
+does not touch) all stay green unchanged. §13's `regression` provenance
+paragraph names both tasks among the rows filed outside the two audits; its
+counts are recomputed by the script, which also checks them.
+
+
 ## 1. How to read this document
 
 **Case identity.** Every case has an id `TC-<SECTION>-<n>`, unique within
@@ -1139,6 +1175,7 @@ one case per cell, fourteen write classes across six state columns.
 | TC-EPIC-174 | `E-EPIC / observation: prime carries no created_at` | contract | cli | one ACTIVE epic whose `epic show` prints the line → `prime --json` → `epics_active[]` keeps its four fields (`slug`, `goal`, `stories`, `criteria_unmet`) and gains no `created_at` | spec:§11.1, #204 |
 | TC-EPIC-175 | `E-EPIC / observation: an imported epic's created_at` | contract | cli | epic materialized by `import`, whose `created_at` comes from the deterministic anchor rules and not from the import moment → `epic show SLUG` and `show epic:SLUG`, both renderings → the derived stored value, which is the route R10(b)'s anchor amendment was written for | spec:§6.2, #204 |
 | TC-EPIC-176 | `E-EPIC / observation: created_at is not clipped` | contract | cli | a `created_at` far past §11.1's identifier bound, seatable only through `load` → `epic show SLUG` and `show epic:SLUG`, both renderings → the value renders whole, with no clip marker and no reformatting: §11.1's bound governs the channels that render automatically and in aggregate, and a clipped anchor would name a value no rule uses | spec:§6.2, §11.1, #204 |
+| TC-EPIC-177 | E-EPIC / `epic show`, `show epic:SLUG` and `epic list` — sites 3, 4 and 9 | contract | cli | `goal`, `created_at`, a criterion's text, a story headline and a worklog note each render escaped, through the headline, the anchor line and the four SQL-composed sections. AND THE ARTIFACTS SUB-ROW, the leg that proves the composed-line reading of site 9: an artifact whose `relpath` carries `U+202E` renders escaped inside the composed `class[@scope]:relpath (role)` line with the rest of that line byte-identical, planted by seating the store directly because #208's door refuses only `<` and `&` and admits every other glyph, so an invisible rune in a relpath is a lawful stored value no door stops. `show epic:SLUG` and `epic list` inherit sites 3 and 4 only; the `artifacts:` list `show` composes in Go is fork 2's stated residue and is asserted neither way | `#183`, `#198`, `spec:§11.1`, `spec:§6.2` |
 | TC-EPIC-144 | `E-EPIC / observation: log epic:SLUG` | contract | cli | epic with create, activate and close events, plus events of another epic → `log epic:SLUG` → only this epic's trail is returned | spec:§6.2 |
 | TC-EPIC-145 | `E-EPIC / observation: prime` | contract | cli | one ACTIVE (with stories in each status), one PAUSED, one BACKLOG epic → `prime` → three disjoint lists: `epics_active[]` with slug, goal and the story tally `{done, in_progress, planned, ready[], blocked[]}`; `epics_paused[]` and `epics_backlog[]` as slugs only | spec:§11.1 |
 | TC-EPIC-146 | `E-EPIC / observation: prime cap` | contract | cli | `prime_cap = k`, then k and k+1 BACKLOG epics and the same for PAUSED → `prime` → both backlog-type lists hold exactly k entries at the boundary and are truncated at k+1 | spec:§11.1 |
@@ -1300,6 +1337,7 @@ its own repair.
 | TC-CRIT-86 | `E-CRIT / met=0, runnable ($ prefix) x criteria check — the command prints an invalid sequence` (same amendment); the same sink | contract | unit | a runnable criterion whose command is `printf 'bad\377\n'; exit 1` -> the captured line is `bad` plus **exactly one** U+FFFD, the verdict and exit code unchanged, and the tracked `dump.sql` DECODES as UTF-8 — the half that broke the artifact the whole section 8 contract is about, the serializer copying column bytes rather than transcoding them. `validateText` passes over the assembled value and `verify` reports no R17 finding. A lawfully encoded U+FFFD arriving in the output is NOT rewritten and is not mistaken for an invalid sequence, the distinction `InvalidUTF8String` draws by decoded width. Escaped literals throughout | `#193`, `spec:§8.1`, `spec:§6.2` |
 | TC-CRIT-87 | `E-CRIT / met=0, runnable ($ prefix) x criteria check — a capture with no newline` (same amendment); the clip at the evidence sink | contract | unit | the straddling shape measured on the defect: a criterion whose command prints `a` followed by 61 U+00E9 runes and **no newline** — 123 bytes, perfectly valid UTF-8, not one control byte — which the pre-amendment raw 120-BYTE cut split INSIDE the 61st rune, leaving evidence that did not decode and an R17 finding manufactured out of clean input. Now the bound is counted in RUNES: 62 runes is inside it, so the value is stored WHOLE and the dump decodes. Past the bound the cut still happens and is rune-safe and MARKED: 130 U+00E9 runes with no newline -> 120 runes plus `ClipMark`, ending on a rune boundary. This is `TC-REG-13`'s class at the one clip site that did not go through `textrules.Clip`; the two consequences the row also pins are that the unit moved from bytes to runes and that a clipped line now carries a visible marker | `#193`, `#107`, `spec:§8.1`, `spec:§11.1` |
 | TC-CRIT-88 | `E-CRIT / met=0, runnable ($ prefix) x criteria check — an invisible rune in the output` (same amendment); the deliberate NON-widening | contract | unit | a runnable criterion whose command prints a zero-width space (`printf 'z\342\200\213y\n'; exit 1`) -> the captured line is stored **VERBATIM**, invisible rune included, and is NOT replaced. The sink's set is section 8.1's write-time gate's set by construction — invalid UTF-8, and C0 plus DEL — and section 6.1's invisible set is a **flag-door** rule that gate has never carried (amendment `blank-text-names-its-invisible-set`); a sink enforcing a stricter rule than the gate it mirrors is exactly the drift the post-normalization `validateText` assertion exists to prevent. The row exists so a later reader does not read the omission as an oversight. Bidi and format runes pass through on the same ground, their RENDERING being tasks #183 and #198 and not this change. Escaped literal, never pasted | `#193`, `spec:§8.1`, `spec:§6.1` |
+| TC-CRIT-89 | E-CRIT / `criteria check` — site 14, the per-criterion line, and `epic close`'s condition-(3) report, its second reader | contract | cli | a criterion whose own text carries `U+202E` — lawful at `criteria add`, one visible rune making the whole value text — is executed, and the composed `criterion N: PASS …` line renders `\u{202E}` escaped, WHILE the stored `epic_criteria.evidence` in the regenerated dump carries the rune VERBATIM: the sink renders, it does not normalize, which is what keeps the boundary with #193 visible. `epic close` prints the same per-criterion lines as its condition-(3) report on a successful close, through the same composition, and escapes them the same way. The planted rune is §6.1's half of the set and not a control byte, and that is forced rather than chosen — since `the-evidence-sink-normalizes-what-it-captures` landed, the assembled evidence is asserted against §8.1's gate before it is written, so no C0 byte can be STORED on this path at all; a `load`-seated control byte reaches the same line through the same wrapper | `#198`, `#193`, `spec:§11.1`, `spec:§6.2` |
 
 
 ### 3.3 TC-STORY — E-STORY (the reference §5.3)
@@ -1466,6 +1504,7 @@ flags naming a `stories` column get their own class representatives.
 | TC-STORY-110 | this reference §5.3.3 / default listings | char | cli | epic holding a DISSOLVED story → `list`, `epic list`, `epic show SLUG` → pin whether the DISSOLVED story appears | SS-21 |
 | TC-STORY-111 | E-STORY / Creation × the story-id ceiling | contract | unit | epic whose highest story number is already `S9223372036854775807` → `story add SLUG --title T` → exit 1, JSON code `ceiling`, and a composed message naming the epic, the saturated id, and that there is deliberately no big-integer story id; never the driver's account of `ddl.sql`'s `CHECK (id GLOB 'S[0-9]*')`, which the wrapped successor used to reach | spec:§4, §6.1 |
 | TC-STORY-112 | E-STORY / Attributes × `id` inside §4's int64 ceiling | contract | unit | the shared id predicate against the schema's own `CHECK (id GLOB 'S[0-9]*')`, whose `*` constrains nothing after the first digit: `S1` and `S9223372036854775807` accepted; `S1x` and `S1.5` — both admitted by the GLOB — refused, with `S0`, `S9223372036854775808`, a longer run of digits, a bare `S`, `V-1` and the empty string | spec:§4 |
+| TC-STORY-113 | E-STORY / `show <story-ref>` — sites 5, 6 and 7 | contract | cli | `title`, `dod`, `consumes`, `produces` and an episode row's `commits` and `note` each render escaped across the six spans — `U+202E`, `U+001B` and `U+007F` between them — the labels, the story ref, the seq, the date and the state beside them byte-identical, and no member of the set surviving into the render | `#183`, `#198`, `spec:§11.1`, `spec:§6.2` |
 
 ### 3.4 TC-WLOG — E-WORKLOG (the reference §5.4)
 
@@ -1787,6 +1826,8 @@ bulk creation defers to the reference §10 by a single row (P1).
 | TC-TASK-165 | E-TASK / `--dup-of` domain — a nonexistent id | contract | cli | no task 9999 → `set-status <id> DUPLICATE --dup-of 9999` → exit 1; `dup_of` is a FK to `tasks(id)` and that is the stated gate | `spec:§5.5` |
 | TC-TASK-166 | E-TASK / `--dup-of` domain — flag absent | contract | cli | OPEN task → `set-status <id> DUPLICATE` → the **verb** refuses first, exit 1, JSON code `usage`, with a composed message; the CHECK `(status='DUPLICATE') = (dup_of IS NOT NULL)` is the backstop that binds any other process | `spec:§5.5`, `audit:first-pass §2.3 (C-4)` |
 | TC-TASK-201 | `#152` — E-TASK / `--dup-of` domain — a LATER task | contract | cli | tasks 1 and 2 → `set-status 1 DUPLICATE --dup-of 2` → the verb refuses the forward reference (exit 1) naming both ids and the repair, no row and no edge written; the same pair the other way round is accepted and its dump rebuilds (`load --force`, `verify` green) — the bound `docs/migration-guide.md` §3 documents for the import door, now at the verb door too | `#152`, `spec:§6.2` (rev 3.73), `spec:§5.5` |
+| TC-TASK-202 | E-TASK / `show <task>` — sites 1 and 2 | contract | cli | a `title` carrying `U+202E` beside real text and a `status_note` carrying `U+001B` each render escaped, on their own lines, the rest of each line byte-identical, and no member of the set survives anywhere in the render. AND THE LINE-SEPARATOR LEG: a title planted through an ordinary `create --title` carrying `U+2028`, which no write door refuses, is admitted at exit 0, stored verbatim, and renders `\u{2028}` on ONE line — the assertion that the single-line invariant is enforced at the sink and not assumed | `#183`, `#198`, `spec:§11.1` |
+| TC-TASK-203 | E-TASK / `list` and `ready` — site 8 | contract | cli | the same bidi-bearing title renders escaped on one line under both verbs, and a lawful title carrying `>` renders byte-identically to today — nothing outside the set is escaped, which is the half that distinguishes this rule from one that escapes everything non-ASCII | `#183`, `spec:§11.1` |
 | TC-TASK-167 | E-TASK / invariant (c) — exit-note trigger message | contract | cli | IN-REVIEW task → `set-status <id> OPEN` with no `--note` → exit 1 with the trigger's own text, `leaving IN-REVIEW requires the owner verdict in --note` (the schema gives this trigger its message, so it is not §6.3-illustrative) | `spec:§5` |
 | TC-TASK-168 | E-TASK / §2 `X:check` token as it lands on a task | contract | cli | DONE task → `park <id> --why r` → the composed message, `#NN is DONE and cannot be parked: a task carries a parked reason only while it is OPEN or NEEDS-TRIAGE`, JSON code `constraint`, exit 1 — no driver text, no predicate source, no extended code. The row was `char` while no section stated a shape and the reference merely recorded the driver's; §6.1's constraint-class rule now states one for this door, so the class is `contract` (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, #28). The `parked` CHECK stays the backstop for every other writer | `spec:§6.1`, `SS-26`, `audit:second-pass §3` |
 
@@ -1905,6 +1946,7 @@ both. The `rel rm` half is a different cell and carries one row
 | TC-TLINK-43 | E-TLINK / §5.6.1 — `rel tree` traversal | contract | cli | A depends B, C supersedes A, A relates D → `rel tree A` → all three edges reachable, `relates` traversed undirected | `spec:§5.6`, `spec:§6.2` |
 | TC-TLINK-44 | E-TLINK / §5.6.1 — ordering and cap | char | cli | a task with many edges and a graph with several cycles → `rel tree` and `rel cycles` → pin the order rows come back in and whether either report caps; neither states one | `SS-48` |
 | TC-TLINK-45 | E-TLINK / `type` positional parsing | contract | fuzz | seed family over the `<type>` positional: the four values, case variants, a leading/trailing space, the empty string, and a value outside the CHECK | `spec:§5.6` |
+| TC-TLINK-46 | E-TLINK / `rel list` and `rel tree` — site 10 | contract | cli | a `task_links.note` carrying `U+001B` renders `\u{1B}` on the edge line, the two refs and the link type beside it byte-identical | `#198`, `spec:§11.1`, `spec:§5.6` |
 
 
 ## 4. The supporting entities
@@ -2140,6 +2182,7 @@ TC-PATH-24 are the arms this amendment must NOT disturb and are unchanged.
 | TC-PATH-57 | E-PATH / Creation, a `#`-prefixed class | contract | unit | `paths set '#foo' ROOT`, and again with the task-shaped `'#12'` → exit 1 on each, code `usage`, the message echoing the token and naming §4's task id as what claims a leading `#`; the task-shaped spelling is refused for the same reason as the word-shaped one, `#NN` being no more nameable as a class than `#foo` | `spec:§4`, `spec:§6.2`, #36 |
 | TC-PATH-58 | `E-PATH / paths move CLASS[@SCOPE] NEWROOT`, the CLASS token | contract | unit | `paths move epic NEWROOT` and `paths move '#foo' NEWROOT` → refused identically to `paths set`: both writing verbs read the positional through the one `classScope` call, so the reservation sits at every write door and not only at the first one a reader thinks of — the shape `TC-PATH-42` asserts for the ROOT bound | `spec:§4`, `spec:§6.2`, #36 |
 | TC-PATH-59 | E-PATH / Creation, the classes the grammar admits | contract | unit | the negative control: `paths set 12 ROOT` (a numerically-spelled class, which `internal/ref` parses as an artifact class — `12:f.md` fails at the store with `not-found`, never at the grammar), a class merely containing a `#` away from the first rune, and an ordinary kebab class → accepted, exit 0, rows written; a reservation that refused these would be a shape rule the grammar does not have | `spec:§4`, `spec:§6.2`, #36 |
+| TC-PATH-60 | E-PATH / `paths ls` — site 12 | contract | cli | a `path_dictionary.note` carrying `U+001B` renders `\u{1B}`, with the token, the root and the ephemeral marker beside it byte-identical | `#198`, `spec:§11.1`, `spec:§6.2` |
 
 ### 4.4 TC-META — E-META (the reference §6.4)
 
@@ -2286,6 +2329,7 @@ cells that carry them live.
 | TC-EVENT-47 | this reference §6.5.1 / `STATE.md` | contract | cli | instance with more than ten events → `state` → `STATE.md`'s events section carries the last ten | spec:§6.2 |
 | TC-EVENT-48 | this reference §6.5.1 / the dump's tail | contract | cli | one status flip → `dump` → the diff against the previous dump is two lines, the state row and the events row | spec:§8.2 |
 | TC-EVENT-49 | this reference §6.5.1 / R12 | contract | cli | terminal task whose matching events row is missing → `verify` → R12 red | spec:§7 |
+| TC-EVENT-50 | E-EVENT / `log <ref>` — site 11 | contract | cli | an `events.detail` carrying `U+001B` renders `\u{1B}` on the trail line, with the `seq`, the `at` timestamp and the schema-pinned `event` vocabulary beside it byte-identical | `#198`, `spec:§11.1`, `spec:§5.9` |
 
 ### 4.6 TC-SEQ — E-SEQ (the reference §6.6)
 
@@ -3346,6 +3390,9 @@ tracker and then verified — rather than by driving a verb.
 | TC-OBS-104 | this reference §9 / `verify` — the joint reproduction | contract | unit | end to end: a hostile dump is ACCEPTED by §8.5's door (plain `load`, no `--force`) and the very next `verify` is red naming R17 — the write-time text rules' detection half, standing against the one door that bypasses write time | spec:§7 R17, §8.5 |
 | TC-OBS-129 | this reference §9 / `verify [--fast]` — R17's date-shape clause | contract | unit | a crafted dump seating a non-canonical `epics.created_at`, loaded into a scratch tracker through §8.5's own door, in five legs — a value in no timestamp form at all, a **fractional second**, a numeric **offset**, a **lowercase** spelling, and a **day-only** value → each is R17-**red** naming the column, quoting the value at the identifier bound and carrying the repair clause. The fractional-second leg is the one that discriminates the implementation: Go's seconds element accepts a fractional part the layout does not carry, so a `time.Parse` alone passes it and only the parse-**and**-reformat round trip rejects it | spec:§7 R17, §5, §8.5; #203 |
 | TC-OBS-130 | this reference §9 / `verify [--fast]` — the clause's placement and its subject | contract | unit | two assertions the clause must not move, both direct rather than inferred: the malformed-`created_at` fixture is red under full `verify` **and** under `--fast` while `rules.DBOnly` returns no R17 finding, so a crafted dump still `load`s at exit 0 and the next `verify` is what reports it; and a correctly shaped **far-future** stamp stays **green** in both partitions, because R17 asks whether a verb could have written the value and `now()` will write one in that year — the range is the import door's business (`TC-IMP-88`), never the rule's | spec:§7 R17, §8.5, §10; #203 |
+| TC-OBS-131 | this reference §9 / `textrules.EscapeInvisible` — §11.1's rendered-invisible set | contract | unit | one case per member class: an invalid UTF-8 byte (rendering `\x{80}`), C0 including TAB, LF and NUL, DEL, the `Cf` class (`U+202E`, `U+200B`, `U+200D`, `U+FEFF`), the C1 controls, both variation-selector blocks, the Hangul fillers, `U+2800`, and the two line separators `U+2028` and `U+2029` rendering `\u{2028}` and `\u{2029}`. And the half without which the row proves nothing, the NEGATIVE CONTROLS: ASCII prose, an ideograph, a combining acute `U+0301`, the grapheme joiner `U+034F`, a private-use code point, a no-break space, `>`, a double quote, a literal backslash and a stored literal `\u{202E}` all return BYTE-IDENTICAL. Idempotence is asserted on every case; a second row pins that the escape form survives `EscapeMarkdown` in either order, which is why the form is brace-delimited and carries neither escaped glyph. Escaped literals, never pasted | `#183`, `#198`, `spec:§11.1`, `spec:§6.1` |
+| TC-OBS-132 | this reference §9 / `state` — the three `STATE.md` spans and the composition order | contract | unit | a `goal` carrying both `<` and `U+202E` renders `\<` and `\u{202E}` on ONE line; the `events.detail` span the same for `U+001B` and `U+2028`; the `events.entity` span the same for `U+202E`. No rendered line breaks, and no member of the set survives. The ORDER is pinned rather than assumed — clip, then `EscapeMarkdown`, then `EscapeInvisible` — and the NEGATIVE CONTROL is a projection carrying no member of the set, which renders byte-identically with `>` and a literal backslash intact; `TestRenderEmptyIsByteIdentical` stays green UNTOUCHED | `#183`, `#198`, `spec:§11.1` |
+| TC-OBS-133 | this reference §9 / `prime` — the human digest against the JSON payload | contract | cli | the active-epics goal line of the human digest renders `\u{202E}` escaped, while `prime --json`'s `epics_active[].goal` carries the stored bytes unaltered. The asymmetry IS the contract, and the row exists because a reader who has to infer it infers it wrong: after this landing the TEXT arm is the safer one | `#183`, `spec:§11.1` |
 | TC-OBS-111 | this reference §9 / `verify` — R17, the UTF-8 validity clause | contract | unit | a crafted dump seating an invalid sequence inside an epic `goal`, LOADED by plain `load` (no `--force`) — after this amendment the only remaining way to reach the state, no door producing it — → `verify` red naming R17, the finding naming the column and the **byte** offset, quoting nothing of the value, carrying the repair clause, and itself valid UTF-8 | spec:§7 R17, §8.1 |
 
 ### 8.4 TC-OBS — the file, dump and history surfaces (the reference §9)
@@ -3735,6 +3782,8 @@ one task #31's ruling routed out of its own scope).
 | TC-REG-41 | `#28` — `spec:§6.2 / park <id> --why`; `E-TASK / §2 X:check` | regression | cli | the first of the three doors amendment `three-doors-compose-the-refusal-the-driver-used-to-print` composes: `park` READS the row before it writes, so a task no non-empty `parked` may sit on is refused by a message the tool composed — the task by `#NN`, its own status, and both parkable statuses joined from `parkableStatuses` — where the caller used to get the driver's echo of the CHECK's own predicate source, naming NO task. The WHOLE refused set is walked, not one member: `IN-REVIEW`, `DONE`, `WONT-DO`, `DUPLICATE` and `LABEL` each refuse at exit 1 with code `constraint`, and the POSITIVE CONTROLS `OPEN` and `NEEDS-TRIAGE` each park at exit 0 — one case per status over the closed seven, so a predicate that lost a clause is a failure and not a silent narrowing. NEGATIVELY: no message carries `CHECK constraint failed`, `constraint failed:`, `(275)` or any `(` immediately preceded by a digit. THE LAYER MOVE IS PINNED AT THE OBSERVABLE: `park` on an id no task carries still refuses `not-found` with the byte-identical `no task #NN`, now spoken by `scanTask` rather than by the #94 RowsAffected sweep, which stays as the backstop — `TC-REG-02` records that exception. The `parked` CHECK is NOT removed and binds every other writer | `#28`, `spec:§6.1`, `spec:§5.5`, `SS-26` |
 | TC-REG-42 | `#28` — `spec:§6.2 / set-status <id> LABEL`; `E-TASK / LABEL` | regression | cli | the second door: every `set-status` UPDATE into or out of LABEL is refused by `screenLabelEdge` with a composed message naming the task, both statuses and the fact that the LABEL marker status is entered only at creation — all six edges OUT of LABEL and all six INTO it, exit 1, code `constraint`, and `illegal status transition` absent from every one. THE NEGATIVE CONTROL that separates composing a message from moving an edge: `set-status <label-row> LABEL`, the self-edge the matrix's status-agnostic `OLD.status = NEW.status` clause admits without naming LABEL, is UNCHANGED and stays `TC-TASK-55`'s characterization. ORDERING: `set-status <label-row> DONE` with no `--note` takes the LABEL message and not `requireClosingNote`'s, the screen standing before `screenTransitionNote`; and the screen ABOVE it is untouched, a terminal task asked for OPEN still taking `use-reopen`. `tasks_transition` still names LABEL in no clause and stays the backstop | `#28`, `spec:§6.1`, `spec:§5.5`, `SS-2` |
 | TC-REG-43 | `#28` — `spec:§8.4 / import`; `E-TASK`, `E-EPIC`, `E-STORY`, `E-CRIT` write paths | regression | cli | the third door: each of `import`'s five INSERT sites pre-checks the row it is about to write, so the column CHECK no longer speaks for the corpus — it used to echo its whole enum and name NO row, not the index, not the title, not even which of `tasks`, `epics` and `stories` carried the value. Four sites check a status vocabulary (`statusVocabulary`, `epicStatusVocabulary`, `rules.StoryStatuses()` twice) and the fifth, `epic_criteria`, gets the pre-check its own `met = 0 OR evidence <> ''` CHECK asks for, the epic locator threaded into `insertCriteria` so the refusal can name both coordinates. THE ROW IS NAMED: each bad value sits in the SECOND row of its corpus section, so the assertion proves the locator's index is the corpus's own 1-based position and not the loop's — `tasks[] row 2 (task "…")`, `epics[] row 2 (epic "…")`, `stories[] row 2 (story "…"/"…")` and `epics[] row 2 (epic "…") criteria[] row 2`. NOTHING IS WRITTEN: the tracked dump is snapshotted before each refusing import and compared byte for byte after it, and `verify` is `0 violation` afterwards. THE POSITIVE CONTROLS: all seven task statuses, all five epic statuses, all six story statuses and a `met` criterion carrying real evidence still import at exit 0. Exit 1 and code `constraint` are unchanged at every leg, and no message carries driver text. The fifth pre-check on MATERIALIZED stories is a defensive assertion, unreachable by any corpus today because `lastEpisodeStatus` cannot return a non-vocabulary value; it is stated as such and not counted as coverage | `#28`, `spec:§6.1`, `spec:§8.4`, `SS-26` |
+| TC-REG-44 | `#183` — `spec:§11.1` / `show`, `list`, `state`; E-TASK render paths | regression | cli | the mixed-title bidi half, planted THROUGH AN ORDINARY DOOR: `create --title` carrying `U+202E` beside real text is admitted at exit 0, one visible rune making the whole value text, so `blankText` admits it and R17 has nothing to say about it — a lawful row forever. It renders `\u{202E}` escaped at `list`, at `show` and in the tracked `STATE.md`, while the dump carries the stored title VERBATIM. The ordinary door is itself the assertion: a fixture that planted this by crafted dump would leave unproved the fact that makes #183 a defect at all, that the title is LAWFUL | `#183`, `spec:§11.1`, `spec:§6.1` |
+| TC-REG-45 | `#198` — `spec:§11.1` / `show`; the class-wide C0 and DEL half | regression | cli | planted through a CRAFTED DUMP loaded by the plain `load` door, on `internal/verify/r17_test.go`'s own fixture precedent: `validateText` refuses C0 and DEL at every live write door, so a crafted dump is the only way to reach the state, exactly as R17's tests do it. A `status_note` carrying `U+001B` and `U+007F` renders `\u{1B}` and `\u{7F}` at `show`, while `show --json` carries the stored bytes unaltered. NEGATIVE CONTROLS: the crafted dump still LOADS at exit 0, and R17's set, predicate, message, severity and partition are unchanged — pinned by that package's own rows, which stay green UNTOUCHED | `#198`, `spec:§11.1`, `spec:§7 R17`, `spec:§8.5` |
 
 
 ## 11. The sequence suite — the 1-switch escalations
@@ -3828,25 +3877,25 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 52: **1737 cases** across 28 section prefixes —
-`contract` 1517, `char` 177, `regression` 43, and no `pending` row left.
+As of revision 53: **1750 cases** across 28 section prefixes —
+`contract` 1528, `char` 177, `regression` 45, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
-| TC-EPIC | 176 | TC-SALT | 19 |
-| TC-CRIT | 88 | TC-DB | 74 |
-| TC-STORY | 112 | TC-SIDE | 55 |
+| TC-EPIC | 177 | TC-SALT | 19 |
+| TC-CRIT | 89 | TC-DB | 74 |
+| TC-STORY | 113 | TC-SIDE | 55 |
 | TC-WLOG | 48 | TC-SKIP | 23 |
-| TC-TASK | 201 | TC-HOOKS | 56 |
-| TC-TLINK | 45 | TC-SCAF | 46 |
+| TC-TASK | 203 | TC-HOOKS | 56 |
+| TC-TLINK | 46 | TC-SCAF | 46 |
 | TC-ART | 49 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
-| TC-PATH | 59 | TC-DIM | 74 |
-| TC-META | 55 | TC-OBS | 130 |
-| TC-EVENT | 49 | TC-IMP | 90 |
+| TC-PATH | 60 | TC-DIM | 74 |
+| TC-META | 55 | TC-OBS | 133 |
+| TC-EVENT | 50 | TC-IMP | 90 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
-| TC-REG | 43 | TC-SW | 21 |
+| TC-REG | 45 | TC-SW | 21 |
 
 The `pending` class is EMPTY as of revision 16: every routed amendment task
 it traced to has landed (#132 landed, its five rows now `contract`; #133
@@ -3861,7 +3910,7 @@ with them; the owner design rulings #142 and #146 landed as one R12 code
 change, #135's facet (b) row TC-IMP-07 with the first and TC-TASK-153 with
 the second).
 The `regression` rows trace to #93–#98 and #101–#123, one row per task, plus
-twelve filed outside the two audits, each named in §10: #163 — the residue
+thirteen filed outside the two audits, each named in §10: #163 — the residue
 register's continuation of #98's item (7) — #43 and #22, the pair the
 amendment `every-door-takes-the-form-the-tool-prints` carries together,
 #31, whose row the amendment `a-status-filter-reaches-the-rows-it-names`
@@ -3894,8 +3943,15 @@ one per raw pass-through site the task names, `park`, `set-status` into and
 out of LABEL, and `import`'s five INSERT sites — the one entry of the twelve
 whose task carries more than one row, because the three doors share a ruling
 but not a verb, a corpus or a refused set.
-#172 is the one of the eleven
-that also REWRITES an existing row: `TC-REG-30`'s enumeration was
+The thirteenth is the PAIR **#183** and **#198**, whose two rows the
+amendment `text-mode-shows-the-rune-instead-of-obeying-it` lands together —
+`TC-REG-44` for the bidi override a lawful `create --title` admits, and
+`TC-REG-45` for the C0 and DEL class only a crafted dump can seat. The two
+tasks close on one landing and take one row each, the derivation above being
+one row per adjudicated defect task; they are counted as one entry here
+because the two rune classes share a single render ruling, and they are the
+second entry after #28 whose landing carries more than one row.
+#172 is the one of those that also REWRITES an existing row: `TC-REG-30`'s enumeration was
 exhaustive, so after the landing it named a strictly smaller set than the
 code enforces, and a list that is wrong is worse than a list that is
 longer. When one of those tasks

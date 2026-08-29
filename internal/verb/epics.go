@@ -371,7 +371,7 @@ func epicShowFull(e *cli.Env, slug string) error {
 				return err
 			}
 			for _, l := range lines {
-				_, _ = fmt.Fprintf(e.Stdout, "  %s: %s\n", sec.header, l)
+				_, _ = fmt.Fprintf(e.Stdout, "  %s: %s\n", sec.header, textrules.EscapeInvisible(l))
 			}
 		}
 		return nil
@@ -511,7 +511,7 @@ func reportEpicClose(e *cli.Env, slug string, checkOutput []string) error {
 		})
 	}
 	for _, l := range checkOutput {
-		_, _ = fmt.Fprintln(e.Stdout, l)
+		_, _ = fmt.Fprintln(e.Stdout, textrules.EscapeInvisible(l))
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "epic:%s -> CLOSED\n", slug)
 
