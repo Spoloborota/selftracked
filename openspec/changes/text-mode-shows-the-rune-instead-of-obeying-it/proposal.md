@@ -976,6 +976,234 @@ one revision above 3.102 with the matching history entry; and the residue
 tasks named in "What this change does NOT do" and in forks 2 and 4 filed
 with their own ids.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Recorded at application time, when the proposal's wording met the live
+documents. Proposal commit `7e4b387`; applying commit `2361894`, whose file
+list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
+`docs/v0-test-design.md`, `internal/state/render_bounds_test.go`,
+`internal/state/state.go`, `internal/textrules/escape_invisible_test.go`,
+`internal/textrules/textrules.go`, `internal/verb/criteria.go`,
+`internal/verb/dict.go`, `internal/verb/epics.go`, `internal/verb/pipeline.go`,
+`internal/verb/pipeline_test.go`, `internal/verb/prime.go`,
+`internal/verb/relations.go`, `internal/verb/render_escape_test.go` and
+`internal/verb/tasks.go` — sixteen files, 1094 insertions, 99 deletions
+(`git show --stat 2361894`, re-run this reply). Bookkeeping commit `1901cd3`
+moves tasks #183 and #198 to DONE and files #213. The line citations below
+are the **landed** ones, re-derived from the committed files rather than
+trusted from drafting.
+
+1. **§11.1 gains the second, separate transform as drafted.** The new
+   paragraph, `docs/v0-spec.md:3084-3111` ("Every text-mode render of a
+   stored prose value escapes the runes the sink would obey instead of
+   show." through "...and no `verify` rule reads it."), states the
+   rendered-invisible set once — invalid UTF-8, C0 plus DEL, §6.1's
+   enumerated set taken from that rule's own predicate, and `U+2028`/`U+2029`
+   — and the `\u{HHHH}`/`\x{HH}` form. The exclusivity clause the proposal's
+   evidence anchor quoted verbatim is qualified rather than rewritten
+   (`docs/v0-spec.md:3067-3073`): "exactly those three spans are in scope
+   for **this** escape" replaces the old "in scope; the escape applies to
+   stored values on their way to this one file and to nothing else", and a
+   new closing sentence names the text-mode escape as "a **separate**
+   transform with its own set, its own sinks and its own form", neither
+   defined in terms of the other. The identifiers paragraph two screens down
+   is qualified the same way (`docs/v0-spec.md:3125-3130`): "the Markdown
+   escape above reaches a lawful value only in the generated `STATE.md`,
+   while the text-mode escape of the invisible set reaches every text-mode
+   render as the paragraph above states". Revision line `docs/v0-spec.md:13`
+   reads "revision 3.108" and the history entry closes at
+   `docs/v0-spec.md:940-965` ("(rev 3.108) → this revision.").
+2. **§6.1 gains the cross-reference sentence, not a restatement.**
+   `docs/v0-spec.md:1783-1788`: the existing "the claim that a stored value
+   records something." is followed by "The rule governs **admission**
+   only; what a surface does with an invisible rune it lawfully admitted is
+   §11.1's text-mode render rule, which reuses this set's predicate rather
+   than a second copy of it — admitted at the door, shown escaped at the
+   sink." One enumeration, two readers, as drafted.
+3. **The predicate moved, byte-for-byte, and the call sites were renamed,
+   not rewritten.** `invisibleRune` and its five Hangul/braille constants
+   are gone from `internal/verb/pipeline.go` (confirmed absent by diff) and
+   live as exported `textrules.Invisible` at
+   `internal/textrules/textrules.go:130-148`, doc comment included, now
+   naming the reason two layers read one enumeration
+   (`internal/textrules/textrules.go:123-129`). `blankText`
+   (`internal/verb/pipeline.go:454-459`) calls `textrules.Invisible`.
+   `internal/verb/pipeline_test.go`'s two call sites are renamed to
+   `textrules.Invisible` with assertions, cases and messages unchanged
+   (diff touches only the call, plus the new import). `TC-REG-35`
+   (`docs/v0-test-design.md`) stays green and unrewritten, which is the
+   proof the move is a move and not a copy.
+4. **`textrules.EscapeInvisible` lands after `EscapeMarkdown` and before
+   `Quote`**, `internal/textrules/textrules.go:346-368`. It decodes with
+   `utf8.DecodeRuneInString` (not `for range`, which cannot distinguish an
+   invalid byte from a lawfully encoded `U+FFFD`), tests each rune against
+   `renderHostile` (`:303-306`: `r < 0x20 || r == 0x7f || r ==
+   lineSeparator || r == paragraphSeparator || Invisible(r)`), and takes a
+   fast path via `hasRenderHostile` (`:311-321`) that returns the input
+   unchanged when nothing matches. Folded into neither `Escape` nor
+   `EscapeMarkdown`, each keeping its own set and sink, as drafted.
+5. **Eighteen call sites are wrapped: the seventeen-site inventory plus one
+   found at verification.** The fourteen `internal/verb` sites from the
+   drafted table all carry `textrules.EscapeInvisible(...)`:
+   `internal/verb/tasks.go` — `showTask`'s title (`:360`) and note
+   (`:377`), `printEpicHeadline`'s goal (`:428`), `printEpicCreatedAt`'s
+   timestamp (`:437`, resolving Fork 3 — wrapped, not left verbatim),
+   `showStory`'s title (`:512`), its `dod`/`consumes`/`produces` loop
+   (`:517`), and its episode `commits`/`note` line (`:521`, two wraps in
+   one `Fprintf`); `listQuery`'s title (`:917`). `internal/verb/epics.go`
+   — `epicShowFull`'s per-section line (`:374`), the site-9 row that
+   carries the SQL-composed artifact line along as its drafted residue
+   (Fork 2, resolved (α): the separate Go-composed `artifacts:` line stays
+   unwrapped and unasserted, named below). `internal/verb/relations.go` —
+   `relTree`'s edge note (`:334`) and `logVerb`'s event detail (`:436`).
+   `internal/verb/dict.go` — `pathsLS`'s dictionary note (`:217`).
+   `internal/verb/prime.go` — the digest's active-epics goal line
+   (`:610`). `internal/verb/criteria.go` — `reportCheck`'s per-criterion
+   line (`:450`), which is also `epic close`'s condition-(3) reader
+   because both compose through the same output slice. The three
+   `internal/state/state.go` spans close the seventeen: the Active-epics
+   goal (`:88-90`), the Recent-activity `entity` (`:154-155`) and `detail`
+   (`:160-161`) — see item 7 for their composition order. **The eighteenth
+   is `reportEpicClose` at `internal/verb/epics.go:514`**, printing the
+   same `checkOutput` lines `epic close`'s condition-(3) report renders —
+   TC-CRIT-89's row already asserted this reader existed, but the drafted
+   table's fourteen `internal/verb` sites never named it as its own call
+   site, so the fresh-context reviewer found it unwrapped and it was
+   wrapped and re-verified before the commit (the NOT-VERIFIED finding
+   named in item 9 below).
+6. **`docs/v0-test-design.md` revision 52 → 53, thirteen rows added, none
+   rewritten or reclassified.** `TC-OBS-131` (`:3393`, the helper's own
+   table and negative controls), `TC-OBS-132` (`:3394`, the three
+   `STATE.md` spans and the pinned composition order), `TC-OBS-133`
+   (`:3395`, `prime`'s digest against its JSON payload); `TC-TASK-202`
+   (`:1829`) and `TC-TASK-203` (`:1830`) for `show`/`list`/`ready`;
+   `TC-EPIC-177` (`:1178`), carrying the artifacts sub-row that proves the
+   composed-line reading of site 9 and stating that `show epic:SLUG`'s
+   separate Go-composed `artifacts:` list is Fork 2's residue, asserted
+   neither way; `TC-STORY-113` (`:1507`); `TC-EVENT-50` (`:2332`);
+   `TC-TLINK-46` (`:1949`); `TC-PATH-60` (`:2185`); `TC-CRIT-89` (`:1340`),
+   which plants §6.1's `U+202E` rather than a control byte because
+   `the-evidence-sink-normalizes-what-it-captures` (landed since drafting)
+   asserts `validateText` on captured evidence before it is written, so no
+   C0 byte can reach `epic_criteria.evidence` on that path at all; and
+   `TC-REG-44` (`:3785`, the bidi title planted through an ordinary
+   `create --title` door) and `TC-REG-45` (`:3786`, the C0/DEL half planted
+   through a crafted dump). `TC-REG-35` stays green with unchanged
+   assertions and only its call sites renamed. §13's recomputed totals,
+   `docs/v0-test-design.md:3877-3878`: **1750 cases** across 28 section
+   prefixes — `contract` 1528, `char` 177, `regression` 45, no `pending`
+   row left. §13's `regression` provenance paragraph
+   (`docs/v0-test-design.md:3943-3954`) counts #183/#198 as the thirteenth
+   entry filed outside the two audits, the second (after #28) whose landing
+   carries more than one row; its neighbouring sentence about `#172`
+   originally read "the one of the eleven that also REWRITES" and is fixed
+   at application to "the one of **those** that also REWRITES" rather than
+   updated to a new number, since the count it referred to had already
+   grown once before this landing.
+7. **`docs/v0-entity-state-reference.md` revision 33 → 34.** The new
+   paragraph (`:567-589`) names both §9's observation table and §9.1. In
+   §9, `prime`, `show <ref>`, `list`/`ready`, `epic list`/`epic show`,
+   `log <ref>`, `paths ls`/`config ls`, `criteria check` and `rel
+   tree`/`rel cycles` each gain the "every stored prose value this surface
+   prints is escaped" clause; the `prime` JSON row and the `dump` row gain
+   the mirror "is **not** escaped" clause naming the measured
+   `encoding/json` behaviour (DEL and the bidi/format runes raw, C0 and
+   NUL as `\u00xx`); and the `state`/`STATE.md` row states the pinned
+   order directly — "clipped, then Markdown-escaped… and then — LAST —
+   written through §11.1's text-mode render escape" — matching
+   `internal/state/state.go`'s actual nesting,
+   `EscapeInvisible(EscapeMarkdown(Clip(v, …)))`, outermost call first. One
+   row is added to §9.1 (the text-mode-vs-`--json` reading rule). No
+   `SS-n`/`T-n` id is added, removed or renumbered, as drafted.
+8. **The new test files cover the escape at three layers.**
+   `internal/textrules/escape_invisible_test.go` — the set and nothing
+   else (`TestEscapeInvisibleRendersTheSetAndNothingElse`), idempotence
+   through `EscapeMarkdown` in either order
+   (`TestEscapeInvisibleSurvivesTheMarkdownEscape`), and the one-enumeration
+   claim for `Invisible` (`TestInvisibleIsOneEnumerationForTwoLayers`).
+   `internal/verb/render_escape_test.go` — one test per site family
+   (`TestShowEscapesTheTaskSpans`, `TestListEscapesTheTitleAndLeavesLawfulRowsAlone`,
+   `TestEpicShowEscapesEverySection`, `TestShowStoryEscapesItsFieldsAndEpisodes`,
+   `TestLogEscapesTheEventDetail`, `TestRelReadersEscapeTheEdgeNote`,
+   `TestPathsLSEscapesTheDictionaryNote`,
+   `TestPrimeEscapesTheDigestAndLeavesJSONAlone`,
+   `TestCriteriaCheckEscapesItsLineAndStoresTheRune`,
+   `TestEpicCloseEscapesItsCheckLine`), the line-separator leg through an
+   ordinary door (`TestShowEscapesALineSeparatorAnOrdinaryDoorAdmits`), the
+   JSON-vs-text asymmetry (`TestJSONArmsCarryTheStoredBytes`), and the two
+   regression plants (`TestRegressionBidiTitleThroughAnOrdinaryDoor`,
+   `TestRegressionControlBytesThroughACraftedDump`).
+   `internal/state/render_bounds_test.go` — the three spans individually
+   (`TestStateEscapesTheEpicGoal`, `TestStateEscapesTheEventDetail`,
+   `TestStateEscapesTheEventEntity`), the composition order
+   (`TestStateEscapesAfterItClips`), the full set at the sink
+   (`TestStateEscapesTheRunesTheSinkWouldObey`) and the empty-tracker
+   byte-identity control (`TestStateRendersALawfulProjectionByteIdentically`).
+   No golden fixture regeneration was needed: `TestRenderEmptyIsByteIdentical`
+   and the Markdown-escape family stayed green unchanged.
+9. **Verification status.** Every command in "Verification" above was
+   re-run at application time by a fresh-context reviewer, in critical-
+   reviewer mode: `go test ./internal/textrules/`, `go test
+   ./internal/verb/`, `go test ./internal/state/` — exit 0; the
+   crafted-dump/ordinary-door repro on a throwaway tracker under
+   `$TMPDIR`, quoted rather than predicted — a title carrying `U+202E`
+   through `create --title fix\u{202E}gpj.exe` (exit 0) rendered
+   `fix\u{202E}gpj.exe` at `list`, `show` and in `STATE.md`, and raw (the
+   stored bytes) at `show --json`; a `status_note` carrying `U+001B`
+   seated through a crafted dump loaded by plain `load` (exit 0) rendered
+   `\u{1B}` at `show`; `selftracked verify` reported R17 red on the
+   crafted row exactly as before this change. `selftracked state`
+   regenerated `STATE.md`; `python3 scripts/check-test-design.py
+   --manifest test/expected-fail.txt`, `scripts/check-doc-links.sh`, `make
+   gates`, `selftracked verify` and `git diff --check` all exited 0. The
+   **one NOT VERIFIED finding**: the fresh reviewer's first pass found
+   `reportEpicClose` (`internal/verb/epics.go:514`) still printing
+   `checkOutput` unwrapped — the drafted fourteen-site `internal/verb`
+   table never named it as a distinct call site even though `epic close`'s
+   condition-(3) report shares `criteria check`'s composition. It was
+   wrapped as item 5's eighteenth site, `go test ./internal/verb/`
+   re-run, and `TestEpicCloseEscapesItsCheckLine` added before the commit.
+10. **Fork 1 resolved on (α):** §6.1's whole `Cf` class is reused verbatim
+    at the sink, with no joiner subtraction — `textrules.Invisible`'s move
+    is a pure relocation and the ZWJ/ZWNJ question is not revisited.
+11. **Fork 2 resolved on (α):** the rule stays scoped to stored prose plus
+    site 9's SQL-composed artifact line; the separate Go-composed
+    `artifacts:` list `show` renders is named as residue in
+    `TC-EPIC-177`'s row and left unwrapped and unasserted either way, per
+    the drafted recommendation. No task was filed for it at application —
+    it stays the row's own stated residue, distinct from Fork 4's filing.
+12. **Fork 3 resolved on (α):** `printEpicCreatedAt`'s stored timestamp is
+    wrapped (item 5), executing `the-idle-anchor-has-a-reader`'s own
+    sentence that the column joins this class rather than contradicting
+    its "verbatim and unclipped" wording, which governed clipping, not
+    escaping.
+13. **Fork 4 resolved on (α):** no JSON arm changed. Task **#213**,
+    "`--json` emits DEL and the `Cf` class raw while the text arm escapes
+    them", was filed at application, triaged on creation as "residue named
+    by the text-mode amendment's Fork 4; a contract question for its own
+    amendment" (`selftracked show '#213'`).
+14. **No schema change, no schema-version bump, no new verb, no new flag,
+    no new refusal token, and R17 untouched** in set, predicate, message,
+    severity and partition — confirmed by `internal/verify/r17_test.go`
+    staying green unchanged and by the diff touching no file under
+    `internal/schema/`.
+
+Tasks **#183** and **#198** moved to DONE via the bookkeeping commit
+`1901cd3`, each carrying the identical landing note (`selftracked show
+'#183'`, `selftracked show '#198'`): "Landed via
+text-mode-shows-the-rune-instead-of-obeying-it (proposal 7e4b387, applied
+2361894; spec 3.108, test-design rev 53, entity-ref rev 34). Every
+text-mode render of stored prose — list, show, epic show/list, story show,
+prime's digest, rel list/tree notes, log detail, paths ls note, criteria
+check and epic close's condition report, and the three STATE.md spans
+(after EscapeMarkdown) — now passes through textrules.EscapeInvisible,
+which shows invalid UTF-8, C0/DEL, the section 6.1 invisible set (moved to
+textrules.Invisible) and U+2028/U+2029 as \u{HHHH}/\x{HH} instead of
+letting the terminal obey them; --json unchanged (its DEL/Cf gap filed as
+its own task). Fresh reviewer re-ran go test, check-test-design.py,
+check-doc-links.sh, make gates, verify — all exit 0 — and the throwaway
+repro (fix\u{202E}gpj.exe in list/show/STATE.md, raw in --json); the one
+site the reviewer found unwrapped (epic close's report) was wrapped and
+re-verified before the commit." Fork 1–3 are resolved as items 10–12 above
+record, on the branch the proposal drafted into the text; only Fork 4
+produced a filed task. Independently verified.
