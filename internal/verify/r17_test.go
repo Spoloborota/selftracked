@@ -167,6 +167,34 @@ func TestR17RedOnePerClause(t *testing.T) {
 			old: `'docs/zz/a.md'`, replacement: `'` + strings.Repeat("r", textrules.RelpathMax+1) + `'`,
 			want: `is 513 runes, past §4's 512-rune bound on a relpath`,
 		},
+		// The date-shape clause the amendment
+		// `epics-created-at-is-bounded-and-shaped` added. `epics.created_at`
+		// is R10 trigger (b)'s anchor, and no verb can write a value outside
+		// §5's one stored timestamp form, so a value in any other form
+		// arrived through `load` or raw SQL — R17's whole subject.
+		"a created_at in no timestamp form at all": {
+			old: `'2026-01-01T00:00:00Z'`, replacement: `'zzzz'`,
+			want: "created_at \"zzzz\" is not §5's stored timestamp form `2006-01-02T15:04:05Z`",
+		},
+		// The leak `time.Parse` alone admits: Go's seconds element accepts a
+		// fractional part the layout does not carry, so only the reformat
+		// round trip rejects this.
+		"a created_at with a fractional second": {
+			old: `'2026-01-01T00:00:00Z'`, replacement: `'2026-01-01T00:00:00.5Z'`,
+			want: `created_at "2026-01-01T00:00:00.5Z" is not §5's stored timestamp form`,
+		},
+		"a created_at carrying a numeric offset": {
+			old: `'2026-01-01T00:00:00Z'`, replacement: `'2026-01-01T00:00:00+02:00'`,
+			want: `created_at "2026-01-01T00:00:00+02:00" is not §5's stored timestamp form`,
+		},
+		"a created_at spelled in lowercase": {
+			old: `'2026-01-01T00:00:00Z'`, replacement: `'2026-01-01t00:00:00z'`,
+			want: `created_at "2026-01-01t00:00:00z" is not §5's stored timestamp form`,
+		},
+		"a day-only created_at": {
+			old: `'2026-01-01T00:00:00Z'`, replacement: `'2026-01-01'`,
+			want: `created_at "2026-01-01" is not §5's stored timestamp form`,
+		},
 		"an over-bound path root": {
 			old: `'docs/zz'`, replacement: `'` + strings.Repeat("p", textrules.PathRootMax+1) + `'`,
 			want: `is 513 runes, past §4's 512-rune bound on a root`,
@@ -286,6 +314,47 @@ func TestR17PartitionMembership(t *testing.T) {
 			t.Errorf("DBOnly returned %d R17 finding(s); R17 must not enter the load battery", n)
 		}
 	})
+}
+
+// TestR17DateShapePartitionAndRange pins the two things the date-shape clause
+// must NOT change, asserted directly rather than inferred. The clause is red
+// in BOTH partitions and still absent from rules.DBOnly, so a crafted dump
+// seating a malformed anchor loads at exit 0 and the next verify — either
+// partition — is what reports it. And the clause is a SHAPE check, not a range
+// check: a correctly shaped far-future stamp stays green, because now() will
+// write one in that year and R17 judges the writer's grammar, never the clock.
+func TestR17DateShapePartitionAndRange(t *testing.T) {
+	t.Parallel()
+	h := craft(t, `'2026-01-01T00:00:00Z'`, `'zzzz'`)
+	for _, fast := range []bool{false, true} {
+		found := false
+		for _, m := range r17Findings(h.verify(fast).Red) {
+			if strings.Contains(m, "created_at") && strings.Contains(m, "stored timestamp form") {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("the date-shape clause produced no red finding with fast=%v", fast)
+		}
+	}
+	h.withDB(func(db *sql.DB) {
+		vs, err := rules.DBOnly(context.Background(), db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := len(r17Findings(vs)); n != 0 {
+			t.Errorf("DBOnly returned %d R17 finding(s); the load door stays bounded to grammar", n)
+		}
+	})
+
+	shaped := craft(t, `'2026-01-01T00:00:00Z'`, `'2999-01-01T00:00:00Z'`)
+	for _, fast := range []bool{false, true} {
+		for _, m := range r17Findings(append(shaped.verify(fast).Red, shaped.verify(fast).Advisory...)) {
+			if strings.Contains(m, "created_at") {
+				t.Errorf("a correctly shaped stamp is not R17's subject (fast=%v): %q", fast, m)
+			}
+		}
+	}
 }
 
 // TestR17HostileDumpLoadsThenVerifyGoesRed is the joint assertion the

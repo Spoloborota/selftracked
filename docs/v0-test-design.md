@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 44, 2026-08-29.
+Revision 45, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -587,6 +587,27 @@ preserved rather than superseded. The residue the amendment does NOT close
 — R17 still carries no grammar check for `entity`, so a tag-shaped token
 leaves `verify` green — is pinned by a characterization test rather than a
 new row. §13's counts are recomputed by the script, which also checks them.
+
+Revision 45 records the amendment `epics-created-at-is-bounded-and-shaped`
+(spec rev 3.101, task **#203**), which closes both doors on
+`epics.created_at` — the anchor R10 trigger (b) has measured from since spec
+rev 3.92 and which, until now, no bound and no shape check had ever seen.
+**Five rows are ADDED and none is rewritten or reclassified**: `TC-IMP-88`–
+`TC-IMP-90` in §9.1's import family for the door, `TC-OBS-129` and
+`TC-OBS-130` in §8.3's R17 run for the store. The two halves are separated
+on purpose and the row pair `TC-IMP-88` / `TC-OBS-130` is where that shows:
+the door judges **range** — a date later than the import moment is not an
+event date — and the rule judges **form** — a value no verb could have
+written — so a correctly shaped far-future stamp is a refusal at one and
+green at the other, and a row asserting otherwise at either place would make
+the rule's own sentence false. `TC-IMP-90`'s three derivation legs and
+`TC-OBS-130`'s partition leg are the negative controls: the first proves the
+new call did not become a second bound on values already bounded, the second
+that R17's placement is unchanged and `load` still accepts the crafted dump.
+`TC-OBS-102`'s green half — this repository's own tracked dump — was
+re-checked against the new clause and stays true unrewritten, every epic row
+here already carrying the canonical form. §13's counts are recomputed by the
+script, which also checks them.
 
 ## 1. How to read this document
 
@@ -3172,6 +3193,8 @@ tracker and then verified — rather than by driving a verb.
 | TC-OBS-102 | this reference §9 / `verify` — R17 green | contract | unit | a tracker whose every row a verb could have written, and this repository's own tracked dump built into a scratch database → no R17 finding in either partition; the tracked dump is the population §4's bounds were sized against, and it is read rather than touched | spec:§7 R17 |
 | TC-OBS-103 | this reference §9 / `verify [--quiet] [--fast]` — R17's partition membership | contract | unit | asserted directly, never inferred: one red fixture reports R17 under full `verify` **and** under `--fast`, R17 is red and never advisory in either, and `rules.DBOnly` — the set `load` runs alone — returns no R17 finding at all, §8.5's door staying bounded to grammar and execution posture | spec:§7 R17, §8.5 |
 | TC-OBS-104 | this reference §9 / `verify` — the joint reproduction | contract | unit | end to end: a hostile dump is ACCEPTED by §8.5's door (plain `load`, no `--force`) and the very next `verify` is red naming R17 — the write-time text rules' detection half, standing against the one door that bypasses write time | spec:§7 R17, §8.5 |
+| TC-OBS-129 | this reference §9 / `verify [--fast]` — R17's date-shape clause | contract | unit | a crafted dump seating a non-canonical `epics.created_at`, loaded into a scratch tracker through §8.5's own door, in five legs — a value in no timestamp form at all, a **fractional second**, a numeric **offset**, a **lowercase** spelling, and a **day-only** value → each is R17-**red** naming the column, quoting the value at the identifier bound and carrying the repair clause. The fractional-second leg is the one that discriminates the implementation: Go's seconds element accepts a fractional part the layout does not carry, so a `time.Parse` alone passes it and only the parse-**and**-reformat round trip rejects it | spec:§7 R17, §5, §8.5; #203 |
+| TC-OBS-130 | this reference §9 / `verify [--fast]` — the clause's placement and its subject | contract | unit | two assertions the clause must not move, both direct rather than inferred: the malformed-`created_at` fixture is red under full `verify` **and** under `--fast` while `rules.DBOnly` returns no R17 finding, so a crafted dump still `load`s at exit 0 and the next `verify` is what reports it; and a correctly shaped **far-future** stamp stays **green** in both partitions, because R17 asks whether a verb could have written the value and `now()` will write one in that year — the range is the import door's business (`TC-IMP-88`), never the rule's | spec:§7 R17, §8.5, §10; #203 |
 | TC-OBS-111 | this reference §9 / `verify` — R17, the UTF-8 validity clause | contract | unit | a crafted dump seating an invalid sequence inside an epic `goal`, LOADED by plain `load` (no `--force`) — after this amendment the only remaining way to reach the state, no door producing it — → `verify` red naming R17, the finding naming the column and the **byte** offset, quoting nothing of the value, carrying the repair clause, and itself valid UTF-8 | spec:§7 R17, §8.1 |
 
 ### 8.4 TC-OBS — the file, dump and history surfaces (the reference §9)
@@ -3374,6 +3397,9 @@ counterpart.
 | TC-IMP-85 | this reference §10.1 / The corpus is opened without waiting for a writer | contract | unit | a FIFO whose writer is attached **before** the verb and writes only after a delay → the whole content is read and the corpus imports. This is the row that discriminates the correct implementation from the two wrong ones — a descriptor left non-blocking either returns `EAGAIN` to the caller or, handed to the runtime poller, never wakes — and without it "does not block" could be satisfied by a read that waits for nothing | spec:§6.2 (rev 3.96), #84 |
 | TC-IMP-86 | this reference §10.1 / The corpus is opened without waiting for a writer | contract | unit | the sources a kind check would have broken and the refusals that must not move, in three legs: `/dev/fd/<n>` of an in-process `os.Pipe` imports (the process-substitution shape, reached without a shell); a missing path and a directory each still refuse `not-found`, their message compared against an `os.ReadFile` **control** on the same path rather than against a hard-coded string, which is what pins byte-identical error text rather than byte-identical on the day it was written | spec:§6.2 (rev 3.96), #84 |
 | TC-IMP-87 | this reference §10.1 / The corpus is opened without waiting for a writer | contract | unit | the behaviour the amendment CREATES, pinned so a later reader does not file it as a bug: a writer that attaches **after** the open → the empty-corpus refusal naming the file, not a wait. The FIFO rows live in a file carrying `//go:build unix` rather than a runtime `GOOS` check — the same mechanism the code under test uses, so the test cannot exist where the code it exercises does not; the `!unix` half is asserted by a cross-compile, no runner for it existing | spec:§6.2 (rev 3.96), #84 |
+| TC-IMP-88 | this reference §10.1 / An epic's explicit `created_at` is bounded like every non-derived date | contract | unit | a corpus whose epic carries an explicit `created_at` later than the import moment → `import` → refused `{"code":"future-date"}`, exit 1, the message naming `epics[] row 1`, the bounded slug and the field, in `checkBounds`'s own words so an operator who has met the refusal on a worklog row meets the same sentence here. Red against the pre-amendment importer by construction: that corpus imported at exit 0 and stored the future anchor, which switches R10 trigger (b) off for the epic's whole life | spec:§6.2, §10, §7 R10; #203 |
+| TC-IMP-89 | this reference §10.1 / An epic's explicit `created_at` is bounded like every non-derived date | contract | unit | the derived branch's own corpus-supplied input: a CLOSED epic with **no worklog rows** and a `close_sweep` later than the import moment → `import` → refused `future-date`, the message naming the row, the epic and **`close_sweep`** — the field, not `created_at`, because the value the operator must fix is the one the corpus supplied. The check runs before the candidate can win as the anchor; the earliest-worklog candidate is not re-checked, being bounded already where the worklog date is resolved | spec:§6.2, §10; #203 |
+| TC-IMP-90 | this reference §10.1 / An epic's explicit `created_at` is bounded like every non-derived date | contract | unit | the accepting half, five legs, because a bound tested only on its refusing side is indistinguishable from a bound that refuses everything: an explicit `created_at` **exactly equal to** the import moment is accepted; an explicit past value normalises and is kept; an epic with no explicit field takes its earliest worklog date; a CLOSED epic with a **past** `close_sweep` and no worklog takes that value; and an epic with neither falls to the import moment. The three derivation legs are the direct check that the new call did not become a second bound on values already bounded | spec:§6.2, §10; #203 |
 
 ### 9.2 TC-LOAD — load (the reference §10.2)
 
@@ -3640,8 +3666,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 44: **1716 cases** across 28 section prefixes —
-`contract` 1502, `char` 178, `regression` 36, and no `pending` row left.
+As of revision 45: **1721 cases** across 28 section prefixes —
+`contract` 1507, `char` 178, `regression` 36, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3654,8 +3680,8 @@ As of revision 44: **1716 cases** across 28 section prefixes —
 | TC-ART | 48 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 55 | TC-DIM | 74 |
-| TC-META | 55 | TC-OBS | 128 |
-| TC-EVENT | 49 | TC-IMP | 87 |
+| TC-META | 55 | TC-OBS | 130 |
+| TC-EVENT | 49 | TC-IMP | 90 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 36 | TC-SW | 21 |

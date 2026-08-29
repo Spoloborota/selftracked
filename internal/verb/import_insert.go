@@ -432,7 +432,7 @@ func pathExists(ctx context.Context, tx *sql.Tx, class, scope string) (bool, err
 }
 
 func (im *importer) insertEpics(ctx context.Context, tx *sql.Tx, epics []epicRow, earliest map[string]string) error {
-	for _, e := range epics {
+	for i, e := range epics {
 		// An epic slug already in the DB is a clean refusal, not a raw UNIQUE
 		// driver string (RC-3). The slug is `bounded` on `refuseIdentifier`'s
 		// reasoning: §4's 64-rune bound is far past the 40 a message quotes.
@@ -447,7 +447,7 @@ func (im *importer) insertEpics(ctx context.Context, tx *sql.Tx, epics []epicRow
 		if status == "" {
 			status = epicBacklog
 		}
-		created, err := im.epicCreatedAt(e, earliest)
+		created, err := im.epicCreatedAt(i, e, earliest)
 		if err != nil {
 			return err
 		}
@@ -483,24 +483,61 @@ func epicExists(ctx context.Context, tx *sql.Tx, slug string) (bool, error) {
 // no worklog and no close_sweep — the import moment. The old always-now()
 // value re-derived on every import and could postdate a CLOSED epic's own
 // close_sweep.
-func (im *importer) epicCreatedAt(e epicRow, earliest map[string]string) (string, error) {
+//
+// Both corpus-supplied inputs are bounded by checkBounds (amendment
+// epics-created-at-is-bounded-and-shaped): the explicit created_at, and the
+// close_sweep the derived branch may anchor on. The worklog-derived candidate
+// is not re-checked — resolveEpisode bounded each of those dates already —
+// and neither is im.moment, which is the import moment itself. i is the
+// epic's position in the corpus section, so a refusal locates the row.
+func (im *importer) epicCreatedAt(i int, e epicRow, earliest map[string]string) (string, error) {
+	where := fmt.Sprintf("epics[] row %d (epic %q)", i+1, bounded(e.Slug))
 	if e.CreatedAt != "" {
 		norm, err := normalizeExplicit(e.CreatedAt)
 		if err != nil {
 			return "", err
 		}
+		if err := im.checkBounds(srcExplicit, norm, where+" created_at"); err != nil {
+			return "", err
+		}
 		return norm, nil
 	}
-	anchor := earliest[e.Slug] // "" when the epic has no worklog
-	if e.Status == epicClosed && e.CloseSweep != "" {
-		if sweep, err := normalizeExplicit(e.CloseSweep); err == nil && (anchor == "" || sweep < anchor) {
-			anchor = sweep
-		}
+	// earliest[e.Slug] is "" when the epic has no worklog.
+	anchor, err := im.sweepAnchor(e, earliest[e.Slug], where)
+	if err != nil {
+		return "", err
 	}
 	if anchor != "" {
 		return anchor, nil
 	}
 	return im.moment, nil
+}
+
+// sweepAnchor folds a CLOSED epic's close_sweep into the derived anchor,
+// bounding it first: close_sweep is corpus-supplied and reached the anchor
+// through a bare normalizeExplicit before the amendment
+// epics-created-at-is-bounded-and-shaped, so a CLOSED epic with no worklog
+// rows could store a future date as created_at. An UNPARSEABLE close_sweep is
+// still ignored rather than refused — that behaviour is unchanged, the column
+// having its own door — but a parseable one is now bounded before it can win.
+func (im *importer) sweepAnchor(e epicRow, anchor, where string) (string, error) {
+	if e.Status != epicClosed || e.CloseSweep == "" {
+		return anchor, nil
+	}
+	sweep, parseErr := normalizeExplicit(e.CloseSweep)
+	if parseErr != nil {
+		//nolint:nilerr // swallowing it is the PRE-EXISTING behaviour this
+		// amendment deliberately leaves alone: an unparseable close_sweep
+		// disqualifies the candidate, it does not refuse the import.
+		return anchor, nil
+	}
+	if err := im.checkBounds(srcExplicit, sweep, where+" close_sweep"); err != nil {
+		return "", err
+	}
+	if anchor == "" || sweep < anchor {
+		return sweep, nil
+	}
+	return anchor, nil
 }
 
 // earliestWorklog maps each epic to the earliest date among its resolved

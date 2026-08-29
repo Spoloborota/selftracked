@@ -191,7 +191,12 @@ func TestScripts(t *testing.T) {
 				ctx := context.Background()
 				ts.Check(schema.Create(ctx, db))
 				for _, stmt := range []string{
-					`INSERT INTO epics (slug, goal, status, created_at) VALUES ('e', 'goal', 'ACTIVE', 'd')`,
+					// created_at carries a real §5 stamp, not the `d`
+					// placeholder the neighbouring columns use: R17 judges
+					// this column's SHAPE (amendment
+					// epics-created-at-is-bounded-and-shaped), so a seeded
+					// placeholder would make every scenario's verify red.
+					`INSERT INTO epics (slug, goal, status, created_at) VALUES ('e', 'goal', 'ACTIVE', '2999-01-01T00:00:00Z')`,
 					`INSERT INTO tasks (title, epic, created_at, updated_at) VALUES ('t', 'e', 'd', 'd')`,
 					`INSERT INTO events (at, entity, event) VALUES ('d', '#1', 'create')`,
 				} {

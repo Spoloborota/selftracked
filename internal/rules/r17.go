@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/Spoloborota/selftracked/internal/textrules"
 )
@@ -71,7 +72,7 @@ var textScans = []textScan{
 		{name: "status"},
 		{name: "status_note"},
 		{name: "close_sweep"},
-		{name: "created_at"},
+		{name: "created_at", quote: textrules.SlugMax, ident: canonTimeDefect},
 	}},
 	{table: "epic_criteria", keys: []string{"epic", colSeq}, label: "epic %q criterion %s", cols: []textCol{
 		{name: "epic"}, {name: "criterion"}, {name: "evidence"},
@@ -259,6 +260,28 @@ func slugDefect(s string) (string, bool) {
 func storyIDDefect(s string) (string, bool) {
 	if _, ok := textrules.StoryNum(s); !ok {
 		return "is not `S` followed by a decimal number inside §4's int64 ceiling", true
+	}
+	return "", false
+}
+
+// r17CanonTime is §5's stored timestamp form: the layout now() writes and the
+// importer normalises to. It mirrors internal/verb/pipeline.go's now and
+// internal/verb/import_dates.go's canonTime, which are the two writers; a
+// fourth independent spelling would be a divergence waiting to happen.
+const r17CanonTime = "2006-01-02T15:04:05Z"
+
+// canonTimeDefect judges a stored timestamp against that one form. It parses
+// AND reformats, rather than matching a regexp or trusting time.Parse alone:
+// Go's seconds element accepts a fractional part the layout does not carry, so
+// the round trip is what rejects a value time.Parse tolerates but no verb
+// writes. Calendar and clock ranges come from the parse; the byte-level form
+// comes from the reformat. The predicate is a SHAPE check, not a range check —
+// R17 asks whether a verb could have written the value, never whether the
+// value is plausible.
+func canonTimeDefect(s string) (string, bool) {
+	t, err := time.Parse(r17CanonTime, s)
+	if err != nil || t.Format(r17CanonTime) != s {
+		return "is not §5's stored timestamp form `" + r17CanonTime + "`", true
 	}
 	return "", false
 }

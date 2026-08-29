@@ -1179,6 +1179,94 @@ func TestImportFutureDateRefused(t *testing.T) {
 	}
 }
 
+// ---- the epic anchor is bounded at the door too (amendment
+// epics-created-at-is-bounded-and-shaped) ----
+
+// TestImportFutureEpicCreatedAtRefused is the door assertion: an explicit
+// corpus created_at later than the import moment is refused, and the refusal
+// locates the epic. Before the amendment this corpus imported at exit 0 and
+// stored the future anchor, which switches R10 trigger (b) off for the epic's
+// whole life.
+func TestImportFutureEpicCreatedAtRefused(t *testing.T) {
+	dir := gitRepo(t)
+	body := `{"epics":[{"slug":"future-epic","goal":"g","created_at":"2999-01-01"}]}`
+	err := importFile(t, dir, body, true)
+	if err == nil {
+		t.Fatal("a future explicit created_at must be refused")
+	}
+	for _, want := range []string{
+		`epics[] row 1 (epic "future-epic") created_at dates 2999-01-01`,
+		"a future date is not an event date",
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("the refusal must read %q, got %q", want, err.Error())
+		}
+	}
+}
+
+// TestImportFutureEpicCloseSweepRefused covers the derived branch's own
+// corpus-supplied input: a CLOSED epic with no worklog rows anchors on its
+// close_sweep, which reached the anchor unbounded before the amendment.
+func TestImportFutureEpicCloseSweepRefused(t *testing.T) {
+	dir := gitRepo(t)
+	body := `{"epics":[{"slug":"swept-epic","goal":"g","status":"CLOSED",` +
+		`"close_sweep":"2999-01-01","status_note":"done"}]}`
+	err := importFile(t, dir, body, true)
+	if err == nil {
+		t.Fatal("a future close_sweep must be refused before it anchors created_at")
+	}
+	if want := `epics[] row 1 (epic "swept-epic") close_sweep dates 2999-01-01`; !strings.Contains(err.Error(), want) {
+		t.Fatalf("the refusal must read %q, got %q", want, err.Error())
+	}
+}
+
+// TestEpicCreatedAtDerivation asserts the accepting half — the boundary the
+// bound must not swallow, and the three derivation paths, none of which the
+// new call may move.
+func TestEpicCreatedAtDerivation(t *testing.T) {
+	t.Parallel()
+	const worklogDay = "2025-06-01T00:00:00Z"
+	im := &importer{moment: pastMoment, legacy: true}
+	for name, tc := range map[string]struct {
+		row      epicRow
+		earliest map[string]string
+		want     string
+	}{
+		"an explicit created_at exactly equal to the import moment is accepted": {
+			row:  epicRow{Slug: "e", CreatedAt: pastMoment},
+			want: pastMoment,
+		},
+		"an explicit past created_at is normalised and kept": {
+			row:  epicRow{Slug: "e", CreatedAt: "2025-06-01"},
+			want: worklogDay,
+		},
+		"the earliest worklog date anchors an epic with no explicit field": {
+			row:      epicRow{Slug: "e"},
+			earliest: map[string]string{"e": worklogDay},
+			want:     worklogDay,
+		},
+		"a past close_sweep anchors a CLOSED epic with no worklog": {
+			row:  epicRow{Slug: "e", Status: epicClosed, CloseSweep: "2025-06-01"},
+			want: worklogDay,
+		},
+		"an epic with neither falls to the import moment": {
+			row:  epicRow{Slug: "e"},
+			want: pastMoment,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, err := im.epicCreatedAt(0, tc.row, tc.earliest)
+			if err != nil {
+				t.Fatalf("the row must be accepted: %v", err)
+			}
+			if got != tc.want {
+				t.Fatalf("created_at = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 // ---- A4/T1: a sha-shaped typo is stored verbatim (R5 flags it end-to-end
 // in internal/cli/testdata/import-typo.txtar — a cross-package verify call
 // here would cycle verify→load→verb) ----
@@ -1787,6 +1875,28 @@ func TestImportRefusalsBoundTheValuesTheyEcho(t *testing.T) {
 			return err
 		},
 		want: []string{`task "` + cut(long) + `" dates ` + futureDay},
+	}, {
+		// The epic anchor's two bounded labels (amendment
+		// epics-created-at-is-bounded-and-shaped). Both are composed from the
+		// importer's own `epics[] row N` locator and a bounded slug, so the
+		// clip sits at the composition like the worklog and task labels above.
+		name: "the epic created_at future bound names the row and the epic",
+		body: func() error {
+			_, err := (&importer{moment: pastMoment, legacy: true}).
+				epicCreatedAt(0, epicRow{Slug: slug, CreatedAt: futureDay}, nil)
+
+			return err
+		},
+		want: []string{`epics[] row 1 (epic "` + cut(slug) + `") created_at dates ` + futureDay},
+	}, {
+		name: "the epic close_sweep future bound names the row and the epic",
+		body: func() error {
+			_, err := (&importer{moment: pastMoment, legacy: true}).
+				epicCreatedAt(0, epicRow{Slug: slug, Status: epicClosed, CloseSweep: futureDay}, nil)
+
+			return err
+		},
+		want: []string{`epics[] row 1 (epic "` + cut(slug) + `") close_sweep dates ` + futureDay},
 	}}
 
 	for _, tc := range cases {

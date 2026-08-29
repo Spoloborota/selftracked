@@ -497,7 +497,7 @@ func TestDBRulesRoutedToRed(t *testing.T) {
 		{name: "R12-terminal-epic-no-trail", rule: "R12", seed: func(h *harness) {
 			// The epic branch: a CLOSED epic with no matching events row.
 			h.exec(`INSERT INTO epics (slug, goal, status, close_sweep, created_at)
-			        VALUES ('e','g','CLOSED','swept','d')`)
+			        VALUES ('e','g','CLOSED','swept','2999-01-01T00:00:00Z')`)
 		}},
 		{name: "R12-forged-terminal-epic-create-only-trail", rule: "R12", seed: func(h *harness) {
 			// TC-EPIC-165, the amendment's own fixture: `epic create`,
@@ -506,14 +506,14 @@ func TestDBRulesRoutedToRed(t *testing.T) {
 			// the strength of its create row alone. The row must record the
 			// transition into the status the epic is IN (spec:§7 R12).
 			h.exec(`INSERT INTO epics (slug, goal, status, close_sweep, created_at)
-			        VALUES ('e','g','CLOSED','2026-01-02','d')`)
+			        VALUES ('e','g','CLOSED','2026-01-02','2999-01-01T00:00:00Z')`)
 			h.exec(`INSERT INTO events (at, entity, event, detail)
 			        VALUES ('d','epic:e','epic','create: g')`)
 		}},
 		{name: "R12-forged-dissolved-epic-create-only-trail", rule: "R12", seed: func(h *harness) {
 			// The DISSOLVED half of the same forgery.
 			h.exec(`INSERT INTO epics (slug, goal, status, status_note, created_at)
-			        VALUES ('e','g','DISSOLVED','why','d')`)
+			        VALUES ('e','g','DISSOLVED','why','2999-01-01T00:00:00Z')`)
 			h.exec(`INSERT INTO events (at, entity, event, detail)
 			        VALUES ('d','epic:e','epic','create: g')`)
 		}},
@@ -521,7 +521,7 @@ func TestDBRulesRoutedToRed(t *testing.T) {
 			// Correlation, not mere stamp presence: a DISSOLVED epic whose
 			// only `epic` row records a close is red, and the reverse too.
 			h.exec(`INSERT INTO epics (slug, goal, status, status_note, created_at)
-			        VALUES ('e','g','DISSOLVED','why','d')`)
+			        VALUES ('e','g','DISSOLVED','why','2999-01-01T00:00:00Z')`)
 			h.exec(`INSERT INTO events (at, entity, event, detail)
 			        VALUES ('d','epic:e','epic','close: 2026-01-02')`)
 		}},
@@ -533,7 +533,7 @@ func TestDBRulesRoutedToRed(t *testing.T) {
 			// (`story dissolve`, and `epic dissolve`'s cascade) nor the
 			// epic's `import` row (§10's obligation).
 			h.exec(`INSERT INTO epics (slug, goal, status, created_at)
-			        VALUES ('e','g','ACTIVE','d')`)
+			        VALUES ('e','g','ACTIVE','2999-01-01T00:00:00Z')`)
 			h.exec(`INSERT INTO stories (epic, id, title, status)
 			        VALUES ('e','S1','t','DISSOLVED')`)
 		}},
@@ -574,7 +574,7 @@ func TestR12MatchingEventGreen(t *testing.T) {
 		{name: "verb-closed epic", seed: func(h *harness) {
 			// `epic close` writes `close: <date>` (internal/verb/epics.go).
 			h.exec(`INSERT INTO epics (slug, goal, status, close_sweep, created_at)
-			        VALUES ('e','g','CLOSED','2026-01-02','d')`)
+			        VALUES ('e','g','CLOSED','2026-01-02','2999-01-01T00:00:00Z')`)
 			h.exec(`INSERT INTO events (at, entity, event, detail) VALUES
 			        ('d','epic:e','epic','create: g'),
 			        ('d','epic:e','epic','close: 2026-01-02')`)
@@ -582,7 +582,7 @@ func TestR12MatchingEventGreen(t *testing.T) {
 		{name: "verb-dissolved epic", seed: func(h *harness) {
 			// `epic dissolve --why` writes `dissolve: <why>`.
 			h.exec(`INSERT INTO epics (slug, goal, status, status_note, created_at)
-			        VALUES ('e','g','DISSOLVED','why','d')`)
+			        VALUES ('e','g','DISSOLVED','why','2999-01-01T00:00:00Z')`)
 			h.exec(`INSERT INTO events (at, entity, event, detail) VALUES
 			        ('d','epic:e','epic','create: g'),
 			        ('d','epic:e','epic','dissolve: why')`)
@@ -591,7 +591,7 @@ func TestR12MatchingEventGreen(t *testing.T) {
 			// The importer's row matches on entity and event alone: its
 			// detail carries the date-source map, never a transition (§10).
 			h.exec(`INSERT INTO epics (slug, goal, status, close_sweep, created_at)
-			        VALUES ('e','g','CLOSED','2026-01-02','d')`)
+			        VALUES ('e','g','CLOSED','2026-01-02','2999-01-01T00:00:00Z')`)
 			h.exec(`INSERT INTO events (at, entity, event, detail)
 			        VALUES ('d','epic:e','import','1:field 2:derived')`)
 		}},
@@ -621,7 +621,7 @@ func TestR12MatchingEventGreen(t *testing.T) {
 			// appends the story's own DISSOLVED worklog row, and `epic
 			// dissolve`'s cascade appends one per auto-dissolved story.
 			h.exec(`INSERT INTO epics (slug, goal, status, created_at)
-			        VALUES ('e','g','ACTIVE','d')`)
+			        VALUES ('e','g','ACTIVE','2999-01-01T00:00:00Z')`)
 			h.exec(`INSERT INTO stories (epic, id, title, status)
 			        VALUES ('e','S1','t','DISSOLVED')`)
 			h.exec(`INSERT INTO worklog (epic, seq, story, date, state, note)
@@ -635,7 +635,7 @@ func TestR12MatchingEventGreen(t *testing.T) {
 			// §10's obligation — matched on entity and event alone, its
 			// detail never read, exactly as the epic half matches it.
 			h.exec(`INSERT INTO epics (slug, goal, status, created_at)
-			        VALUES ('e','g','ACTIVE','d')`)
+			        VALUES ('e','g','ACTIVE','2999-01-01T00:00:00Z')`)
 			h.exec(`INSERT INTO stories (epic, id, title, status)
 			        VALUES ('e','S1','t','DISSOLVED')`)
 			h.exec(`INSERT INTO events (at, entity, event, detail)
@@ -672,7 +672,7 @@ func TestR12StoryHalfNamesTheTraillessStory(t *testing.T) {
 	t.Run("dissolved-with-neither-discriminator", func(t *testing.T) {
 		t.Parallel()
 		h := newHarness(t)
-		h.exec(`INSERT INTO epics (slug, goal, status, created_at) VALUES ('e','g','ACTIVE','d')`)
+		h.exec(`INSERT INTO epics (slug, goal, status, created_at) VALUES ('e','g','ACTIVE','2999-01-01T00:00:00Z')`)
 		h.exec(`INSERT INTO stories (epic, id, title, status) VALUES ('e','S1','t','DISSOLVED')`)
 		h.regen()
 		got := rulesNamed(h.verify(false).Red, "R12")
@@ -684,7 +684,7 @@ func TestR12StoryHalfNamesTheTraillessStory(t *testing.T) {
 	t.Run("done-story-with-no-trail-belongs-to-R6", func(t *testing.T) {
 		t.Parallel()
 		h := newHarness(t)
-		h.exec(`INSERT INTO epics (slug, goal, status, created_at) VALUES ('e','g','ACTIVE','d')`)
+		h.exec(`INSERT INTO epics (slug, goal, status, created_at) VALUES ('e','g','ACTIVE','2999-01-01T00:00:00Z')`)
 		h.exec(`INSERT INTO stories (epic, id, title, status) VALUES ('e','S1','t','DONE')`)
 		h.regen()
 		rep := h.verify(false)
@@ -980,7 +980,7 @@ func TestR16NamesItsRepair(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	h.exec(`INSERT INTO epics (slug, goal, status, close_sweep, created_at)
-	        VALUES ('e','g','CLOSED','2026-01-01','d')`)
+	        VALUES ('e','g','CLOSED','2026-01-01','2999-01-01T00:00:00Z')`)
 	h.exec(`INSERT INTO events (at, entity, event, detail) VALUES ('d','epic:e','epic','close: 2026-01-01')`)
 	h.exec(`INSERT INTO stories (epic, id, title, status) VALUES ('e','S1','t','PLANNED')`)
 	h.exec(`INSERT INTO tasks (title, epic, status, created_at, updated_at) VALUES ('t','e','OPEN','d','d')`)
@@ -1272,7 +1272,7 @@ func TestR16ImportedClosedEpicIsExempt(t *testing.T) {
 	// through import: it never passed the gate, so there is no claim to
 	// re-check (amendment `terminal-epic-conditions-stay-true`).
 	h.exec(`INSERT INTO epics (slug, goal, status, close_sweep, created_at)
-	        VALUES ('e','g','CLOSED','2026-01-01','d')`)
+	        VALUES ('e','g','CLOSED','2026-01-01','2999-01-01T00:00:00Z')`)
 	h.exec(`INSERT INTO stories (epic, id, title, status) VALUES ('e','S1','t','PLANNED')`)
 	h.exec(`INSERT INTO events (at, entity, event, detail) VALUES ('d','epic:e','import','corpus')`)
 	h.regen()
@@ -1285,7 +1285,7 @@ func TestR16ClosedEpicWithHomedWorkableTask(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	h.exec(`INSERT INTO epics (slug, goal, status, close_sweep, created_at)
-	        VALUES ('e','g','CLOSED','2026-01-01','d')`)
+	        VALUES ('e','g','CLOSED','2026-01-01','2999-01-01T00:00:00Z')`)
 	h.exec(`INSERT INTO events (at, entity, event, detail) VALUES ('d','epic:e','epic','close: 2026-01-01')`)
 	h.exec(`INSERT INTO tasks (id, title, status, epic, created_at, updated_at)
 	        VALUES (1,'t','OPEN','e','d','d')`)
@@ -1297,7 +1297,7 @@ func TestR16CleanClosedEpicIsSilent(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	h.exec(`INSERT INTO epics (slug, goal, status, close_sweep, created_at)
-	        VALUES ('e','g','CLOSED','2026-01-01','d')`)
+	        VALUES ('e','g','CLOSED','2026-01-01','2999-01-01T00:00:00Z')`)
 	h.exec(`INSERT INTO events (at, entity, event, detail) VALUES ('d','epic:e','epic','close: 2026-01-01')`)
 	h.exec(`INSERT INTO stories (epic, id, title, status) VALUES ('e','S1','t','DISSOLVED')`)
 	h.exec(`INSERT INTO epic_criteria (epic, seq, criterion, met, evidence) VALUES ('e',1,'c',1,'ev')`)
@@ -1440,11 +1440,11 @@ func TestRuleFixtureCoverage(t *testing.T) {
 			// Epic half: CLOSED, carrying only its create row — the forged
 			// epic the detail correlation exists to catch.
 			h.exec(`INSERT INTO epics (slug, goal, status, close_sweep, created_at)
-			        VALUES ('forged','g','CLOSED','2026-01-01','d')`)
+			        VALUES ('forged','g','CLOSED','2026-01-01','2999-01-01T00:00:00Z')`)
 			h.exec(`INSERT INTO events (at, entity, event, detail) VALUES ('d','epic:forged','epic','create')`)
 			// Story half: DISSOLVED with neither discriminator — no
 			// dissolution worklog row and no epic import row.
-			h.exec(`INSERT INTO epics (slug, goal, status, created_at) VALUES ('carrier','g','ACTIVE','d')`)
+			h.exec(`INSERT INTO epics (slug, goal, status, created_at) VALUES ('carrier','g','ACTIVE','2999-01-01T00:00:00Z')`)
 			h.exec(`INSERT INTO stories (epic, id, title, status) VALUES ('carrier','S1','t','DISSOLVED')`)
 			h.regen()
 		}, want: []string{
@@ -1465,7 +1465,7 @@ func TestRuleFixtureCoverage(t *testing.T) {
 		// proved the condition half would leave the feature ungated.
 		"R16": {seed: func(h *harness) {
 			h.exec(`INSERT INTO epics (slug, goal, status, close_sweep, created_at)
-			        VALUES ('e','g','CLOSED','2026-01-01','d')`)
+			        VALUES ('e','g','CLOSED','2026-01-01','2999-01-01T00:00:00Z')`)
 			h.exec(`INSERT INTO stories (epic, id, title, status) VALUES ('e','S1','t','PLANNED')`)
 			h.exec(`INSERT INTO tasks (id, title, status, epic, created_at, updated_at)
 			        VALUES (1,'t','OPEN','e','d','d')`)

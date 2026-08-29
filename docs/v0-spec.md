@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.100 — for owner review.**
+Status: **DRAFT, revision 3.101 — for owner review.**
 
 ## Revision history
 
@@ -781,7 +781,38 @@ at the `link` door stays open; no schema change, no `verify` rule moves, no
 new verb, no new flag, no `--json` document changes
 (`the-projection-escapes-the-reference-it-prints`, §11.1; task #201,
 residue of `the-projection-escapes-the-text-it-embeds`)
-(rev 3.100) → this revision.
+(rev 3.100) → an epic's `created_at` is bounded at the door and shaped in
+the store: the column became R10 trigger (b)'s anchor at rev 3.92 and had
+no guard at either door. The importer took an explicit corpus value
+verbatim after normalisation, and the derived branch anchored on a
+corpus `close_sweep` that no bound had ever seen, so a future date stored
+there made `MAX(last_append, created_at) < cutoff` false forever — not one
+silenced window but the trigger switched off for that epic's whole life;
+and R17 read the column as a bare one, judging UTF-8 validity and the
+control set but never its form, so a crafted dump seating four letters
+loaded clean and full `verify` was green. Both are closed. §10's importer
+obligations state that an explicit `created_at` — and the `close_sweep` the
+derived branch may anchor on — is bounded exactly as a worklog or task date
+is: later than the import moment refuses `future-date`, earlier than the
+source file's first commit is reported and the import proceeds, and the
+refusal locates the row as `epics[] row N (epic "SLUG") created_at` (or
+`… close_sweep`). The worklog-derived candidate is not re-checked, being a
+minimum over dates already bounded, and neither is the import moment
+itself. §7's R17 row gains a date-shape clause: the column is judged against
+the one form `now()` writes and the importer normalises to,
+`2006-01-02T15:04:05Z`, by parse **and** reformat, so a fractional second, a
+numeric offset and a lowercase spelling are all red. It is a **shape** check
+and not a range check — a correctly shaped far-future stamp stays green,
+because `now()` will write one in that year and R17 asks whether a verb
+could have written the value, never whether the value is plausible. **R17's
+placement is unchanged**: red, in full `verify` and in `--fast`, still not
+in `DBOnly`, so a crafted dump still loads at exit 0 and the next `verify`
+is what reports it. No new refusal class, no rule moves partition, no
+severity changes, no schema change, no schema-version bump, no DDL `CHECK`
+on the column, no new verb, no new flag, no `--json` document changes
+(`epics-created-at-is-bounded-and-shaped`, §7, §10; task **#203**, residue
+of `the-idle-clock-starts-when-the-epic-does`, owner-directed 2026-08-29)
+(rev 3.101) → this revision.
 
 ## Markers and provenance
 
@@ -1958,7 +1989,7 @@ Stage 1:
 | R13 | Advisory: OPEN tasks with no **live** `home` link — an archived home is history, not a home: R3 stops checking an archived artifact's existence, so counting one here would let an OPEN task hold a home pointing at a deleted file with no signal anywhere (amendment `r13-counts-live-homes`) |
 | R15 | Advisory: pending `.selftracked/skip-pending` marker (unconverted gate skip) |
 | R16 | Advisory: a CLOSED epic no longer satisfies the conditions it was closed on — a non-terminal story, a task in OPEN/IN-REVIEW/NEEDS-TRIAGE homed to it, or a criterion with stored `met = 0`. Scoped to epics THIS tracker closed (an `epic` event carrying the close stamp): one that arrived CLOSED through `import` never passed the gate, so there is no claim to re-check. It re-executes nothing — `met` is read as stored, because reusing close condition (3)'s engine would run repo-state shell commands inside `verify`, which its read-only connection forbids and whose execution surface `verify` must not own (amendment `terminal-epic-conditions-stay-true`). **Every finding names its repair** (amendment `r16-reports-only-what-a-verb-can-clear`): the homed task → `edit <id> --detach` or set it terminal; the non-terminal story → `story dissolve <slug> <sid> --why …`, the carve-out §6.4 opens for exactly this; the unmet criterion → **no verb writes that state** on a verb-closed epic (`criteria add`/`met`/`edit` refuse, `criteria check` is report-only, `import` refuses to re-declare an existing epic), so the clause is a raw-SQL signature of R12's family and says so. The condition's **ordinary producer is a repeat or delta `import`** (amendment `guide-documents-the-format-and-the-remote`): a corpus that omits an epic from its `epics` list and merely references the slug from a story or a task inserts those children under an epic a verb has closed (a corpus that re-declares the epic is refused `epic-exists`, so the seam is exactly the children-only shape) — and because R16 is **advisory**, the operator's only notice is a line `verify` prints and no commit ever fails on. The migration guide states this where an operator meets it |
-| R17 | Every **stored** value satisfies the write-time text rule it was written under (§8.1): no text column holds a C0 control character or DEL — NUL (`0x00`) is a member of that checked set, and it is deliberately that set and not the wider Unicode `Cc` category, amendment `the-control-character-gate-names-its-set` — **and every text column holds valid UTF-8** (amendment `invalid-utf8-is-refused-at-every-text-door`), and every identifier matches §4's grammar **and** its bound: the epic slug's kebab shape and 64-rune bound, the story id's `S<decimal>` inside the int64 ceiling, the artifact class/scope/relpath and the path-dictionary root inside theirs. The rule **fetches raw values in SQL and judges them in Go**: SQL selects each text column, and the verdict is computed by the same predicate family the write-time gate uses — UTF-8 validity first, judged over BYTES because an invalid sequence is no codepoint, then control-set membership, §4's grammar regexp and rune-count bounds, those three rune-wise — so the grammar re-check is the write door's own predicate rather than a second, weaker one. A **pure-SQL** predicate is excluded and the reason is stated so it is not re-invented: on this project's driver SQLite's text functions (`LENGTH`, `GLOB`, `LIKE`, `substr`) treat a stored TEXT value as NUL-terminated, so a value prefixed with `0x00` reads as empty to all of them while the bytes are genuinely stored — a SQL scan would report neither its control bytes nor its length. The same choice closes the story-id tail: the shape is re-checked in Go and not by `ddl.sql`'s `CHECK (id GLOB 'S[0-9]*')`, whose `*` constrains nothing after the first digit. **Red.** Runs in full `verify` **and** in `--fast` — a scan of the text columns — but is **not** in the `DBOnly` set, which is R4's placement exactly (`internal/rules/rules.go:24-29,48-50`) and is load-bearing in both directions: `load` runs `DBOnly` alone (§8.5), and §8.5's door is bounded to grammar and execution posture by ratified decision, so R17 must not enter it; and R1's second conjunct is gated on the `DBOnly` members (amendment `r1s-second-conjunct-gate-is-stated`), whose loader re-run would re-name a precisely named violation as an unhelpful "does not rebuild". **No verb can produce a finding here** — that is the rule's subject, and the R9 precedent it is built on: the state arrived through `load` or through raw SQL. Each finding says so and names the repair **at the source**, per R16's convention that a finding states what can and cannot clear it: re-write the value through its owning verb where one exists; where none does — a slug is permanent (§4) — repair the corpus and re-import, or repair the dump and `load --force`. A tracker that already carries such a value therefore goes **red on its first `verify` after this rule ships**, with the finding stating that no verb wrote it. The finding **bounds and escapes what it quotes**: the offending value is clipped to §11.1's identifier bound and a control byte is rendered as `0x%02x`, never emitted raw — a report that reproduced the flood it detects, or that pushed a control byte into the operator's terminal, would be the defect's second copy |
+| R17 | Every **stored** value satisfies the write-time text rule it was written under (§8.1): no text column holds a C0 control character or DEL — NUL (`0x00`) is a member of that checked set, and it is deliberately that set and not the wider Unicode `Cc` category, amendment `the-control-character-gate-names-its-set` — **and every text column holds valid UTF-8** (amendment `invalid-utf8-is-refused-at-every-text-door`), and every identifier matches §4's grammar **and** its bound: the epic slug's kebab shape and 64-rune bound, the story id's `S<decimal>` inside the int64 ceiling, the artifact class/scope/relpath and the path-dictionary root inside theirs — **and `epics.created_at` is in the one stored timestamp form** (amendment `epics-created-at-is-bounded-and-shaped`): the form `now()` writes and the importer normalises to, `2006-01-02T15:04:05Z` — RFC3339 in UTC, a literal `Z`, seconds precision, no fractional part (§5). The judgement is a **parse and a reformat**, not a regexp: Go's seconds element accepts a fractional part the layout does not carry, so the round trip is what rejects a value `time.Parse` tolerates but no verb writes — a fractional second, a numeric offset, a lowercase spelling and a day-only value are each **red**, the finding naming the column in R17's existing message shape. The column is checked because R10's trigger (b) now anchors on it (amendment `the-idle-clock-starts-when-the-epic-does`): a value no verb could have written silences that trigger for the epic's whole life. It is a **shape** check and not a range check — R17 asks whether a verb could have written the value, not whether the value is plausible, so a correctly shaped far-future stamp stays green here and is the **import door's** business instead (§10). The other five ungated date columns — `epics.close_sweep`, `tasks.created_at`, `tasks.updated_at`, `worklog.date` and `events.at` — are deliberately **not** covered: `close_sweep` is written day-only by `epic close` and therefore holds a different canonical form, so one shared predicate is not available and the family needs its own amendment. **R17's placement is unchanged** by this clause: still red, still in full `verify` and in `--fast`, still **not** in `DBOnly`, so `load` accepts such a dump and the next `verify` — either partition — is what reports it. The rule **fetches raw values in SQL and judges them in Go**: SQL selects each text column, and the verdict is computed by the same predicate family the write-time gate uses — UTF-8 validity first, judged over BYTES because an invalid sequence is no codepoint, then control-set membership, §4's grammar regexp and rune-count bounds, those three rune-wise — so the grammar re-check is the write door's own predicate rather than a second, weaker one. A **pure-SQL** predicate is excluded and the reason is stated so it is not re-invented: on this project's driver SQLite's text functions (`LENGTH`, `GLOB`, `LIKE`, `substr`) treat a stored TEXT value as NUL-terminated, so a value prefixed with `0x00` reads as empty to all of them while the bytes are genuinely stored — a SQL scan would report neither its control bytes nor its length. The same choice closes the story-id tail: the shape is re-checked in Go and not by `ddl.sql`'s `CHECK (id GLOB 'S[0-9]*')`, whose `*` constrains nothing after the first digit. **Red.** Runs in full `verify` **and** in `--fast` — a scan of the text columns — but is **not** in the `DBOnly` set, which is R4's placement exactly (`internal/rules/rules.go:24-29,48-50`) and is load-bearing in both directions: `load` runs `DBOnly` alone (§8.5), and §8.5's door is bounded to grammar and execution posture by ratified decision, so R17 must not enter it; and R1's second conjunct is gated on the `DBOnly` members (amendment `r1s-second-conjunct-gate-is-stated`), whose loader re-run would re-name a precisely named violation as an unhelpful "does not rebuild". **No verb can produce a finding here** — that is the rule's subject, and the R9 precedent it is built on: the state arrived through `load` or through raw SQL. Each finding says so and names the repair **at the source**, per R16's convention that a finding states what can and cannot clear it: re-write the value through its owning verb where one exists; where none does — a slug is permanent (§4) — repair the corpus and re-import, or repair the dump and `load --force`. A tracker that already carries such a value therefore goes **red on its first `verify` after this rule ships**, with the finding stating that no verb wrote it. The finding **bounds and escapes what it quotes**: the offending value is clipped to §11.1's identifier bound and a control byte is rendered as `0x%02x`, never emitted raw — a report that reproduced the flood it detects, or that pushed a control byte into the operator's terminal, would be the defect's second copy |
 
 Every rule ships with a red fixture; a gate that cannot fail is decoration.
 **R17's fixture is built the only way its state is reachable**: a crafted
@@ -2710,7 +2741,23 @@ migration guide (a v0 deliverable, written generically per the charter):
   again this amendment's own new rule and not an application of the
   clauses above it: source inconsistencies and an import that inserted
   nothing are both about rows the author **meant**, and neither says
-  anything about rows the author did not.
+  anything about rows the author did not. **An explicit `created_at` on an
+  epic is bounded like every other date the importer did not derive**
+  (amendment `epics-created-at-is-bounded-and-shaped`): a value later than
+  the import moment is refused `{"code":"future-date"}`, exit 1 — the §6.2
+  bound, applied to the one explicit corpus date that had escaped it — and a
+  value earlier than the source file's first commit is reported and the
+  import proceeds, the same two-clause treatment a worklog or task date
+  gets. The **derived** `created_at`'s own corpus-supplied input is bounded
+  with it: a CLOSED epic with no worklog rows anchors on its `close_sweep`,
+  which is checked before it can win as the anchor. The rest of the derived
+  value is not re-checked — it is the minimum over worklog dates already
+  bounded, or the import moment itself. Each refusal locates the row in the
+  corpus, `epics[] row N (epic "SLUG") created_at` or `… close_sweep`, and
+  carries no new refusal class. The bound is at the door and not in a
+  `verify` rule because a date the importer wrote is a date a verb wrote,
+  and §7's R17 has the other half: it judges the column's **form**, never
+  its range.
 - **What does not migrate into the tracker**: prose registries, narrative
   planning documents, per-file status headers and their index-sync gates —
   the prose layer and its future lint core (§17). Pointers to non-file
