@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 40, 2026-08-29.
+Revision 41, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -456,6 +456,15 @@ asserts that `make gates`' exit code is not a drift verdict, becomes more
 true with a further step inside the target and is NOT rewritten;
 `TC-OBS-54`–`TC-OBS-57` and the rest of the `TC-SCAF` drift family stay
 green. Section 13's counts are recomputed by the script.
+
+Revision 41 records the amendment
+`a-closed-vocabulary-value-is-a-verb-refusal` (spec rev 3.97). **One row is
+rewritten and none is added or reclassified** — `TC-META-11`, whose exit and
+citing cells now match the amended §3.2 and which closes rider task
+**#179**; `TC-META-10` (`config set idle_days 0`), the same
+positive-integer domain refused in-domain at exit 1, is the row it now
+points at and is **not** rewritten; §13's counts are recomputed by the
+script and are unchanged, the row count being unmoved.
 
 ## 1. How to read this document
 
@@ -1865,7 +1874,7 @@ produces.
 | TC-META-08 | E-META / Attributes & constraints | contract | cli | `config set idle_days +5` → refused as non-canonical, exit 1, row unchanged | spec:§6.2, #131 |
 | TC-META-09 | E-META / Attributes & constraints | contract | cli | `config set idle_days 007` → refused as a leading-zero spelling, exit 1 | spec:§6.2, #131 |
 | TC-META-10 | E-META / Attributes & constraints | contract | cli | `config set idle_days 0` → refused; the domain is positive integers | spec:§6.2 |
-| TC-META-11 | E-META / Attributes & constraints | contract | cli | `config set prime_cap -1` → refused, exit 1 | spec:§6.2 |
+| TC-META-11 | E-META / Attributes & constraints | contract | cli | `config set prime_cap -1` → refused by §3.2's leading-dash positional guard before the value domain is reached, `usage`, exit **2** — the negative spelling is refused by shape, not by the key's domain (`TC-META-10`, `config set idle_days 0`, is the same domain's in-domain refusal at exit 1) | spec:§3.2, spec:§6.2, #179 |
 | TC-META-12 | E-META / Attributes & constraints | contract | cli | `config set prime_cap +7` → refused as non-canonical | spec:§6.2, #131 |
 | TC-META-13 | E-META / Attributes & constraints | contract | cli | `config set prime_cap 007` → refused as a leading-zero spelling | spec:§6.2, #131 |
 | TC-META-14 | E-META / Attributes & constraints | contract | cli | `config set prime_cap 7` → accepted, value stored as `7` | spec:§6.2 |
@@ -3500,7 +3509,7 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 40: **1707 cases** across 28 section prefixes —
+As of revision 41: **1707 cases** across 28 section prefixes —
 `contract` 1493, `char` 178, `regression` 36, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |

@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.96 — for owner review.**
+Status: **DRAFT, revision 3.97 — for owner review.**
 
 ## Revision history
 
@@ -708,7 +708,27 @@ change, no schema-version bump, no new verb, no new flag, no new refusal
 code, no `--json` document changes
 (`import-opens-the-corpus-before-it-reads-it`, §6.2; owner ruling
 **user-signed 2026-08-13** on task **#84**)
-(rev 3.96) → this revision.
+(rev 3.96) → a closed-vocabulary value is a verb refusal, not a usage
+exit: §6.1's exit-2 `usage` class enumerated "a flag value no invocation of
+the verb could make valid" with no boundary, which read literally claimed
+`create --status DONE` for the dispatcher at exit 2 while the binary has
+always refused it in the verb body at exit 1. The class is narrowed to the
+argv guards the dispatcher owns — arity, leftover tokens, §3.2's
+leading-dash positional rule, and a named per-flag spelling guard (`stale
+--since`, the one instance) — and a value outside a closed vocabulary or a
+stated value domain the verb body owns is stated as a verb-body refusal at
+exit 1 whatever `code` token it carries; a leading `-` moves no **flag**
+value across the line, only a **positional**. Riding with it, §3.2's
+positional catalog gains `config set`'s KEY and VALUE and states the order
+the two guards were both claiming: the shape rule runs first, so a
+leading-dash VALUE is exit 2 by shape and every other VALUE is exit 1 by
+domain. **No code changes** — both halves state what `createTarget` and
+`splitPositionals` already do — and no `verify` rule moves, no schema
+change, no new verb, no new flag, no `--json` document changes
+(`a-closed-vocabulary-value-is-a-verb-refusal`, §3.2, §6.1; owner ruling of
+**2026-08-13** on task #170, Option A, re-derived against the current tree
+at drafting)
+(rev 3.97) → this revision.
 
 ## Markers and provenance
 
@@ -916,9 +936,26 @@ version verified against official sources; pinned exact, never `latest`).
   (the same no-op that silences errors silences the help path — empirically
   verified). One more shape rule closes the exact-arity hole: a token
   starting with `-` is never accepted AS a positional (no positional domain
-  in the catalog — ids, slugs, S-ids, statuses, refs, roots — admits a
-  leading `-`), so `verb --flag value` with the flags mistakenly first
-  refuses as a usage error instead of popping flags as positionals. **No config library** either — configuration is `meta`
+  in the catalog — ids, slugs, S-ids, statuses, refs, roots, and `config
+  set`'s KEY and VALUE — admits a leading `-`), so `verb --flag value` with
+  the flags mistakenly first refuses as a usage error instead of popping
+  flags as positionals. `config set`'s VALUE is named explicitly because it
+  is the one positional whose domain a **verb body also constrains**
+  (§6.2's per-key value domains), and the two guards would otherwise both
+  claim the same token: this shape rule runs **first** and alone, so a
+  value spelled with a leading `-` — `config set production_globs
+  '-src/**'`, a legitimate exclusion glob — is refused **here**, by shape,
+  exit 2, and never reaches the key's value-domain check, which owns every
+  VALUE that does not start with `-` and refuses at exit **1**. This is the
+  residue half of `SS-66` the owner ruled on task **#170** on 2026-08-13: "a
+  dash-leading `production_globs` value is admissible at the load door but
+  unwritable through the verb — stated, not escaped." A `production_globs`
+  glob beginning with `-` is a legitimate value — the load door that reads
+  `dump.sql` back into the database applies no such shape rule — but no
+  caller can ever *write* one through `config set`: the dispatcher's
+  positional guard refuses it before the value domain is consulted, on
+  every call, with no escape hatch. This amendment states that consequence
+  rather than closing it. **No config library** either — configuration is `meta`
   rows (§6) plus flags.
 - **DB layer: hand-written repositories over `database/sql`.** sqlc evaluated
   and rejected on fit, not maturity: the hard SQL of this project (serializer,
@@ -1452,6 +1489,23 @@ CREATE VIEW v_backlog AS
   **invocation** the dispatcher refuses — arity, an unknown flag, leftover
   tokens, or a flag value no invocation of the verb could make valid
   (`stale --since`'s leading-dash guard is this class and already exits 2);
+  that fourth item is **narrower than it reads, and the layer is the
+  discriminator, not the token's shape** (amendment
+  `a-closed-vocabulary-value-is-a-verb-refusal`): it covers only the argv
+  guards the dispatcher owns — the arity and leftover-token rules above,
+  §3.2's leading-dash **positional** rule, and a **named per-flag spelling
+  guard** a verb registers on the argv itself before it reads any state, of
+  which `stale --since` is the one instance. A value that merely falls
+  outside a **closed vocabulary or a stated value domain the verb body
+  owns** is not in it: `create --status` given a terminal or unknown
+  status, `list --status` given a non-status, and a `config set` VALUE
+  outside its key's domain are each an invocation the tool understood and
+  correctly denied, so each is a verb-body refusal at exit **1** whatever
+  `code` token it carries — `status`, `usage` and `invalid` respectively. A
+  leading `-` does not move a **flag value** across the line, `create
+  --title T --status -X` being a verb-body refusal at exit 1 like any other
+  out-of-domain status; only a leading-dash **positional** exits 2, and it
+  does so by §3.2's shape rule rather than by its value.
   a verb-body refusal exits **1** whatever JSON `code` token it carries, and
   the token `usage` on such a refusal names the caller's mistake, not the
   exit class (amendment `usage-names-a-code-not-an-exit-class`). An
