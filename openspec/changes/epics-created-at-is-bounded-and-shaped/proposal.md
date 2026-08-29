@@ -880,6 +880,69 @@ higher than 41 with its "Revision N records …" paragraph, and
 `docs/v0-entity-state-reference.md`'s header one revision higher than 25
 with its "**Revision N** applies …" paragraph.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Proposal `ee67a96`; applying commit `5ea3cb8` — nine files, 382 insertions,
+40 deletions (`git show --stat 5ea3cb8`). Citations below are the **landed**
+ones, re-derived from the committed files at that commit.
+
+1. **`internal/verb/import_insert.go`, both branches bounded.**
+   `epicCreatedAt`'s explicit branch (`:493-502`) runs `checkBounds` on
+   `normalizeExplicit`'s result before returning it. The derived branch's
+   `close_sweep` candidate is now resolved through a new helper,
+   `sweepAnchor` (`:516-542`), which bounds the parseable candidate with
+   `checkBounds` (`:534`) before it can win as anchor; an unparseable
+   `close_sweep` still silently disqualifies the candidate, unchanged —
+   `//nolint:nilerr` marks it deliberate (`:531-533`). `where` is built once,
+   `fmt.Sprintf("epics[] row %d (epic %q)", i+1, bounded(e.Slug))` (`:494`).
+2. **`internal/rules/r17.go`, the date-shape check.** `:75` is now
+   `{name: "created_at", quote: textrules.SlugMax, ident: canonTimeDefect}`.
+   `r17CanonTime = "2006-01-02T15:04:05Z"` (`:271`) and `canonTimeDefect`
+   (`:281-287`) do the parse-and-reformat round trip, beside the existing
+   `ident` functions.
+3. **New tests, landed as drafted.** `TestImportFutureEpicCreatedAtRefused`
+   (`internal/verb/import_test.go:1190`), `TestImportFutureEpicCloseSweepRefused`
+   (`:1210`), `TestEpicCreatedAtDerivation` (`:1226`);
+   `TestR17DateShapePartitionAndRange`
+   (`internal/verify/r17_test.go:326`), exercising the R17 table cases (five
+   legs: no-form, fractional-second, offset, lowercase, day-only) and the
+   partition/range assertions (full and `--fast` red, `DBOnly` silent, a
+   far-future correctly-shaped stamp green).
+4. **Two fixture repairs, both the `'d'` → canonical-stamp substitution
+   forced by the new clause, behaviour-preserving.**
+   `internal/verify/verify_test.go` — four `epics.created_at` seeds in
+   `TestDBRulesRoutedToRed` (`:500`, `:509`, `:518`, `:527`) changed from
+   `'d'` to `'2999-01-01T00:00:00Z'`; `internal/cli/script_test.go` — one
+   seed (`:194`) changed the same way, with a new comment explaining why the
+   placeholder would have made every scenario R17-red under the new clause.
+5. **Spec 3.101** (`docs/v0-spec.md:13`, history entry `:815`). §7 R17's row
+   (`:1992`) carries the date-shape clause inline; §10's importer-obligations
+   bullet gains the bounded-`created_at`/`close_sweep` sentence (`:2745-2746`).
+6. **Entity-ref rev 27** (`docs/v0-entity-state-reference.md:3`). Revision-27
+   paragraph at `:438-452`: E-EPIC's field 3 gains the column's form and
+   range guards; the import row "Two date bounds…" (`:3692`) widens its
+   scope in place to cover the epic's explicit `created_at` and the
+   `close_sweep` the derived branch may anchor on, each refusal locating the
+   corpus row.
+7. **Test-design rev 45** (`docs/v0-test-design.md:3`). Five rows added, none
+   rewritten: `TC-IMP-88`..`90` (`:3400-3402`, door), `TC-OBS-129`..`130`
+   (`:3196-3197`, store). §13: **1721 cases** (`:3669`), `TC-IMP` row **90**
+   and `TC-OBS` row **130** (`:3683-3684`).
+
+**Choices, disclosed:** `checkBounds` reused whole, both clauses, not a
+future-only variant — the unparseable-`close_sweep` swallow is pre-existing
+behaviour and stays, marked `//nolint:nilerr`; `quote: textrules.SlugMax` on
+the column (choice 4 of the drafted list); the history-entry label follows
+the convention of the entries above and beside it.
+
+**Residue → owner fork, open:** the other five ungated date columns
+(`epics.close_sweep`, `tasks.created_at`, `tasks.updated_at`, `worklog.date`,
+`events.at`) are untouched — `close_sweep` is day-only on every CLOSED epic
+in this tracker, so a shared `ident` would go red on landing; no range check
+was added to R17 — import bounds the range, R17 the shape, unchanged from
+the draft's own division.
+
+**Verification status.** Independently verified, including a fractional-second
+round-trip case (`…42.5Z` rejected by the reformat, admitted by `time.Parse`
+alone). This repository's own six live `epics.created_at` values are
+canonical (0 non-canonical of 6). `make gates` exit 0.
