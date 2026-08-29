@@ -304,6 +304,166 @@ func TestListStatusLabelRequiresLabels(t *testing.T) {
 	})
 }
 
+// TestListParkedRefusesUnparkableStatus is TC-REG-37: task #188's ruling,
+// landed by the amendment
+// `a-parked-filter-names-only-the-statuses-that-can-be-parked`. §5's `tasks`
+// CHECK permits a non-empty `parked` only on OPEN and NEEDS-TRIAGE, so
+// `--parked` beside any other `--status` builds two clauses that are
+// unsatisfiable together — the filter matches nothing BY CONSTRUCTION, and
+// the empty listing at exit 0 it used to return is indistinguishable from
+// "no task of this status is parked", which for those two statuses is a
+// real and changeable state of the backlog.
+//
+// It is a top-level test and not a `TestWartsChecklist` item, on the same
+// reasoning `TestListStatusLabelRequiresLabels` records: the checklist is
+// bound to the items task #98 collected and #188 is not one of them.
+func TestListParkedRefusesUnparkableStatus(t *testing.T) {
+	inst := scratch.New(t)
+	inst.Init()
+	inst.MustRun("create", "--title", "parked open task")
+	inst.MustRun("set-status", "1", "OPEN")
+	inst.MustRun("park", "1", "--why", "waiting on the owner")
+	inst.MustRun("create", "--title", "plain open task")
+	inst.MustRun("set-status", "2", "OPEN")
+	inst.MustRun("create", "--title", "parked triage task")
+	inst.MustRun("park", "3", "--why", "waiting on a dependency")
+	inst.MustRun("create", "--title", "plain triage task")
+
+	t.Run("1-the-positive-controls-list-the-parked-rows", func(t *testing.T) {
+		open := inst.MustRun("list", "--status", "OPEN", "--parked")
+		assert.Contains(t, open.Stdout, "parked open task",
+			"--status OPEN --parked is a legal combination and lists the parked OPEN rows")
+		assert.NotContains(t, open.Stdout, "plain open task",
+			"--parked still restricts; without this the suite cannot tell this "+
+				"change from one that broke --parked outright")
+
+		triage := inst.MustRun("list", "--status", "NEEDS-TRIAGE", "--parked")
+		assert.Contains(t, triage.Stdout, "parked triage task",
+			"NEEDS-TRIAGE is the CHECK's other allowed status")
+		assert.NotContains(t, triage.Stdout, "plain triage task")
+	})
+
+	t.Run("2-bare-parked-is-untouched", func(t *testing.T) {
+		r := inst.MustRun("list", "--parked")
+		assert.Contains(t, r.Stdout, "parked open task")
+		assert.Contains(t, r.Stdout, "parked triage task",
+			"--parked with no --status lists every parked task, across both statuses")
+		assert.NotContains(t, r.Stdout, "plain open task")
+		assert.NotContains(t, r.Stdout, "plain triage task")
+	})
+
+	t.Run("3-the-sentinel-is-untouched", func(t *testing.T) {
+		r := inst.MustRun("list", "--status", "", "--parked")
+		assert.Contains(t, r.Stdout, "parked open task",
+			"the empty status is §6.1's absent-flag sentinel: bare --parked, not the empty status")
+		assert.Contains(t, r.Stdout, "parked triage task")
+		assert.NotContains(t, r.Stdout, "plain open task")
+	})
+
+	// The empty-but-legal control needs a tracker with NO parked
+	// NEEDS-TRIAGE task, so the parked one is released here — the last write
+	// this test makes, and the baseline every refusal below is measured
+	// against.
+	inst.MustRun("unpark", "3")
+
+	dump := filepath.Join(inst.Dir, ".selftracked", "dump.sql")
+	state := filepath.Join(inst.Dir, "STATE.md")
+	dumpBefore, err := os.ReadFile(dump)
+	require.NoError(t, err)
+	stateBefore, err := os.ReadFile(state)
+	require.NoError(t, err)
+
+	t.Run("4-a-legal-combination-that-matches-nothing-stays-an-answer", func(t *testing.T) {
+		r := inst.MustRun("list", "--status", "NEEDS-TRIAGE", "--parked")
+		assert.NotContains(t, r.Stdout, "parked triage task")
+		assert.NotContains(t, r.Stdout, "plain triage task")
+		assert.Equal(t, 0, r.Code,
+			"no NEEDS-TRIAGE task happens to be parked — a real state of the backlog, "+
+				"not a combination the schema forbids")
+	})
+
+	t.Run("5-the-refusal-names-the-flag-and-the-domain", func(t *testing.T) {
+		for _, args := range [][]string{
+			{"list", "--status", "DONE", "--parked"},
+			{"list", "--status", "DONE", "--parked", "--json"},
+		} {
+			r := inst.Run(args...)
+			require.Equalf(t, 1, r.Code, "%v: a filter the CHECK makes unsatisfiable "+
+				"is not a clean empty listing", args)
+			assert.Emptyf(t, r.Stdout, "%v: a refusal writes nothing on stdout", args)
+			code, msg := errorMessage(t, r.Stderr)
+			assert.Equal(t, "usage", code)
+			assert.Contains(t, msg, "--parked",
+				"a refusal that names neither the flag nor the domain is the failure "+
+					"mode this guard exists to prevent")
+			assert.Contains(t, msg, "DONE", "the message echoes the status the caller typed")
+			assert.Contains(t, msg, "OPEN")
+			assert.Contains(t, msg, "NEEDS-TRIAGE")
+		}
+	})
+
+	t.Run("6-the-whole-refused-set-not-one-member", func(t *testing.T) {
+		for _, status := range []string{"IN-REVIEW", "DONE", "WONT-DO", "DUPLICATE"} {
+			r := inst.Run("list", "--status", status, "--parked")
+			require.Equalf(t, 1, r.Code, "%s with --parked matches nothing by construction", status)
+			code, msg := errorMessage(t, r.Stderr)
+			assert.Equal(t, "usage", code)
+			assert.Contains(t, msg, status,
+				"one case per status, so a predicate that lost a clause is a failure "+
+					"and not a silent narrowing")
+		}
+
+		label := inst.Run("list", "--status", "LABEL", "--labels", "--parked")
+		require.Equal(t, 1, label.Code, "LABEL is not in the CHECK's allow-list either")
+		_, msg := errorMessage(t, label.Stderr)
+		assert.Contains(t, msg, "cannot be combined with --parked")
+	})
+
+	t.Run("7-vocabulary-first-label-second-parked-third", func(t *testing.T) {
+		typo := inst.Run("list", "--status", "LABELS", "--parked")
+		require.Equal(t, 1, typo.Code)
+		_, typoMsg := errorMessage(t, typo.Stderr)
+		assert.Contains(t, typoMsg, "is not a task status",
+			"a value outside the vocabulary takes the vocabulary refusal")
+
+		label := inst.Run("list", "--status", "LABEL", "--parked")
+		require.Equal(t, 1, label.Code)
+		_, labelMsg := errorMessage(t, label.Stderr)
+		assert.Contains(t, labelMsg, "requires --labels",
+			"without --labels the LABEL refusal still stands first; the existing "+
+				"order is deliberately left alone")
+
+		parked := inst.Run("list", "--status", "LABEL", "--labels", "--parked")
+		require.Equal(t, 1, parked.Code)
+		_, parkedMsg := errorMessage(t, parked.Stderr)
+		assert.Contains(t, parkedMsg, "cannot be combined with --parked")
+
+		assert.NotEqual(t, typoMsg, labelMsg, "the ordering is what makes these three")
+		assert.NotEqual(t, labelMsg, parkedMsg, "refusals rather than one")
+	})
+
+	t.Run("8-the-guard-precedes-the-epic-lookup", func(t *testing.T) {
+		r := inst.Run("list", "--status", "DONE", "--parked", "--epic", "no-such-epic")
+		require.Equal(t, 1, r.Code)
+		code, msg := errorMessage(t, r.Stderr)
+		assert.Equal(t, "usage", code,
+			"checkParkedFilter runs before Read opens the database; checkEpicFilter runs inside it")
+		assert.Contains(t, msg, "cannot be combined with --parked")
+		assert.NotContains(t, msg, "no-such-epic", "the epic lookup is never consulted")
+	})
+
+	t.Run("9-the-refusals-wrote-nothing", func(t *testing.T) {
+		dumpAfter, err := os.ReadFile(dump)
+		require.NoError(t, err)
+		stateAfter, err := os.ReadFile(state)
+		require.NoError(t, err)
+
+		assert.Equal(t, string(dumpBefore), string(dumpAfter),
+			"the refusal precedes Read: no events row, no dump regeneration")
+		assert.Equal(t, string(stateBefore), string(stateAfter), "and no STATE.md touch")
+	})
+}
+
 // TestEditRefusesCrossDomainFlags is residue (1) of task #162: the task
 // branch refuses a flag belonging to another ref kind, and the story and
 // epic branches must refuse theirs the same way rather than accept and drop

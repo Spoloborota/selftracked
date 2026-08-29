@@ -658,6 +658,9 @@ func listVerb() cli.Verb {
 			if err := checkLabelFilter(status, labels); err != nil {
 				return err
 			}
+			if err := checkParkedFilter(status, parked); err != nil {
+				return err
+			}
 			return Read(context.Background(), func(ctx context.Context, db *sql.DB) error {
 				if err := checkEpicFilter(ctx, db, epic); err != nil {
 					return err
@@ -730,6 +733,41 @@ func checkLabelFilter(status string, labels bool) error {
 	}
 
 	return refuse("usage", "--status LABEL requires --labels; the LABEL marker rows are hidden from list without it")
+}
+
+// parkableStatuses is the domain §5's `tasks` CHECK states for a non-empty
+// `parked` — `CHECK (parked = <the empty string> OR status IN
+// ('OPEN','NEEDS-TRIAGE'))`, internal/schema/ddl.sql:83. The guard and its
+// message both read THIS slice, so the refusal cannot drift from the
+// constraint it reports.
+var parkableStatuses = []string{statusOpen, statusTriage}
+
+// checkParkedFilter refuses `--parked` beside a `--status` no parked task
+// can carry (task #188). The CHECK permits a non-empty `parked` only on
+// OPEN and NEEDS-TRIAGE, so the `--status` equality test and the non-empty
+// `parked` test are unsatisfiable together for every other status: the
+// filter matches nothing BY CONSTRUCTION, and an empty listing at exit 0
+// reads exactly like "no task of this status is parked" — which for OPEN
+// and NEEDS-TRIAGE is a real and changeable state of the backlog and for
+// the other five can never be one.
+//
+// The empty string is §6.1's absent-flag sentinel and is admitted
+// unchanged: bare `--parked` means "no status filter", not "the empty
+// status", and it is a legal, common invocation.
+//
+// It runs AFTER checkLabelFilter and before the Read that opens the
+// database: vocabulary first, LABEL second, parked third, so `--status
+// LABEL --labels --parked` reaches this refusal while `--status LABEL
+// --parked` keeps the LABEL one, and an unknown `--epic` given beside a
+// refused pair is never looked up.
+func checkParkedFilter(status string, parked bool) error {
+	if !parked || status == "" || slices.Contains(parkableStatuses, status) {
+		return nil
+	}
+
+	return refuse("usage",
+		"--status %s cannot be combined with --parked; a task carries a parked reason only while it is %s",
+		status, strings.Join(parkableStatuses, " or "))
 }
 
 // checkEpicFilter refuses an `--epic` value that names no epic, at `list` and

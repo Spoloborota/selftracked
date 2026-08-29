@@ -28,6 +28,26 @@ stderr 'status LABEL requires --labels'
 expectexit 0 selftracked list --status LABEL --labels
 stdout labelmark
 
+# --parked beside a --status no parked task can carry is refused, not
+# answered with an empty listing at exit 0 (task #188): §5's tasks CHECK
+# permits a non-empty parked only on OPEN and NEEDS-TRIAGE.
+expectexit 0 selftracked park 1 --why 'waiting on the owner'
+expectexit 1 selftracked list --status DONE --parked
+stderr '"code":"usage"'
+stderr 'cannot be combined with --parked'
+stderr 'OPEN or NEEDS-TRIAGE'
+! stdout '#1'
+expectexit 1 selftracked list --status LABEL --labels --parked
+stderr 'cannot be combined with --parked'
+# The two legal statuses and the bare flag are unaffected.
+expectexit 0 selftracked list --status NEEDS-TRIAGE --parked
+stdout '#1 t'
+expectexit 0 selftracked list --status OPEN --parked
+! stdout '#1'
+expectexit 0 selftracked list --parked
+stdout '#1 t'
+expectexit 0 selftracked unpark 1
+
 # ready: OPEN, unparked, deps terminal. #1 is NEEDS-TRIAGE — not ready.
 expectexit 0 selftracked ready
 ! stdout '#1'

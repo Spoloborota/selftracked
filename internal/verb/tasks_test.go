@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -605,5 +607,40 @@ func TestInReviewExitTriggerStillAdmitsWhitespace(t *testing.T) {
 	if _, err := db.ExecContext(t.Context(),
 		`UPDATE tasks SET status = 'OPEN', status_note = '' WHERE id = 1`); err == nil {
 		t.Fatal("an EMPTY verdict must still be refused by tasks_inreview_exit_note")
+	}
+}
+
+// parkedCheck reads the parked CHECK's status allow-list out of the DDL:
+// the clause through the closing parenthesis of its IN list.
+var parkedCheck = regexp.MustCompile(`CHECK \(parked = '' OR status IN \(([^)]*)\)`)
+
+// parkedStatusToken is one quoted status inside that list.
+var parkedStatusToken = regexp.MustCompile(`'([^']*)'`)
+
+// TestParkableStatusesMatchTheSchema keeps `parkableStatuses` honest against
+// ddl.sql (task #188, amendment
+// `a-parked-filter-names-only-the-statuses-that-can-be-parked`). The
+// constant exists so `list --parked` can refuse a `--status` no parked task
+// can carry, and so the refusal can PRINT the domain — which means the
+// constant and the CHECK state the same domain in two languages. A status
+// added to the CHECK and not here would be refused by a door the schema
+// admits; one removed from the CHECK and not here would be offered by a
+// door the schema forbids, and the empty listing at exit 0 this guard was
+// built to remove would come back under the guard's own cover.
+func TestParkableStatusesMatchTheSchema(t *testing.T) {
+	t.Parallel()
+
+	matches := parkedCheck.FindAllStringSubmatch(schema.DDL(), -1)
+	if len(matches) != 1 {
+		t.Fatalf("ddl.sql declares %d parked CHECKs, want exactly 1", len(matches))
+	}
+
+	toks := parkedStatusToken.FindAllStringSubmatch(matches[0][1], -1)
+	got := make([]string, 0, len(toks))
+	for _, tok := range toks {
+		got = append(got, tok[1])
+	}
+	if !slices.Equal(got, parkableStatuses) {
+		t.Errorf("ddl.sql's parked CHECK allows %v, parkableStatuses has %v", got, parkableStatuses)
 	}
 }
