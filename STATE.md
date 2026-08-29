@@ -8,12 +8,13 @@ _none_
 
 ## Task queue
 
-- open: 19
+- open: 18
 - in review: 4
 - needs triage: 0
 
 ## Recent activity
 
+- `2026-08-29T21:13:26Z` #180 set-status: Amendment a-durable-artifact-is-read-from-one-instant: proposal d41f7e0, applied bb4b3c3 (spec 3.111, test-design rev 56). schema.BeginRead + schema.Queryer; standalone dump and verify read inside one deferred read-only transaction, rolled back before any output; write pipeline untouched; prime's divergenceReport is #214. Critic round: A-1 (rules' own Querier/RowsQuerier interfaces, count 34) and B-1 (tx must close before the stdout write) applied. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T20:33:09Z` #215 park: Deferred behind #177's landing; harness-only follow-up the owner may fold or drop
 - `2026-08-29T20:32:58Z` #215 unpark: auto-cleared by status transition
 - `2026-08-29T20:32:58Z` #215 set-status
@@ -23,4 +24,3 @@ _none_
 - `2026-08-29T20:16:17Z` #214 create: prime's divergence report serializes the live database untransacted (same class as #180); note: Found by #180's context pass 2026-08-29: internal/verb/prime.go divergenceReport calls dump.Serialize against the plain OpenRead pool, the same untransacted pattern #180 fixes for the standalone dump and verify verbs; #2 folded only prime's count+list pair and did not touch this call. Successor step of #180's own direction (dump and verify first, then prime/state): wrap the report's serialize in the same read transaction helper #180 introduces. Not folded into #180 by the owner's stated order.
 - `2026-08-29T19:54:12Z` #209 set-status: Landed: proposal 19c45cf, applied 4b509de (spec 3.110, test-design rev 55, entity-ref rev 36); R17 timestamp-form ident on the four remaining stamp columns, normalizeGit year bound; independently verified, make gates exit 0
 - `2026-08-29T19:18:44Z` #210 set-status: Landed: proposal 05f3ce2, applied a44c2bd (spec 3.109, test-design rev 54, entity-ref rev 35); import canonicalizes close_sweep to the UTC day and refuses unparseable/out-of-range-year values with the date token, R17 dayOnlyDefect on epics.close_sweep; independently verified, make gates exit 0
-- `2026-08-29T17:56:52Z` #213 set-status: Triaged on creation: residue named by the text-mode amendment's Fork 4; a contract question for its own amendment.
