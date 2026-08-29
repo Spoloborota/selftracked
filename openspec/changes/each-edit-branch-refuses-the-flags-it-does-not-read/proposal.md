@@ -440,6 +440,40 @@ not three.
    prose set against a code set.
 5. `go test ./internal/... ./test/...` — green, no collateral.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Proposal `94e846f`; applying commit `616737f` — 4 files, 119 insertions, 14
+deletions (`git show 616737f --stat`): `docs/v0-spec.md`,
+`docs/v0-test-design.md`, `docs/v0-entity-state-reference.md`,
+`test/surface/surface_test.go`. Bookkeeping `5686b5f` (#189 DONE,
+"independently verified").
+
+**Landed shape.** Spec revision 3.115 (`docs/v0-spec.md:13`), §6.2's `edit`
+row gains the "Each reference kind reads only its own flags" clause
+verbatim as drafted (`docs/v0-spec.md:2168`, the sentence beginning "Each
+reference kind reads only its own flags"). Test-design revision 61
+(`docs/v0-test-design.md:3`), `TC-EPIC-178` present
+(`docs/v0-test-design.md:1357`), the three-domain row as drafted.
+Entity-reference revision 39 (`docs/v0-entity-state-reference.md:3`),
+`SS-60` marked "Withdrawn — answered"
+(`docs/v0-entity-state-reference.md:671`). Subtest
+`task-branch-refuses-story-and-epic-flags` added
+(`test/surface/surface_test.go:650`).
+
+**Deviations from the proposal as drafted:** none — the four changed files
+match "What changes" §§1-3 and "Test obligations" item 1 exactly; no
+production code touched, consistent with the "No production code change"
+commitment.
+
+**Verification evidence.** `go test ./test/surface/... -run
+TestEditRefusesCrossDomainFlags -count=1` (re-run now) → `ok
+github.com/Spoloborota/selftracked/test/surface 0.497s`, exit 0.
+`python3 scripts/check-test-design.py --manifest test/expected-fail.txt`
+(re-run now) → `OK: 1776 cases, 28 prefixes`, exit 0. `make gates` exit 0
+is the independent verifier's result, recorded in bookkeeping commit
+`5686b5f` ("independently verified"); not re-run in this addendum pass.
+
+**Residue.** The proposal's own "not checked" surfaces — `PROMPT.md`, the
+README, and the generated CLI help for the same per-kind flag statement —
+remain unverified, as the proposal disclosed under "What this change does
+NOT do".
