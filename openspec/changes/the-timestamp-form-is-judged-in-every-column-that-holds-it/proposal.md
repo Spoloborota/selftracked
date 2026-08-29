@@ -896,6 +896,107 @@ landing's with its "Revision N records …" paragraph, and
 `docs/v0-entity-state-reference.md`'s header one revision higher with
 its "**Revision N** applies …" paragraph.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Proposal `19c45cf`; applying commit `4b509de` — ten files, 415 insertions,
+42 deletions (`git show --stat 4b509de`). Bookkeeping `5e17e0f` (#209 DONE).
+Citations below are the **landed** ones, re-derived from the committed files
+at that commit.
+
+1. **`internal/rules/r17.go`, four bindings on `textScans`.** `tasks`'
+   `created_at`/`updated_at` (`:86-87`), `worklog`'s `date` (`:108`) and
+   `events`' `at` (`:134`) each gain `quote: textrules.SlugMax, ident:
+   canonTimeDefect` — the same predicate `epics.created_at` already
+   carries, no new function. The doc comment on `ruleR17` (`:27-28`) no
+   longer says "three clauses"; it now reads "every clause section 7
+   lists, one spelling" — the count itself would have gone stale at the
+   next amendment, so the amendment retired it rather than incrementing
+   it.
+2. **`internal/verb/import_dates.go`, the git leg's year bound.**
+   `normalizeGit` (`:294-300`) adds `|| !yearInStoredForm(t)` to its
+   existing parse-error branch — the same `unparseable git author date`
+   error, the same `bounded()` clip, no new error shape. The doc comment
+   above it (`:281-291`) states the disqualification explicitly: `ok=false`
+   from `authorDate`, the sha appended to `unresolved`
+   (`internal/verb/import_dates.go:175`) exactly as an unparseable date
+   already is, feeding the pre-existing R5 warning path — this amendment
+   does not touch that path and asserts nothing new about it.
+3. **New/renamed tests, landed as drafted.** `TestR17TimestampFormInEveryStampColumn`
+   and `TestR17StampColumnsPartitionAndRange` (`internal/verify/r17_test.go:565`,
+   `:598`) drive `TC-OBS-136`–`TC-OBS-139` over a new fixture,
+   `r17StampSeed` (`:82-135`) — one lawful row per newly-bound column, each
+   on its own distinct anchor so a shared literal cannot mask a missing
+   binding; `TestR17GreenOnTheStampSeed` (`:647`) asserts the seed's own
+   rows leave R17, R4, R8 and R12 all silent. `TestNormalizeGitYearBound`
+   (`internal/verb/normalize_git_test.go:44`) carries both the
+   high/low-boundary refusal legs and the in-range neighbours, and
+   `TestImportGitDateOutsideTheStoredYearRange`
+   (`internal/verb/import_test.go:242`) is the call-site leg, asserting
+   the explicit date wins with `source == srcExplicit`; all three live
+   under `TC-IMP-99` (`docs/v0-test-design.md:3665`), which names both the
+   unit legs and the call-site leg in one row rather than splitting them.
+4. **`internal/cli/script_test.go` and `internal/verify/verify_test.go`,
+   fixtures re-dated to the stored form.** `seeddb`'s scripted scenario
+   (`internal/cli/script_test.go:203-204`) moves `tasks.created_at`,
+   `tasks.updated_at` and `events.at` off the `'d'` placeholder onto
+   `2999-01-01T00:00:00Z`, three values. `TestR12MatchingEventGreen`
+   (`internal/verify/verify_test.go:576-644`) re-dates fifteen `'d'`
+   literals across its seven cases' `events.at`, `tasks.created_at`/
+   `updated_at` and `worklog.date` columns to the same
+   `2999-01-01T00:00:00Z`; `TestPopulatedTrackerNoRed` (`:1196-1201`)
+   re-dates five — two tasks' `created_at`/`updated_at` pairs and one
+   `events.at` — to `2020-01-03T00:00:00Z`. Neither test's own subject
+   (R12's matching-event logic; the populated-tracker no-red baseline)
+   changed; each fixture merely stopped tripping the widened R17.
+5. **Spec 3.110** (`docs/v0-spec.md:13`, history entry `:997-1024`). §7's
+   R17 row (`docs/v0-spec.md:2212`) gains the four columns inline and
+   replaces the residue clause with a completeness statement — "Every
+   ungated date column is now covered … No date column in the schema is
+   left outside R17's date-shape check" — and states why
+   `epics.created_at` was checked first: "`epics.created_at` was checked
+   first because R10's trigger (b) now anchors on it", plus a half-sentence
+   on `events.at`'s permanence, "a permanence argument for `events.at` in
+   particular, whose append-only triggers make a stored value final."
+6. **Entity-ref rev 36** (`docs/v0-entity-state-reference.md:3`).
+   Revision-36 paragraph at `:607-619`: E-TASK's field 3 gains the form
+   guard on `created_at`/`updated_at`, E-WORKLOG's on `date` with a note
+   on the git-leg bound, and E-EVENT's `at` sentence gains its detection
+   half — the three riders each landed inline at the field, per-entity, not
+   gathered as a single new paragraph.
+7. **Test-design rev 55** (`docs/v0-test-design.md:3`, "As of revision 55"
+   line `:3945`). **1765 cases** across **28 section prefixes**, matching
+   `check-test-design`'s own count.
+
+**Choices, disclosed, beyond the proposal's letter:**
+- §7's reason clause for checking `epics.created_at` first is rephrased
+  rather than left as the proposal drafted it — "`epics.created_at` was
+  checked first because …" plus the `events.at` permanence half-sentence,
+  both confirmed in the landed row above.
+- The `normalizeGit` unit legs (high/low boundary, in-range neighbours) sit
+  inside `TC-IMP-99` alongside the call-site leg rather than as a separate
+  test-design row.
+- The four-column fixture seeds in a new `r17StampSeed`
+  (`internal/verify/r17_test.go:82-97`), distinct from `r17Seed` and
+  `r17SweepSeed`; canonicity of that seed is asserted by
+  `TestR17GreenOnTheStampSeed`, a row with no test-design id of its own —
+  it backs `TC-OBS-136`–`139`'s shared premise rather than standing as an
+  obligation.
+- A disqualified git leg's sha lands in the pre-existing `unresolved` slice
+  (`internal/verb/import_dates.go:175`), which feeds the pre-existing R5
+  warning path; this amendment does not assert anything about that path
+  and does not change it.
+- `TestImportGitDateOutsideTheStoredYearRange` forges the year-9999 commit
+  through git's raw `@253402315200 -0500` author-date form
+  (`internal/verb/import_test.go:244-246`) because `git commit` refuses the
+  ISO spelling of a year that large outright.
+
+**Verification status.** Independently verified: `make gates` exit 0,
+`check-test-design` reports `OK: 1765 cases, 28 prefixes`. The verifier's
+one finding — the stale `ruleR17` doc comment counting clauses ("One rule,
+three clauses, one spelling") — was reworded before the commit to name no
+count at all ("every clause section 7 lists, one spelling"), matching the
+landed comment (`internal/rules/r17.go:27-28`). The verifier confirmed
+obligation 5's pre-amendment-red claim by reading the test rather than by
+an independent revert-and-rerun: the implementer reported 28 failures with
+the bindings reverted, and that count is the implementer's own report, not
+a re-derived one.
