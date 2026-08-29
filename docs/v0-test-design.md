@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 59, 2026-08-29.
+Revision 60, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -932,6 +932,18 @@ exit, which `TC-PAIR-30` owns. `TC-PAIR-29` is **not** moved: it pins a bare
 touch, and neither are the eleven rc-triage rows of §5.6 — the new check sits
 after the triage and answers non-divergently for them. §13's counts are
 recomputed by the script, which also checks them.
+
+Revision 60 records the fix for task **#178**, a documentation correction and
+not an amendment: `TC-TLINK-01` still attributed the repeat `rel add`'s refusal
+to the composite PRIMARY KEY as an `X:check` abort, where since the amendment
+`constraint-refusals-compose-their-messages` the verb pre-check
+`refuseExistingEdge` (`internal/verb/relations.go`) refuses it first, with code
+`constraint` and a composed message naming both endpoints and the type and
+pointing at `rel rm`, the PRIMARY KEY left as an unsurfaced backstop — the
+attribution `SS-63` already carries. **One row is REWRITTEN.**
+`TC-TLINK-01` is re-worded to that mechanism and re-cited to `spec:§6.1`
+beside `spec:§5.6`; no row is added, deleted or reclassified, and §13's counts
+do not change.
 
 
 ## 1. How to read this document
@@ -2048,7 +2060,7 @@ both. The `rel rm` half is a different cell and carries one row
 
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
-| TC-TLINK-01 | E-TLINK / Identity — composite PK | contract | unit | `rel add A depends B` → repeat the same call → the second is refused by the PRIMARY KEY on `(from_task, to_task, type)`, a `X:check` abort, exit 1 | `spec:§5.6` |
+| TC-TLINK-01 | E-TLINK / Identity — composite PK | contract | unit | `rel add A depends B` → repeat the same call → the second is refused by the verb pre-check `refuseExistingEdge` (`internal/verb/relations.go`), a `X:verb` abort, code `constraint`, exit 1, the composed message naming both endpoints and the type and pointing at `rel rm`; the composite PRIMARY KEY on `(from_task, to_task, type)` stays the backstop and its raw text is not surfaced | `spec:§5.6`, `spec:§6.1` |
 | TC-TLINK-02 | E-TLINK / Identity — PK third component | contract | cli | `rel add A depends B` then `rel add A relates B` → both accepted; two rows exist for the same ordered pair | `spec:§5.6` |
 | TC-TLINK-03 | E-TLINK / `type` domain — `depends` | contract | cli | tasks A, B → `rel add A depends B` → row created with `type='depends'`, exit 0 | `spec:§5.6`, `spec:§6.2` |
 | TC-TLINK-04 | E-TLINK / `type` domain — `relates` | contract | cli | tasks A, B → `rel add A relates B` → row created with `type='relates'`, exit 0 | `spec:§5.6`, `spec:§6.2` |
@@ -4053,7 +4065,7 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 59: **1775 cases** across 28 section prefixes —
+As of revision 60: **1775 cases** across 28 section prefixes —
 `contract` 1551, `char` 176, `regression` 48, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
