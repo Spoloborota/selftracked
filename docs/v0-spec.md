@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.93 — for owner review.**
+Status: **DRAFT, revision 3.94 — for owner review.**
 
 ## Revision history
 
@@ -650,7 +650,30 @@ verb, no new flag, no verb arity change, no `--json` success document
 changes, no `verify` rule moves
 (`a-given-flag-carries-text`, §6.2; owner ruling
 **adjudicated 2026-08-13** on task #172)
-(rev 3.93) → this revision.
+(rev 3.93) → blank text names its invisible set: §6.1's conventions gain a
+bullet defining what a free-text flag value "carrying text" is, the claim
+sixteen door refusals were already making and the predicate behind them
+was not keeping. A title of nothing but a zero-width space was stored and
+no surface could find it, `strings.TrimSpace` trimming the Unicode
+`White_Space` property alone; the predicate now trims and then walks, and
+a value carries no text when EVERY remaining rune is in an enumerated
+invisible set — the whole `Cf` format class, the C1 controls
+`U+0080`–`U+009F`, the variation selectors `U+FE00`–`U+FE0F` and
+`U+E0100`–`U+E01EF`, the Hangul fillers `U+115F`, `U+1160`, `U+3164`,
+`U+FFA0`, and the blank braille pattern `U+2800`, and nothing else. One
+visible rune makes the whole value text, so an emoji ZWJ sequence, an
+internal ZWNJ and a combining mark on a base all still pass. It is a
+flag-door rule: **§8.1's write-time gate and R17 are untouched**, their
+set staying C0 plus DEL by the ratified decision
+`the-control-character-gate-names-its-set`, and a C1 control therefore
+remains storable through `import`, `load` and raw SQL while being refused
+at a flag door. No refusal message, code or exit status changes, no
+normalization is added, no `verify` rule gains a clause and no tracker
+holding such a value goes red, no schema change, no schema-version bump,
+no new verb, no new flag, no `--json` document changes
+(`blank-text-names-its-invisible-set`, §6.1; owner ruling
+**adjudicated 2026-08-13** on task #173)
+(rev 3.94) → this revision.
 
 ## Markers and provenance
 
@@ -1435,6 +1458,33 @@ CREATE VIEW v_backlog AS
   flag reads it as not given. Clearing a stored field therefore always
   travels a dedicated route (e.g. `set-status` without `--note` blanks the
   note), never an empty value.
+- **Text at a flag door** (amendment `blank-text-names-its-invisible-set`):
+  a free-text flag whose door requires a value "carrying text" refuses a
+  value that carries none, as a `usage` refusal at exit 1 writing nothing —
+  and a value carries no text when, after leading and trailing **white
+  space** is trimmed, every remaining rune is **invisible**. The invisible
+  set is enumerated, not inferred from a Unicode category shortcut:
+  general category **Cf** (format), taken as a whole class, so the
+  zero-width space, the zero-width non-joiner and joiner, the word joiner,
+  the byte-order mark, the soft hyphen, the Mongolian vowel separator
+  `U+180E` and every bidi control are members; the **C1 controls**
+  `U+0080`–`U+009F`; the **variation selectors** `U+FE00`–`U+FE0F` and
+  `U+E0100`–`U+E01EF`; the **Hangul fillers** `U+115F`, `U+1160`, `U+3164`
+  and `U+FFA0`; and the **blank braille pattern** `U+2800`. Nothing else —
+  a rune outside that list is text, whatever it renders as. The rule fires
+  only when **every** remaining rune is invisible, so one visible rune
+  makes the whole value text: an emoji built from a ZWJ sequence, a word
+  carrying an internal ZWNJ, and a letter carrying a combining mark all
+  pass. It is a **flag-door** rule and stands nowhere else: `config set
+  production_globs`' whitespace opt-out is a positional operand (§6.2) and
+  is untouched; `import`'s corpus reaches it at the one place rev 3.93
+  already joined to the flag doors — the `criteria[]` text, one field with
+  one set of refusals across both surfaces (§10) — and nowhere else; and it
+  is
+  **not** §8.1's write-time gate — that gate's set is C0 plus DEL and stays
+  exactly that (R17), because the two protect different claims: §8.1
+  protects the dump's one-line-per-row grammar, this rule protects the
+  claim that a stored value records something.
 - Write verbs: version gate (§8.6 — every verb begins with it) → check
   dump-divergence sidecar (§8.4) → EXCLUSIVE connection →
   transaction (mutate + events) → commit → regenerate `dump.sql` + `STATE.md`

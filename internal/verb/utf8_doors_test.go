@@ -185,6 +185,52 @@ func TestEpicDissolveValidatesWhyAtTheDoor(t *testing.T) {
 	requireUnchanged(t, dir, wantDump, wantState)
 }
 
+// zwsp is U+200B, one member of §6.1's enumerated invisible set: a value of
+// nothing but this satisfies every non-empty CHECK the schema declares and
+// renders as nothing in a terminal. Spelled as an escape on this file's own
+// convention.
+const zwsp = "\u200b"
+
+// TestCreateRefusesAnInvisibleOnlyTitle is the door half of the amendment
+// `blank-text-names-its-invisible-set` (task #173): a title that is nothing
+// but invisible runes is refused where it used to be stored, and the
+// unchanged derived pair is what proves the refusal came before the write.
+// The positive control in the same test is the case a widening must not
+// break — one visible rune beside the same invisible one is text.
+func TestCreateRefusesAnInvisibleOnlyTitle(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	seedInstance(t, dir)
+	runVerb(t, verbCreate, "--title", "a task the derived pair is written for")
+
+	wantDump, wantState := derivedPair(t, dir)
+
+	code, gotCode, msg := runVerbRefused(t, verbCreate, "--title", zwsp)
+	if code != refusal {
+		t.Errorf("exit = %d, want %d (§6.1 fixes a verb-body refusal at 1)", code, refusal)
+	}
+	if gotCode != "usage" {
+		t.Errorf("code = %q, want %q", gotCode, "usage")
+	}
+	// The message is the one the door already carried; this amendment
+	// changes no refusal wording.
+	if msg != "create requires --title carrying text" {
+		t.Errorf("message = %q, want the door's existing refusal", msg)
+	}
+	requireSafeMessage(t, msg)
+	if strings.Contains(msg, zwsp) {
+		t.Error("the refusal echoed the invisible rune it reports")
+	}
+	requireUnchanged(t, dir, wantDump, wantState)
+
+	// The positive control: the same rune beside a visible one is text.
+	runVerb(t, verbCreate, "--title", "a"+zwsp)
+	dumpText, _ := derivedPair(t, dir)
+	if !strings.Contains(dumpText, "a"+zwsp) {
+		t.Error("a value mixing a visible rune with an invisible one did not reach the dump verbatim")
+	}
+}
+
 // TestImportRefusesAnInvalidUTF8Corpus is mechanism 2: the corpus is judged
 // as bytes above the reader selection, so both readers are covered by one
 // check. The md-table half would also have been caught at the write-time gate

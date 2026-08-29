@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 37, 2026-08-29.
+Revision 38, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -994,6 +994,7 @@ its own repair.
 | TC-CRIT-81 | `E-CRIT / correction: kind flip, runnable → attested` | contract | cli | runnable criterion edited into attested prose → `criteria met` accepts it and `criteria check` no longer executes it; this is the repair for a bare-`$ ` row seated by `import` or `load`, which is otherwise unsettleable | spec:§5.4, §6.2, §10, #65 |
 | TC-CRIT-82 | `E-CRIT / correction: --json success shape` | contract | cli | `criteria edit … --json` → stdout parses as ONE document carrying exactly `epic`, `seq`, `action` and `met`, nothing beside it, its keys carrying what the text line says and agreeing with the stored row | spec:§6.1, #65 |
 | TC-CRIT-83 | `E-CRIT / correction: the registry sweep still passes` | contract | unit | the registry-walking `--json` sweep run with a fourth `criteria` sub registered → it still passes; it asserts flag PRESENCE and never document content, which is why TC-CRIT-82 exists beside it | spec:§6.1, #65 |
+| TC-CRIT-84 | `E-CRIT / correction: criterion text carrying no text` (amendment `blank-text-names-its-invisible-set`); the `criteria add --text`/`--criterion` and `criteria edit` doors | contract | cli | `criteria edit epic:SLUG N --text <one zero-width space>` and the same value at `criteria add` → both refuse `usage` at exit 1 with the door's EXISTING message, unchanged in wording and naming no rune, and the tracked `dump.sql`/`STATE.md` pair is byte-identical across the refusal — the row that keeps this door from stating a narrower rule than the predicate behind it, its blank case having been whitespace-only until §6.1's invisible set widened it. The value is built from an ESCAPED literal, never pasted. The bounds in the same case: `--text "a"` followed by a zero-width space still writes at exit 0 and stores the value VERBATIM, invisible rune included (this rule admits, it never edits), and `epic_criteria`'s `CHECK (criterion <> '')` is asserted as the WEAKER guard it remains — a raw INSERT of an invisible-only criterion still passes it, the schema being unedited by this amendment | spec:§6.1, spec:§5.4, spec:§6.2, #173 |
 
 
 ### 3.3 TC-STORY — E-STORY (the reference §5.3)
@@ -3369,6 +3370,7 @@ obligations, as `TC-REG-06` is over #98's items.
 | TC-REG-32 | `#22` — `spec:§6.2 / list [--epic SLUG]` and `/ ready [--epic SLUG]`; `E-TASK` read surface | regression | cli | `list --epic` and `ready --epic` over an epic that exists and one that does not: an unknown slug refuses `not-found` at exit 1 with empty stdout, where both flags used to append an equality test with no existence check and answer at exit 0 — indistinguishable from "this epic has no tasks"; a malformed slug takes the SAME refusal, existence being the one rule and no second shape gate standing at these two doors; `epic:<existing>` returns exactly the rows the bare form returns at exit 0; `--epic ""` stays §6.1's absent-flag sentinel and lists everything at exit 0 (the sentinel's negative control); and `--epic epic:` — the value that becomes empty BY the strip — refuses `usage` at exit 1 with empty stdout, the case whose regression is silent, an unrefused `epic:` printing the whole backlog at exit 0 | `#22`, `spec:§6.2`, `spec:§6.1` |
 | TC-REG-33 | `#31` — `spec:§6.2 / list [--status S] … [--labels]`; `E-TASK` read surface, the LABEL marker class | regression | cli | `list --status LABEL` with and without `--labels` over a fixture carrying one LABEL row and one ordinary task: without the flag the verb refuses `usage` at exit 1 with empty stdout and a message naming BOTH `--status LABEL` and `--labels` (asserted on the message, a refusal naming neither flag being the failure mode the guard exists to prevent), where it used to append `AND status <> 'LABEL'` ahead of the `--status` equality test and answer the unsatisfiable pair with an empty listing at exit 0; `--status LABEL --labels` returns the marker row at exit 0 and not the ordinary task (the positive control, without which the suite cannot tell this change from one that broke `--status LABEL` outright); the bare `list` and `--labels` alone are unchanged, the first hiding the marker row and the second widening to it without filtering (the negative controls, which `internal/cli/testdata/tasks-read.txtar` pins in the same script); ORDERING is asserted in the same case — `--status LABELS --labels`, a typo inside the vocabulary's neighbourhood, takes the VOCABULARY refusal whose message prints the seven statuses, while `--status LABEL` takes the combination refusal, the two messages differing; `--status ""` stays §6.1's absent-flag sentinel, listing everything at exit 0 with LABEL still hidden; `list --status LABEL --epic no-such-epic` refuses with the LABEL message and never names the epic, the guard standing before the `Read` that opens the database while `checkEpicFilter` runs inside it; and the tracked `dump.sql`/`STATE.md` pair is byte-identical after every refusal, the way `TC-REG-02`'s RowsAffected sweep asserts it for the `not-found` doors. `TC-REG-32` (#22's `--epic` row) and `TC-REG-06` item (2) (#98's vocabulary row) share this verb and none of this row's clauses, and are NOT rewritten | `#31`, `spec:§6.2`, `spec:§6.1` |
 | TC-REG-34 | `#172` — `spec:§6.2` signature-conventions preamble, the given-but-blank half of §6.1's flag-presence rule; `E-TASK` invariant (c) and its accepted residue | regression | cli | the half `TC-REG-30` does not carry, for the seven doors that tested emptiness NOT AT ALL plus the corpus door the ruling sends with them. NEGATIVE CONTROLS, which are what keep this change from turning seven optional flags into required ones: each door with the flag OMITTED writes at exit 0; each with the flag carrying REAL text writes at exit 0 and stores the value VERBATIM, leading and trailing whitespace included (`blankText` decides admission, it never edits); and `--note ""`, the explicit empty string, behaves exactly as omission does, §6.1's absent-flag sentinel being untouched by this amendment. ORDERING at `set-status`: `#N DONE --note '   '` and `#N WONT-DO --note '   '` take `constraint` with the closing-note message — `requireClosingNote` runs FIRST and a `usage` there would mean the new screen overtook it — while every non-closing target takes `usage`, and `#N OPEN` with NO `--note` from IN-REVIEW takes the trigger's `constraint` refusal unchanged, the absent-flag case never reaching the new screen. RENDER at `rel add`, mechanical fix 1, asserted on the detail STRING and not on an exit code, only the string showing it: a note-less add emits `add relates #NN` with no trailing `": "`, where it used to emit a colon followed by invisible bytes, and a real note still emits `add relates #NN: <note>` with the note's own padding intact. CORPUS door: a JSON corpus whose `criteria[]` row carries `"text":"   "` is refused `usage` at exit 1 with nothing inserted, in the message and locator the absent-text shape already takes — `epics[] row N (epic "SLUG") criteria[] row M carries no criterion text; supply "text", or "criterion", the corpus's historical spelling` — and the alias spelling `"criterion":"   "` takes the identical refusal, the two spellings being one field; the locator's indices are asserted on a corpus whose SECOND epic's SECOND criterion is the blank one, proving they are the corpus's 1-based positions and not the loop's; `"text":""` keeps its refusal unchanged in class, message and locator, and `"text":"a real criterion"` still imports at exit 0 — together the assertion that this widened a predicate and did not rewrite a door. RESIDUE, asserted as OPEN: `internal/schema/ddl.sql`'s trigger `tasks_inreview_exit_note` is NOT edited and still tests bare emptiness, so a whitespace-only `status_note` written off the verb path passes it, while an EMPTY one is still refused — the `TRIM` edit being schema text §8.5 requires to byte-equal the compiled-in canonical DDL, parked against the first §8.6 schema-version bump, and asserted here so the accepted gap is a measured fact this suite would notice being silently closed or widened | `#172`, `spec:§6.2`, `spec:§6.1`, `spec:§10` |
+| TC-REG-35 | `#173` — `spec:§6.1`'s new text-at-a-flag-door bullet, the enumerated invisible set; the free-text flag doors of `E-TASK`, `E-EPIC`, `E-STORY` and `E-CRIT` that `TC-REG-30` and `TC-REG-34` already enumerate | regression | cli | the class those two rows state for WHITE SPACE, re-asserted for the runes white space does not cover: a flag value that is nothing but INVISIBLE runes is refused at exit 1, writing nothing, and its message is the door's existing one, BYTE-IDENTICAL and naming no rune — the deliberate trade, an operator learning that the value carries no text and not which rune made it so. Every hostile value is built from an ESCAPED literal and never pasted, on `internal/verb/utf8_doors_test.go`'s convention: no tracked file in this repository holds these runes. The set is asserted ONE CASE PER CLASS AND PER NAMED SINGLETON, so a predicate that lost one clause is a failure and not a silent narrowing — the `Cf` class (`U+200B`, `U+200C`, `U+200D`, `U+2060`, `U+FEFF`, `U+00AD`, `U+200E`, `U+202A`, `U+180E`), the C1 controls (`U+0080`, `U+009F`), the variation selectors (`U+FE00`, `U+FE0F`, `U+E0100`, `U+E01EF`), the Hangul fillers (`U+115F`, `U+1160`, `U+3164`, `U+FFA0`) and the blank braille pattern (`U+2800`), each alone and all of them mixed together. THE HALF THAT MATTERS is the negative control, without which this row cannot tell the amendment from one that refused everything: `a` followed by `U+200B`, `U+200B` followed by `a`, `e` followed by the combining acute `U+0301`, an emoji ZWJ sequence, a word carrying an internal `U+200C`, a CJK ideograph, and a Hangul filler beside a real syllable all write at exit 0 and reach the dump VERBATIM, invisible runes included — this rule admits, it never normalizes. Runes deliberately OUTSIDE the set are asserted outside it: the lone combining grapheme joiner `U+034F` and a private-use code point are text, and `U+0000` and `U+007F` are `validateText`'s C0-plus-DEL set and take `control-chars` under their own name, the disjointness that keeps §8.1's ratified gate (R17) unmoved by this amendment. The white-space cases `TC-REG-30` already carries stay green unchanged — the empty string, three spaces, `U+00A0`, `U+2028` — and `U+0085` NEL, the one member of both sets, is asserted blank on either path. THE DOOR half, on `create --title`: exit 1, `{"code":"usage"}`, the message `create requires --title carrying text`, and the derived pair byte-identical after, a refusal that wrote a row not being a refusal. BOUNDS: `config set production_globs` with an invisible-only value is NOT this predicate's business and is not made the sanctioned opt-out either, that opt-out being white space at a positional operand; and no `verify` rule gains a clause, so a tracker already holding an invisible-only value stays green — the residue this amendment deliberately leaves, repaired only by `edit` | `#173`, `spec:§6.1`, `spec:§8.1`, `spec:§7 R17` |
 
 
 ## 11. The sequence suite — the 1-switch escalations
@@ -3462,13 +3464,13 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 37: **1695 cases** across 28 section prefixes —
-`contract` 1483, `char` 178, `regression` 34, and no `pending` row left.
+As of revision 38: **1697 cases** across 28 section prefixes —
+`contract` 1484, `char` 178, `regression` 35, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
 | TC-EPIC | 169 | TC-SALT | 19 |
-| TC-CRIT | 83 | TC-DB | 74 |
+| TC-CRIT | 84 | TC-DB | 74 |
 | TC-STORY | 112 | TC-SIDE | 55 |
 | TC-WLOG | 48 | TC-SKIP | 23 |
 | TC-TASK | 201 | TC-HOOKS | 56 |
@@ -3480,7 +3482,7 @@ As of revision 37: **1695 cases** across 28 section prefixes —
 | TC-EVENT | 49 | TC-IMP | 83 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
-| TC-REG | 34 | TC-SW | 21 |
+| TC-REG | 35 | TC-SW | 21 |
 
 The `pending` class is EMPTY as of revision 16: every routed amendment task
 it traced to has landed (#132 landed, its five rows now `contract`; #133
@@ -3495,14 +3497,18 @@ with them; the owner design rulings #142 and #146 landed as one R12 code
 change, #135's facet (b) row TC-IMP-07 with the first and TC-TASK-153 with
 the second).
 The `regression` rows trace to #93–#98 and #101–#123, one row per task, plus
-five filed outside the two audits, each named in §10: #163 — the residue
+six filed outside the two audits, each named in §10: #163 — the residue
 register's continuation of #98's item (7) — #43 and #22, the pair the
 amendment `every-door-takes-the-form-the-tool-prints` carries together,
 #31, whose row the amendment `a-status-filter-reaches-the-rows-it-names`
 lands as the third `list`-filter refusal beside those two, and #172, whose
 row the amendment `a-given-flag-carries-text` lands as the second half of
 #163's class — the doors that tested emptiness not at all, which #163's
-sweep over an existing spelling could not see. #172 is the one of the five
+sweep over an existing spelling could not see, and #173, whose row the
+amendment `blank-text-names-its-invisible-set` lands as the third: the same
+class of doors, re-asserted for the runes `strings.TrimSpace` never
+reached, with the enumerated invisible set pinned one case per class and
+per named singleton. #172 is the one of the six
 that also REWRITES an existing row: `TC-REG-30`'s enumeration was
 exhaustive, so after the landing it named a strictly smaller set than the
 code enforces, and a list that is wrong is worse than a list that is
