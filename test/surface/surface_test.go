@@ -640,6 +640,46 @@ func TestEditRefusesCrossDomainFlags(t *testing.T) {
 			assert.Contains(t, msg, "do not apply to an epic")
 		}
 	})
+
+	// The third branch, added by the amendment
+	// `each-edit-branch-refuses-the-flags-it-does-not-read`: a task
+	// reference takes --title/--note/--epic/--detach, so the story and epic
+	// flags are its foreign set. The screening lands ahead of the branch's
+	// own presence check and ahead of every write, so each foreign flag is
+	// given alone and nothing is written.
+	t.Run("task-branch-refuses-story-and-epic-flags", func(t *testing.T) {
+		inst.MustRun("create", "--title", "a task the foreign flags are aimed at")
+
+		dump := filepath.Join(inst.Dir, ".selftracked", "dump.sql")
+		state := filepath.Join(inst.Dir, "STATE.md")
+		dumpBefore, err := os.ReadFile(dump)
+		require.NoError(t, err)
+		stateBefore, err := os.ReadFile(state)
+		require.NoError(t, err)
+
+		for _, flag := range [][]string{
+			{"--goal", "a goal"},
+			{"--dod", "a dod"},
+			{"--consumes", "input"},
+			{"--produces", "output"},
+		} {
+			args := append([]string{"edit", "#1"}, flag...)
+			r := inst.Run(args...)
+			require.Equalf(t, 1, r.Code, "%v: a task takes --title/--note/--epic/--detach and nothing else", args)
+			code, msg := errorMessage(t, r.Stderr)
+			assert.Equal(t, "usage", code)
+			assert.Contains(t, msg, "--goal/--dod/--consumes/--produces do not apply to a task",
+				"the message names the kind's whole foreign set, not the one flag supplied")
+		}
+
+		dumpAfter, err := os.ReadFile(dump)
+		require.NoError(t, err)
+		stateAfter, err := os.ReadFile(state)
+		require.NoError(t, err)
+		assert.Equal(t, string(dumpBefore), string(dumpAfter),
+			"the refusal precedes every write: no events row, no dump regeneration")
+		assert.Equal(t, string(stateBefore), string(stateAfter), "and no STATE.md touch")
+	})
 }
 
 // TestStoryShowJSONCarriesAnEpisodeArray is residue (3) of task #162: a

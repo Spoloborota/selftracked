@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 60, 2026-08-29.
+Revision 61, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -945,6 +945,25 @@ attribution `SS-63` already carries. **One row is REWRITTEN.**
 beside `spec:§5.6`; no row is added, deleted or reclassified, and §13's counts
 do not change.
 
+Revision 61 records the amendment
+`each-edit-branch-refuses-the-flags-it-does-not-read` (spec rev 3.115, task
+**#189**): §6.2's `edit` row stated the generic signature and said nothing
+about a flag from one reference kind's subset given against another kind's
+reference, while the code has screened all three branches since task **#162**;
+the row now states the three domains and contracts the refusal — `usage`,
+exit 1, before any write, the message naming the kind's whole foreign set.
+**One row is ADDED and none is edited, deleted or reclassified.**
+`TC-EPIC-178` joins the family whose reference-§5.1.2 row already spans both
+doors this regression drives (`edit` of the epic's goal or a story's fields),
+and it is widened past the two branches the existing regression drove to all
+three reference domains. Its no-write half is not decoration: the screening
+lands ahead of the write, so a row asserting only the exit code would go green
+against a branch that refused *after* applying its own flags. The row is
+class `contract`, not `regression`: §10's population is closed by
+construction and #189 is not of it. It is **not** added to
+`test/expected-fail.txt` — the test it pins is already green. §13's counts are
+recomputed by the script, which also checks them.
+
 
 ## 1. How to read this document
 
@@ -1335,6 +1354,7 @@ one case per cell, fourteen write classes across six state columns.
 | TC-EPIC-175 | `E-EPIC / observation: an imported epic's created_at` | contract | cli | epic materialized by `import`, whose `created_at` comes from the deterministic anchor rules and not from the import moment → `epic show SLUG` and `show epic:SLUG`, both renderings → the derived stored value, which is the route R10(b)'s anchor amendment was written for | spec:§6.2, #204 |
 | TC-EPIC-176 | `E-EPIC / observation: created_at is not clipped` | contract | cli | a `created_at` far past §11.1's identifier bound, seatable only through `load` → `epic show SLUG` and `show epic:SLUG`, both renderings → the value renders whole, with no clip marker and no reformatting: §11.1's bound governs the channels that render automatically and in aggregate, and a clipped anchor would name a value no rule uses | spec:§6.2, §11.1, #204 |
 | TC-EPIC-177 | E-EPIC / `epic show`, `show epic:SLUG` and `epic list` — sites 3, 4 and 9 | contract | cli | `goal`, `created_at`, a criterion's text, a story headline and a worklog note each render escaped, through the headline, the anchor line and the four SQL-composed sections. AND THE ARTIFACTS SUB-ROW, the leg that proves the composed-line reading of site 9: an artifact whose `relpath` carries `U+202E` renders escaped inside the composed `class[@scope]:relpath (role)` line with the rest of that line byte-identical, planted by seating the store directly because #208's door refuses only `<` and `&` and admits every other glyph, so an invisible rune in a relpath is a lawful stored value no door stops. `show epic:SLUG` and `epic list` inherit sites 3 and 4 only; the `artifacts:` list `show` composes in Go is fork 2's stated residue and is asserted neither way | `#183`, `#198`, `spec:§11.1`, `spec:§6.2` |
+| TC-EPIC-178 | `E-EPIC / edit's flag domains per reference form` | contract | cli | epic with a story and a task → `edit epic:SLUG/SID --dod D` beside each of `--goal`/`--note`/`--epic`/`--detach`, `edit epic:SLUG --goal G` beside each of `--title`/`--note`/`--dod`/`--consumes`/`--produces`/`--epic`/`--detach`, and the task ref given each of `--goal`/`--dod`/`--consumes`/`--produces` in turn → every call `{"code":"usage"}`, exit 1, the message naming the kind's whole foreign set (`do not apply to a story` / `do not apply to an epic` / `do not apply to a task`) and **no field rewritten on any row**: the screening lands ahead of the write, so a case asserting only the exit code would go green against a branch that refused after applying its own flags | `spec:§6.1`, `spec:§6.2`, `#162`, `#189` |
 | TC-EPIC-144 | `E-EPIC / observation: log epic:SLUG` | contract | cli | epic with create, activate and close events, plus events of another epic → `log epic:SLUG` → only this epic's trail is returned | spec:§6.2 |
 | TC-EPIC-145 | `E-EPIC / observation: prime` | contract | cli | one ACTIVE (with stories in each status), one PAUSED, one BACKLOG epic → `prime` → three disjoint lists: `epics_active[]` with slug, goal and the story tally `{done, in_progress, planned, ready[], blocked[]}`; `epics_paused[]` and `epics_backlog[]` as slugs only | spec:§11.1 |
 | TC-EPIC-146 | `E-EPIC / observation: prime cap` | contract | cli | `prime_cap = k`, then k and k+1 BACKLOG epics and the same for PAUSED → `prime` → both backlog-type lists hold exactly k entries at the boundary and are truncated at k+1 | spec:§11.1 |
@@ -4065,12 +4085,12 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 60: **1775 cases** across 28 section prefixes —
-`contract` 1551, `char` 176, `regression` 48, and no `pending` row left.
+As of revision 61: **1776 cases** across 28 section prefixes —
+`contract` 1552, `char` 176, `regression` 48, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
-| TC-EPIC | 177 | TC-SALT | 19 |
+| TC-EPIC | 178 | TC-SALT | 19 |
 | TC-CRIT | 89 | TC-DB | 75 |
 | TC-STORY | 113 | TC-SIDE | 55 |
 | TC-WLOG | 48 | TC-SKIP | 23 |
