@@ -696,6 +696,152 @@ fresh-context re-run; and the spec's revision line (`docs/v0-spec.md:13`)
 reading one revision higher than whatever it holds at application time,
 with the matching history entry.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Recorded at application time, when the proposal's wording met the live
+documents. Proposal commit `80b0778`; applying commit `3b1eb7b`, whose file
+list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
+`docs/v0-test-design.md`, `internal/textrules/textrules.go`,
+`internal/textrules/textrules_test.go`, `internal/verb/close_conditions.go`,
+`internal/verb/criteria.go` and `internal/verb/criteria_test.go` — eight
+files, 415 insertions, 17 deletions (`git show --stat 3b1eb7b`). The line
+citations below are the **landed** ones, re-derived from the committed
+files rather than trusted from drafting.
+
+1. **The order landed as drafted, in `internal/verb/criteria.go`**: `const
+   evidenceClip = 120` (`:70`) and `firstLine` (`:84-92`) still split the
+   raw `CombinedOutput()` bytes on the first `\n` first — the doc comment
+   states why (`:73-83`): `ControlRune` rejects `0x0a` with no exemption, so
+   normalizing before the split would turn every line break into `U+FFFD`
+   and leave nothing to cut on. The applier took the placement the proposal
+   left open (item 4): `Normalize` then `Clip` run **inside** `firstLine`,
+   after its own split, on the return line
+   (`return textrules.Clip(textrules.Normalize(line), evidenceClip)`,
+   `:92`) — equivalent to the drafted `executeCriterion`-level composition
+   and permitted by the same item.
+2. **`textrules.Normalize` landed as drafted**
+   (`internal/textrules/textrules.go:161-184`): identity on any value
+   `InvalidUTF8String` and `ControlRune` both accept, otherwise a byte-wise
+   scan that writes `utf8.RuneError` for a rejected unit and the decoded
+   rune otherwise — a lawfully-encoded `U+FFFD` in the input survives
+   unchanged because the predicate, not the rune value, decides.
+3. **The gate is asserted, not skipped, in `runOne`**
+   (`internal/verb/close_conditions.go:217-248`): a `validateText("evidence",
+   evidence)` call (`:234-236`) sits between assembling `evidence` and the
+   `UPDATE` (`:237-239`), exactly the placement item 5 drafted. By
+   construction it cannot fire today — `detail` is either the criterion's
+   own gated text or the normalized, clipped line, and the verdict and
+   timestamp are literals — so its only live effect is that a future
+   widening of §8.1's gate the sink does not mirror becomes a failing test
+   rather than a stored violation.
+4. **One deviation the implementer recorded**: obligation 3's measured
+   shape — `a` followed by 61 `U+00E9` runes, 123 bytes, no newline — is 62
+   runes, inside the new 120-**rune** bound, so it is stored **whole and
+   carries no `ClipMark`** rather than the marked-clip shape a reader might
+   expect from "the clip case" heading; `TC-CRIT-87` asserts both halves —
+   the straddling shape stored whole, and a separate 130-rune input clipped
+   and marked past the bound — so the non-obvious case is pinned rather
+   than left implicit.
+5. **`docs/v0-test-design.md` revision 50 → 51.** Four contract rows land
+   under §7's `E-CRIT` family and one regression row under §10, numbered
+   after the highest ids **at landing time** rather than at drafting: the
+   proposal's own obligation 7 anticipated `TC-CRIT-85` and `TC-REG-37` as
+   next-free, but the sibling amendment
+   `a-parked-filter-names-only-the-statuses-that-can-be-parked` claimed
+   `TC-REG-37` first (`docs/v0-test-design.md:3623`), so the ids re-derive
+   to `TC-CRIT-85`…`TC-CRIT-88` (`docs/v0-test-design.md:1258-1261`) and
+   `TC-REG-40` (`docs/v0-test-design.md:3693`) — `TC-CRIT-85`..`87` for the
+   control-byte, invalid-sequence and clip cases, `TC-CRIT-88` for the
+   deliberate non-widening (a zero-width space stored verbatim, `spec:§6.1`
+   cited and not folded into the normalized set, per Fork 2 below), and
+   `TC-REG-40` for the plain-ASCII byte-identity case. §13's counts,
+   recomputed by `scripts/check-test-design.py`: **1734 cases** — `contract`
+   1516, `char` 178, `regression` 40 — `TC-CRIT` 88 total, `TC-REG` 40
+   total.
+6. **`docs/v0-spec.md` revision 3.105 → 3.106**, the status line
+   (`docs/v0-spec.md:13`) and the history entry
+   (`docs/v0-spec.md:899-916`) both. The entry states the premise — a
+   verb wrote into `epic_criteria.evidence` the value §7's R17 says no verb
+   can write, and a raw-byte clip could cut inside a multi-byte rune — and
+   the ruling: sanitize at the sink, not refuse, because a subprocess's
+   output is not a caller's argument.
+7. **§8.1 gains the one sentence drafted**
+   (`docs/v0-spec.md:2178-2196`, inside "### 8.1 Serializer contract",
+   `:2142`): the value normalized at its sink instead of refused at a door
+   is named — `epic_criteria.evidence` as `criteria check` records it —
+   the replaced set stated as exactly the class's own two predicates
+   (invalid UTF-8, C0 plus DEL), and the pass-through of bidi and format
+   runes stated as deliberate and not general licence.
+8. **§6.2's `criteria` row gains the clause drafted**
+   (`docs/v0-spec.md:1924`, one row): "what it records is **normalized,
+   never refused**: the captured output is not a caller's argument, so an
+   invalid byte sequence or a control character in it becomes `U+FFFD` and
+   the line is clipped on a rune boundary (§8.1), leaving the criterion's
+   own verdict, exit code and `met` flip untouched."
+9. **`docs/v0-entity-state-reference.md` revision 31 → 32.** The **E-CRIT**
+   card's attribute listing gains the clause drafted
+   (`docs/v0-entity-state-reference.md:515-534`): `evidence` now states its
+   two provenances — operator text on the `criteria met` path, the
+   normalized subprocess capture on the `criteria check` path — and the one
+   guarantee both satisfy. The clause lands on Attributes & constraints and
+   not on Invariants, since R17 re-checks nothing new; no `SS-n`/`T-n` id
+   moves, no card, state or invariant changes.
+10. **The red-before proof landed, and re-runs the same today.** Rebuilding
+    the new `criteria_test.go` subtests against the pre-amendment production
+    code (commit `1896501`, `firstLine`'s old raw byte cut, `runOne` with no
+    `validateText` call) fails **4 of the 6** new subtests: the two
+    `TestCriteriaCheckNormalizesTheCapturedLine` cases that carry a control
+    byte or an invalid sequence, and both
+    `TestCriteriaCheckClipsTheCapturedLineOnARuneBoundary` cases (the
+    straddling shape and the past-bound clip); the plain-ASCII regression
+    case and the invisible-rune non-widening case pass unmodified either
+    way, exactly as obligation 6 predicted before the code existed to prove
+    it.
+11. **No schema change, no schema-version bump, no dump migrates, no new
+    verb, no new flag.** The diff touches no file under `internal/schema/`;
+    `internal/verb/criteria.go`'s and `internal/verb/close_conditions.go`'s
+    only behavioural changes are the ones items 1 and 3 name.
+
+**Test helpers.** `criteriaEvidence` (`internal/verb/criteria_test.go:243-265`)
+seeds one runnable criterion on the close-conditions fixture epic and runs
+condition (3)'s engine with `persist=true`, returning the stored
+`epic_criteria.evidence`; `capturedLine`
+(`internal/verb/criteria_test.go:273-289`) asserts the stored value passes
+`validateText` and still opens on the `FAIL <command>:` verdict, then
+extracts the captured line the case compares against.
+
+**Verification status.** Re-run at application time against the committed
+tree (`3b1eb7b`), separately from the working copy, since this repository
+carried an unrelated uncommitted change at verification time that this
+change does not touch: `go build ./...` and `go vet ./...`, clean; `go test
+./...`, all packages `ok`; `python3 scripts/check-test-design.py --manifest
+test/expected-fail.txt`, exit 0, the recomputed §13 counts above (1734
+cases, `TC-CRIT` 88, `TC-REG` 40); `scripts/check-doc-links.sh`, exit 0; and
+a throwaway `selftracked init` tracker (`mktemp -d`) with one runnable
+criterion whose command is `printf "ok\001\n"; exit 1` — `criteria check`
+stored evidence containing **exactly one** `U+FFFD` where the control byte
+was, and the tracked `dump.sql` decoded as UTF-8 end to end. `make gates`
+exits 0 in the repository checkout, its `lint` step included — the
+Makefile exports `CGO_ENABLED=0` and `go tool golangci-lint run ./...`
+reports 0 issues under it (re-run by the orchestrator after the landing).
+A lint run on a `git archive` extraction of the same commit outside the
+checkout reported findings in files this change does not touch; the
+checkout run is the gate, and it is green. Independently verified. Task **#193** moved to
+DONE via the bookkeeping commit `2a0a543` ("Bookkeeping: #193 DONE — the
+evidence sink normalizes what it captures (independently verified)"); its
+note names the same anchors (proposal `80b0778`, spec 3.106, test-design rev
+51, entity-ref rev 32) and records the fresh-context re-run of `go test`,
+`check-test-design.py`, `check-doc-links.sh`, `make gates` and `verify`, all
+exit 0, plus the throwaway repro. The two owner forks are left as drafted,
+unratified: **refuse instead of normalize** (drafted conservatively as
+normalize — a refusal at `runOne` would fail `criteria check` and block
+`epic close` on a stray byte from a criterion's own output, with no repair
+door on a terminal epic) and **whether §6.1's invisible set joins the
+normalized set** (drafted conservatively as no — folding it in would make
+the sink enforce a stricter rule than the gate it mirrors, which is the
+drift the amendment's own consequences section rules out; `TC-CRIT-88` pins
+the conservative branch). Bidi and format runes stay pass-through by the
+same ruling and are the committed, not-yet-applied proposal
+`text-mode-shows-the-rune-instead-of-obeying-it` (commit `7e4b387`, tasks
+#183 and #198) — the rendering half of the pass-through this amendment
+declares but does not itself close.
