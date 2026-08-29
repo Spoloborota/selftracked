@@ -591,6 +591,11 @@ func ensureEmpty(out *primeOutput) {
 // count-oriented summary. The machine contract is the --json form; this is a
 // convenience, not part of the stable contract.
 //
+// The divergence branch is where the terseness yields: the choice it
+// announces is irreversible in one direction, so it renders pipeline.go's
+// divergenceRecoveries and divergenceSelectingTest themselves rather than a
+// second spelling of the recipe that could drift from the refusals.
+//
 // It renders the payload the fill steps built, so §11.1's render bound
 // reaches this channel through them — there is no second, unclipped read of
 // the database here, and adding one would reopen the flood on the human side
@@ -619,7 +624,10 @@ func printPrimeDigest(e *cli.Env, out *primeOutput) {
 	_, _ = fmt.Fprintf(e.Stdout, "sprint goals: %d · ready: %d · triage: %d · in review: %d · stale: %d · parked: %d\n",
 		len(out.SprintGoals), out.Totals.Ready, out.Totals.Triage, out.Totals.InReview, out.Totals.Stale, out.Totals.Parked)
 	if out.DumpDivergence {
-		_, _ = fmt.Fprintln(e.Stdout, "dump_divergence: reconcile with `load` before working")
+		_, _ = fmt.Fprintln(e.Stdout,
+			"dump_divergence: stop and reconcile before working — which side is authoritative is a decision, not a command")
+		_, _ = fmt.Fprintln(e.Stdout, "  recoveries: "+divergenceRecoveries)
+		_, _ = fmt.Fprintln(e.Stdout, "  selecting test: "+divergenceSelectingTest)
 	}
 	if out.DumpRequiresNewerBinary {
 		_, _ = fmt.Fprintln(e.Stdout, "dump_requires_newer_binary: upgrade selftracked")

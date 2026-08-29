@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 61, 2026-08-29.
+Revision 62, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -963,6 +963,22 @@ class `contract`, not `regression`: §10's population is closed by
 construction and #189 is not of it. It is **not** added to
 `test/expected-fail.txt` — the test it pins is already green. §13's counts are
 recomputed by the script, which also checks them.
+
+Revision 62 records the fix for task **#181**, a rendering defect and not an
+amendment: `prime`'s human digest — the surface a session reads FIRST — named
+`load` alone on a diverged tracker, the direction that replaces the local
+database and discards every unsynced local write, where §8.4 obliges a
+divergence message to name both recoveries and the test that selects between
+them; the digest now renders `internal/verb/pipeline.go`'s
+`divergenceRecoveries` and `divergenceSelectingTest` themselves, the same
+constants `divergenceCore`'s three write-verb refusals compose. **One row is
+REWRITTEN and one is ADDED.** `TC-OBS-12`'s disclaimer narrows to the digest's
+LAYOUT, so it no longer covers the divergence wording it left unpinned, and
+`TC-OBS-143` pins that wording by reference to the constants rather than by a
+second copy of the recipe. No row is deleted or reclassified, and `TC-OBS-143`
+is **not** added to `test/expected-fail.txt` — the test it pins is green once
+the fix lands. §13's counts are recomputed by the script, which also checks
+them.
 
 
 ## 1. How to read this document
@@ -3472,7 +3488,8 @@ reference to a payload struct — `T-8`, pinned once below and never resolved.
 | TC-OBS-09 | this reference §9 / `prime` | contract | cli | never-capped lists: 21 active epics, 21 `sprint_goals[]` entries and 21 notices → **all** returned, no truncation | spec:§11.1 |
 | TC-OBS-10 | this reference §9 / `prime` | contract | cli | orderings: backlog-type lists id ASC, `stale[]` path ASC, epic lists slug ASC — fixtures inserted in a different order than they must be emitted | spec:§11.1 |
 | TC-OBS-11 | this reference §9 / `prime` human digest | contract | cli | `prime` without `--json` → `instance` is the first token of the first line, before `active epics:` | spec:§11.1 |
-| TC-OBS-12 | this reference §9 / `prime` human digest | contract | cli | each notice is rendered as a sentence **before** its counter line; the digest is otherwise outside the stable contract and nothing else about it is asserted | spec:§11.1 |
+| TC-OBS-12 | this reference §9 / `prime` human digest | contract | cli | each notice is rendered as a sentence **before** its counter line; the digest's LAYOUT is otherwise outside the stable contract and nothing else about its arrangement is asserted — its divergence wording is not covered by that disclaimer and is pinned by `TC-OBS-143` | spec:§11.1 |
+| TC-OBS-143 | this reference §9 / `prime` human digest — §8.4's two directions | contract | unit | `printPrimeDigest` over a payload with `dump_divergence` true, rendered without a database → the output contains `divergenceRecoveries` and contains `divergenceSelectingTest`, does NOT contain the retired one-direction instruction (`reconcile with load before working`), and lays the block out as the `dump_divergence:` keyword line followed by those two on the two-space continuation indent; a second render with `dump_divergence` false contains neither constant, so the first two assertions cannot pass against an unconditional print. The test REFERENCES the `internal/verb/pipeline.go` constants rather than copying their prose, which is what makes the row a drift guard between the digest and `divergenceCore`'s refusals rather than a second copy of the recipe | spec:§8.4, spec:§11.1; #181 |
 | TC-OBS-105 | this reference §9 / `prime` — §11.1's render bound | contract | unit | ACTIVE epic whose `goal` and whose IN-PROGRESS story title are 500 000 runes each, seated by raw SQL — the state §8.5's door seats and no write door ever saw → `prime --json` → each value is clipped to the prose bound plus the trailing `…` marker, and the whole payload lands under a stated ceiling; the human digest renders the same clipped payload and is measured under the same ceiling, so the flood reaches the session through neither channel | spec:§11.1 |
 | TC-OBS-106 | this reference §9 / `prime` — §11.1's render bound | contract | unit | the same flood spelled in three-byte runes → every cut falls on a rune boundary, each clipped value keeps exactly the prose bound in RUNES, and the marshalled payload is valid UTF-8 | spec:§11.1 |
 | TC-OBS-107 | this reference §9 / `prime` — the invariant in the other direction | contract | unit | an epic created through the verb with a slug of exactly §4's 64 runes → `prime --json` → the slug renders byte-identical to the stored one, the payload carries no clip marker anywhere, and the rendered token still selects its row — the round trip, not the byte equality alone: no value a verb could have written is ever altered by the renderer | spec:§11.1, §4 |
@@ -4085,8 +4102,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 61: **1776 cases** across 28 section prefixes —
-`contract` 1552, `char` 176, `regression` 48, and no `pending` row left.
+As of revision 62: **1777 cases** across 28 section prefixes —
+`contract` 1553, `char` 176, `regression` 48, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4099,7 +4116,7 @@ As of revision 61: **1776 cases** across 28 section prefixes —
 | TC-ART | 49 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 60 | TC-DIM | 74 |
-| TC-META | 55 | TC-OBS | 142 |
+| TC-META | 55 | TC-OBS | 143 |
 | TC-EVENT | 50 | TC-IMP | 101 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |

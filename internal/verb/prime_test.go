@@ -611,6 +611,66 @@ func TestPrimeNoticeDigestQuotesTheSlug(t *testing.T) {
 	}
 }
 
+// TestPrimeDigestDivergenceNamesBothRecoveries pins the divergence line of
+// the human digest (task #181). The digest is outside the stable contract,
+// but this line is the FIRST surface a diverged session reads, and §8.4
+// obliges a divergence message to name both recoveries and the test that
+// selects between them — which side is good is not a fact the verb owns. It
+// used to name `load` alone, the direction that discards every unsynced local
+// write. The assertions REFERENCE `divergenceRecoveries` and
+// `divergenceSelectingTest` rather than copying their prose, so the digest
+// cannot drift away from `divergenceCore`'s refusals; the only literal spelled
+// here is the retired one-direction instruction, spelled as what must be
+// absent.
+//
+// No database and no t.Chdir: printPrimeDigest reads only the payload struct.
+func TestPrimeDigestDivergenceNamesBothRecoveries(t *testing.T) {
+	var buf strings.Builder
+	printPrimeDigest(&cli.Env{Stdout: &buf}, &primeOutput{DumpDivergence: true})
+	got := buf.String()
+
+	if !strings.Contains(got, divergenceRecoveries) {
+		t.Fatalf("the digest does not name both recoveries:\n%s", got)
+	}
+	if !strings.Contains(got, divergenceSelectingTest) {
+		t.Fatalf("the digest does not name the selecting test:\n%s", got)
+	}
+	if strings.Contains(got, "reconcile with `load` before working") {
+		t.Fatalf("the retired one-direction instruction survives:\n%s", got)
+	}
+	// The keyword line opens the block and both recipe lines follow it on the
+	// two-space continuation indent, so a later edit cannot collapse the block
+	// into the counter lines.
+	lines := strings.Split(strings.TrimSuffix(got, "\n"), "\n")
+	keyword := -1
+	for i, ln := range lines {
+		if strings.HasPrefix(ln, "dump_divergence: ") {
+			keyword = i
+			break
+		}
+	}
+	if keyword < 0 {
+		t.Fatalf("no dump_divergence keyword line:\n%s", got)
+	}
+	if keyword+2 >= len(lines) {
+		t.Fatalf("the keyword line is not followed by two continuation lines:\n%s", got)
+	}
+	if !strings.HasPrefix(lines[keyword+1], "  ") || !strings.Contains(lines[keyword+1], divergenceRecoveries) {
+		t.Fatalf("the recoveries line does not follow the keyword line on the continuation indent:\n%s", got)
+	}
+	if !strings.HasPrefix(lines[keyword+2], "  ") || !strings.Contains(lines[keyword+2], divergenceSelectingTest) {
+		t.Fatalf("the selecting-test line does not follow the recoveries line on the continuation indent:\n%s", got)
+	}
+
+	// The block is guarded: an undiverged payload prints neither constant, so
+	// the assertions above cannot pass against an unconditional print.
+	var clean strings.Builder
+	printPrimeDigest(&cli.Env{Stdout: &clean}, &primeOutput{})
+	if q := clean.String(); strings.Contains(q, divergenceRecoveries) || strings.Contains(q, divergenceSelectingTest) {
+		t.Fatalf("an undiverged digest carries the divergence recipe:\n%s", q)
+	}
+}
+
 // TestPrimeStaleList is INV-460/467: stale[] is the git-changed files
 // intersected with active non-ephemeral artifact links, path ASC. Needs a
 // real git repo with a commit, since fillStale diffs against HEAD.
