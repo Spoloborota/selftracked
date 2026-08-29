@@ -62,3 +62,48 @@ func seedTasks(t *testing.T, db *sql.DB, n int) {
 		}
 	}
 }
+
+// TestRelAddDetailTrimsABlankNote is mechanical fix 1 of TC-REG-34 (task
+// #172, amendment `a-given-flag-carries-text`): `relAddTx` composed its
+// event detail under a bare `if note != ""`, so a whitespace-only note
+// produced `add relates #2: ` — a colon promising a reason followed by
+// invisible bytes. It is a RENDER defect, fixed independently of the gate in
+// `relAdd`, and only the string shows it.
+//
+// The blank-note row is unreachable through the verb once that gate stands;
+// it is asserted here anyway, because this function is what a later writer
+// would reach for and the trail must stay honest whatever calls it.
+func TestRelAddDetailTrimsABlankNote(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct{ note, want string }{
+		"omitted":         {"", "add relates #2"},
+		"whitespace only": {"   ", "add relates #2"},
+		"real text":       {"a reason", "add relates #2: a reason"},
+		"padded text":     {"  a reason  ", "add relates #2:   a reason  "},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			db := taskDB(t)
+			seedTasks(t, db, 2)
+
+			var got string
+			err := inTx(t, db, func(tx *sql.Tx) error {
+				events, addErr := relAddTx(tx, 1, relRelates, 2, tc.note)
+				if addErr != nil {
+					return addErr
+				}
+				got = events[0].Detail
+
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tc.want {
+				t.Fatalf("detail %q, want %q — a separator must introduce something", got, tc.want)
+			}
+		})
+	}
+}

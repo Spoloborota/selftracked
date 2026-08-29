@@ -77,6 +77,11 @@ const (
 	flagConsumesArg = "--consumes"
 	flagProducesArg = "--produces"
 	flagDetachArg   = "--detach"
+	// The two worklog-cell flags `story done` and `worklog add` share, each
+	// named by both verbs' text screens and by the given-but-blank screen
+	// the amendment `a-given-flag-carries-text` added beside them.
+	flagGateArg   = "--gate"
+	flagReviewArg = "--review"
 )
 
 // Verbs returns the full verb catalog as the stages have built it:
@@ -260,6 +265,12 @@ func createTarget(title, note, epic, status string, label bool) (string, error) 
 	}
 	if blankText(title) {
 		return "", refuse("usage", "create requires --title carrying text")
+	}
+	// `--title` keeps its own message: it is REQUIRED, so "requires --title
+	// carrying text" is the true sentence there. `--note` is optional, so
+	// its refusal names omission as the repair instead.
+	if err := refuseBlankGiven("create", flagNoteArg, note); err != nil {
+		return "", err
 	}
 	switch {
 	case label && status != "":
@@ -871,7 +882,7 @@ func setStatus(tx *sql.Tx, id int64, target, note string, dupOf int64, from *str
 			ref.TaskRef(id), cur.Status, ref.TaskRef(id))
 	}
 
-	if err := requireClosingNote(id, target, note); err != nil {
+	if err := screenTransitionNote(id, target, note); err != nil {
 		return nil, err
 	}
 
@@ -897,6 +908,25 @@ func setStatus(tx *sql.Tx, id int64, target, note string, dupOf int64, from *str
 		}
 	}
 	return events, nil
+}
+
+// screenTransitionNote runs the two `--note` screens `set-status` owes, in
+// the order that decides which one answers (amendment
+// `a-given-flag-carries-text`).
+//
+// `requireClosingNote` runs FIRST, so a DONE/WONT-DO close carrying a blank
+// `--note` keeps its own `constraint` class and its own message. Every other
+// target reaches the second screen and takes `usage` — the IN-REVIEW exits
+// to OPEN, NEEDS-TRIAGE and DUPLICATE included, where a whitespace-only note
+// otherwise satisfies `tasks_inreview_exit_note`'s bare-emptiness WHEN
+// clause and records an owner verdict that says nothing. An OMITTED `--note`
+// reaches neither: on the IN-REVIEW exit it is still the trigger's refusal.
+func screenTransitionNote(id int64, target, note string) error {
+	if err := requireClosingNote(id, target, note); err != nil {
+		return err
+	}
+
+	return refuseBlankGiven("set-status", flagNoteArg, note)
 }
 
 // requireClosingNote refuses a DONE/WONT-DO transition that carries no

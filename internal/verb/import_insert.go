@@ -82,12 +82,18 @@ func (c *corpus) validateCriteriaSpelling() error {
 }
 
 // validateCriterionText refuses a criteria row that carries no criterion
-// text at all: neither key, either key present as `null`, or a key present
-// and empty. All four shapes resolve to the empty string through
+// text at all: neither key, either key present as `null`, a key present
+// and empty, or a key present and WHITESPACE-ONLY (amendment
+// `a-given-flag-carries-text`, which widened the test from bare emptiness
+// so the corpus and `criteria add` hold one field to one rule). The first
+// four shapes resolve to the empty string through
 // `criterionRow.text()`, and the schema's non-empty CHECK on
 // `epic_criteria.criterion` would refuse them at the INSERT — as a
 // `constraint` refusal quoting SQLite, which names neither the row in the
-// corpus nor either accepted spelling.
+// corpus nor either accepted spelling. The fifth shape has no backstop at
+// all: whitespace is non-empty by `len()`, so it satisfies that CHECK and
+// lands as an open acceptance criterion that says nothing, which `epic
+// close` still counts and `criteria met` can still attest.
 //
 // The verb door already refuses the identical defect cleanly (`criteria add
 // requires --text (or --criterion …)`, a `usage` refusal). The two doors
@@ -97,7 +103,7 @@ func (c *corpus) validateCriteriaSpelling() error {
 func (c *corpus) validateCriterionText() error {
 	for ei, e := range c.Epics {
 		for i, cr := range e.Criteria {
-			if cr.text() != "" {
+			if !blankText(cr.text()) {
 				continue
 			}
 			return refuse("usage",

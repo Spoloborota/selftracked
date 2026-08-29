@@ -433,6 +433,14 @@ func divergenceCore(ctx context.Context, dbPath string) error {
 // empty or whitespace-only `production_globs` VALUE at `config set` disables
 // the untraced-production warning on purpose (§6.2's `config` row) — so this
 // predicate is never carried there.
+//
+// One call sits outside the flag doors and is deliberate rather than the
+// drift this bound warns about: the `import` corpus's criterion text
+// (`validateCriterionText`) answers for the SAME field `criteria add
+// --text` writes, and §10's vocabulary rule makes the two surfaces one
+// field with one set of refusals (amendment `a-given-flag-carries-text`).
+// A corpus VALUE is not a positional operand, and `config set
+// production_globs` remains the only sanctioned whitespace opt-out.
 func blankText(s string) bool { return strings.TrimSpace(s) == "" }
 
 // refuseBlankOverwrite screens a flag that is OPTIONAL but destructive when
@@ -446,6 +454,33 @@ func refuseBlankOverwrite(flagName, s string) error {
 		return refuse("usage",
 			"%s carries no text; a field is left unchanged by omitting its flag, not by blanking it",
 			flagName)
+	}
+
+	return nil
+}
+
+// refuseBlankGiven screens an OPTIONAL free-text flag that was GIVEN and
+// carries no text (amendment `a-given-flag-carries-text`, task #172). Given
+// is §6.1's test — a non-empty value — so an OMITTED flag (the empty-string
+// sentinel) passes untouched and the door's own optionality is unchanged;
+// what is refused is the value that is non-empty by len() and empty in
+// meaning, which satisfies every non-empty CHECK the schema declares and
+// records nothing while looking recorded.
+//
+// It is the third member of a family, not a new mechanism: blankText is the
+// predicate, refuseBlankOverwrite is the destructive case (`edit`, where
+// blank would erase a recorded value), and this is the descriptive case
+// (create / worklog add / story done / paths set / rel add / set-status,
+// where blank writes a record nobody can read).
+//
+// The message names the DOOR as well as the flag: seven of the eight call
+// sites take a flag called `--note`, and a bare message could not tell a
+// caller which one refused. It deliberately does not say "requires" — these
+// flags are optional, and the repair the caller wants is in the sentence.
+func refuseBlankGiven(door, flagName, s string) error {
+	if s != "" && blankText(s) {
+		return refuse("usage", "%s %s was given but carries no text; omit the flag instead",
+			door, flagName)
 	}
 
 	return nil

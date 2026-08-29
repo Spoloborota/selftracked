@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.92 — for owner review.**
+Status: **DRAFT, revision 3.93 — for owner review.**
 
 ## Revision history
 
@@ -621,7 +621,36 @@ no message changes, no schema change, no new verb, no new flag, no
 `--json` document changes
 (`the-idle-clock-starts-when-the-epic-does`, §7; owner ruling
 **adjudicated 2026-08-13** on task #69)
-(rev 3.92) → this revision.
+(rev 3.92) → a flag that was given carries text: §6.2's
+signature-conventions preamble gains the second half of §6.1's
+flag-presence rule — §6.1 fixes what *given* means, and this fixes what a
+door does with a value that is given and carries nothing but whitespace.
+It is a `usage` refusal at exit 1, writing nothing, at every free-text
+flag door in the catalog; an **omitted** flag is unaffected and stays
+optional, and the refusal names omission as the repair rather than
+calling an optional flag required. Seven doors tested emptiness not at
+all and are closed by it — `create --note`, `worklog add
+--note`/`--gate`/`--review`, `story done --review`, `paths set --note`
+and `rel add --note` — with an eighth, `set-status --note` on a
+**non-closing** transition, whose IN-REVIEW exit otherwise satisfied the
+owner-verdict contract with three spaces; on a DONE/WONT-DO close the
+existing `constraint` refusal stands first and is unchanged. The
+`import` corpus answers for the same field, a whitespace-only
+`criteria[]` text taking the refusal an absent one already takes, with
+its locator and both spellings unchanged. `config set
+production_globs`'s whitespace opt-out is the stated bound and is not
+touched. Two mechanical fixes ride it: the `rel add` event detail no
+longer renders a separator introducing nothing, and the IN-REVIEW exit
+is screened in the verb. **No schema version moves and no dump
+migrates** — the trigger `tasks_inreview_exit_note` keeps its
+bare-emptiness WHEN clause, its `TRIM` edit being schema text §8.5
+requires to byte-equal the compiled-in DDL, and is parked against the
+first §8.6 bump; the residue is asserted as open by the suite. No new
+verb, no new flag, no verb arity change, no `--json` success document
+changes, no `verify` rule moves
+(`a-given-flag-carries-text`, §6.2; owner ruling
+**adjudicated 2026-08-13** on task #172)
+(rev 3.93) → this revision.
 
 ## Markers and provenance
 
@@ -1517,6 +1546,33 @@ archive|unarchive` keyword dispatch just stated as an invariant; that door's
 refusal names the prefixed forms instead, `epic:SLUG` for an epic and
 `epic:SLUG/SID` for a story. The story verbs keep the split pair either way:
 `epic:SLUG/SID` is not admitted as a single positional.
+
+**A flag that was given carries text** (amendment
+`a-given-flag-carries-text`). §6.1 fixes what *given* means — an optional
+string flag counts as given only when its value is non-empty — and this is
+what a door does with a value that is given and carries nothing but
+whitespace: it is a `usage` refusal at exit 1, writing nothing, at **every**
+free-text flag door in the catalog above. An **omitted** flag is unaffected
+and stays optional; the refusal is for present-and-blank alone, and its
+message says so rather than calling an optional flag required. The doors
+this closes, unstated until now, are `create --note`, `worklog add
+--note`/`--gate`/`--review`, `story done --review`, `paths set --note`,
+`rel add --note`, and `set-status --note` on a **non-closing** transition —
+the IN-REVIEW exit included, where a whitespace-only note otherwise
+satisfies the owner-verdict contract §5's enforcement map assigns to the
+trigger `tasks_inreview_exit_note`, whose WHEN clause tests bare emptiness.
+On a DONE/WONT-DO close the existing `constraint` refusal stands first and
+is unchanged. The **`import` corpus answers for the same field**: a
+`criteria[]` row whose criterion text is whitespace-only is the same `usage`
+refusal at exit 1 as one that carries no text at all, located in the corpus
+(`epics[] row N … criteria[] row M`) and naming both accepted spellings —
+§10's rule that "a field the importer accepts carries the same name as the
+flag that writes it … and both surfaces' refusals name both" is a rule about
+the field, so the two doors do not hold it to two different emptiness tests.
+The **bound is §6.2's `config` row and stands**: an empty or whitespace-only
+`production_globs` is a positional VALUE and a sanctioned opt-out, not a
+flag door, and this clause is never carried there — the boundary the shared
+predicate's own definition already draws.
 
 | Verb | Signature | Notes |
 |---|---|---|

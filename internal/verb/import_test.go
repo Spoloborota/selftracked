@@ -928,6 +928,74 @@ func TestImportCriterionMissingTextRefused(t *testing.T) {
 	}
 }
 
+// TestImportCriterionWhitespaceOnlyRefused is the corpus half of TC-REG-34
+// (task #172, amendment `a-given-flag-carries-text`). The door's predicate
+// widened from a bare `cr.text() != ""` to `!blankText(cr.text())`: a
+// criterion of nothing but spaces is non-empty by `len()`, so it satisfied
+// the `epic_criteria.criterion` CHECK and landed as an open acceptance
+// criterion that says nothing — countable by `epic close`, attestable by
+// `criteria met`. `criteria add` has refused exactly that since #163, and
+// §10 makes the corpus field and the flag ONE field, so the two doors cannot
+// hold it to two emptiness tests.
+//
+// Nothing about the refusal moves: the class stays `usage`, the message
+// stays the one sentence (`carries no criterion text` is true of every shape
+// of nothing), the two-spelling tail stays, and the locator stays the
+// corpus's own. The row numbers are asserted on a corpus whose SECOND epic's
+// SECOND criterion is the blank one, so `epics[] row 2 … criteria[] row 2`
+// proves the indices are 1-based corpus positions and not the loop's.
+func TestImportCriterionWhitespaceOnlyRefused(t *testing.T) {
+	t.Parallel()
+	for name, criteria := range map[string]string{
+		"text spaces":     `{"text":"   "}`,
+		"text tab":        `{"text":"\t"}`,
+		"alias spelling":  `{"criterion":"   "}`,
+		"newline padding": `{"text":" \n "}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c, err := parseJSON([]byte(
+				`{"epics":[{"slug":"first","goal":"g","criteria":[{"text":"a real one"}]},` +
+					`{"slug":"second","goal":"g","criteria":[{"text":"a real one"},` + criteria + `]}]}`))
+			if err != nil {
+				t.Fatalf("the corpus must decode; the defect is semantic: %v", err)
+			}
+			err = c.validate(true)
+			if err == nil {
+				t.Fatalf("a criteria row carrying only whitespace must be refused: %s", criteria)
+			}
+			var coded *cli.CodedError
+			if !errors.As(err, &coded) || coded.Code != "usage" {
+				t.Fatalf("the verb door refuses this as `usage`; the corpus door gave %v", err)
+			}
+			msg := err.Error()
+			for _, want := range []string{
+				"epics[] row 2", `epic "second"`, "criteria[] row 2",
+				"carries no criterion text",
+				`"` + criterionName + `"`, `"` + criterionAlias + `"`,
+			} {
+				if !strings.Contains(msg, want) {
+					t.Fatalf("the refusal must carry %s; got %q", want, msg)
+				}
+			}
+		})
+	}
+
+	// The negative control: a criterion that carries text still imports, so
+	// this widened a predicate rather than closing the door.
+	t.Run("real text is admitted", func(t *testing.T) {
+		t.Parallel()
+		c, err := parseJSON([]byte(
+			`{"epics":[{"slug":"e","goal":"g","criteria":[{"text":"  a padded but real criterion  "}]}]}`))
+		if err != nil {
+			t.Fatalf("the corpus must decode: %v", err)
+		}
+		if err := c.validate(true); err != nil {
+			t.Fatalf("a criterion carrying text must be admitted, padding included: %v", err)
+		}
+	})
+}
+
 // TestUnknownJSONFieldMatchesStdlib pins the one thing the criteria redirect
 // borrows from outside this repository: encoding/json returns a bare
 // error string for `DisallowUnknownFields`, with no typed error and no field

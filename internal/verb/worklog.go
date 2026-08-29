@@ -117,11 +117,23 @@ func validateWorklogText(slug, story, state, commits, gate, review, note string)
 		{"--story", story},
 		{"--state", state},
 		{"--commits", commits},
-		{"--gate", gate},
-		{"--review", review},
+		{flagGateArg, gate},
+		{flagReviewArg, review},
 		{flagNoteArg, note},
 	} {
 		if err := validateText(f[0], f[1]); err != nil {
+			return err
+		}
+	}
+	// The three DESCRIPTIVE flags, and only those (amendment
+	// `a-given-flag-carries-text`): `SLUG`, `--story` and `--state` carry
+	// closed domains whose own refusals say more than a blank one would,
+	// and `--commits` has `checkCommitsShape`, which already names its
+	// three forms — an empty `--commits` staying admissible by design.
+	for _, f := range [][2]string{
+		{flagGateArg, gate}, {flagReviewArg, review}, {flagNoteArg, note},
+	} {
+		if err := refuseBlankGiven("worklog add", f[0], f[1]); err != nil {
 			return err
 		}
 	}

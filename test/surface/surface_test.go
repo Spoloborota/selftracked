@@ -380,12 +380,26 @@ func TestStoryShowJSONCarriesAnEpisodeArray(t *testing.T) {
 // is a refusal, so the seeded state survives the whole table and the subtests
 // are order-free.
 //
+// The table carries a SECOND class as of task #172 (amendment
+// `a-given-flag-carries-text`, TC-REG-34): the doors that tested emptiness
+// NOT AT ALL, which #163's `== ""` sweep could not see because there was no
+// spelling to sweep — `create --note`, `worklog add --note`/`--gate`/
+// `--review`, `story done --review`, `paths set --note`, `rel add --note`,
+// and `set-status --note` on a NON-closing transition. They are `usage` like
+// the first class, and their message is its own shape — `<door> <flag> was
+// given but carries no text; omit the flag instead` — because these flags
+// are OPTIONAL and a refusal calling an optional flag required is a wrong
+// sentence in the caller's terms. Omission stays admitted at every one of
+// them; `TestGivenFlagCarriesText` below holds that half.
+//
 // Two doors are deliberately absent, and their absence is the item's bound.
 // `config set production_globs '   '` stays ACCEPTED — an empty or
 // whitespace-only value is the spec's sanctioned opt-out from the untraced-
 // production warning (§6.2's `config` row) — and it is asserted here so the
-// predicate cannot be carried to it by a later sweep. Positional operands are
-// out of scope with it.
+// predicate cannot be carried to it by a later sweep, the second class
+// included. Positional operands are out of scope with it, and so is
+// `worklog add --commits`, whose own three-form gate answers first and is
+// asserted below with its own message.
 func TestWhitespaceOnlyFreeTextFlagsRefused(t *testing.T) {
 	inst := seedEpicWithStory(t)
 	inst.MustRun("epic", "create", "second", "--goal", "the epic the dissolve case names")
@@ -395,6 +409,8 @@ func TestWhitespaceOnlyFreeTextFlagsRefused(t *testing.T) {
 	inst.MustRun("create", "--title", "a live task")
 	inst.MustRun("create", "--title", "a task to close")
 	inst.MustRun("set-status", "#2", "DONE", "--note", "closed for the reopen case")
+	inst.MustRun("create", "--title", "a task awaiting a verdict")
+	inst.MustRun("set-status", "#3", "IN-REVIEW", "--note", "under review")
 
 	for _, c := range []struct {
 		name string
@@ -513,8 +529,53 @@ func TestWhitespaceOnlyFreeTextFlagsRefused(t *testing.T) {
 			[]string{"edit", "epic:demo/S1", "--produces", "  "},
 			"usage", "--produces carries no text",
 		},
+		// The second class (#172): doors that tested emptiness not at all.
+		{
+			"create --note",
+			[]string{"create", "--title", "a title that carries text", "--note", "   "},
+			"usage", "create --note was given but carries no text; omit the flag instead",
+		},
+		{
+			"set-status --note on the IN-REVIEW exit",
+			[]string{"set-status", "#3", "OPEN", "--note", "   "},
+			"usage", "set-status --note was given but carries no text; omit the flag instead",
+		},
+		{"worklog add --note", []string{
+			"worklog", "add", "demo", "--story", "S1", "--state", "DONE", "--corrects", "2",
+			"--note", "  ",
+		}, "usage", "worklog add --note was given but carries no text; omit the flag instead"},
+		{"worklog add --gate", []string{
+			"worklog", "add", "demo", "--story", "S1", "--state", "DONE", "--corrects", "2",
+			"--gate", "  ",
+		}, "usage", "worklog add --gate was given but carries no text; omit the flag instead"},
+		{"worklog add --review", []string{
+			"worklog", "add", "demo", "--story", "S1", "--state", "DONE", "--corrects", "2",
+			"--review", "   ",
+		}, "usage", "worklog add --review was given but carries no text; omit the flag instead"},
+		{"story done --review", []string{
+			"story", "done", "demo", "S1", "--commits", "legacy: none",
+			"--gate", "go test ./...", "--review", "  ",
+		}, "usage", "story done --review was given but carries no text; omit the flag instead"},
+		{
+			"paths set --note",
+			[]string{"paths", "set", "code", "work/scratch", "--note", "  "},
+			"usage", "paths set --note was given but carries no text; omit the flag instead",
+		},
+		{
+			"rel add --note",
+			[]string{"rel", "add", "#1", "relates", "#2", "--note", "   "},
+			"usage", "rel add --note was given but carries no text; omit the flag instead",
+		},
+		// The bound the second class must NOT swallow: `--commits` keeps
+		// `checkCommitsShape`'s own message naming the three forms, so a
+		// later tidy-up cannot collapse the two gates into one.
+		{"worklog add --commits keeps its own gate", []string{
+			"worklog", "add", "demo", "--story", "S1", "--state", "DONE", "--corrects", "2",
+			"--commits", "   ",
+		}, "usage", "matches none of the three forms"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			before := trackedPair(t, inst)
 			r := inst.Run(c.argv...)
 			require.Equalf(t, 1, r.Code,
 				"%v: a value that is whitespace only records nothing and must be refused, "+
@@ -525,11 +586,124 @@ func TestWhitespaceOnlyFreeTextFlagsRefused(t *testing.T) {
 				"%v: the refusal must come from the flag's own door; a look-alike check "+
 					"downstream returns the same code and exit status and would leave this "+
 					"case green after the door was deleted", c.argv)
+			assert.Equalf(t, before, trackedPair(t, inst),
+				"%v: the refusal must write nothing; a tracked pair that moved is a screen "+
+					"placed AFTER the write rather than before it", c.argv)
 		})
 	}
 
 	t.Run("config-set-production-globs-keeps-its-sanctioned-opt-out", func(_ *testing.T) {
 		inst.MustRun("config", "set", "production_globs", "   ")
+	})
+}
+
+// trackedPair reads the two files a write regenerates, so a refusal can be
+// asserted to have moved neither.
+func trackedPair(t *testing.T, inst *scratch.Instance) [2]string {
+	t.Helper()
+
+	dump, err := os.ReadFile(filepath.Join(inst.Dir, ".selftracked", "dump.sql"))
+	require.NoError(t, err)
+	state, err := os.ReadFile(filepath.Join(inst.Dir, "STATE.md"))
+	require.NoError(t, err)
+
+	return [2]string{string(dump), string(state)}
+}
+
+// TestGivenFlagCarriesText is TC-REG-34: task #172 and the amendment
+// `a-given-flag-carries-text`. `TestWhitespaceOnlyFreeTextFlagsRefused`
+// above holds the refusals; this test holds the half that keeps the change
+// from turning seven OPTIONAL flags into required ones, plus the two
+// mechanical fixes that ride with it.
+//
+// Each door is walked three ways — the flag omitted, the flag carrying real
+// text, and the flag given as the explicit empty string, which §6.1 fixes as
+// the absent-flag sentinel and this amendment does not touch. All three
+// succeed, and the value that carried text is stored VERBATIM: `blankText`
+// decides admission, it never edits.
+//
+// The ordering assertion at `set-status` is here rather than in the refusal
+// table because it is about which of two gates answers, not about the class:
+// a DONE close keeps `requireClosingNote`'s `constraint`, and the new screen
+// must never overtake it.
+func TestGivenFlagCarriesText(t *testing.T) {
+	inst := seedEpicWithStory(t)
+	inst.MustRun("criteria", "add", "demo", "--text", "an owner-attested criterion")
+	inst.MustRun("story", "ready", "demo", "S1")
+	inst.MustRun("story", "start", "demo", "S1")
+
+	t.Run("omitted-and-explicitly-empty-flags-stay-optional", func(t *testing.T) {
+		inst.MustRun("create", "--title", "no note at all")              // #1
+		inst.MustRun("create", "--title", "an empty note", "--note", "") // #2
+		inst.MustRun("create", "--title", "a real note", "--note", "  a reason with padding  ")
+
+		r := inst.MustRun("show", "#3", "--json")
+		assert.Contains(t, r.Stdout, `"note":"  a reason with padding  "`,
+			"a value that carries text is stored verbatim, padding included")
+
+		inst.MustRun("paths", "set", "code", "work/scratch")
+		inst.MustRun("paths", "set", "docs", "work/scratch", "--note", "")
+		inst.MustRun("paths", "set", "test", "work/scratch", "--note", "a real note")
+
+		inst.MustRun("rel", "add", "#1", "relates", "#2")
+		inst.MustRun("rel", "add", "#1", "depends", "#3", "--note", "")
+
+		inst.MustRun("worklog", "add", "demo", "--story", "S1", "--state", "IN-PROGRESS",
+			"--corrects", "1")
+		inst.MustRun("worklog", "add", "demo", "--story", "S1", "--state", "IN-PROGRESS",
+			"--corrects", "1", "--note", "", "--gate", "", "--review", "")
+		inst.MustRun("worklog", "add", "demo", "--story", "S1", "--state", "IN-PROGRESS",
+			"--corrects", "1", "--note", "a note", "--gate", "a gate", "--review", "a review")
+	})
+
+	t.Run("rel-add-without-a-note-leaves-no-dangling-separator", func(t *testing.T) {
+		r := inst.MustRun("log", "#1")
+		assert.NotContains(t, r.Stdout, "add relates #2: ",
+			"a note-less rel add must not render a separator introducing nothing")
+		assert.Contains(t, r.Stdout, "add relates #2",
+			"and the detail itself must still be there")
+		assert.NotContains(t, r.Stdout, "add depends #3: ",
+			"the explicit empty string is the absent-flag sentinel and renders the same way")
+	})
+
+	t.Run("rel-add-with-a-note-still-renders-it", func(t *testing.T) {
+		inst.MustRun("create", "--title", "a fourth task")
+		inst.MustRun("rel", "add", "#1", "supersedes", "#4", "--note", "a reason")
+		r := inst.MustRun("log", "#1")
+		assert.Contains(t, r.Stdout, "add supersedes #4: a reason")
+	})
+
+	t.Run("set-status-closing-transitions-keep-their-own-gate", func(t *testing.T) {
+		for _, target := range []string{"DONE", "WONT-DO"} {
+			r := inst.Run("set-status", "#1", target, "--note", "   ")
+			require.Equalf(t, 1, r.Code, "%s with a blank note must be refused", target)
+			code, msg := errorMessage(t, r.Stderr)
+			assert.Equalf(t, "constraint", code,
+				"`requireClosingNote` runs FIRST, so %s keeps the class TC-REG-30 asserts; "+
+					"a `usage` here means the new screen overtook it", target)
+			assert.Contains(t, msg, "needs a closing note")
+		}
+	})
+
+	t.Run("set-status-out-of-in-review-with-no-note-stays-the-triggers", func(t *testing.T) {
+		inst.MustRun("set-status", "#2", "IN-REVIEW", "--note", "awaiting a verdict")
+		r := inst.Run("set-status", "#2", "OPEN")
+		require.Equal(t, 1, r.Code, "the absent-flag case is still the trigger's")
+		code, msg := errorMessage(t, r.Stderr)
+		assert.Equal(t, "constraint", code,
+			"an OMITTED --note never reaches the new screen; the trigger answers it")
+		assert.Contains(t, msg, "leaving IN-REVIEW requires the owner verdict in --note")
+	})
+
+	t.Run("set-status-out-of-in-review-with-real-text-is-admitted", func(t *testing.T) {
+		inst.MustRun("set-status", "#2", "OPEN", "--note", "the owner ratified it")
+		r := inst.MustRun("show", "#2", "--json")
+		assert.Contains(t, r.Stdout, `"note":"the owner ratified it"`)
+	})
+
+	t.Run("story-done-with-a-real-review-is-admitted", func(_ *testing.T) {
+		inst.MustRun("story", "done", "demo", "S1",
+			"--commits", "legacy: none", "--gate", "go test ./...", "--review", "a real review")
 	})
 }
 

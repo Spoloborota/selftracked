@@ -238,6 +238,14 @@ func pathsSet(e *cli.Env, pos []string, ephemeral bool, note string) error {
 	if err := validateText("--note", note); err != nil {
 		return err
 	}
+	// `set` is the upsert (§6.2's `paths` row): it rewrites `note` from the
+	// flag AS GIVEN, so an omitted flag already clears the value the row
+	// held — which is exactly the repair this refusal names, and a blank
+	// `--note` is the one spelling that neither sets nor clears (amendment
+	// `a-given-flag-carries-text`).
+	if err := refuseBlankGiven("paths set", flagNoteArg, note); err != nil {
+		return err
+	}
 	var warned string
 	err = Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
 		ctx := context.Background()

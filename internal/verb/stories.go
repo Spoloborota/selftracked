@@ -396,10 +396,16 @@ func storyDoneVerb(e *cli.Env, slug, sid, commits, gate, review string) error {
 	if blankText(commits) || blankText(gate) {
 		return refuse("usage", "story done requires --commits and --gate carrying text")
 	}
-	for _, f := range [][2]string{{"--commits", commits}, {"--gate", gate}, {"--review", review}} {
+	for _, f := range [][2]string{{"--commits", commits}, {flagGateArg, gate}, {flagReviewArg, review}} {
 		if err := validateText(f[0], f[1]); err != nil {
 			return err
 		}
+	}
+	// `--review` is OPTIONAL, so it is not in the two-flag `requires`
+	// message above — the two sentences say two different true things
+	// (amendment `a-given-flag-carries-text`).
+	if err := refuseBlankGiven("story done", flagReviewArg, review); err != nil {
+		return err
 	}
 	// The commits three-form domain, gated at write time (amendment
 	// `worklog-commits-shape-is-gated`). It runs after §8.1's screen so a

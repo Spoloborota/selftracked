@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 22, 2026-08-29.
+Revision 23, 2026-08-29.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -1682,7 +1682,17 @@ are the integrity readers `spec:§7`.
    (`tasks_inreview_exit_note`, message `leaving IN-REVIEW requires the
    owner verdict in --note`) — an honest gap is recorded with it: the
    trigger checks non-emptiness only, so a raw UPDATE leaving a stale
-   prior verdict passes `spec:§5`; (d) **any status transition clears
+   prior verdict passes `spec:§5`. **The gap is now half-closed**: the
+   trigger still tests bare emptiness, so a whitespace-only verdict —
+   three spaces, which satisfy every non-empty CHECK and record nothing
+   — remains reachable OFF the verb path, but `set-status` refuses a
+   given-but-blank `--note` `usage` at exit 1 before the transaction
+   opens, so the sanctioned door no longer writes one. The trigger's
+   `TRIM` edit is schema text §8.5 requires to byte-equal the
+   compiled-in canonical DDL, and is parked against the first §8.6
+   schema-version bump rather than activating the migration machinery
+   for it (rev 3.93, amendment `a-given-flag-carries-text`); (d) **any
+   status transition clears
    `parked` automatically**, events-logged, so "a parked task never trips
    the parked-CHECK on close-out, and parking never outlives
    triage/completion" `spec:§5.5`; (e) every terminal task
@@ -1742,7 +1752,15 @@ invariant named the trigger — and §5's enforcement map assigns this
 invariant to the trigger by name, listing no verb-side layer for it
 `spec:§5`. The consequence is the one
 invariant (c) already records — the trigger tests non-emptiness only, so a
-raw UPDATE carrying a stale prior verdict passes. `LABEL` is a column because it is in the status
+raw UPDATE carrying a stale prior verdict passes. **As of the amendment
+`a-given-flag-carries-text` there IS a verb-side layer, and the two
+compose rather than replace**: it is strictly NARROWER than the trigger —
+it screens a `--note` that was GIVEN and carries only whitespace, refusing
+`usage` at exit 1 before the transaction opens, while the trigger screens
+an ABSENT one — so an omitted `--note` on the IN-REVIEW exit is still the
+trigger's refusal and never reaches the verb screen at all, and the "no
+verb-side layer" sentence above is corrected for the given-but-blank value
+alone (rev 3.93). `LABEL` is a column because it is in the status
 vocabulary the column's CHECK declares `spec:§5` and `set-status <id>
 <STATUS>` takes an unenumerated `<STATUS>` positional `spec:§6.2` — so
 the pair is addressable, and the matrix decides it.

@@ -517,3 +517,93 @@ func TestTaskIDBoundsItsEcho(t *testing.T) {
 		t.Fatalf("refusal lost its shape: %q", msg)
 	}
 }
+
+// TestSetStatusScreensBlankGivenNote is the verb half of TC-REG-34's
+// ordering obligation (task #172, amendment `a-given-flag-carries-text`):
+// which of the two gates answers a `--note` of nothing but whitespace
+// depends on the target, and the two must not swap.
+//
+// `requireClosingNote` runs FIRST and keeps DONE/WONT-DO on its own
+// `constraint` class — the class TC-REG-30 has asserted since #163. Every
+// other target reaches `refuseBlankGiven` and takes `usage`, the IN-REVIEW
+// exits included, which is the transition the schema was given a tooth for
+// and which three spaces walked past.
+func TestSetStatusScreensBlankGivenNote(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		from, target, note, want string
+	}{
+		"in-review exit to OPEN":                   {statusInReview, statusOpen, "   ", "usage"},
+		"in-review exit to NEEDS-TRIAGE":           {statusInReview, statusTriage, "\t", "usage"},
+		"open to in-review":                        {statusOpen, statusInReview, "  ", "usage"},
+		"closing to DONE keeps its own":            {statusOpen, statusDone, "   ", codeConstraint},
+		"closing to WONT-DO keeps it":              {statusOpen, statusWontDo, "  ", codeConstraint},
+		"real text is admitted":                    {statusInReview, statusOpen, "a verdict", ""},
+		"an omitted note never reaches the screen": {statusOpen, statusInReview, "", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			db := taskDB(t)
+			seedTasks(t, db, 1)
+			if _, err := db.ExecContext(t.Context(),
+				`UPDATE tasks SET status = ?, status_note = 'seeded' WHERE id = 1`, tc.from); err != nil {
+				t.Fatal(err)
+			}
+			var from string
+			err := inTx(t, db, func(tx *sql.Tx) error {
+				_, sErr := setStatus(tx, 1, tc.target, tc.note, 0, &from)
+
+				return sErr
+			})
+			if got := refusalCode(err); got != tc.want {
+				t.Fatalf("%s → %s with note %q refused %q, want %q (err %v)",
+					tc.from, tc.target, tc.note, got, tc.want, err)
+			}
+			if tc.want == "usage" && !strings.Contains(err.Error(), "omit the flag instead") {
+				t.Fatalf("the refusal must name the repair the caller wants: %q", err.Error())
+			}
+			if tc.want == codeConstraint && !strings.Contains(err.Error(), "needs a closing note") {
+				t.Fatalf("the closing gate must answer first, with its own sentence: %q", err.Error())
+			}
+		})
+	}
+}
+
+// TestInReviewExitTriggerStillAdmitsWhitespace asserts the residue this
+// amendment accepts as OPEN (task #172, Fork A). `tasks_inreview_exit_note`
+// tests NEW.status_note against the empty string — bare equality — so a whitespace-only
+// verdict written by a path that is NOT the verb still passes the schema
+// tooth. Changing the trigger to `TRIM(...)` is a schema-text change and
+// §8.5 requires the dump's DDL block to byte-equal the compiled-in canonical
+// DDL, so it is parked against the first §8.6 schema-version bump.
+//
+// This case exists so the residue is a MEASURED fact rather than a prose
+// claim: if the trigger is later tightened or loosened, the suite says so
+// instead of letting the accepted gap change size unnoticed.
+func TestInReviewExitTriggerStillAdmitsWhitespace(t *testing.T) {
+	t.Parallel()
+
+	db := taskDB(t)
+	seedTasks(t, db, 1)
+	if _, err := db.ExecContext(t.Context(),
+		`UPDATE tasks SET status = 'IN-REVIEW', status_note = 'awaiting a verdict' WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(t.Context(),
+		`UPDATE tasks SET status = 'OPEN', status_note = '   ' WHERE id = 1`); err != nil {
+		t.Fatalf("the trigger's non-emptiness test is documented as bare equality; a raw "+
+			"whitespace-only verdict was expected to PASS it. If this now refuses, the "+
+			"parked TRIM edit landed and the accepted residue must be re-recorded: %v", err)
+	}
+	// And the absent note is still refused, so the tooth itself is intact.
+	if _, err := db.ExecContext(t.Context(),
+		`UPDATE tasks SET status = 'IN-REVIEW', status_note = 'a verdict' WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(t.Context(),
+		`UPDATE tasks SET status = 'OPEN', status_note = '' WHERE id = 1`); err == nil {
+		t.Fatal("an EMPTY verdict must still be refused by tasks_inreview_exit_note")
+	}
+}

@@ -94,6 +94,11 @@ func relAdd(e *cli.Env, pos []string, note string) error {
 	if err := validateText("--note", note); err != nil {
 		return err
 	}
+	// In the verb body, before the transaction opens — where every other
+	// pre-write refusal on this verb sits (§6.1's write-verb order).
+	if err := refuseBlankGiven("rel add", flagNoteArg, note); err != nil {
+		return err
+	}
 	err = Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
 		return relAddTx(tx, from, typ, to, note)
 	})
@@ -120,7 +125,14 @@ func relAddTx(tx *sql.Tx, from int64, typ string, to int64, note string) ([]Even
 		return nil, err //nolint:wrapcheck // constraint codes ride to the mapper
 	}
 	detail := "add " + typ + " " + ref.TaskRef(to)
-	if note != "" {
+	// Trimmed, unlike `createDetail`'s deliberate bare `== ""` (amendment
+	// `a-given-flag-carries-text`): that branch trims nothing because the
+	// stored column and the detail must read one value the same way, and
+	// there a blank note could still be stored. Here `relAdd`'s screen above
+	// makes a blank note unreachable through the verb, so the two readings
+	// cannot diverge — and a `": "` introducing invisible bytes is a
+	// separator promising a reason that never arrives.
+	if !blankText(note) {
 		detail += ": " + note
 	}
 	return []Event{{Entity: ref.TaskRef(from), Event: evRel, Detail: detail}}, nil
