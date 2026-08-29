@@ -930,6 +930,86 @@ higher than 53 with its "Revision N records …" paragraph, and
 `docs/v0-entity-state-reference.md`'s header one revision higher than 34
 with its "**Revision N** applies …" paragraph.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Proposal `05f3ce2`; applying commit `a44c2bd` — nine files, 616 insertions,
+56 deletions (`git show --stat a44c2bd`). Bookkeeping `d2cb6d7` (#210 DONE).
+Citations below are the **landed** ones, re-derived from the committed files
+at that commit.
+
+1. **`internal/verb/import_dates.go`, a new shared parse.** `parseExplicit`
+   (`:314-332`) is the single parse behind every corpus explicit date; it
+   returns the instant, not a formatted string, so `normalizeExplicit`
+   (`:333-`) delegates to it and reformats. The year guard is a named
+   predicate, `yearInStoredForm` (`:303-306`), shared by both `close_sweep`
+   and `created_at` rather than inlined — ready for #209's `normalizeGit` to
+   reuse.
+2. **`internal/verb/import_insert.go`, the door resolves once per epic
+   row.** `insertEpics` calls the new `resolveCloseSweep` (`:600-`) at the
+   top of the loop (`:498`) through `epicLocator` (`:469`); the two §5 forms
+   a consumer needs come back as `closeSweepForms` (`:570-579`) — `day` for
+   the column, the parsed instant for the anchor, so the two forms cannot
+   disagree. An unparseable value is refused through `locateDate` (`:620-`),
+   naming the row and `close_sweep`, and an explicit `created_at` no longer
+   bypasses the resolver. `sweepAnchor` (`:637-`) is now a pure
+   package-level chooser, `sweepAnchor(sweep, earliest string) string`; the
+   old `//nolint:nilerr` swallow branch is gone because nothing unparseable
+   can reach it.
+3. **New/renamed tests, landed as drafted.** `TC-OBS-134`/`TC-OBS-135`
+   (`internal/verify/r17_test.go`) exercise R17's new `close_sweep` clause,
+   its six legs and its partition placement; `TC-IMP-91`..`TC-IMP-98`
+   (`internal/verb/import_test.go`) cover the reformat, verbatim, both-field
+   placement, refusal and year-boundary legs — `TC-IMP-98` is the year
+   guard's second consumer, an epic's explicit `created_at`, beyond the
+   proposal's letter (the shared helper's own reach, once `parseExplicit`
+   existed).
+4. **`internal/rules/r17.go`, `dayOnlyDefect` on `epics.close_sweep`.** Empty
+   is exempt by the §5.3 cross-field CHECK; red in full `verify` and in
+   `--fast`, silent in `DBOnly`, matching R17's existing partition.
+5. **`TC-REG-43`'s CLOSED positive-control fixture** — `internal/verify/verify_test.go`,
+   its `close_sweep` seed changed from the literal `"swept"` to the day-only
+   `"2026-01-05"`, left as drafted; that row's own subject (the five
+   pre-check locators) is untouched.
+6. **Spec 3.109** (`docs/v0-spec.md:13`, history entry `:997`). §7's R17 row
+   (`:2184`) gains the `close_sweep` day-shape clause inline, naming the
+   four still-ungated columns (`tasks.created_at`, `tasks.updated_at`,
+   `worklog.date`, `events.at`) rather than five, since `close_sweep` is now
+   covered.
+7. **Entity-ref rev 35** (`docs/v0-entity-state-reference.md:3`).
+   Revision-35 paragraph at `:589-`: E-EPIC's field 3 gains the column's own
+   form and range guards, and §10's "Two date bounds…" row gains the same
+   sentence in place — the proposal's draft had targeted the revision-27
+   history paragraph; the landed riders sit where the prior amendment's own
+   riders sit instead.
+8. **Test-design rev 54** (`docs/v0-test-design.md:3`, "As of revision 54"
+   line `:3916`). **1760 cases** across **28 section prefixes**, matching
+   `check-test-design`'s own count.
+
+**Choices, disclosed, beyond the proposal's letter:**
+- The year guard lives in a new `parseExplicit` that `normalizeExplicit`
+  delegates to, behind a shared predicate `yearInStoredForm`, not inlined at
+  each call site — set up for #209's `normalizeGit` to share the same bound.
+- `sweepAnchor` is a pure package-level chooser
+  (`sweepAnchor(sweep, earliest string) string`) rather than a method; its
+  parse-and-swallow branch retires entirely rather than staying dead code.
+- Two new symbols beyond the proposal's naming, `epicLocator` and
+  `locateDate`; an epic's explicit `created_at` parse refusal is now located
+  through the same helper, covered by `TC-IMP-98`.
+- The anchor for an RFC3339 `close_sweep` is the **exact instant**, not UTC
+  midnight — unchanged behaviour; the proposal's midnight wording holds only
+  for a day-only corpus value, where the two already coincide.
+- Obligations 1–3 of the proposal's list bundle into `TC-OBS-134`;
+  obligation 4 is `TC-OBS-135`; obligations 5–9 spread across
+  `TC-IMP-91`..`TC-IMP-98`.
+- The R17 `close_sweep` fixture seeds an epic close events row, because R12
+  sits in `rules.DBOnly` and a CLOSED epic with no trail would make the
+  loading door refuse the dump before R17 ever saw it.
+- `verify_test.go`'s `'swept'` seed is left exactly as drafted.
+- Two comments were reworded to avoid a literal `''` — a `gofmt` curly-quote
+  trap, not a substantive change.
+
+**Verification status.** Independently verified: `make gates` exit 0,
+`check-test-design` reports `OK: 1760 cases, 28 prefixes`. The verifier's one
+finding — a duplicated "R17's placement is unchanged" sentence in §7's R17
+row — was removed before the commit; the landed row (`docs/v0-spec.md:2184`)
+carries the sentence once.
