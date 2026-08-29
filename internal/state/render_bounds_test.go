@@ -152,9 +152,11 @@ func TestStateEscapesTheEpicGoal(t *testing.T) {
 	}
 }
 
-// TestStateEscapesTheEventDetail (TC-OBS-125) is the Recent-activity span. The
-// `at`, `entity` and `event` tokens ride beside it and must render as stored:
-// the amendment scopes the escape to the two prose spans and to nothing else.
+// TestStateEscapesTheEventDetail (TC-OBS-125) is the Recent-activity detail
+// span. The `at` and `event` tokens ride beside it and must render as stored:
+// `at` is backtick-wrapped and `event` is a schema-pinned vocabulary. The
+// `entity` beside them is escaped too (TC-OBS-128), and the seeded `#1`
+// carries neither glyph, so it renders unchanged here.
 func TestStateEscapesTheEventDetail(t *testing.T) {
 	t.Parallel()
 	got := renderSeeded(t,
@@ -163,6 +165,31 @@ func TestStateEscapesTheEventDetail(t *testing.T) {
 	)
 	if want := "- `2026-01-01T00:00:00Z` #1 create: " + `holds \<b>bold\</b> \&amp; more`; !strings.Contains(got, want) {
 		t.Fatalf("the events.detail line is wrong; want %q in:\n%s", want, got)
+	}
+}
+
+// TestStateEscapesTheEventEntity (TC-OBS-128) is the Recent-activity entity
+// span: an artifact token `link archive` could have written — §4 bounds a
+// relpath without constraining its characters — reaches the Markdown sink
+// escaped. The seeded row carries an EMPTY detail, the shape an `archive`
+// event actually writes, so no other escape on the line can mask the result:
+// a row carrying a detail passes with this site unpatched.
+func TestStateEscapesTheEventEntity(t *testing.T) {
+	t.Parallel()
+	got := renderSeeded(t,
+		`INSERT INTO events (at, entity, event, detail) VALUES `+
+			`('2026-01-01T00:00:00Z','research:<b>evil.md','archive','')`,
+	)
+	if want := "- `2026-01-01T00:00:00Z` " + `research:\<b>evil.md archive`; !strings.Contains(got, want) {
+		t.Fatalf("the events.entity token is not escaped; want %q in:\n%s", want, got)
+	}
+	// The `>` is not in the escaped set, and no clip marker rides a lawful
+	// token: the escape runs after the clip, not before it.
+	if strings.Contains(got, `\>`) {
+		t.Fatal("`>` is not in the escaped set")
+	}
+	if strings.Contains(got, textrules.ClipMark) {
+		t.Fatal("a lawful reference must carry no clip marker")
 	}
 }
 

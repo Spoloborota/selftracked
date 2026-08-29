@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.99 — for owner review.**
+Status: **DRAFT, revision 3.100 — for owner review.**
 
 ## Revision history
 
@@ -762,7 +762,26 @@ partition, no predicate, message or severity changes, no schema change,
 no new verb, no new flag (`the-idle-anchor-has-a-reader`, §6.2; task
 #204, routed at creation 2026-08-29 as the residue of
 `the-idle-clock-starts-when-the-epic-does`)
-(rev 3.99) → this revision.
+(rev 3.99) → the projection escapes the reference it prints: §11.1's
+Markdown escape landed at rev 3.91 naming **two** spans, and the third
+span in the same sink was left open on purpose and filed as task #201.
+`events.entity` is a §4 reference, and §4 bounds an artifact relpath at
+512 runes without constraining its characters, so `link epic:x
+'research:<b>evil.md' --role home` followed by `link archive … --force`
+writes a tag-shaped token through ordinary doors that no rule catches —
+R17's `events` scan carries no `ident:` for `entity` — and the `archive`
+event has no `detail`, so the rev-3.91 escape does not reach that line at
+all. The renderer now escapes `entity` too, with the same helper, after the
+same clip and at its own §4 reference bound, and §11.1 counts three spans.
+Because a lawful token can now be altered by the renderer, the identifiers
+paragraph's "no value a verb could have written is ever altered" is
+narrowed to the **clip** and states the escape as its one named exception.
+**No write door gains a refusal**, R17 is unchanged and the shape question
+at the `link` door stays open; no schema change, no `verify` rule moves, no
+new verb, no new flag, no `--json` document changes
+(`the-projection-escapes-the-reference-it-prints`, §11.1; task #201,
+residue of `the-projection-escapes-the-text-it-embeds`)
+(rev 3.100) → this revision.
 
 ## Markers and provenance
 
@@ -2816,15 +2835,16 @@ lawful 18-rune slug carrying a 500 KB `goal` floods the same channel, and
 `epics_active[]` is uncapped by §2 — and only a sink bound covers the
 values §8.5 seated that no write door ever saw.
 
-**The generated `STATE.md` escapes the two free-text spans it embeds in
+**The generated `STATE.md` escapes the three stored-text spans it embeds in
 prose.** Its Markdown sink is not its storage: the epic `goal` in the
-Active-epics section and the `events.detail` in the Recent-activity
-section are written with `<` and `&` **backslash-escaped** — exactly one
+Active-epics section, and the `events.entity` and `events.detail` in the
+Recent-activity section, are written with `<` and `&`
+**backslash-escaped** — exactly one
 backslash inserted immediately before each such glyph, and nothing else
 altered — after the rune clip and never before it, so that a stored value
 shaped like an HTML tag or a character reference is displayed as the text
 it is rather than interpreted as markup. Exactly those two glyphs and
-exactly those two spans are in scope; the escape applies to **stored**
+exactly those three spans are in scope; the escape applies to **stored**
 values on their way to this one file and to nothing else — no other
 surface, no JSON payload and no value in the database is altered by it.
 The escaped file is still what R1's third conjunct compares against a
@@ -2843,7 +2863,14 @@ axis is **not closed here**.
 
 Identifiers clip at §4's own bound and not at that 40 because it makes the
 render bound invisible to lawful data — **no value a verb could have
-written is ever altered by the renderer**. A §4-legal slug is at most 64
+written is ever clipped by the renderer**. (One transform does reach a
+lawful value, and only in the generated `STATE.md`: the Markdown escape
+above, which puts a backslash before a `<` or an `&` in the `entity` span.
+It alters no value's identity — the escape is a property of one file's
+bytes, is applied to no other surface, and `prime --json`, `show` and every
+other reader still emit the stored token exactly — and it exists because §4
+bounds an artifact relpath without constraining its characters, so a lawful
+relpath can be tag-shaped.) A §4-legal slug is at most 64
 runes, so it always renders whole, and `prime --json` keeps round-tripping:
 an agent that reads `epics_active[].slug` and feeds it back to `epic show`
 gets a token that still matches its row. Only an over-bound value clips,

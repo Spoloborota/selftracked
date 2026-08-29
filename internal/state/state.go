@@ -28,8 +28,9 @@ const recentEvents = 10
 // name outright: `events.entity`, a §4 REFERENCE composed of the identifiers
 // it does name. The bound is their sum for the widest form,
 // `class@scope:relpath` — 64 + 1 + 64 + 1 + 512 — so no reference a verb
-// could have written is ever altered here, which is the invariant §11.1 puts
-// on the identifier tier.
+// could have written is ever CLIPPED here, which is the invariant §11.1 puts
+// on the identifier tier. The Markdown escape below does alter such a
+// reference; the bound is not what does it.
 const entityMax = textrules.ClassMax + 1 + textrules.ScopeMax + 1 + textrules.RelpathMax
 
 // Render returns the deterministic STATE.md bytes for db: UTF-8, LF,
@@ -142,9 +143,9 @@ func renderRecentActivity(ctx context.Context, db *sql.DB, b *strings.Builder) e
 		// §11.1 names this section by name: `detail` is prose-class, the
 		// entity a §4 reference (see entityMax). `event` is a schema-pinned
 		// closed vocabulary; `at` is a timestamp §11.1 assigns to no tier
-		// and it is therefore left as stored. `detail` is free text in
-		// Markdown prose, so it is escaped after the clip, never before.
-		entity = textrules.Clip(entity, entityMax)
+		// and is backtick-wrapped, so both render as stored. The two spans
+		// that reach prose are escaped after the clip and never before it.
+		entity = textrules.EscapeMarkdown(textrules.Clip(entity, entityMax))
 		if detail == "" {
 			fmt.Fprintf(b, "- `%s` %s %s\n", at, entity, event)
 		} else {

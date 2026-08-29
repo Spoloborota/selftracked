@@ -319,6 +319,32 @@ func TestR17GreenOnLawfulContent(t *testing.T) {
 	}
 }
 
+// TestR17DoesNotShapeCheckTheEventsEntity is a CHARACTERIZATION test, not an
+// aspiration: R17's `events` scan lists `entity` with no `ident:` function,
+// so a tag-shaped artifact token — one `link archive` writes through an
+// ordinary door, §4 bounding a relpath without constraining its characters —
+// leaves `verify` green in both partitions. The amendment
+// `the-projection-escapes-the-reference-it-prints` (task #201) closes the
+// SINK by escaping that token in STATE.md; it closes no write door and adds
+// no rule. Whenever that residue is closed, it lands here as a deliberate
+// change to a named test rather than as a surprise.
+func TestR17DoesNotShapeCheckTheEventsEntity(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	for _, stmt := range r17Seed {
+		h.exec(stmt)
+	}
+	h.exec(`INSERT INTO events (at, entity, event, detail) VALUES ` +
+		`('2026-01-01T00:00:00Z', 'research:<b>evil.md', 'archive', '')`)
+	h.regen()
+	for _, fast := range []bool{false, true} {
+		rep := h.verify(fast)
+		if got := r17Findings(append(rep.Red, rep.Advisory...)); len(got) != 0 {
+			t.Errorf("R17 fired on a tag-shaped events.entity (fast=%v): %v", fast, got)
+		}
+	}
+}
+
 // TestR17GreenOnThisRepositorysOwnDump is the population the §4 bounds were
 // sized against: this tracker's own tracked dump loads and R17 has nothing to
 // say about it. It reads the dump and builds elsewhere — no tracked file and

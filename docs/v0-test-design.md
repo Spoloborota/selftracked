@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 43, 2026-08-29.
+Revision 44, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -571,6 +571,22 @@ every R10 row (`TC-EPIC-151`, `TC-EPIC-169`, `TC-EPIC-152`–`TC-EPIC-157`)
 were re-checked and stay true unrewritten: none claims a key set or a line
 count, and this amendment computes nothing and changes no verdict. §13's
 counts are recomputed by the script, which also checks them.
+
+Revision 44 records the amendment
+`the-projection-escapes-the-reference-it-prints` (spec rev 3.100, task
+**#201**), which adds `events.entity` to §11.1's Markdown escape — the
+third span in the same sink, left open on purpose by the rev-3.91 landing.
+**One row is ADDED and one is rewritten, neither reclassified**:
+`TC-OBS-128` (contract, unit) sits beside `TC-OBS-123`–`TC-OBS-126` and
+asserts the entity span on an event with an EMPTY `detail`, the shape an
+`archive` event actually writes, so no other escape on the line can mask
+the result; `TC-OBS-125` is rewritten only in the clause that claimed
+`entity` renders as stored, its subject — the Recent-activity `detail`
+span and the composition order — unchanged, which is why the id is
+preserved rather than superseded. The residue the amendment does NOT close
+— R17 still carries no grammar check for `entity`, so a tag-shaped token
+leaves `verify` green — is pinned by a characterization test rather than a
+new row. §13's counts are recomputed by the script, which also checks them.
 
 ## 1. How to read this document
 
@@ -3187,8 +3203,9 @@ cases assert determinism and diff shape.
 | TC-OBS-110 | this reference §9 / `state` / `STATE.md` — the invariant in the other direction | contract | unit | a slug at exactly 64 runes, a goal at exactly the prose bound and an `events.detail` at exactly the prose bound → each appears in `STATE.md` whole and the projection carries no clip marker: the bound is invisible to every value a write door would have accepted | spec:§11.1 |
 | TC-OBS-123 | this reference §9 / `state` / `STATE.md` — §11.1's Markdown escape | contract | unit | the `textrules` helper's own table: `<` alone, `&` alone, both in one value, every occurrence rather than the first, a value carrying neither, and a value already holding a backslash → each `<` and `&` gains exactly one leading backslash and nothing else is altered. The negative cases carry the weight: `>`, `\|` and the backslash gain none, and a value with neither glyph is returned unchanged — without them an implementation escaping every punctuation mark in Unicode would pass | spec:§11.1, #176 |
 | TC-OBS-124 | this reference §9 / `state` / `STATE.md` — §11.1's Markdown escape | contract | unit | the Active-epics span: an ACTIVE epic whose `goal` holds `<b>bold</b> &amp;` → the rendered line carries `\<b>bold\</b> \&amp;`, the `>` untouched, and the slug — not a prose span — rendered as stored. The two spans are asserted by two tests and never by one: a combined test passes with either site unpatched | spec:§11.1, #176 |
-| TC-OBS-125 | this reference §9 / `state` / `STATE.md` — §11.1's Markdown escape | contract | unit | the Recent-activity span: an `events.detail` holding the same → the same escape appears after the `event` token, while `at`, `entity` and `event` render as stored. Beside it the composition ORDER, which no other assertion can see: a `goal` of exactly 1024 `&` runes renders as 2048 runes with **no** clip marker, escaping first having spent the rune budget on backslashes | spec:§11.1, #176 |
+| TC-OBS-125 | this reference §9 / `state` / `STATE.md` — §11.1's Markdown escape | contract | unit | the Recent-activity span: an `events.detail` holding the same → the same escape appears after the `event` token, while `at` and `event` render as stored. Beside it the composition ORDER, which no other assertion can see: a `goal` of exactly 1024 `&` runes renders as 2048 runes with **no** clip marker, escaping first having spent the rune budget on backslashes | spec:§11.1, #176 |
 | TC-OBS-126 | this reference §9 / `state` / `STATE.md` — the escape's invariance | contract | unit | the empty-tracker document pinned **whole** against one literal captured from the pre-change binary, not by substrings: a freshly created database renders byte-identically before and after the escape, there being no free text to act on. R1's third conjunct compares the tracked file with this render, so a silent change to the renderer's fixed text is a diff nobody reviews unless a test holds the document | spec:§11.1, §7 R1, #176 |
+| TC-OBS-128 | this reference §9 / `state` / `STATE.md` — §11.1's Markdown escape | contract | unit | the Recent-activity **entity** span: an `events.entity` holding an artifact token shaped `research:<b>evil.md`, on an event with an **empty `detail`** so no other escape can mask the result → the rendered line carries `research:\<b>evil.md`, with the `<` escaped, the `>` untouched, and `at` still backtick-wrapped and `event` still rendered as stored. The empty `detail` is the load-bearing half: it is the shape the `archive` event actually writes, and on a row with a `detail` a reader cannot tell which span produced the backslash | spec:§11.1, #201 |
 
 ### 8.5 TC-OBS — the reading rules (the reference §9.1)
 
@@ -3623,8 +3640,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 43: **1715 cases** across 28 section prefixes —
-`contract` 1501, `char` 178, `regression` 36, and no `pending` row left.
+As of revision 44: **1716 cases** across 28 section prefixes —
+`contract` 1502, `char` 178, `regression` 36, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3637,7 +3654,7 @@ As of revision 43: **1715 cases** across 28 section prefixes —
 | TC-ART | 48 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 55 | TC-DIM | 74 |
-| TC-META | 55 | TC-OBS | 127 |
+| TC-META | 55 | TC-OBS | 128 |
 | TC-EVENT | 49 | TC-IMP | 87 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
