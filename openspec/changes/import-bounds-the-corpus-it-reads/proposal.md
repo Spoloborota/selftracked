@@ -770,6 +770,85 @@ next** above 3.110 with the matching history entry, `docs/v0-test-design.md`
 one revision above 55, and `docs/v0-entity-state-reference.md` unchanged at
 36 unless the applier's own re-check of §10.1 says otherwise.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Proposal `d41f7e0`; applying commit `6050ffc` — 6 files, 283 insertions, 19
+deletions (`git show --stat 6050ffc`). Bookkeeping `94debf7` (#187 DONE).
+`selftracked show '#187' --json` at closing: `"status":"DONE"`, note
+recording proposal `d41f7e0`, applied `6050ffc`, spec 3.113, test-design rev
+58, `io.LimitReader(cap+1)` in both `readCorpusFile` variants, cap
+`67108864` bytes stated in §6.2, new §6.1 token `too-large`,
+`TC-IMP-100..101`, critic round's B-1 (peak allocation ~2x transient) and
+B-2 (linear parser) recorded, independently verified including a
+67108865-byte sparse file refused and a 67108864-byte one passed through.
+
+**The seven unpinned choices (§"Choices this ruling does not pin"), each
+landed as its recommended outcome:**
+
+1. **Refusal raised in `readCorpus`, `readCorpusFile` returns `cap+1`
+   bytes and no verdict.** `internal/verb/import.go:226-228`: `if
+   len(data) > corpusSizeCap { return nil, refuse("too-large", … ) }`,
+   placed above the UTF-8 judgement. Both `readCorpusFile` variants only
+   read and return —
+   `internal/verb/readcorpus_unix.go:36-37`,
+   `internal/verb/readcorpus_other.go:24-25` — neither constructs a
+   `cli.CodedError`.
+2. **`corpusSizeCap` is a package-level `var`, lowered and restored by the
+   test.** `internal/verb/import.go:197`: `var corpusSizeCap = 64 << 20 //
+   67108864 bytes`. `internal/verb/import_size_test.go:35-43`
+   (`lowerCorpusCap`) sets it and restores it via `t.Cleanup` at `:42`.
+3. **No e2e txtar leg, and no manual demo by the implementer.** The
+   verifier ran the sparse-file demo independently: a 67108865-byte source
+   was refused `too-large` at exit 1; a 67108864-byte source landed a
+   `format` refusal (the size judgement itself passed).
+4. **Message wording landed verbatim as recommended.**
+   `internal/verb/import.go:227-228`: `"%s is larger than the %d-byte
+   corpus bound"` with `bounded(file)` and `corpusSizeCap`.
+5. **The neighbouring `not-found` message left unbounded.**
+   `internal/verb/import.go:217`: `refuse("not-found", "cannot read %s:
+   %v", file, err)` still quotes `file` raw, not `bounded(file)` —
+   unchanged by this amendment, as recommended.
+6. **No entity-reference row.** `docs/v0-entity-state-reference.md:3`
+   stands at Revision 37, whose own scope note (`:623-625`) names only
+   `the-discard-is-announced-only-once-nothing-can-refuse` (#186); this
+   amendment added no row.
+7. **The §6.1 sentence sits in the exit-code bullet after the verb-body
+   paragraph.** `docs/v0-spec.md:1899-1902`: "An input **larger than a
+   bound the verb body states** is a verb-body refusal at exit **1**
+   carrying the token `too-large` …", placed after the `status`/`usage`/
+   `invalid` verb-body paragraph and before the "verb-body refusal exits 1
+   whatever JSON `code` token" sentence, as recommended.
+
+**Additional applier choices, not among the seven, disclosed and
+confirmed:** the test cap is `4097` bytes
+(`internal/verb/import_size_test.go:33`, "larger than one page and not a
+round power of two"); `TestImportCorpusSizeBoundOnSourceWithoutDeclaredSize`
+(TC-IMP-101) skips itself where `/dev/fd` is absent
+(`internal/verb/import_size_test.go:156-159`); and the `io.LimitReader`
+call is split onto its own line in both variants —
+`internal/verb/readcorpus_unix.go:36-37`,
+`internal/verb/readcorpus_other.go:24-25` — for the `lll` line-length
+linter.
+
+**Red proof, §"Verification" step 4:** the implementer's report is that
+removing the refusal branch (`internal/verb/import.go:226-228`) and
+re-running `TestImportCorpusSizeBound` and
+`TestImportCorpusSizeBoundOnSourceWithoutDeclaredSize` failed both
+over-bound legs — the `readCorpus` leg got a `nil` error where a
+`too-large` refusal was asserted, and the verb-surfacing leg got the
+pre-existing `format` (empty-corpus) code instead. Recorded as the
+implementer's report; not independently re-executed against pre-amendment
+code by the verifier.
+
+**Verification evidence, re-run:**
+
+1. `make gates` — exit 0.
+2. `GOOS=windows GOARCH=amd64 go build ./...` — exit 0.
+3. `python3 scripts/check-test-design.py --manifest test/expected-fail.txt`
+   — `OK: 1774 cases, 28 prefixes`.
+
+**Anchor note (not this amendment's doing):** during drafting the working
+tree's `.selftracked/dump.sql` differed from the proposal's `f35e794`
+evidence anchor because task #214 had been filed in the interim (critic
+finding A-1 on this pile) — a bookkeeping commit unrelated to this
+amendment's own scope.
