@@ -175,7 +175,13 @@ func runScript(t *testing.T, prefixed bool) ([]string, string) {
 
 // stamp matches every value the two runs are licensed to differ on: the
 // ISO-8601 instants verbs write and the calendar dates `epic close` and the
-// worklog stamp. Nothing else in the dump may move.
+// worklog stamp. Nothing else in the dump — or, since amendment
+// `the-idle-anchor-has-a-reader` put `epics.created_at` on `epic show`'s
+// stdout, in a step's output — may move. The two runs are two separate
+// scratch instances created at two wall-clock instants, so a rendered
+// timestamp is a licensed difference on stdout for exactly the reason it is
+// one in the dump; the spelling of the epic reference is what this test
+// compares, and it reaches no timestamp.
 var stamp = regexp.MustCompile(`\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}Z)?`)
 
 func TestBothSpellingsAreOneInvocation(t *testing.T) {
@@ -184,7 +190,8 @@ func TestBothSpellingsAreOneInvocation(t *testing.T) {
 
 	steps := scriptSteps()
 	for i := range steps {
-		assert.Equalf(t, bare[i], prefixed[i], "step %d %v: stdout differs between the two spellings", i, steps[i].args)
+		assert.Equalf(t, stamp.ReplaceAllString(bare[i], "<stamp>"), stamp.ReplaceAllString(prefixed[i], "<stamp>"),
+			"step %d %v: stdout differs between the two spellings", i, steps[i].args)
 	}
 	assert.Equal(t, stamp.ReplaceAllString(bareDump, "<stamp>"), stamp.ReplaceAllString(prefixedDump, "<stamp>"),
 		"the two spellings left different tracked dumps")

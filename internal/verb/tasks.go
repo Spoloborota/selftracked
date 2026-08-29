@@ -35,6 +35,12 @@ const (
 	jsonArtifactKey  = "artifact"
 	jsonParkedKey    = "parked"
 	jsonTargetKey    = "target"
+	// jsonCreatedAtKey is the epic column R10(b) measures its idle window
+	// from, surfaced by the two epic show arms as one text line and one
+	// JSON key under the column's own spelling (amendment
+	// the-idle-anchor-has-a-reader). The label and the key are the same
+	// string, as storyFields already spells dod/consumes/produces.
+	jsonCreatedAtKey = "created_at"
 	// jsonActionKey names what a verb DID, for the subs whose text success
 	// is a bare confirmation line and whose document would otherwise be an
 	// identifier with no verb attached (§6.1's success-shape sentence, task
@@ -394,21 +400,27 @@ func taskArtifactLines(ctx context.Context, db *sql.DB, id int64) ([]string, err
 	return lines, nil
 }
 
-// epicHeader reads the two fields §6.2's one-line epic header carries, with
-// the not-found refusal every reader of an epic reference gives. It is split
-// out because `epic show`'s full rendering needs the header WITHOUT showEpic's
-// artifact listing — that verb prints its own artifacts section, and a
-// showEpic that listed them for it would print the same lines twice.
-func epicHeader(ctx context.Context, db *sql.DB, slug string) (string, string, error) {
-	var goal, status string
-	err := db.QueryRowContext(ctx, `SELECT goal, status FROM epics WHERE slug = ?`, slug).Scan(&goal, &status)
+// epicHeader reads the fields §6.2's epic header carries, with the not-found
+// refusal every reader of an epic reference gives. It is split out because
+// `epic show`'s full rendering needs the header WITHOUT showEpic's artifact
+// listing — that verb prints its own artifacts section, and a showEpic that
+// listed them for it would print the same lines twice.
+//
+// created_at rides this SELECT rather than printEpicHeadline because that
+// function is shared with `epic list` (amendment the-idle-anchor-has-a-reader
+// leaves the listing untouched), and this query reaches exactly the two show
+// arms and no third caller.
+func epicHeader(ctx context.Context, db *sql.DB, slug string) (string, string, string, error) {
+	var goal, status, createdAt string
+	err := db.QueryRowContext(ctx, `SELECT goal, status, created_at FROM epics WHERE slug = ?`, slug).
+		Scan(&goal, &status, &createdAt)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", "", refuse("not-found", "no epic %q", bounded(slug))
+		return "", "", "", refuse("not-found", "no epic %q", bounded(slug))
 	}
 	if err != nil {
-		return "", "", fmt.Errorf("read epic: %w", err)
+		return "", "", "", fmt.Errorf("read epic: %w", err)
 	}
-	return goal, status, nil
+	return goal, status, createdAt, nil
 }
 
 // printEpicHeadline writes that header: the reference, the status, the goal.
@@ -416,8 +428,17 @@ func printEpicHeadline(e *cli.Env, slug, status, goal string) {
 	_, _ = fmt.Fprintf(e.Stdout, "epic:%s [%s] %s\n", slug, status, goal)
 }
 
+// printEpicCreatedAt writes the stored anchor verbatim, immediately below the
+// headline and above every section: unbounded sections grow, and a field
+// printed after them is read last on exactly the epic that most needs
+// reading. The value is not reformatted, parsed or clipped — R10 compares
+// the stored string, so any other rendering would name a value no rule uses.
+func printEpicCreatedAt(e *cli.Env, createdAt string) {
+	_, _ = fmt.Fprintf(e.Stdout, "  %s: %s\n", jsonCreatedAtKey, createdAt)
+}
+
 func showEpic(ctx context.Context, e *cli.Env, db *sql.DB, slug string) error {
-	goal, status, err := epicHeader(ctx, db, slug)
+	goal, status, createdAt, err := epicHeader(ctx, db, slug)
 	if err != nil {
 		return err
 	}
@@ -435,10 +456,11 @@ func showEpic(ctx context.Context, e *cli.Env, db *sql.DB, slug string) error {
 	if e.JSON {
 		return printJSON(e, map[string]any{
 			jsonEpicKey: slug, jsonGoalKey: goal, jsonStatusKey: status,
-			jsonArtifactsKey: arts,
+			jsonCreatedAtKey: createdAt, jsonArtifactsKey: arts,
 		})
 	}
 	printEpicHeadline(e, slug, status, goal)
+	printEpicCreatedAt(e, createdAt)
 	for _, a := range arts {
 		_, _ = fmt.Fprintf(e.Stdout, "  artifacts: %s\n", a)
 	}

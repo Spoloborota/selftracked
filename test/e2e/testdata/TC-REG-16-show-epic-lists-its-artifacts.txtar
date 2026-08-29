@@ -51,6 +51,22 @@ stdout '"epic":"ep"'
 stdout '"goal":"g"'
 stdout '"status":"BACKLOG"'
 
+# TC-EPIC-171 / TC-EPIC-172 (amendment `the-idle-anchor-has-a-reader`): the
+# `show epic:SLUG` arm inherits created_at through the header reader the two
+# verbs share. This is a case of its own and not a restatement of the `epic
+# show` one: the two verbs share epicHeader but have SEPARATE render bodies,
+# so one arm can carry the field while the other does not.
+expectexit 0 selftracked show 'epic:ep'
+stdout '^  created_at: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$'
+# Position: above the artifact lines, which grow without bound.
+stdout '(?s)epic:ep \[BACKLOG\] g.*  created_at: .*  artifacts: run:alpha'
+! stdout '(?s)  artifacts: .*  created_at: '
+expectexit 0 selftracked show 'epic:ep' --json
+stdout '"created_at":"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z"'
+# The value is the one the tracked dump holds for this row.
+# (`.` stands in for the SQL quote: testscript patterns are single-quoted.)
+grep 'INSERT INTO epics \(slug, goal, status, status_note, close_sweep, created_at\) VALUES \(.ep., .g., .BACKLOG., .., .., .\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z.\);' .selftracked/dump.sql
+
 # (3) The same lines `epic show SLUG` already printed — one artifact fact,
 # two readers.
 expectexit 0 selftracked epic show ep

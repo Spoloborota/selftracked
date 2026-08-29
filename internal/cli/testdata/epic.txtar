@@ -95,3 +95,48 @@ stdout '"stories":\['
 stdout '"criteria":\['
 stdout '"worklog":\['
 ! stdout '  stories: '
+
+# TC-EPIC-170 / TC-EPIC-172: `epic show` prints the epic's created_at — the
+# anchor R10(b) measures its idle window from, which until amendment
+# `the-idle-anchor-has-a-reader` no reader printed at all: the reader could
+# see the rule's verdict and not the value it was computed from. The line is
+# the canonical stored string, unaltered.
+expectexit 0 selftracked epic show demo-run
+stdout '^  created_at: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$'
+# The value is the one the tracked dump holds for this row: the same instant
+# reaches both readers, and the epics INSERT is the only place it is written.
+# (`.` stands in for the SQL quote: testscript patterns are single-quoted.)
+grep 'INSERT INTO epics \(slug, goal, status, status_note, close_sweep, created_at\) VALUES \(.demo-run., .* .\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z.\);' .selftracked/dump.sql
+
+# TC-EPIC-172, position: the line sits between the headline and the FIRST
+# section, not after the sections — stories, criteria, artifacts and worklog
+# all grow without bound, and a field printed after them is read last on
+# exactly the epic that most needs reading. This epic carries stories,
+# criteria and worklog rows, so the ordering is observable.
+stdout '(?s)epic:demo-run \[CLOSED\].*  created_at: .*  stories: .*  worklog: '
+! stdout '(?s)  stories: .*  created_at: '
+
+expectexit 0 selftracked epic show demo-run --json
+stdout '"created_at":"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z"'
+
+# TC-EPIC-173: `epic list` does NOT gain it — the negative control that pins
+# the scoping. The field rides epicHeader's SELECT, which the listing does
+# not use; a token added to printEpicHeadline instead would appear here by
+# construction, because epicList renders its rows through that same function.
+expectexit 0 selftracked epic list
+! stdout 'created_at'
+expectexit 0 selftracked epic list --json
+! stdout 'created_at'
+
+# TC-EPIC-174: `prime` does not gain it either. epics_active[] keeps its four
+# fields; §11.1's payload is unchanged by this amendment. An ACTIVE epic is
+# needed for the list to be non-empty, and its own `epic show` proves the
+# field is present on the show verb at the same moment prime omits it.
+expectexit 0 selftracked epic create anchored --goal 'an active epic for the prime control'
+expectexit 0 selftracked epic activate anchored
+expectexit 0 selftracked epic show anchored
+stdout '^  created_at: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$'
+expectexit 0 selftracked prime --json
+stdout '"epics_active":\['
+stdout '"anchored"'
+! stdout 'created_at'

@@ -329,11 +329,14 @@ func epicShowFull(e *cli.Env, slug string) error {
 			// One JSON document (§6.1: --json on every verb means machine-
 			// readable output, not a JSON line followed by plain text —
 			// found by the S10 dogfood as task #6).
-			goal, status, err := epicHeader(ctx, db, slug)
+			goal, status, createdAt, err := epicHeader(ctx, db, slug)
 			if err != nil {
 				return err
 			}
-			doc := map[string]any{jsonEpicKey: slug, jsonGoalKey: goal, jsonStatusKey: status}
+			doc := map[string]any{
+				jsonEpicKey: slug, jsonGoalKey: goal, jsonStatusKey: status,
+				jsonCreatedAtKey: createdAt,
+			}
 			for _, sec := range sections {
 				lines, err := sectionLines(ctx, db, sec.q, slug)
 				if err != nil {
@@ -345,11 +348,12 @@ func epicShowFull(e *cli.Env, slug string) error {
 		}
 		// The header alone: this verb prints its own `artifacts` section
 		// below, so showEpic's forward listing (task #110) would double it.
-		goal, status, err := epicHeader(ctx, db, slug)
+		goal, status, createdAt, err := epicHeader(ctx, db, slug)
 		if err != nil {
 			return err
 		}
 		printEpicHeadline(e, slug, status, goal)
+		printEpicCreatedAt(e, createdAt)
 		for _, sec := range sections {
 			lines, err := sectionLines(ctx, db, sec.q, slug)
 			if err != nil {

@@ -1,0 +1,85 @@
+# TC-EPIC-175 / TC-EPIC-176 (#204, amendment `the-idle-anchor-has-a-reader`):
+# `epic show` prints the STORED created_at, whatever door seated it and
+# whatever it holds.
+#
+# Two doors other than `epic create` write that column, and both are covered
+# here because the renderer's whole contract is that it reformats nothing:
+#
+#   TC-EPIC-175 — `import` derives the value through epicCreatedAt's anchor
+#   rules rather than from now(), and it is that derived value the reader
+#   prints. This is the route the R10(b) amendment named as the reason the
+#   idle window anchors on created_at at all: an imported epic's clock must
+#   not start at the import moment.
+#
+#   TC-EPIC-176 — a `load`-seated value reaches stdout WHOLE: no clip marker,
+#   no reformatting, no truncation. §11.1's render bound governs the channels
+#   that render automatically and in aggregate (`prime`, `STATE.md`, and every
+#   message quoting a stored value); `show` and `epic show` render one entity
+#   on explicit request and are outside it. There is a sharper reason too: R10
+#   compares the WHOLE stored string, so a clipped rendering would print a
+#   value no rule uses under the name of the value every rule does. The column
+#   carries no length CHECK at any layer, so `load` is the only door that can
+#   seat one — the write doors cannot.
+
+exec git init
+expectexit 0 selftracked init
+
+# (1) TC-EPIC-175: the corpus states created_at explicitly, in the date-only
+# form. epicCreatedAt normalizes it to the canonical instant; the reader
+# prints that stored instant, not the corpus text and not the import moment.
+expectexit 0 selftracked import --file corpus.md --format md-table
+grep 'INSERT INTO epics \(slug, goal, status, status_note, close_sweep, created_at\) VALUES \(.imported., .g., .BACKLOG., .., .., .2024-03-05T00:00:00Z.\);' .selftracked/dump.sql
+
+expectexit 0 selftracked epic show imported
+stdout '^  created_at: 2024-03-05T00:00:00Z$'
+expectexit 0 selftracked epic show imported --json
+stdout '"created_at":"2024-03-05T00:00:00Z"'
+expectexit 0 selftracked show 'epic:imported'
+stdout '^  created_at: 2024-03-05T00:00:00Z$'
+expectexit 0 selftracked show 'epic:imported' --json
+stdout '"created_at":"2024-03-05T00:00:00Z"'
+
+# The import left the instance green: this row is about a lawful value that
+# simply did not come from the clock.
+expectexit 0 selftracked verify
+
+# (2) TC-EPIC-176: seat a created_at far past §11.1's identifier bound. The
+# dump is the serializer's own output with one cell rewritten, for the reason
+# the crafted-dump helpers exist: a hand-written dump would carry the whole
+# byte-equal DDL block and would rot the day the schema moves.
+expectexit 0 selftracked epic create longy --goal 'the unbounded column'
+exec sh craft.sh
+grep '^INSERT INTO epics .*Z{600}Z{600}.\);$' .selftracked/dump.sql
+expectexit 0 selftracked load --force
+
+# 1200 runes reach stdout whole, in both renderings and on both verbs, with
+# no clip marker anywhere.
+expectexit 0 selftracked epic show longy
+stdout '^  created_at: Z{600}Z{600}$'
+! stdout '…'
+expectexit 0 selftracked epic show longy --json
+stdout '"created_at":"Z{600}Z{600}"'
+! stdout '…'
+expectexit 0 selftracked show 'epic:longy'
+stdout '^  created_at: Z{600}Z{600}$'
+! stdout '…'
+expectexit 0 selftracked show 'epic:longy' --json
+stdout '"created_at":"Z{600}Z{600}"'
+! stdout '…'
+
+-- craft.sh --
+# Rewrite the created_at cell of ONE epics row — the line naming `longy` —
+# leaving every other row and the whole DDL block byte-identical, so the
+# fixture cannot rot when the schema moves. awk builds the padding because
+# `printf %1200s` and `seq` are not portable in the same way everywhere.
+set -e
+long=$(awk 'BEGIN { s = ""; while (length(s) < 1200) s = s "Z"; print s }')
+sed "/^INSERT INTO epics .*'longy'/s/'[0-9][0-9-]*T[0-9:]*Z');\$/'$long');/" \
+	.selftracked/dump.sql > d.sql
+mv d.sql .selftracked/dump.sql
+-- corpus.md --
+## epics
+
+| slug | goal | created_at |
+| --- | --- | --- |
+| imported | g | 2024-03-05 |

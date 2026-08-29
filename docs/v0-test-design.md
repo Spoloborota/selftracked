@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 42, 2026-08-29.
+Revision 43, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -556,6 +556,22 @@ total, a stale per-prefix row, a stale "as of" revision and a duplicated
 anchor. §13's counts are recomputed by the script — which, from this
 revision on, also **checks** them.
 
+Revision 43 records the amendment `the-idle-anchor-has-a-reader` (spec rev
+3.99, task **#204**), which gives `epics.created_at` — the anchor §7's
+R10(b) measures its idle window from — its first reader outside the tracked
+dump. **Seven rows are ADDED and none is rewritten or reclassified**:
+`TC-EPIC-170`–`TC-EPIC-176`, one per obligation, beside the
+`E-EPIC / observation: epic show` family they extend. Two of the seven are
+negative controls — `TC-EPIC-173` for `epic list` and `TC-EPIC-174` for
+`prime` — and they carry more weight here than usual, because this field is
+unconditional and therefore reaches every `epic show` output on every
+tracker: they are what distinguishes a scoped landing from a leak through
+the headline function the listing shares. `TC-EPIC-141`–`TC-EPIC-143` and
+every R10 row (`TC-EPIC-151`, `TC-EPIC-169`, `TC-EPIC-152`–`TC-EPIC-157`)
+were re-checked and stay true unrewritten: none claims a key set or a line
+count, and this amendment computes nothing and changes no verdict. §13's
+counts are recomputed by the script, which also checks them.
+
 ## 1. How to read this document
 
 **Case identity.** Every case has an id `TC-<SECTION>-<n>`, unique within
@@ -937,6 +953,13 @@ one case per cell, fourteen write classes across six state columns.
 | TC-EPIC-141 | `E-EPIC / observation: epic show` | contract | cli | epic with artifacts across two classes and two scopes, one archived → `epic show SLUG` and `epic show SLUG --json` → artifacts ordered class → scope → relpath, the archived one marked `(role, archived)`, in both renderings | spec:§6.2 |
 | TC-EPIC-142 | `E-EPIC / observation: default listings` | char | cli | CLOSED and DISSOLVED epics present → `epic list` (no flag) and `epic show` on a terminal slug → pin whether terminal entities appear | SS-21 |
 | TC-EPIC-143 | `E-EPIC / observation: listing order and cap` | char | cli | many epics, many epic events → `epic list`, `log epic:SLUG`, `epic show` → pin the ordering and any cap of the epic list, the events trail beyond its entity filter, and `epic show`'s criteria and stories | SS-48 |
+| TC-EPIC-170 | `E-EPIC / observation: epic show created_at` | contract | cli | epic created through `epic create` → `epic show SLUG` and `epic show SLUG --json` → a `  created_at: <timestamp>` line and a `created_at` key, each carrying the canonical value the tracked dump holds for that epics row — equality with the STORED value, not the presence of a timestamp-shaped string | spec:§6.2, #204 |
+| TC-EPIC-171 | `E-EPIC / observation: show epic:SLUG created_at` | contract | cli | the same epic → `show epic:SLUG` and `show epic:SLUG --json` → the same line and the same key with the same stored value: the two verbs share one header reader but have separate render bodies, so one arm can carry the field while the other does not | spec:§6.2, #204 |
+| TC-EPIC-172 | `E-EPIC / observation: created_at position` | contract | cli | epic with stories, criteria, artifacts and worklog all non-empty → `epic show SLUG` and `show epic:SLUG` → the `created_at:` line precedes every section line, and on the `show` arm every `artifacts:` line; no section line precedes it | spec:§6.2, #204 |
+| TC-EPIC-173 | `E-EPIC / observation: epic list carries no created_at` | contract | cli | an epic whose `epic show` prints the line → `epic list` and `epic list --json` → no `created_at` line and no `created_at` key: the field rides the show verbs' own header query, not the headline function the listing shares with them | spec:§6.2, #204 |
+| TC-EPIC-174 | `E-EPIC / observation: prime carries no created_at` | contract | cli | one ACTIVE epic whose `epic show` prints the line → `prime --json` → `epics_active[]` keeps its four fields (`slug`, `goal`, `stories`, `criteria_unmet`) and gains no `created_at` | spec:§11.1, #204 |
+| TC-EPIC-175 | `E-EPIC / observation: an imported epic's created_at` | contract | cli | epic materialized by `import`, whose `created_at` comes from the deterministic anchor rules and not from the import moment → `epic show SLUG` and `show epic:SLUG`, both renderings → the derived stored value, which is the route R10(b)'s anchor amendment was written for | spec:§6.2, #204 |
+| TC-EPIC-176 | `E-EPIC / observation: created_at is not clipped` | contract | cli | a `created_at` far past §11.1's identifier bound, seatable only through `load` → `epic show SLUG` and `show epic:SLUG`, both renderings → the value renders whole, with no clip marker and no reformatting: §11.1's bound governs the channels that render automatically and in aggregate, and a clipped anchor would name a value no rule uses | spec:§6.2, §11.1, #204 |
 | TC-EPIC-144 | `E-EPIC / observation: log epic:SLUG` | contract | cli | epic with create, activate and close events, plus events of another epic → `log epic:SLUG` → only this epic's trail is returned | spec:§6.2 |
 | TC-EPIC-145 | `E-EPIC / observation: prime` | contract | cli | one ACTIVE (with stories in each status), one PAUSED, one BACKLOG epic → `prime` → three disjoint lists: `epics_active[]` with slug, goal and the story tally `{done, in_progress, planned, ready[], blocked[]}`; `epics_paused[]` and `epics_backlog[]` as slugs only | spec:§11.1 |
 | TC-EPIC-146 | `E-EPIC / observation: prime cap` | contract | cli | `prime_cap = k`, then k and k+1 BACKLOG epics and the same for PAUSED → `prime` → both backlog-type lists hold exactly k entries at the boundary and are truncated at k+1 | spec:§11.1 |
@@ -3600,12 +3623,12 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 42: **1708 cases** across 28 section prefixes —
-`contract` 1494, `char` 178, `regression` 36, and no `pending` row left.
+As of revision 43: **1715 cases** across 28 section prefixes —
+`contract` 1501, `char` 178, `regression` 36, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
-| TC-EPIC | 169 | TC-SALT | 19 |
+| TC-EPIC | 176 | TC-SALT | 19 |
 | TC-CRIT | 84 | TC-DB | 74 |
 | TC-STORY | 112 | TC-SIDE | 55 |
 | TC-WLOG | 48 | TC-SKIP | 23 |
