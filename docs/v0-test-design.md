@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 57, 2026-08-29.
+Revision 58, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -861,6 +861,22 @@ fixtures UNCHANGED and its digest unmoved. Nothing in `internal/dump`'s or
 where the new interface is taken, which is the measurement that the signature
 change is source-compatible for pool callers. §13's counts are recomputed by the
 script, which also checks them.
+
+Revision 58 records the amendment `import-bounds-the-corpus-it-reads` (spec rev
+3.113, task **#187**): `readCorpusFile` ended in an unbounded read on both
+platforms — `io.ReadAll` on unix, `os.ReadFile` off it — so `import --file`
+pointed at an endless source was read into one `[]byte` until the allocator
+gave up. What is read is now bounded at 67108864 bytes and `readCorpus` refuses
+a longer corpus with the **new** token `too-large`, exit 1, above the
+empty-corpus and UTF-8 judgements. **Two rows are ADDED and none is amended or
+reclassified**: `TC-IMP-100` in §9.1's import family for the bound itself —
+both sides of it plus the leg that proves the limit is on the read and not on a
+check after it — and `TC-IMP-101` for the source a `Stat`-based cap would wave
+through, a `/dev/fd/<n>` of an in-process `os.Pipe`. `TC-IMP-84`–`TC-IMP-87`,
+the rows the FIFO amendment landed, stay green **and are not rewritten**: this
+change alters how many bytes the read will take, never how the open behaves or
+what is done with the bytes. §13's counts are recomputed by the script, which
+also checks them.
 
 Revision 57 records the amendment
 `the-discard-is-announced-only-once-nothing-can-refuse` (spec rev 3.112, task
@@ -3729,6 +3745,8 @@ counterpart.
 | TC-IMP-97 | this reference §10.1 / A corpus `close_sweep` is canonicalized at the import door | contract | unit | the low year-boundary leg: `"close_sweep": "0000-01-01T00:30:00+01:00"` — UTC year **-1** — is refused the same way naming `close_sweep`; `'-' < '2'` is the compare that let it through before | spec:§6.2, §10, §5; #210 |
 | TC-IMP-98 | this reference §10.1 / A corpus `close_sweep` is canonicalized at the import door | contract | unit | the guard's **second consumer**: a corpus `created_at` of `9999-12-31T23:00:00-05:00` is refused `{"code":"date"}` naming `created_at`, the bound sitting in the helper both corpus date doors share. It records the latent gap `epics-created-at-is-bounded-and-shaped` left when it bounded the range but not the year's width — that value stored as `10000-01-01T04:00:00Z`, which R17 then redded on the next `verify` | spec:§6.2, §10, §5, §7 R17; #210 |
 | TC-IMP-99 | this reference §10.1 / A git author date whose UTC year leaves the stored range disqualifies the git leg | contract | unit | the one live writer that could seat a non-canonical `worklog.date` before amendment `the-timestamp-form-is-judged-in-every-column-that-holds-it`: `normalizeGit` re-renders the author date as `t.UTC()`, and `9999-12-31T23:00:00-05:00` — valid RFC3339 — renders `10000-01-01T04:00:00Z`, a year §5's stored form cannot express in four digits. The unit legs assert both ends, `9999-12-31T23:00:00-05:00` and `0000-01-01T00:30:00+01:00`, return an error that is **not** a `*cli.CodedError` — the bound must not smuggle in a §6.1 classification no caller can surface — while the in-range neighbours still normalise, so the bound is not a silent widening. The call-site leg is the one that pins the behaviour: an episode citing a commit forged with that author date, plus an explicit `date`, resolves to the **explicit** one with `source == srcExplicit` and the import still exits 0. It is a DISQUALIFICATION and not a refusal: the leg drops out exactly as an unparseable author date already makes it drop out, and no refusal class, code or token is added | spec:§10, §6.2, §5, §7 R17; #209 |
+| TC-IMP-100 | this reference §10.1 / The corpus read is bounded at a stated byte count | contract | unit | the bound, both sides of it, and the proof that it lives in the **read**. The test lowers `corpusSizeCap` for its duration and restores it, so no test allocates 64 MiB to prove an off-by-one. A file of **exactly** `corpusSizeCap` bytes is accepted by `readCorpus` and falls through to the judgements below the read; a file of `corpusSizeCap+1` bytes is refused `{"code":"too-large"}`, exit 1, the message naming the bound in bytes and the bounded path and carrying **no byte of the content** (asserted against a marker the fixture plants). A third leg asserts the read itself — `readCorpusFile` returns exactly `corpusSizeCap` bytes for the first file and exactly `corpusSizeCap+1`, not more, for a file four times the bound — which is what distinguishes a limited read from a check placed after an unbounded one; a fourth runs the whole verb so the refusal is pinned where an operator meets it. Red against the pre-amendment tree by construction: with no refusal to produce, the over-bound legs return the empty-corpus `format` refusal instead | spec:§6.2, §6.1, §11.1; #187 |
+| TC-IMP-101 | this reference §10.1 / The corpus read is bounded at a stated byte count | contract | unit | the bound reaches a source with **no declared size**: the same over-bound content delivered through a `/dev/fd/<n>` of an in-process `os.Pipe` — the process-substitution shape, reachable without a shell, the same vehicle `TC-IMP-86` uses — is refused `too-large` exactly as a regular file is. This is the row that discriminates a bounded **read** from a `Stat`-based size cap: a size pre-check passes this leg silently, the source declaring no size. The leg skips itself where `/dev/fd` is absent, the regular-file legs of `TC-IMP-100` still binding there | spec:§6.2, §6.1; #187 |
 
 ### 9.2 TC-LOAD — load (the reference §10.2)
 
@@ -4012,8 +4030,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 57: **1772 cases** across 28 section prefixes —
-`contract` 1547, `char` 177, `regression` 48, and no `pending` row left.
+As of revision 58: **1774 cases** across 28 section prefixes —
+`contract` 1549, `char` 177, `regression` 48, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4027,7 +4045,7 @@ As of revision 57: **1772 cases** across 28 section prefixes —
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 60 | TC-DIM | 74 |
 | TC-META | 55 | TC-OBS | 142 |
-| TC-EVENT | 50 | TC-IMP | 99 |
+| TC-EVENT | 50 | TC-IMP | 101 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 48 | TC-SW | 21 |

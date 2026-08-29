@@ -190,6 +190,12 @@ type importer struct {
 	storiesInserted int
 }
 
+// corpusSizeCap bounds what the corpus door reads (§6.2). It is a var and
+// not a const for exactly one reason: the tests lower it, because a test
+// that allocated the real bound would allocate 64 MiB to prove an
+// off-by-one. Nothing else writes it.
+var corpusSizeCap = 64 << 20 // 67108864 bytes
+
 // readCorpus reads the corpus file and judges it as BYTES, above the reader
 // selection and above the empty-corpus refusal (§6.2, §10). The check cannot
 // live inside a reader, because the two fail differently: md-table carries an
@@ -209,6 +215,17 @@ func readCorpus(file string) ([]byte, error) {
 	data, err := readCorpusFile(file)
 	if err != nil {
 		return nil, refuse("not-found", "cannot read %s: %v", file, err)
+	}
+	// The size refusal precedes every judgement about content (amendment
+	// import-bounds-the-corpus-it-reads): readCorpusFile reads at most
+	// corpusSizeCap+1 bytes, so a longer result is the over-bound case, and
+	// a corpus past the bound is refused whether or not it would have
+	// parsed. The message names the bound and the path and nothing of the
+	// content; it cannot name the file's actual size, the read having
+	// stopped at the bound.
+	if len(data) > corpusSizeCap {
+		return nil, refuse("too-large",
+			"%s is larger than the %d-byte corpus bound", bounded(file), corpusSizeCap)
 	}
 	if at, bad := textrules.InvalidUTF8(data); bad {
 		return nil, refuse("format",
