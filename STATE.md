@@ -8,12 +8,13 @@ _none_
 
 ## Task queue
 
-- open: 14
+- open: 13
 - in review: 4
 - needs triage: 0
 
 ## Recent activity
 
+- `2026-08-29T23:19:09Z` #178 set-status: Landed 2e20aa5 (fix flow: the spec never pinned the abort layer; test-design rev 60, TC-TLINK-01 rewritten to the composed pre-check refuseExistingEdge, cites spec 5.6 + 6.1; no row added or reclassified, 1775 cases unchanged). Critics A/B clean on the diff; check-test-design and make gates exit 0.
 - `2026-08-29T21:58:39Z` #177 set-status: Harness guard landed 2026-08-29 as local, unpublished tooling (gitignored, by the same convention as the existing commit guard): one PreToolUse/Bash hook with two predicates - (a) a session launched with SELFTRACKED_SESSION_READONLY=1 refuses every selftracked/strk write verb (incl. criteria check and state, and go run ./cmd/selftracked) and go test -update-golden; (b) any session refuses a write verb whose effective-cwd tracker root is not the launch root (equality), a root listed in SELFTRACKED_WRITE_ROOTS (prefix) or a sane TMPDIR (prefix; TMPDIR equal to /, HOME or an ancestor of a root is rejected); the same-command assignment idiom D=TMPDIR-derived; cd $D is resolved, any other variable cd before a write fails closed; exit 2 blocks, any crash fails open. Design reviewed by two critics (13 findings applied incl. strk alias, link positional, go run form, TMPDIR sanity, top-level try/except); 33 unit tests OK; 30-row dry run by an independent verifier without mismatch. Checklist item closed by analysis: th…
 - `2026-08-29T21:47:31Z` #185 set-status: Amendment the-hook-refuses-to-overwrite-a-pulled-dump: proposal 87154e9, applied 3aade5a (spec 3.114, test-design rev 59, entity-ref rev 38). The pre-commit hook checks prime --json's dump_divergence before dump and refuses naming both section 8.4 recoveries; dump stays exempt by design (it is the operator's local-database-is-good move); SKIP=1 still exits before the check and overwrites nothing (#46's ruling kept). T-21 resolved; SS-49 open. Critic round: A-1 (instance.salt on first prime), B-1 (check-then-write window) recorded. Independently verified 2026-08-29 incl. a live divergent-tree refusal; make gates exit 0.
 - `2026-08-29T21:35:00Z` #187 set-status: Amendment import-bounds-the-corpus-it-reads: proposal d41f7e0, applied 6050ffc (spec 3.113, test-design rev 58). Bounded read via io.LimitReader(cap+1) in both readCorpusFile variants, cap 67108864 bytes stated in section 6.2, new section 6.1 token too-large (no existing token fit by definition); TC-IMP-100..101. Critic round: B-1 (peak allocation ~2x transient) and B-2 (linear parser) recorded. Independently verified 2026-08-29 incl. a 67108865-byte sparse file refused and a 67108864-byte one passed through; make gates exit 0.
@@ -23,4 +24,3 @@ _none_
 - `2026-08-29T20:32:58Z` #215 unpark: auto-cleared by status transition
 - `2026-08-29T20:32:58Z` #215 set-status
 - `2026-08-29T20:32:58Z` #214 set-status
-- `2026-08-29T20:32:52Z` #215 park: Deferred behind #177's landing; harness-only follow-up the owner may fold or drop
