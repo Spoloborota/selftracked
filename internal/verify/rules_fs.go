@@ -47,7 +47,7 @@ var errTamperedConfig = errors.New("config value is not verb-writable")
 // time mislabelled as an R1 "does not rebuild" failure (found by the S7
 // close review). Checks 1 and 3 run regardless — each is orthogonal to the
 // data's rule-cleanliness.
-func r1(ctx context.Context, db *sql.DB, dir string, dbOnlyClean bool) ([]rules.Violation, error) {
+func r1(ctx context.Context, db schema.Queryer, dir string, dbOnlyClean bool) ([]rules.Violation, error) {
 	var out []rules.Violation
 	regen, err := dump.Serialize(ctx, db)
 	if err != nil {
@@ -90,7 +90,7 @@ func r1(ctx context.Context, db *sql.DB, dir string, dbOnlyClean bool) ([]rules.
 // r1StateCheck is R1 check 3 (the folded R14): STATE.md at the repo root
 // byte-equals its render from the live DB. An unreadable STATE.md is a
 // violation (the tracked projection is gone), not an infrastructure failure.
-func r1StateCheck(ctx context.Context, db *sql.DB, dir string) (*rules.Violation, error) {
+func r1StateCheck(ctx context.Context, db schema.Queryer, dir string) (*rules.Violation, error) {
 	rendered, err := state.Render(ctx, db)
 	if err != nil {
 		return nil, fmt.Errorf("R1 check 3: render STATE.md: %w", err)
@@ -157,7 +157,7 @@ func reloadRedump(ctx context.Context, tracked []byte) (*rules.Violation, error)
 // resolved against the repository root — the one base every consumer of the
 // column shares. A root outside §5.2's bound is reported as out-of-bound
 // instead, never resolved.
-func r2(ctx context.Context, db *sql.DB, dir string) ([]rules.Violation, error) {
+func r2(ctx context.Context, db schema.Queryer, dir string) ([]rules.Violation, error) {
 	base := filepath.Dir(dir) // roots resolve relative to the repo root, dir's parent
 	rows, err := db.QueryContext(ctx, `SELECT class, scope, root FROM path_dictionary`)
 	if err != nil {
@@ -204,7 +204,7 @@ func r2(ctx context.Context, db *sql.DB, dir string) ([]rules.Violation, error) 
 // are existence-exempt by design (§5.2). A root outside §5.2's bound is
 // reported as out-of-bound instead, never resolved — the same discipline r2
 // applies to the row itself.
-func r3(ctx context.Context, db *sql.DB, dir string) ([]rules.Violation, error) {
+func r3(ctx context.Context, db schema.Queryer, dir string) ([]rules.Violation, error) {
 	base := filepath.Dir(dir)
 	rows, err := db.QueryContext(ctx, `
 		SELECT a.class, a.scope, a.relpath, p.root FROM artifacts a
@@ -252,7 +252,7 @@ func r3(ctx context.Context, db *sql.DB, dir string) ([]rules.Violation, error) 
 // r5 is §7's commit rule: every non-`legacy:` commits cell resolves via
 // `git cat-file`. A range A..B resolves both endpoints. Runs from the repo
 // root, dir's parent.
-func r5(ctx context.Context, db *sql.DB, dir string) ([]rules.Violation, error) {
+func r5(ctx context.Context, db schema.Queryer, dir string) ([]rules.Violation, error) {
 	base := filepath.Dir(dir)
 	if err := gitPresent(ctx, base); err != nil {
 		return nil, err
@@ -337,7 +337,7 @@ func r5(ctx context.Context, db *sql.DB, dir string) ([]rules.Violation, error) 
 // stored date (only reachable by raw SQL, or by an importer that fails to
 // normalise — an S9 obligation) would compare wrongly; R10 is advisory and
 // assumes the canonical storage the write path guarantees.
-func r10(ctx context.Context, db *sql.DB) ([]rules.Violation, error) {
+func r10(ctx context.Context, db schema.Queryer) ([]rules.Violation, error) {
 	homeless, err := rules.EpicsWithoutWorkableStory(ctx, db)
 	if err != nil {
 		return nil, fmt.Errorf("R10: %w", err)
@@ -356,7 +356,7 @@ func r10(ctx context.Context, db *sql.DB) ([]rules.Violation, error) {
 // r10IdleDays reads the configured window. A value outside `config set`'s
 // own validation is a raw-SQL tamper: an infrastructure failure, not a rule
 // finding, because the rule cannot be evaluated at all.
-func r10IdleDays(ctx context.Context, db *sql.DB) (int, error) {
+func r10IdleDays(ctx context.Context, db schema.Queryer) (int, error) {
 	var raw string
 	if err := db.QueryRowContext(ctx, `SELECT value FROM meta WHERE key = 'idle_days'`).Scan(&raw); err != nil {
 		return 0, fmt.Errorf("R10: read idle_days: %w", err)
@@ -372,7 +372,7 @@ func r10IdleDays(ctx context.Context, db *sql.DB) (int, error) {
 // READY/IN-PROGRESS pair and stays inline: it is not the shared
 // non-terminal vocabulary and must not be generated from it — see r10's
 // note on the asymmetry.
-func r10IdleEpics(ctx context.Context, db *sql.DB, idleDays int) ([]string, error) {
+func r10IdleEpics(ctx context.Context, db schema.Queryer, idleDays int) ([]string, error) {
 	cutoff := time.Now().UTC().AddDate(0, 0, -idleDays).Format("2006-01-02T15:04:05Z")
 	rows, err := db.QueryContext(ctx, `
 		SELECT e.slug FROM epics e
@@ -440,7 +440,7 @@ func r10Findings(homeless, idle []string, idleDays int) []rules.Violation {
 // home: R3 stops checking an archived artifact's existence, so counting
 // one here would let an OPEN task hold a home that points at a deleted
 // file with no signal from any surface.
-func r13(ctx context.Context, db *sql.DB) ([]rules.Violation, error) {
+func r13(ctx context.Context, db schema.Queryer) ([]rules.Violation, error) {
 	rows, err := db.QueryContext(ctx, `
 		SELECT t.id FROM tasks t
 		WHERE t.status = 'OPEN' AND NOT EXISTS (
@@ -479,7 +479,7 @@ func r13(ctx context.Context, db *sql.DB) ([]rules.Violation, error) {
 // `criteria add`/`criteria met` refuse, `criteria check` is report-only and
 // `import` refuses to re-declare an existing epic, so `met = 0` there is a
 // raw-SQL signature of R12's family and the message says so.
-func r16(ctx context.Context, db *sql.DB) ([]rules.Violation, error) {
+func r16(ctx context.Context, db schema.Queryer) ([]rules.Violation, error) {
 	// The provenance predicate has ONE definition, in internal/rules, shared
 	// with the §6.4 `story dissolve` carve-out: the repair a finding names
 	// must be available exactly where the finding can appear, and two
@@ -491,7 +491,7 @@ func r16(ctx context.Context, db *sql.DB) ([]rules.Violation, error) {
 	// arguments. gosec cannot see that across the call, so the exemption is
 	// stated here rather than by inlining a second copy of the predicate,
 	// which is the defect this shared fragment exists to prevent.
-	//nolint:gosec // G202: operand is a package-level SQL fragment over a source literal
+	// The operand is a package-level SQL fragment over a source literal.
 	rows, err := db.QueryContext(ctx, `
 		SELECT e.slug || ': story ' || s.id || ' is not terminal; repair: selftracked story dissolve '
 		       || e.slug || ' ' || s.id || ' --why TEXT'

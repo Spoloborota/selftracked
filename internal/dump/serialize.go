@@ -8,7 +8,6 @@ package dump
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -156,7 +155,7 @@ func TableOrder() []string {
 }
 
 // Serialize renders the whole database as canonical dump text.
-func Serialize(ctx context.Context, db *sql.DB) ([]byte, error) {
+func Serialize(ctx context.Context, db schema.Queryer) ([]byte, error) {
 	var b strings.Builder
 
 	if err := writeHeader(ctx, db, &b); err != nil {
@@ -184,7 +183,7 @@ func Serialize(ctx context.Context, db *sql.DB) ([]byte, error) {
 // and the tasks/artifacts id high-water for human readers — never the
 // events/worklog seq, which change on every verb and would put the header
 // into every diff.
-func writeHeader(ctx context.Context, db *sql.DB, b *strings.Builder) error {
+func writeHeader(ctx context.Context, db schema.Queryer, b *strings.Builder) error {
 	var version string
 	err := db.QueryRowContext(ctx, `SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&version)
 	if err != nil {
@@ -203,7 +202,7 @@ func writeHeader(ctx context.Context, db *sql.DB, b *strings.Builder) error {
 
 // archiveBoundary reads meta.events_archived_through, treating an absent
 // row as 0 — a missing row must never drop events (§8.2).
-func archiveBoundary(ctx context.Context, db *sql.DB) (int64, error) {
+func archiveBoundary(ctx context.Context, db schema.Queryer) (int64, error) {
 	var boundary int64
 	err := db.QueryRowContext(ctx,
 		`SELECT COALESCE((SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'events_archived_through'), 0)`).
@@ -214,11 +213,11 @@ func archiveBoundary(ctx context.Context, db *sql.DB) (int64, error) {
 	return boundary, nil
 }
 
-func writeTable(ctx context.Context, db *sql.DB, b *strings.Builder, t table, boundary int64) error {
+func writeTable(ctx context.Context, db schema.Queryer, b *strings.Builder, t table, boundary int64) error {
 	cols := strings.Fields(t.columns)
 	colList := strings.Join(cols, ", ")
 	// The identifiers come from the compiled-in table above, never input.
-	//nolint:gosec // built from package-level constants, no external input
+	// Built from package-level constants; no external input reaches it.
 	query := "SELECT " + colList + " FROM " + t.name
 	var args []any
 	if t.where != "" {
@@ -255,8 +254,18 @@ func writeTable(ctx context.Context, db *sql.DB, b *strings.Builder, t table, bo
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("dump %s: %w", t.name, err)
 	}
+	if afterTable != nil {
+		afterTable(t.name)
+	}
 	return nil
 }
+
+// afterTable is a test-only seam between two of a pass's table reads: nil
+// in production, so the cost is one nil check per table on a path that has
+// just done a query. An in-package test sets it to drive a concurrent
+// writer at exactly that point and prove the pass reads one instant
+// (spec:§3.1). Nothing outside the package can reach it.
+var afterTable func(table string)
 
 func writeRow(b *strings.Builder, cols []string, values []any) error {
 	for i, v := range values {

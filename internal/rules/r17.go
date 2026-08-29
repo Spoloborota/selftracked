@@ -2,11 +2,11 @@ package rules
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/Spoloborota/selftracked/internal/schema"
 	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
@@ -156,7 +156,7 @@ var textScans = []textScan{
 // Its placement is R4's exactly: red, in full `verify` and in `--fast`, and
 // NOT in DBOnly — `load` runs DBOnly alone (§8.5), whose door is bounded to
 // grammar and execution posture by ratified decision.
-func R17(ctx context.Context, db *sql.DB) ([]Violation, error) {
+func R17(ctx context.Context, db schema.Queryer) ([]Violation, error) {
 	var out []Violation
 	for _, sc := range textScans {
 		vs, err := sc.run(ctx, db)
@@ -171,13 +171,13 @@ func R17(ctx context.Context, db *sql.DB) ([]Violation, error) {
 // run scans one table. Every operand of the statement is a source literal
 // from textScans above — no stored value and no caller input reaches the SQL
 // text, and the statement takes no arguments.
-func (sc textScan) run(ctx context.Context, db *sql.DB) ([]Violation, error) {
+func (sc textScan) run(ctx context.Context, db schema.Queryer) ([]Violation, error) {
 	sel := make([]string, 0, len(sc.keys)+len(sc.cols))
 	sel = append(sel, sc.keys...)
 	for _, c := range sc.cols {
 		sel = append(sel, c.name)
 	}
-	//nolint:gosec // G202: every operand is a package-level source literal
+	// Every operand is a package-level source literal; nothing binds a value.
 	q := `SELECT ` + strings.Join(sel, ", ") + ` FROM ` + sc.table +
 		` ORDER BY ` + strings.Join(sc.keys, ", ")
 	rows, err := db.QueryContext(ctx, q)

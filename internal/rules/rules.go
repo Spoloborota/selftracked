@@ -13,6 +13,7 @@ import (
 	"fmt"
 
 	"github.com/Spoloborota/selftracked/internal/ref"
+	"github.com/Spoloborota/selftracked/internal/schema"
 )
 
 // Violation is one broken rule instance.
@@ -26,9 +27,9 @@ type Violation struct {
 // terminal state never survives to the rename), fixed when S4 closed —
 // R4 is deliberately NOT here. `verify` and `--fast` need R4 too, so they
 // call R4 alongside DBOnly (see verify); `load` keeps calling DBOnly alone.
-func DBOnly(ctx context.Context, db *sql.DB) ([]Violation, error) {
+func DBOnly(ctx context.Context, db schema.Queryer) ([]Violation, error) {
 	var all []Violation
-	for _, run := range []func(context.Context, *sql.DB) ([]Violation, error){
+	for _, run := range []func(context.Context, schema.Queryer) ([]Violation, error){
 		r6, r7, r8, r9, r12,
 	} {
 		v, err := run(ctx, db)
@@ -47,7 +48,7 @@ func DBOnly(ctx context.Context, db *sql.DB) ([]Violation, error) {
 // state it mirrors. Pure-SQL, so it joins the `--fast` set — a malformed
 // correction is caught at the commit boundary — but it is not in DBOnly:
 // see the note there.
-func R4(ctx context.Context, db *sql.DB) ([]Violation, error) {
+func R4(ctx context.Context, db schema.Queryer) ([]Violation, error) {
 	var out []Violation
 	// 1a: a non-V story that does not exist among the epic's stories.
 	rows, err := db.QueryContext(ctx, `
@@ -90,7 +91,7 @@ func R4(ctx context.Context, db *sql.DB) ([]Violation, error) {
 
 // r6: DONE story ⇔ DONE worklog row with non-empty commits, both
 // directions, correction rows excluded from the count (§7).
-func r6(ctx context.Context, db *sql.DB) ([]Violation, error) {
+func r6(ctx context.Context, db schema.Queryer) ([]Violation, error) {
 	var out []Violation
 	rows, err := db.QueryContext(ctx, `
 		SELECT s.epic, s.id FROM stories s
@@ -120,7 +121,7 @@ func r6(ctx context.Context, db *sql.DB) ([]Violation, error) {
 
 // r7: duplicates links ⇔ dup_of, one-to-one; no dup_of target is itself
 // DUPLICATE (no chains or cycles).
-func r7(ctx context.Context, db *sql.DB) ([]Violation, error) {
+func r7(ctx context.Context, db schema.Queryer) ([]Violation, error) {
 	var out []Violation
 	rows, err := db.QueryContext(ctx, `
 		SELECT t.id, t.dup_of FROM tasks t
@@ -155,7 +156,7 @@ func r7(ctx context.Context, db *sql.DB) ([]Violation, error) {
 }
 
 // r8: every events.entity resolves — §4 grammar plus existence.
-func r8(ctx context.Context, db *sql.DB) ([]Violation, error) {
+func r8(ctx context.Context, db schema.Queryer) ([]Violation, error) {
 	// paths/config/gate-skip events are instance-scoped: their entity
 	// carries the affected token verbatim (or, for gate-skip, a fixed
 	// instance token), not a §4 reference (spec §5.9, R8 carve-out;
@@ -198,7 +199,7 @@ func r8(ctx context.Context, db *sql.DB) ([]Violation, error) {
 	return out, nil
 }
 
-func refExists(ctx context.Context, db *sql.DB, r ref.Ref) (bool, error) {
+func refExists(ctx context.Context, db schema.Queryer, r ref.Ref) (bool, error) {
 	var q string
 	var args []any
 	switch r.Kind {
@@ -230,14 +231,14 @@ func refExists(ctx context.Context, db *sql.DB, r ref.Ref) (bool, error) {
 // boundary is present, a non-negative integer, and exactly 0 in schema v1
 // — no verb can write it, so any other value is the raw-SQL tamper
 // signature (§8.2).
-func r9(ctx context.Context, db *sql.DB) ([]Violation, error) {
+func r9(ctx context.Context, db schema.Queryer) ([]Violation, error) {
 	var out []Violation
 	for _, tbl := range []struct{ name, id string }{
 		{"tasks", "id"}, {"artifacts", "id"}, {"events", "seq"},
 	} {
 		var maxID, seq int64
 		var hasRows bool
-		//nolint:gosec // names from the fixed list above
+		// The names come from the fixed list above, never from input.
 		q := fmt.Sprintf(`SELECT COALESCE(MAX(%s),0), COUNT(*) > 0 FROM %s`, tbl.id, tbl.name)
 		if err := db.QueryRowContext(ctx, q).Scan(&maxID, &hasRows); err != nil {
 			return nil, fmt.Errorf("R9: %w", err)
@@ -271,7 +272,7 @@ func r9(ctx context.Context, db *sql.DB) ([]Violation, error) {
 // would let "+0", "-0", "00" pass (all parse to 0) even though no verb
 // could have written them (found by the S7 close review); the string test
 // catches the tamper act itself, not merely a non-zero value.
-func boundaryViolation(ctx context.Context, db *sql.DB) ([]Violation, error) {
+func boundaryViolation(ctx context.Context, db schema.Queryer) ([]Violation, error) {
 	var raw sql.NullString
 	err := db.QueryRowContext(ctx,
 		`SELECT value FROM meta WHERE key = 'events_archived_through'`).Scan(&raw)
@@ -330,7 +331,7 @@ func boundaryViolation(ctx context.Context, db *sql.DB) ([]Violation, error) {
 // the epic's import row by §10's obligation (whose "or received terminal
 // story rows" clause exists for exactly the stories-only corpus), while a
 // raw-SQL writer who flips a story to DISSOLVED writes neither row.
-func r12(ctx context.Context, db *sql.DB) ([]Violation, error) {
+func r12(ctx context.Context, db schema.Queryer) ([]Violation, error) {
 	var out []Violation
 	rows, err := db.QueryContext(ctx, `
 		SELECT t.id FROM tasks t
@@ -354,7 +355,7 @@ func r12(ctx context.Context, db *sql.DB) ([]Violation, error) {
 	// see that across the call, so the exemption is stated here rather than
 	// by inlining a second copy of the stamps, which is the drift those
 	// fragments exist to prevent (the same exemption R16 carries).
-	//nolint:gosec // G202: operands are package-level SQL fragments over source literals
+	// The operands are package-level SQL fragments over source literals.
 	rows, err = db.QueryContext(ctx, `
 		SELECT e.slug, e.status FROM epics e
 		WHERE e.status IN ('CLOSED','DISSOLVED')

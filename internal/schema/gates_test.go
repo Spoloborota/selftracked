@@ -1313,6 +1313,28 @@ func TestGatesSecondWriterBlocked(t *testing.T) {
 			t.Fatalf("a reader read through the exclusive lock")
 		}
 
+		// The negative control of amendment
+		// `a-durable-artifact-is-read-from-one-instant`: taking the §3.1 read
+		// transaction changes NOTHING for a reader's first statement. It
+		// still meets the writer's exclusive lock and is still refused
+		// busy/locked — the exit-2 `busy` contract, unmoved by the fact that
+		// the pass that follows now runs inside one transaction.
+		tx, err := schema.BeginRead(t.Context(), r)
+		if err != nil {
+			low := strings.ToLower(err.Error())
+			if !strings.Contains(low, "busy") && !strings.Contains(low, "locked") {
+				t.Fatalf("BeginRead failed with %q; want a busy/locked refusal", err)
+			}
+		} else {
+			defer func() { _ = tx.Rollback() }()
+			if err := tx.QueryRowContext(t.Context(), `SELECT count(*) FROM events`).Scan(&n); err == nil {
+				t.Fatal("a reader read through the exclusive lock inside a read transaction")
+			} else if low := strings.ToLower(err.Error()); !strings.Contains(low, "busy") &&
+				!strings.Contains(low, "locked") {
+				t.Fatalf("the read transaction's first statement failed with %q; want busy/locked", err)
+			}
+		}
+
 		// And closing the holder releases the lock: the blocked writer's
 		// next attempt goes through.
 		if err := c1.Close(); err != nil {

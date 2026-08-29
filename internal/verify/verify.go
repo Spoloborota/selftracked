@@ -68,19 +68,32 @@ func Run(ctx context.Context, dir string, fast bool) (Report, error) {
 	}
 	defer func() { _ = db.Close() }()
 
-	if err := stage0(ctx, db, &rep, fast); err != nil {
+	// The whole battery — stage 0 and stage 1, both partitions — reads one
+	// instant (§3.1): a verdict composed from two committed states is a
+	// verdict about no state. A transaction that cannot begin is an
+	// infrastructure failure, the category Run's doc comment already draws.
+	tx, err := schema.BeginRead(ctx, db)
+	if err != nil {
+		return rep, fmt.Errorf("verify: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }() // the error paths; the clean one closes below
+
+	if err := stage0(ctx, tx, &rep, fast); err != nil {
 		return rep, err
 	}
-	if err := stage1(ctx, db, dir, &rep, fast); err != nil {
+	if err := stage1(ctx, tx, dir, &rep, fast); err != nil {
 		return rep, err
 	}
+	// The verdict is fully computed in memory. Rendering it is output, not
+	// reading, so the SHARED lock goes back before the caller renders.
+	_ = tx.Rollback()
 	return rep, nil
 }
 
 // stage0 is the container check: quick_check (--fast) or integrity_check
 // (full) — neither covers foreign keys, so foreign_key_check runs in both
 // (§7; INV-010/288/544). A structural failure here is red.
-func stage0(ctx context.Context, db *sql.DB, rep *Report, fast bool) error {
+func stage0(ctx context.Context, db schema.Queryer, rep *Report, fast bool) error {
 	pragma, label := "integrity_check", "integrity_check"
 	if fast {
 		pragma, label = "quick_check", "quick_check"
@@ -119,7 +132,7 @@ func stage0(ctx context.Context, db *sql.DB, rep *Report, fast bool) error {
 // grounds: cheap, serialization-free, no filesystem/git access; full verify
 // adds the serialization (R1), filesystem (R2, R3), git (R5) and the
 // remaining advisory (R11, R13, R16) rules.
-func stage1(ctx context.Context, db *sql.DB, dir string, rep *Report, fast bool) error {
+func stage1(ctx context.Context, db schema.Queryer, dir string, rep *Report, fast bool) error {
 	r4, err := rules.R4(ctx, db)
 	if err != nil {
 		return fmt.Errorf("verify: %w", err)
@@ -157,23 +170,35 @@ func stage1(ctx context.Context, db *sql.DB, dir string, rep *Report, fast bool)
 	}
 
 	// Full-only rules, each returning its findings or an infra error.
-	for _, run := range []func() ([]rules.Violation, error){
-		func() ([]rules.Violation, error) { return r1(ctx, db, dir, dbOnlyClean) },
-		func() ([]rules.Violation, error) { return r2(ctx, db, dir) },
-		func() ([]rules.Violation, error) { return r3(ctx, db, dir) },
-		func() ([]rules.Violation, error) { return r5(ctx, db, dir) },
-		func() ([]rules.Violation, error) { return r11(ctx, dir) },
-		func() ([]rules.Violation, error) { return r13(ctx, db) },
-		func() ([]rules.Violation, error) { return r16(ctx, db) },
+	for _, full := range []struct {
+		name string
+		run  func() ([]rules.Violation, error)
+	}{
+		{"R1", func() ([]rules.Violation, error) { return r1(ctx, db, dir, dbOnlyClean) }},
+		{"R2", func() ([]rules.Violation, error) { return r2(ctx, db, dir) }},
+		{"R3", func() ([]rules.Violation, error) { return r3(ctx, db, dir) }},
+		{"R5", func() ([]rules.Violation, error) { return r5(ctx, db, dir) }},
+		{"R11", func() ([]rules.Violation, error) { return r11(ctx, dir) }},
+		{"R13", func() ([]rules.Violation, error) { return r13(ctx, db) }},
+		{"R16", func() ([]rules.Violation, error) { return r16(ctx, db) }},
 	} {
-		vs, err := run()
+		vs, err := full.run()
 		if err != nil {
 			return err
 		}
 		rep.route(vs)
+		if afterRule != nil {
+			afterRule(full.name)
+		}
 	}
 	return nil
 }
+
+// afterRule is a test-only seam between two rules of the full battery: nil
+// in production, so it costs one nil check per rule. An in-package test
+// sets it to drive a concurrent writer right after R1's live serialization
+// pass and prove the battery's two halves describe one instant (spec:§3.1).
+var afterRule func(rule string)
 
 // notFoundError is verify's one refusal: no tracker here. It carries the
 // historical message; §6.1's resolution form (the ancestor walk) is

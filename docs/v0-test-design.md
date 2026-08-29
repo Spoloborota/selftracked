@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 55, 2026-08-29.
+Revision 56, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -835,6 +835,32 @@ unparseable one already does, and the explicit date wins. `TC-OBS-129`,
 `TC-OBS-130` and `TC-OBS-134`–`TC-OBS-135` stay green with their fixtures
 UNCHANGED — the predicate they assert is the one this revision reuses. §13's
 counts are recomputed by the script, which also checks them.
+
+Revision 56 records the amendment
+`a-durable-artifact-is-read-from-one-instant` (spec rev 3.111, task **#180**):
+the standalone `dump` verb and `verify` composed a durable artifact and a
+verdict from MANY instants — one `dump` is 16 independent statements against a
+pool that pins nothing, a full `verify` up to 42 — so a concurrent write landing
+between any two of them produced a dump whose header disagreed with its own
+rows, or a verdict about no state. §3.1 gains the read-side twin of its BUSY
+sentence and each pass now runs inside one deferred read transaction, released
+before the first output byte. **Six rows are ADDED and none is rewritten or
+reclassified**: `TC-REG-46` and `TC-REG-47` in §10 for the two seams, one per
+surface, because the derivation there is one case per adjudicated defect task
+and these two are the halves #180's own direction names in order; `TC-DB-75` in
+§5.3's posture family for the negative control on the reader's FIRST statement;
+`TC-OBS-140` and `TC-OBS-141` in §8.4 for the close point and for determinism;
+`TC-OBS-142` in §8.3 for the one read that stays OUTSIDE the transaction. The
+split between the two regression rows is load-bearing rather than verbose: the
+serializer's seam and the battery's seam are different mechanisms at different
+granularities, and a shared row would leave a missing binding at either seam
+invisible. `TC-OBS-141` is the control that keeps the whole set honest — with no
+concurrent writer not a byte moves, and the determinism suite proves it with its
+fixtures UNCHANGED and its digest unmoved. Nothing in `internal/dump`'s or
+`internal/verify`'s existing suites is edited: they keep passing a `*sql.DB`
+where the new interface is taken, which is the measurement that the signature
+change is source-compatible for pool callers. §13's counts are recomputed by the
+script, which also checks them.
 
 
 ## 1. How to read this document
@@ -2618,6 +2644,8 @@ binary, not against a shipped transform.
 | TC-DB-73 | E-DB / Attributes & constraints | contract | unit | the compiled-in DDL parsed for every CHECK constraint and every trigger it declares → each must name a red fixture that exists, and each named fixture must be a declared subtest → a planted extra trigger, a reworded CHECK and a mistyped fixture name all fail, in both directions and on the count | spec:§5, spec:§16 |
 | TC-DB-74 | E-DB / Attributes & constraints | contract | unit | the same parser driven directly → it finds at least 30 gates and names two known ones; the completeness gate above is only evidence while the parser reads the schema, and an empty parse would report perfect agreement with an empty map | spec:§5, spec:§16 |
 
+| TC-DB-75 | E-DB / Invariants (a) — the read side's first statement | contract | unit | the negative control of amendment `a-durable-artifact-is-read-from-one-instant`: a reader that STARTS while a write verb holds the exclusive lock is unchanged by the fact that its pass now runs inside one transaction — `schema.BeginRead` either fails busy/locked itself or returns a transaction whose FIRST statement does, and neither reads through the lock. Asserted as a leg of the existing exclusive-lock gate, on the connection that already holds it, so the row costs no second `busy_timeout` wait. Without it, a transaction taken one statement earlier is exactly where the exit-2 `busy` contract of `TC-DB-68` would shift silently | spec:§3.1, #180 |
+
 ### 5.4 TC-SIDE — E-SIDECAR (the reference §7.4)
 
 State space of the **divergence machine** — the state of a triple
@@ -3451,6 +3479,8 @@ tracker and then verified — rather than by driving a verb.
 | TC-OBS-133 | this reference §9 / `prime` — the human digest against the JSON payload | contract | cli | the active-epics goal line of the human digest renders `\u{202E}` escaped, while `prime --json`'s `epics_active[].goal` carries the stored bytes unaltered. The asymmetry IS the contract, and the row exists because a reader who has to infer it infers it wrong: after this landing the TEXT arm is the safer one | `#183`, `spec:§11.1` |
 | TC-OBS-111 | this reference §9 / `verify` — R17, the UTF-8 validity clause | contract | unit | a crafted dump seating an invalid sequence inside an epic `goal`, LOADED by plain `load` (no `--force`) — after this amendment the only remaining way to reach the state, no door producing it — → `verify` red naming R17, the finding naming the column and the **byte** offset, quoting nothing of the value, carrying the repair clause, and itself valid UTF-8 | spec:§7 R17, §8.1 |
 
+| TC-OBS-142 | this reference §9 / `verify` — R1 check 2's nested pass, amendment `a-durable-artifact-is-read-from-one-instant` | contract | unit | the battery reads one instant inside a single transaction, and R1's check-2 pass is the ONE read that stays outside it: `reloadRedump` rebuilds the tracked dump into a **private temp** database and re-serializes it on that database's own `OpenRead` pool, which has no concurrent writer and is not the live tracker. Driven with the live read transaction open: the nested pass completes, reports no round-trip defect on a clean tracker, and the live transaction is still usable afterwards. The row exists so a later refactor cannot fold the private rebuild into the live pass — which would make the battery wait on a lock it holds itself | spec:§3.1, §7 R1, §8.5; #180 |
+
 ### 8.4 TC-OBS — the file, dump and history surfaces (the reference §9)
 
 `state`/`STATE.md`, `dump` and the tracked dump, the migration's stderr
@@ -3483,6 +3513,9 @@ cases assert determinism and diff shape.
 | TC-OBS-125 | this reference §9 / `state` / `STATE.md` — §11.1's Markdown escape | contract | unit | the Recent-activity span: an `events.detail` holding the same → the same escape appears after the `event` token, while `at` and `event` render as stored. Beside it the composition ORDER, which no other assertion can see: a `goal` of exactly 1024 `&` runes renders as 2048 runes with **no** clip marker, escaping first having spent the rune budget on backslashes | spec:§11.1, #176 |
 | TC-OBS-126 | this reference §9 / `state` / `STATE.md` — the escape's invariance | contract | unit | the empty-tracker document pinned **whole** against one literal captured from the pre-change binary, not by substrings: a freshly created database renders byte-identically before and after the escape, there being no free text to act on. R1's third conjunct compares the tracked file with this render, so a silent change to the renderer's fixed text is a diff nobody reviews unless a test holds the document | spec:§11.1, §7 R1, #176 |
 | TC-OBS-128 | this reference §9 / `state` / `STATE.md` — §11.1's Markdown escape | contract | unit | the Recent-activity **entity** span: an `events.entity` holding an artifact token shaped `research:<b>evil.md`, on an event with an **empty `detail`** so no other escape can mask the result → the rendered line carries `research:\<b>evil.md`, with the `<` escaped, the `>` untouched, and `at` still backtick-wrapped and `event` still rendered as stored. The empty `detail` is the load-bearing half: it is the shape the `archive` event actually writes, and on a row with a `detail` a reader cannot tell which span produced the backslash | spec:§11.1, #201 |
+
+| TC-OBS-140 | this reference §9 / `dump [--stdout]` — the read transaction's close point | contract | unit | the cost bound of amendment `a-durable-artifact-is-read-from-one-instant`, and the row without which a `defer`-only close would pass every other case here: at the point `dump`'s verb branches into its output the read transaction is ALREADY closed — an attempted use of it fails — and the output stream is still empty. Both halves are asserted at that one point, because either alone is satisfied by the wrong implementation: a closed transaction after the bytes were written, or an empty stream with the lock still held. Under `--stdout` the target is a real pipe, so a lock released only behind the write would be held for as long as a consumer takes to drain | spec:§3.1, §8.1; #180 |
+| TC-OBS-141 | this reference §9 / `dump`, the tracked dump — determinism across the same amendment | contract | unit | the control that the read transaction buys consistency and changes no byte: with no concurrent writer — every test, every hook run and nearly every human invocation — `dump` and `verify` produce exactly what they produced before. Traced to the determinism suite UNCHANGED and green: two serializations in one process, two fresh processes, and the fixture dump's digest. A moved digest would mean the transaction changed a byte, which the amendment states it does not; no fixture is re-dated and no digest moves | spec:§8.1, §3.1; #180 |
 
 ### 8.5 TC-OBS — the reading rules (the reference §9.1)
 
@@ -3850,6 +3883,9 @@ one task #31's ruling routed out of its own scope).
 | TC-REG-44 | `#183` — `spec:§11.1` / `show`, `list`, `state`; E-TASK render paths | regression | cli | the mixed-title bidi half, planted THROUGH AN ORDINARY DOOR: `create --title` carrying `U+202E` beside real text is admitted at exit 0, one visible rune making the whole value text, so `blankText` admits it and R17 has nothing to say about it — a lawful row forever. It renders `\u{202E}` escaped at `list`, at `show` and in the tracked `STATE.md`, while the dump carries the stored title VERBATIM. The ordinary door is itself the assertion: a fixture that planted this by crafted dump would leave unproved the fact that makes #183 a defect at all, that the title is LAWFUL | `#183`, `spec:§11.1`, `spec:§6.1` |
 | TC-REG-45 | `#198` — `spec:§11.1` / `show`; the class-wide C0 and DEL half | regression | cli | planted through a CRAFTED DUMP loaded by the plain `load` door, on `internal/verify/r17_test.go`'s own fixture precedent: `validateText` refuses C0 and DEL at every live write door, so a crafted dump is the only way to reach the state, exactly as R17's tests do it. A `status_note` carrying `U+001B` and `U+007F` renders `\u{1B}` and `\u{7F}` at `show`, while `show --json` carries the stored bytes unaltered. NEGATIVE CONTROLS: the crafted dump still LOADS at exit 0, and R17's set, predicate, message, severity and partition are unchanged — pinned by that package's own rows, which stay green UNTOUCHED | `#198`, `spec:§11.1`, `spec:§7 R17`, `spec:§8.5` |
 
+| TC-REG-46 | `#180` — `spec:§3.1` / `dump`; the standalone serialization pass | regression | unit | the tear the task measured, driven at a SEAM between two of the pass's table reads rather than probabilistically: a second `OpenWrite` connection attempts a commit at that seam while the pass is inside its read transaction, and it either waits and lands only after the pass's last statement or ends BUSY — never in between. The bytes carry the second assertion: the header's `MAX(tasks.id)` high-water equals the count of `tasks` rows the SAME pass serialized, which is the exact disagreement the note recorded. The seam is an unexported package-level hook, nil in production and set only by an in-package test, so no production surface is added; the negative control is that the same test fails with a pool passed in place of the transaction | `#180`, `spec:§3.1`, `spec:§8.1` |
+| TC-REG-47 | `#180` — `spec:§3.1` / `verify`; the rule battery's verdict | regression | unit | the same shape at rule granularity: a seam after R1's LIVE serialization pass — the pass whose tear the task measured — and before the next rule of `stage1`'s full-only slice, with a concurrent `OpenWrite` commit attempted there. The writer waits until the whole battery is over or ends BUSY, so the verdict's two halves describe one instant and never two committed states. The clean tracker's report stays free of red findings in the same run, without which the ordering could hold over a battery that had stopped judging anything. R1's check-2 pass over the rebuilt private database is deliberately NOT in this transaction — `TC-OBS-142` | `#180`, `spec:§3.1`, `spec:§7` |
+
 
 ## 11. The sequence suite — the 1-switch escalations
 
@@ -3942,13 +3978,13 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 55: **1765 cases** across 28 section prefixes —
-`contract` 1543, `char` 177, `regression` 45, and no `pending` row left.
+As of revision 56: **1771 cases** across 28 section prefixes —
+`contract` 1547, `char` 177, `regression` 47, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
 | TC-EPIC | 177 | TC-SALT | 19 |
-| TC-CRIT | 89 | TC-DB | 74 |
+| TC-CRIT | 89 | TC-DB | 75 |
 | TC-STORY | 113 | TC-SIDE | 55 |
 | TC-WLOG | 48 | TC-SKIP | 23 |
 | TC-TASK | 203 | TC-HOOKS | 56 |
@@ -3956,11 +3992,11 @@ As of revision 55: **1765 cases** across 28 section prefixes —
 | TC-ART | 49 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 60 | TC-DIM | 74 |
-| TC-META | 55 | TC-OBS | 139 |
+| TC-META | 55 | TC-OBS | 142 |
 | TC-EVENT | 50 | TC-IMP | 99 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
-| TC-REG | 45 | TC-SW | 21 |
+| TC-REG | 47 | TC-SW | 21 |
 
 The `pending` class is EMPTY as of revision 16: every routed amendment task
 it traced to has landed (#132 landed, its five rows now `contract`; #133

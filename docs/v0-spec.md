@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.110 — for owner review.**
+Status: **DRAFT, revision 3.111 — for owner review.**
 
 ## Revision history
 
@@ -1022,7 +1022,32 @@ no read verb's output gains a column
 (`the-timestamp-form-is-judged-in-every-column-that-holds-it`, §7, §6.2;
 task **#209**, residue of `epics-created-at-is-bounded-and-shaped`,
 owner-directed 2026-08-29)
-(rev 3.110) → this revision.
+(rev 3.110) → a durable artifact is read from one instant: the standalone
+`dump` verb and `verify` each composed their artifact from many instants —
+one `dump` issues 16 independent statements against a pool that pins
+nothing, and a full `verify` composes its verdict from up to 42, so a
+concurrent write landing between any two of them produced a dump whose
+header disagreed with its own rows, or a verdict about no state. §3.1 gains
+the read-side twin of its BUSY sentence: a verb composing a durable artifact
+or a verdict reads inside **one deferred transaction** — the serialization
+pass whole, the battery whole, stage 0's PRAGMAs included — released as soon
+as the READ pass returns and **before the first output byte**, so the lock
+hold is bounded by the reading and not by a slow consumer; §8.1 names the
+property and points there rather than restating the mechanism. R1's live
+serialization joins `verify`'s transaction; its check-2 pass over the
+**rebuilt private temp** database keeps its own connection. The cost
+accepted: a **write** verb arriving inside a read pass now waits within
+`busy_timeout` and can end BUSY — the price §3.1 already accepts in the
+other direction, now paid symmetrically, growing the exit-2 `busy`
+population with no new code, message or refusal code. No journal-mode
+change (WAL stays ruled out), no schema change, no schema-version bump, no
+new verb, flag or `--json` document, no rule moves partition, and — with no
+concurrent writer — **not a byte of any dump changes**. Scope is `dump` and
+`verify` only: `prime`'s divergence report is the same class and is task
+**#214**, which reuses this amendment's helper
+(`a-durable-artifact-is-read-from-one-instant`, §3.1, §8.1; task **#180**,
+owner-directed order "dump and verify first, then prime/state")
+(rev 3.111) → this revision.
 
 ## Markers and provenance
 
@@ -1173,6 +1198,28 @@ prose documents.
   `synchronous` stays at the driver default because the connection's one
   durable write is the sentinel mark, whose loss on crash is safe — the
   next verb re-migrates (amendment `migration-gate-mechanics`).
+- A verb that composes a **durable artifact or a verdict** from the database
+  reads it inside **one deferred transaction**, so the artifact describes
+  **one instant**: the standalone `dump` verb's whole serialization pass and
+  `verify`'s whole battery — stage 0 and stage 1, both partitions — each run
+  inside a single `BEGIN` taken on the read connection, and every statement
+  of that pass sees the same committed state. The transaction is deferred,
+  never immediate: the connection is opened `query_only(1)`, so announcing a
+  write intent would contend with writers for nothing. It is released as
+  soon as the READ pass returns and **before the first output byte is
+  written**, so the lock hold is bounded by the reading and never by a slow
+  consumer of the verb's stream. A writer that arrives meanwhile waits
+  within `busy_timeout` (5000 ms) and ends BUSY exactly as this section
+  already states for the other direction — the price stated above, now paid
+  symmetrically. Nothing changes for a reader's FIRST statement: it can
+  still meet a writer's exclusive lock, retry within `busy_timeout`, and
+  exit 2 `{"error":{"code":"busy"}}`. The write pipeline's own
+  dump/`STATE.md` regeneration tail needs no such transaction and does not
+  take one — it runs on the connection that already holds the exclusive lock
+  from its first write (amendment
+  `a-durable-artifact-is-read-from-one-instant`; task **#180**. `prime`'s
+  divergence report is the same class reached from another verb and is task
+  **#214**, not this amendment).
 - Journal: default rollback journal + FULL sync; **WAL explicitly not used**
   (persistent mode flag, `-wal`/`-shm` litter, no network-FS support). Crash
   recovery = SQLite hot-journal rollback + §8.3/§8.4.
@@ -2324,6 +2371,14 @@ defect's second copy. The rule sits at the write door rather than at the
 serializer because a serializer that met such a value could only fail
 late, on an artifact the operator already believes was written
 (amendment `invalid-utf8-is-refused-at-every-text-door`).
+
+**The serializer's read is one instant.** A serialization pass runs inside
+the single read transaction §3.1 requires of a durable artifact, so the
+header's `schema_version` and tasks/artifacts high-water numbers and every
+row below them are drawn from one committed state. The mechanism is stated
+once, in §3.1, and named here — a second statement of it would be a second
+place for it to go stale (amendment
+`a-durable-artifact-is-read-from-one-instant`).
 
 ### 8.2 Review surface — honest claims
 

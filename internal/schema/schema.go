@@ -80,6 +80,38 @@ func OpenRead(path string) (*sql.DB, error) { return open(path, readPragmas) }
 // write and syncs fully.
 func OpenWrite(path string) (*sql.DB, error) { return open(path, writePragmas) }
 
+// Queryer is the read surface a pass over the database needs: the two
+// methods every query site in the serializer and the rule battery uses.
+// Both *sql.DB and *sql.Tx satisfy it, which is the point — a verb that
+// must read one instant passes the transaction BeginRead returns, while the
+// write pipeline's own regeneration tail keeps passing the pool it already
+// holds the exclusive lock on. Defined once, beside BeginRead, so the
+// contract has one spelling rather than a copy per package.
+type Queryer interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// BeginRead starts the deferred read transaction §3.1 requires of a verb
+// that composes a durable artifact or a verdict from the database. It is
+// deferred, never immediate: the connection is opened query_only, so
+// announcing a write intent would contend with writers for nothing.
+//
+// What the caller buys: under the rollback journal the transaction holds a
+// SHARED lock from its first read until Commit or Rollback, so every
+// statement of the pass sees one committed state and a writer arriving
+// meanwhile waits within busy_timeout or ends BUSY. What the caller owes:
+// close it as soon as the READ pass returns and before any output byte is
+// written, so the lock hold is bounded by the reading and not by a slow
+// consumer. Rollback is the close for a read; there is nothing to commit.
+func BeginRead(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, fmt.Errorf("begin the read transaction: %w", err)
+	}
+	return tx, nil
+}
+
 // loadPragmas are §8.5's additional hardening for building a database
 // from an untrusted dump: cell-level corruption checks on, memory mapping
 // off. trusted_schema is already off in the base DSN.

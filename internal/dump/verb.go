@@ -3,6 +3,7 @@ package dump
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"flag"
 	"fmt"
@@ -46,6 +47,13 @@ func Verb() cli.Verb {
 	}
 }
 
+// afterReadClose is a test-only seam at the one point that pins "the read
+// pass, never the output" as the lock's cost bound: the read transaction is
+// already closed and no output byte has been written yet. nil in
+// production; an in-package test sets it to prove the close happened here
+// and not on a defer behind the write.
+var afterReadClose func(tx *sql.Tx)
+
 func run(e *cli.Env, stdout bool) error {
 	dir := instanceDir
 	dbPath := filepath.Join(dir, dbFile)
@@ -61,9 +69,23 @@ func run(e *cli.Env, stdout bool) error {
 	}
 	defer func() { _ = db.Close() }()
 
-	text, err := Serialize(context.Background(), db)
+	ctx := context.Background()
+	tx, err := schema.BeginRead(ctx, db)
 	if err != nil {
-		return err
+		return fmt.Errorf("dump: %w", err)
+	}
+	text, serr := Serialize(ctx, tx)
+	// The read pass is over, so the SHARED lock goes back NOW — before the
+	// output branch below, not on a defer that would run after it (§3.1).
+	// Under --stdout the write target is a real pipe: a defer would hold the
+	// lock for as long as the consumer takes to drain, turning a cost bounded
+	// by the read into one bounded by nothing.
+	_ = tx.Rollback()
+	if afterReadClose != nil {
+		afterReadClose(tx)
+	}
+	if serr != nil {
+		return serr
 	}
 	if stdout {
 		if e.JSON {
