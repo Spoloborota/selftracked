@@ -585,6 +585,148 @@ re-run; and the revision lines of `docs/v0-spec.md:13`,
 reading one revision higher than whatever they hold when this lands, with the
 matching history and "Revision N records / applies" paragraphs.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Recorded at application time, when the proposal's wording met the live
+documents. Proposal commit `0863e57`; applying commit `a024936`, whose file
+list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
+`docs/v0-test-design.md`, `internal/verb/relations.go`,
+`internal/verb/tasks.go`, and the two new txtars
+`test/e2e/testdata/TC-REG-38-log-refuses-a-reference-that-names-nothing.txtar`
+and `test/e2e/testdata/TC-REG-39-rel-tree-refuses-an-id-no-task-carries.txtar`
+— seven files, 355 insertions, 14 deletions (`git show --stat a024936`). The
+line citations below are the **landed** ones, re-derived from the committed
+files rather than trusted from drafting.
+
+1. **The helper landed as drafted, `refuseUnknownRef`**
+   (`internal/verb/tasks.go:648-661`), switching on `r.Kind` exactly as
+   `show`'s own dispatcher does and reading the owning table, never the
+   events trail: `scanTask` for a task, `checkEpicFilter` for an epic, and
+   two new existence-only reads for the two kinds `show` did not already
+   expose a bare check for — `storyRefExists` (`:666-677`) and
+   `artifactRefExists` (`:682-694`) — each a one-column `SELECT 1` matched to
+   the message its `show` sibling prints. Both new readers are called from
+   `relTree` (`internal/verb/relations.go:295`, before the edge query) and
+   `logVerb` (`:397`, before the events query), each site's own comment
+   stating the ordering: syntax first (the caller's `ref.Parse` / `taskID`,
+   already run), existence second, the query whose emptiness means
+   something third.
+2. **One deviation from the drafted naming.** The proposal's unpinned choice
+   1 left `storyExists`/`artifactExists` as candidate names for the two new
+   readers; the landed names are `storyRefExists`/`artifactRefExists`
+   because `storyExists` already exists as an unrelated helper in
+   `internal/verb/import_insert.go:776`, used by the import path's own
+   duplicate-detection — reusing the shorter name would have shadowed or
+   collided with it. `artifactRefExists` follows suit for the pair to read
+   as one family. The duplicated-query shape itself (over a refactor sharing
+   one query per kind with `showStory`/`showArtifact`) landed as drafted,
+   the weaker option unpinned choice 1 named.
+3. **`docs/v0-spec.md` revision 3.104 → 3.105**, the status line
+   (`docs/v0-spec.md:13`) and the history entry (`:882-899`) both. The `log`
+   row (`:1915`) gains the existence sentence naming the four owning
+   tables and the zero-events import case; the `rel` row (`:1901`) gains
+   the `rel tree` sentence naming `rel add`'s endpoint check as the rule's
+   write-side precedent. Both sentences land as drafted, in each row's own
+   voice per unpinned choice 5 — no cross-reference between them.
+4. **`docs/v0-test-design.md` revision 49 → 50.** `TC-REG-38`
+   (`:3660`, `#182`) and `TC-REG-39` (`:3661`, `#211`) land under §10 as two
+   `regression` rows — Fork 2 resolved on the conservative branch, one row
+   per task, matching `TC-REG-32`/`TC-REG-33`'s shape and not the shared-row
+   alternative — numbered `-38`/`-39` because `-37` was already `#188`'s
+   landed row. Both assert the message against `show`'s own answer for the
+   same reference, not only the `not-found` code, and `TC-REG-38` carries
+   the zero-events positive control naming why the check reads the owning
+   table and never a count. §13's revision-50 paragraph (`:668-681`) records
+   the amendment and names the eight existing rows (`TC-EVENT-44`…`-46`,
+   `TC-OBS-24`…`-28`/`-32`…`-34`, `TC-TLINK-42`…`-44`, `TC-REG-03`,
+   `TC-REG-32`) that exercise valid references and stay green unchanged.
+   §13's counts, recomputed by `scripts/check-test-design.py`: **1729
+   cases** across 28 section prefixes — `contract` 1512, `char` 178,
+   `regression` 39, no `pending` row left (`:3755-3756`), and the
+   provenance paragraph now names "ten filed outside the two audits"
+   (`:3788`), #182 and #211 the last two.
+5. **`docs/v0-entity-state-reference.md` revision 30 → 31.** The `log` row
+   (`:3727`) and the `rel tree` / `rel cycles` row (`:3739`) each gain the
+   existence clause on **Reading rules**, not on any card's `Invariants` —
+   `verify` re-checks nothing new here, the rule binds a door, not a stored
+   row — per the revision-31 paragraph (`:499-516`). `SS-48`, the ordering
+   silence both rows already cited, is named as staying open; no `SS-n`/`T-n`
+   id is added, removed or renumbered, and no card, state or invariant
+   moves.
+6. **The two txtars landed as drafted**, each pinning the shape Fork 3
+   settled: `TC-REG-38`'s script asserts all four kinds' refusal messages
+   byte-for-byte against `show`'s own answer on the same fixture (including
+   `no epic \"ghost\"`, `no story S99 in epic \"demo\"`, `no artifact
+   adr:no-such.md`), the zero-events imported epic (`ghost.json`, one
+   `BACKLOG` epic with no stories and no worklog), the 40-rune bounding
+   check on the epic slug and artifact token, and the tracked-pair
+   byte-identity after every refusal. `TC-REG-39`'s script asserts the same
+   shape for `rel tree` against both `show` and `rel add`'s own endpoint
+   message, plus the untouched `rel cycles` and the two positive controls —
+   an edge-carrying task and an existing task with none. The fixture links
+   `#1` to `adr:real.md` rather than an unregistered class because `link`
+   refuses a class it has not registered (§6.2), so `adr`, already the
+   class the repository's own ADR corpus uses, stands in for "some real
+   artifact class" throughout both scripts.
+7. **Fork 1 resolved on the conservative branch**: the two rows land as
+   `TC-REG-…` in §10, no new `TC-REL` prefix and no per-verb family
+   extended — `log`'s existing cases stay spread across the six prefixes
+   named in the fork, `rel tree`'s stay under `TC-TLINK`/`TC-OBS`, and
+   §13's prefix table (28 entries) is unchanged.
+8. **Fork 2 resolved on the conservative branch**: one row per task
+   (`TC-REG-38` for #182, `TC-REG-39` for #211), not one row naming both —
+   see item 4.
+9. **Fork 3 resolved on the conservative branch**: `rel tree`'s refusal is
+   `show`'s task message verbatim, `"no task #NN"`, asserted against both
+   `show` and `rel add` in `TC-REG-39`'s script rather than a `rel
+   tree`-specific wording.
+10. **Fork 4 resolved on the conservative branch**: the spec states the
+    rule as two row clauses (item 3 above), not a §6.1 class rule — no
+    sweep of other reference-taking readers was run, and none is claimed.
+11. **No schema change, no schema-version bump, no dump migrates, no new
+    verb, no new flag, no arity or usage-string change, no new refusal
+    token.** The diff touches no file under `internal/schema/`; the two
+    call sites (`internal/verb/relations.go:295`, `:397`) are each a single
+    guard clause ahead of an unchanged query, and the events/edge queries
+    themselves are byte-identical before and after, matching the proposal's
+    own scoping.
+12. **One deviation from the drafted verification plan.** The proposal's
+    "Choices this ruling does not pin" left open whether an over-long story
+    id needed its own bounding leg in `TC-REG-38`; it does not, because
+    `ref.Parse` refuses an over-long story id `usage` before the reference
+    ever reaches `refuseUnknownRef`, the same ordering rule item 3's
+    "syntax precedes existence" states — so bounding is asserted only on
+    the epic slug and the artifact token, the two tokens that can be
+    syntactically valid and still name nothing. No prior test pinned the
+    silent exit 0 either kind carried, so no existing case was rewritten
+    when these two landed — both `TC-REG-38` and `TC-REG-39` are additions.
+
+**Verification status.** Every post-condition in "Verification" above was
+re-run at application time and passed: `go build ./...`; `go test
+./internal/verb/... ./internal/cli/... ./test/surface/...
+./test/jsonsweep/...`, the new `TC-REG-38`/`TC-REG-39` txtars named in the
+output; `python3 scripts/check-test-design.py --manifest
+test/expected-fail.txt`, exit 0, the recomputed §13 counts above (1729
+cases, regression 39); `scripts/check-doc-links.sh`, exit 0; `make gates`,
+exit 0; and the manual transcript — `selftracked log '#9999'`,
+`selftracked log epic:ghost` and `selftracked rel tree '#9999'` each now
+exit 1 with `not-found`, their messages matching `selftracked show` on the
+same references; `log` on an entity with events and `rel tree` on an
+existing edge-less task both stay exit 0 unchanged; and the constructed
+zero-events imported epic's `log epic:ghosttown` still exits 0 with
+`{"entity":"epic:ghosttown","events":[]}`. All re-run by a fresh-context
+reviewer, not carried forward from drafting. Independently verified. Tasks
+**#182** and **#211** moved to DONE via the bookkeeping commit `079b051`
+("Bookkeeping: #182 and #211 DONE — a trail reader refuses a reference that
+names nothing (independently verified)"); both tasks' notes are
+byte-identical and read: "Landed via
+a-trail-reader-refuses-a-reference-that-names-nothing (proposal 0863e57,
+applied; spec 3.105, test-design rev 50, entity-ref rev 31). log and rel
+tree now refuse not-found exit 1 on a reference the owning table does not
+hold, through one helper switching on kind like show (existence-only reads,
+never an events count — a zero-events imported epic still prints empty at
+exit 0, pinned by TC-REG-38). Fresh reviewer re-ran go test,
+check-test-design.py, check-doc-links.sh, make gates — all exit 0 — and the
+live repros. Deviations recorded: helpers named
+storyRefExists/artifactRefExists (storyExists already existed in
+import_insert.go); no prior test pinned the silent exit 0."
