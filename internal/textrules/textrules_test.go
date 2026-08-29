@@ -191,6 +191,36 @@ func TestEscapeRendersControlBytesAndNothingElse(t *testing.T) {
 	}
 }
 
+// TestEscapeMarkdownEscapesTwoGlyphsAndNothingElse (TC-OBS-123): §11.1 states
+// the set normatively — exactly `<` and `&`, exactly one backslash each. The
+// negative cases carry the assertion's weight: a `>`, a backslash and a value
+// with neither glyph must come back untouched, or an implementation escaping
+// every punctuation mark in Unicode would pass all the same.
+func TestEscapeMarkdownEscapesTwoGlyphsAndNothingElse(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ in, want string }{
+		// Neither glyph: returned unchanged, `>` and `|` included.
+		{"", ""},
+		{"plain prose", "plain prose"},
+		{"a > b | c", "a > b | c"},
+		{"★ still fine", "★ still fine"},
+		// `<` alone, `&` alone, both in one value.
+		{"<b>", `\<b>`},
+		{"&amp;", `\&amp;`},
+		{"a <b> & c", `a \<b> \& c`},
+		// A value already carrying a backslash: the backslash is not in the
+		// set, so it rides through and the glyph after it gains its own.
+		{`\<`, `\\<`},
+		{`back\slash`, `back\slash`},
+		// Every occurrence, not just the first.
+		{"<<&&", `\<\<\&\&`},
+	} {
+		if got := textrules.EscapeMarkdown(tc.in); got != tc.want {
+			t.Fatalf("EscapeMarkdown(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
 // TestQuoteBoundsBeforeItEscapes: both halves ride, and the clip is measured
 // on the STORED value rather than on its escaped expansion — so a finding's
 // quoted value stays recognisable instead of becoming a wall of hex.

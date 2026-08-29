@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 34, 2026-08-29.
+Revision 35, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -3039,6 +3039,10 @@ cases assert determinism and diff shape.
 | TC-OBS-108 | this reference §9 / `state` / `STATE.md` — §11.1's render bound | contract | unit | a database seating a 500 000-rune slug, a 500 000-rune goal and a 500 000-rune `events.detail` → `state` → the slug renders at §4's own 64-rune bound, the goal and the `detail` the Recent-activity section prints verbatim at the prose bound, each clipped value carrying the `…` marker, and the whole file lands in kilobytes. §11.1 names STATE.md as a whole, so both sections are sinks | spec:§11.1 |
 | TC-OBS-109 | this reference §9 / `state` / `STATE.md` — §11.1's render bound | contract | unit | the same flood in three-byte runes → the render stays valid UTF-8 and keeps exactly the prose bound in runes. The file is tracked and R1's third conjunct asserts it byte-equals this render, so a severed rune would be permanent rather than transient | spec:§11.1, §7 R1 |
 | TC-OBS-110 | this reference §9 / `state` / `STATE.md` — the invariant in the other direction | contract | unit | a slug at exactly 64 runes, a goal at exactly the prose bound and an `events.detail` at exactly the prose bound → each appears in `STATE.md` whole and the projection carries no clip marker: the bound is invisible to every value a write door would have accepted | spec:§11.1 |
+| TC-OBS-123 | this reference §9 / `state` / `STATE.md` — §11.1's Markdown escape | contract | unit | the `textrules` helper's own table: `<` alone, `&` alone, both in one value, every occurrence rather than the first, a value carrying neither, and a value already holding a backslash → each `<` and `&` gains exactly one leading backslash and nothing else is altered. The negative cases carry the weight: `>`, `\|` and the backslash gain none, and a value with neither glyph is returned unchanged — without them an implementation escaping every punctuation mark in Unicode would pass | spec:§11.1, #176 |
+| TC-OBS-124 | this reference §9 / `state` / `STATE.md` — §11.1's Markdown escape | contract | unit | the Active-epics span: an ACTIVE epic whose `goal` holds `<b>bold</b> &amp;` → the rendered line carries `\<b>bold\</b> \&amp;`, the `>` untouched, and the slug — not a prose span — rendered as stored. The two spans are asserted by two tests and never by one: a combined test passes with either site unpatched | spec:§11.1, #176 |
+| TC-OBS-125 | this reference §9 / `state` / `STATE.md` — §11.1's Markdown escape | contract | unit | the Recent-activity span: an `events.detail` holding the same → the same escape appears after the `event` token, while `at`, `entity` and `event` render as stored. Beside it the composition ORDER, which no other assertion can see: a `goal` of exactly 1024 `&` runes renders as 2048 runes with **no** clip marker, escaping first having spent the rune budget on backslashes | spec:§11.1, #176 |
+| TC-OBS-126 | this reference §9 / `state` / `STATE.md` — the escape's invariance | contract | unit | the empty-tracker document pinned **whole** against one literal captured from the pre-change binary, not by substrings: a freshly created database renders byte-identically before and after the escape, there being no free text to act on. R1's third conjunct compares the tracked file with this render, so a silent change to the renderer's fixed text is a diff nobody reviews unless a test holds the document | spec:§11.1, §7 R1, #176 |
 
 ### 8.5 TC-OBS — the reading rules (the reference §9.1)
 
@@ -3456,8 +3460,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 34: **1689 cases** across 28 section prefixes —
-`contract` 1478, `char` 178, `regression` 33, and no `pending` row left.
+As of revision 35: **1693 cases** across 28 section prefixes —
+`contract` 1482, `char` 178, `regression` 33, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3470,7 +3474,7 @@ As of revision 34: **1689 cases** across 28 section prefixes —
 | TC-ART | 48 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 50 | TC-DIM | 74 |
-| TC-META | 55 | TC-OBS | 122 |
+| TC-META | 55 | TC-OBS | 126 |
 | TC-EVENT | 49 | TC-IMP | 83 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |

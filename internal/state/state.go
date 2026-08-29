@@ -78,8 +78,11 @@ func renderActiveEpics(ctx context.Context, db *sql.DB, b *strings.Builder) erro
 		// §11.1's render bound: the slug at its §4 bound, the goal at the
 		// prose one. A value either verb door would have accepted renders
 		// whole, so the projection is unchanged for every lawful tracker.
+		// The goal is free text in Markdown prose, so it is escaped after
+		// the clip — §11.1's bound is on the stored value, not the render.
 		fmt.Fprintf(b, "- **%s** — %s\n  (stories: %d done, %d in progress, %d ready, %d blocked)\n",
-			textrules.Clip(slug, textrules.SlugMax), textrules.Clip(goal, textrules.ProseMax),
+			textrules.Clip(slug, textrules.SlugMax),
+			textrules.EscapeMarkdown(textrules.Clip(goal, textrules.ProseMax)),
 			done, inProgress, ready, blocked)
 	}
 	if err := rows.Err(); err != nil {
@@ -139,13 +142,14 @@ func renderRecentActivity(ctx context.Context, db *sql.DB, b *strings.Builder) e
 		// §11.1 names this section by name: `detail` is prose-class, the
 		// entity a §4 reference (see entityMax). `event` is a schema-pinned
 		// closed vocabulary; `at` is a timestamp §11.1 assigns to no tier
-		// and it is therefore left as stored.
+		// and it is therefore left as stored. `detail` is free text in
+		// Markdown prose, so it is escaped after the clip, never before.
 		entity = textrules.Clip(entity, entityMax)
 		if detail == "" {
 			fmt.Fprintf(b, "- `%s` %s %s\n", at, entity, event)
 		} else {
 			fmt.Fprintf(b, "- `%s` %s %s: %s\n", at, entity, event,
-				textrules.Clip(detail, textrules.ProseMax))
+				textrules.EscapeMarkdown(textrules.Clip(detail, textrules.ProseMax)))
 		}
 	}
 	if err := rows.Err(); err != nil {

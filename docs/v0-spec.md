@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.90 — for owner review.**
+Status: **DRAFT, revision 3.91 — for owner review.**
 
 ## Revision history
 
@@ -589,7 +589,21 @@ no new flag, no change to any verb's arity or usage string
 (`a-status-filter-reaches-the-rows-it-names`, §6.2; owner ruling
 **user-signed 2026-08-13** on task #31, which scopes it to LABEL alone and
 routes the `--status DONE --parked` sibling to task #188)
-(rev 3.90) → this revision.
+(rev 3.90) → the projection escapes the text it embeds: `STATE.md` is a
+Markdown file that a browser renders, and two of its spans — the epic
+`goal` in Active epics and the `events.detail` in Recent activity — were
+arbitrary stored text written into prose with no delimiter, which §11.1
+itself specified by saying the `detail` was printed **verbatim**. A stored
+`<b>` therefore rendered as a tag and a stored `&amp;` as a character
+reference, invisibly, on a file whose git bytes were correct the whole
+time; the append-only events trail made an authoring convention unable to
+repair the rows already written. The renderer now backslash-escapes `<`
+and `&` at those two spans, after the rune clip, through a `textrules`
+helper of its own; §11.1 states the escape. No schema change, no `verify`
+rule moves, no new verb, no new flag, no `--json` document changes
+(`the-projection-escapes-the-text-it-embeds`, §11.1; owner ruling
+**user-signed 2026-08-13** on task #176)
+(rev 3.91) → this revision.
 
 ## Markers and provenance
 
@@ -2540,7 +2554,8 @@ repo age (D15).
 the human digest — the generated `STATE.md`, including its Recent-activity
 section, and every message quoting a **stored** value clip what they emit:
 a prose-class value (`epics_active[].goal`, `sprint_goals[].title`, and the
-`events.detail` STATE.md prints verbatim) at **1024 runes**; an
+`events.detail` STATE.md's Recent-activity section carries) at **1024
+runes**; an
 identifier — slug, story id, class, scope, relpath, path root — at **its
 own §4 bound**, 64 runes for a slug, class or scope and 512 for a relpath
 or a path root; the argv tokens §6.1's refusals already clip stay at their
@@ -2553,6 +2568,21 @@ sufficient: §4's identifier bound alone is measurably insufficient — a
 lawful 18-rune slug carrying a 500 KB `goal` floods the same channel, and
 `epics_active[]` is uncapped by §2 — and only a sink bound covers the
 values §8.5 seated that no write door ever saw.
+
+**The generated `STATE.md` escapes the two free-text spans it embeds in
+prose.** Its Markdown sink is not its storage: the epic `goal` in the
+Active-epics section and the `events.detail` in the Recent-activity
+section are written with `<` and `&` **backslash-escaped** — exactly one
+backslash inserted immediately before each such glyph, and nothing else
+altered — after the rune clip and never before it, so that a stored value
+shaped like an HTML tag or a character reference is displayed as the text
+it is rather than interpreted as markup. Exactly those two glyphs and
+exactly those two spans are in scope; the escape applies to **stored**
+values on their way to this one file and to nothing else — no other
+surface, no JSON payload and no value in the database is altered by it.
+The escaped file is still what R1's third conjunct compares against a
+fresh render, so escaping changes what `STATE.md` holds and changes
+nothing about how it is checked.
 
 Two costs are accepted with it, both stated rather than absorbed. **§2's
 "nothing hides" is traded at the margin**: a goal past 1024 runes reaches

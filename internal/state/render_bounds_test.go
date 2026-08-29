@@ -128,3 +128,61 @@ func TestStateLeavesLawfulValuesWhole(t *testing.T) {
 		t.Fatal("a lawful projection must carry no clip marker")
 	}
 }
+
+// TestStateEscapesTheEpicGoal (TC-OBS-124) is the Active-epics span: a stored
+// goal shaped like an HTML tag and a character reference is displayed as the
+// text it is. The two spans are asserted by two tests and never by one — a
+// combined test passes with either site unpatched, which is the defect class
+// the amendment names.
+func TestStateEscapesTheEpicGoal(t *testing.T) {
+	t.Parallel()
+	got := renderSeeded(t,
+		`INSERT INTO epics (slug, goal, status, created_at) VALUES `+
+			`('e','ship <b>bold</b> &amp; more','ACTIVE','d')`,
+	)
+	if want := `ship \<b>bold\</b> \&amp; more`; !strings.Contains(got, want) {
+		t.Fatalf("the epic goal is not escaped; want %q in:\n%s", want, got)
+	}
+	// The `>` is untouched and the slug, which is not a prose span, is stored.
+	if strings.Contains(got, `\>`) {
+		t.Fatal("`>` is not in the escaped set")
+	}
+	if !strings.Contains(got, "**e**") {
+		t.Fatal("the slug is not a free-text span and must render as stored")
+	}
+}
+
+// TestStateEscapesTheEventDetail (TC-OBS-125) is the Recent-activity span. The
+// `at`, `entity` and `event` tokens ride beside it and must render as stored:
+// the amendment scopes the escape to the two prose spans and to nothing else.
+func TestStateEscapesTheEventDetail(t *testing.T) {
+	t.Parallel()
+	got := renderSeeded(t,
+		`INSERT INTO events (at, entity, event, detail) VALUES `+
+			`('2026-01-01T00:00:00Z','#1','create','holds <b>bold</b> &amp; more')`,
+	)
+	if want := "- `2026-01-01T00:00:00Z` #1 create: " + `holds \<b>bold\</b> \&amp; more`; !strings.Contains(got, want) {
+		t.Fatalf("the events.detail line is wrong; want %q in:\n%s", want, got)
+	}
+}
+
+// TestStateEscapesAfterItClips (TC-OBS-126's discriminator) proves the
+// composition ORDER, which no assertion above can see: a goal of exactly
+// ProseMax runes every one of which is `&` survives whole — 1024 stored runes,
+// 2048 rendered — and carries no clip marker. Escaping first would spend the
+// rune budget on backslashes and clip the value to half its lawful length.
+func TestStateEscapesAfterItClips(t *testing.T) {
+	t.Parallel()
+	goal := strings.Repeat("&", textrules.ProseMax)
+	got := renderSeeded(t,
+		`INSERT INTO epics (slug, goal, status, created_at) VALUES `+
+			`('e','`+goal+`','ACTIVE','d')`,
+	)
+	if strings.Contains(got, textrules.ClipMark) {
+		t.Fatal("a goal at exactly the prose bound must not be clipped")
+	}
+	if !strings.Contains(got, strings.Repeat(`\&`, textrules.ProseMax)) {
+		t.Fatalf("want %d escaped ampersands; the clip must run before the escape",
+			textrules.ProseMax)
+	}
+}

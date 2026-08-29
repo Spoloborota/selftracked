@@ -168,6 +168,32 @@ func Escape(s string) string {
 	return b.String()
 }
 
+// EscapeMarkdown backslash-escapes the two glyphs that make a stored value read
+// as markup once it is embedded in Markdown prose: `<`, which opens an HTML
+// tag, and `&`, which opens a character reference. Everything else passes
+// through unchanged — `>` is not in the set, and neither is the backslash.
+//
+// It runs on STORED values on their way to a Markdown sink and never on its own
+// output, so it need not be idempotent: a stored `\<` renders `\\<`, which a
+// Markdown reader shows as a backslash followed by a bracket, the text that was
+// stored. Composed with Clip the clip goes FIRST — §11.1's bound is a bound on
+// the stored value in runes, and escaping first would spend that budget on
+// backslashes and could cut between a backslash and the glyph it escapes.
+func EscapeMarkdown(s string) string {
+	if !strings.ContainsAny(s, "<&") {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		if r == '<' || r == '&' {
+			b.WriteByte('\\')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
 // Quote is what a message says about a value it did not write: clipped to
 // limit runes, its control bytes escaped, then %q-ready. Both halves are
 // load-bearing — the clip stops a report from reproducing the flood it
