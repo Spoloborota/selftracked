@@ -59,13 +59,39 @@ func (h *harness) loadCrafted(text []byte) error {
 	return nil
 }
 
+// r17SweepSeed is r17Seed's epic CLOSED and carrying a lawful day-only
+// close_sweep. The column's shape clause (amendment
+// close-sweep-is-canonicalized-at-the-door-and-shaped-in-the-store) cannot be
+// fixtured off r17Seed: §5.3's cross-field CHECK makes close_sweep empty on
+// every non-CLOSED epic, so a non-empty value has nowhere to sit until the epic
+// is CLOSED. `2026-01-05` is the anchor those fixtures mutate. The epic's close
+// events row is seeded with it: R12 IS in rules.DBOnly, so a CLOSED epic with no
+// events trail makes §8.5's door refuse the crafted dump, and the fixture would
+// then be testing the loader instead of the rule.
+var r17SweepSeed = []string{
+	r17Seed[0],
+	`INSERT INTO epics (slug, goal, status, close_sweep, created_at) ` +
+		`VALUES ('zz-epic', 'a lawful goal', 'CLOSED', '2026-01-05', '2026-01-01T00:00:00Z')`,
+	`INSERT INTO events (at, entity, event, detail) ` +
+		`VALUES ('2026-01-01T00:00:00Z', 'epic:zz-epic', 'epic', 'close: a lawful sweep')`,
+	r17Seed[2],
+	r17Seed[3],
+}
+
 // craft seeds a lawful tracker, serializes it, replaces one literal in the
 // dump text, and loads the result back. `old` must be present, so a fixture
 // whose anchor drifts fails loudly instead of testing nothing.
 func craft(t *testing.T, old, replacement string) *harness {
 	t.Helper()
+	return craftSeed(t, r17Seed, old, replacement)
+}
+
+// craftSeed is craft over a caller-chosen seed, for a clause whose column
+// cannot hold its subject in the default one.
+func craftSeed(t *testing.T, seed []string, old, replacement string) *harness {
+	t.Helper()
 	h := newHarness(t)
-	for _, stmt := range r17Seed {
+	for _, stmt := range seed {
 		h.exec(stmt)
 	}
 	var text []byte
@@ -355,6 +381,116 @@ func TestR17DateShapePartitionAndRange(t *testing.T) {
 			}
 		}
 	}
+}
+
+// requireSweepR17 is requireR17 over a close_sweep fixture: it asserts one red
+// R17 finding containing `want`, ignoring the fixture's R12 noise the way
+// r17Findings already does.
+func requireSweepR17(t *testing.T, replacement, want string) {
+	t.Helper()
+	h := craftSeed(t, r17SweepSeed, `'2026-01-05'`, replacement)
+	requireR17(t, h, want)
+}
+
+// TestR17CloseSweepDayShape is the store half of the amendment
+// close-sweep-is-canonicalized-at-the-door-and-shaped-in-the-store. It mirrors
+// TestR17RedOnePerClause's date-shape rows against the OTHER canonical form:
+// epics.close_sweep holds the day `epic close` writes and the importer now
+// canonicalizes to, and every other shape arrived through `load` or raw SQL.
+//
+// The timestamp leg is the one that discriminates the implementation: it is
+// exactly the shape a predicate shared with created_at would have accepted,
+// and exactly the shape the pre-amendment importer would have written.
+func TestR17CloseSweepDayShape(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct{ replacement, want string }{
+		"a close_sweep in the timestamp form": {
+			replacement: `'2026-01-05T00:00:00Z'`,
+			want:        "close_sweep \"2026-01-05T00:00:00Z\" is not §5's stored day form `2006-01-02`",
+		},
+		"a close_sweep day carrying a zone": {
+			replacement: `'2026-01-05+02:00'`,
+			want:        `close_sweep "2026-01-05+02:00" is not §5's stored day form`,
+		},
+		"a close_sweep in no date form at all": {
+			replacement: `'swept'`,
+			want:        `close_sweep "swept" is not §5's stored day form`,
+		},
+		// A day time.Parse rejects on the calendar, not on the layout — the
+		// half of the judgement the parse owns rather than the reformat.
+		"a close_sweep naming an impossible day": {
+			replacement: `'2026-02-30'`,
+			want:        `close_sweep "2026-02-30" is not §5's stored day form`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			requireSweepR17(t, tc.replacement, tc.want)
+		})
+	}
+
+	// The accepted leg, inverting TC-OBS-129's fifth: the day-only value that
+	// clause reds for created_at is the one this column requires.
+	t.Run("a day-only close_sweep is green", func(t *testing.T) {
+		t.Parallel()
+		h := craftSeed(t, r17SweepSeed, `'2026-01-05'`, `'2026-01-05'`)
+		for _, fast := range []bool{false, true} {
+			rep := h.verify(fast)
+			for _, m := range r17Findings(append(rep.Red, rep.Advisory...)) {
+				if strings.Contains(m, "close_sweep") {
+					t.Errorf("the stored day form is not R17's subject (fast=%v): %q", fast, m)
+				}
+			}
+		}
+	})
+
+	// The exemption leg, asserted directly and not inferred from the DDL: an
+	// empty close_sweep on a non-CLOSED epic is green. A predicate that redded
+	// it would red every BACKLOG epic in existence, and that is the check the
+	// CHECK cannot make on the rule's behalf.
+	t.Run("an empty close_sweep on a non-CLOSED epic is green", func(t *testing.T) {
+		t.Parallel()
+		h := craft(t, `'a lawful goal'`, `'a lawful goal'`)
+		for _, fast := range []bool{false, true} {
+			rep := h.verify(fast)
+			for _, m := range r17Findings(append(rep.Red, rep.Advisory...)) {
+				if strings.Contains(m, "close_sweep") {
+					t.Errorf("an empty close_sweep is exempt (fast=%v): %q", fast, m)
+				}
+			}
+		}
+	})
+}
+
+// TestR17CloseSweepPartition is TestR17DateShapePartitionAndRange's counterpart
+// for the day clause: red in BOTH partitions and absent from rules.DBOnly, so a
+// crafted dump seating a malformed close_sweep still loads at exit 0 and the
+// next verify — either partition — is what reports it.
+func TestR17CloseSweepPartition(t *testing.T) {
+	t.Parallel()
+	h := craftSeed(t, r17SweepSeed, `'2026-01-05'`, `'swept'`)
+	for _, fast := range []bool{false, true} {
+		found := false
+		for _, m := range r17Findings(h.verify(fast).Red) {
+			if strings.Contains(m, "close_sweep") && strings.Contains(m, "stored day form") {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("the day-shape clause produced no red finding with fast=%v", fast)
+		}
+	}
+	h.withDB(func(db *sql.DB) {
+		vs, err := rules.DBOnly(context.Background(), db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range r17Findings(vs) {
+			if strings.Contains(m, "close_sweep") {
+				t.Errorf("DBOnly reported the day clause; the load door stays bounded to grammar: %q", m)
+			}
+		}
+	})
 }
 
 // TestR17HostileDumpLoadsThenVerifyGoesRed is the joint assertion the

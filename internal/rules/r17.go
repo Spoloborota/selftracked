@@ -71,7 +71,7 @@ var textScans = []textScan{
 		{name: "goal"},
 		{name: "status"},
 		{name: "status_note"},
-		{name: "close_sweep"},
+		{name: "close_sweep", quote: textrules.SlugMax, ident: dayOnlyDefect},
 		{name: "created_at", quote: textrules.SlugMax, ident: canonTimeDefect},
 	}},
 	{table: "epic_criteria", keys: []string{"epic", colSeq}, label: "epic %q criterion %s", cols: []textCol{
@@ -282,6 +282,34 @@ func canonTimeDefect(s string) (string, bool) {
 	t, err := time.Parse(r17CanonTime, s)
 	if err != nil || t.Format(r17CanonTime) != s {
 		return "is not §5's stored timestamp form `" + r17CanonTime + "`", true
+	}
+	return "", false
+}
+
+// r17DayOnly is §5's stored DAY form: the layout `epic close` writes and, since
+// the amendment close-sweep-is-canonicalized-at-the-door-and-shaped-in-the-store,
+// the layout the importer canonicalizes a corpus close_sweep to. It mirrors
+// internal/verb/import_dates.go's dateOnly and the literal inside `epic close`,
+// which are the two writers; internal/rules must not import internal/verb, so
+// the cost r17CanonTime's comment names is accepted here for the same reason.
+const r17DayOnly = "2006-01-02"
+
+// dayOnlyDefect judges a stored close_sweep against that one day form. It is
+// canonTimeDefect's shape against a different layout — parse AND reformat, so a
+// value time.Parse tolerates but no verb writes is rejected by the round trip —
+// with one addition the timestamp column does not need: an EMPTY value returns
+// early, and the exemption is the schema's rather than a tolerance. §5.3's
+// cross-field CHECK ties a non-empty close_sweep to status = 'CLOSED', so the
+// column is empty on every non-CLOSED epic and an unconditional check would red
+// every BACKLOG epic in existence. Like every R17 clause it is a SHAPE check
+// and not a range check: a shaped but absurd day is the import door's business.
+func dayOnlyDefect(s string) (string, bool) {
+	if s == "" {
+		return "", false
+	}
+	t, err := time.Parse(r17DayOnly, s)
+	if err != nil || t.Format(r17DayOnly) != s {
+		return "is not §5's stored day form `" + r17DayOnly + "`", true
 	}
 	return "", false
 }

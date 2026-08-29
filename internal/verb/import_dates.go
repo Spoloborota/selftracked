@@ -287,17 +287,55 @@ func normalizeGit(s string) (string, error) {
 	return t.UTC().Format(canonTime), nil
 }
 
+// yearInStoredForm reports whether an instant's UTC year fits the FOUR-DIGIT
+// year every §5 stored form carries — canonTime and dateOnly alike. Go's year
+// element is not fixed-width outside 0000..9999 and a UTC conversion can cross
+// the boundary: `9999-12-31T23:00:00-05:00` is valid RFC3339 and converts to
+// year 10000, `0000-01-01T00:30:00+01:00` to year -1. Nothing downstream
+// catches either — checkBounds's future clause is a lexical string compare and
+// both `'1' < '2'` and `'-' < '2'` read as "not future" — so the bound is
+// judged at the parse, which is also the precondition that compare was written
+// under (amendment
+// close-sweep-is-canonicalized-at-the-door-and-shaped-in-the-store).
+//
+// It is a named predicate rather than an inline compare because the corpus
+// date helpers judge one and the same bound.
+func yearInStoredForm(t time.Time) bool {
+	y := t.UTC().Year()
+	return y >= 0 && y <= 9999
+}
+
+// parseExplicit is the single parse behind a corpus explicit date — a plain
+// calendar day, or a full RFC3339 stamp — and the one place the year bound is
+// applied. It returns the INSTANT rather than a formatted string because a
+// caller may need a different §5 form of it: the close_sweep resolver stores
+// the UTC day of the same instant the derived anchor is a timestamp of, and
+// two forms of one parse cannot disagree the way two parses can.
+func parseExplicit(s string) (time.Time, error) {
+	t, err := time.Parse(dateOnly, s)
+	if err != nil {
+		t, err = time.Parse(time.RFC3339, s)
+	}
+	if err != nil {
+		return time.Time{}, refuse("date", "unparseable date %q (want YYYY-MM-DD)", bounded(s))
+	}
+	if !yearInStoredForm(t) {
+		return time.Time{}, refuse("date",
+			"date %q converts to UTC year %d, outside the four-digit range 0000..9999 §5's stored forms can express",
+			bounded(s), t.UTC().Year())
+	}
+	return t, nil
+}
+
 // normalizeExplicit parses a corpus `date` field — a plain calendar day, or
 // a full RFC3339 stamp — into canonical UTC. A day-only value dates to
 // midnight UTC.
 func normalizeExplicit(s string) (string, error) {
-	if t, err := time.Parse(dateOnly, s); err == nil {
-		return t.UTC().Format(canonTime), nil
+	t, err := parseExplicit(s)
+	if err != nil {
+		return "", err
 	}
-	if t, err := time.Parse(time.RFC3339, s); err == nil {
-		return t.UTC().Format(canonTime), nil
-	}
-	return "", refuse("date", "unparseable date %q (want YYYY-MM-DD)", bounded(s))
+	return t.UTC().Format(canonTime), nil
 }
 
 // sameDay reports whether two canonical timestamps fall on the same UTC

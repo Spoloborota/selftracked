@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 34, 2026-08-29.
+Revision 35, 2026-08-29.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -586,6 +586,24 @@ or invariant moves, no state machine changes, and no write door's set is
 touched: `U+2028` and `U+2029` join the sink's set and no door's. The
 specification this document is read against is now **revision 3.108**.
 
+**Revision 35** applies one amendment
+(`close-sweep-is-canonicalized-at-the-door-and-shaped-in-the-store`, spec rev
+3.109, task #210) to two rows this document already owns, both of which said
+only that the bounds cover "the `close_sweep` a derived value may anchor on"
+— true of the anchor and silent about the column. **E-EPIC's field 3** gains
+the `close_sweep` column's own guards: it holds `epic close`'s day-only
+form `2006-01-02`, judged by §7's R17 at both partitions with an **empty**
+value exempt by the cross-field CHECK the card already lists, and a corpus
+value reaching it through `import` is canonicalized to the UTC day of the
+parsed instant or refused `date`. **§10's import row "Two date bounds…"**
+records the second half at the door: the same field is canonicalized as well
+as bounded, and the shared explicit-date helper refuses a parse whose UTC year
+leaves the four-digit range the stored forms can express, an explicit
+`created_at` held to that bound too. **No `SS-n`/`T-n` id is added, removed or
+renumbered**, no §12 entry opens or closes, no card, state or invariant moves,
+and no state machine changes; the specification this document is read against
+is now **revision 3.109**.
+
 ## Provenance grammar, section references, and contents
 
 **Provenance grammar.** Every row of every table carries a mark, and a
@@ -1089,7 +1107,16 @@ and by nothing in the other `spec:§5`.
    refusing an explicit corpus value later than the import moment and the
    `close_sweep` a derived value may anchor on. The two are deliberately
    split: the store judges what a verb could have written, the door judges
-   what could have been an event.
+   what could have been an event. Since amendment
+   `close-sweep-is-canonicalized-at-the-door-and-shaped-in-the-store` the
+   **`close_sweep` column itself** is guarded the same way rather than only
+   as an anchor input: R17 judges its form — `epic close`'s day-only
+   `2006-01-02`, by the same parse and reformat, red in both partitions, an
+   **empty** value exempt because the cross-field CHECK below makes the
+   column empty on every non-CLOSED epic — and `import` canonicalizes a
+   corpus value to the UTC day of the parsed instant, refusing `date` what
+   parses as no date and what converts to a UTC year outside `0000..9999`.
+   The derived anchor keeps the timestamp form; only the column changes.
    Two cross-field
    CHECKs: `(close_sweep <> '') = (status = 'CLOSED')` and
    `status NOT IN ('PAUSED','DISSOLVED') OR status_note <> ''`
@@ -3868,7 +3895,7 @@ detection rules exist to find.
 | One dictionary row per (class, scope) | The importer **registers one dictionary row per (class, scope)** — which is why scopes exist at all: real monorepos keep one artifact class in several roots, and the counts line reports the paths inserted | spec:§6.2, §10 |
 | "Slated as a future increment" maps to homing, not to parking | Rows a source corpus marks as slated for later **map to epic homing, not to `park`** — two dimensions this document models separately (this reference §8's `parked` and `tasks.epic` rows), and the obligation says which one carries the meaning | spec:§10 |
 | Git outranks explicit dates | Deliberately: narrative-contaminated date fields are the §5 drift class. When (1) and (2) disagree **on the calendar day (UTC)** the importer warns, git wins, and **both values are recorded** — "the recorded disagreement is the audit trail, not a correction" | spec:§6.2 |
-| Two date bounds, neither computing a date — **and both scoped to what the importer could not derive** | A date **later than the import moment is refused** (a future date is provably not an event date); a date **earlier than the earliest commit touching the source file is reported, not refused** (an older record can legitimately be transcribed into a new file). The scope revision 1 did not state: §6.2 introduces the pair as what the importer does "instead" — "bound what it cannot derive" — so the bounds apply to the **explicit date field and the import-time fallback**, and a **git-derived** date is exempt from both. That exemption is deliberate, not an oversight: a date read from a commit's author field is the primary source the bounds exist to protect, and the code comment and §6.2's sentence agree. Amendment `epics-created-at-is-bounded-and-shaped` (spec rev 3.101) **widens the scope to every non-derived date and not only those two**: an epic's explicit `created_at`, and the `close_sweep` the derived branch may anchor on, are bounded by the same pair, each refusal locating the corpus row (`epics[] row N (epic "SLUG") created_at` / `… close_sweep`). The worklog-derived candidate is not re-checked — it is a minimum over dates already bounded — and neither is the import-moment fallback, which is the moment itself | spec:§6.2, §10; audit:second-pass §2.3 |
+| Two date bounds, neither computing a date — **and both scoped to what the importer could not derive** | A date **later than the import moment is refused** (a future date is provably not an event date); a date **earlier than the earliest commit touching the source file is reported, not refused** (an older record can legitimately be transcribed into a new file). The scope revision 1 did not state: §6.2 introduces the pair as what the importer does "instead" — "bound what it cannot derive" — so the bounds apply to the **explicit date field and the import-time fallback**, and a **git-derived** date is exempt from both. That exemption is deliberate, not an oversight: a date read from a commit's author field is the primary source the bounds exist to protect, and the code comment and §6.2's sentence agree. Amendment `epics-created-at-is-bounded-and-shaped` (spec rev 3.101) **widens the scope to every non-derived date and not only those two**: an epic's explicit `created_at`, and the `close_sweep` the derived branch may anchor on, are bounded by the same pair, each refusal locating the corpus row (`epics[] row N (epic "SLUG") created_at` / `… close_sweep`). The worklog-derived candidate is not re-checked — it is a minimum over dates already bounded — and neither is the import-moment fallback, which is the moment itself. Amendment `close-sweep-is-canonicalized-at-the-door-and-shaped-in-the-store` (spec rev 3.109) adds the door's other half on the same field: a corpus `close_sweep` is **canonicalized as well as bounded** — stored as the UTC day of the parsed instant, `2026-01-05T10:20:30Z` becoming `2026-01-05` — and a value that parses as no date is refused `date` rather than silently disqualified from the anchor, the refusal carrying the same locator. The **shared explicit-date helper** also refuses, under that same code, a parse whose UTC year leaves the four-digit range `0000..9999` the stored forms can express, so an explicit `created_at` is held to that bound too — the width the future clause's lexical compare was written under | spec:§6.2, §10; audit:second-pass §2.3 |
 | Commit-cell handling | Non-sha placeholder tokens (prose, template leftovers) resolve nothing and become `commits='legacy: …'`; an unresolvable **sha-shaped** token is left **verbatim** instead, so R5 flags it in full `verify` rather than the rewrite masking a typo. The conversion is **DONE-only and needs `--legacy`** (without it the row is refused `legacy-required`); a placeholder cell on a row in **any other state** stores no commits value and its text is **dropped with a bounded stderr warning** naming row, cell and state — never silently, nothing downstream being able to report a value no column holds. A bare `legacy:` prefix is canonicalised from the row's own `legacy_reason`, else the documented default, R5 skipping every `legacy:`-prefixed cell by name | spec:§6.2 (rev 3.69, amendment `import-prose-matches-the-landed-door`, landed by task **#117** in 1091648) |
 | Ordering and materialization | Worklog rows are appended in ascending per-epic order (the contiguity trigger fires on INSERT) — an order the importer **produces, not inherits**: within each epic the resolved episodes are **re-sorted by resolved date** (git-derived, else the explicit date field, else import time) before `seq` is assigned, and **corpus order survives only as the tiebreak** between rows resolving to the same date. Revision 1 read the ascending-order sentence as a shape of the output, which is true of the seq column and conceals that corpus order is discarded as the primary key. A story row is materialized for every S-id the worklog references, `V-` rows exempt by definition, **in the status that story's last episode implies** — same order key; DONE, DISSOLVED and IN-PROGRESS settle it, a trailing BLOCKED-ON-OWNER row falls to the PLANNED floor — and the counts line's `N story(ies)` reports declared and materialized rows alike; a corpus leaving **two** of an epic's stories mid-flight is refused `wip`, both ids named. Ledger rows bundling several increments are split | spec:§6.2 (rev 3.60, amendment `import-worklog-ordering-is-an-operation`; rev 3.69, amendment `import-prose-matches-the-landed-door`), §10 |
 | Events obligations | Three, restated at rev 3.53 to match what the writer owes; revision 1 transcribed the pre-amendment sentence. (1) An `import` events row **per imported task, whatever its status** — not per terminal task: §5's preamble obliges every imported row to be events-marked, and a backdated non-terminal task would otherwise be indistinguishable from a genuine old one. (2) **Per epic, one row for each epic that is terminal, received worklog rows, or received terminal story rows** — slug order, a single row when several apply, empty detail when the epic received no worklog rows; not a row per imported epic, and never two. Its detail carries the compact per-worklog-row date-source map in worklog seq order. The third clause is rev 3.70's, the import-side half of R12's story half (amendment `r12-story-half-names-its-discriminator`, **#142**): a DISSOLVED story matches through its own DISSOLVED worklog row or this row, and the explicit `stories` section is the one lawful producer of a terminal story with no worklog row at all, so without it a stories-only legacy corpus imported green and left `verify` R12-red on the state the door had just written. (3) That map's determinism is **bounded to a fresh instance**: it is keyed on worklog seq, which continues from the instance's high-water, so "two imports of the same file byte-agree" holds on a fresh instance and not on a re-import into an instance already carrying the epic's rows. R12 is unaffected throughout, matching on entity and event and never reading detail. A flat batch-time stamp is forbidden | spec:§6.2, §10 (rev 3.53, amendment `import-events-obligations-match-the-writer`; clause (2)'s third arm rev 3.70, amendment `r12-story-half-names-its-discriminator`) |

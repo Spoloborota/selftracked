@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -1256,12 +1257,164 @@ func TestEpicCreatedAtDerivation(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			got, err := im.epicCreatedAt(0, tc.row, tc.earliest)
+			// The close_sweep candidate is resolved at the door now
+			// (amendment
+			// close-sweep-is-canonicalized-at-the-door-and-shaped-in-the-store),
+			// so the derivation is driven through the same two calls
+			// insertEpics makes rather than through a hand-built candidate.
+			sweep, err := im.resolveCloseSweep(tc.row, epicLocator(0, tc.row.Slug))
+			if err != nil {
+				t.Fatalf("the row's close_sweep must be accepted: %v", err)
+			}
+			got, err := im.epicCreatedAt(0, tc.row, sweep, tc.earliest)
 			if err != nil {
 				t.Fatalf("the row must be accepted: %v", err)
 			}
 			if got != tc.want {
 				t.Fatalf("created_at = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// ---- the corpus close_sweep is canonicalized at the door (amendment
+// close-sweep-is-canonicalized-at-the-door-and-shaped-in-the-store) ----
+
+// sweptEpicSlug is the one epic every close_sweep corpus below declares; the
+// refusals quote it back, so it is spelled once.
+const sweptEpicSlug = "swept-epic"
+
+// closedEpicCorpus is one CLOSED epic carrying the given close_sweep, and
+// optionally an explicit created_at — the two-field row that pins WHERE the
+// resolver lives.
+func closedEpicCorpus(sweep, createdAt string) string {
+	created := ""
+	if createdAt != "" {
+		created = `,"created_at":` + strconv.Quote(createdAt)
+	}
+	return `{"epics":[{"slug":` + strconv.Quote(sweptEpicSlug) + `,"goal":"g","status":"CLOSED",` +
+		`"status_note":"done","close_sweep":` + strconv.Quote(sweep) + created + `}]}`
+}
+
+// storedSweep imports the corpus and returns the (close_sweep, created_at)
+// pair the epics row actually holds — read from the database, never inferred
+// from the corpus.
+func storedSweep(t *testing.T, body string) (string, string) {
+	t.Helper()
+	dir := gitRepo(t)
+	if err := importFile(t, dir, body, true); err != nil {
+		t.Fatalf("the corpus must import: %v", err)
+	}
+	db := openInstance(t, dir)
+
+	return queryString(t, db, `SELECT close_sweep FROM epics`),
+		queryString(t, db, `SELECT created_at FROM epics`)
+}
+
+// TestImportCanonicalizesCloseSweep is the door's accepting half: a corpus
+// close_sweep is stored as the UTC DAY of the parsed instant — `epic close`'s
+// own form and the one §7's R17 judges the column against — while the derived
+// created_at keeps the TIMESTAMP form it has always had. Before the amendment
+// the RFC3339 leg stored its string verbatim, a shape no verb can write.
+//
+// The verbatim leg is not redundant with it: a canonicalizer tested only on
+// the values it rewrites is indistinguishable from one that rewrites
+// everything.
+func TestImportCanonicalizesCloseSweep(t *testing.T) {
+	for name, tc := range map[string]struct {
+		corpus            string
+		wantSweep, wantAt string
+	}{
+		// The anchor is UNMOVED by the amendment: it stays normalizeExplicit's
+		// result, the instant itself, which for an RFC3339 corpus value is not
+		// midnight. Only the COLUMN changes form.
+		"an RFC3339 close_sweep is stored as its UTC day": {
+			corpus:    closedEpicCorpus("2026-01-05T10:20:30Z", ""),
+			wantSweep: "2026-01-05",
+			wantAt:    "2026-01-05T10:20:30Z",
+		},
+		"a day-only close_sweep is stored unchanged": {
+			corpus:    closedEpicCorpus("2026-01-05", ""),
+			wantSweep: "2026-01-05",
+			wantAt:    "2026-01-05T00:00:00Z",
+		},
+		// The both-fields row: the resolver runs at the top of insertEpics's
+		// loop body, so the column is canonicalized even though the explicit
+		// created_at makes epicCreatedAt return before sweepAnchor's branch.
+		// Against a resolver placed there this leg stores the raw string.
+		"an explicit created_at does not exempt the close_sweep": {
+			corpus:    closedEpicCorpus("2026-01-05T10:20:30Z", "2025-06-01"),
+			wantSweep: "2026-01-05",
+			wantAt:    "2025-06-01T00:00:00Z",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			gotSweep, gotAt := storedSweep(t, tc.corpus)
+			if gotSweep != tc.wantSweep {
+				t.Errorf("close_sweep = %q, want %q", gotSweep, tc.wantSweep)
+			}
+			if gotAt != tc.wantAt {
+				t.Errorf("created_at = %q, want %q", gotAt, tc.wantAt)
+			}
+		})
+	}
+}
+
+// TestImportRefusesUnshapedCloseSweep is the refusing half. Each leg names the
+// corpus row, the bounded slug and `close_sweep` — the FIELD, not created_at,
+// because the value the operator must fix is the one the corpus supplied — and
+// each rides the existing `date` code, no new refusal class.
+//
+// The both-fields leg is the discriminator: against a resolver hanging off
+// sweepAnchor it imports at exit 0, that branch never running for a row that
+// carries an explicit created_at.
+func TestImportRefusesUnshapedCloseSweep(t *testing.T) {
+	for name, tc := range map[string]struct{ corpus, want string }{
+		"a non-date close_sweep is refused": {
+			corpus: closedEpicCorpus("swept", ""),
+			want:   `epics[] row 1 (epic "swept-epic") close_sweep: unparseable date "swept" (want YYYY-MM-DD)`,
+		},
+		"an explicit created_at does not exempt an unparseable close_sweep": {
+			corpus: closedEpicCorpus("swept", "2025-06-01"),
+			want:   `epics[] row 1 (epic "swept-epic") close_sweep: unparseable date "swept" (want YYYY-MM-DD)`,
+		},
+		// The year guard: both values are valid RFC3339 and both leave the
+		// four-digit range on the UTC conversion. checkBounds cannot catch
+		// either — its future clause is a lexical compare, and '1' < '2' and
+		// '-' < '2' both read as "not future".
+		"a close_sweep whose UTC year rolls past 9999 is refused": {
+			corpus: closedEpicCorpus("9999-12-31T23:00:00-05:00", ""),
+			want: `epics[] row 1 (epic "swept-epic") close_sweep: date "9999-12-31T23:00:00-05:00" ` +
+				`converts to UTC year 10000, outside the four-digit range 0000..9999`,
+		},
+		"a close_sweep whose UTC year rolls below 0000 is refused": {
+			corpus: closedEpicCorpus("0000-01-01T00:30:00+01:00", ""),
+			want: `epics[] row 1 (epic "swept-epic") close_sweep: date "0000-01-01T00:30:00+01:00" ` +
+				`converts to UTC year -1, outside the four-digit range 0000..9999`,
+		},
+		// The guard's SECOND consumer: it sits in the shared explicit-date
+		// helper, so an epic's explicit created_at is held to it too — the gap
+		// epics-created-at-is-bounded-and-shaped left latent when it bounded
+		// the range but not the year's width.
+		"a created_at whose UTC year rolls past 9999 is refused": {
+			corpus: `{"epics":[{"slug":"rolled-epic","goal":"g",` +
+				`"created_at":"9999-12-31T23:00:00-05:00"}]}`,
+			want: `epics[] row 1 (epic "rolled-epic") created_at: date "9999-12-31T23:00:00-05:00" ` +
+				`converts to UTC year 10000, outside the four-digit range 0000..9999`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := gitRepo(t)
+			err := importFile(t, dir, tc.corpus, true)
+			if err == nil {
+				t.Fatal("the corpus must be refused")
+			}
+			var coded *cli.CodedError
+			if !errors.As(err, &coded) || coded.Code != "date" {
+				t.Fatalf("the refusal must carry the existing `date` code, got %v", err)
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("the refusal must read %q, got %q", tc.want, err.Error())
 			}
 		})
 	}
@@ -1883,7 +2036,7 @@ func TestImportRefusalsBoundTheValuesTheyEcho(t *testing.T) {
 		name: "the epic created_at future bound names the row and the epic",
 		body: func() error {
 			_, err := (&importer{moment: pastMoment, legacy: true}).
-				epicCreatedAt(0, epicRow{Slug: slug, CreatedAt: futureDay}, nil)
+				epicCreatedAt(0, epicRow{Slug: slug, CreatedAt: futureDay}, closeSweepForms{}, nil)
 
 			return err
 		},
@@ -1891,12 +2044,31 @@ func TestImportRefusalsBoundTheValuesTheyEcho(t *testing.T) {
 	}, {
 		name: "the epic close_sweep future bound names the row and the epic",
 		body: func() error {
+			row := epicRow{Slug: slug, Status: epicClosed, CloseSweep: futureDay}
 			_, err := (&importer{moment: pastMoment, legacy: true}).
-				epicCreatedAt(0, epicRow{Slug: slug, Status: epicClosed, CloseSweep: futureDay}, nil)
+				resolveCloseSweep(row, epicLocator(0, slug))
 
 			return err
 		},
 		want: []string{`epics[] row 1 (epic "` + cut(slug) + `") close_sweep dates ` + futureDay},
+	}, {
+		// The resolver's OWN refusal — the unparseable and out-of-range
+		// close_sweep the door now refuses (amendment
+		// close-sweep-is-canonicalized-at-the-door-and-shaped-in-the-store).
+		// Both the locator's slug and the parser's echo of the value are
+		// clipped, the value twice over: it is corpus text this process did
+		// not write.
+		name: "the epic close_sweep parse refusal bounds the row and the value",
+		body: func() error {
+			row := epicRow{Slug: slug, Status: epicClosed, CloseSweep: long}
+			_, err := (&importer{moment: pastMoment, legacy: true}).
+				resolveCloseSweep(row, epicLocator(0, slug))
+
+			return err
+		},
+		want: []string{
+			`epics[] row 1 (epic "` + cut(slug) + `") close_sweep: unparseable date "` + cut(long) + `"`,
+		},
 	}}
 
 	for _, tc := range cases {

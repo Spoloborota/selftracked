@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/ref"
 	"github.com/Spoloborota/selftracked/internal/rules"
 	"github.com/Spoloborota/selftracked/internal/textrules"
@@ -460,6 +461,15 @@ func pathExists(ctx context.Context, tx *sql.Tx, class, scope string) (bool, err
 	return true, nil
 }
 
+// epicLocator is the corpus locator every epics-section refusal is composed
+// from — the row's 1-based position in the corpus's own section and its
+// bounded slug. It is one function and not three copies because the three
+// producers (the status pre-check, the created_at bound and the close_sweep
+// resolver) must locate the same row with the same bytes.
+func epicLocator(i int, slug string) string {
+	return fmt.Sprintf("epics[] row %d (epic %q)", i+1, bounded(slug))
+}
+
 func (im *importer) insertEpics(ctx context.Context, tx *sql.Tx, epics []epicRow, earliest map[string]string) error {
 	for i, e := range epics {
 		// An epic slug already in the DB is a clean refusal, not a raw UNIQUE
@@ -476,17 +486,26 @@ func (im *importer) insertEpics(ctx context.Context, tx *sql.Tx, epics []epicRow
 		if status == "" {
 			status = epicBacklog
 		}
-		where := fmt.Sprintf("epics[] row %d (epic %q)", i+1, bounded(e.Slug))
+		where := epicLocator(i, e.Slug)
 		if err := screenImportStatus(where, "an epic", status, epicStatusVocabulary); err != nil {
 			return err
 		}
-		created, err := im.epicCreatedAt(i, e, earliest)
+		// The corpus close_sweep is resolved HERE, at the top of the loop
+		// body and unconditionally, not inside sweepAnchor: that branch is
+		// reached only when the corpus supplied no explicit created_at
+		// (epicCreatedAt returns first otherwise), so a row carrying both
+		// fields would reach the INSERT with its close_sweep never parsed.
+		sweep, err := im.resolveCloseSweep(e, where)
+		if err != nil {
+			return err
+		}
+		created, err := im.epicCreatedAt(i, e, sweep, earliest)
 		if err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO epics (slug, goal, status, status_note, close_sweep, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-			e.Slug, e.Goal, status, e.StatusNote, e.CloseSweep, created); err != nil {
+			e.Slug, e.Goal, status, e.StatusNote, sweep.day, created); err != nil {
 			return err //nolint:wrapcheck // the epic CHECKs speak through the mapper
 		}
 		if err := im.insertCriteria(ctx, tx, e, where); err != nil {
@@ -523,12 +542,17 @@ func epicExists(ctx context.Context, tx *sql.Tx, slug string) (bool, error) {
 // is not re-checked — resolveEpisode bounded each of those dates already —
 // and neither is im.moment, which is the import moment itself. i is the
 // epic's position in the corpus section, so a refusal locates the row.
-func (im *importer) epicCreatedAt(i int, e epicRow, earliest map[string]string) (string, error) {
-	where := fmt.Sprintf("epics[] row %d (epic %q)", i+1, bounded(e.Slug))
+//
+// The close_sweep candidate arrives ALREADY resolved, from insertEpics
+// (amendment close-sweep-is-canonicalized-at-the-door-and-shaped-in-the-store):
+// the parse used to hang off the derived branch below, which an explicit
+// corpus created_at skips.
+func (im *importer) epicCreatedAt(i int, e epicRow, sweep closeSweepForms, earliest map[string]string) (string, error) {
+	where := epicLocator(i, e.Slug)
 	if e.CreatedAt != "" {
 		norm, err := normalizeExplicit(e.CreatedAt)
 		if err != nil {
-			return "", err
+			return "", locateDate(where, "created_at", err)
 		}
 		if err := im.checkBounds(srcExplicit, norm, where+" created_at"); err != nil {
 			return "", err
@@ -536,41 +560,88 @@ func (im *importer) epicCreatedAt(i int, e epicRow, earliest map[string]string) 
 		return norm, nil
 	}
 	// earliest[e.Slug] is "" when the epic has no worklog.
-	anchor, err := im.sweepAnchor(e, earliest[e.Slug], where)
-	if err != nil {
-		return "", err
-	}
+	anchor := sweepAnchor(sweep.anchor, earliest[e.Slug])
 	if anchor != "" {
 		return anchor, nil
 	}
 	return im.moment, nil
 }
 
-// sweepAnchor folds a CLOSED epic's close_sweep into the derived anchor,
-// bounding it first: close_sweep is corpus-supplied and reached the anchor
-// through a bare normalizeExplicit before the amendment
-// epics-created-at-is-bounded-and-shaped, so a CLOSED epic with no worklog
-// rows could store a future date as created_at. An UNPARSEABLE close_sweep is
-// still ignored rather than refused — that behaviour is unchanged, the column
-// having its own door — but a parseable one is now bounded before it can win.
-func (im *importer) sweepAnchor(e epicRow, anchor, where string) (string, error) {
+// closeSweepForms is one parsed corpus close_sweep in the two §5 forms its
+// consumers need: `day` is what epics.close_sweep stores — `epic close`'s own
+// day-only form, which §7's R17 judges the column against — and `anchor` is
+// the UTC-midnight timestamp of that same day, the shape the derived
+// created_at compares and stores. Both come from ONE parse, so the column and
+// the anchor cannot disagree. An empty close_sweep yields both empty.
+type closeSweepForms struct {
+	day    string
+	anchor string
+}
+
+// resolveCloseSweep canonicalizes a corpus close_sweep, at the import door and
+// exactly once (amendment
+// close-sweep-is-canonicalized-at-the-door-and-shaped-in-the-store). Until it
+// existed the column took the raw corpus string — the literal word `swept`
+// imported at exit 0 — while the ONE place the value was parsed threw the
+// parsed result away on an anchor candidate, and did not even run for a row
+// that also carried an explicit created_at. So the column held a form no verb
+// could write and no R17 predicate could describe.
+//
+// The value is bounded on its TIMESTAMP form and stored in its DAY form:
+// checkBounds compares against im.moment and im.sourceFirst, both canonical
+// timestamps, so handing it the day would make a same-day sourceFirst compare
+// less and emit a spurious INV-549 line. The stored day is a Format of the
+// parsed instant, never a byte slice of the timestamp string.
+//
+// A non-CLOSED epic's close_sweep is returned untouched: the DDL's cross-field
+// CHECK ties a non-empty close_sweep to status = 'CLOSED', so the column is
+// empty there — and that CHECK, not this resolver, is what speaks for a corpus
+// saying otherwise.
+func (im *importer) resolveCloseSweep(e epicRow, where string) (closeSweepForms, error) {
 	if e.Status != epicClosed || e.CloseSweep == "" {
-		return anchor, nil
+		return closeSweepForms{day: e.CloseSweep}, nil
 	}
-	sweep, parseErr := normalizeExplicit(e.CloseSweep)
-	if parseErr != nil {
-		//nolint:nilerr // swallowing it is the PRE-EXISTING behaviour this
-		// amendment deliberately leaves alone: an unparseable close_sweep
-		// disqualifies the candidate, it does not refuse the import.
-		return anchor, nil
+	t, err := parseExplicit(e.CloseSweep)
+	if err != nil {
+		return closeSweepForms{}, locateDate(where, "close_sweep", err)
 	}
-	if err := im.checkBounds(srcExplicit, sweep, where+" close_sweep"); err != nil {
-		return "", err
+	anchor := t.UTC().Format(canonTime)
+	if err := im.checkBounds(srcExplicit, anchor, where+" close_sweep"); err != nil {
+		return closeSweepForms{}, err
 	}
-	if anchor == "" || sweep < anchor {
-		return sweep, nil
+	return closeSweepForms{day: t.UTC().Format(dateOnly), anchor: anchor}, nil
+}
+
+// locateDate re-raises a date refusal in the importer's own row-locating
+// shape — `epics[] row N (epic "SLUG") FIELD: …` — under the code the parse
+// helper already carries, so the door gains a location and no new refusal
+// class. A non-coded error (there is none on this path today) rides through
+// unchanged rather than losing its identity to a wrap.
+func locateDate(where, field string, err error) error {
+	var coded *cli.CodedError
+	if errors.As(err, &coded) {
+		return refuse(coded.Code, "%s %s: %s", where, field, coded.Message)
 	}
-	return anchor, nil
+	return err
+}
+
+// sweepAnchor chooses between a CLOSED epic's resolved close_sweep candidate
+// and the epic's earliest worklog date, so created_at never postdates
+// close_sweep. It no longer PARSES: resolveCloseSweep did that at the door,
+// and with it the //nolint:nilerr branch that used to swallow an unparseable
+// close_sweep is gone — the value is refused before any anchor is derived, so
+// no caller can reach this choice with one that failed to parse (amendment
+// close-sweep-is-canonicalized-at-the-door-and-shaped-in-the-store, which
+// supersedes the tolerance epics-created-at-is-bounded-and-shaped preserved).
+// Either argument may be empty, and "" is the answer when both are.
+func sweepAnchor(sweep, earliest string) string {
+	if sweep == "" {
+		return earliest
+	}
+	if earliest == "" || sweep < earliest {
+		return sweep
+	}
+	return earliest
 }
 
 // earliestWorklog maps each epic to the earliest date among its resolved

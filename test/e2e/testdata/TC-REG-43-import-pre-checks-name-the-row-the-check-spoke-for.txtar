@@ -149,7 +149,7 @@ grep 'the evidence' .selftracked/dump.sql
      "criteria": [{"criterion": "c1", "met": true, "evidence": "the evidence"}]},
     {"slug": "e-paused", "goal": "g", "status": "PAUSED", "status_note": "n"},
     {"slug": "e-closed", "goal": "g", "status": "CLOSED", "status_note": "n",
-     "close_sweep": "swept"},
+     "close_sweep": "2026-01-05"},
     {"slug": "e-dissolved", "goal": "g", "status": "DISSOLVED", "status_note": "n"}
   ],
   "stories": [
