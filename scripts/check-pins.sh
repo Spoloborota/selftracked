@@ -3,6 +3,15 @@
 #
 # Checks, in order:
 #   1. go.mod declares an exact toolchain (not a floating one).
+#   1b. The three copies of that version agree: go.mod's `toolchain`
+#      directive, the Makefile's exported GOTOOLCHAIN and the workflow's
+#      GOTOOLCHAIN under `env`. Section 3.2 requires both halves of the pin,
+#      so the string lives in three files, and since the gate job takes the
+#      Makefile's copy while the other jobs take the workflow's, a
+#      disagreement would run two toolchains inside one green workflow. A
+#      copy that is ABSENT fails rather than being skipped: treating a
+#      missing copy as "nothing to compare" would go green on the deletion
+#      this clause exists to catch.
 #   2. The SQLite driver, once present, is at or above the version below
 #      which RETURNING rows are lost through Exec.
 #   3. The driver and its libc are pinned as a pair, at the versions the
@@ -28,6 +37,22 @@ toolchain=$(awk '/^toolchain /{print $2}' "$MOD")
 [ -n "$toolchain" ] || fail "go.mod names no toolchain directive; the pin is load-bearing"
 echo "$toolchain" | grep -Eq '^go1\.[0-9]+\.[0-9]+$' \
   || fail "toolchain '$toolchain' is not an exact version (want go1.N.P)"
+
+# 1b. the three copies of the pin agree. The siblings are resolved relative to
+# the directory holding $MOD, not to the current directory, so this clause is
+# runnable against a scratch root exactly as it is against this checkout.
+root=$(dirname "$MOD")
+mkf="$root/Makefile"
+wfl="$root/.github/workflows/ci.yml"
+[ -f "$mkf" ] || fail "$mkf not found; the toolchain pin has three copies and a missing one is the deletion this clause exists to catch"
+[ -f "$wfl" ] || fail "$wfl not found; the toolchain pin has three copies and a missing one is the deletion this clause exists to catch"
+mk_pin=$(awk -F'=' '/^[[:space:]]*export[[:space:]]+GOTOOLCHAIN[[:space:]]*:?=/{gsub(/[[:space:]]/, "", $2); print $2; exit}' "$mkf")
+wf_pin=$(awk -F':' '/^[[:space:]]+GOTOOLCHAIN[[:space:]]*:/{gsub(/[[:space:]]/, "", $2); print $2; exit}' "$wfl")
+[ -n "$mk_pin" ] || fail "$mkf exports no GOTOOLCHAIN; the exported half of the pin is what keeps the go.mod directive from upgrading"
+[ -n "$wf_pin" ] || fail "$wfl sets no GOTOOLCHAIN under env; the exported half of the pin is what keeps the go.mod directive from upgrading"
+if [ "$toolchain" != "$mk_pin" ] || [ "$toolchain" != "$wf_pin" ]; then
+  fail "the toolchain pin disagrees across its three copies: $MOD says '$toolchain', $mkf says '$mk_pin', $wfl says '$wf_pin'"
+fi
 
 # 2 + 3. driver pins, checked only once the driver is actually a dependency.
 # Versions come from `go list -m`, not from parsing go.mod: the file has

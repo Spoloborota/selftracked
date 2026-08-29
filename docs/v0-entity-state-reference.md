@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 19, 2026-08-13.
+Revision 20, 2026-08-29.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -343,6 +343,22 @@ false. No `SS-n`/`T-n` id is added, removed or renumbered — `T-16`, the
 skip list's silence about R16, stays open and is deliberately not resolved
 here — no card, state or invariant moves, and no entry opens or closes.
 The specification this document is read against is now **revision 3.88**.
+
+**Revision 20** applies one amendment to §9's observation surfaces:
+`ci-runs-the-gate-not-a-copy-of-it` (spec rev 3.89, two owner rulings on
+tasks #81 and #79, the first directing that they travel as one
+amendment). CI now invokes `make gates` instead of re-typing its recipes
+as workflow steps, and the docs link check joins that target behind its
+own red fixture. One place changes: §9's observation table gains a row for
+`make gates` — the **doc-links step**, beside the installed-copy drift
+step's row — stating the tracked-set file list, the refusal on a root
+that is not a git work tree, the check's self-documented ceiling and the
+fixture that proves it can fail. The drift-step row and §7.7.1's card are
+untouched: this amendment neither extends that step's pair list nor
+changes its behaviour. No `SS-n`/`T-n` id is added, removed or
+renumbered, no card, state or invariant moves, and no entry opens or
+closes. The specification this document is read against is now
+**revision 3.89**.
 
 ## Provenance grammar, section references, and contents
 
@@ -3468,6 +3484,7 @@ text on stdout at exit 0 rather than an error at all `spec:§6.1`,
 | `verify [--quiet] [--fast]` | Stage 0 (`integrity_check` + `foreign_key_check`) and Stage 1 (R1–R13, R15, R16); R1 itself is three conjuncts — regenerated dump ≡ tracked file, **tracked file loaded in memory via the driver's Serialize/Deserialize re-dumps byte-equally**, `STATE.md` ≡ its render (R14 folded in) — of which the **second is gated** and revision 1 stated it unconditionally: it "is skipped entirely — parse step included — while any DB-only rule (R6–R9, R12) reports a violation", because the loader re-runs those rules and would re-name the same violation as an unhelpful "does not rebuild"; conjuncts 1 and 3 always run. The named consequence is accepted, not a defect: a tracked dump that violates the load grammar goes **unreported for exactly as long as a DB-only violation stands** — `verify` is already red on that violation, so detection is delayed to the next clean run, never lost `spec:§7 R1` (rev 3.59, amendment `r1s-second-conjunct-gate-is-stated`) | `--fast` = `quick_check` + `foreign_key_check` + **every pure-SQL Stage-1 rule** + R15, and it "skips **only**" the serialization-bound R1 (R14 folded in) and the filesystem/git-bound R2, R3, R5, R11, R13. R16 is named in neither list — the exhaustive skip clause leaves it running, while §7's parenthetical enumeration of the pure-SQL rules the partition admits (R4, R6–R10, R12) leaves it out: `T-16`. Separately, the `--quiet` example line names R13 among fast advisories: `T-6`. `--quiet`'s one stderr line is printed when the run is **red-free but advisory findings exist**. What that partition means at the commit boundary is now stated: **a red only full `verify` can see does not fail a commit**, and the gate's own RED message names the partition it ran and the classes it skips. Of the four red-capable rules outside the fast set — R1, R2, R3, R5 — R1 is healed by the hook itself, whose `dump` / `state` / `git add` tail runs immediately after the gate, so the commit object carries a fresh pair; R2, R3 and R5 commit cleanly and stay red, and what re-checks them is a CI step running full `verify` against the **tracked tracker**, on a full-history checkout and after a `load`, the database being gitignored `spec:§7`, `spec:§9`, `spec:§16` (rev 3.88, amendment `the-gate-names-its-partition`) | spec:§7 |
 | `dump [--stdout]` and the tracked dump | The review surface and the only sync channel; a status flip diffs as two lines, `story done` as three, and **`story unblock` as the two-line shape with its resolution prose riding in the events line** | Fixed table order with `events` last; rows ORDER BY full PK | spec:§8.1, §8.2 |
 | `make gates` — the **installed-copy drift step** (this repository only) | Whether an installed generated document still byte-equals the template it ships, over a three-pair data list; it names what it does not compare (`.claude/settings.json`) and why. Scope, which revision 1 left out: this is **one step inside** `make gates`, which §16 also loads with build/vet/test, the per-rule and per-gate red fixtures, lint, govulncheck and the testscript e2e suite — so the target's exit code is not a drift verdict | Byte-for-byte, no tolerance; a red fixture proves it can fail. It runs on no adopted repository, and what it does when one side is **missing** is `SS-44` | spec:§16 |
+| `make gates` — the **doc-links step** (this repository only) | Whether every relative markdown link in a **tracked** file resolves — the file list is `git ls-files '*.md'`, not a directory walk, so an untracked scratch document is nobody's contract and is not read, and a listed file the work tree no longer holds (an unstaged deletion) is skipped. The check states its own ceiling: external URLs and `mailto:` are out of scope (gates run without network), anchors are stripped, and reference-style links (`[text][ref]`) are not matched. It is **one step inside** `make gates`, so the target's exit code is not a link verdict | A root that is not a git work tree makes the gate **refuse** rather than report success; a red fixture on a scratch git work tree proves it can fail — identity exits 0, a broken link exits non-zero naming the file, an untracked file's broken link stays green — and it runs on no adopted repository | spec:§16 |
 | the migration's stderr notice | That this invocation migrated, `vK→vN` — the one surface for a state no verb prints | Always to stderr; **no output-limiting flag suppresses it**, and `prime` reports the same fact as its `migrated` field | spec:§8.6, §11.1 |
 | the post-commit hook's sidecar comparison | The just-committed `dump.sql` blob against the sidecar hash: a mismatch right after a commit means the commit carried a stale dump — "the only in-repo trace" a `git commit -n` bypass leaves | Warn-only; it never fails a commit, the commit having already happened | spec:§9 |
 | `git log -p .selftracked/dump.sql` | The full history of every state change, on any clone | git's own ordering | spec:§12 |

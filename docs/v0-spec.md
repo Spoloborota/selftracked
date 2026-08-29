@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.88 — for owner review.**
+Status: **DRAFT, revision 3.89 — for owner review.**
 
 ## Revision history
 
@@ -556,7 +556,23 @@ partition, the fast set is the set it was, and nothing new blocks a
 commit. No schema change, no new verb, no new flag, no `--json` document
 changes (`the-gate-names-its-partition`, §7, §9, §16; owner ruling
 **user-signed 2026-08-13** on task #46)
-(rev 3.88) → this revision.
+(rev 3.88) → CI runs the gate, not a copy of it: the workflow's gate job
+re-typed six Makefile recipes as six steps, so one gate had two
+definitions — already text-different in the modern-idiom check, missing
+`check-test-design`, `test-e2e` and `binaries` entirely, duplicating
+`check-pins` and `check-copies` in a second job, and carrying the
+toolchain pin in three files with only one of them guarded. The job now
+runs `make gates`, the policy job keeps only the deliberately CI-only
+`probe-gofix`, and the dependency-pins gate compares the three copies of
+the pin. Riding with it, the docs link check stops being a script
+nothing runs: it joins the `gates` target behind its own red fixture and
+its file list becomes the tracked set, `git ls-files '*.md'`. §16 states
+both as battery entries. No `verify` rule moves, no schema change, no
+new verb, no new flag, no `--json` document changes
+(`ci-runs-the-gate-not-a-copy-of-it`, §16; owner rulings **user-signed
+2026-08-13** on tasks #81 and #79, the first directing that they travel
+as one amendment)
+(rev 3.89) → this revision.
 
 ## Markers and provenance
 
@@ -2891,6 +2907,63 @@ Open: none.
   them — and it ships **no red fixture of its own**: it is an invocation
   of the rule battery above, every rule of which already ships one, not a
   new comparison implementation. It writes no tracked file.
+- **The gate target is the definition, and CI invokes it** (amendment
+  `ci-runs-the-gate-not-a-copy-of-it`): the workflow's gate job runs
+  `make gates` rather than re-typing its recipes as workflow steps. Four
+  properties are normative. (1) **One definition, invoked twice.** The
+  Makefile is the canonical command catalog, and a workflow step that
+  re-types a recipe is a second definition of the same gate that nothing
+  keeps equal — this repository's two copies of the modern-idiom check
+  had already diverged in text, and three targets
+  (`check-test-design`, `test-e2e`, `binaries`) were in the target and
+  in no job. Drift is not detected here, it is made **impossible by
+  construction**. (2) **A check may run in exactly one of the two places
+  only when it cannot run in the other, and the workflow says which and
+  why.** `probe-gofix` re-proves an undocumented toolchain behaviour on
+  the runner's own toolchain and stays the CI-only leg; the
+  dump-determinism jobs need a Windows runner and cross-runner
+  artifacts, and the tracked-tracker step needs a full-history
+  checkout — facilities no local target has. Every other check reaches
+  CI by being a prerequisite of the target. (3) **The pin the two share
+  is checked, not assumed.** §3.2 requires the exact toolchain in
+  go.mod's `toolchain` directive *and* an exported `GOTOOLCHAIN`, so
+  this repository holds the version string in three files; after this
+  change the gate job takes the Makefile's copy while the other jobs
+  take the workflow's, and the dependency-pins gate therefore compares
+  all three and fails on any disagreement — two toolchains inside one
+  green workflow is the failure this closes. (4) **The cost is named,
+  not discovered.** Everything in the target now runs on every gate leg,
+  including `test-e2e`, whose package is also inside `make test`'s
+  `./...` — a duplicated end-to-end run measured at about six seconds
+  per matrix leg, accepted as the price of removing the drift class.
+- **Doc-links step** (amendment `ci-runs-the-gate-not-a-copy-of-it`):
+  `make gates` fails when a relative markdown link in a tracked file
+  does not resolve. It runs inside `gates`, not as a separate ritual —
+  this section's standing rule that a check nobody is obliged to run is
+  not a gate, the same ground the installed-copy step stands on. Three
+  properties are normative. (1) The **file list is the tracked set**,
+  `git ls-files '*.md'`, not a directory walk: a walk both misses
+  tracked documents outside the walked directories and sweeps untracked
+  scratch files that are nobody's contract, and the tracked set is the
+  only set the repository actually promises anything about. A root that
+  is not a git work tree makes the gate **refuse** rather than report
+  success, and a listed file absent from the work tree — an unstaged
+  deletion — is skipped rather than read. (2) The **check is relative
+  links only, and it states its own ceiling**: external URLs are out of
+  scope because gates run without network, anchors are stripped before
+  the target is resolved, and reference-style links (`[text][ref]`) are
+  not matched — a limit the script carries in its own header, so adding
+  one silently escapes the check. Template and golden markdown is
+  checked where it sits in this repository, not where `init` writes it,
+  which is what a byte-level link check can honestly say. (3) A **red
+  fixture proves it fails**: a scratch git work tree carrying one
+  deliberately broken relative link exits non-zero and names the file;
+  identity exits 0; and an **untracked** file carrying a broken link
+  leaves the gate green, the assertion that pins property (1) rather
+  than restating it. Like the installed-copy step this judges *this
+  repository's* discipline rather than the tool's behaviour, and it
+  builds its own scratch tree — no tracked file is read, written or
+  diffed by the fixture.
 - Implementation-phase re-verification of research-pass findings before
   reliance (each currently documented, with method, in
   `docs/research/2026-07-18-sqlite-advanced-features.md`): driver

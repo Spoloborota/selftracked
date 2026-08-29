@@ -123,6 +123,15 @@ check-copies: ## Fail when an installed generated document drifts from its templ
 	./scripts/check-installed-copies-fixture.sh
 	./scripts/check-installed-copies.sh
 
+# The fixture first, then the check, for the reason above: a check nobody is
+# obliged to run is not a gate, and this one was exactly that until it joined
+# the target. The fixture builds its own scratch git work tree — no tracked
+# file is read, written or diffed.
+.PHONY: check-doc-links
+check-doc-links: ## Fail when a relative link in a tracked markdown file does not resolve
+	./scripts/check-doc-links-fixture.sh
+	./scripts/check-doc-links.sh
+
 # The design gate and the expected-fail manifest are one arithmetic: the same
 # parse that recomputes §13's counts is the one that says which case ids a
 # manifest entry may name. Running it with --manifest keeps the two files from
@@ -143,7 +152,7 @@ probe-gofix: ## Re-prove the undocumented `go fix -diff` exit-code behaviour
 # SessionStart hook run bin/selftracked off PATH, and a gates run is the
 # natural moment the working binary must match the code it just proved.
 .PHONY: gates
-gates: build vet test lint fix-check vuln check-pins check-copies check-test-design test-e2e binaries ## Everything a stage close needs
+gates: build vet test lint fix-check vuln check-pins check-copies check-doc-links check-test-design test-e2e binaries ## Everything a stage close needs
 
 .PHONY: clean
 clean: ## Remove build output

@@ -42,36 +42,19 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: build
-        run: go build -trimpath ./...
-
-      - name: vet
-        run: go vet ./...
-
-      - name: test
-        # The race detector requires cgo; the repo is otherwise cgo-free
-        # (modernc.org/sqlite is pure Go, and the shipped build is verified
-        # cgo-free by the build step above). Enable cgo for this step only,
-        # or `-race` fails on Linux/Windows with CGO_ENABLED=0.
-        env:
-          CGO_ENABLED: "1"
-        run: go test -race ./...
-
-      - name: lint
-        run: go tool golangci-lint run ./...
-
-      - name: modern idiom (both halves of the gate)
-        shell: bash
-        run: |
-          out="$(go fix -diff ./... 2>&1)"; status=$?
-          if [ -n "$out" ] || [ $status -ne 0 ]; then
-            printf '%s\n' "$out" >&2
-            echo "pending modernisations (exit $status)" >&2
-            exit 1
-          fi
-
-      - name: vulnerabilities
-        run: go tool govulncheck ./...
+      # One step, because the Makefile is the canonical command catalog and a
+      # workflow step that re-types a recipe is a second definition of the
+      # same gate that nothing keeps equal. Six hand-written steps stood here
+      # and had already diverged in text from the recipes they copied, while
+      # `check-test-design`, `test-e2e` and `binaries` were in the target and
+      # in no job. Invoking the target makes that drift impossible by
+      # construction; `make` prints each recipe as it runs it, which is where
+      # the per-step names went. The recipes carry what the steps carried:
+      # `test` sets CGO_ENABLED=1 inline for the race detector (the repo is
+      # otherwise cgo-free), which is why the workflow `env:` above keeps
+      # CGO_ENABLED at "0" unchanged.
+      - name: gates
+        run: make gates
 
   dump-determinism:
     # §16's "dump byte-determinism across OS runners (incl. Windows)". v0
@@ -146,6 +129,12 @@ jobs:
           echo "all runners agree: $(head -1 "${files[0]}")"
 
   policy:
+    # The leg for checks that deliberately do NOT ride the gate target: since
+    # the gates job runs `make gates`, everything a Makefile target can run
+    # reaches CI by being a prerequisite of it, and a step here would be a
+    # second copy. What is left is the one check that cannot ride it —
+    # `probe-gofix` re-proves an undocumented behaviour of the runner's OWN
+    # toolchain, a CI observation rather than a local gate.
     name: policy gates
     runs-on: ubuntu-latest
     steps:
@@ -156,20 +145,13 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: dependency pins
-        run: ./scripts/check-pins.sh
-
       - name: go fix exit-code behaviour on the pinned toolchain
         run: ./scripts/probe-gofix.sh
 
-      # The fixture first, then the comparison, mirroring `make check-copies`:
-      # the comparison reporting "no drift" means nothing until something has
-      # shown it can report drift. A gate that only `make` runs binds only
-      # whoever types `make`, and every commit passes through here instead.
-      - name: installed copies match the templates they ship
-        run: |
-          ./scripts/check-installed-copies-fixture.sh
-          ./scripts/check-installed-copies.sh
+      # `dependency pins` and `installed copies match the templates they ship`
+      # stood here as hand-copied steps and are gone: `make gates` runs both,
+      # through `check-pins` and `check-copies`, on both matrix legs. Keeping
+      # them would re-create the duplication the gates job above removes.
 
       # traceability accounting retired at S10 with the inventory it checked
       # (plan section 9); scripts/check-inventory.py stays for the file in git history.

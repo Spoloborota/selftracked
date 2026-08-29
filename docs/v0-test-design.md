@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 32, 2026-08-13.
+Revision 33, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -437,6 +437,25 @@ wording and a repository gate's contract, both traced through the `cites`
 cells instead. `TC-HOOKS-32`, the rest of the `TC-HOOKS` rc-triage and
 chaining families, `TC-PAIR-07`, `TC-PAIR-20` and `TC-SCAF-17` stay green
 and are NOT rewritten. Section 13's counts are recomputed by the script.
+
+Revision 33 records the twenty-eighth landing, the amendment
+`ci-runs-the-gate-not-a-copy-of-it` (spec rev 3.89), applied spec, CI and
+scripts together. **Three rows are ADDED and none is rewritten or
+reclassified**, all `contract`: `TC-OBS-120`, `TC-OBS-121` and
+`TC-OBS-122` sit beside `TC-OBS-54`–`TC-OBS-57` in §8.3, the family the
+installed-copy drift step uses — one row per normative property of §16's
+new doc-links step (the tracked-set file list with its refusal and its
+unstaged-deletion skip; the check's stated ceiling; the red fixture). No
+`TC-SCAF` row and no `E-SCAFFOLD` card column is added: the doc-links
+gate observes markdown links rather than scaffold members, and §7.7.1's
+card is about the latter. No `TC-REG` row is added for tasks **#81** and
+**#79** either — §10's family is one expected-fail case per adjudicated
+code defect, and what this landing asserts is a repository gate's
+contract, traced through the `cites` cells instead. `TC-SCAF-46`, which
+asserts that `make gates`' exit code is not a drift verdict, becomes more
+true with a further step inside the target and is NOT rewritten;
+`TC-OBS-54`–`TC-OBS-57` and the rest of the `TC-SCAF` drift family stay
+green. Section 13's counts are recomputed by the script.
 
 ## 1. How to read this document
 
@@ -2977,6 +2996,9 @@ tracker and then verified — rather than by driving a verb.
 | TC-OBS-55 | this reference §9 / `make gates` — the installed-copy drift step | contract | cli | the step names what it does **not** compare (`.claude/settings.json`) and a divergence there is not reported | spec:§16 |
 | TC-OBS-56 | this reference §9 / `make gates` — the installed-copy drift step | contract | cli | the drift step is **one step inside** `make gates` — the target also loads build/vet/test, the red fixtures, lint, govulncheck and the e2e suite — so the target's exit code is not a drift verdict | spec:§16 |
 | TC-OBS-57 | this reference §9 / `make gates` — the installed-copy drift step | char | cli | what the comparison does when one side is **missing** rather than different is unstated — pin the recorded outcome for an absent installed copy: it fails the drift gate exactly like a byte mismatch, "DRIFT … is missing", `failed=1`, exit 1 | SS-44, audit:first-pass §4 |
+| TC-OBS-120 | this reference §9 / `make gates` — the doc-links step | contract | cli | the file list is the **tracked set**, `git ls-files '*.md'`, not a directory walk: a broken relative link in a tracked file is red; a listed file the work tree no longer holds (an unstaged deletion) is skipped rather than read; and a root that is not a git work tree makes the gate **refuse** rather than report success | spec:§16 |
+| TC-OBS-121 | this reference §9 / `make gates` — the doc-links step | contract | cli | the check states its own ceiling: external URLs and `mailto:` are out of scope (gates run without network), an anchor is stripped before the target is resolved, and a reference-style link (`[text][ref]`) is **not matched** — the limit the script's own header carries, so adding one silently escapes the check | spec:§16 |
+| TC-OBS-122 | this reference §9 / `make gates` — the doc-links step | contract | cli | the red fixture: on a scratch git work tree it builds itself, identity exits 0, one deliberately broken relative link exits non-zero **naming the file**, and an **untracked** file carrying a broken link leaves the gate green — the assertion that pins the tracked-set list rather than restating it; no tracked file is read, written or diffed | spec:§16 |
 | TC-OBS-94 | this reference §9 / `verify` — R17, the control-character clause | contract | unit | crafted dump seating `\x01` inside an epic `goal` and DEL inside a story `title`, LOADED by plain `load` with no `--force` → full `verify` → red, R17 naming the row, the column, the byte as `0x01`/`0x7f` and the offset in runes. The fixture's hostile bytes are constructed from escaped Go literals, so no tracked file stores a raw control character | spec:§7 R17, §8.1 |
 | TC-OBS-95 | this reference §9 / `verify` — R17, the NUL clause | contract | unit | the same door seating a NUL-PREFIXED goal → `SELECT LENGTH(goal)` reads **0** while the stored bytes are the whole value → R17 red naming `0x00` at rune 0. This is the case a pure-SQL predicate cannot see, and therefore the one that proves the verdict is computed in Go | spec:§7 R17 |
 | TC-OBS-96 | this reference §9 / `verify` — R17, the grammar clause | contract | unit | a loaded slug `Not_Kebab` → R17 red naming §4's kebab grammar; the value arrived through a door that validates statement shape and no value domain | spec:§7 R17, §4 |
@@ -3433,8 +3455,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 32: **1685 cases** across 28 section prefixes —
-`contract` 1475, `char` 178, `regression` 32, and no `pending` row left.
+As of revision 33: **1688 cases** across 28 section prefixes —
+`contract` 1478, `char` 178, `regression` 32, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3447,7 +3469,7 @@ As of revision 32: **1685 cases** across 28 section prefixes —
 | TC-ART | 48 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 50 | TC-DIM | 74 |
-| TC-META | 55 | TC-OBS | 119 |
+| TC-META | 55 | TC-OBS | 122 |
 | TC-EVENT | 49 | TC-IMP | 83 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
