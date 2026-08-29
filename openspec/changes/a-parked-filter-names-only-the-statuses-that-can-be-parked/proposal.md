@@ -563,6 +563,129 @@ spec's revision line (`docs/v0-spec.md:13`) reading one revision higher than
 whatever it holds when this lands, with the matching history entry; and the
 two riders' revision lines and revision-history paragraphs moved in step.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Recorded at application time, when the proposal's wording met the live
+documents. Proposal commit `40c6f56`; applying commit `289f7e7`, whose file
+list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
+`docs/v0-test-design.md`, `internal/cli/testdata/tasks-read.txtar`,
+`internal/verb/tasks.go`, `internal/verb/tasks_test.go` and
+`test/surface/surface_test.go` — seven files, 332 insertions, 14 deletions
+(`git show --stat 289f7e7`). The line citations below are the **landed**
+ones, re-derived from the committed files rather than trusted from
+drafting.
+
+1. **The guard landed as drafted, `checkParkedFilter`**
+   (`internal/verb/tasks.go:763-770`), reading the allow-list
+   `parkableStatuses` (`:738-743`, `= []string{statusOpen, statusTriage}`),
+   called from `listVerb`'s `Run` (`:661-663`) after `checkLabelFilter`
+   (`:658-660`) and before the `Read` that opens the database (`:664`). The
+   guard's own doc comment (`:745-762`) states the ordering consequence:
+   vocabulary first, LABEL second, parked third, so `--status LABEL
+   --labels --parked` reaches this refusal while `--status LABEL --parked`
+   keeps #31's message. One deviation from the drafted comment text: the
+   comment cites the CHECK as `CHECK (parked = <the empty string> OR status
+   IN ('OPEN','NEEDS-TRIAGE'))` (`:740`) rather than quoting the DDL's own
+   `''` literal — gofmt rewrites a `''` pair inside a doc comment into
+   typographic quotes, which the leak gate rejects, so the empty string is
+   paraphrased in prose and the constraint's meaning, not its punctuation,
+   is what the comment preserves.
+2. **The refusal message landed byte-identical to the drafted wording**,
+   Fork 2's conservative branch: `"--status %s cannot be combined with
+   --parked; a task carries a parked reason only while it is %s"`
+   (`internal/verb/tasks.go:769-770`), naming the domain the caller typed
+   and the allow-list, not the CHECK mechanism.
+3. **The allow-list is tied to the DDL by `TestParkableStatusesMatchTheSchema`**
+   (`internal/verb/tasks_test.go:630-646`), which parses
+   `internal/schema/ddl.sql`'s one `parked` CHECK
+   (confirmed single-clause at `internal/schema/ddl.sql:83`) with two
+   regexps and asserts the extracted status set equals `parkableStatuses`.
+   One deviation from a straight transcription of the draft: the
+   `golangci-lint` `prealloc` linter (this repo runs `default: all`, no
+   exclusion for `_test.go` matching on that linter) forced
+   `got := make([]string, 0, len(toks))` (`:639`) in place of a bare `var
+   got []string` — the loop appends a bounded, pre-known count, and the
+   linter's fix is mechanical, not a change of behaviour.
+4. **The surface regression landed as `TestListParkedRefusesUnparkableStatus`**
+   (`test/surface/surface_test.go:320-465`), and `TC-REG-37`
+   (`docs/v0-test-design.md:3623`) names it: the refused set (`IN-REVIEW`,
+   `DONE`, `WONT-DO`, `DUPLICATE`, and `--status LABEL --labels --parked`),
+   the positive controls (`--status OPEN --parked`, `--status NEEDS-TRIAGE
+   --parked`), the empty-but-legal control (a fixture with no parked
+   NEEDS-TRIAGE task exits 0 with an empty listing), ordering against the
+   vocabulary and LABEL guards, the tracked-pair byte-identity after every
+   refusal, and the DDL-tie unit case — all as drafted, no fork taken
+   differently from its conservative branch.
+5. **`docs/v0-spec.md` revision 3.102 → 3.103**, the status line
+   (`docs/v0-spec.md:13`) and the history entry (`:837-858`) both. The entry
+   states the premise — §5's CHECK permits a non-empty `parked` only on
+   `OPEN` and `NEEDS-TRIAGE`, so `--parked` beside any other `--status`
+   built two unsatisfiable clauses — and what the landing does: a `usage`
+   refusal at exit 1 naming the two statuses, task #188 closed, the fourth
+   matches-nothing-by-construction refusal on this verb.
+6. **The `list` row gains the third refusal sentence**, appended after the
+   `--status LABEL` paragraph exactly as drafted (unpinned choice 3)
+   (`docs/v0-spec.md:1850`): `--parked` refuses beside a `--status` outside
+   `OPEN`/`NEEDS-TRIAGE`, `usage` at exit 1, naming the two statuses,
+   standing after the vocabulary and LABEL checks and before the database
+   opens.
+7. **`docs/v0-test-design.md` revision 47 → 48.** `TC-REG-37`
+   (`:3623`) lands under §10 as a `regression` row, no new `TC-LIST` prefix,
+   and names `TC-REG-33`, `TC-REG-32` and the #98 item as sharing the verb
+   and not being rewritten, and `TC-TASK-183`/`TC-DIM-17` as staying
+   characterization (Fork 3's conservative branch — this change does not
+   answer whether `--parked` restricts or merely includes). §13's counts,
+   recomputed by `scripts/check-test-design.py`: **1726 cases** across 28
+   section prefixes — `contract` 1511, `char` 178, `regression` 37, no
+   `pending` row left (`docs/v0-test-design.md:3717-3718`).
+8. **`docs/v0-entity-state-reference.md` revision 28 → 29.** `SS-58`
+   (`:3892`) is **annotated, not rewritten**, per unpinned choice 4: a new
+   sentence states that the `--status DONE --parked` combination is now
+   stated too — a fourth matches-nothing-by-construction spelling this verb
+   stops answering — and that the `--parked` membership facet, `config
+   ls`'s scope and the comma-list question stay this entry's, unchanged by
+   it. The `LABEL` glossary row (`:3642`) and the §9 `list`/`ready` row are
+   untouched by this change, per its own scoping to `SS-58`.
+9. **Fork 1 resolved on the conservative branch**: the existing guard order
+   stands — LABEL second, parked third — so `--status LABEL --parked` (no
+   `--labels`) keeps #31's message and only `--status LABEL --labels
+   --parked` reaches the new one, asserted in `TC-REG-37`'s ordering case.
+10. **Fork 4 resolved on the conservative branch**: this change states only
+    the parked instance, not a class-level rule for the matches-nothing-by-
+    construction pattern; #188's note records it as "the last known
+    instance of the anti-pattern" rather than an argument for the class
+    rule.
+11. **No schema change, no schema-version bump, no dump migrates, no new
+    verb, no new flag, no change to any verb's arity or usage string.** The
+    diff touches no file under `internal/schema/`, no `ddl.sql`, and
+    `internal/verb/tasks.go`'s only changes are the new function, its
+    allow-list and its one call site — `checkStatusFilter` and
+    `checkLabelFilter` keep their signatures, messages and order, and the
+    query at `internal/verb/tasks.go:667-683` is byte-identical, matching
+    the proposal's own scoping.
+
+**Verification status.** Every post-condition in "Verification" above was
+re-run at application time and passed: `go build ./...`; `go test
+./internal/verb/... ./internal/cli/... ./test/surface/...`, the new tests
+named in the output; `python3 scripts/check-test-design.py --manifest
+test/expected-fail.txt`, exit 0, the recomputed §13 counts above;
+`scripts/check-doc-links.sh`, exit 0; `make gates`, exit 0; and the manual
+transcript (`selftracked list --status DONE --parked` exit 1 with the
+message naming `OPEN` and `NEEDS-TRIAGE`, `selftracked list --status OPEN
+--parked` exit 0 returning only the parked OPEN rows, bare `selftracked list
+--parked` exit 0 unchanged). All re-run by a fresh-context reviewer, not
+carried forward from drafting. The tracked dump anchors at
+`55f7d3c7713dfa47c8ffdbfb448b5ed5a2e3e898`
+(`git show 289f7e7:.selftracked/dump.sql | git hash-object --stdin`); of its
+212 `tasks` rows, 4 carry a non-empty `parked` value (parsed with a
+SQL-string-aware splitter that respects `''`-doubled quoting inside each
+`INSERT`'s value list, not a plain `grep`, since `status_note` text can
+itself contain commas and quoted apostrophes). Independently verified. Task
+**#188** moved to DONE via the bookkeeping commit `0ec6a18` ("#188 DONE —
+a-parked-filter-names-only-the-statuses-that-can-be-parked landed end to
+end (289f7e7, independently verified)"); its note names all four owner
+forks as resolved on the conservative branch: LABEL/parked ordering kept
+(Fork 1), the message names the domain and not the CHECK mechanism (Fork
+2), `SS-58`'s `--parked` membership facet stays open (Fork 3), and #188
+was the last known instance of the anti-pattern rather than a trigger for
+a class-level rule (Fork 4).
