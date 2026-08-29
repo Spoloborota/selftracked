@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 46, 2026-08-29.
+Revision 47, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -614,6 +614,23 @@ amendment: `paths set`'s overlap warning now routes its token through
 `dictToken`, so a default-scope row reads `research` and not `research@`.
 `TC-PATH-48`'s row is REWRITTEN to expect the two warnings to agree; no row is
 added, deleted or reclassified, and §13's counts do not change.
+
+Revision 47 records the amendment
+`the-dictionary-refuses-a-class-no-reference-can-address` (spec rev 3.102,
+task **#36**), which closes `classScope` — the one shape test `paths set`
+and `paths move` share — on the two class spellings §4's reference grammar
+reserves. **Four rows are ADDED and none is rewritten or reclassified**:
+`TC-PATH-56`–`TC-PATH-59` in §9's E-PATH block, three refusal rows (the
+`epic` class scoped and unscoped, a `#`-prefixed class word-shaped and
+task-shaped, and the same two tokens at the second door) and one negative
+control. `TC-PATH-40`–`TC-PATH-42`, the §4-bound rows the new ones sit
+beside, are **not** touched: the bound and the reservation are two different
+questions about the same token, and a rewrite there would mean this
+amendment had moved a bound, which it does not. `TC-PATH-59` is what
+separates the reservation from a general suspicion of odd class names — a
+numerically-spelled class parses as an artifact class and fails only at the
+store, so it stays lawful and written. §13's counts are recomputed by the
+script, which also checks them.
 
 ## 1. How to read this document
 
@@ -1995,6 +2012,10 @@ TC-PATH-24 are the arms this amendment must NOT disturb and are unchanged.
 | TC-PATH-53 | `E-PATH / paths move --with-files, the transport condition` | contract | cli | gitignored root inside a repository **with** commits → the same call → exit 0, plain rename, `verify` green: the permanent case, which no number of commits ever moves onto the `git mv` arm, nothing under an ignored root being able to enter the index while the rule holds | `spec:§6.2` (rev 3.95), #38 |
 | TC-PATH-54 | `E-PATH / paths move --with-files, the transport condition` | contract | unit | root holding a tracked file, `git mv` made to fail after a truthful precheck (the index locked) → the refusal is **`{"code":"git"}`** at exit 1 carrying git's own message, and the source is still at the old root; removing the induced failure lets the same call succeed, so the case proves a real git failure survives the precheck rather than that something merely went wrong — the precondition is not a rescue | `spec:§6.2` (rev 3.95), #38 |
 | TC-PATH-55 | `E-PATH / paths move --with-files, the transport precheck × an option-shaped root` | contract | unit | tracked root spelled `-force` → the precheck runs `git ls-files -- <root>` and reports it tracked, and the CONTROL running the same argument without the `--` is refused by git. ADR-0001 class 1, the sibling of `TC-PATH-39`'s assertion about `git mv`: the amendment adds a second class-1 site and changes neither the first one's argv nor its assertions | `spec:§6.2` (rev 3.95), `spec:§14`, adr:0001, #38 |
+| TC-PATH-56 | E-PATH / Creation, the reserved class `epic` | contract | unit | `paths set epic ROOT`, and again as `paths set epic@SCOPE ROOT` → exit 1 on each, JSON code `usage`, the message echoing the token and naming §4's epic reference as what claims the spelling — the scoped form refusing as the reserved CLASS and not as a scope defect, the class branch running before the scope branches | `spec:§4`, `spec:§6.2`, #36 |
+| TC-PATH-57 | E-PATH / Creation, a `#`-prefixed class | contract | unit | `paths set '#foo' ROOT`, and again with the task-shaped `'#12'` → exit 1 on each, code `usage`, the message echoing the token and naming §4's task id as what claims a leading `#`; the task-shaped spelling is refused for the same reason as the word-shaped one, `#NN` being no more nameable as a class than `#foo` | `spec:§4`, `spec:§6.2`, #36 |
+| TC-PATH-58 | `E-PATH / paths move CLASS[@SCOPE] NEWROOT`, the CLASS token | contract | unit | `paths move epic NEWROOT` and `paths move '#foo' NEWROOT` → refused identically to `paths set`: both writing verbs read the positional through the one `classScope` call, so the reservation sits at every write door and not only at the first one a reader thinks of — the shape `TC-PATH-42` asserts for the ROOT bound | `spec:§4`, `spec:§6.2`, #36 |
+| TC-PATH-59 | E-PATH / Creation, the classes the grammar admits | contract | unit | the negative control: `paths set 12 ROOT` (a numerically-spelled class, which `internal/ref` parses as an artifact class — `12:f.md` fails at the store with `not-found`, never at the grammar), a class merely containing a `#` away from the first rune, and an ordinary kebab class → accepted, exit 0, rows written; a reservation that refused these would be a shape rule the grammar does not have | `spec:§4`, `spec:§6.2`, #36 |
 
 ### 4.4 TC-META — E-META (the reference §6.4)
 
@@ -3672,8 +3693,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 46: **1721 cases** across 28 section prefixes —
-`contract` 1507, `char` 178, `regression` 36, and no `pending` row left.
+As of revision 47: **1725 cases** across 28 section prefixes —
+`contract` 1511, `char` 178, `regression` 36, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3685,7 +3706,7 @@ As of revision 46: **1721 cases** across 28 section prefixes —
 | TC-TLINK | 45 | TC-SCAF | 46 |
 | TC-ART | 48 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
-| TC-PATH | 55 | TC-DIM | 74 |
+| TC-PATH | 59 | TC-DIM | 74 |
 | TC-META | 55 | TC-OBS | 130 |
 | TC-EVENT | 49 | TC-IMP | 90 |
 | TC-SEQ | 14 | TC-LOAD | 35 |

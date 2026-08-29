@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 27, 2026-08-29.
+Revision 28, 2026-08-29.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -450,6 +450,20 @@ the widening the row is drift by construction. **No `SS-n`/`T-n` id is
 added, removed or renumbered**, no §12 entry opens or closes, no card, state
 or invariant moves, and no state machine changes; the specification this
 document is read against is now **revision 3.101**.
+
+**Revision 28** applies one amendment
+(`the-dictionary-refuses-a-class-no-reference-can-address`, spec rev 3.102,
+task #36) to one row this document already owns. **E-PATH's item 3** gains
+the class/scope shape clause the card never carried: the two verb doors
+refuse a CLASS[@SCOPE] token §4's reference grammar could not name
+afterwards, including the reserved spellings `epic` and any class beginning
+with `#`, and `import` — the third door — applies none of that gate, the
+asymmetry the card previously left unstated. The card documented the `root`
+bound in full and said nothing about `class` or `scope` beyond the §4 rune
+bounds, so this is an addition and not a correction. **No `SS-n`/`T-n` id is
+added, removed or renumbered**, no §12 entry opens or closes, no card, state
+or invariant moves, and no state machine changes; the specification this
+document is read against is now **revision 3.102**.
 
 ## Provenance grammar, section references, and contents
 
@@ -2281,8 +2295,19 @@ git-changed files `spec:§6.2`, `spec:§7`.
    given one of them. Every consumer
    resolves it against the **repository root** — R2, R3 and `link`'s
    containment alike, where revision 1 recorded no base at all and the
-   two disagreed; `ephemeral` ∈ {0,1} default 0 (CHECK); `note`
-   `spec:§5.2`.
+   two disagreed; `class` and `scope`, **shaped at the two verb doors**:
+   `paths set` and `paths move` refuse (exit 1, `usage`) a CLASS[@SCOPE]
+   token §4's reference grammar could not name afterwards — an empty
+   class, a `:` in either half, an empty-but-present scope, either half
+   past its §4 bound, and the reserved class spellings `epic` (scoped or
+   not) and any class beginning with `#` `spec:§4`, `spec:§6.2` (rev
+   3.102, amendment
+   `the-dictionary-refuses-a-class-no-reference-can-address`; the earlier
+   shapes landed with task **#118**). `import`, the third door, applies
+   **none** of this gate — the legacy-corpus edge accepted on 2026-08-13
+   — so a corpus can still seat a row the verbs would refuse, and the
+   no-delete trigger makes it permanent; `ephemeral` ∈ {0,1} default 0
+   (CHECK); `note` `spec:§5.2`.
 4. **Invariants** — (a) it is the FK target of `artifacts(class, scope)`,
    so a class must be registered before anything can be filed under it
    `spec:§5.8`; (b) R2 requires every path root to exist, resolved

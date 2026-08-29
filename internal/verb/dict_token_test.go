@@ -24,6 +24,14 @@ import (
 // carries; and a `:` inside the scope wrote a row `class@scope:relpath`
 // cannot name — unaddressable, undeletable (the dictionary carries a
 // no-delete trigger and no verb removes a row), and checked by R2 forever.
+//
+// The reserved class spellings joined the table with the amendment
+// `the-dictionary-refuses-a-class-no-reference-can-address` (task #36): §4
+// reads `epic:SLUG` as the epic reference and a leading `#` as a task id, so
+// neither spelling has an artifact reference form at all. The numeric class
+// is the negative control — `internal/ref` parses `12:f.md` as an artifact
+// reference and fails only at the store, so the reservation is these two
+// spellings and not a general suspicion of odd class names.
 func TestClassScopeRefusesTheShapesAReferenceRefuses(t *testing.T) {
 	t.Parallel()
 
@@ -37,6 +45,11 @@ func TestClassScopeRefusesTheShapesAReferenceRefuses(t *testing.T) {
 		{"a colon inside the class", "cl:s@a", true},
 		{"an empty class", "@sc", true},
 		{"an empty token", "", true},
+		{"the reserved class epic", epicRefHead, true},
+		{"the reserved class epic, scoped", epicRefHead + "@back", true},
+		{"a class starting with #", "#foo", true},
+		{"a #-prefixed class that is task-shaped", "#12", true},
+		{"a numeric class, which the grammar admits", "12", false},
 		{"a bare class", "cls", false},
 		{"a class and a scope", "cls@sc", false},
 		{"a space, which §8.1 admits", "cls x", false},
@@ -60,6 +73,44 @@ func TestClassScopeRefusesTheShapesAReferenceRefuses(t *testing.T) {
 				t.Fatalf("the refusal must echo the token it read; got %q", coded.Message)
 			}
 		})
+	}
+}
+
+// TestBothPathsDoorsRefuseTheReservedClasses asserts the reservation at the
+// verbs rather than at the shape test alone (TC-PATH-56–TC-PATH-59): `paths
+// set` and `paths move` each read their CLASS[@SCOPE] positional through the
+// one `classScope` call, which is why one branch closes two doors — and is
+// exactly what would go quiet if either caller were ever rewritten to parse
+// its own positional. The accepting leg is the negative control: a class the
+// §4 grammar admits is still written, including one carrying a `#` away from
+// the first rune.
+func TestBothPathsDoorsRefuseTheReservedClasses(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	seedInstance(t, dir)
+
+	env := &cli.Env{Stdout: &strings.Builder{}, Stderr: &strings.Builder{}}
+	for _, token := range []string{epicRefHead, epicRefHead + "@back", "#foo", "#12"} {
+		for door, call := range map[string]func(string) error{
+			"paths set":  func(tok string) error { return pathsSet(env, []string{tok, "work/x"}, false, "") },
+			"paths move": func(tok string) error { return pathsMove(env, []string{tok, "work/x"}, false) },
+		} {
+			err := call(token)
+			var coded *cli.CodedError
+			if !errors.As(err, &coded) || coded.Code != "usage" {
+				t.Fatalf("%s %q: want a usage refusal, got %v", door, token, err)
+			}
+			if !strings.Contains(coded.Message, token) {
+				t.Fatalf("%s %q: the refusal must echo the token; got %q", door, token, coded.Message)
+			}
+		}
+	}
+
+	// The control: classes the reference grammar can name are still written.
+	for _, token := range []string{"12", "a#b", "run-book"} {
+		if err := pathsSet(env, []string{token, "work/ok"}, false, ""); err != nil {
+			t.Fatalf("paths set %q, which the grammar admits: %v", token, err)
+		}
 	}
 }
 

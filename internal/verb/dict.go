@@ -28,6 +28,12 @@ const (
 	// classScopeArg names the leading positional of `paths set`/`paths
 	// move` in a refusal, the way the usage line spells it.
 	classScopeArg = "CLASS[@SCOPE]"
+	// epicRefHead is the class spelling §4 takes for the epic reference
+	// (the same word the JSON key carries, aliased rather than repeated);
+	// taskIDPrefix is the rune its task reference claims. Neither can be a
+	// dictionary class, so both are refused at the two writing doors.
+	epicRefHead  = jsonEpicKey
+	taskIDPrefix = "#"
 )
 
 // DictVerbs returns the S5b dictionary verbs: paths and config.
@@ -63,6 +69,14 @@ func DictVerbs() []cli.Verb {
 //     scope reads short and the row is unaddressable — permanently, the
 //     table carrying a no-delete trigger and no verb offering a delete, so
 //     R2 checks it for the life of the instance.
+//   - The class `epic`, scoped or not, is reserved: §4 cuts a reference at
+//     the first `:` and reads `epic:SLUG` as the epic reference before any
+//     artifact form is tried, and `epic@scope:relpath` is refused one level
+//     down as "epic takes no scope", so neither spelling could name the row.
+//   - A class beginning with `#` is reserved for the same kind of reason:
+//     §4's task parser claims every token starting with `#` and refuses
+//     whatever is not `#NN`, so `#class:relpath` never reaches the colon
+//     grammar at all.
 func classScope(tok string) (string, string, error) {
 	if err := validateText(classScopeArg, tok); err != nil {
 		return "", "", err
@@ -70,6 +84,11 @@ func classScope(tok string) (string, string, error) {
 	class, scope, scoped := strings.Cut(tok, "@")
 	if class == "" || strings.Contains(class, ":") {
 		return "", "", refuse("usage", "%q is not %s", bounded(tok), classScopeArg)
+	}
+	// Runs before the scope branches, so `epic@back` is refused as the
+	// reserved class rather than as a scope defect.
+	if err := reservedClass(class, tok); err != nil {
+		return "", "", err
 	}
 	if scoped && scope == "" {
 		return "", "", refuse("usage",
@@ -92,6 +111,27 @@ func classScope(tok string) (string, string, error) {
 			textrules.RuneLen(scope), textrules.ScopeMax)
 	}
 	return class, scope, nil
+}
+
+// reservedClass refuses the two class spellings §4's reference grammar
+// takes for itself, so that no row is written under a token nothing could
+// name afterwards (amendment
+// `the-dictionary-refuses-a-class-no-reference-can-address`, task #36).
+func reservedClass(class, tok string) error {
+	if class == epicRefHead {
+		return refuse("usage",
+			"%q names the reserved class %q; §4 reads epic:SLUG as the epic "+
+				"reference, so no epic[@scope]:relpath would name the row",
+			bounded(tok), epicRefHead)
+	}
+	if strings.HasPrefix(class, taskIDPrefix) {
+		return refuse("usage",
+			"%q has a class starting with %q; §4 reads a leading %q as a task id, "+
+				"so no #class:relpath would name the row",
+			bounded(tok), taskIDPrefix, taskIDPrefix)
+	}
+
+	return nil
 }
 
 // dictToken renders a dictionary row's own CLASS[@SCOPE] token, the
