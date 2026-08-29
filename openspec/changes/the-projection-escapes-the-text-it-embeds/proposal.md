@@ -628,6 +628,129 @@ the fresh-context re-run; and the spec's revision line
 (`docs/v0-spec.md:13`) reading one revision higher than 3.89 with the
 matching history entry.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Recorded at application time, when the proposal's wording met the live
+documents. Proposal commit `82a5323`; applying commit `0e66c1b`, whose
+file list is `STATE.md`, `docs/v0-spec.md`, `docs/v0-test-design.md`,
+`internal/state/render_bounds_test.go`, `internal/state/state.go`,
+`internal/state/state_test.go`, `internal/textrules/textrules.go` and
+`internal/textrules/textrules_test.go` — eight files, 212 insertions, 11
+deletions (`git show --stat 0e66c1b`). The line citations below are the
+**landed** ones, re-derived from the committed files rather than trusted
+from drafting.
+
+1. **The helper landed as drafted, `EscapeMarkdown(s string) string`**
+   (`internal/textrules/textrules.go:182-195`), placed after `Escape`
+   (`:146-169`) and before `Quote` (`:201`), per unpinned choice 1 — the
+   recommended name stands. Its table test,
+   `TestEscapeMarkdownEscapesTwoGlyphsAndNothingElse`
+   (`internal/textrules/textrules_test.go:199-226`), sits beside
+   `TestEscapeRendersControlBytesAndNothingElse` (`:179`) exactly as
+   scoped, and carries the negative cases test obligation 1 required: `>`,
+   a bare backslash and a value with neither glyph all return unchanged.
+2. **The two call sites landed clip-then-escape, and only those two.**
+   `renderActiveEpics` (`internal/state/state.go:85`):
+   `textrules.EscapeMarkdown(textrules.Clip(goal, textrules.ProseMax))`.
+   `renderRecentActivity` (`:152`):
+   `textrules.EscapeMarkdown(textrules.Clip(detail, textrules.ProseMax))`.
+   The comments above each site (`:80-81`, `:144-146`) gained the one
+   clause drafted, at their existing length; `slug` (`:84`), `entity`
+   (`:147`), `at` and `event` (`:150`, `:152`) are untouched, matching
+   "What this change does NOT do".
+3. **The two sites are proved separately, per test obligation 2**:
+   `TestStateEscapesTheEpicGoal` (TC-OBS-124,
+   `internal/state/render_bounds_test.go:137-157`) and
+   `TestStateEscapesTheEventDetail` (TC-OBS-125, `:158-173`), each
+   asserting on its own rendered line. The composition-order
+   discriminator (test obligation 3) landed as a third, separate test,
+   `TestStateEscapesAfterItClips` (`:174-192`): a 1024-rune all-`&` goal
+   renders 2048 escaped runes with no `ClipMark`. The existing three
+   (`:58`, `:93`, `:110`) are confirmed unrewritten by the diff, which
+   touches only lines 129 onward.
+4. **The empty-tracker byte-identity assertion landed as obligation 4
+   required**: `TestRenderEmptyIsByteIdentical`
+   (`internal/state/state_test.go:139-151`), beside `TestRenderEmpty`
+   (`:84`), compares a fresh render against the `emptyRender` constant
+   (`:110-131`), a raw string beside the test per unpinned choice 5. The
+   literal, captured from the pre-change binary, is exactly **318 bytes**
+   (measured `len(s.encode("utf-8"))` against the committed constant's
+   text) — recomputed independently of the drafting estimate rather than
+   assumed.
+5. **`docs/v0-spec.md` revision 3.90 → 3.91**, the status line
+   (`docs/v0-spec.md:13`) and the history entry (`:592-606`) both. The
+   clause landed as drafted: "`events.detail` STATE.md's Recent-activity
+   section carries" (`:2557`) replaces "prints verbatim", and the new
+   sentence lands at `:2572-2585` beginning "**The generated `STATE.md`
+   escapes the two free-text spans it embeds in prose.**" — byte-identical
+   in substance to the proposed text, inserted immediately after "…values
+   §8.5 seated that no write door ever saw." exactly as drafted. The
+   section-number note in the drafting text (§11.1, not §9) stands
+   unchanged; the landed sentence sits inside §11.1 as adjudicated.
+6. **`docs/v0-test-design.md` revision 34 → 35.** Four rows landed
+   contiguously after `TC-OBS-110`
+   (`docs/v0-test-design.md:3042-3045`), per unpinned choice 3: TC-OBS-123
+   (the helper's table), TC-OBS-124 (Active-epics span), TC-OBS-125 (the
+   Recent-activity span **and** the composition-order discriminator,
+   folded into one row's prose rather than split), TC-OBS-126 (the
+   empty-tracker invariance). No `TC-REG` row was added, per unpinned
+   choice 4 and test obligation 7. §13's counts, recomputed by
+   `scripts/check-test-design.py`: **1693 cases** — `contract` 1482,
+   `char` 178, `regression` 33, no `pending` row left; the `TC-OBS` prefix
+   row in the totals table reads 126 (`docs/v0-test-design.md:3459-3460`,
+   `:3483`).
+7. **`STATE.md` was regenerated in the applying commit**, a two-line diff
+   (`git show 0e66c1b -- STATE.md`). Both changed lines were the tracked
+   `events` rows for task #201's own creation note, which itself stores
+   `<` and `&` — the regenerated line now reads (quoted verbatim from the
+   tracked file, current `STATE.md:20`):
+
+   > `2026-08-29T07:11:26Z` #201 create: STATE.md renders events.entity
+   > unescaped: an artifact token written by link/archive can carry \< or
+   > \& into the projection, and R17 has no shape check on entity;
+   > note: Residue of the-projection-escapes-the-text-it-embeds (#176,
+   > 82a5323), found by its critic round 2026-08-29: link epic:x
+   > 'research:\<b>evil.md' --role home + link archive ... --force places
+   > a raw tag in the entity span; verify stays green (r17.go lists entity
+   > with no ident check). The ruling scoped the escape to the goal and
+   > detail spans; the entity span (and the loader-only slug route, which
+   > R17 does catch) is this task's route: escape a third span, or
+   > shape-check artifact tokens at the link door, or both.
+
+   the pre-image carried bare `<` and `&`; the escaped image is the first
+   real-world proof the change fires, one commit after landing, on the
+   very row that named the residue.
+8. **`docs/v0-entity-state-reference.md` is untouched**, matching "What
+   this change does NOT do": the applying commit's file list carries no
+   entry for it, and its revision stays 20 — Fork 4 was not taken.
+9. **Consequences accepted, tracked.** The `events.entity` route named in
+   "Consequences accepted" and Fork 3 was filed as task **#201** at
+   critic-round time, 2026-08-29 (`STATE.md:19-20`, quoted above),
+   crediting the commit `82a5323` and the same reproduction the proposal's
+   text describes; the applying commit's status-note names it as the
+   residue routed there (`STATE.md:15`). It is untouched by this landing.
+10. **A second, unrelated residue surfaced during application and was
+    filed as its own task at application time**: the applier observed
+    that `scripts/check-test-design.py` validates §13's row ids and the
+    manifest but not §13's own prose totals — a stale "1689 cases /
+    contract 1478" text would pass the gate unnoticed. That observation is
+    recorded as task **#202** (`STATE.md:17-18`, created 2026-08-29
+    immediately after the applying commit), routed to extend the script
+    (or the doc-links-style gate) to parse and compare §13's stated
+    totals against the computed counts. It is orthogonal to this
+    amendment's own scope and was not required by any test obligation
+    above.
+
+**Verification status.** Every post-condition in "Verification" above was
+re-run at application time and passed, per the applying commit's own
+status note and the tracker's worklog: `go test ./internal/textrules/`
+and `go test ./internal/state/`, the new helper table, the two site
+tests, the composition-order test and the empty-tracker byte-identity
+test all included; `selftracked state` regenerating `STATE.md` as shown
+above; `selftracked verify`, 0 violations; `grep -n '[<&]' STATE.md`
+after regeneration, every hit preceded by a backslash; `make gates`, exit
+0; `python3 scripts/check-test-design.py --manifest test/expected-fail.txt`,
+exit 0, the recomputed §13 counts above; `git diff --check`, exit 0.
+Independently verified. Task **#176** moved to DONE via the bookkeeping
+commit `5e2e5e7` ("#176 DONE — the-projection-escapes-the-text-it-embeds
+landed end to end (0e66c1b, independently verified)").
