@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 const evCriteria = "criteria"
@@ -60,17 +61,35 @@ func executeCriterion(ctx context.Context, command string) (bool, string) {
 	return true, detail
 }
 
+// evidenceClip bounds the captured line in RUNES, the unit every other clip
+// in this codebase counts in (textrules.Clip). It replaces the raw 120-BYTE
+// cut this site carried until amendment
+// `the-evidence-sink-normalizes-what-it-captures`, which could fall inside a
+// multi-byte rune and store a value the dump could not decode — task #107's
+// class at the one clip site that did not go through the helper.
+const evidenceClip = 120
+
+// firstLine selects what a failing criterion's captured output contributes to
+// its evidence, in the order the amendment makes normative: the RAW bytes are
+// split on the first newline, the selected line is normalized, and only then
+// is it clipped rune-safe.
+//
+// The split runs on raw bytes on purpose. ControlRune's set is the whole of
+// C0 with no exemption, so a newline is itself a rejected rune and normalizing
+// first would turn every line break in the capture into U+FFFD, leaving
+// nothing to cut on. Splitting first is safe because 0x0a is never a UTF-8
+// continuation byte, so an invalid sequence cannot hide a line break from the
+// scan; and Go's range over a string yields byte indices that land on rune
+// boundaries even over invalid input.
 func firstLine(s string) string {
+	line := s
 	for i, r := range s {
 		if r == '\n' {
-			return s[:i]
+			line = s[:i]
+			break
 		}
 	}
-	const clip = 120
-	if len(s) > clip {
-		return s[:clip]
-	}
-	return s
+	return textrules.Clip(textrules.Normalize(line), evidenceClip)
 }
 
 // CriteriaVerbs returns the S6 `criteria` catalog entry.

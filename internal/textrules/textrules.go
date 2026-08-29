@@ -140,6 +140,49 @@ func Clip(s string, limit int) string {
 	return string([]rune(s)[:limit]) + ClipMark
 }
 
+// Normalize replaces every byte sequence and every rune the write-time text
+// gate rejects with U+FFFD, so a value captured from a machine can be stored
+// under the same rule a value typed by an operator is refused under. The
+// rejected set is not listed here: it is whatever InvalidUTF8String and
+// ControlRune reject, which is what makes a future widening of the gate reach
+// this sink too.
+//
+// It is the identity on any value the gate already accepts, and its output
+// satisfies both predicates for every input — including one that is nothing
+// but invalid bytes. A lawfully encoded U+FFFD in the input survives
+// unchanged: InvalidUTF8String tells it from an invalid sequence by decoded
+// width, and this function asks the predicate rather than the rune.
+//
+// It is the sink half of amendment `the-evidence-sink-normalizes-what-it-
+// captures`: one column, epic_criteria.evidence as `criteria check` records
+// it, is normalized here instead of refused at a door, because a subprocess's
+// output is not a caller's argument and no door exists at which an operator
+// could retype it. Every other write door still refuses.
+func Normalize(s string) string {
+	_, invalid := InvalidUTF8String(s)
+	_, _, control := ControlRune(s)
+	if !invalid && !control {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); {
+		r, size := utf8.DecodeRuneInString(s[i:])
+		unit := s[i : i+size]
+		i += size
+		if _, bad := InvalidUTF8String(unit); bad {
+			b.WriteRune(utf8.RuneError)
+			continue
+		}
+		if _, _, bad := ControlRune(unit); bad {
+			b.WriteRune(utf8.RuneError)
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
 // Escape renders every C0 control character and DEL in s as `0x%02x`, so a
 // report about a hostile value never emits the bytes it is reporting into the
 // operator's terminal. Everything else passes through unchanged.

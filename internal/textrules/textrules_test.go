@@ -231,3 +231,78 @@ func TestQuoteBoundsBeforeItEscapes(t *testing.T) {
 		t.Fatalf("Quote = %q, want %q", got, want)
 	}
 }
+
+// TestNormalizeReplacesExactlyWhatTheGateRejects pins the sink half of
+// amendment `the-evidence-sink-normalizes-what-it-captures`: Normalize is the
+// identity on every value the write-time gate already accepts, and it replaces
+// every byte sequence and every rune the gate rejects — invalid UTF-8, and a
+// C0 control character or DEL — with U+FFFD, and nothing else. Every value is
+// an ESCAPED literal, never pasted: no tracked file in this repository holds
+// the bytes these cases are about, and the replacement rune is spelled as an
+// escape for the same reason.
+func TestNormalizeReplacesExactlyWhatTheGateRejects(t *testing.T) {
+	t.Parallel()
+	const fffd = "\ufffd"
+	for name, tc := range map[string]struct {
+		in   string
+		want string
+	}{
+		"NUL alone":                      {in: "\x00", want: fffd},
+		"NUL embedded":                   {in: "a\x00b", want: "a" + fffd + "b"},
+		"0x01 alone":                     {in: "\x01", want: fffd},
+		"0x01 embedded":                  {in: "ok\x01", want: "ok" + fffd},
+		"tab alone":                      {in: "\x09", want: fffd},
+		"tab embedded":                   {in: "a\x09b", want: "a" + fffd + "b"},
+		"CR alone":                       {in: "\x0d", want: fffd},
+		"CR embedded":                    {in: "a\x0db", want: "a" + fffd + "b"},
+		"LF is in the set too":           {in: "a\x0ab", want: "a" + fffd + "b"},
+		"0x1f alone":                     {in: "\x1f", want: fffd},
+		"0x1f embedded":                  {in: "a\x1fb", want: "a" + fffd + "b"},
+		"DEL alone":                      {in: "\x7f", want: fffd},
+		"DEL embedded":                   {in: "a\x7fb", want: "a" + fffd + "b"},
+		"a lone 0xff":                    {in: "bad\xff", want: "bad" + fffd},
+		"nothing but invalid bytes":      {in: "\xff\xfe", want: fffd + fffd},
+		"a truncated multi-byte lead":    {in: "a\xe2\x82", want: "a" + fffd + fffd},
+		"a lawful U+FFFD survives":       {in: "a\ufffdb", want: "a" + fffd + "b"},
+		"a lawful U+FFFD alone survives": {in: fffd, want: fffd},
+		"plain ASCII is identity":        {in: "plain ok", want: "plain ok"},
+		"a CJK ideograph is identity":    {in: "a\u4e2db", want: "a\u4e2db"},
+		"an emoji is identity":           {in: "a\U0001f600b", want: "a\U0001f600b"},
+		"an invisible rune is identity":  {in: "a\u200bb", want: "a\u200bb"},
+		"a bidi override is identity":    {in: "a\u202eb", want: "a\u202eb"},
+		"C1 is identity, it is not C0":   {in: "a\u0080b", want: "a\u0080b"},
+		"the empty string":               {in: "", want: ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got := textrules.Normalize(tc.in)
+			if got != tc.want {
+				t.Fatalf("Normalize(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+			// The round-trip property, asserted for EVERY case: the output
+			// satisfies both predicates the normalizer is defined in terms of.
+			if at, found := textrules.InvalidUTF8String(got); found {
+				t.Fatalf("Normalize(%q) = %q still holds an invalid sequence at byte %d", tc.in, got, at)
+			}
+			if r, at, found := textrules.ControlRune(got); found {
+				t.Fatalf("Normalize(%q) = %q still holds 0x%02x at rune %d", tc.in, got, r, at)
+			}
+		})
+	}
+}
+
+// TestNormalizeIsTheIdentityOnWhatTheGateAccepts states the identity property
+// as its own assertion rather than only as table rows: a value the gate would
+// admit comes back unaltered, so the sink rewrites nothing that did not have
+// to be rewritten.
+func TestNormalizeIsTheIdentityOnWhatTheGateAccepts(t *testing.T) {
+	t.Parallel()
+	for _, s := range []string{
+		"", "plain ok", "a\u4e2db", "a\U0001f600b", "a\u200bb", "a\u202eb", "a\ufffdb",
+		strings.Repeat("\u00e9", 200),
+	} {
+		if got := textrules.Normalize(s); got != s {
+			t.Fatalf("Normalize(%q) rewrote an accepted value to %q", s, got)
+		}
+	}
+}

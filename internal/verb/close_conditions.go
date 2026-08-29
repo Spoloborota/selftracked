@@ -223,6 +223,17 @@ func runOne(ctx context.Context, tx *sql.Tx, slug string, seq int64, cmd string,
 		met = 1
 	}
 	if persist {
+		// The gate is asserted over the assembled value, not skipped. By
+		// construction it cannot fire: `detail` is the criterion's own text
+		// (gated at `criteria add`/`criteria edit`) plus, on a failure, the
+		// normalized capture, and the verdict and timestamp are literals.
+		// That is the point — a future widening of §8.1's write-time rule
+		// that the sink does not mirror becomes a loud failure here rather
+		// than a stored violation and an R17 finding on a live tracker
+		// (amendment `the-evidence-sink-normalizes-what-it-captures`).
+		if err := validateText("evidence", evidence); err != nil {
+			return "", "", err
+		}
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE epic_criteria SET met = ?, evidence = ? WHERE epic = ? AND seq = ?`,
 			met, evidence, slug, seq); err != nil {

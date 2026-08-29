@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 31, 2026-08-29.
+Revision 32, 2026-08-29.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -513,6 +513,26 @@ the ordering silence both rows cite, stays open for both verbs and is not
 closed by this change — no §12 entry opens or closes, no card, state or
 invariant moves, and no state machine changes; the specification this
 document is read against is now **revision 3.105**.
+
+**Revision 32** applies one amendment
+(`the-evidence-sink-normalizes-what-it-captures`, spec rev 3.106, task
+#193) to the **E-CRIT** card's attribute listing, which is where this
+document owns `evidence`. The column has **two provenances and one
+guarantee**, and the listing said neither: on the `criteria met` path the
+stored value is operator text that passed §8.1's write-time gate at the
+door, and on the `criteria check` path it is the normalized capture of the
+criterion's own subprocess output — every byte sequence and every rune that
+gate's own predicates reject replaced by `U+FFFD`, the captured line
+clipped on a rune boundary, and the gate asserted over the assembled value
+before the write. The clause lands on **Attributes & constraints** and not
+on **Invariants**: `verify` re-checks nothing new — R17 already scans this
+column and is unchanged in set, predicate, message, severity and partition
+— and what moved is what a verb may put there, not what the checker looks
+for. **No `SS-n`/`T-n` id is added, removed or renumbered**, no §12 entry
+opens or closes, no card, state or invariant moves, no state machine
+changes, and the schema-level `CHECK (met = 0 OR evidence <> '')` remains
+the only guard the database itself holds; the specification this document
+is read against is now **revision 3.106**.
 
 ## Provenance grammar, section references, and contents
 
@@ -1329,7 +1349,17 @@ prints and no commit ever fails on `spec:§7 R16`.
 3. **Attributes & constraints** — `epic`, a **foreign key** to
    `epics(slug)`; `seq`; `criterion` (non-empty, CHECK); `met` ∈
    {0,1} default 0; `evidence`, with CHECK `met = 0 OR evidence <> ''`
-   `spec:§5.4`, `spec:§5`. The FK is worth naming because it sits one
+   `spec:§5.4`, `spec:§5`. **One column, two provenances, one guarantee**
+   (amendment `the-evidence-sink-normalizes-what-it-captures`): on the
+   `criteria met` path `evidence` is operator text that passed §8.1's
+   write-time gate at the door, and on the `criteria check` path it is the
+   **normalized** capture of the criterion's own subprocess output — every
+   byte sequence and every rune that gate's predicates reject replaced by
+   `U+FFFD`, the captured line clipped on a rune boundary, and the gate
+   asserted over the assembled value before the write — so a value stored
+   by either path satisfies the same rule, and R17, which scans this
+   column, can raise no finding a verb produced `spec:§8.1`, `spec:§6.2`,
+   `spec:§7`. The FK is worth naming because it sits one
    enforcement tier below the CHECKs: FK enforcement is per-connection and
    off by default in SQLite, so the DSN pragma turns it on for every driver
    connection and `verify` re-checks the whole graph with

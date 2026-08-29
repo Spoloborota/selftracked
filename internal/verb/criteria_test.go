@@ -12,6 +12,7 @@ import (
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 // criteriaAddFlagSet builds the FlagSet `criteria add` REALLY runs on: the
@@ -231,4 +232,153 @@ func criterionDB(t *testing.T) *sql.DB {
 	}
 
 	return db
+}
+
+// criteriaEvidence seeds ONE runnable criterion on the close-conditions
+// fixture epic, runs condition (3)'s engine over it exactly as `criteria
+// check` does (persist=true), and returns the stored `epic_criteria.evidence`.
+// It is the door these cases exercise: no test reached `runOne`,
+// `executeCriterion` or `firstLine` before amendment
+// `the-evidence-sink-normalizes-what-it-captures`.
+func criteriaEvidence(t *testing.T, command string) string {
+	t.Helper()
+	db := freshEpicDB(t)
+	if _, err := db.ExecContext(t.Context(),
+		`INSERT INTO epic_criteria (epic, seq, criterion, met) VALUES (?, 1, ?, 0)`,
+		fixtureEpic, "$ "+command); err != nil {
+		t.Fatalf("seed criterion: %v", err)
+	}
+	tx, err := db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, _, _, _, err := runCriteria(t.Context(), tx, fixtureEpic, true); err != nil {
+		t.Fatalf("runCriteria: %v", err)
+	}
+	var evidence string
+	if err := tx.QueryRowContext(t.Context(),
+		`SELECT evidence FROM epic_criteria WHERE epic = ? AND seq = 1`, fixtureEpic).Scan(&evidence); err != nil {
+		t.Fatalf("read evidence: %v", err)
+	}
+	return evidence
+}
+
+// capturedLine cuts the command's captured output back out of the stored
+// evidence line, whose shape is `FAIL <command>: <line> (exit status 1) @ <ts>`
+// (runOne). It also holds the three assertions every case in this file shares:
+// the stored value passes §8.1's write-time gate — which is what keeps R17's
+// "no verb wrote this value" sentence TRUE of this column — and the verdict is
+// still FAIL.
+func capturedLine(t *testing.T, command, evidence string) string {
+	t.Helper()
+	if err := validateText("evidence", evidence); err != nil {
+		t.Fatalf("stored evidence %q does not pass the write-time gate: %v", evidence, err)
+	}
+	if at, found := textrules.InvalidUTF8String(evidence); found {
+		t.Fatalf("stored evidence %q is not valid UTF-8 at byte %d", evidence, at)
+	}
+	if r, at, found := textrules.ControlRune(evidence); found {
+		t.Fatalf("stored evidence %q holds 0x%02x at rune %d", evidence, r, at)
+	}
+	head := "FAIL " + command + ": "
+	tail := " (exit status 1) @ "
+	if !strings.HasPrefix(evidence, head) {
+		t.Fatalf("stored evidence %q does not open on the FAIL verdict and the command", evidence)
+	}
+	rest := strings.TrimPrefix(evidence, head)
+	at := strings.LastIndex(rest, tail)
+	if at < 0 {
+		t.Fatalf("stored evidence %q does not carry the exit status and timestamp", evidence)
+	}
+	return rest[:at]
+}
+
+// TestCriteriaCheckNormalizesTheCapturedLine is the door half of amendment
+// `the-evidence-sink-normalizes-what-it-captures`: what a failing criterion's
+// command printed is NORMALIZED into the evidence, never refused, so a stray
+// byte in a report cannot fail the criterion that produced it. The commands
+// build their bytes from escaped octal, never from a pasted literal.
+func TestCriteriaCheckNormalizesTheCapturedLine(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		command string
+		want    string
+	}{
+		// A control byte becomes exactly ONE U+FFFD, where the byte was: the
+		// command's trailing newline is consumed by firstLine's split and
+		// never reaches the normalizer, so it does not become a second one.
+		"a control byte becomes one U+FFFD": {
+			command: `printf 'ok\001\n'; exit 1`,
+			want:    "ok\ufffd",
+		},
+		// An invalid sequence becomes one U+FFFD too, and the dump keeps
+		// decoding — the half that broke the artifact §8's whole contract is
+		// about.
+		"an invalid byte becomes one U+FFFD": {
+			command: `printf 'bad\377\n'; exit 1`,
+			want:    "bad\ufffd",
+		},
+		// §6.1's invisible set is a FLAG-DOOR rule that §8.1's gate has never
+		// carried, and the sink mirrors the gate's set and not a wider one: a
+		// zero-width space is stored VERBATIM. The row pins the deliberate
+		// non-widening so a later reader does not read it as an oversight.
+		"an invisible rune is stored verbatim": {
+			command: `printf 'z\342\200\213y\n'; exit 1`,
+			want:    "z\u200by",
+		},
+		// The regression half: plain ASCII output is stored exactly as it was
+		// before the amendment. This is what keeps the normalizer from being a
+		// rewrite of every evidence line.
+		"plain ASCII is stored byte-identically": {
+			command: `printf 'plain ok\n'; exit 1`,
+			want:    "plain ok",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			evidence := criteriaEvidence(t, tc.command)
+			if got := capturedLine(t, tc.command, evidence); got != tc.want {
+				t.Fatalf("captured line = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestCriteriaCheckClipsTheCapturedLineOnARuneBoundary covers the clip half:
+// firstLine's no-newline fallback cut at a raw BYTE index until this
+// amendment, so a value carrying no control byte and no invalid sequence —
+// input no gate would ever have refused — was stored cut mid-codepoint and
+// took an R17 finding. This is task #107's class at the one clip site that did
+// not go through textrules.Clip, and TC-REG-13's sibling.
+func TestCriteriaCheckClipsTheCapturedLineOnARuneBoundary(t *testing.T) {
+	t.Parallel()
+
+	// The measured straddling shape: `a` plus 61 U+00E9 runes and no newline
+	// is 123 bytes, whose byte-120 cut fell INSIDE the 61st rune. Sixty-two
+	// runes is inside the 120-RUNE bound the site now counts in, so the value
+	// is stored whole — the defect is gone rather than merely relocated.
+	t.Run("the straddling shape is stored whole", func(t *testing.T) {
+		t.Parallel()
+		const command = `printf 'a'; i=0; while [ $i -lt 61 ]; do printf '\303\251'; i=$((i+1)); done; exit 1`
+		want := "a" + strings.Repeat("\u00e9", 61)
+		evidence := criteriaEvidence(t, command)
+		if got := capturedLine(t, command, evidence); got != want {
+			t.Fatalf("captured line = %q, want %q", got, want)
+		}
+	})
+
+	// Past the bound the cut still happens, and now it falls on a rune
+	// boundary and carries ClipMark, so a truncated line reads as truncated.
+	t.Run("past the bound the cut is rune-safe and marked", func(t *testing.T) {
+		t.Parallel()
+		const command = `i=0; while [ $i -lt 130 ]; do printf '\303\251'; i=$((i+1)); done; exit 1`
+		want := strings.Repeat("\u00e9", evidenceClip) + textrules.ClipMark
+		evidence := criteriaEvidence(t, command)
+		got := capturedLine(t, command, evidence)
+		if got != want {
+			t.Fatalf("captured line = %q (%d runes), want %d runes plus ClipMark",
+				got, textrules.RuneLen(got), evidenceClip)
+		}
+	})
 }
