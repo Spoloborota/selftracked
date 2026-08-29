@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 49, 2026-08-29.
+Revision 50, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -664,6 +664,24 @@ and a path-shape row must not come to assert a charset contract. No `TC-REG`
 row is added — the new row asserts the contract directly at the door and the
 trace runs through its `cites` cell, as the sibling amendment's landing did.
 §13's counts are recomputed by the script, which also checks them.
+
+Revision 50 records the amendment
+`a-trail-reader-refuses-a-reference-that-names-nothing` (spec rev 3.105,
+tasks **#182** and **#211**), which closes the existence gap the two trail
+readers shared: `log` resolves its reference against the owning table and
+`rel tree` resolves its id against `tasks` before either reads, and a
+reference naming nothing takes the already-shipped `not-found` at exit 1
+instead of an empty collection at exit 0. **Two rows are ADDED and none is
+rewritten or reclassified**: `TC-REG-38` for #182 and `TC-REG-39` for #211,
+one per adjudicated defect task as §10's derivation requires, in §10 rather
+than under a per-verb family — `log`'s existing cases are spread across six
+prefixes with no single family owning the verb, and no `TC-REL` prefix
+exists in §13's closed prefix table at all. `TC-EVENT-44`…`-46`,
+`TC-OBS-24`…`-28`, `TC-OBS-32`…`-34`, `TC-TLINK-42`…`-44`, `TC-REG-03` and
+`TC-REG-32` all exercise valid references or the ordering silences, share no
+clause with this change and stay green unchanged. §13's `regression`
+provenance paragraph names both tasks among the rows filed outside the two
+audits; its counts are recomputed by the script, which also checks them.
 
 ## 1. How to read this document
 
@@ -3639,6 +3657,8 @@ one task #31's ruling routed out of its own scope).
 | TC-REG-35 | `#173` — `spec:§6.1`'s new text-at-a-flag-door bullet, the enumerated invisible set; the free-text flag doors of `E-TASK`, `E-EPIC`, `E-STORY` and `E-CRIT` that `TC-REG-30` and `TC-REG-34` already enumerate | regression | cli | the class those two rows state for WHITE SPACE, re-asserted for the runes white space does not cover: a flag value that is nothing but INVISIBLE runes is refused at exit 1, writing nothing, and its message is the door's existing one, BYTE-IDENTICAL and naming no rune — the deliberate trade, an operator learning that the value carries no text and not which rune made it so. Every hostile value is built from an ESCAPED literal and never pasted, on `internal/verb/utf8_doors_test.go`'s convention: no tracked file in this repository holds these runes. The set is asserted ONE CASE PER CLASS AND PER NAMED SINGLETON, so a predicate that lost one clause is a failure and not a silent narrowing — the `Cf` class (`U+200B`, `U+200C`, `U+200D`, `U+2060`, `U+FEFF`, `U+00AD`, `U+200E`, `U+202A`, `U+180E`), the C1 controls (`U+0080`, `U+009F`), the variation selectors (`U+FE00`, `U+FE0F`, `U+E0100`, `U+E01EF`), the Hangul fillers (`U+115F`, `U+1160`, `U+3164`, `U+FFA0`) and the blank braille pattern (`U+2800`), each alone and all of them mixed together. THE HALF THAT MATTERS is the negative control, without which this row cannot tell the amendment from one that refused everything: `a` followed by `U+200B`, `U+200B` followed by `a`, `e` followed by the combining acute `U+0301`, an emoji ZWJ sequence, a word carrying an internal `U+200C`, a CJK ideograph, and a Hangul filler beside a real syllable all write at exit 0 and reach the dump VERBATIM, invisible runes included — this rule admits, it never normalizes. Runes deliberately OUTSIDE the set are asserted outside it: the lone combining grapheme joiner `U+034F` and a private-use code point are text, and `U+0000` and `U+007F` are `validateText`'s C0-plus-DEL set and take `control-chars` under their own name, the disjointness that keeps §8.1's ratified gate (R17) unmoved by this amendment. The white-space cases `TC-REG-30` already carries stay green unchanged — the empty string, three spaces, `U+00A0`, `U+2028` — and `U+0085` NEL, the one member of both sets, is asserted blank on either path. THE DOOR half, on `create --title`: exit 1, `{"code":"usage"}`, the message `create requires --title carrying text`, and the derived pair byte-identical after, a refusal that wrote a row not being a refusal. BOUNDS: `config set production_globs` with an invisible-only value is NOT this predicate's business and is not made the sanctioned opt-out either, that opt-out being white space at a positional operand; and no `verify` rule gains a clause, so a tracker already holding an invisible-only value stays green — the residue this amendment deliberately leaves, repaired only by `edit` | `#173`, `spec:§6.1`, `spec:§8.1`, `spec:§7 R17` |
 | TC-REG-36 | `#38` — `spec:§6.2 / paths move CLASS[@SCOPE] NEWROOT [--with-files]`, the transport condition; `E-PATH / not stateful in status terms` | regression | cli | `--with-files` inside a git repository with nothing tracked under the root no longer refuses `git` with git's own "source directory is empty" while the directory holds real files: it plain-renames at exit 0, files and row together, `verify` green and the index unchanged — asserted for BOTH states that reach it, the fresh repository before its first `git add` and the gitignored root in a repository with commits, the second being permanent rather than transient. The NEGATIVE CONTROLS are what keep this from being a change that routed every move to `os.Rename`: a root with one tracked file still takes the `git mv` arm and still arrives STAGED (the untracked sibling riding along, unstaged), and a call outside any git repository still plain-renames as it always did. The precondition is not a rescue, and that half is asserted too: a `git mv` made to fail after a truthful precheck (the index locked) still refuses `git` at exit 1 with git's own message and moves nothing, and the same call succeeds once the induced failure is removed — a fallback-on-error shape would have turned a locked index into a green exit. The `--` boundary is asserted at the new call as it is at `git mv`'s (`TC-PATH-55`), the precheck being a second ADR-0001 class-1 site | `#38`, `spec:§6.2`, adr:0001 |
 | TC-REG-37 | `#188` — `spec:§6.2 / list [--status S] … [--parked]`; `E-TASK` read surface, the `parked` CHECK's status domain | regression | cli | `list --parked` beside a `--status` no parked task can carry over a fixture holding a parked OPEN task, an unparked OPEN task, a parked NEEDS-TRIAGE task and an unparked one: `--status DONE --parked` refuses `usage` at exit 1 with empty stdout and a message naming `--parked`, the status TYPED and BOTH `OPEN` and `NEEDS-TRIAGE` (asserted on the message and not only on the code, a refusal naming neither the flag nor the domain being the failure mode the guard exists to prevent), in both surfaces — `--json` and the plain form — where it used to append `status = ?` and `parked <> ''` side by side and answer the pair the CHECK makes unsatisfiable with an empty listing at exit 0. THE WHOLE REFUSED SET, one case per status so a predicate that lost a clause is a failure and not a silent narrowing: `IN-REVIEW`, `DONE`, `WONT-DO` and `DUPLICATE` each refuse with `--parked`, and `--status LABEL --labels --parked` refuses too, LABEL not being in the allow-list. THE POSITIVE CONTROLS, without which the suite cannot tell this change from one that broke `--parked` outright: `--status OPEN --parked` returns the parked OPEN row and not the unparked one, and `--status NEEDS-TRIAGE --parked` returns the parked NEEDS-TRIAGE row. THE EMPTY-BUT-LEGAL CONTROL, which is the whole point of an allow-list: over a fixture with NO parked NEEDS-TRIAGE task the same call exits **0** with an empty listing and not a refusal, that emptiness being a real and changeable state of the backlog. Bare `--parked` with no `--status` is untouched and lists every parked task across both statuses, and `--status ""` stays §6.1's absent-flag sentinel and behaves exactly as bare `--parked` does. ORDERING is asserted in the same case — `--status LABELS --parked` takes the VOCABULARY refusal, `--status LABEL --parked` without `--labels` keeps #31's LABEL refusal, and `--status LABEL --labels --parked` takes the parked one, the three messages differing; `list --status DONE --parked --epic no-such-epic` refuses with the parked message and never names the epic, this guard standing before the `Read` that opens the database while `checkEpicFilter` runs inside it; and the tracked `dump.sql`/`STATE.md` pair is byte-identical after every refusal, the way `TC-REG-33` asserts it for #31's guard. THE ALLOW-LIST IS TIED TO THE DDL by a unit case that reads the compiled-in `ddl.sql`, extracts the status literals of `CHECK (parked = '' OR status IN ('OPEN','NEEDS-TRIAGE'))` and asserts that set equals `parkableStatuses` — the constant and the CHECK state one domain in two languages, and a future §5 change that moved one and not the other would otherwise drift unnoticed. `TC-REG-33`, `TC-REG-32` and `TC-REG-06` item (2) share this verb and none of this row's clauses, and are NOT rewritten; `TC-TASK-183` and `TC-DIM-17`, which pin whether `--parked` restricts or merely includes, stay characterization — this change does not answer that | `#188`, `spec:§6.2`, `spec:§6.1`, `spec:§5` |
+| TC-REG-38 | `#182` — `spec:§6.2 / log <ref> [--limit N]`; `E-TASK`, `E-EPIC`, `E-STORY`, `E-ART` read surface | regression | cli | `log` resolves its reference against the OWNING TABLE before it reads the trail, over a fixture holding a task with events, an epic with a story and a linked artifact, and one epic imported from a JSON corpus: all four kinds it accepts — `log '#9999'`, `log epic:ghost`, `log epic:demo/S99` and `log adr:no-such.md` — refuse `not-found` at exit 1 with **empty stdout**, where each used to answer `{"entity":…,"events":[]}` at exit 0. THE MESSAGE IS ASSERTED, not only the code: each refusal is matched against what `show` prints for the SAME reference on the same fixture (`no task #9999`, `no epic "ghost"`, `no story S99 in epic "demo"`, `no artifact adr:no-such.md`) — two doors answering one reference with two different strings being the shape this change exists to remove, which a code-only assertion would not see. BOTH SURFACES per §6.1: the JSON error document under `--json` and the message on stderr with stdout byte-empty without it. THE ZERO-EVENTS POSITIVE CONTROL, which is the whole reason the check reads the owning table and never a count: a corpus carrying one non-terminal epic, no worklog rows and no terminal stories writes no per-epic `import` events row at all (the `import` row of §6.2), so `log epic:ghosttown` exits **0** with `{"entity":"epic:ghosttown","events":[]}` and never `null` — an events-count test would refuse that live epic. It must be an imported fixture: every epic created through `epic create` takes a `create` event immediately, so no live instance exhibits the case. THE REMAINING POSITIVE CONTROLS: `log '#1'`, `log epic:demo`, `log epic:demo/S1`, `log adr:real.md` and `log '#1' --limit 1` each return exactly what they return today. `--limit` is unaffected — `log '#9999' --limit 1` takes the same refusal, the check preceding the query the flag reshapes. ORDERING is contractual: `log 'stab/S1'` keeps `ref.Parse`'s `usage` refusal and never becomes `not-found` and never opens the database. BOUNDING: an over-long epic slug and an over-long artifact token in a refused reference are clipped at 40 runes exactly as `show`'s refusals clip them, so the new door does not become the one place a caller-supplied token reaches a message unbounded; the story id needs no leg, an over-long one not being a valid story id and taking the parser's refusal first. NOTHING IS WRITTEN: both refusals happen inside a `Read`, and the tracked `dump.sql`/`STATE.md` pair is byte-identical after them, the way `TC-REG-02` asserts it for the other `not-found` doors. `TC-EVENT-44`/`-45`/`-46`, `TC-OBS-24`…`-28` and `TC-REG-03` exercise valid references only, share no clause with this row and are NOT rewritten | `#182`, `spec:§6.2`, `spec:§6.1` |
+| TC-REG-39 | `#211` — `spec:§6.2 / rel tree <id>`; `E-TLINK` read surface | regression | cli | `rel tree` resolves its id against `tasks` before it reads `task_links`: `rel tree '#9999'` refuses `not-found` at exit 1 with **empty stdout** and the message `show` and `rel add` already print for a task (`no task #9999`, asserted against both of those doors on the same fixture), where it used to answer `{"edges":[],"ref":"#9999"}` at exit 0 — the identical gap `log` had, in the same file, `rel add`'s own endpoint precheck already holding the rule on the write side. BOTH SURFACES, JSON and text, per §6.1. THE POSITIVE CONTROLS: `rel tree '#1'` on a task with a `relates` edge returns it unchanged, and `rel tree '#3'` on an EXISTING task with no edges exits **0** with `{"edges":[],"ref":"#3"}` and an empty text arm — the emptiness this change deliberately preserves and which `TC-TLINK-42` states. ORDERING: `rel tree epic:demo` keeps `taskID`'s `usage` refusal (`"epic:demo" is not a task id`) and never becomes `not-found`. `rel cycles` takes no reference and is untouched; `rel add` and `rel rm` are not touched at all. NOTHING IS WRITTEN: the refusal is inside a `Read` and the tracked `dump.sql`/`STATE.md` pair is byte-identical after it. `TC-TLINK-42`/`-43`/`-44` and `TC-OBS-32`…`-34` exercise valid references and are NOT rewritten | `#211`, `spec:§6.2`, `spec:§6.1` |
 
 
 ## 11. The sequence suite — the 1-switch escalations
@@ -3732,8 +3752,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 49: **1727 cases** across 28 section prefixes —
-`contract` 1512, `char` 178, `regression` 37, and no `pending` row left.
+As of revision 50: **1729 cases** across 28 section prefixes —
+`contract` 1512, `char` 178, `regression` 39, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3750,7 +3770,7 @@ As of revision 49: **1727 cases** across 28 section prefixes —
 | TC-EVENT | 49 | TC-IMP | 90 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
-| TC-REG | 37 | TC-SW | 21 |
+| TC-REG | 39 | TC-SW | 21 |
 
 The `pending` class is EMPTY as of revision 16: every routed amendment task
 it traced to has landed (#132 landed, its five rows now `contract`; #133
@@ -3765,7 +3785,7 @@ with them; the owner design rulings #142 and #146 landed as one R12 code
 change, #135's facet (b) row TC-IMP-07 with the first and TC-TASK-153 with
 the second).
 The `regression` rows trace to #93–#98 and #101–#123, one row per task, plus
-eight filed outside the two audits, each named in §10: #163 — the residue
+ten filed outside the two audits, each named in §10: #163 — the residue
 register's continuation of #98's item (7) — #43 and #22, the pair the
 amendment `every-door-takes-the-form-the-tool-prints` carries together,
 #31, whose row the amendment `a-status-filter-reaches-the-rows-it-names`
@@ -3782,8 +3802,15 @@ condition — the one of the eight that is not a flag-door case at all — and
 #188, whose row the amendment
 `a-parked-filter-names-only-the-statuses-that-can-be-parked` lands as the
 fourth `list`-filter refusal, the `--status`/`--parked` combination §5's
-`parked` CHECK forbids, which #31's ruling routed out of its own scope.
-#172 is the one of the eight
+`parked` CHECK forbids, which #31's ruling routed out of its own scope, and
+#182 and #211, whose rows the amendment
+`a-trail-reader-refuses-a-reference-that-names-nothing` lands together — the
+first for `log`, the second for `rel tree`, the two trail readers that
+resolved a caller-supplied reference without ever asking whether the entity
+existed, each taking its own row because the derivation above is one row per
+adjudicated defect task and a shared row would leave one of the two task ids
+untraceable here.
+#172 is the one of the ten
 that also REWRITES an existing row: `TC-REG-30`'s enumeration was
 exhaustive, so after the landing it named a strictly smaller set than the
 code enforces, and a list that is wrong is worse than a list that is

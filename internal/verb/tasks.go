@@ -637,6 +637,62 @@ func pos0(r ref.Ref) string {
 	return r.Class + ":" + r.Rel
 }
 
+// refuseUnknownRef refuses a reference whose entity does not exist, with the
+// message show prints for that kind (amendment
+// a-trail-reader-refuses-a-reference-that-names-nothing, tasks #182 and
+// #211). It switches on the kind exactly as show's dispatcher does and reads
+// the OWNING TABLE, never the events trail: a non-terminal, worklog-less
+// imported epic legitimately carries zero events (spec §6.2, the import row),
+// so an events count would refuse a live entity. Syntax is the caller's to
+// check first — a malformed reference never reaches here.
+func refuseUnknownRef(ctx context.Context, db *sql.DB, r ref.Ref) error {
+	switch r.Kind {
+	case ref.Task:
+		_, err := scanTask(ctx, db, r.Task)
+		return err
+	case ref.Epic:
+		return checkEpicFilter(ctx, db, r.Epic)
+	case ref.Story:
+		return storyRefExists(ctx, db, r)
+	case ref.Artifact:
+		return artifactRefExists(ctx, db, r)
+	}
+	return nil
+}
+
+// storyRefExists is the existence-only read behind showStory's own lookup: the
+// same row, the same refusal message, no columns nobody uses — the shape
+// checkEpicFilter already carries beside epicHeader.
+func storyRefExists(ctx context.Context, db *sql.DB, r ref.Ref) error {
+	var one int
+	err := db.QueryRowContext(ctx,
+		`SELECT 1 FROM stories WHERE epic = ? AND id = ?`, r.Epic, r.Story).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return refuse("not-found", "no story %s in epic %q", bounded(r.Story), bounded(r.Epic))
+	}
+	if err != nil {
+		return fmt.Errorf("read story: %w", err)
+	}
+	return nil
+}
+
+// artifactRefExists is the same existence-only read behind showArtifact's
+// lookup, refusing the message that verb prints for a token no artifact row
+// carries.
+func artifactRefExists(ctx context.Context, db *sql.DB, r ref.Ref) error {
+	var one int
+	err := db.QueryRowContext(ctx,
+		`SELECT 1 FROM artifacts WHERE class = ? AND scope = ? AND relpath = ?`,
+		r.Class, r.Scope, r.Rel).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return refuse("not-found", "no artifact %s", bounded(pos0(r)))
+	}
+	if err != nil {
+		return fmt.Errorf("read artifact: %w", err)
+	}
+	return nil
+}
+
 // ---- list / ready ----
 
 func listVerb() cli.Verb {

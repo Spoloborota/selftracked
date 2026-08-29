@@ -1,0 +1,140 @@
+# TC-REG-38 (#182; amendment
+# `a-trail-reader-refuses-a-reference-that-names-nothing`, spec §6.2's `log`
+# row): the trail reader resolves its reference against the owning table
+# before it reads the trail, and refuses `not-found` at exit 1 rather than
+# answering a typo with an empty trail at exit 0.
+#
+# The defect this pins: `log` had exactly one gate on its positional,
+# `ref.Parse` — a spelling check. All four §4 kinds reached the events query
+# unverified, and that query is an equality test on `events.entity`, which
+# returns no rows for a token no writer ever stored. `show` and `log` are the
+# pair a reader uses in sequence — what is this, then what happened to it —
+# and the second half could not tell a typo from a quiet history.
+#
+# The message is asserted, not only the code: two doors answering one
+# reference with two different strings is the shape this change exists to
+# remove, and a code-only assertion would not see it. Every refusal below is
+# matched against `show`'s own answer for the same reference.
+#
+# The zero-events positive control is the reason the check reads the OWNING
+# TABLE and never a count of events: an imported epic that is not terminal,
+# took no worklog rows and took no terminal story rows carries no per-epic
+# `import` events row at all (§6.2's `import` row), so it legitimately exists
+# with an EMPTY trail. A count-based check would refuse exactly that epic.
+# It has to be an imported fixture: every epic created through `epic create`
+# gets a `create` event immediately, so no live instance exhibits the case.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 0 selftracked create --title 'a task with a trail'
+expectexit 0 selftracked epic create demo --goal 'a demo epic'
+expectexit 0 selftracked story add demo --title 'a story'
+expectexit 0 selftracked link '#1' 'adr:real.md' --role evidence
+
+# The zero-events epic: one BACKLOG epic, no stories, no worklog rows.
+expectexit 0 selftracked import --file ghost.json --format json
+stdout '1 epic'
+
+# (1) The four kinds `log` accepts, each named by a reference that resolves
+# to nothing, under --json: exit 1, `not-found`, EMPTY stdout, and the
+# message `show` prints for the same reference.
+cp .selftracked/dump.sql $WORK/before.sql
+cp STATE.md $WORK/before-state.md
+
+expectexit 1 selftracked log '#9999' --json
+stderr '"code":"not-found"'
+stderr 'no task #9999'
+! stdout .
+expectexit 1 selftracked show '#9999' --json
+stderr 'no task #9999'
+
+expectexit 1 selftracked log epic:ghost --json
+stderr '"code":"not-found"'
+stderr 'no epic \\"ghost\\"'
+! stdout .
+expectexit 1 selftracked show epic:ghost --json
+stderr 'no epic \\"ghost\\"'
+
+expectexit 1 selftracked log 'epic:demo/S99' --json
+stderr '"code":"not-found"'
+stderr 'no story S99 in epic \\"demo\\"'
+! stdout .
+expectexit 1 selftracked show 'epic:demo/S99' --json
+stderr 'no story S99 in epic \\"demo\\"'
+
+expectexit 1 selftracked log 'adr:no-such.md' --json
+stderr '"code":"not-found"'
+stderr 'no artifact adr:no-such.md'
+! stdout .
+expectexit 1 selftracked show 'adr:no-such.md' --json
+stderr 'no artifact adr:no-such.md'
+
+# (2) The same refusal without --json: the message on stderr, stdout empty.
+expectexit 1 selftracked log '#9999'
+stderr 'no task #9999'
+! stdout .
+expectexit 1 selftracked log epic:ghost
+stderr 'no epic \\"ghost\\"'
+! stdout .
+
+# (3) `--limit` is unaffected — the check precedes the query the flag
+# reshapes.
+expectexit 1 selftracked log '#9999' --limit 1 --json
+stderr 'no task #9999'
+! stdout .
+
+# (4) Nothing was written: both refusals happen inside a `Read`, so no
+# events row, no dump regeneration, no STATE.md touch.
+cmp .selftracked/dump.sql $WORK/before.sql
+cmp STATE.md $WORK/before-state.md
+
+# (5) Syntax still precedes existence. A malformed reference keeps the
+# parser's own `usage` refusal and never opens the database.
+expectexit 1 selftracked log 'stab/S1' --json
+stderr '"code":"usage"'
+stderr 'invalid reference'
+! stderr 'not-found'
+
+# (6) Bounding: a caller-supplied token in a refused reference is clipped at
+# 40 runes exactly as `show`'s refusals clip it, so the new door does not
+# become the one place such a token reaches a message unbounded. The story
+# id needs no leg here — an over-long one is not a valid story id and takes
+# the parser's `usage` refusal first, which is (5)'s rule.
+expectexit 1 selftracked log 'epic:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz' --json
+stderr 'no epic \\"z{40}…\\"'
+! stderr 'z{41}'
+expectexit 1 selftracked log 'adr:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.md' --json
+stderr 'no artifact adr:z{36}…'
+! stderr 'z{41}'
+
+# (7) The positive controls. An entity that EXISTS answers exactly as it
+# does today — including the imported epic whose trail is legitimately
+# empty, which is the answer a count-based check would have destroyed.
+expectexit 0 selftracked log '#1' --json
+stdout '"events":\['
+! stdout '"events":\[\]'
+expectexit 0 selftracked log 'epic:demo' --json
+stdout '"entity":"epic:demo"'
+expectexit 0 selftracked log 'epic:demo/S1' --json
+stdout '"entity":"epic:demo/S1"'
+expectexit 0 selftracked log 'adr:real.md' --json
+stdout '"entity":"adr:real.md"'
+expectexit 0 selftracked log '#1' --limit 1 --json
+stdout '"events":\['
+
+expectexit 0 selftracked show 'epic:ghosttown' --json
+stdout '"status":"BACKLOG"'
+expectexit 0 selftracked log 'epic:ghosttown' --json
+stdout '^\{"entity":"epic:ghosttown","events":\[\]\}$'
+! stdout 'null'
+
+expectexit 0 selftracked verify
+stdout '0 violation'
+
+-- docs/decisions/real.md --
+# an ADR the link door can resolve
+-- ghost.json --
+{
+  "epics": [{"slug": "ghosttown", "goal": "an imported epic with an empty trail"}]
+}

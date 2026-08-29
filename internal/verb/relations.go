@@ -288,6 +288,13 @@ func relTree(e *cli.Env, pos []string) error {
 		return err
 	}
 	return Read(context.Background(), func(ctx context.Context, db *sql.DB) error {
+		// Syntax first, existence second: taskID has already refused a
+		// non-task token usage, and an id no task carries is refused
+		// not-found here — before the link query, whose emptiness is
+		// reserved for a task that exists and has no edges.
+		if err := refuseUnknownRef(ctx, db, ref.Ref{Kind: ref.Task, Task: id}); err != nil {
+			return err
+		}
 		// relates is stored once and read undirected from both ends —
 		// SAME rendering whichever side asks (§5.6); directed types list
 		// their inbound edges labeled as such.
@@ -382,6 +389,14 @@ func logVerb() cli.Verb {
 			}
 			entity := canonicalEntity(r)
 			return Read(context.Background(), func(ctx context.Context, db *sql.DB) error {
+				// Syntax first, existence second: ref.Parse has already
+				// refused a malformed token usage above, and a reference
+				// naming no entity is refused not-found here — before the
+				// events query, whose empty trail is reserved for an entity
+				// that exists and has no events.
+				if err := refuseUnknownRef(ctx, db, r); err != nil {
+					return err
+				}
 				q := `SELECT seq, at, event, detail FROM events WHERE entity = ? ORDER BY seq`
 				args := []any{entity}
 				if limit > 0 {

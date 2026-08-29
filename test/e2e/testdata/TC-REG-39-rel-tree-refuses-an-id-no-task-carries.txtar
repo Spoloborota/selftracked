@@ -1,0 +1,68 @@
+# TC-REG-39 (#211; amendment
+# `a-trail-reader-refuses-a-reference-that-names-nothing`, spec §6.2's `rel`
+# row): `rel tree` has the identical gap `log` had, and its own write-side
+# sibling already held the rule.
+#
+# `taskID` is `ref.Parse` plus a kind test — it never touches the database —
+# and the edge query then reads `task_links` directly, where an id no task
+# carries has no rows either. So the verb printed nothing at exit 0.
+# Meanwhile `rel add`'s precheck already existence-checks BOTH endpoints
+# through `scanTask`: the write side of the same file held the rule the read
+# side lacked.
+#
+# The refusal is `show`'s task message verbatim — one reference, one string,
+# from every door that resolves it.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 0 selftracked create --title 'a linked task'
+expectexit 0 selftracked create --title 'its neighbour'
+expectexit 0 selftracked create --title 'a lonely task'
+expectexit 0 selftracked rel add '#1' relates '#2'
+
+# (1) The refusal, under --json: exit 1, `not-found`, EMPTY stdout, and the
+# message `show` and `rel add` already print for a task.
+cp .selftracked/dump.sql $WORK/before.sql
+cp STATE.md $WORK/before-state.md
+
+expectexit 1 selftracked rel tree '#9999' --json
+stderr '"code":"not-found"'
+stderr 'no task #9999'
+! stdout .
+expectexit 1 selftracked show '#9999' --json
+stderr 'no task #9999'
+expectexit 1 selftracked rel add '#9999' relates '#1'
+stderr 'no task #9999'
+
+# (2) The same refusal without --json: the message on stderr, stdout empty.
+expectexit 1 selftracked rel tree '#9999'
+stderr 'no task #9999'
+! stdout .
+
+# (3) Nothing was written: the refusal happens inside a `Read`.
+cmp .selftracked/dump.sql $WORK/before.sql
+cmp STATE.md $WORK/before-state.md
+
+# (4) Syntax still precedes existence: a non-task token keeps `taskID`'s own
+# `usage` refusal and never opens the database.
+expectexit 1 selftracked rel tree epic:demo --json
+stderr '"code":"usage"'
+stderr 'is not a task id'
+! stderr 'not-found'
+
+# (5) The positive controls. A task that exists answers exactly as it does
+# today, edges or none — an empty tree at exit 0 stays the answer for a task
+# that exists and has no edges, which is what `TC-TLINK-42` states.
+expectexit 0 selftracked rel tree '#1' --json
+stdout '"ref":"#1"'
+stdout 'relates'
+expectexit 0 selftracked rel tree '#3' --json
+stdout '^\{"edges":\[\],"ref":"#3"\}$'
+expectexit 0 selftracked rel tree '#3'
+! stdout .
+
+# `rel cycles` takes no reference and is untouched.
+expectexit 0 selftracked rel cycles
+expectexit 0 selftracked verify
+stdout '0 violation'

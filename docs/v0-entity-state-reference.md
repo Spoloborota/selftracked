@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 30, 2026-08-29.
+Revision 31, 2026-08-29.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -495,6 +495,24 @@ beyond §4's rune bounds, so this is an addition and not a correction. **No
 `SS-n`/`T-n` id is added, removed or renumbered**, no §12 entry opens or
 closes, no card, state or invariant moves, and no state machine changes; the
 specification this document is read against is now **revision 3.104**.
+
+**Revision 31** applies one amendment
+(`a-trail-reader-refuses-a-reference-that-names-nothing`, spec rev 3.105,
+tasks #182 and #211) to two §9 rows this document already owns. The `log`
+row and the `rel tree` / `rel cycles` row each gain the existence clause
+their **Reading rules** cell lacked: both verbs resolve a caller-supplied
+reference against its owning table before they read, and refuse the
+already-shipped `not-found` at exit 1 rather than answering with an empty
+collection at exit 0. The clauses land on **Reading rules** and not on any
+card's **Invariants**, because `verify` re-checks nothing new here — the
+rule binds a door, not a stored row. Each also records what the emptiness
+now means, which is the half a reader of this document needs: an empty
+trail, or an empty tree, at exit 0 is an entity that exists and carries
+nothing. **No `SS-n`/`T-n` id is added, removed or renumbered** — `SS-48`,
+the ordering silence both rows cite, stays open for both verbs and is not
+closed by this change — no §12 entry opens or closes, no card, state or
+invariant moves, and no state machine changes; the specification this
+document is read against is now **revision 3.105**.
 
 ## Provenance grammar, section references, and contents
 
@@ -3706,7 +3724,7 @@ text on stdout at exit 0 rather than an error at all `spec:§6.1`,
 | `show <ref>` | One entity, both link directions: a task or epic lists its linked artifacts (forward), an artifact lists its linked tasks and epics (reverse), a story shows its episodes. It also exposes four columns the schema fills and no other reader prints (amendment `show-surfaces-what-the-row-stores`, spec rev 3.86): a **DUPLICATE** task names its canonical as `dup-of:#NN` / the `dup_of` key, read from `tasks.dup_of` directly — a second, independent reader beside `rel tree`'s reading of the `duplicates` link R7 pairs it with — and a **story** prints `dod`, `consumes` and `produces` when non-empty. Absence is contractual on all four: a non-duplicate and an empty field print no line and carry no key | Artifacts ordered class → scope → relpath; archived marked `(role, archived)`. The story's three fields ride **above** the episode list; none of the four fields is clipped — §11.1's render bound governs the channels that render automatically and in aggregate, not this one-entity pull surface | spec:§6.2 |
 | `list` / `ready` | The backlog and the ready frontier; `ready` is `v_ready` (OPEN, unparked, every `depends` target terminal). Both `--epic` filters **refuse** a slug that names no epic — `not-found`, exit 1, nothing on stdout — rather than answering it with an empty listing at exit 0, which reads as "this epic has no tasks"; the rule is existence alone, so a malformed slug takes the same refusal, and `--epic ""` stays the absent-flag sentinel. `list` carries a second, cheaper refusal on the same argument: **`--status LABEL` without `--labels`** is `usage` at exit 1, the default LABEL hide and the `--status` equality test being unsatisfiable together (amendment `a-status-filter-reaches-the-rows-it-names`, spec rev 3.90, task #31). It costs no query, the combination being compile-time, and it stands after the status-vocabulary check and before the database opens — so a typo takes the vocabulary refusal, and an unknown `--epic` given beside `--status LABEL` is never looked up. `ready` has neither `--status` nor `--labels` and gains nothing here | `ready`: id order, stated for the view itself and in the verb's own row; `list`'s ordering is stated nowhere (`SS-48`) — `v_backlog` carries `ORDER BY id`, but no section ties the verb to the view. v0 has no priority or rank ordering either (a named deferral) | spec:§5, §6.2, §17 |
 | `epic list [--active]` / `epic show SLUG` | Epics, and one epic with its criteria, stories, linked artifacts and stored `created_at` | `epic show SLUG` prints `created_at` — the R10(b) idle anchor — as a `  created_at: <timestamp>` line above the sections and as a `--json` key, verbatim and unclipped; `show epic:SLUG` inherits both, `epic list` carries neither (amendment `the-idle-anchor-has-a-reader`, task #204). Whether terminal epics appear by default is `SS-21`. `epic show`'s **artifact ordering is stated** — class → scope → relpath, archived marked `(role, archived)` — in the same §6.2 clause that states it for `show`; what is stated for neither surface is an ordering over epics, criteria or stories, or any cap: `SS-48` | spec:§6.2 |
-| `log <ref> [--limit N]` | The events trail for one entity — the ratification record, where superseded verdicts survive | Filtered by the `events_entity` index; beyond that filter no ordering is stated for the output (`SS-48`), and `--limit`'s value when the flag is omitted is `SS-41` | spec:§5.9, §6.2 |
+| `log <ref> [--limit N]` | The events trail for one entity — the ratification record, where superseded verdicts survive | Filtered by the `events_entity` index; beyond that filter no ordering is stated for the output (`SS-48`), and `--limit`'s value when the flag is omitted is `SS-41`. **The reference is resolved against its own owning table — `tasks`, `epics`, `stories`, `artifacts` — before the trail is read** (amendment `a-trail-reader-refuses-a-reference-that-names-nothing`): an entity that does not exist is refused `not-found` at exit 1 with the message `show <ref>` prints for that kind, and an **empty trail at exit 0 means an entity that exists and has no events** — a real state, since an imported epic that is neither terminal nor worklogged and took no terminal story rows carries no per-epic `import` events row. The check is existence and never a count, and syntax still precedes it | spec:§5.9, §6.2 |
 | `state` / `STATE.md` | The generated project state: fixed sections, fixed ordering, **last 10 events** | Deterministic by contract; R1 checks it byte-equals its render — one of R1's three conjuncts and one of the two that **always run**, the other being the dump against its regeneration; the third, the tracked dump's own in-memory round trip, is gated behind a clean DB-only set (the `verify` row above) | spec:§6.2, §7 (rev 3.59) |
 | `paths ls` / `config ls` | The dictionary rows; the configuration keys | neither an ordering nor a cap is stated for either listing (`SS-48`), and whether `config ls` lists the **system** keys too is `SS-58` — §6.2 constrains `config set` ("System meta keys (§5.1) are not settable here") and says nothing about what `ls` prints | spec:§6.2 |
 | `stale [--since REF] [--quiet]` | git-changed files ∩ resolved non-ephemeral artifact links of **non-terminal** work — which statuses that predicate selects is `SS-50` | path ASC (deterministic); `--quiet` semantics stated only for `verify` (`SS-29`); the `--since` default when the verb is invoked bare is `SS-42` | spec:§6.2 |
@@ -3718,7 +3736,7 @@ text on stdout at exit 0 rather than an error at all `spec:§6.1`,
 | the migration's stderr notice | That this invocation migrated, `vK→vN` — the one surface for a state no verb prints | Always to stderr; **no output-limiting flag suppresses it**, and `prime` reports the same fact as its `migrated` field | spec:§8.6, §11.1 |
 | the post-commit hook's sidecar comparison | The just-committed `dump.sql` blob against the sidecar hash: a mismatch right after a commit means the commit carried a stale dump — "the only in-repo trace" a `git commit -n` bypass leaves | Warn-only; it never fails a commit, the commit having already happened | spec:§9 |
 | `git log -p .selftracked/dump.sql` | The full history of every state change, on any clone | git's own ordering | spec:§12 |
-| `rel tree <id>` / `rel cycles` | The link graph around one task; the cycle report | `relates` queried undirected; no ordering and no cap is stated for either report: `SS-48` | spec:§6.2 |
+| `rel tree <id>` / `rel cycles` | The link graph around one task; the cycle report | `relates` queried undirected; no ordering and no cap is stated for either report: `SS-48`. **`rel tree` resolves its id against `tasks` before it reads `task_links`** (amendment `a-trail-reader-refuses-a-reference-that-names-nothing`): an id no task carries is refused `not-found` at exit 1 with `show`'s own task message, after the id's syntax check and before the link query — the rule `rel add` already applies to both endpoints; an empty tree at exit 0 stays the answer for a task that exists and has no edges. `rel cycles` takes no reference and is unaffected | spec:§6.2 |
 
 ### 9.1 Reading rules that are easy to get wrong
 
