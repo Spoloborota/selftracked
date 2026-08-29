@@ -308,10 +308,20 @@ func r5(ctx context.Context, db *sql.DB, dir string) ([]rules.Violation, error) 
 //	    rules.EpicsWithoutWorkableStory — the one definition, shared with
 //	    `prime`.
 //	(b) Idle: no READY/IN-PROGRESS story and no non-correction worklog
-//	    append in idle_days. An epic with no such append at all counts as
-//	    idle (COALESCE to the empty string, which sorts before any
-//	    timestamp). Correction rows are excluded so an unrelated historical
-//	    correction cannot reset a neglected epic's clock (§5.7, INV-117).
+//	    append in idle_days, measured from the LATER OF that append and the
+//	    epic's own created_at (amendment
+//	    `the-idle-clock-starts-when-the-epic-does`): the clock has a
+//	    starting point, so an epic with no such append is idle only once
+//	    idle_days have passed since it was created, never from second
+//	    zero. The inner COALESCE to the empty string stays and is now
+//	    inert — do NOT "simplify" the expression back to it alone, which
+//	    is the defect: it is there only so the scalar MAX never sees a
+//	    NULL (SQLite's scalar MAX returns NULL if any argument is), which
+//	    would make the predicate neither true nor false and drop the epic
+//	    out of the report. created_at is NOT NULL and every canonical
+//	    timestamp sorts after ''. Correction rows are excluded so an
+//	    unrelated historical correction cannot reset a neglected epic's
+//	    clock (§5.7, INV-117).
 //
 // The two story clauses are DELIBERATELY different sets and the asymmetry
 // is load-bearing, not drift: (a) asks "can this epic receive work at all",
@@ -368,8 +378,8 @@ func r10IdleEpics(ctx context.Context, db *sql.DB, idleDays int) ([]string, erro
 		SELECT e.slug FROM epics e
 		WHERE e.status = 'ACTIVE'
 		  AND NOT EXISTS (SELECT 1 FROM stories s WHERE s.epic = e.slug AND s.status IN ('READY','IN-PROGRESS'))
-		  AND COALESCE((SELECT MAX(w.date) FROM worklog w
-		                WHERE w.epic = e.slug AND w.corrects IS NULL), '') < ?
+		  AND MAX(COALESCE((SELECT MAX(w.date) FROM worklog w
+		                    WHERE w.epic = e.slug AND w.corrects IS NULL), ''), e.created_at) < ?
 		ORDER BY e.slug`, cutoff)
 	if err != nil {
 		return nil, fmt.Errorf("R10: %w", err)

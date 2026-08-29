@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 35, 2026-08-29.
+Revision 36, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -846,6 +846,7 @@ one case per cell, fourteen write classes across six state columns.
 | TC-EPIC-149 | `E-EPIC / observation: R10(a)` | contract | cli | ACTIVE epic whose every story is terminal, and a second with no story at all → `verify` → R10 reports both at once, independent of any window | spec:§7 R10 |
 | TC-EPIC-150 | `E-EPIC / observation: R10(a)` | contract | cli | ACTIVE epic holding one PLANNED story, another holding one BLOCKED story → `verify` → trigger (a) fires for neither: a PLANNED story is a home, a BLOCKED story is the sanctioned PO-absent state | spec:§7 R10, §11.3 |
 | TC-EPIC-151 | `E-EPIC / observation: R10(b)` | contract | cli | ACTIVE epic with no READY or IN-PROGRESS story and no non-correction worklog append inside `idle_days` → `verify` → R10 reports it idle | spec:§7 R10 |
+| TC-EPIC-169 | `E-EPIC / observation: R10(b) anchor` | contract | cli | ACTIVE epic created and activated now, holding one PLANNED story (so trigger (a) is silent) and no worklog row at all → `verify` → R10 is silent: (b) measures from the later of the last non-correction append and `epics.created_at`, so no window has elapsed yet | spec:§7 R10, #69 |
 | TC-EPIC-152 | `E-EPIC / observation: R10(b) window boundary` | contract | cli | `idle_days = 1`; one epic whose last non-correction append is inside the window and one whose last is outside it → `verify` → only the second is reported | spec:§7 R10, §5.1 |
 | TC-EPIC-153 | `E-EPIC / observation: R10(b) correction exclusion` | contract | cli | ACTIVE epic idle past the window, then a `--corrects` row appended today → `verify` → still reported: correction rows do not reset the clock | spec:§7 R10, §5.7 |
 | TC-EPIC-154 | `E-EPIC / observation: R10(b), absent idle_days` | contract | unit | database whose `meta.idle_days` row is absent (raw-SQL or legacy artifact) → `verify` → R10 reports an infrastructure failure: the rule cannot be evaluated | spec:§9 |
@@ -3460,12 +3461,12 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 35: **1693 cases** across 28 section prefixes —
-`contract` 1482, `char` 178, `regression` 33, and no `pending` row left.
+As of revision 36: **1694 cases** across 28 section prefixes —
+`contract` 1483, `char` 178, `regression` 33, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
-| TC-EPIC | 168 | TC-SALT | 19 |
+| TC-EPIC | 169 | TC-SALT | 19 |
 | TC-CRIT | 83 | TC-DB | 74 |
 | TC-STORY | 112 | TC-SIDE | 55 |
 | TC-WLOG | 48 | TC-SKIP | 23 |

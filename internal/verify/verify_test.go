@@ -747,6 +747,26 @@ func TestR10IdleEpic(t *testing.T) {
 	mustAdvisory(t, h.verify(false), "R10")
 }
 
+// TestR10FreshEpicIsNotIdle is the discriminator of the amendment
+// `the-idle-clock-starts-when-the-epic-does`: an epic created and activated
+// NOW, with no worklog row at all, must NOT be reported idle — the clock is
+// anchored at epics.created_at, so no time has elapsed yet. One PLANNED
+// story keeps trigger (a) silent so the assertion isolates (b). Against the
+// pre-amendment query the comparison value collapsed to the empty string,
+// which sorts before every timestamp, so this case was reported and this
+// test fails.
+func TestR10FreshEpicIsNotIdle(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	now := time.Now().UTC().Format("2006-01-02T15:04:05Z")
+	h.exec(`INSERT INTO epics (slug, goal, status, created_at) VALUES ('e', 'g', 'ACTIVE', ?)`, now)
+	h.exec(`INSERT INTO stories (epic, id, title, status) VALUES ('e', 'S1', 't', 'PLANNED')`)
+	h.regen()
+	if got := rulesNamed(h.verify(false).Advisory, "R10"); len(got) != 0 {
+		t.Fatalf("R10 must stay silent on a just-created epic; got %v", got)
+	}
+}
+
 // TestR10Messages pins trigger (a), trigger (b), their combination and
 // their silences by MESSAGE, not by rule presence: the two triggers share
 // one rule name, so a presence check cannot tell which fired — and the

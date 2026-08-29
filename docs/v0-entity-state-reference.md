@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 21, 2026-08-29.
+Revision 22, 2026-08-29.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -1104,7 +1104,17 @@ deliberately silent, being intentional states `spec:§7 R10`:
   report an infrastructure failure**: the rule cannot be evaluated
   `spec:§9`. Correction rows are excluded by name so
   that an unrelated historical correction cannot reset a neglected epic's
-  clock `spec:§5.7`.
+  clock `spec:§5.7`. **The clock is anchored, not open-ended**: (b)
+  measures from the **later of** the last non-correction append and the
+  epic's `created_at`, so an epic with no such append at all is idle only
+  once the window has passed **since it was created**, never from second
+  zero. The anchor is `epics.created_at` because it is the one date every
+  epic has on every route — `epic create` writes it, and `import` derives
+  it deterministically for corpora that carry no activation event at all,
+  which is why an activation-event anchor was rejected; without it the
+  rule asserts an elapsed duration that has not elapsed and contradicts
+  its own horizon `spec:§7 R10` (rev 3.92, amendment
+  `the-idle-clock-starts-when-the-epic-does`).
 
 One epic yields one line stating whichever facts hold, and trigger (a)
 shares its non-terminal-story predicate with `prime`'s `no-workable-story`
