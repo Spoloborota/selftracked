@@ -1,0 +1,91 @@
+# TC-REG-41 (#28, amendment
+# `three-doors-compose-the-refusal-the-driver-used-to-print`): `park` on a
+# task no non-empty `parked` may sit on refuses with a message the tool
+# composed — the task by `#NN`, its current status, and the domain the CHECK
+# states — instead of the driver's echo of the predicate's own source text,
+# which named no task at all.
+#
+# Exit stays 1 and the JSON `code` stays `constraint`: §6.1's ruling changed
+# the `message` field alone, so a leg that stopped saying `constraint` would
+# be a regression of the fix itself.
+#
+# The whole refused set is walked, not one member of it. A predicate that
+# lost a clause would otherwise pass green on the DONE case and silently
+# start parking an IN-REVIEW or a LABEL row, which is the state the schema
+# CHECK forbids and `list --parked`'s own guard (#188) reads the same slice
+# to describe.
+
+exec git init
+expectexit 0 selftracked init
+
+# The closed seven, one task each. Terminal statuses exist only via
+# set-status here, `create` producing three of the seven by §6.2.
+expectexit 0 selftracked create --title 'open task' --status OPEN
+expectexit 0 selftracked create --title 'triage task'
+expectexit 0 selftracked create --title 'in-review task' --status IN-REVIEW
+expectexit 0 selftracked create --title 'done task' --status OPEN
+expectexit 0 selftracked set-status 4 DONE --note 'closed'
+expectexit 0 selftracked create --title 'wont-do task' --status OPEN
+expectexit 0 selftracked set-status 5 WONT-DO --note 'superseded'
+expectexit 0 selftracked create --title 'canonical task' --status OPEN
+expectexit 0 selftracked create --title 'duplicate task' --status OPEN
+expectexit 0 selftracked set-status 7 DUPLICATE --dup-of 6 --note 'dup'
+expectexit 0 selftracked create --title 'a label' --label
+
+# (1) The five refused statuses. Each names the task, its own status and
+# both parkable statuses; none carries a syllable of the driver's account.
+expectexit 1 selftracked park 3 --why r
+stderr '"code":"constraint"'
+stderr '#3 is IN-REVIEW and cannot be parked'
+stderr 'a task carries a parked reason only while it is OPEN or NEEDS-TRIAGE'
+! stderr 'CHECK constraint failed'
+! stderr 'constraint failed:'
+! stderr '[0-9]\('
+
+expectexit 1 selftracked park 4 --why r
+stderr '"code":"constraint"'
+stderr '#4 is DONE and cannot be parked'
+stderr 'OPEN or NEEDS-TRIAGE'
+! stderr 'CHECK constraint failed'
+! stderr '\(275\)'
+
+expectexit 1 selftracked park 5 --why r
+stderr '"code":"constraint"'
+stderr '#5 is WONT-DO and cannot be parked'
+! stderr 'CHECK constraint failed'
+
+expectexit 1 selftracked park 7 --why r
+stderr '"code":"constraint"'
+stderr '#7 is DUPLICATE and cannot be parked'
+! stderr 'CHECK constraint failed'
+
+expectexit 1 selftracked park 8 --why r
+stderr '"code":"constraint"'
+stderr '#8 is LABEL and cannot be parked'
+! stderr 'CHECK constraint failed'
+
+# (2) The positive controls over the other two of the seven. Without these
+# the suite cannot tell this change from one that broke `park` outright.
+expectexit 0 selftracked park 1 --why 'waiting on the owner'
+stdout '#1 parked'
+expectexit 0 selftracked park 2 --why 'waiting on the owner'
+stdout '#2 parked'
+
+# (3) The not-found message is byte-identical across the layer move. The
+# pre-check reads the row with `scanTask`, whose `not-found` refusal carries
+# the same bytes the #94 rows-affected sweep below it emits; the sweep stays
+# as the backstop and the observable does not move.
+expectexit 1 selftracked park 999 --why r
+stderr '"code":"not-found"'
+stderr 'no task #999'
+! stderr 'constraint'
+
+# (4) Nothing above half-wrote. The two parked rows are the two the
+# successful calls made, and the instance still verifies.
+expectexit 0 selftracked verify
+stdout '0 violation'
+expectexit 0 selftracked list --parked --json
+stdout '"ref":"#1"'
+stdout '"ref":"#2"'
+! stdout '"ref":"#3"'
+! stdout '"ref":"#4"'

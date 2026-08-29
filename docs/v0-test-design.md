@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 51, 2026-08-29.
+Revision 52, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -709,6 +709,47 @@ rule §8.1's gate has never carried, and the sink mirrors that gate's set
 by construction. §13's `regression` provenance paragraph names #193 among
 the rows filed outside the two audits; its counts are recomputed by the
 script, which also checks them.
+
+Revision 52 records the amendment
+`three-doors-compose-the-refusal-the-driver-used-to-print` (spec rev 3.107,
+task **#28**), which closes the last three raw pass-through sites #28 names,
+all of them already licensed **by class** by §6.1's constraint-refusal rule
+and its "as their batches touch them" clause: `park` on a non-parkable
+status, `set-status` into and out of LABEL, and every one of `import`'s five
+INSERT sites. Exit codes and JSON `code` tokens are UNCHANGED — the ruling
+governs the `message` field alone — and every schema constraint stays in
+place as the backstop that binds every writer, §8.5's `load` door included.
+**Three rows are ADDED and fifteen are re-pinned.** The added ones are
+`TC-REG-41`, `TC-REG-42` and `TC-REG-43` in §10, one per door. The re-pinned
+ones are of two kinds. Four QUOTED the raw string and are re-pinned to the
+composed message: `TC-TASK-07`, `TC-TASK-15` (whose "regardless of trigger
+order" claim survives as a statement about the ORDER OF TWO GO CALLS,
+`screenLabelEdge` standing before `screenTransitionNote`), `TC-TASK-168`
+(re-pinned AND reclassified `char` → `contract`: the row's whole subject was
+that no section stated a shape, and one is now stated for this door) and
+`TC-DIM-14` (`X:matrix` → `X:verb`). Ten ATTRIBUTED the refusal to the
+matrix without quoting it — `TC-TASK-23`, `-31`, `-39`, `-47`, `-49`, `-50`,
+`-51`, `-52`, `-53`, `-54` — and are re-pinned to the verb screen with the
+matrix named as the backstop; their exit code and `code` token were right
+and stay. `TC-REG-02` gains one clause: `park`'s `not-found` is now spoken
+by `scanTask` rather than by the #94 RowsAffected sweep, byte-identically,
+the sweep staying as the backstop, and the row's other five verbs are
+unchanged. `TC-TASK-57` is amended without changing what it asserts, gaining
+the clause that the refusal is the verb's own and that the LABEL→LABEL
+self-edge is outside "into and out of". `TC-TASK-55` (that self-edge),
+`TC-TASK-56` (`reopen` on a LABEL row, a different verb) and every
+`set-status` row that does not involve LABEL stay green UNCHANGED. So do
+`TC-STORY-25` and `TC-DIM-10`, deliberately: they pin the `stories.blocked`
+CHECK reached through the §8.5 `load` door, which no pre-check here touches,
+and they are the proof that this change composed three doors rather than
+muting a class — no new row is added for the raw-text fallback, because
+those two already are it. A later pass finds six more rows that also
+attributed the `park` refusal to the `parked` CHECK and had gone unlisted
+above: `TC-TASK-67`, `TC-TASK-85`, `TC-TASK-94`, `TC-TASK-103`,
+`TC-TASK-112` and `TC-DIM-02`, re-pinned to the same composed-message
+wording as `TC-TASK-168`. §13's `regression` provenance paragraph names #28
+among the rows filed outside the two audits; its counts are recomputed by
+the script, which also checks them.
 
 ## 1. How to read this document
 
@@ -1556,7 +1597,7 @@ cap+1.
 | TC-TASK-04 | E-TASK / OPEN × `… DONE --note` | contract | unit | OPEN task → `set-status <id> DONE --note "closed by X"` → status DONE, note stored, exit 0 | `spec:§5`, `spec:§5.5`, `spec:§6.2` |
 | TC-TASK-05 | E-TASK / OPEN × `… WONT-DO --note` | contract | unit | OPEN task → `set-status <id> WONT-DO --note "superseded"` → status WONT-DO, exit 0 | `spec:§5`, `spec:§5.5`, `spec:§6.2` |
 | TC-TASK-06 | E-TASK / OPEN × `… DUPLICATE --dup-of` | contract | unit | OPEN task plus a canonical OPEN task C → `set-status <id> DUPLICATE --dup-of C` → status DUPLICATE, `dup_of` = C, exactly one `duplicates` link row | `spec:§5.5`, `spec:§5.6` |
-| TC-TASK-07 | E-TASK / OPEN × `… LABEL` | contract | unit | OPEN task → `set-status <id> LABEL` → `tasks_transition` aborts (`illegal status transition OPEN -> LABEL`), exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-07 | E-TASK / OPEN × `… LABEL` | contract | unit | OPEN task → `set-status <id> LABEL` → the VERB screen refuses with the message it composes — `#NN is OPEN and cannot become LABEL: the LABEL marker status is entered only at creation, and no verb moves a row into or out of it` — code `constraint`, exit 1. `tasks_transition` names LABEL in no clause in either direction and stays the backstop that binds every other writer; the trigger's own text no longer reaches a `set-status` caller (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, #28) | `spec:§5`, `spec:§5.5`, `spec:§6.1` |
 | TC-TASK-08 | E-TASK / OPEN × `reopen --why` | char | cli | OPEN task → `reopen <id> --why r` → pin the outcome: the matrix permits OPEN→OPEN and `reopen`'s stated domain is terminal only, so nothing in the schema refuses | `SS-3` |
 | TC-TASK-09 | E-TASK / IN-REVIEW × `set-status … OPEN` | contract | cli | IN-REVIEW task → `set-status <id> OPEN --note "verdict"` → status OPEN, exit 0 | `spec:§5`, `spec:§6.2` |
 | TC-TASK-10 | E-TASK / IN-REVIEW × `… IN-REVIEW` | char | cli | IN-REVIEW task → `set-status <id> IN-REVIEW` with no `--note` → pin verb behaviour on the self-edge; `tasks_inreview_exit_note` must not fire (IN-REVIEW is absent from its NEW-status list) | `SS-2`, `spec:§5` |
@@ -1564,7 +1605,7 @@ cap+1.
 | TC-TASK-12 | E-TASK / IN-REVIEW × `… DONE --note` | contract | cli | IN-REVIEW task → `set-status <id> DONE --note "approved, closed"` → status DONE; the one note serves as verdict and closure reason and is written as both | `spec:§5`, `spec:§6.2` |
 | TC-TASK-13 | E-TASK / IN-REVIEW × `… WONT-DO --note` | contract | cli | IN-REVIEW task → `set-status <id> WONT-DO --note "rejected"` → status WONT-DO, same double duty | `spec:§5`, `spec:§6.2` |
 | TC-TASK-14 | E-TASK / IN-REVIEW × `… DUPLICATE --dup-of` | contract | cli | IN-REVIEW task, canonical C → `set-status <id> DUPLICATE --note "verdict" --dup-of C` → status DUPLICATE; both flags required | `spec:§5`, `spec:§5.6`, `spec:§6.2` |
-| TC-TASK-15 | E-TASK / IN-REVIEW × `… LABEL` | contract | unit | IN-REVIEW task → `set-status <id> LABEL --note "v"` → the *transition* refusal fires (`illegal status transition IN-REVIEW -> LABEL`), not the note one, regardless of trigger order; exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-15 | E-TASK / IN-REVIEW × `… LABEL` | contract | unit | IN-REVIEW task → `set-status <id> LABEL --note "v"` → the *transition* refusal fires, not the note one, and the message is the verb's composed one — `#NN is IN-REVIEW and cannot become LABEL: …` — code `constraint`, exit 1. The ordering claim survives the layer move and is now a statement about CODE rather than about SQLite's undocumented trigger order: `screenLabelEdge` runs BEFORE `screenTransitionNote`, so the pair is fixed by the sequence of two Go calls (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, #28) | `spec:§5`, `spec:§5.5`, `spec:§6.1` |
 | TC-TASK-16 | E-TASK / IN-REVIEW × `reopen --why` | char | cli | IN-REVIEW task → `reopen <id> --why r` → pin the outcome; the catalog gives `reopen` no non-terminal role | `SS-3` |
 | TC-TASK-17 | E-TASK / NEEDS-TRIAGE × `set-status … OPEN` | contract | unit | NEEDS-TRIAGE task → `set-status <id> OPEN` → status OPEN, exit 0 | `spec:§5`, `spec:§6.2` |
 | TC-TASK-18 | E-TASK / NEEDS-TRIAGE × `… IN-REVIEW` | contract | unit | NEEDS-TRIAGE task → `set-status <id> IN-REVIEW` → status IN-REVIEW, exit 0 | `spec:§5`, `spec:§6.2` |
@@ -1572,7 +1613,7 @@ cap+1.
 | TC-TASK-20 | E-TASK / NEEDS-TRIAGE × `… DONE --note` | contract | unit | NEEDS-TRIAGE task → `set-status <id> DONE --note n` → status DONE, exit 0 | `spec:§5`, `spec:§6.2` |
 | TC-TASK-21 | E-TASK / NEEDS-TRIAGE × `… WONT-DO --note` | contract | unit | NEEDS-TRIAGE task → `set-status <id> WONT-DO --note n` → status WONT-DO, exit 0 | `spec:§5`, `spec:§6.2` |
 | TC-TASK-22 | E-TASK / NEEDS-TRIAGE × `… DUPLICATE --dup-of` | contract | unit | NEEDS-TRIAGE task, canonical C → `set-status <id> DUPLICATE --dup-of C` → status DUPLICATE, `dup_of` = C, `duplicates` link written | `spec:§5`, `spec:§5.6`, `spec:§6.2` |
-| TC-TASK-23 | E-TASK / NEEDS-TRIAGE × `… LABEL` | contract | unit | NEEDS-TRIAGE task → `set-status <id> LABEL` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-23 | E-TASK / NEEDS-TRIAGE × `… LABEL` | contract | unit | NEEDS-TRIAGE task → `set-status <id> LABEL` → the verb screen refuses with the composed message naming the task and both statuses (`#NN is NEEDS-TRIAGE and cannot become LABEL: the LABEL marker status is entered only at creation, and no verb moves a row into or out of it`), code `constraint`, exit 1; `tasks_transition` names LABEL in no clause and stays the backstop for every other writer (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, #28) | `spec:§5`, `spec:§5.5`, `spec:§6.1` |
 | TC-TASK-24 | E-TASK / NEEDS-TRIAGE × `reopen --why` | char | cli | NEEDS-TRIAGE task → `reopen <id> --why r` → pin the outcome | `SS-3` |
 | TC-TASK-25 | E-TASK / DONE × `set-status … OPEN` | contract | cli | DONE task → `set-status <id> OPEN` → verb-level refusal, exit 1; message asserted as topic only (it points at `reopen --why`), §6.3 being illustrative | `spec:§6.2`, `spec:§6.3` |
 | TC-TASK-26 | E-TASK / DONE × `… IN-REVIEW` | contract | unit | DONE task → `set-status <id> IN-REVIEW` → matrix abort, exit 1 | `spec:§5` |
@@ -1580,7 +1621,7 @@ cap+1.
 | TC-TASK-28 | E-TASK / DONE × `… DONE --note` | char | cli | DONE task → `set-status <id> DONE --note n` → pin verb behaviour on the self-edge (rewrite of `status_note`? second events row?) | `SS-2` |
 | TC-TASK-29 | E-TASK / DONE × `… WONT-DO --note` | contract | unit | DONE task → `set-status <id> WONT-DO --note n` → matrix abort, exit 1 | `spec:§5` |
 | TC-TASK-30 | E-TASK / DONE × `… DUPLICATE --dup-of` | contract | unit | DONE task → `set-status <id> DUPLICATE --dup-of C` → matrix abort, exit 1 | `spec:§5` |
-| TC-TASK-31 | E-TASK / DONE × `… LABEL` | contract | unit | DONE task → `set-status <id> LABEL` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-31 | E-TASK / DONE × `… LABEL` | contract | unit | DONE task → `set-status <id> LABEL` → the verb screen refuses with the composed message naming the task and both statuses (`#NN is DONE and cannot become LABEL: the LABEL marker status is entered only at creation, and no verb moves a row into or out of it`), code `constraint`, exit 1; `tasks_transition` names LABEL in no clause and stays the backstop for every other writer (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, #28) | `spec:§5`, `spec:§5.5`, `spec:§6.1` |
 | TC-TASK-32 | E-TASK / DONE × `reopen --why` | contract | cli | DONE task homed to a non-terminal epic → `reopen <id> --why r` → status OPEN, a `reopen` events row; `dup_of` was NULL by the DUPLICATE CHECK and no `duplicates` link is touched | `spec:§5.5`, `spec:§5.6`, `spec:§6.2` |
 | TC-TASK-33 | E-TASK / WONT-DO × `set-status … OPEN` | contract | cli | WONT-DO task → `set-status <id> OPEN` → verb-level refusal, exit 1; **no** message shape asserted — §6.3's string names the DONE edge only | `spec:§6.2`, `audit:second-pass §6` |
 | TC-TASK-34 | E-TASK / WONT-DO × `… IN-REVIEW` | contract | unit | WONT-DO task → `set-status <id> IN-REVIEW` → matrix abort, exit 1 | `spec:§5` |
@@ -1588,7 +1629,7 @@ cap+1.
 | TC-TASK-36 | E-TASK / WONT-DO × `… DONE --note` | contract | unit | WONT-DO task → `set-status <id> DONE --note n` → matrix abort, exit 1 | `spec:§5` |
 | TC-TASK-37 | E-TASK / WONT-DO × `… WONT-DO --note` | char | cli | WONT-DO task → `set-status <id> WONT-DO --note n` → pin verb behaviour on the self-edge | `SS-2` |
 | TC-TASK-38 | E-TASK / WONT-DO × `… DUPLICATE --dup-of` | contract | unit | WONT-DO task → `set-status <id> DUPLICATE --dup-of C` → matrix abort, exit 1 | `spec:§5` |
-| TC-TASK-39 | E-TASK / WONT-DO × `… LABEL` | contract | unit | WONT-DO task → `set-status <id> LABEL` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-39 | E-TASK / WONT-DO × `… LABEL` | contract | unit | WONT-DO task → `set-status <id> LABEL` → the verb screen refuses with the composed message naming the task and both statuses (`#NN is WONT-DO and cannot become LABEL: the LABEL marker status is entered only at creation, and no verb moves a row into or out of it`), code `constraint`, exit 1; `tasks_transition` names LABEL in no clause and stays the backstop for every other writer (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, #28) | `spec:§5`, `spec:§5.5`, `spec:§6.1` |
 | TC-TASK-40 | E-TASK / WONT-DO × `reopen --why` | contract | cli | WONT-DO task on a non-terminal epic → `reopen <id> --why r` → status OPEN, `reopen` events row, nothing to clear on the `dup_of` side | `spec:§5.5`, `spec:§5.6`, `spec:§6.2` |
 | TC-TASK-41 | E-TASK / DUPLICATE × `set-status … OPEN` | contract | cli | DUPLICATE task → `set-status <id> OPEN` → verb-level refusal, exit 1; no message shape asserted | `spec:§6.2`, `audit:second-pass §6` |
 | TC-TASK-42 | E-TASK / DUPLICATE × `… IN-REVIEW` | contract | unit | DUPLICATE task → `set-status <id> IN-REVIEW` → matrix abort, exit 1 | `spec:§5` |
@@ -1596,17 +1637,17 @@ cap+1.
 | TC-TASK-44 | E-TASK / DUPLICATE × `… DONE --note` | contract | unit | DUPLICATE task → `set-status <id> DONE --note n` → matrix abort, exit 1 | `spec:§5` |
 | TC-TASK-45 | E-TASK / DUPLICATE × `… WONT-DO --note` | contract | unit | DUPLICATE task → `set-status <id> WONT-DO --note n` → matrix abort, exit 1 | `spec:§5` |
 | TC-TASK-46 | E-TASK / DUPLICATE × `… DUPLICATE --dup-of` | char | cli | DUPLICATE task with `dup_of` = C → `set-status <id> DUPLICATE --dup-of C2` → pin verb behaviour on the self-edge, including whether `dup_of` and the `duplicates` link are rewritten. Re-pinned when #93 landed: `SS-2`'s "rewrite plus an events row" holds for the status columns, and BOTH halves of the duplicate fact are now rewritten together — `dup_of` by the UPDATE and the single `duplicates` edge by a delete-then-insert pair in the same transaction, so a re-affirm against a different canonical leaves exactly one edge and a re-affirm against the same one is a clean self-edge rather than the raw PRIMARY KEY abort it used to be. The contract half is TC-REG-01 | `SS-2`, #93 |
-| TC-TASK-47 | E-TASK / DUPLICATE × `… LABEL` | contract | unit | DUPLICATE task → `set-status <id> LABEL` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-47 | E-TASK / DUPLICATE × `… LABEL` | contract | unit | DUPLICATE task → `set-status <id> LABEL` → the verb screen refuses with the composed message naming the task and both statuses (`#NN is DUPLICATE and cannot become LABEL: the LABEL marker status is entered only at creation, and no verb moves a row into or out of it`), code `constraint`, exit 1; `tasks_transition` names LABEL in no clause and stays the backstop for every other writer (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, #28) | `spec:§5`, `spec:§5.5`, `spec:§6.1` |
 | TC-TASK-48 | E-TASK / DUPLICATE × `reopen --why` | contract | cli | DUPLICATE task with `dup_of` = C and its `duplicates` link, non-terminal epic → `reopen <id> --why r` → status OPEN, `dup_of` NULL, the `duplicates` link removed, `reopen` events row | `spec:§5.5`, `spec:§5.6`, `spec:§6.2` |
-| TC-TASK-49 | E-TASK / LABEL × `set-status … OPEN` | contract | unit | LABEL row → `set-status <id> OPEN` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
-| TC-TASK-50 | E-TASK / LABEL × `… IN-REVIEW` | contract | unit | LABEL row → `set-status <id> IN-REVIEW` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
-| TC-TASK-51 | E-TASK / LABEL × `… NEEDS-TRIAGE` | contract | unit | LABEL row → `set-status <id> NEEDS-TRIAGE` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
-| TC-TASK-52 | E-TASK / LABEL × `… DONE --note` | contract | unit | LABEL row → `set-status <id> DONE --note n` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
-| TC-TASK-53 | E-TASK / LABEL × `… WONT-DO --note` | contract | unit | LABEL row → `set-status <id> WONT-DO --note n` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
-| TC-TASK-54 | E-TASK / LABEL × `… DUPLICATE --dup-of` | contract | unit | LABEL row → `set-status <id> DUPLICATE --dup-of C` → matrix abort, exit 1 | `spec:§5`, `spec:§5.5` |
+| TC-TASK-49 | E-TASK / LABEL × `set-status … OPEN` | contract | unit | LABEL row → `set-status <id> OPEN` → the verb screen refuses with the composed message naming the task and both statuses (`#NN is LABEL and cannot become OPEN: the LABEL marker status is entered only at creation, and no verb moves a row into or out of it`), code `constraint`, exit 1; `tasks_transition` names LABEL in no clause and stays the backstop for every other writer (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, #28) | `spec:§5`, `spec:§5.5`, `spec:§6.1` |
+| TC-TASK-50 | E-TASK / LABEL × `… IN-REVIEW` | contract | unit | LABEL row → `set-status <id> IN-REVIEW` → the verb screen refuses with the composed message naming the task and both statuses (`#NN is LABEL and cannot become IN-REVIEW: the LABEL marker status is entered only at creation, and no verb moves a row into or out of it`), code `constraint`, exit 1; `tasks_transition` names LABEL in no clause and stays the backstop for every other writer (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, #28) | `spec:§5`, `spec:§5.5`, `spec:§6.1` |
+| TC-TASK-51 | E-TASK / LABEL × `… NEEDS-TRIAGE` | contract | unit | LABEL row → `set-status <id> NEEDS-TRIAGE` → the verb screen refuses with the composed message naming the task and both statuses (`#NN is LABEL and cannot become NEEDS-TRIAGE: the LABEL marker status is entered only at creation, and no verb moves a row into or out of it`), code `constraint`, exit 1; `tasks_transition` names LABEL in no clause and stays the backstop for every other writer (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, #28) | `spec:§5`, `spec:§5.5`, `spec:§6.1` |
+| TC-TASK-52 | E-TASK / LABEL × `… DONE --note` | contract | unit | LABEL row → `set-status <id> DONE --note n` → the verb screen refuses with the composed message naming the task and both statuses (`#NN is LABEL and cannot become DONE: the LABEL marker status is entered only at creation, and no verb moves a row into or out of it`), code `constraint`, exit 1; `tasks_transition` names LABEL in no clause and stays the backstop for every other writer (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, #28) | `spec:§5`, `spec:§5.5`, `spec:§6.1` |
+| TC-TASK-53 | E-TASK / LABEL × `… WONT-DO --note` | contract | unit | LABEL row → `set-status <id> WONT-DO --note n` → the verb screen refuses with the composed message naming the task and both statuses (`#NN is LABEL and cannot become WONT-DO: the LABEL marker status is entered only at creation, and no verb moves a row into or out of it`), code `constraint`, exit 1; `tasks_transition` names LABEL in no clause and stays the backstop for every other writer (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, #28) | `spec:§5`, `spec:§5.5`, `spec:§6.1` |
+| TC-TASK-54 | E-TASK / LABEL × `… DUPLICATE --dup-of` | contract | unit | LABEL row → `set-status <id> DUPLICATE --dup-of C` → the verb screen refuses with the composed message naming the task and both statuses (`#NN is LABEL and cannot become DUPLICATE: the LABEL marker status is entered only at creation, and no verb moves a row into or out of it`), code `constraint`, exit 1; `tasks_transition` names LABEL in no clause and stays the backstop for every other writer (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, #28) | `spec:§5`, `spec:§5.5`, `spec:§6.1` |
 | TC-TASK-55 | E-TASK / LABEL × `… LABEL` | char | cli | LABEL row → `set-status <id> LABEL` → pin verb behaviour on the self-edge the matrix's status-agnostic `OLD.status = NEW.status` clause admits without naming LABEL | `SS-2` |
 | TC-TASK-56 | E-TASK / LABEL × `reopen --why` | char | cli | LABEL row → `reopen <id> --why r` → exit 1; pin which layer speaks (a verb precheck vs `illegal status transition`) and the code token, LABEL being neither terminal nor a matrix `NEW.status` | `SS-3` |
-| TC-TASK-57 | E-TASK / §5.5.1 closure statement (LABEL named in no clause) | contract | unit | tasks in all seven statuses → every `set-status` UPDATE into and out of LABEL → refused in both directions; LABEL is entered only at creation, so the LABEL row is a closed component of the machine | `spec:§5`, `spec:§5.5`, `spec:§6.2` |
+| TC-TASK-57 | E-TASK / §5.5.1 closure statement (LABEL named in no clause) | contract | unit | tasks in all seven statuses → every `set-status` UPDATE into and out of LABEL → refused in both directions; LABEL is entered only at creation, so the LABEL row is a closed component of the machine. The refusal is now the VERB's own — `screenLabelEdge`'s composed message, code `constraint`, exit 1 — with the matrix as the backstop, and the assertion is unchanged by that (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, #28). The LABEL→LABEL self-edge is OUTSIDE "into and out of": the matrix's status-agnostic `OLD.status = NEW.status` clause admits it without naming LABEL, the screen deliberately exempts it, and `TC-TASK-55` is its untouched characterization | `spec:§5`, `spec:§5.5`, `spec:§6.2`, `spec:§6.1` |
 
 **Table 2 — the reference §5.5.2 status-preserving events, cell by cell (P1).**
 
@@ -1621,7 +1662,7 @@ cap+1.
 | TC-TASK-64 | E-TASK / OPEN × `rel rm` (removing such an edge) | char | cli | edge A depends B with B OPEN → `rel rm A depends B`, then repeat on the now-absent edge → pin both: no status guard at OPEN, and the missing-edge outcome | `SS-38` |
 | TC-TASK-65 | E-TASK / OPEN × `link` | contract | cli | OPEN task, an existing file under a non-ephemeral class → `link <id> class:relpath --role home` → link created, exit 0; the same call for a missing file → exit 1, refusal about a file not found (topic, not wording) | `spec:§6.2`, `spec:§6.3` |
 | TC-TASK-66 | E-TASK / OPEN × `unlink` | char | cli | linked OPEN task → `unlink` the link, then `unlink` it again → pin both: no status guard at OPEN, and the missing-link outcome | `SS-38` |
-| TC-TASK-67 | E-TASK / IN-REVIEW × `park --why` | contract | unit | IN-REVIEW task → `park <id> --why r` → CHECK `parked = '' OR status IN ('OPEN','NEEDS-TRIAGE')` aborts, exit 1 | `spec:§5.5` |
+| TC-TASK-67 | E-TASK / IN-REVIEW × `park --why` | contract | unit | IN-REVIEW task → `park <id> --why r` → the composed message, `#NN is IN-REVIEW and cannot be parked: a task carries a parked reason only while it is OPEN or NEEDS-TRIAGE`, JSON code `constraint`, exit 1 — the verb's status pre-check speaks first; the `parked` CHECK stays the backstop | `spec:§5.5` |
 | TC-TASK-68 | E-TASK / IN-REVIEW × `unpark` | char | cli | IN-REVIEW task (unparkable by construction) → `unpark <id>` → pin what the verb does when the effect already holds | `SS-35` |
 | TC-TASK-69 | E-TASK / IN-REVIEW × `edit` field flags (all six) | contract | cli | IN-REVIEW task → `edit <id> --title T2` → field rewritten, old→new logged, status untouched | `spec:§6.2` |
 | TC-TASK-70 | E-TASK / IN-REVIEW × `edit --epic SLUG` | contract | cli | IN-REVIEW task, ACTIVE epic E → `edit <id> --epic E` → re-homed, status untouched | `spec:§6.2` |
@@ -1639,7 +1680,7 @@ cap+1.
 | TC-TASK-82 | E-TASK / NEEDS-TRIAGE × `rel rm` | char | cli | edge whose target is NEEDS-TRIAGE → `rel rm`, then a nonexistent edge → pin both | `SS-38` |
 | TC-TASK-83 | E-TASK / NEEDS-TRIAGE × `link` | contract | cli | NEEDS-TRIAGE task → `link` an existing file → allowed; missing file → exit 1 | `spec:§6.2`, `spec:§6.3` |
 | TC-TASK-84 | E-TASK / NEEDS-TRIAGE × `unlink` | char | cli | NEEDS-TRIAGE task → `unlink` present then absent link → pin both | `SS-38` |
-| TC-TASK-85 | E-TASK / DONE × `park --why` | contract | unit | DONE task → `park <id> --why r` → the `parked` CHECK aborts, exit 1 | `spec:§5.5` |
+| TC-TASK-85 | E-TASK / DONE × `park --why` | contract | unit | DONE task → `park <id> --why r` → the composed message, `#NN is DONE and cannot be parked: a task carries a parked reason only while it is OPEN or NEEDS-TRIAGE`, JSON code `constraint`, exit 1 — the verb's status pre-check speaks first; the `parked` CHECK stays the backstop | `spec:§5.5` |
 | TC-TASK-86 | E-TASK / DONE × `unpark` | char | cli | DONE task → `unpark <id>` → pin the repeat-of-an-already-holding-effect outcome | `SS-35` |
 | TC-TASK-87 | E-TASK / DONE × `edit` field flags | contract | cli | DONE task → `edit <id> --title T2` → rewritten and logged; `edit` never touches statuses | `spec:§6.2` |
 | TC-TASK-88 | E-TASK / DONE × `edit --epic SLUG` | contract | cli | DONE task, ACTIVE epic E → `edit <id> --epic E` → re-homed, status still DONE | `spec:§6.2` |
@@ -1648,7 +1689,7 @@ cap+1.
 | TC-TASK-91 | E-TASK / DONE × `rel rm` | char | cli | edge whose target is DONE → `rel rm`, then a nonexistent edge → pin both | `SS-38` |
 | TC-TASK-92 | E-TASK / DONE × `link` | contract | cli | DONE task → `link` an existing file → allowed; missing file → exit 1 | `spec:§6.2`, `spec:§6.3` |
 | TC-TASK-93 | E-TASK / DONE × `unlink` | char | cli | DONE task → `unlink` present then absent link → pin both | `SS-38` |
-| TC-TASK-94 | E-TASK / WONT-DO × `park --why` | contract | unit | WONT-DO task → `park <id> --why r` → CHECK aborts, exit 1 | `spec:§5.5` |
+| TC-TASK-94 | E-TASK / WONT-DO × `park --why` | contract | unit | WONT-DO task → `park <id> --why r` → the composed message, `#NN is WONT-DO and cannot be parked: a task carries a parked reason only while it is OPEN or NEEDS-TRIAGE`, JSON code `constraint`, exit 1 — the verb's status pre-check speaks first; the `parked` CHECK stays the backstop | `spec:§5.5` |
 | TC-TASK-95 | E-TASK / WONT-DO × `unpark` | char | cli | WONT-DO task → `unpark <id>` → pin the outcome | `SS-35` |
 | TC-TASK-96 | E-TASK / WONT-DO × `edit` field flags | contract | cli | WONT-DO task → `edit <id> --title T2` → rewritten and logged, status untouched | `spec:§6.2` |
 | TC-TASK-97 | E-TASK / WONT-DO × `edit --epic SLUG` | contract | cli | WONT-DO task → `edit <id> --epic E` (E ACTIVE) → re-homed | `spec:§6.2` |
@@ -1657,7 +1698,7 @@ cap+1.
 | TC-TASK-100 | E-TASK / WONT-DO × `rel rm` | char | cli | edge whose target is WONT-DO → `rel rm`, then a nonexistent edge → pin both | `SS-38` |
 | TC-TASK-101 | E-TASK / WONT-DO × `link` | contract | cli | WONT-DO task → `link` an existing file → allowed; missing file → exit 1 | `spec:§6.2`, `spec:§6.3` |
 | TC-TASK-102 | E-TASK / WONT-DO × `unlink` | char | cli | WONT-DO task → `unlink` present then absent link → pin both | `SS-38` |
-| TC-TASK-103 | E-TASK / DUPLICATE × `park --why` | contract | unit | DUPLICATE task → `park <id> --why r` → CHECK aborts, exit 1 | `spec:§5.5` |
+| TC-TASK-103 | E-TASK / DUPLICATE × `park --why` | contract | unit | DUPLICATE task → `park <id> --why r` → the composed message, `#NN is DUPLICATE and cannot be parked: a task carries a parked reason only while it is OPEN or NEEDS-TRIAGE`, JSON code `constraint`, exit 1 — the verb's status pre-check speaks first; the `parked` CHECK stays the backstop | `spec:§5.5` |
 | TC-TASK-104 | E-TASK / DUPLICATE × `unpark` | char | cli | DUPLICATE task → `unpark <id>` → pin the outcome | `SS-35` |
 | TC-TASK-105 | E-TASK / DUPLICATE × `edit` field flags | contract | cli | DUPLICATE task → `edit <id> --title T2` → rewritten and logged, status untouched | `spec:§6.2` |
 | TC-TASK-106 | E-TASK / DUPLICATE × `edit --epic SLUG` | contract | cli | DUPLICATE task → `edit <id> --epic E` (E ACTIVE) → re-homed | `spec:§6.2` |
@@ -1666,7 +1707,7 @@ cap+1.
 | TC-TASK-109 | E-TASK / DUPLICATE × `rel rm` | char | cli | an existing edge whose target is DUPLICATE (created before the target became one) → `rel rm` → pin: no status guard on removal | `SS-38` |
 | TC-TASK-110 | E-TASK / DUPLICATE × `link` | contract | cli | DUPLICATE task → `link` an existing file → allowed; missing file → exit 1 | `spec:§6.2`, `spec:§6.3` |
 | TC-TASK-111 | E-TASK / DUPLICATE × `unlink` | char | cli | DUPLICATE task → `unlink` present then absent link → pin both | `SS-38` |
-| TC-TASK-112 | E-TASK / LABEL × `park --why` | contract | unit | LABEL row → `park <id> --why r` → CHECK aborts, exit 1 | `spec:§5.5` |
+| TC-TASK-112 | E-TASK / LABEL × `park --why` | contract | unit | LABEL row → `park <id> --why r` → the composed message, `#NN is LABEL and cannot be parked: a task carries a parked reason only while it is OPEN or NEEDS-TRIAGE`, JSON code `constraint`, exit 1 — the verb's status pre-check speaks first; the `parked` CHECK stays the backstop | `spec:§5.5` |
 | TC-TASK-113 | E-TASK / LABEL × `unpark` | char | cli | LABEL row → `unpark <id>` → pin the outcome | `SS-35` |
 | TC-TASK-114 | E-TASK / LABEL × `edit` field flags | contract | cli | LABEL row → `edit <id> --title T2` → rewritten and logged, status still LABEL | `spec:§6.2` |
 | TC-TASK-115 | E-TASK / LABEL × `edit --epic SLUG` | contract | cli | LABEL row → `edit <id> --epic E` (E ACTIVE) → re-homed | `spec:§6.2` |
@@ -1747,7 +1788,7 @@ bulk creation defers to the reference §10 by a single row (P1).
 | TC-TASK-166 | E-TASK / `--dup-of` domain — flag absent | contract | cli | OPEN task → `set-status <id> DUPLICATE` → the **verb** refuses first, exit 1, JSON code `usage`, with a composed message; the CHECK `(status='DUPLICATE') = (dup_of IS NOT NULL)` is the backstop that binds any other process | `spec:§5.5`, `audit:first-pass §2.3 (C-4)` |
 | TC-TASK-201 | `#152` — E-TASK / `--dup-of` domain — a LATER task | contract | cli | tasks 1 and 2 → `set-status 1 DUPLICATE --dup-of 2` → the verb refuses the forward reference (exit 1) naming both ids and the repair, no row and no edge written; the same pair the other way round is accepted and its dump rebuilds (`load --force`, `verify` green) — the bound `docs/migration-guide.md` §3 documents for the import door, now at the verb door too | `#152`, `spec:§6.2` (rev 3.73), `spec:§5.5` |
 | TC-TASK-167 | E-TASK / invariant (c) — exit-note trigger message | contract | cli | IN-REVIEW task → `set-status <id> OPEN` with no `--note` → exit 1 with the trigger's own text, `leaving IN-REVIEW requires the owner verdict in --note` (the schema gives this trigger its message, so it is not §6.3-illustrative) | `spec:§5` |
-| TC-TASK-168 | E-TASK / §2 `X:check` token as it lands on a task | char | cli | DONE task → `park <id> --why r` → pin the recorded generic CHECK-abort shape, the driver's own text riding to the caller verbatim: `constraint failed: CHECK constraint failed: <predicate source text> (<extended code>)`, JSON code `constraint`, exit 1, the predicate source echoed newlines and indentation included — no section states a shape, the reference records this one | `SS-26`, `audit:second-pass §3` |
+| TC-TASK-168 | E-TASK / §2 `X:check` token as it lands on a task | contract | cli | DONE task → `park <id> --why r` → the composed message, `#NN is DONE and cannot be parked: a task carries a parked reason only while it is OPEN or NEEDS-TRIAGE`, JSON code `constraint`, exit 1 — no driver text, no predicate source, no extended code. The row was `char` while no section stated a shape and the reference merely recorded the driver's; §6.1's constraint-class rule now states one for this door, so the class is `contract` (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, #28). The `parked` CHECK stays the backstop for every other writer | `spec:§6.1`, `SS-26`, `audit:second-pass §3` |
 
 **Table 7 — observation (the reference §5.5.3).** `ready` is the `v_ready`
 view: OPEN, unparked, every `depends` target in DONE/WONT-DO/DUPLICATE, id
@@ -3060,7 +3101,7 @@ below assert only the `ready` half.
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
 | TC-DIM-01 | this reference §8 / `parked` | contract | unit | `park --why R` on an OPEN task and on a NEEDS-TRIAGE task → accepted, `parked` non-empty, status unchanged | spec:§5.5, §6.2 |
-| TC-DIM-02 | this reference §8 / `parked` | contract | unit | `park --why R` on an IN-REVIEW task → the CHECK constraining `parked` to OPEN and NEEDS-TRIAGE refuses (`X:check`), exit 1 | spec:§5.5 |
+| TC-DIM-02 | this reference §8 / `parked` | contract | unit | `park --why R` on an IN-REVIEW task → the composed message, `#NN is IN-REVIEW and cannot be parked: a task carries a parked reason only while it is OPEN or NEEDS-TRIAGE`, JSON code `constraint`, exit 1 — the verb's status pre-check speaks first; the `parked` CHECK stays the backstop | spec:§5.5 |
 | TC-DIM-03 | this reference §8 / `parked` | contract | unit | parked OPEN task → any status transition → `parked` cleared automatically and the clear is events-logged | spec:§5.5 |
 | TC-DIM-04 | this reference §8 / `parked` | contract | cli | parked OPEN task → `ready` → the task is absent from the frontier; `unpark` → it returns | spec:§5.5, §6.2 |
 | TC-DIM-05 | this reference §8 / `parked` | char | cli | whether `parked` survives an `edit` — including `--epic` and `--detach` — is unstated; pin the recorded answer, that it survives every `edit`, `--epic` and `--detach` included, only a status transition clearing it | SS-8, audit:first-pass §4 |
@@ -3072,7 +3113,7 @@ below assert only the `ready` half.
 | TC-DIM-11 | this reference §8 / `blocked` (the reason text) | char | cli | whether `story unblock` clears `stories.blocked` or only moves the status — pin the column's value after `unblock --resolution` | SS-5 |
 | TC-DIM-12 | this reference §8 / `blocked` (the reason text) | char | unit | whether `blocked` can be non-empty while the status is not BLOCKED — pin whether any door produces that state | SS-32 |
 | TC-DIM-13 | this reference §8 / `LABEL` | contract | cli | a LABEL row → `list` and `ready` → hidden from both; `v_backlog` excludes it by the view's own `WHERE` | spec:§5.5 |
-| TC-DIM-14 | this reference §8 / `LABEL` | contract | unit | `set-status <open-id> LABEL` → LABEL is named in no clause of the matrix → `X:matrix`, `illegal status transition OPEN -> LABEL`, exit 1 | spec:§5, §5.5 |
+| TC-DIM-14 | this reference §8 / `LABEL` | contract | unit | `set-status <open-id> LABEL` → LABEL is named in no clause of the matrix → `X:verb`, the composed message `#NN is OPEN and cannot become LABEL: the LABEL marker status is entered only at creation, and no verb moves a row into or out of it`, code `constraint`, exit 1; the matrix stays the backstop (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, #28) | spec:§5, §5.5, §6.1 |
 | TC-DIM-15 | this reference §8 / `LABEL` | contract | unit | `set-status <label-id> OPEN` → `X:matrix`, exit 1: a LABEL row can be neither entered nor left after creation | spec:§5, §5.5 |
 | TC-DIM-16 | this reference §8 / `LABEL` | char | unit | the one pair the trigger accepts is the status-agnostic self-edge `LABEL → LABEL` — pin whether the verb no-ops, refuses, or rewrites plus events row | SS-2 |
 | TC-DIM-17 | this reference §8 / `LABEL` | char | cli | what `list --labels` admits — and whether `--parked` restricts to parked rows or merely includes them — is unstated; pin the recorded membership, `--labels` widening by dropping the LABEL filter and `--parked` restricting to parked rows only | SS-58, audit:first-pass §4 |
@@ -3652,7 +3693,7 @@ one task #31's ruling routed out of its own scope).
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
 | TC-REG-01 | `#93` — `E-TASK / DUPLICATE × set-status … DUPLICATE --dup-of`; E-TASK invariant (b) | regression | cli | task A DUPLICATE `--dup-of B` → `set-status A DUPLICATE --dup-of C` → exactly one `duplicates` edge (A→C) and `dup_of = C`, `verify` green on R7; re-affirming the **same** target no longer surfaces a raw `UNIQUE constraint failed: task_links…` abort | `#93`, `audit:first-pass §2.1 (C-1)`, `spec:§5.6`, `spec:§7 R7` |
-| TC-REG-02 | `#94` — `E-EVENT / §6.5 invariant (b)` (R8); `E-EPIC / BACKLOG × epic activate`, `× epic pause --why`, `× epic dissolve --why` | regression | cli | no such epic slug / no such task id → `epic activate`, `epic pause`, `epic dissolve`, `park`, `unpark` and `config set` each refuse `not-found` at exit 1 with **no** events row written (the RowsAffected sweep, not the one function), and `verify` stays R8-green with no later exit-2 death | `#94`, `audit:first-pass §2.1 (E-2)`, `audit:second-pass §2.1`, `spec:§7 R8` |
+| TC-REG-02 | `#94` — `E-EVENT / §6.5 invariant (b)` (R8); `E-EPIC / BACKLOG × epic activate`, `× epic pause --why`, `× epic dissolve --why` | regression | cli | no such epic slug / no such task id → `epic activate`, `epic pause`, `epic dissolve`, `park`, `unpark` and `config set` each refuse `not-found` at exit 1 with **no** events row written (the RowsAffected sweep, not the one function — except `park`, whose status pre-check reads the row first and speaks the same `not-found`), and `verify` stays R8-green with no later exit-2 death | `#94`, `audit:first-pass §2.1 (E-2)`, `audit:second-pass §2.1`, `spec:§7 R8` |
 | TC-REG-03 | `#95` — `E-STORY / §5.3.2 / PLANNED × edit … --title` (epic non-terminal) | regression | cli | story on a non-terminal epic → `edit epic:SLUG/SID --title X --dod Y` → `--title` is not silently dropped; exit 0 never leaves the title unchanged without a word. The amendment `story-titles-are-editable` settles which of the two arms the row left open: the flag is **applied**, alone or beside the other story flags, and the story's `edit` event records `title: old→new` with both operands bounded (the #102 convention). `--title ""` stays the absent-flag sentinel, the usage refusal names `--title` among the flags a story edit takes, and the terminal-epic guard still refuses the whole branch on a CLOSED or DISSOLVED epic | `#95`, `audit:first-pass §2.1 (B-8)`, `spec:§6.2` (rev 3.76) |
 | TC-REG-04 | `#96` — `E-TASK / OPEN × set-status … DONE --note` and `× … WONT-DO --note` | regression | cli | OPEN task → `set-status <id> DONE` with no `--note` → exit 1, code `constraint`, and a **composed** message on the topic §6.3 illustrates (the missing closure note); no raw driver CHECK text and no SQLite extended code in `message` | `#96`, `audit:first-pass §2.1 (C-2)`, `spec:§6.2`, `spec:§6.3` |
 | TC-REG-05 | `#97` — `this reference §9.1 / totals.triage counts parked NEEDS-TRIAGE tasks`; `§9 / prime` | regression | cli | NEEDS-TRIAGE task, then `park --why R` → `prime --json` → the task is absent from `triage[]` **and** uncounted by `totals.triage` (parked leaves `ready` AND the triage queue), while `totals.parked` counts it | `#97`, `audit:first-pass §2.1 (H-1)`, `spec:§6.2`, `spec:§11.1` |
@@ -3691,6 +3732,9 @@ one task #31's ruling routed out of its own scope).
 | TC-REG-38 | `#182` — `spec:§6.2 / log <ref> [--limit N]`; `E-TASK`, `E-EPIC`, `E-STORY`, `E-ART` read surface | regression | cli | `log` resolves its reference against the OWNING TABLE before it reads the trail, over a fixture holding a task with events, an epic with a story and a linked artifact, and one epic imported from a JSON corpus: all four kinds it accepts — `log '#9999'`, `log epic:ghost`, `log epic:demo/S99` and `log adr:no-such.md` — refuse `not-found` at exit 1 with **empty stdout**, where each used to answer `{"entity":…,"events":[]}` at exit 0. THE MESSAGE IS ASSERTED, not only the code: each refusal is matched against what `show` prints for the SAME reference on the same fixture (`no task #9999`, `no epic "ghost"`, `no story S99 in epic "demo"`, `no artifact adr:no-such.md`) — two doors answering one reference with two different strings being the shape this change exists to remove, which a code-only assertion would not see. BOTH SURFACES per §6.1: the JSON error document under `--json` and the message on stderr with stdout byte-empty without it. THE ZERO-EVENTS POSITIVE CONTROL, which is the whole reason the check reads the owning table and never a count: a corpus carrying one non-terminal epic, no worklog rows and no terminal stories writes no per-epic `import` events row at all (the `import` row of §6.2), so `log epic:ghosttown` exits **0** with `{"entity":"epic:ghosttown","events":[]}` and never `null` — an events-count test would refuse that live epic. It must be an imported fixture: every epic created through `epic create` takes a `create` event immediately, so no live instance exhibits the case. THE REMAINING POSITIVE CONTROLS: `log '#1'`, `log epic:demo`, `log epic:demo/S1`, `log adr:real.md` and `log '#1' --limit 1` each return exactly what they return today. `--limit` is unaffected — `log '#9999' --limit 1` takes the same refusal, the check preceding the query the flag reshapes. ORDERING is contractual: `log 'stab/S1'` keeps `ref.Parse`'s `usage` refusal and never becomes `not-found` and never opens the database. BOUNDING: an over-long epic slug and an over-long artifact token in a refused reference are clipped at 40 runes exactly as `show`'s refusals clip them, so the new door does not become the one place a caller-supplied token reaches a message unbounded; the story id needs no leg, an over-long one not being a valid story id and taking the parser's refusal first. NOTHING IS WRITTEN: both refusals happen inside a `Read`, and the tracked `dump.sql`/`STATE.md` pair is byte-identical after them, the way `TC-REG-02` asserts it for the other `not-found` doors. `TC-EVENT-44`/`-45`/`-46`, `TC-OBS-24`…`-28` and `TC-REG-03` exercise valid references only, share no clause with this row and are NOT rewritten | `#182`, `spec:§6.2`, `spec:§6.1` |
 | TC-REG-39 | `#211` — `spec:§6.2 / rel tree <id>`; `E-TLINK` read surface | regression | cli | `rel tree` resolves its id against `tasks` before it reads `task_links`: `rel tree '#9999'` refuses `not-found` at exit 1 with **empty stdout** and the message `show` and `rel add` already print for a task (`no task #9999`, asserted against both of those doors on the same fixture), where it used to answer `{"edges":[],"ref":"#9999"}` at exit 0 — the identical gap `log` had, in the same file, `rel add`'s own endpoint precheck already holding the rule on the write side. BOTH SURFACES, JSON and text, per §6.1. THE POSITIVE CONTROLS: `rel tree '#1'` on a task with a `relates` edge returns it unchanged, and `rel tree '#3'` on an EXISTING task with no edges exits **0** with `{"edges":[],"ref":"#3"}` and an empty text arm — the emptiness this change deliberately preserves and which `TC-TLINK-42` states. ORDERING: `rel tree epic:demo` keeps `taskID`'s `usage` refusal (`"epic:demo" is not a task id`) and never becomes `not-found`. `rel cycles` takes no reference and is untouched; `rel add` and `rel rm` are not touched at all. NOTHING IS WRITTEN: the refusal is inside a `Read` and the tracked `dump.sql`/`STATE.md` pair is byte-identical after it. `TC-TLINK-42`/`-43`/`-44` and `TC-OBS-32`…`-34` exercise valid references and are NOT rewritten | `#211`, `spec:§6.2`, `spec:§6.1` |
 | TC-REG-40 | `#193` — `spec:§6.2 / criteria check`; `E-CRIT` write path | regression | unit | the regression half of amendment `the-evidence-sink-normalizes-what-it-captures`: a runnable criterion whose command prints **plain ASCII** and exits non-zero (`printf 'plain ok\n'; exit 1`) stores evidence BYTE-IDENTICAL to what it stored before the change — same verdict, same captured line, same exit code, same `met`. This is the row that keeps the normalizer from being a rewrite of every evidence line: the sink is the IDENTITY on any value the write-time gate already accepts, and only a byte sequence or a rune that gate rejects is replaced. It is asserted at the same door `TC-CRIT-85`…`TC-CRIT-88` exercise, over the SAME assembled value, so a drift that widened the replaced set would fail here and not only in the unit table. `TC-CRIT-27`, `TC-CRIT-29`, `TC-CRIT-37` and `TC-CRIT-38` already assert the pass/fail-plus-timestamp shape and are NOT rewritten; the terminal-epic pair `TC-CRIT-46`/`TC-CRIT-47` covers the `persist=false` branch this change never reaches | `#193`, `spec:§6.2`, `spec:§8.1` |
+| TC-REG-41 | `#28` — `spec:§6.2 / park <id> --why`; `E-TASK / §2 X:check` | regression | cli | the first of the three doors amendment `three-doors-compose-the-refusal-the-driver-used-to-print` composes: `park` READS the row before it writes, so a task no non-empty `parked` may sit on is refused by a message the tool composed — the task by `#NN`, its own status, and both parkable statuses joined from `parkableStatuses` — where the caller used to get the driver's echo of the CHECK's own predicate source, naming NO task. The WHOLE refused set is walked, not one member: `IN-REVIEW`, `DONE`, `WONT-DO`, `DUPLICATE` and `LABEL` each refuse at exit 1 with code `constraint`, and the POSITIVE CONTROLS `OPEN` and `NEEDS-TRIAGE` each park at exit 0 — one case per status over the closed seven, so a predicate that lost a clause is a failure and not a silent narrowing. NEGATIVELY: no message carries `CHECK constraint failed`, `constraint failed:`, `(275)` or any `(` immediately preceded by a digit. THE LAYER MOVE IS PINNED AT THE OBSERVABLE: `park` on an id no task carries still refuses `not-found` with the byte-identical `no task #NN`, now spoken by `scanTask` rather than by the #94 RowsAffected sweep, which stays as the backstop — `TC-REG-02` records that exception. The `parked` CHECK is NOT removed and binds every other writer | `#28`, `spec:§6.1`, `spec:§5.5`, `SS-26` |
+| TC-REG-42 | `#28` — `spec:§6.2 / set-status <id> LABEL`; `E-TASK / LABEL` | regression | cli | the second door: every `set-status` UPDATE into or out of LABEL is refused by `screenLabelEdge` with a composed message naming the task, both statuses and the fact that the LABEL marker status is entered only at creation — all six edges OUT of LABEL and all six INTO it, exit 1, code `constraint`, and `illegal status transition` absent from every one. THE NEGATIVE CONTROL that separates composing a message from moving an edge: `set-status <label-row> LABEL`, the self-edge the matrix's status-agnostic `OLD.status = NEW.status` clause admits without naming LABEL, is UNCHANGED and stays `TC-TASK-55`'s characterization. ORDERING: `set-status <label-row> DONE` with no `--note` takes the LABEL message and not `requireClosingNote`'s, the screen standing before `screenTransitionNote`; and the screen ABOVE it is untouched, a terminal task asked for OPEN still taking `use-reopen`. `tasks_transition` still names LABEL in no clause and stays the backstop | `#28`, `spec:§6.1`, `spec:§5.5`, `SS-2` |
+| TC-REG-43 | `#28` — `spec:§8.4 / import`; `E-TASK`, `E-EPIC`, `E-STORY`, `E-CRIT` write paths | regression | cli | the third door: each of `import`'s five INSERT sites pre-checks the row it is about to write, so the column CHECK no longer speaks for the corpus — it used to echo its whole enum and name NO row, not the index, not the title, not even which of `tasks`, `epics` and `stories` carried the value. Four sites check a status vocabulary (`statusVocabulary`, `epicStatusVocabulary`, `rules.StoryStatuses()` twice) and the fifth, `epic_criteria`, gets the pre-check its own `met = 0 OR evidence <> ''` CHECK asks for, the epic locator threaded into `insertCriteria` so the refusal can name both coordinates. THE ROW IS NAMED: each bad value sits in the SECOND row of its corpus section, so the assertion proves the locator's index is the corpus's own 1-based position and not the loop's — `tasks[] row 2 (task "…")`, `epics[] row 2 (epic "…")`, `stories[] row 2 (story "…"/"…")` and `epics[] row 2 (epic "…") criteria[] row 2`. NOTHING IS WRITTEN: the tracked dump is snapshotted before each refusing import and compared byte for byte after it, and `verify` is `0 violation` afterwards. THE POSITIVE CONTROLS: all seven task statuses, all five epic statuses, all six story statuses and a `met` criterion carrying real evidence still import at exit 0. Exit 1 and code `constraint` are unchanged at every leg, and no message carries driver text. The fifth pre-check on MATERIALIZED stories is a defensive assertion, unreachable by any corpus today because `lastEpisodeStatus` cannot return a non-vocabulary value; it is stated as such and not counted as coverage | `#28`, `spec:§6.1`, `spec:§8.4`, `SS-26` |
 
 
 ## 11. The sequence suite — the 1-switch escalations
@@ -3784,8 +3828,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 51: **1734 cases** across 28 section prefixes —
-`contract` 1516, `char` 178, `regression` 40, and no `pending` row left.
+As of revision 52: **1737 cases** across 28 section prefixes —
+`contract` 1517, `char` 177, `regression` 43, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3802,7 +3846,7 @@ As of revision 51: **1734 cases** across 28 section prefixes —
 | TC-EVENT | 49 | TC-IMP | 90 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
-| TC-REG | 40 | TC-SW | 21 |
+| TC-REG | 43 | TC-SW | 21 |
 
 The `pending` class is EMPTY as of revision 16: every routed amendment task
 it traced to has landed (#132 landed, its five rows now `contract`; #133
@@ -3817,7 +3861,7 @@ with them; the owner design rulings #142 and #146 landed as one R12 code
 change, #135's facet (b) row TC-IMP-07 with the first and TC-TASK-153 with
 the second).
 The `regression` rows trace to #93–#98 and #101–#123, one row per task, plus
-ten filed outside the two audits, each named in §10: #163 — the residue
+twelve filed outside the two audits, each named in §10: #163 — the residue
 register's continuation of #98's item (7) — #43 and #22, the pair the
 amendment `every-door-takes-the-form-the-tool-prints` carries together,
 #31, whose row the amendment `a-status-filter-reaches-the-rows-it-names`
@@ -3841,8 +3885,16 @@ first for `log`, the second for `rel tree`, the two trail readers that
 resolved a caller-supplied reference without ever asking whether the entity
 existed, each taking its own row because the derivation above is one row per
 adjudicated defect task and a shared row would leave one of the two task ids
-untraceable here.
-#172 is the one of the ten
+untraceable here, and #193, whose row the amendment
+`the-evidence-sink-normalizes-what-it-captures` lands as `TC-REG-40`, the
+byte-identical ASCII half of the sink's normalize-at-the-sink ruling, and
+#28, whose three rows the amendment
+`three-doors-compose-the-refusal-the-driver-used-to-print` lands together —
+one per raw pass-through site the task names, `park`, `set-status` into and
+out of LABEL, and `import`'s five INSERT sites — the one entry of the twelve
+whose task carries more than one row, because the three doors share a ruling
+but not a verb, a corpus or a refused set.
+#172 is the one of the eleven
 that also REWRITES an existing row: `TC-REG-30`'s enumeration was
 exhaustive, so after the landing it named a strictly smaller set than the
 code enforces, and a list that is wrong is worse than a list that is

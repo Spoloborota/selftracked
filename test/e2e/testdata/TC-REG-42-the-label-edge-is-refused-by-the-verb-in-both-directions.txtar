@@ -1,0 +1,114 @@
+# TC-REG-42 (#28, amendment
+# `three-doors-compose-the-refusal-the-driver-used-to-print`): every
+# `set-status` UPDATE into or out of LABEL is refused by `screenLabelEdge`
+# with a message the tool composed — the task by `#NN`, both statuses, and
+# the fact that LABEL is entered only at creation — where the caller used to
+# get `illegal status transition LABEL -> OPEN`, a trigger's string naming
+# two statuses and no task.
+#
+# `tasks_transition` still names LABEL in no clause in either direction and
+# stays the backstop that binds every other writer; only the layer that
+# SPEAKS to a `set-status` caller moved.
+#
+# Both halves of §5.5.1's closure statement are walked — all six edges out
+# of LABEL and all six into it — because a screen that tested one direction
+# would leave the other to the trigger and the assertion would not see it.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 0 selftracked create --title 'a label' --label
+expectexit 0 selftracked create --title 'open task' --status OPEN
+expectexit 0 selftracked create --title 'triage task'
+expectexit 0 selftracked create --title 'in-review task' --status IN-REVIEW
+expectexit 0 selftracked create --title 'done task' --status OPEN
+expectexit 0 selftracked set-status 5 DONE --note 'closed'
+expectexit 0 selftracked create --title 'wont-do task' --status OPEN
+expectexit 0 selftracked set-status 6 WONT-DO --note 'superseded'
+expectexit 0 selftracked create --title 'canonical task' --status OPEN
+expectexit 0 selftracked create --title 'duplicate task' --status OPEN
+expectexit 0 selftracked set-status 8 DUPLICATE --dup-of 7 --note 'dup'
+
+# (1) Out of LABEL, all six other statuses. Task #1 is the LABEL row.
+expectexit 1 selftracked set-status 1 OPEN
+stderr '"code":"constraint"'
+stderr '#1 is LABEL and cannot become OPEN'
+stderr 'the LABEL marker status is entered only at creation, and no verb moves a row into or out of it'
+! stderr 'illegal status transition'
+! stderr 'constraint failed:'
+! stderr '[0-9]\('
+
+expectexit 1 selftracked set-status 1 IN-REVIEW
+stderr '#1 is LABEL and cannot become IN-REVIEW'
+! stderr 'illegal status transition'
+
+expectexit 1 selftracked set-status 1 NEEDS-TRIAGE
+stderr '#1 is LABEL and cannot become NEEDS-TRIAGE'
+! stderr 'illegal status transition'
+
+expectexit 1 selftracked set-status 1 DONE --note n
+stderr '#1 is LABEL and cannot become DONE'
+! stderr 'illegal status transition'
+
+expectexit 1 selftracked set-status 1 WONT-DO --note n
+stderr '#1 is LABEL and cannot become WONT-DO'
+! stderr 'illegal status transition'
+
+expectexit 1 selftracked set-status 1 DUPLICATE --dup-of 2 --note n
+stderr '#1 is LABEL and cannot become DUPLICATE'
+! stderr 'illegal status transition'
+
+# (2) Into LABEL, from all six other statuses.
+expectexit 1 selftracked set-status 2 LABEL
+stderr '"code":"constraint"'
+stderr '#2 is OPEN and cannot become LABEL'
+! stderr 'illegal status transition'
+
+expectexit 1 selftracked set-status 3 LABEL
+stderr '#3 is NEEDS-TRIAGE and cannot become LABEL'
+! stderr 'illegal status transition'
+
+expectexit 1 selftracked set-status 4 LABEL --note v
+stderr '#4 is IN-REVIEW and cannot become LABEL'
+! stderr 'illegal status transition'
+
+expectexit 1 selftracked set-status 5 LABEL
+stderr '#5 is DONE and cannot become LABEL'
+! stderr 'illegal status transition'
+
+expectexit 1 selftracked set-status 6 LABEL
+stderr '#6 is WONT-DO and cannot become LABEL'
+! stderr 'illegal status transition'
+
+expectexit 1 selftracked set-status 8 LABEL
+stderr '#8 is DUPLICATE and cannot become LABEL'
+! stderr 'illegal status transition'
+
+# (3) The negative control that separates "compose the message" from "move
+# an edge": the LABEL self-edge is DELIBERATELY not screened, the matrix's
+# status-agnostic `OLD.status = NEW.status` clause admitting it without
+# naming LABEL. TC-TASK-55 pins the behaviour; here it must be unchanged.
+expectexit 0 selftracked set-status 1 LABEL
+stdout '#1 LABEL -> LABEL'
+
+# (4) Ordering: the screen stands BEFORE screenTransitionNote, so a LABEL
+# row asked to close with no `--note` answers about LABEL, not about the
+# missing note — the less contingent of the two facts, and the reason
+# TC-TASK-15's "regardless of trigger order" claim is now about code.
+expectexit 1 selftracked set-status 1 DONE
+stderr '#1 is LABEL and cannot become DONE'
+! stderr 'needs a closing note'
+
+# (5) The screen above it is untouched: a terminal task asked for OPEN still
+# takes the `use-reopen` refusal, not this one.
+expectexit 1 selftracked set-status 5 OPEN
+stderr '"code":"use-reopen"'
+stderr 'reopen'
+! stderr 'LABEL marker status'
+
+# (6) Twelve refusals and one self-edge later, the instance is untouched
+# except by that self-edge, and it verifies.
+expectexit 0 selftracked verify
+stdout '0 violation'
+expectexit 0 selftracked list --status LABEL --labels --json
+stdout '"ref":"#1"'

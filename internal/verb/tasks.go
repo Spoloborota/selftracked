@@ -987,15 +987,12 @@ func setStatus(tx *sql.Tx, id int64, target, note string, dupOf int64, from *str
 		return nil, err
 	}
 	*from = cur.Status
-	terminal := map[string]bool{statusDone: true, statusWontDo: true, statusDuplicate: true}
-	if terminal[cur.Status] && target == statusOpen {
-		// Both halves render the id the SAME way (task #98). The message
-		// used to open with `#NN` and close with a bare integer inside the
-		// command it hands the caller, so one sentence showed one task under
-		// two spellings; §4 makes `#NN` the output form and the bare integer
-		// an input concession, and a command a caller copies is output.
-		return nil, refuse("use-reopen", "%s is %s; terminal→OPEN is reopen's job: selftracked reopen %s --why ...",
-			ref.TaskRef(id), cur.Status, ref.TaskRef(id))
+	if err := screenReopenEdge(id, cur.Status, target); err != nil {
+		return nil, err
+	}
+
+	if err := screenLabelEdge(id, cur.Status, target); err != nil {
+		return nil, err
 	}
 
 	if err := screenTransitionNote(id, target, note); err != nil {
@@ -1043,6 +1040,53 @@ func screenTransitionNote(id int64, target, note string) error {
 	}
 
 	return refuseBlankGiven("set-status", flagNoteArg, note)
+}
+
+// screenReopenEdge refuses a terminal→OPEN `set-status` and hands the caller
+// the verb whose job that is (task #98). It is the screen this file's other
+// two stand beside, lifted out of setStatus unchanged when a third joined it.
+//
+// Both halves render the id the SAME way. The message used to open with
+// `#NN` and close with a bare integer inside the command it hands the
+// caller, so one sentence showed one task under two spellings; §4 makes
+// `#NN` the output form and the bare integer an input concession, and a
+// command a caller copies is output.
+func screenReopenEdge(id int64, cur, target string) error {
+	terminal := map[string]bool{statusDone: true, statusWontDo: true, statusDuplicate: true}
+	if !terminal[cur] || target != statusOpen {
+		return nil
+	}
+
+	return refuse("use-reopen", "%s is %s; terminal→OPEN is reopen's job: selftracked reopen %s --why ...",
+		ref.TaskRef(id), cur, ref.TaskRef(id))
+}
+
+// screenLabelEdge refuses every `set-status` UPDATE into or out of the LABEL
+// marker status (task #28). `tasks_transition`
+// (internal/schema/ddl.sql:264-270) names LABEL in no clause in either
+// direction, so the trigger already refuses these pairs — what it cannot do
+// is say so in the caller's terms, and its text (illegal status transition
+// LABEL -> OPEN) names two statuses and no task. The trigger stays the
+// backstop for every other writer.
+//
+// The self-edge is DELIBERATELY not screened: the matrix's status-agnostic
+// `OLD.status = NEW.status` clause admits LABEL→LABEL without naming it,
+// that pair is what TC-TASK-55 pins as characterization, and this change
+// composes messages rather than moving edges.
+//
+// It stands BEFORE screenTransitionNote, so a LABEL row asked to close with
+// no `--note` takes the LABEL message rather than the missing-note one — the
+// less contingent of the two facts, and the reason the ordering claim is
+// about code rather than about SQLite's trigger order.
+func screenLabelEdge(id int64, cur, target string) error {
+	if cur == target || (cur != statusLabel && target != statusLabel) {
+		return nil
+	}
+
+	return refuseConstraint(
+		"%s is %s and cannot become %s: the LABEL marker status is entered only at creation, "+
+			"and no verb moves a row into or out of it",
+		ref.TaskRef(id), cur, target)
 }
 
 // requireClosingNote refuses a DONE/WONT-DO transition that carries no
@@ -1273,6 +1317,24 @@ func parkVerb() cli.Verb {
 				return err
 			}
 			err = Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
+				// The status pre-check (task #28, amendment
+				// `three-doors-compose-the-refusal-the-driver-used-to-print`).
+				// The parked CHECK (internal/schema/ddl.sql:83) used to speak
+				// for this door, echoing its own predicate source and naming
+				// no task; it stays as the backstop that binds every writer.
+				// scanTask is set-status's reader, and its not-found refusal
+				// carries the SAME bytes the rows-affected sweep below emits,
+				// so the missing-row case moves a layer without moving an
+				// observable.
+				cur, scanErr := scanTask(context.Background(), tx, id)
+				if scanErr != nil {
+					return nil, scanErr
+				}
+				if !slices.Contains(parkableStatuses, cur.Status) {
+					return nil, refuseConstraint(
+						"%s is %s and cannot be parked: a task carries a parked reason only while it is %s",
+						ref.TaskRef(id), cur.Status, strings.Join(parkableStatuses, " or "))
+				}
 				res, execErr := tx.ExecContext(context.Background(),
 					`UPDATE tasks SET parked = ?, updated_at = ? WHERE id = ?`, why, now(), id)
 				if execErr != nil {

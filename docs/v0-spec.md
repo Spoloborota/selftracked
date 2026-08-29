@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.106 — for owner review.**
+Status: **DRAFT, revision 3.107 — for owner review.**
 
 ## Revision history
 
@@ -916,7 +916,28 @@ stored value is repaired, no schema or dump migrates, and `met`, the
 verdict, the exit code, the events row and every `--json` document are
 unchanged (`the-evidence-sink-normalizes-what-it-captures`, §§6.2, 8.1;
 task **#193**)
-(rev 3.106) → this revision.
+(rev 3.106) → three doors compose the refusal the driver used to print:
+the last three raw pass-through sites task **#28** names — `park` on a
+non-parkable status, `set-status` into and out of the LABEL marker status,
+and every one of `import`'s five INSERT sites — each read the row before
+they write it and refuse in the caller's terms, where the driver's own text
+used to ride out verbatim: a predicate's source echoing itself and naming no
+task, a trigger's string naming two statuses and no task, and a column's
+whole enum naming no corpus row at all — not the index, not the title, not
+even which of `tasks`, `epics` and `stories` carried the value. **No
+normative sentence changes.** §6.1's constraint-refusal bullet already
+states the rule at the class and says it applies at the other raw
+pass-through sites *as their batches touch them*; this is that batch, and
+the entry records it because the observable messages moved. Exit codes and
+JSON `code` tokens are **unchanged** — exit 1 and `constraint` at all three
+sites, `not-found` unchanged at `park`'s missing-row door — no new token is
+introduced, no verb gains a flag, a positional or an arity, and every
+schema constraint stays in place as the backstop that binds every writer,
+§8.5's `load` door included: the `stories.blocked` CHECK reached through it
+still emits the generic driver shape, which is the proof the class was not
+muted (`three-doors-compose-the-refusal-the-driver-used-to-print`, §6.1;
+task **#28**)
+(rev 3.107) → this revision.
 
 ## Markers and provenance
 

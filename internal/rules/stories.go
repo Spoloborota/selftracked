@@ -41,6 +41,25 @@ const (
 	StoryDissolved  = "DISSOLVED"
 )
 
+// StoryStatuses is THE closed story-status vocabulary — every status
+// internal/schema/ddl.sql:116-117 admits, in the schema's own declaration
+// order. It lives here and not in internal/verb because the vocabulary has
+// ONE definition (internal/verb/stories.go's aliases say so), and it exists
+// as a slice so a refusal can PRINT it: `import`'s story pre-check is
+// today's consumer (task #28).
+//
+// It is the full set, NOT NonTerminalStoryStatuses' subset, and its order is
+// the schema's rather than that function's work-priority one — the two answer
+// different questions and neither may be read for the other.
+//
+// A fresh slice is returned on every call, on NonTerminalStoryStatuses'
+// reasoning: a package-level slice is a mutable global, and a caller that
+// sorted or truncated it in place would silently redefine the vocabulary for
+// everyone else.
+func StoryStatuses() []string {
+	return []string{StoryPlanned, StoryReady, StoryBlocked, StoryInProgress, StoryDone, StoryDissolved}
+}
+
 // Story is one story's identity and current status — the two columns the
 // callers of this package need, and none of them needs more.
 type Story struct {

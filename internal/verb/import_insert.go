@@ -6,12 +6,41 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/ref"
+	"github.com/Spoloborota/selftracked/internal/rules"
 	"github.com/Spoloborota/selftracked/internal/textrules"
 )
+
+// screenImportStatus is the status pre-check the four status-carrying INSERT
+// sites share (task #28, amendment
+// `three-doors-compose-the-refusal-the-driver-used-to-print`). Each column's
+// enum CHECK used to speak for the corpus here, echoing the whole enum and
+// naming NO row — not the index, not the title, not even which of tasks,
+// epics and stories carried it. The CHECKs all stay as the backstop that
+// binds every writer, including §8.5's `load` door.
+//
+// The locator is the caller's, so the index it prints is the corpus's own
+// 1-based position and not the loop's. The offending value rides `%q` and
+// `bounded` on refuseIdentifier's reasoning: `%q` escapes bidi and format
+// runes so a hostile status cannot re-render the message, and `bounded`
+// stops the line from echoing an arbitrary payload at the agent reading it.
+// The vocabulary is printed from the slice the schema is tied to, so the
+// refusal cannot advertise a domain the column does not hold.
+//
+// The code is `constraint` and not `usage`: this is §6.1's constraint class,
+// and task #28's own definition of done keeps the token where it is.
+func screenImportStatus(where, what, status string, vocabulary []string) error {
+	if slices.Contains(vocabulary, status) {
+		return nil
+	}
+
+	return refuseConstraint("%s: status %q is not %s status; the corpus takes one of: %s",
+		where, bounded(status), what, strings.Join(vocabulary, ", "))
+}
 
 // taskTerminal / epicTerminal / storyTerminal are the statuses that need
 // --legacy to INSERT (INV-442/259): historical records carry them, ordinary
@@ -447,6 +476,10 @@ func (im *importer) insertEpics(ctx context.Context, tx *sql.Tx, epics []epicRow
 		if status == "" {
 			status = epicBacklog
 		}
+		where := fmt.Sprintf("epics[] row %d (epic %q)", i+1, bounded(e.Slug))
+		if err := screenImportStatus(where, "an epic", status, epicStatusVocabulary); err != nil {
+			return err
+		}
 		created, err := im.epicCreatedAt(i, e, earliest)
 		if err != nil {
 			return err
@@ -456,7 +489,7 @@ func (im *importer) insertEpics(ctx context.Context, tx *sql.Tx, epics []epicRow
 			e.Slug, e.Goal, status, e.StatusNote, e.CloseSweep, created); err != nil {
 			return err //nolint:wrapcheck // the epic CHECKs speak through the mapper
 		}
-		if err := im.insertCriteria(ctx, tx, e); err != nil {
+		if err := im.insertCriteria(ctx, tx, e, where); err != nil {
 			return err
 		}
 	}
@@ -552,11 +585,25 @@ func earliestWorklog(episodes []resolvedEpisode) map[string]string {
 	return out
 }
 
-func (im *importer) insertCriteria(ctx context.Context, tx *sql.Tx, e epicRow) error {
+// insertCriteria writes one epic's criteria rows. `where` is the epic
+// locator insertEpics already builds — `epics[] row N (epic "…")` — threaded
+// in so the met/evidence pre-check below can name the row it refuses (task
+// #28); the criteria index is appended in the shape validateCriterionText
+// prints, so the two doors locate a criterion the same way.
+func (im *importer) insertCriteria(ctx context.Context, tx *sql.Tx, e epicRow, where string) error {
 	for i, cr := range e.Criteria {
 		met := int64(0)
 		if cr.Met {
 			met = 1
+		}
+		// The fifth INSERT site's CHECK is not a status enum — it is
+		// `CHECK (met = 0 OR evidence <> '')`, internal/schema/ddl.sql:64 —
+		// so this door gets the pre-check its own constraint asks for. The
+		// CHECK stays the backstop.
+		if cr.Met && cr.Evidence == "" {
+			return refuseConstraint(
+				"%s criteria[] row %d: a met criterion carries evidence; supply %q, or leave %q false",
+				where, i+1, "evidence", "met")
 		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO epic_criteria (epic, seq, criterion, met, evidence) VALUES (?, ?, ?, ?, ?)`,
@@ -619,7 +666,7 @@ func (im *importer) insertStories(ctx context.Context, tx *sql.Tx,
 func (im *importer) insertExplicitStories(ctx context.Context, tx *sql.Tx,
 	stories []storyRow, present map[string]bool,
 ) error {
-	for _, s := range stories {
+	for i, s := range stories {
 		exists, err := storyExists(ctx, tx, s.Epic, s.ID)
 		if err != nil {
 			return err
@@ -632,6 +679,13 @@ func (im *importer) insertExplicitStories(ctx context.Context, tx *sql.Tx,
 		status := s.Status
 		if status == "" {
 			status = storyPlanned
+		}
+		// The story locator carries the identity pair its siblings carry
+		// (`tasks[] row N (task "…")`, `epics[] row N (epic "…")`), reusing
+		// the %q/%q spelling the story-exists refusal above already prints.
+		where := fmt.Sprintf("stories[] row %d (story %q/%q)", i+1, bounded(s.Epic), bounded(s.ID))
+		if err := screenImportStatus(where, "a story", status, rules.StoryStatuses()); err != nil {
+			return err
 		}
 		if err := refuseSecondWIP(ctx, tx, s.Epic, s.ID, status, wipFromStories); err != nil {
 			return err
@@ -680,6 +734,18 @@ func (im *importer) materializeStories(ctx context.Context, tx *sql.Tx,
 			continue
 		}
 		status := lastEpisodeStatus(episodes, ep.epic, ep.story)
+		// A DEFENSIVE assertion, not a corpus refusal, and stated as such
+		// rather than counted as coverage (task #28): the status here is
+		// DERIVED, not declared — lastEpisodeStatus returns storyPlanned on
+		// both fall-through branches and otherwise a value of the closed
+		// worklogStoryStatus map, every member of which is a story-status
+		// constant. No corpus reaches this today; it exists so a future
+		// worklog-state mapping cannot silently route an unknown status into
+		// the INSERT.
+		where := fmt.Sprintf("materialized story %q/%q", bounded(ep.epic), bounded(ep.story))
+		if err := screenImportStatus(where, "a story", status, rules.StoryStatuses()); err != nil {
+			return err
+		}
 		if err := refuseSecondWIP(ctx, tx, ep.epic, ep.story, status, wipFromWorklog); err != nil {
 			return err
 		}
@@ -793,10 +859,17 @@ func storyExists(ctx context.Context, tx *sql.Tx, epic, id string) (bool, error)
 // one), and R8 resolves each `#id` (A5).
 func (im *importer) insertTasks(ctx context.Context, tx *sql.Tx, tasks []resolvedTask) ([]Event, error) {
 	var events []Event
-	for _, t := range tasks {
+	for i, t := range tasks {
 		status := t.in.Status
 		if status == "" {
 			status = statusTriage
+		}
+		// resolveTasks appends one resolvedTask per corpus row in order, so
+		// this index IS the corpus's own position — the same locator
+		// validateIdentifiers builds at the pre-transaction door.
+		where := fmt.Sprintf("tasks[] row %d (task %q)", i+1, bounded(t.in.Title))
+		if err := screenImportStatus(where, "a task", status, statusVocabulary); err != nil {
+			return nil, err
 		}
 		var epicVal, dupVal any
 		if t.in.Epic != "" {

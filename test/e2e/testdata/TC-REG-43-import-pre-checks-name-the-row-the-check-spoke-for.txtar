@@ -1,0 +1,177 @@
+# TC-REG-43 (#28, amendment
+# `three-doors-compose-the-refusal-the-driver-used-to-print`): each of
+# `import`'s five INSERT sites pre-checks the row it is about to write, so a
+# corpus value the column cannot hold is refused by a message that names
+# WHERE the value sits. The column CHECK used to speak instead, echoing its
+# whole enum and naming no row at all — not the index, not the title, not
+# even which of `tasks`, `epics` and `stories` carried it.
+#
+# Four sites check a status vocabulary; the fifth, `epic_criteria`, has no
+# status column and gets the pre-check its own CHECK asks for (`met = 0 OR
+# evidence <> ''`). Every CHECK stays in place as the backstop that binds
+# every writer, §8.5's `load` door included.
+#
+# The bad value sits in the SECOND row of each corpus section, so the
+# assertion proves the locator's index is the corpus's own 1-based position
+# and not the loop's. Each leg also proves it wrote NOTHING: the tracked dump
+# is snapshotted immediately before the import and compared byte for byte
+# immediately after — a pre-check that refuses after a partial write is worse
+# than the CHECK it replaced.
+
+exec git init
+expectexit 0 selftracked init
+
+# (1) tasks: the seven-status enum, and the locator `tasks[] row N (task …)`.
+cp .selftracked/dump.sql $WORK/before-1.sql
+expectexit 1 selftracked import --file bad-task.json --format json --legacy
+stderr '"code":"constraint"'
+stderr 'tasks\[\] row 2 \(task \\"second task\\"\)'
+stderr 'status \\"BOGUS\\" is not a task status'
+stderr 'OPEN, IN-REVIEW, NEEDS-TRIAGE, DONE, WONT-DO, DUPLICATE, LABEL'
+! stderr 'CHECK constraint failed'
+! stderr 'constraint failed:'
+! stderr '\(275\)'
+cmp .selftracked/dump.sql $WORK/before-1.sql
+
+# (2) epics: the five-status enum, and `epics[] row N (epic …)`.
+cp .selftracked/dump.sql $WORK/before-2.sql
+expectexit 1 selftracked import --file bad-epic.json --format json --legacy
+stderr '"code":"constraint"'
+stderr 'epics\[\] row 2 \(epic \\"second-epic\\"\)'
+stderr 'status \\"BOGUS\\" is not an epic status'
+stderr 'BACKLOG, ACTIVE, PAUSED, CLOSED, DISSOLVED'
+! stderr 'CHECK constraint failed'
+cmp .selftracked/dump.sql $WORK/before-2.sql
+
+# (3) explicit stories: the six-status enum, and `stories[] row N (story …)`
+# — the locator extended to carry the identity pair its two siblings carry.
+cp .selftracked/dump.sql $WORK/before-3.sql
+expectexit 1 selftracked import --file bad-story.json --format json --legacy
+stderr '"code":"constraint"'
+stderr 'stories\[\] row 2 \(story \\"story-epic\\"/\\"S2\\"\)'
+stderr 'status \\"BOGUS\\" is not a story status'
+stderr 'PLANNED, READY, BLOCKED, IN-PROGRESS, DONE, DISSOLVED'
+! stderr 'CHECK constraint failed'
+cmp .selftracked/dump.sql $WORK/before-3.sql
+
+# (4) epic_criteria: the fifth site, whose CHECK is not a status enum. The
+# epic locator is threaded into insertCriteria so the refusal can name both
+# coordinates.
+cp .selftracked/dump.sql $WORK/before-4.sql
+expectexit 1 selftracked import --file bad-criteria.json --format json --legacy
+stderr '"code":"constraint"'
+stderr 'epics\[\] row 2 \(epic \\"crit-two\\"\) criteria\[\] row 2'
+stderr 'a met criterion carries evidence'
+! stderr 'CHECK constraint failed'
+cmp .selftracked/dump.sql $WORK/before-4.sql
+
+# Four refusals, and the four `cmp`s above have each shown the tracked dump
+# byte-unchanged across its own leg. The instance is still the one `init`
+# made, and it verifies.
+expectexit 0 selftracked verify
+stdout '0 violation'
+expectexit 0 selftracked list --labels --json
+! stdout '"ref"'
+
+# (5) The positive controls. Without them the suite cannot tell this change
+# from one that broke `import`'s status handling outright. `verify` is NOT
+# re-run after them: a DONE story with no DONE worklog row is R6 red by the
+# corpus's own construction, which is a property of these fixtures and not
+# of the pre-checks under test.
+expectexit 0 selftracked import --file good.json --format json --legacy
+expectexit 0 selftracked import --file good-dup.json --format json --legacy
+
+# Six task statuses from the first corpus and DUPLICATE from the second: the
+# closed seven, all imported.
+expectexit 0 selftracked list --labels --json
+stdout '"status":"OPEN"'
+stdout '"status":"IN-REVIEW"'
+stdout '"status":"NEEDS-TRIAGE"'
+stdout '"status":"DONE"'
+stdout '"status":"WONT-DO"'
+stdout '"status":"DUPLICATE"'
+stdout '"status":"LABEL"'
+
+# The five epic statuses and the six story statuses landed too, and the met
+# criterion carrying real evidence was written rather than refused.
+expectexit 0 selftracked epic list --json
+stdout '"status":"BACKLOG"'
+stdout '"status":"ACTIVE"'
+stdout '"status":"PAUSED"'
+stdout '"status":"CLOSED"'
+stdout '"status":"DISSOLVED"'
+grep 'PLANNED' .selftracked/dump.sql
+grep 'READY' .selftracked/dump.sql
+grep 'BLOCKED' .selftracked/dump.sql
+grep 'IN-PROGRESS' .selftracked/dump.sql
+grep 'DISSOLVED' .selftracked/dump.sql
+grep 'the evidence' .selftracked/dump.sql
+
+-- bad-task.json --
+{
+  "tasks": [
+    {"title": "first task", "status": "OPEN"},
+    {"title": "second task", "status": "BOGUS"}
+  ]
+}
+-- bad-epic.json --
+{
+  "epics": [
+    {"slug": "first-epic", "goal": "g1", "status": "ACTIVE"},
+    {"slug": "second-epic", "goal": "g2", "status": "BOGUS"}
+  ]
+}
+-- bad-story.json --
+{
+  "epics": [
+    {"slug": "story-epic", "goal": "g", "status": "ACTIVE"}
+  ],
+  "stories": [
+    {"epic": "story-epic", "id": "S1", "title": "first story", "status": "READY"},
+    {"epic": "story-epic", "id": "S2", "title": "second story", "status": "BOGUS"}
+  ]
+}
+-- bad-criteria.json --
+{
+  "epics": [
+    {"slug": "crit-one", "goal": "g1", "status": "ACTIVE",
+     "criteria": [{"criterion": "c1", "met": true, "evidence": "e1"}]},
+    {"slug": "crit-two", "goal": "g2", "status": "ACTIVE",
+     "criteria": [{"criterion": "c1", "met": false},
+                  {"criterion": "c2", "met": true}]}
+  ]
+}
+-- good.json --
+{
+  "epics": [
+    {"slug": "e-backlog", "goal": "g", "status": "BACKLOG"},
+    {"slug": "e-active", "goal": "g", "status": "ACTIVE",
+     "criteria": [{"criterion": "c1", "met": true, "evidence": "the evidence"}]},
+    {"slug": "e-paused", "goal": "g", "status": "PAUSED", "status_note": "n"},
+    {"slug": "e-closed", "goal": "g", "status": "CLOSED", "status_note": "n",
+     "close_sweep": "swept"},
+    {"slug": "e-dissolved", "goal": "g", "status": "DISSOLVED", "status_note": "n"}
+  ],
+  "stories": [
+    {"epic": "e-active", "id": "S1", "title": "planned", "status": "PLANNED"},
+    {"epic": "e-active", "id": "S2", "title": "ready", "status": "READY"},
+    {"epic": "e-active", "id": "S3", "title": "blocked", "status": "BLOCKED"},
+    {"epic": "e-active", "id": "S4", "title": "in progress", "status": "IN-PROGRESS"},
+    {"epic": "e-active", "id": "S5", "title": "done", "status": "DONE"},
+    {"epic": "e-active", "id": "S6", "title": "dissolved", "status": "DISSOLVED"}
+  ],
+  "tasks": [
+    {"title": "an open task", "status": "OPEN"},
+    {"title": "an in-review task", "status": "IN-REVIEW"},
+    {"title": "a triage task", "status": "NEEDS-TRIAGE"},
+    {"title": "a done task", "status": "DONE", "note": "closed"},
+    {"title": "a wont-do task", "status": "WONT-DO", "note": "superseded"},
+    {"title": "a label", "status": "LABEL"}
+  ]
+}
+-- good-dup.json --
+{
+  "tasks": [
+    {"title": "a duplicate task", "status": "DUPLICATE", "dup_of": 1}
+  ]
+}
