@@ -899,6 +899,197 @@ revision line (`docs/v0-spec.md:13`) one revision higher with the matching
 history entry; and both riders' revision lines and revision-history
 paragraphs moved in step.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Recorded at application time, when the proposal's wording met the live
+documents. Proposal commit `d5dce38`; applying commit `8886549`, whose file
+list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
+`docs/v0-test-design.md`, `internal/rules/stories.go`,
+`internal/verb/epics.go`, `internal/verb/import_insert.go`,
+`internal/verb/status_vocabularies_test.go`, `internal/verb/tasks.go` and
+three new `TC-REG-41`/`-42`/`-43` txtars under `test/e2e/testdata/` — eleven
+files, 807 insertions, 62 deletions (`git show --stat 8886549`); bookkeeping
+commit `7630cb3` moves task #28 to DONE (`git show --stat 7630cb3`). The
+line citations below are the **landed** ones, re-derived from the committed
+files rather than trusted from drafting.
+
+1. **`park`'s pre-check landed as drafted**, a `scanTask` read inserted
+   before the `UPDATE` inside `parkVerb`'s `Write` closure
+   (`internal/verb/tasks.go:1329-1337`), refusing with `"%s is %s and
+   cannot be parked: a task carries a parked reason only while it is %s"`
+   against `parkableStatuses` (`:794-799`) when the current status is not
+   in that allow-list. The `not-found` case still speaks byte-identically —
+   Fork 3's conservative branch — `scanTask` now the one that says it
+   (`:1329`), the #94 rows-affected sweep staying as the backstop
+   `TC-REG-02` was re-pinned to name.
+2. **`set-status`'s LABEL screen landed as `screenLabelEdge`**
+   (`internal/verb/tasks.go:1081-1099`), refusing any UPDATE into or out of
+   LABEL except the self-edge, with `"%s is %s and cannot become %s: the
+   LABEL marker status is entered only at creation, and no verb moves a row
+   into or out of it"`, standing before `screenTransitionNote` in
+   `setStatus`'s body (`:990-994`) so the LABEL message wins over a missing
+   `--note` (Fork 2's conservative branch, the self-edge left unscreened
+   for `TC-TASK-55`). **One deviation from a straight transcription of the
+   draft:** the terminal→OPEN check that used to sit inline in `setStatus`
+   was lifted out to its own function, `screenReopenEdge`
+   (`internal/verb/tasks.go:1054-1070`), byte-for-byte the same logic —
+   `golangci-lint`'s `cyclop` linter (`.golangci.yml:61`, `default: all`
+   with no production exclusion for that linter) forced the extraction once
+   a third screen joined the two already inline; the function's own doc
+   comment records it as "lifted... unchanged when a third joined it."
+   This is a mechanical split, not a behaviour change.
+3. **The three status vocabularies landed as three package-level slices,
+   tied to `ddl.sql` by one test**: `epicStatusVocabulary`
+   (`internal/verb/epics.go:26-35`), the pre-existing `statusVocabulary`
+   reused for tasks, and `rules.StoryStatuses()`
+   (`internal/rules/stories.go:44-61`, returning a fresh slice per call on
+   `NonTerminalStoryStatuses`' own reasoning against a mutable global).
+   `TestStatusVocabulariesMatchTheSchema`
+   (`internal/verb/status_vocabularies_test.go:43-67`) parses each table's
+   one status-enum CHECK out of `ddl.sql` and asserts membership **and**
+   order against the three vocabularies, alongside the pre-existing
+   `TestParkableStatusesMatchTheSchema`.
+4. **The four status-carrying INSERT sites and the fifth, non-status site
+   share one pre-check helper**, `screenImportStatus`
+   (`internal/verb/import_insert.go:15-42`), called from `insertEpics`
+   (`:479`), `insertExplicitStories` (`:686`), `materializeStories` (`:745`,
+   a defensive assertion, unreachable by any corpus today because
+   `lastEpisodeStatus` cannot return a non-vocabulary value, stated as such
+   and not counted as coverage) and `insertTasks` (`:870`) — Fork 1's
+   conservative branch (a), one pre-check per site rather than four sites
+   only or a fifth added for `path_dictionary`. **One deviation from a
+   straight transcription of the draft:** the draft's four call sites read
+   as four inline checks; the landing shares one function instead, called
+   four times with each site's own `where` locator
+   (`"tasks[] row %d (task %q)"`, `"epics[] row %d (epic %q)"`,
+   `"stories[] row %d (story %q/%q)"`, `"materialized story %q/%q"`) — a
+   simplification within the drafted branch, not a different branch. The
+   fifth INSERT site, `epic_criteria`, has no status column, so it gets the
+   met/evidence pre-check its own `CHECK (met = 0 OR evidence <> '')`
+   (`internal/schema/ddl.sql:64`) asks for, inside `insertCriteria`
+   (`internal/verb/import_insert.go:593-611`), the epic's own `where`
+   locator threaded in as a new parameter so the refusal names the epic
+   coordinate together with the criterion's.
+5. **`docs/v0-spec.md` revision 3.106 → 3.107, history entry only, no
+   normative sentence** (Fork 4's conservative branch): `git show 8886549
+   -- docs/v0-spec.md` touches only the status line (`:13`) and the
+   revision-history block (`:919-940`); no other line in the file moves.
+   The entry states the premise — three raw pass-through sites, #28's own
+   note, `park`, `set-status` into/out of LABEL, `import`'s five INSERT
+   sites — and what landed: no normative sentence changes, §6.1's
+   constraint-refusal rule already covers the class, exit codes and JSON
+   `code` tokens are unchanged, and the `stories.blocked` CHECK reached
+   through the §8.5 `load` door still emits the generic driver shape as the
+   proof the class was not muted.
+6. **`docs/v0-test-design.md` revision 51 → 52.** Three rows are added —
+   `TC-REG-41`, `TC-REG-42`, `TC-REG-43` (§10) — one per door, each walking
+   the whole refused set (park's five non-parkable statuses against the two
+   positive controls; all twelve LABEL edges in both directions against the
+   self-edge control; all five INSERT sites against their positive
+   vocabularies) and each asserting the negative control that no driver
+   text (`CHECK constraint failed`, `constraint failed:`, an extended-code
+   parenthetical) survives. Fourteen rows named in the proposal are
+   re-pinned: `TC-TASK-07`/`-15`/`-168` and `TC-DIM-14` quoted the raw
+   string and move to the composed message (`-168` also reclassified `char`
+   → `contract`, since §6.1 now states a shape for that door); `TC-TASK-23`,
+   `-31`, `-39`, `-47`, `-49`–`-54` attributed the refusal to the matrix
+   without quoting it and are re-pinned to the verb screen with the matrix
+   named as backstop; `TC-REG-02` gains the clause that `park`'s
+   `not-found` is now spoken by `scanTask`, byte-identically, with the
+   sweep staying as backstop; `TC-TASK-57` is amended to state the refusal
+   is the verb's own and that the LABEL→LABEL self-edge sits outside "into
+   and out of". `TC-TASK-55`, `TC-TASK-56`, `TC-STORY-25` and `TC-DIM-10`
+   stay untouched, deliberately — the last two are the proof this change
+   composed three doors rather than muting a class, since they pin the
+   `stories.blocked` CHECK the §8.5 `load` door still reaches raw. **A
+   later pass at application found six more rows the proposal's lists had
+   left unlisted**, all attributing `park`'s refusal to the raw `parked`
+   CHECK — `TC-TASK-67`, `-85`, `-94`, `-103`, `-112` and `TC-DIM-02` — the
+   same stale-attribution shape #178 named for a different door, re-pinned
+   to the same composed wording as `TC-TASK-168`. §13's counts, recomputed
+   by `scripts/check-test-design.py`: **1737 cases** across 28 section
+   prefixes — `contract` 1517, `char` 177, `regression` 43, no `pending` row
+   left. §13's `regression` provenance paragraph gains task **#28** among
+   the rows filed outside the two audits, one of twelve such ids now
+   listed (the previous landing, `the-evidence-sink-normalizes-what-it-
+   captures`, had left #193 unlisted there; this pass adds both #193 and
+   #28 in the same edit).
+7. **`docs/v0-entity-state-reference.md` revision 32 → 33.** In §5.5.1's
+   transition matrix the twelve `set-status` cells into and out of LABEL —
+   the LABEL row's six and the `… LABEL` column of the other six rows —
+   move from `X:matrix` to `X:verb` naming `screenLabelEdge`'s composed
+   message; the `self` cell and the `reopen` column are untouched. In
+   §5.5.2's park matrix the five `X:check` cells of the `park --why` column
+   — IN-REVIEW, DONE, WONT-DO, DUPLICATE, LABEL — become `X:verb` naming
+   the composed message with the CHECK as backstop; `unpark` is untouched.
+   §2's `X:check` legend gains a third case (a verb pre-check that composes
+   the shape) without being rewritten — the trigger still says exactly what
+   it quotes to any writer that reaches it. `SS-26` is **annotated, not
+   rewritten**: it now records that the three sites task #28 named have
+   landed, pinned by `TC-REG-41`–`-43`, and narrows its live gap to the
+   residue the §8.5 `load` door reaches (the `stories.blocked` CHECK,
+   `TC-STORY-25`/`TC-DIM-10`). One correction rides along that this
+   amendment did not create: the OPEN row's DONE and WONT-DO cells still
+   said the binary emits raw CHECK text "filed as task #96", and #96 landed
+   as `requireClosingNote`; the stale sentence is corrected in the same
+   pass. No `SS-n`/`T-n` id is added, removed or renumbered.
+8. **Fork 1 resolved on the conservative branch (a)**: a pre-check at all
+   five INSERT sites — four status vocabularies plus the fifth's
+   met/evidence check — rather than four sites only or a sixth added for
+   `path_dictionary`.
+9. **Fork 2 resolved on the conservative branch**: the LABEL self-edge
+   stays unscreened, `TC-TASK-55`'s characterization untouched; this change
+   composes messages and moves no edge.
+10. **Fork 3 resolved on the conservative branch**: the #94 rows-affected
+    sweep stays `park`'s `not-found` backstop; `scanTask` speaks the same
+    bytes one layer earlier, and `TC-REG-02` is re-pinned rather than
+    rewritten to name the exception.
+11. **Fork 4 resolved on the conservative middle branch**: a spec history
+    entry with no normative sentence, riders carrying the substance —
+    confirmed by the `git show 8886549 -- docs/v0-spec.md` diff scope
+    above.
+12. **Fork 5 satisfied**: `parkableStatuses` was landed by
+    `a-parked-filter-names-only-the-statuses-that-can-be-parked`
+    (`289f7e7`) before this amendment applied, confirmed at application by
+    a fresh `grep -n 'parkableStatuses' internal/verb/tasks.go` and `grep
+    -c 'TC-REG-37' docs/v0-test-design.md` rather than trusted from the
+    proposal's own note.
+
+**Verification status.** Every post-condition in "Verification" above was
+re-run at application time by a fresh-context reviewer and passed: `go
+build ./...`; `go test ./internal/verb/ ./test/... ./internal/cli/...
+./internal/rules/...`, the new tests named in the output, including
+`TestStatusVocabulariesMatchTheSchema`; `python3
+scripts/check-test-design.py --manifest test/expected-fail.txt`, exit 0,
+the recomputed §13 counts above (1737 cases, `contract` 1517, `char` 177,
+`regression` 43); `scripts/check-doc-links.sh`, exit 0; `make gates`, exit
+0. **The staleness sweep** (`grep -rn 'CHECK constraint failed\|illegal
+status transition' docs/ internal/cli/testdata/ test/`) accounted for every
+remaining hit as either the deliberately-retained `stories.blocked`
+fallback (`TC-STORY-25`, `TC-DIM-10`, the `X:matrix` legend) or a row this
+change re-pinned. **The three live repros**, each run on a throwaway
+tracker and never on this repository's own: `park` on a DONE task exited 1
+with code `constraint` and the composed message; `set-status` LABEL→OPEN
+and OPEN→LABEL each exited 1 with code `constraint` and the composed
+message; `import` of a corpus carrying an out-of-vocabulary task status
+exited 1 with code `constraint` naming the row and the vocabulary. The
+controls held: `park` on an OPEN task exited 0, `set-status` LABEL→LABEL
+was unchanged, and an all-valid corpus imported at exit 0. Independently
+verified.
+
+Tracker evidence: task **#28** moved to DONE via the bookkeeping commit
+`7630cb3` ("Bookkeeping: #28 DONE — three doors compose the refusal the
+driver used to print (independently verified)"); its `status_note` names
+the proposal (`d5dce38`) and the applying commit (`8886549`), states spec
+3.107 as a history-entry-only revision under §6.1's existing
+constraint-refusal rule, test-design rev 52 and entity-ref rev 33, and
+records all five owner forks as resolved on their conservative branches:
+the met/evidence pre-check landed at the fifth `import` site (Fork 1); the
+LABEL self-edge stays exempt (Fork 2); `park`'s `not-found` layer moved
+without moving the observable, the #94 sweep unchanged as backstop (Fork
+3); the spec took a history entry only (Fork 4); and the `parkableStatuses`
+sequencing dependency was satisfied in git before this amendment applied
+(Fork 5). The note also states that the fresh-context reviewer re-ran `go
+test`, `check-test-design.py`, `check-doc-links.sh` and `make gates`, all
+exit 0, plus the three throwaway repros. **#178** stays untouched and OPEN,
+per this proposal's own scoping to #28 alone.
