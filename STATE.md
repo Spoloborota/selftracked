@@ -8,12 +8,14 @@ _none_
 
 ## Task queue
 
-- open: 30
+- open: 28
 - in review: 4
 - needs triage: 0
 
 ## Recent activity
 
+- `2026-08-29T08:55:00Z` #179 set-status: Closed by a-closed-vocabulary-value-is-a-verb-refusal (b14cac6): TC-META-11 now states exit 2 by section 3.2's leading-dash positional guard, citing spec section 3.2, section 6.2 and #179 — its Done-when verbatim. #178 (TC-TLINK-01 attribution) stays open.
+- `2026-08-29T08:55:00Z` #170 set-status: Amendment a-closed-vocabulary-value-is-a-verb-refusal: proposal f10a15a, applied b14cac6 (spec 3.97, entity-ref rev 25, test-design rev 41). SS-62 Option A landed as the section 6.1 narrowing sentence, SS-66 as section 3.2's catalog + production_globs consequence, SS-61/63 withdrawn as answered with empirical grounds; zero code change. Critic round: A-1 MAJOR + A-2 MINOR fixed, leak lens clean. Independently verified 2026-08-29 (the verifier's stray tracker write, #207, was reverted via load --force before this commit); make gates exit 0.
 - `2026-08-29T08:45:52Z` #206 set-status: Owner question: is a timed-out corpus read a new refusal token (ruling C forbade one for the open) or the existing format refusal? Filed from an adjudicated critic finding.
 - `2026-08-29T08:45:52Z` #206 create: import has no read deadline: a writer that attaches to the corpus FIFO and never writes blocks import forever (adjacent to #187's size bound, not covered by it); note: Residue of import-opens-the-corpus-before-it-reads-it (#84, 8998c78), named by its critic round 2026-08-29: the non-blocking open ends only the wait for a writer that never attaches; once one attaches and sends nothing, io.ReadAll blocks as before. #187 bounds bytes read (LimitReader), which does not end a zero-growth stall. Route: a read deadline on the corpus read (ruling C forbade a new refusal token for the open; a deadline is a separate decision — owner ruling needed on whether a timed-out read is a new refusal or the existing format refusal).
 - `2026-08-29T08:45:52Z` #84 set-status: Amendment import-opens-the-corpus-before-it-reads-it: proposal ad5df1c, applied 8998c78 (spec 3.96, test-design rev 40). Non-blocking open, flag cleared, blocking read; writer-less FIFO -> existing format refusal in ~15 ms (was a hang). Critic round: B-1 MAJOR fixed (residue routed to its own task), leak lens clean. Independently verified 2026-08-29; make gates exit 0.
@@ -22,5 +24,3 @@ _none_
 - `2026-08-29T08:00:40Z` #172 set-status: Amendment a-given-flag-carries-text: proposal 8ff5936, applied 812d5ed (spec 3.93, test-design rev 37, entity-ref rev 23). Eight doors incl. the corpus door refuse given-but-blank text; rel add render and set-status non-closing note fixed Go-side; DDL trigger TRIM parked against the first schema bump (residue test TestInReviewExitTriggerStillAdmitsWhitespace). Critic round: A-1 MINOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T07:41:45Z` #205 set-status: Triaged on creation: residue named by an adjudicated critic finding or an applier observation; route decided.
 - `2026-08-29T07:41:45Z` #204 set-status: Triaged on creation: residue named by an adjudicated critic finding or an applier observation; route decided.
-- `2026-08-29T07:41:45Z` #203 set-status: Triaged on creation: residue named by an adjudicated critic finding or an applier observation; route decided.
-- `2026-08-29T07:41:45Z` #205 create: entity-ref's revision note still says 'read against revision 3.89' while the header is at rev 22 / spec 3.92; note: Found 2026-08-29 applying W15: docs/v0-entity-state-reference.md:361 carries a stale trailing sentence left by rev 21 and rev 22 (both edited cells inline, no revision paragraph). Route: one-line correction in the next entity-ref rider, or fold into the drift gate if the doc-links/copies gate family can compare the stated spec revision with docs/v0-spec.md:13.
