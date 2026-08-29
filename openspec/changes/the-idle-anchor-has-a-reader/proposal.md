@@ -783,6 +783,68 @@ revision higher than 3.97 with the matching history entry, alongside
 revision bumps and their required "**Revision N** applies …" /
 "Revision N records …" paragraphs.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Proposal `9cd2ae5`; applying commit `dedf728` — nine files, 273 insertions,
+30 deletions, one new file (`git show --stat dedf728`). Citations below are
+the **landed** ones, re-derived from the committed files.
+
+1. **`epicHeader` returns `createdAt` as a third value**
+   (`internal/verb/tasks.go:413`), reading `SELECT goal, status, created_at
+   FROM epics WHERE slug = ?` (`:415`). New `printEpicCreatedAt` (`:436-438`)
+   writes `  %s: %s\n` with the `jsonCreatedAtKey` label and the raw value.
+   The JSON key const lands as `jsonCreatedAtKey = "created_at"` (`:43`).
+2. **`internal/verb/epics.go`'s two `epicShowFull` arms** take `createdAt`
+   from `epicHeader` (`:332`, `:351`): the `--json` arm adds
+   `jsonCreatedAtKey: createdAt` (`:338`); the text arm calls
+   `printEpicCreatedAt(e, createdAt)` (`:356`) right after
+   `printEpicHeadline`. `showEpic` (`internal/verb/tasks.go:441-463`) does
+   the same on both its arms.
+3. **TC-EPIC-170..176 landed as seven rows**, one per obligation, across
+   three vehicles: `internal/cli/testdata/epic.txtar` gained
+   TC-EPIC-170/172/173/174 (line/JSON assertions plus the `epic list` and
+   `prime` negative controls); `test/e2e/testdata/TC-REG-16-show-epic-
+   lists-its-artifacts.txtar` gained TC-EPIC-171/172 on the `show
+   epic:SLUG` arm; a new file, `test/e2e/testdata/TC-EPIC-175-an-imported-
+   epic-shows-its-derived-created-at.txtar` (85 lines), carries TC-EPIC-175
+   (an `import`-derived value, checked against the dump row) and
+   TC-EPIC-176 (a 1200-rune value seated via a `sed`-crafted dump plus
+   `load --force`, rendering whole with no `…` clip marker, both verbs and
+   renderings).
+4. **`test/epicslug/epicslug_test.go`'s stamp normalizer was extended**
+   (`:176-185`): the comment names this amendment as the reason a rendered
+   timestamp on stdout, not only in the dump, is a licensed run-to-run
+   difference, and the per-step assertion (`:192-193`) now compares
+   `stamp.ReplaceAllString(...)` on both sides — a pre-existing harness the
+   proposal's own clause covered by name, landed as a judgement call.
+5. **`docs/v0-spec.md` 3.98 → 3.99**: the history entry lands verbatim as
+   drafted (`:749-765`); §6.2's `show` row gains the inherited-half
+   sentence (`:1751`); the `epic` row gains the landed-shape paragraph
+   (`:1763`).
+6. **`docs/v0-entity-state-reference.md` rev 25 → rev 26** (`:3`). Revision
+   -26 paragraph at `:424-435`; E-EPIC field 3 gains its clause at
+   `:928-931`; §5.1.3 (`:1139`) gains the reader sentence at `:1141-1147`;
+   §9's `epic list [--active]` / `epic show SLUG` row rewritten at `:3615`.
+7. **`docs/v0-test-design.md` rev 42 → rev 43** (`:3`). Revision-43
+   paragraph at `:559-570`. Seven rows, `TC-EPIC-170`–`176` (`:956-962`),
+   none rewritten. §13: **1715 cases** (`:3626`), `TC-EPIC` row now **176**
+   (`:3631`) — the `#202` gate caught four stale figures on the script's
+   first run against the drafted totals, all corrected before commit.
+
+**Choices, disclosed:** text label and JSON key both land as `created_at`
+(the `storyFields` precedent — label = key). The `created_at:` line lands
+first, above every section, on both verbs. New ids run `170`–`176` in
+obligation order. Obligation 7 landed via a one-line `sed` rewrite of the
+serializer's own dump inside `craft.sh`, not a hand-written INSERT.
+TC-EPIC-176's vehicle cell reads `cli`, matching the rows beside it.
+
+**Residue:** the control-byte render exposure rides the pre-existing
+class-wide task **#198** — nothing new filed. Fork 1 (`prime`'s
+`epics_active[]`) was left to the owner, undecided by this landing.
+
+**Verification status.** Independently verified. `go test ./...` exit 0.
+`make gates` exit 0, including `check-test-design` against the corrected
+§13 figures. TC-EPIC-176's 1200-rune `load`-seated value confirmed to
+render whole, no clip marker, on all four surfaces. Bookkeeping commit
+`cc79905` moved task **#204** to DONE and refreshed
+`.selftracked/dump.sql`/`STATE.md`.
