@@ -770,6 +770,73 @@ of 1, 3, 4, 5 and 6 above and whose `review` field records the fresh-context
 re-run; and the spec's revision line (`docs/v0-spec.md:13`) reading one
 revision higher than 3.89 with the matching history entry.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Proposal `bace6d5`; applying commit `7f88881` — seven files, 450 insertions,
+25 deletions, two new (`git show --stat 7f88881`). Citations below are the
+**landed** ones, re-derived from the committed files.
+
+1. **`hasTrackedFiles` and the `moveFiles` conjunct landed as specified**
+   (`internal/verb/dict.go:519,536,554-559`): the branch reads
+   `if inGitRepo(ctx) && hasTrackedFiles(ctx, oldRoot) {` (`:519`),
+   `inGitRepo` is unmoved (`:536`), and `hasTrackedFiles` runs
+   `git ls-files -- <root>` and answers on non-empty output, any error
+   reading false (`:554-559`). No deviation from the proposal's shape.
+2. **Three tests landed by name.** `TestPathsMoveTransport`
+   (`internal/verb/dict_transport_test.go:43-78`) is the five-row transport
+   table — tracked root (`git mv`), untracked-only, gitignored-with-commits,
+   no repository, and a locked-index root that must still refuse `git` —
+   each row asserting the move happened and, on the git arm, that the
+   rename staged. `TestHasTrackedFilesReadsTheIndexAndNotTheDisk`
+   (`internal/verb/dict_transport_test.go:224-254`) pins non-empty-output
+   over exit-code and any-error-is-false, including the outside-a-work-tree
+   case. `TestHasTrackedFilesTerminatesOptionsBeforeTheRoot`
+   (`internal/verb/git_argv_test.go:67-84`) is the TC-PATH-55 argv row,
+   beside `TestMoveFilesTerminatesOptionsBeforeTheRoots` as recommended:
+   `-force` reaches `git ls-files` as a path via `--`, and the control
+   without the terminator is refused by git.
+3. **`docs/v0-spec.md` 3.94 → 3.95**, status line (`:13`) and history entry
+   (`:676-692`). The `paths` row (`:1661`) states the two-conjunct
+   condition and the precondition-not-fallback distinction verbatim as
+   drafted. §12's T6 example (`:2939-2943`) gained the clause naming why the
+   class is on the `git mv` arm.
+4. **`docs/v0-entity-state-reference.md` rev 23 → 24** (`:3`): §6.1.1's
+   `paths move` paragraph and ADR-0001 sentence (`:2044-2053`), the
+   `E-PATH` card's own paragraph (`:2214-2221`), and the §11 register row
+   (`:3641`, the precheck named beside `git mv` as the same class-1 site) —
+   all inline text-flow edits, no revision-history paragraph, per the
+   precedent this proposal cited from the sibling amendment's landing.
+5. **`docs/v0-test-design.md` rev 38 → 39** (rev 33 at drafting; concurrent
+   waves landed rows in between, and every id below is re-derived at
+   application time, not the drafting-time numbers). `TC-PATH-27` gained "tracked" (`:1804`). New rows
+   `TC-PATH-51`..`TC-PATH-55` (`:1828-1832`), `TC-REG-36` (`:3405`), all
+   `spec:§6.2` rev 3.95. §10's joiner paragraph (`:3363-3373`) names `#38`
+   as the seventh task filed outside the two audits — the sentence that
+   makes §13's "seven filed outside" true. §13: **1703 cases** — `contract`
+   1489, `char` 178, `regression` 36, `TC-PATH` 55, no `pending` row.
+6. **The TC-PATH-52 txtar holds both halves**
+   (`internal/cli/testdata/TC-PATH-52-paths-move-with-files-plain-renames-an-untracked-root.txtar`),
+   choice 6's alternative to a second file: fresh-repository root moved,
+   then the same repository gains a commit and a gitignored root moved,
+   both exit 0, `verify` green, index checked empty across both.
+
+**Judgement calls, disclosed:** ids re-derived from the live document, not
+drafting numbers; `TC-PATH-53` folded into the `TC-PATH-52` fixture rather
+than split out (choice 6's optional branch); the §10 stale "seven filed
+outside" claim repaired to actually list `#38`; two unanticipated lint
+fixes — `stringsseq`, `unparam` — applied against the new test code.
+
+**Residue**, already in "Consequences accepted": two git subprocesses per
+write transaction; a repository where `rev-parse` succeeds but `ls-files`
+fails takes the plain rename untracked/unstaged; the precheck-to-call
+window is a snapshot, both directions; `git`'s echoed stderr stays
+unbounded (pre-existing).
+**Verification status.** Red before / green after in a scratch copy
+(`TestPathsMoveTransport` failed against pre-amendment `moveFiles` on the
+untracked- and gitignored-root rows, per obligation 1); independently
+verified; `make gates` exit 0. Behaviour check (e) — the `-force` root —
+is exercised at the unit level (`TestHasTrackedFilesTerminatesOptionsBeforeTheRoot`),
+not through `paths set`, which refuses a bare `-force` positional earlier.
+Task **#38** moved to DONE via bookkeeping commit `6d37d09` ("#38 DONE —
+git-mv-needs-a-tracked-file landed end to end (7f88881, independently
+verified)").
