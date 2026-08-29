@@ -381,8 +381,8 @@ func overlapWarning(ctx context.Context, tx *sql.Tx, class, scope, root string) 
 		return "", nil
 	}
 
-	return fmt.Sprintf("warning: %s@%s root %q overlaps %s (ownership ambiguity)",
-		class, scope, root, strings.Join(overlaps, ", ")), nil
+	return fmt.Sprintf("warning: %s root %q overlaps %s (ownership ambiguity)",
+		dictToken(class, scope), root, strings.Join(overlaps, ", ")), nil
 }
 
 // missingRootWarning is `paths set`'s second warning: the row is lawful, and
@@ -407,12 +407,12 @@ func overlapWarning(ctx context.Context, tx *sql.Tx, class, scope, root string) 
 // at the root path does not warn, because R2 does not report it either, and
 // an ephemeral row warns like any other, R2 carrying no ephemeral exemption.
 //
-// The token is `dictToken`'s spelling, not the overlap warning's `%s@%s`,
-// which renders a default-scope row as `research@` (task #197): the R2 line
-// the operator meets next names the row without the trailing `@`. The root is
-// echoed the way both neighbours echo it — `%q`, unclipped, as the overlap
-// warning above and R2's own message do — the value having come from argv
-// through `boundRoot`, which refuses anything past §4's 512-rune bound.
+// The token is `dictToken`'s spelling, which the overlap warning above now
+// shares: one default-scope row is named the same way by both warnings and by
+// the R2 line the operator meets next. The root is echoed the way both
+// neighbours echo it — `%q`, unclipped, as the overlap warning above and R2's
+// own message do — the value having come from argv through `boundRoot`, which
+// refuses anything past §4's 512-rune bound.
 func missingRootWarning(token, root string) string {
 	if _, err := os.Stat(rootedAtRepo(root)); err == nil {
 		return ""

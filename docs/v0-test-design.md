@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 45, 2026-08-29.
+Revision 46, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -608,6 +608,12 @@ that R17's placement is unchanged and `load` still accepts the crafted dump.
 re-checked against the new clause and stays true unrewritten, every epic row
 here already carrying the canonical form. §13's counts are recomputed by the
 script, which also checks them.
+
+Revision 46 records the fix for task **#197**, a rendering defect and not an
+amendment: `paths set`'s overlap warning now routes its token through
+`dictToken`, so a default-scope row reads `research` and not `research@`.
+`TC-PATH-48`'s row is REWRITTEN to expect the two warnings to agree; no row is
+added, deleted or reclassified, and §13's counts do not change.
 
 ## 1. How to read this document
 
@@ -1981,7 +1987,7 @@ TC-PATH-24 are the arms this amendment must NOT disturb and are unchanged.
 | TC-PATH-45 | E-PATH / Creation, the missing-root warning | contract | cli | a root that overlaps a same-class scope AND does not exist → two STDERR lines, the overlap first and the existence second, each naming its own fact, exit 0, row written | `spec:§5.2` (rev 3.85), `spec:§6.2` (rev 3.85), #171 |
 | TC-PATH-46 | E-PATH / Creation, the missing-root warning | contract | cli | `paths set scratch work/scratch --ephemeral` at an absent root → warned like any other row: R2 selects every dictionary row and carries no ephemeral exemption, unlike R3, so a warning silent here would announce less than the rule it points at | `spec:§5.2` (rev 3.85), `spec:§7` R2, #171 |
 | TC-PATH-47 | E-PATH / Creation, the missing-root warning | contract | cli | registered row → re-set onto a still-absent root → warned again: the warning is keyed on the ROOT, not on whether the row is new, the upsert moving the population R2 reads exactly as a first set does | `spec:§6.2` (rev 3.85), #171 |
-| TC-PATH-48 | E-PATH / Creation, the missing-root warning | contract | cli | default-scope class at an absent root → the warning names the row `CLASS`, without the trailing `@` the overlap warning prints for the same row (#197), so the warning and the R2 line the operator meets next name it identically | `spec:§6.2` (rev 3.85), #171, #197 |
+| TC-PATH-48 | E-PATH / Creation, the missing-root warning | contract | cli | default-scope class at an absent root that also overlaps → BOTH warnings name the row `CLASS`, without a trailing `@`, the overlap warning having been routed through `dictToken` (#197), so the two warnings and the R2 line the operator meets next name the row identically | `spec:§6.2` (rev 3.85), #171, #197 |
 | TC-PATH-49 | E-PATH / Invariants (b) | contract | cli | warned `paths set` at an absent root → `verify` red on R2 for that row; the directory is then created → `verify` green: the arc the warning announces, and the reason the row's red is the stated contract rather than a defect | `spec:§5.2` (rev 3.85), `spec:§7` R2, #171 |
 | TC-PATH-50 | E-PATH / Creation, the missing-root warning | contract | cli | a regular FILE at the root path → no warning, exit 0: the predicate is R2's `os.Stat` verbatim, and R2 does not report that row either; tightening it is a change to R2's predicate and is not this amendment's | `spec:§7` R2, #171 |
 | TC-PATH-51 | `E-PATH / paths move --with-files, the transport condition` | contract | unit | root inside a git repository holding one tracked file and one untracked sibling → `moveFiles` → the `git mv` transport: both files at the destination, the tracked one staged as a rename (`R  <old>/… -> <new>/…`), the untracked one carried along and still untracked — one tracked path under the root is the whole precondition | `spec:§6.2` (rev 3.95), #38 |
@@ -3666,7 +3672,7 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 45: **1721 cases** across 28 section prefixes —
+As of revision 46: **1721 cases** across 28 section prefixes —
 `contract` 1507, `char` 178, `regression` 36, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |

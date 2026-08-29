@@ -64,11 +64,12 @@ stderr '^warning: notes root "docs/notes-moved" does not exist \(R2 reports it u
 
 # --- TC-PATH-48: the token is the row's own spelling, not `CLASS@` ---
 # One call prints both warnings about the same default-scope row, so the two
-# spellings sit on adjacent lines: the overlap warning's historical `research@`
-# (task #197, a defect in a shipped message this amendment does not touch) and
-# this warning's `research`, which is what R2 will name next.
+# spellings sit on adjacent lines and are now the SAME spelling: `research`,
+# which is what R2 will name next. The overlap warning's historical `research@`
+# was task #197 and is fixed — both warnings route the token through
+# `dictToken`.
 expectexit 0 selftracked paths set research docs/research/sub/deeper
-stderr '^warning: research@ root "docs/research/sub/deeper" overlaps'
+stderr '^warning: research root "docs/research/sub/deeper" overlaps'
 stderr '^warning: research root "docs/research/sub/deeper" does not exist'
 
 # --- TC-PATH-50: a regular FILE at the root path does not warn ---
