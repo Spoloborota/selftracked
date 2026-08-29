@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.113 — for owner review.**
+Status: **DRAFT, revision 3.114 — for owner review.**
 
 ## Revision history
 
@@ -1091,7 +1091,28 @@ and the writer-less-pipe-as-empty-corpus behaviour it landed are unchanged.
 bump, no new verb, no new flag, no `--json` document changes
 (`import-bounds-the-corpus-it-reads`, §6.2, §6.1; task **#187**, split from
 **#84**)
-(rev 3.113) → this revision.
+(rev 3.113) → the generated pre-commit refuses to overwrite a pulled dump:
+past the rc triage it ran `dump`, `state` and `git add` unconditionally while
+`verify --fast` skips R1, so in the externally-changed state it silently
+performed the **local-DB-is-good** move §8.4 reserves for the operator, on a
+commit made for an unrelated reason (tension `T-21`). It now asks
+`prime --json` before the overwrite — the read-only implementation of §8.4's
+own three-way comparison, so crash residue is not a false refusal — and on
+`"dump_divergence":true` **refuses the commit, exit 1**, with a message that
+names both recoveries in §8.4's own words (`load --force` with its discard,
+`dump` with "discards nothing", then `verify`, the `state` its R1 may name,
+and the commit) and says in as many words that **the hook chose neither**; a
+`prime` that does not complete takes the rc-triage's "did not complete"
+class. §9's block, the template, its golden and this repository's installed
+hook carry the same bytes; §7's R1-heals clause gains the qualifier that the
+healing holds in the non-divergent state only. `SELFTRACKED_SKIP=1` still
+exits before the check and overwrites nothing by running nothing; `dump`
+stays exempt by design, since it **is** the local-DB-is-good recovery. No
+rule changes partition, no gate is widened, no schema change, no
+schema-version bump, no new verb, no new flag, no `--json` document change
+(`the-hook-refuses-to-overwrite-a-pulled-dump`, §7, §8.4, §9; task **#185**,
+the residue #46's triage named)
+(rev 3.114) → this revision.
 
 ## Markers and provenance
 
@@ -2275,9 +2296,11 @@ detection rules, R12's forgery signature among them, DO run at the commit
 boundary. Full Stage 1 runs in `verify` proper and CI. **A red only full
 `verify` can see therefore does not fail a commit.** Four red-capable rules
 sit outside the fast set — R1, R2, R3, R5 — and R1 is healed by the hook
-itself, which regenerates and stages the dump/`STATE.md` pair immediately
-after the gate (§9), so a commit made while R1 was red still carries a fresh
-pair; R2, R3 and R5 commit cleanly and stay red afterwards, which is why the
+itself **in the non-divergent state**, which regenerates and stages the
+dump/`STATE.md` pair immediately after the gate (§9), so a commit made while
+R1 was red still carries a fresh pair; **in the externally-changed state the
+hook refuses instead (§8.4), and no commit is made at all**; R2, R3 and R5
+commit cleanly and stay red afterwards, which is why the
 sentence above names CI and not the gate. A project that wants that residue
 re-checked runs full `verify` against **its own tracked tracker** in CI —
 materializing the database from the tracked dump with `load`, the database
@@ -2568,7 +2591,13 @@ mechanically, not by hope:
   DB-side only and does **not** write the dump (§8.6) — nothing may
   overwrite a pulled dump before the divergence is reconciled.
 - `prime` performs the same comparison read-only and reports
-  `"dump_divergence": true` so a session starts knowing (§11.1).
+  `"dump_divergence": true` so a session starts knowing (§11.1). The
+  generated pre-commit is a **reader** of that report: before it regenerates
+  and stages the tracked pair (§9) it asks `prime`, and in the
+  externally-changed state it **refuses the commit**, naming both recoveries
+  and choosing neither — the invariant above binds the hook as it binds a
+  write verb, and a hook that overwrote and warned would have made the
+  operator's choice for them.
 - True two-writer accidents (the axiom violated) surface as textual merge
   conflicts in `dump.sql` or duplicate-PK `load` failures — loud by
   construction; no auto-merge driver is shipped, deliberately.
@@ -2966,6 +2995,10 @@ if [ "$rc" = 1 ]; then
   echo "selftracked: verify RED in the --fast partition — 'selftracked verify' for details and for the rules this gate skips (serialization; filesystem/git); SELFTRACKED_SKIP=1 bypasses ONCE (recorded)" >&2; exit 1
 elif [ "$rc" != 0 ]; then
   echo "selftracked: verify did not complete (rc=$rc — interrupted or environment failure) — re-run; not bypassable as RED" >&2; exit 1
+fi
+divergence=$(selftracked prime --json) || { echo "selftracked: prime did not complete (rc=$? — the divergence check could not run) — re-run; not bypassable as RED" >&2; exit 1; }
+if printf '%s' "$divergence" | grep -q '"dump_divergence":true'; then
+  echo "selftracked: the tracked dump changed under this database (a pull or a checkout) — refusing to overwrite it; this hook chose neither recovery and the choice is yours: if the tracked dump is the good side run 'selftracked load --force' (it replaces the local database, discarding every unsynced local write), if the local database is the good side run 'selftracked dump' (it discards nothing), then 'selftracked verify' and the 'selftracked state' its R1 may name, then commit; 'selftracked prime' says what this database holds" >&2; exit 1
 fi
 selftracked dump  || { echo "selftracked: dump refresh FAILED — aborting commit" >&2; exit 1; }
 selftracked state || { echo "selftracked: STATE.md refresh FAILED — aborting commit" >&2; exit 1; }

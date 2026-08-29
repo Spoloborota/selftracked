@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 58, 2026-08-29.
+Revision 59, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -910,6 +910,28 @@ no verb produces. The residual is stated and untested by decision — a failing
 which is an infrastructure error that names itself, and injecting a rename
 failure needs scaffolding this suite does not have. §13's counts are recomputed
 by the script, which also checks them.
+
+Revision 59 records the amendment
+`the-hook-refuses-to-overwrite-a-pulled-dump` (spec rev 3.114, task **#185**):
+past the rc triage the generated pre-commit ran `dump`, `state` and `git add`
+unconditionally, and `verify --fast` skips R1, so in the externally-changed
+state it performed the local-DB-is-good move §8.4 reserves for the operator —
+tension `T-21`. The hook now asks `selftracked prime --json` before the
+overwrite and refuses the commit on `"dump_divergence":true`. **One row is
+RECLASSIFIED and one is ADDED.** `TC-PAIR-30` moves `char` → `contract`: it
+pinned the overwrite as observed behaviour, and it now asserts the mandated
+chain — divergent state, hooks activated, `git commit` refused at exit 1, the
+message naming both recoveries, and `.selftracked/dump.sql` and `STATE.md`
+untouched **and unstaged**. The staging half is not decoration: the defect is
+the overwrite, so a row asserting only the exit code would go green against a
+hook that refused *after* `git add`. `TC-HOOKS-57` is added beside
+`TC-HOOKS-56`, the precedent for a wording contract that fails separately from
+an exit contract; it pins the phrases an operator needs and nothing about the
+exit, which `TC-PAIR-30` owns. `TC-PAIR-29` is **not** moved: it pins a bare
+`selftracked state` in the same state (`SS-49`), which this amendment does not
+touch, and neither are the eleven rc-triage rows of §5.6 — the new check sits
+after the triage and answers non-divergently for them. §13's counts are
+recomputed by the script, which also checks them.
 
 
 ## 1. How to read this document
@@ -2916,6 +2938,7 @@ defect verdict.
 | TC-HOOKS-54 | `E-HOOKS / §7.6.1 (R11 must-not-match: trailing inline comment)` | contract | unit | same layout, wrappers whose only reference sits after an inline `#` on a LIVE line → R11 → warns per hook. The case a line-starts-with-`#` filter plus a substring search gets wrong | spec:§7 R11, spec:§16 |
 | TC-HOOKS-55 | `E-HOOKS / §7.6.1 (R11 unrelated hook)` | contract | unit | same layout, wrappers running an unrelated tool and naming no counterpart → R11 → warns per hook. §7's variant table names the unrelated hook as a must-warn row | spec:§7 R11, spec:§16 |
 | TC-HOOKS-56 | `E-HOOKS / field 3 (rc triage) — what the RED refusal says` | contract | unit | hooks activated, `rc = 1` → the refusal message names the partition the gate ran (`RED in the --fast partition`) **and** the rule classes it skipped (`serialization; filesystem/git`), **and** still carries the bypass hint (`SELFTRACKED_SKIP=1 bypasses ONCE`): a green gate is a weaker statement than a green `verify`, and an assertion pinning only one of the three would go green against a message that dropped the others. Topic and those phrases; TC-HOOKS-32 keeps the exit contract, so wording and refusal fail separately | spec:§7, spec:§9, `#46` |
+| TC-HOOKS-57 | `E-HOOKS / §8.4 divergence check — what the refusal says` | contract | unit | hooks activated, `prime --json` reporting `"dump_divergence":true` → the refusal message states that the tracked dump changed under this database, names `selftracked load --force` **with its discard** ("discarding every unsynced local write"), names `selftracked dump` with "discards nothing", and says the hook **chose neither** recovery: §8.4 reserves the direction for the operator, and a message naming one recovery would make the choice by omission. Topic and those phrases only; `TC-PAIR-30` keeps the exit and non-overwrite contract, so wording and refusal fail separately | spec:§8.4, spec:§9, `#185` |
 
 ### 5.7 TC-SCAF — E-SCAFFOLD (the reference §7.7)
 
@@ -3040,7 +3063,7 @@ write that creates an entity (high-water bumps) / a write that creates none
 | TC-PAIR-27 | `PAIR / externally changed (the divergence case) × a write verb starts` | contract | cli | tracked dump rewritten under the tracker → any write verb → refused **before any write**, the refusal naming both recoveries and the selecting test. The records-nothing exception of TC-PAIR-03/17 (§6.2's "records NOTHING" sentence, amendment `terminal-epics-refuse-reopening-writes`, asserted by TC-REG-28) does **not** reach this row: the divergence check precedes the transaction that decides to record nothing, so `criteria check` on a terminal epic refuses here like every other write verb — assert it in that shape | spec:§8.4, spec:§6.2 |
 | TC-PAIR-28 | `PAIR / externally changed (the divergence case) × dump` | contract | cli | divergent state → `dump` → runs: re-derives the dump from the database and rewrites the sidecar, the sanctioned local-DB-is-good recovery | spec:§8.4 |
 | TC-PAIR-29 | `PAIR / externally changed (the divergence case) × state` | char | cli | divergent state → `state` → pin whether it runs or refuses, and with what code and exit | SS-49 |
-| TC-PAIR-30 | `PAIR / externally changed (the divergence case) × pre-commit hook` | char | cli | divergent state, hooks activated → `git commit` → pin the observed chain: `verify --fast` skips R1, no red rc arises, and `dump`/`state`/`git add` run unconditionally, performing the local-DB-is-good move the operator never chose | T-21; spec:§8.4 |
+| TC-PAIR-30 | `PAIR / externally changed (the divergence case) × pre-commit hook` | contract | cli | divergent state, hooks activated → `git commit` → the commit is **refused, exit 1**; the refusal names **both** recoveries (`load --force` with its discard, `selftracked dump` with "discards nothing") and says the hook chose neither; `.selftracked/dump.sql` and `STATE.md` are **untouched (byte-identical) and unstaged** — the empty git index is the half an exit-code assertion misses, since a hook refusing *after* `git add` would satisfy the code alone. `verify --fast` still skips R1, so the refusal is the hook's own and not the gate's; `selftracked dump` then reconciles and the same commit succeeds | T-21; spec:§7, §8.4, §9; `the-hook-refuses-to-overwrite-a-pulled-dump` |
 | TC-PAIR-31 | `PAIR / externally changed (the divergence case) × pre-commit hook` | contract | cli | divergent state, `dump` (or `state`, or `git add`) made to fail → `git commit` → the commit aborts; a divergence itself is not one of those failures | spec:§9 |
 | TC-PAIR-32 | `PAIR / externally changed (the divergence case) × load` | char | cli | divergent state → plain `load` → pin the refusal (a database exists by definition of this state), the seam between "`load` is what runs after a divergence" and plain `load` refusing any existing DB | T-9; SS-28 |
 | TC-PAIR-33 | `PAIR / externally changed (the divergence case) × load` | contract | cli | divergent state, the tracked dump being the good side → `load --force` → the local DB state is discarded once the dump parses, the sidecar then records the loaded dump | spec:§8.4, spec:§8.5 |
@@ -4030,8 +4053,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 58: **1774 cases** across 28 section prefixes —
-`contract` 1549, `char` 177, `regression` 48, and no `pending` row left.
+As of revision 59: **1775 cases** across 28 section prefixes —
+`contract` 1551, `char` 176, `regression` 48, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4039,7 +4062,7 @@ As of revision 58: **1774 cases** across 28 section prefixes —
 | TC-CRIT | 89 | TC-DB | 75 |
 | TC-STORY | 113 | TC-SIDE | 55 |
 | TC-WLOG | 48 | TC-SKIP | 23 |
-| TC-TASK | 203 | TC-HOOKS | 56 |
+| TC-TASK | 203 | TC-HOOKS | 57 |
 | TC-TLINK | 46 | TC-SCAF | 46 |
 | TC-ART | 49 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |

@@ -29,6 +29,18 @@ case "$1" in
       exit 0
     fi
     exit 0 ;;
+  prime)
+    # The hook greps the compact --json for "dump_divergence":true (§8.4);
+    # STUB_DIVERGENT selects the answer, STUB_PRIME_RC the did-not-complete
+    # class. The default is the NON-divergent answer, so every pre-existing
+    # branch row keeps testing what it names.
+    if [ "${STUB_PRIME_RC:-0}" != 0 ]; then exit "${STUB_PRIME_RC}"; fi
+    if [ "${STUB_DIVERGENT:-0}" = 1 ]; then
+      printf '%s' '{"ref":"","dump_divergence":true,"totals":{}}'
+    else
+      printf '%s' '{"ref":"","dump_divergence":false,"totals":{}}'
+    fi
+    exit 0 ;;
   dump)  exit ${STUB_DUMP_RC:-0} ;;
   state) exit ${STUB_STATE_RC:-0} ;;
   stale) exit ${STUB_STALE_RC:-0} ;;
@@ -170,6 +182,41 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 				"bypasses ONCE",
 			},
 		},
+		{
+			// Amendment `the-hook-refuses-to-overwrite-a-pulled-dump`: the
+			// externally-changed state is the operator's choice to make
+			// (§8.4), so the hook refuses instead of overwriting, and its
+			// message names BOTH recoveries and says it chose neither.
+			"divergent pair refuses the commit (T-21)",
+			map[string]string{"STUB_DIVERGENT": "1"},
+			true, true, 1,
+			[]string{
+				"the tracked dump changed under this database",
+				"chose neither recovery",
+				"'selftracked load --force'",
+				"discarding every unsynced local write",
+				"'selftracked dump' (it discards nothing)",
+			},
+		},
+		{
+			// A divergence check that could not run is not evidence the tree
+			// is safe — the rc-triage's own "did not complete" class.
+			"prime did not complete (T-21)",
+			map[string]string{"STUB_PRIME_RC": "2"},
+			true, true, 1,
+			[]string{"prime did not complete", "not bypassable as RED"},
+		},
+		{
+			// Crash residue: the sidecar is stale but the tracked dump equals
+			// the database's serialization, so `prime` reports false and the
+			// commit must still succeed. Without this leg a check that
+			// refused on a bare sidecar mismatch would pass every other
+			// assertion here and block every commit after a crash.
+			"crash residue still commits (T-21)",
+			map[string]string{"STUB_DIVERGENT": "0"},
+			true, true, 0,
+			[]string{"staged refreshed dump.sql + STATE.md"},
+		},
 		{"dump fails (INV-430)", map[string]string{"STUB_DUMP_RC": "1"}, true, false, 1, []string{"dump refresh FAILED"}},
 		{
 			"state fails (INV-431)",
@@ -204,6 +251,76 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestPreCommitDivergenceLeavesThePairAlone pins the half an exit code
+// cannot: in the externally-changed state the generated pre-commit must
+// leave `.selftracked/dump.sql` and `STATE.md` byte-identical AND unstaged.
+// The defect T-21 records is the overwrite, so a test asserting only exit 1
+// would go green against a hook that refused AFTER `git add`. The
+// crash-residue sub-test carries the stale sidecar the state is made of.
+func TestPreCommitDivergenceLeavesThePairAlone(t *testing.T) {
+	const dumpBytes = "-- the pulled dump\n"
+	const stateBytes = "# the pulled STATE\n"
+
+	setup := func(t *testing.T) (string, string) {
+		t.Helper()
+		work := newRepo(t)
+		hook := writeHookFile(t, work, "pre-commit")
+		must(t, os.MkdirAll(filepath.Join(work, instanceDir), 0o750))
+		must(t, os.WriteFile(filepath.Join(work, instanceDir, dumpFile), []byte(dumpBytes), 0o644))
+		must(t, os.WriteFile(filepath.Join(work, stateFile), []byte(stateBytes), 0o644))
+		// A sidecar naming some other bytes: stale in both legs below; what
+		// separates them is only what `prime` concludes about the database.
+		must(t, os.WriteFile(filepath.Join(work, instanceDir, "dump.hash"),
+			[]byte(sha256Hex("different bytes")+"\n"), 0o644))
+		return work, hook
+	}
+	readBack := func(t *testing.T, work string) (string, string) {
+		t.Helper()
+		d, err := os.ReadFile(filepath.Join(work, instanceDir, dumpFile))
+		must(t, err)
+		s, err := os.ReadFile(filepath.Join(work, stateFile))
+		must(t, err)
+		return string(d), string(s)
+	}
+	staged := func(t *testing.T, work string) string {
+		t.Helper()
+		cmd := exec.Command("git", "diff", "--cached", "--name-only")
+		cmd.Dir = work
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git diff --cached: %v: %s", err, out)
+		}
+		return string(out)
+	}
+
+	t.Run("divergent: pair untouched and unstaged", func(t *testing.T) {
+		work, hook := setup(t)
+		env := map[string]string{"STUB_DIVERGENT": "1"}
+		_, stderr, code := runScript(t, hook, work, env, withStub(t, true))
+		if code != 1 {
+			t.Fatalf("exit = %d, want 1 (stderr: %s)", code, stderr)
+		}
+		if d, s := readBack(t, work); d != dumpBytes || s != stateBytes {
+			t.Errorf("the refusal must not rewrite the pair; dump=%q state=%q", d, s)
+		}
+		if got := staged(t, work); strings.Contains(got, instanceDir) || strings.Contains(got, stateFile) {
+			t.Errorf("the refusal must stage nothing; git index holds: %s", got)
+		}
+	})
+
+	t.Run("crash residue: the commit still proceeds", func(t *testing.T) {
+		work, hook := setup(t)
+		env := map[string]string{"STUB_DIVERGENT": "0"}
+		_, stderr, code := runScript(t, hook, work, env, withStub(t, true))
+		if code != 0 {
+			t.Fatalf("exit = %d, want 0 (stderr: %s)", code, stderr)
+		}
+		if !strings.Contains(stderr, "staged refreshed dump.sql + STATE.md") {
+			t.Errorf("crash residue must still reach the staging echo; got: %s", stderr)
+		}
+	})
 }
 
 // TestGeneratedPostCommitWarnings covers the warn-only post-commit
