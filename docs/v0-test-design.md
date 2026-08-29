@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 41, 2026-08-29.
+Revision 42, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -545,6 +545,16 @@ citing cells now match the amended §3.2 and which closes rider task
 positive-integer domain refused in-domain at exit 1, is the row it now
 points at and is **not** rewritten; §13's counts are recomputed by the
 script and are unchanged, the row count being unmoved.
+
+Revision 42 records the amendment `the-design-gate-reads-its-own-summary`
+(spec rev 3.98), applied spec and script together. **One row is ADDED and
+none is rewritten or reclassified**: `TC-OBS-127` (contract, task **#202**)
+sits beside the doc-links gate's `TC-OBS-120`–`TC-OBS-122`, asserting that
+the S4 gate now compares §13's stated figures with the figures its own scan
+computes and that its red fixture plants four distinct defects — a stale
+total, a stale per-prefix row, a stale "as of" revision and a duplicated
+anchor. §13's counts are recomputed by the script — which, from this
+revision on, also **checks** them.
 
 ## 1. How to read this document
 
@@ -3111,6 +3121,7 @@ tracker and then verified — rather than by driving a verb.
 | TC-OBS-120 | this reference §9 / `make gates` — the doc-links step | contract | cli | the file list is the **tracked set**, `git ls-files '*.md'`, not a directory walk: a broken relative link in a tracked file is red; a listed file the work tree no longer holds (an unstaged deletion) is skipped rather than read; and a root that is not a git work tree makes the gate **refuse** rather than report success | spec:§16 |
 | TC-OBS-121 | this reference §9 / `make gates` — the doc-links step | contract | cli | the check states its own ceiling: external URLs and `mailto:` are out of scope (gates run without network), an anchor is stripped before the target is resolved, and a reference-style link (`[text][ref]`) is **not matched** — the limit the script's own header carries, so adding one silently escapes the check | spec:§16 |
 | TC-OBS-122 | this reference §9 / `make gates` — the doc-links step | contract | cli | the red fixture: on a scratch git work tree it builds itself, identity exits 0, one deliberately broken relative link exits non-zero **naming the file**, and an **untracked** file carrying a broken link leaves the gate green — the assertion that pins the tracked-set list rather than restating it; no tracked file is read, written or diffed | spec:§16 |
+| TC-OBS-127 | this reference §9 / `make gates` — the design-counts step | contract | cli | the stated side is compared with the computed side, and the red fixture proves it: an unmodified copy exits 0, while a planted stale total, a planted stale per-prefix row, a planted stale "as of" revision and a planted **duplicate** anchor each exit non-zero **naming the disagreeing or duplicated field** — four plants, since a check reading only the prose sentence passes the first and a check ignoring multiplicity passes the fourth. Absence fails closed: a missing heading, sentence, table header or numeric field is a violation naming the field, never a skip. The narrative paragraphs are **not** compared, by the step's own stated ceiling | spec:§16 |
 | TC-OBS-94 | this reference §9 / `verify` — R17, the control-character clause | contract | unit | crafted dump seating `\x01` inside an epic `goal` and DEL inside a story `title`, LOADED by plain `load` with no `--force` → full `verify` → red, R17 naming the row, the column, the byte as `0x01`/`0x7f` and the offset in runes. The fixture's hostile bytes are constructed from escaped Go literals, so no tracked file stores a raw control character | spec:§7 R17, §8.1 |
 | TC-OBS-95 | this reference §9 / `verify` — R17, the NUL clause | contract | unit | the same door seating a NUL-PREFIXED goal → `SELECT LENGTH(goal)` reads **0** while the stored bytes are the whole value → R17 red naming `0x00` at rune 0. This is the case a pure-SQL predicate cannot see, and therefore the one that proves the verdict is computed in Go | spec:§7 R17 |
 | TC-OBS-96 | this reference §9 / `verify` — R17, the grammar clause | contract | unit | a loaded slug `Not_Kebab` → R17 red naming §4's kebab grammar; the value arrived through a door that validates statement shape and no value domain | spec:§7 R17, §4 |
@@ -3589,8 +3600,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 41: **1707 cases** across 28 section prefixes —
-`contract` 1493, `char` 178, `regression` 36, and no `pending` row left.
+As of revision 42: **1708 cases** across 28 section prefixes —
+`contract` 1494, `char` 178, `regression` 36, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3603,7 +3614,7 @@ As of revision 41: **1707 cases** across 28 section prefixes —
 | TC-ART | 48 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 55 | TC-DIM | 74 |
-| TC-META | 55 | TC-OBS | 126 |
+| TC-META | 55 | TC-OBS | 127 |
 | TC-EVENT | 49 | TC-IMP | 87 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |

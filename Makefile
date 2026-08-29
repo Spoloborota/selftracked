@@ -137,8 +137,13 @@ check-doc-links: ## Fail when a relative link in a tracked markdown file does no
 # manifest entry may name. Running it with --manifest keeps the two files from
 # drifting apart — an id with no design row, or one outliving a DONE task,
 # fails here rather than at the landing that trips over it.
+# The fixture first, then the check, for the reason above: a check nobody is
+# obliged to run is not a gate, and this one was exactly that until it joined
+# the target. The fixture copies the tracked design document read-only —
+# no tracked file is written or diffed.
 .PHONY: check-test-design
-check-test-design: ## Recompute the test design's counts and assert the expected-fail manifest
+check-test-design: ## Recompute the test design's counts, compare them with section 13, and assert the expected-fail manifest
+	./scripts/check-test-design-fixture.sh
 	python3 scripts/check-test-design.py --manifest test/expected-fail.txt
 
 .PHONY: probe-gofix

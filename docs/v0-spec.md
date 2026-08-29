@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.97 — for owner review.**
+Status: **DRAFT, revision 3.98 — for owner review.**
 
 ## Revision history
 
@@ -728,7 +728,25 @@ change, no new verb, no new flag, no `--json` document changes
 (`a-closed-vocabulary-value-is-a-verb-refusal`, §3.2, §6.1; owner ruling of
 **2026-08-13** on task #170, Option A, re-derived against the current tree
 at drafting)
-(rev 3.97) → this revision.
+(rev 3.97) → the design gate reads its own summary: the S4 gate
+recomputed the test design's counts from its case rows, printed them,
+and never compared them with the figures §13 states — so a total, a
+class count or a per-prefix row copied in by hand could go stale and
+`make gates` still reported success, which is how a sentence claiming
+1689 cases survived above a table holding 1707. The gate now compares
+the stated revision, the total, the prefix count, the three class
+counts and the per-prefix table in both directions, fails closed when
+a field cannot be found or is found twice, and states what it
+deliberately does not compare — the `pending`-flip and
+`regression`-provenance narratives, which carry no machine-readable
+figure. §16 states it as a battery entry, the target runs a red fixture
+before the check the way `check-copies` and `check-doc-links` do, and
+the fixture plants four distinct defects because one plant proves only
+one half of the comparison. No `verify` rule moves, no schema change,
+no new verb, no new flag, no `--json` document changes, and CI is
+unchanged — the gates job already invokes the target
+(`the-design-gate-reads-its-own-summary`, §16; task **#202**)
+(rev 3.98) → this revision.
 
 ## Markers and provenance
 
@@ -3226,6 +3244,51 @@ Open: none.
   repository's* discipline rather than the tool's behaviour, and it
   builds its own scratch tree — no tracked file is read, written or
   diffed by the fixture.
+- **Design-counts step** (amendment
+  `the-design-gate-reads-its-own-summary`): `make gates` fails when the
+  test design's traceability section states a figure the document's own
+  case rows do not carry. It runs inside `gates`, not as a separate
+  ritual — this section's standing rule that a check nobody is obliged
+  to run is not a gate. Three properties are normative. (1) The
+  **computed side and the stated side are compared, not merely both
+  produced.** The gate has always recomputed the counts from the case
+  rows and printed them; a human then copied them into the section's
+  prose, and the copy was checked by nothing, so a stale total sat
+  three lines above the table that refuted it and the gate reported
+  success. Compared now: the stated revision against the document's own
+  revision line, the total case count, the prefix count, the per-class
+  counts, and the per-prefix summary table **in both directions** — a
+  prefix the table omits and a prefix the table invents are each a
+  failure, since a one-directional comparison goes green on a deleted
+  row. (2) The check **fails closed on absence and on multiplicity, and
+  states its ceiling.** Each of the six anchors this step reads — the
+  "As of revision" line, the totals sentence, the class line, the table
+  header, the per-prefix rows as a block, and the `pending`-clause
+  sentence — must be **present exactly once**, parsed from section 13's
+  text only (its `## 13` heading to the next `## ` heading, not the rest
+  of the document). A section whose heading, sentence, table header or
+  any one numeric field cannot be found is a failure naming the field,
+  never a skip; an anchor found twice inside section 13 is a separate,
+  named failure, not a silent match on the first occurrence. A check
+  that switches itself off when the text is reworded, or that trusts
+  whichever copy it finds first, restores the defect at the moment the
+  reword makes it likely. What is deliberately **not** compared is the
+  section's narrative — which tasks' rows flipped out of `pending`, and
+  which amendments each `regression` row traces to — because neither
+  carries a machine-readable figure to diff against, and inventing one
+  by parsing prose would buy a fragile check with a wording freeze.
+  Those paragraphs stay human-maintained and a review, not this gate,
+  is what judges them. (3) A **red fixture proves it fails**: on a
+  scratch copy of the document under its own temporary directory, an
+  unmodified copy exits 0, and a planted stale total, a planted stale
+  per-prefix row, a planted stale "as of" revision and a planted
+  **duplicate** anchor each exit non-zero **naming the disagreeing or
+  duplicated field** — four plants rather than one, because a check
+  reading only the prose sentence passes the first three and a check
+  that ignores multiplicity passes the fourth. The fixture writes no
+  tracked file; it copies the tracked document read-only and plants
+  every defect in the copy, so no run can strand a mutilated document
+  in the work tree.
 - Implementation-phase re-verification of research-pass findings before
   reliance (each currently documented, with method, in
   `docs/research/2026-07-18-sqlite-advanced-features.md`): driver
