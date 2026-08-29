@@ -6,7 +6,7 @@
 # go.mod `toolchain` directive only ever upgrades a newer local install, it
 # never downgrades one.
 
-export GOTOOLCHAIN := go1.26.5
+export GOTOOLCHAIN := go1.26.6
 export CGO_ENABLED := 0
 
 GO      := go
