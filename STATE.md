@@ -8,12 +8,14 @@ _none_
 
 ## Task queue
 
-- open: 25
+- open: 26
 - in review: 4
 - needs triage: 0
 
 ## Recent activity
 
+- `2026-08-29T15:47:44Z` #211 set-status: Triaged on creation: sibling of #182, rides its amendment (pile 4, P5).
+- `2026-08-29T15:47:40Z` #211 create: rel tree accepts an unknown task ref silently: 0 rows, exit 0, the same existence gap log has (#182); note: Found by the #182 context pass (2026-08-29): internal/verb/relations.go rel tree parses the ref and queries relations with no existence check, while rel add already refuses an unknown endpoint. Same file, same silent-exit-0 shape as #182; route: the same amendment as #182 lands one existence check (owning-table lookup, not an events count) on both read verbs, not-found exit 1 like show.
 - `2026-08-29T15:45:25Z` #197 set-status: Landed in dcba7b2 (fix flow, no amendment: docs/v0-spec.md section 6.2 pins no overlap-warning format). overlapWarning now renders the token through dictToken (bare for the default scope, class@scope otherwise), matching missingRootWarning, R2 and the events rows; TC-PATH-48 and its txtar re-pinned; test-design rev 46. Verified by a fresh reviewer: go test, check-test-design.py, make gates all exit 0; throwaway demo prints the bare token. Residue not taken: the byte-identical classScope copy in internal/verify (dedupe only, both render bare).
 - `2026-08-29T11:01:31Z` #210 set-status: Triaged on creation: owner directed the research 2026-08-29 and asked for the backlog entry; route decided by the research.
 - `2026-08-29T11:01:31Z` #209 set-status: Triaged on creation: owner directed the research 2026-08-29 and asked for the backlog entry; route decided by the research.
@@ -22,5 +24,3 @@ _none_
 - `2026-08-29T11:00:20Z` #208 set-status: Triaged on creation: owner directed the research 2026-08-29 and asked for the backlog entry; route decided by the research (option i).
 - `2026-08-29T11:00:20Z` #208 create: link accepts a tag-shaped artifact relpath: no door refuses \< or \&, only the STATE.md sink (#201) escapes them; note: Design question from the-projection-escapes-the-reference-it-prints (#201), researched 2026-08-29 (owner-directed): the link door validates class/scope/relpath only for UTF-8, control chars and length (artifactRef/artifactBounds, internal/verb/artifacts.go); spec section 4 bounds a relpath at 1-512 runes with no character class; R17 has no ident on events.entity. Measured on this tracker: 4 relpaths, 250 distinct entities, none with \< or \&. Recommended route (i): refuse exactly \< and \& in class, scope and relpath at artifactRef (usage, exit 1, existing shape) — the same two glyphs section 11.1 escapes — via a small amendment: section 4 token sentence, section 6.2 link row clause, test-design rows; NOT a full RelpathShape grammar (would refuse spaced/Unicode filenames). An R17 ident for entity stays out until a door refuses (detection without a repair path).
 - `2026-08-29T10:45:06Z` #203 set-status: Amendment epics-created-at-is-bounded-and-shaped: proposal ee67a96, applied 5ea3cb8 (spec 3.101, entity-ref rev 27, test-design rev 45). checkBounds on the explicit created_at and on the close_sweep-derived anchor; R17 canonTimeDefect (parse + reformat) on epics.created_at; the other five date columns are the owner's fork (close_sweep is day-only on every CLOSED epic). Critic round: A-1 MAJOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
-- `2026-08-29T10:26:33Z` #201 set-status: Amendment the-projection-escapes-the-reference-it-prints: proposal f34cdbd, applied eaa47ff (spec 3.100, test-design rev 44). The entity span is escaped after its clip; a lawful link+archive with a tag-shaped relpath now renders \\<; R17 still does not shape-check entity (characterization test) — the link-door relpath grammar and an R17 ident are the owner's fork. Critic round: A-1 MAJOR + B-3 MINOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
-- `2026-08-29T10:15:41Z` #204 set-status: Amendment the-idle-anchor-has-a-reader: proposal 9cd2ae5, applied dedf728 (spec 3.99, entity-ref rev 26, test-design rev 43). created_at surfaced by epic show and show epic:SLUG, text and JSON; epic list/prime unchanged. Critic round: B-2 MAJOR cross-reference + A-1 MINOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
