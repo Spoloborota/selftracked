@@ -8,12 +8,13 @@ _none_
 
 ## Task queue
 
-- open: 26
+- open: 25
 - in review: 4
 - needs triage: 0
 
 ## Recent activity
 
+- `2026-08-29T15:45:25Z` #197 set-status: Landed in dcba7b2 (fix flow, no amendment: docs/v0-spec.md section 6.2 pins no overlap-warning format). overlapWarning now renders the token through dictToken (bare for the default scope, class@scope otherwise), matching missingRootWarning, R2 and the events rows; TC-PATH-48 and its txtar re-pinned; test-design rev 46. Verified by a fresh reviewer: go test, check-test-design.py, make gates all exit 0; throwaway demo prints the bare token. Residue not taken: the byte-identical classScope copy in internal/verify (dedupe only, both render bare).
 - `2026-08-29T11:01:31Z` #210 set-status: Triaged on creation: owner directed the research 2026-08-29 and asked for the backlog entry; route decided by the research.
 - `2026-08-29T11:01:31Z` #209 set-status: Triaged on creation: owner directed the research 2026-08-29 and asked for the backlog entry; route decided by the research.
 - `2026-08-29T11:01:31Z` #210 create: epics.close_sweep is day-only from epic close, but import stores a corpus close_sweep raw and unnormalized — no R17 ident fits until import canonicalizes it; note: Design question from epics-created-at-is-bounded-and-shaped (#203), researched 2026-08-29 (owner-directed): epic close writes close_sweep as YYYY-MM-DD (internal/verb/epics.go, 6/6 on this tracker); import writes the corpus value verbatim with no normalization (internal/verb/import_insert.go:453-456 — reproduced: a timestamp-shaped corpus close_sweep imports and stores as is, verify green). R10 never compares close_sweep lexically (rules_fs.go:376-383), so a mixed column mis-sorts nothing today. Route, two steps in one amendment: (1) import normalizes close_sweep to the day-only form the verb writes (or refuses a non-day value — decide at drafting, section 10); (2) R17 gets a separate day-only ident for close_sweep, empty allowed for non-CLOSED epics per the DDL CHECK. Canonicalizing the writer to a timestamp was rejected: section 8.6 has no data-m…
@@ -23,4 +24,3 @@ _none_
 - `2026-08-29T10:45:06Z` #203 set-status: Amendment epics-created-at-is-bounded-and-shaped: proposal ee67a96, applied 5ea3cb8 (spec 3.101, entity-ref rev 27, test-design rev 45). checkBounds on the explicit created_at and on the close_sweep-derived anchor; R17 canonTimeDefect (parse + reformat) on epics.created_at; the other five date columns are the owner's fork (close_sweep is day-only on every CLOSED epic). Critic round: A-1 MAJOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T10:26:33Z` #201 set-status: Amendment the-projection-escapes-the-reference-it-prints: proposal f34cdbd, applied eaa47ff (spec 3.100, test-design rev 44). The entity span is escaped after its clip; a lawful link+archive with a tag-shaped relpath now renders \\<; R17 still does not shape-check entity (characterization test) — the link-door relpath grammar and an R17 ident are the owner's fork. Critic round: A-1 MAJOR + B-3 MINOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T10:15:41Z` #204 set-status: Amendment the-idle-anchor-has-a-reader: proposal 9cd2ae5, applied dedf728 (spec 3.99, entity-ref rev 26, test-design rev 43). created_at surfaced by epic show and show epic:SLUG, text and JSON; epic list/prime unchanged. Critic round: B-2 MAJOR cross-reference + A-1 MINOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
-- `2026-08-29T09:59:05Z` #202 set-status: Amendment the-design-gate-reads-its-own-summary: proposal 71f3b69, applied 1de75a8 (spec 3.98, test-design rev 42). Six planted-stale cases go red naming the field and all pass against the pre-change script; fixture shellcheck/dash clean. Critic round: A-1, B-1 MAJOR + A-3, B-2 MINOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
