@@ -819,6 +819,58 @@ fresh-context re-run; the spec's revision line (`docs/v0-spec.md:13`) one
 revision higher with the matching history entry; and `docs/v0-test-design.md`
 one revision higher with its revision paragraph present.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Proposal `f34cdbd`; applying commit `eaa47ff` — five files, 118 insertions,
+20 deletions (`git show --stat eaa47ff`). Citations below are the **landed**
+ones, re-derived from the committed files.
+
+1. **`internal/state/state.go`, one render site.** `renderRecentActivity`'s
+   entity line (`:148`) now reads
+   `entity = textrules.EscapeMarkdown(textrules.Clip(entity, entityMax))`.
+   The `entityMax` doc comment (`:27-33`) is amended in place: "no reference
+   a verb could have written is ever **CLIPPED** here" (`:31`), plus "The
+   Markdown escape below does alter such a reference; the bound is not what
+   does it." (`:32-33`). The site comment at `:144-147` is rewritten to say
+   `at` and `event` render as stored while the two prose-reaching spans are
+   escaped after the clip.
+2. **Two new tests, landed as drafted.** `TestStateEscapesTheEventEntity`
+   (TC-OBS-128, `internal/state/render_bounds_test.go:177-196`) seeds an
+   empty-`detail` `archive` event with a tag-shaped entity, asserts the
+   escaped substring, no `\>`, no clip marker; its sibling's doc comment
+   (`:155-159`) is corrected to stop claiming `entity` renders as stored.
+   `TestR17DoesNotShapeCheckTheEventsEntity`
+   (`internal/verify/r17_test.go:331-345`) seeds the same tag-shaped
+   entity, runs both `verify` partitions, asserts zero findings — a
+   characterization test, not an aspiration.
+3. **`docs/v0-spec.md` 3.99 → 3.100** (`:13`, history at `:765-784`).
+   §11.1 now reads "escapes the **three** stored-text spans" (`:2838`),
+   still "exactly those two glyphs and exactly those three spans are in
+   scope" (`:2845-2846`). The identifiers clause is narrowed, landed
+   verbatim: "no value a verb could have written is ever **clipped** by
+   the renderer" (`:2865-2866`), with the escape named as its one
+   exception in the following parenthetical (`:2866-2872`).
+4. **`docs/v0-test-design.md` rev 43 → rev 44** (`:3`, paragraph at
+   `:575-590`). `TC-OBS-125` narrowed to drop `entity` (`:3206`);
+   `TC-OBS-128` added, contract/unit, citing `#201` (`:3208`). §13: **1716
+   cases** (`:3643`), `TC-OBS` row **128** (`:3657`).
+5. **Entity-ref untouched**; not among the five changed files.
+6. **`STATE.md` — zero-byte diff from `eaa47ff` itself** (`git show
+   --stat eaa47ff -- STATE.md` empty): no windowed entity carried `<`/`&`
+   at landing. The later bookkeeping commit `d912004` added its own
+   `set-status` row, unrelated to the render fix.
+
+**Choices, disclosed:** "altered" → "clipped" wording landed as drafted
+(choice 1); no `TC-REG` row (choice 3); slug not added to the escaped set
+(choice 2); entity-ref not touched (choice 4); the inherited
+`TC-OBS-126`-vs-`TC-OBS-125` comment mislabel
+(`internal/state/render_bounds_test.go:169`) left uncorrected (choice 5).
+
+**Residue → owner forks, open:** Fork 1 (relpath grammar at the `link`
+door), Fork 2 (R17 `ident:` for `events.entity`) — the characterization
+test pins the detection gap as a named fact. The `at` span's dormant
+residue is unchanged.
+
+**Verification status.** Independently verified: red before / green after
+in a scratch copy, then discarded. `make gates` exit 0. Bookkeeping
+`d912004` moved task **#201** to DONE and refreshed the dump/`STATE.md`.
