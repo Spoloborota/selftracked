@@ -754,9 +754,117 @@ field records the fresh-context re-run; and the spec's revision line
 (`docs/v0-spec.md:13`) reading one revision higher than 3.88 with the
 matching history entry.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved. Filled at application time with the **landed** line citations,
-the resolution of every unpinned choice above, the enumeration obligation
-5 requires (each old CI step and where it runs now), and the transcripts
-of the two red proofs (obligations 1 and 2).
+Recorded at application time, when the proposal's wording met the live
+documents. Proposal commit `b7ad03c`; applying commit `66fa0c6`, whose
+file list is `.github/workflows/ci.yml`, `Makefile`,
+`docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
+`docs/v0-test-design.md`, `scripts/check-doc-links-fixture.sh`,
+`scripts/check-doc-links.sh` and `scripts/check-pins.sh` — eight files,
+326 insertions, 57 deletions (`git show --stat 66fa0c6`). Every judgment
+call the two rulings and this proposal did not pin is declared here, and
+the line citations are the **landed** ones, re-derived from the committed
+files rather than trusted from drafting.
+
+1. **Revision 3.88 → 3.89**, the status line (`docs/v0-spec.md:13`) and
+   the history entry (`:559-575`) both. The entry states the premise —
+   one gate with two definitions, already text-different in the
+   modern-idiom check, missing `check-test-design`, `test-e2e` and
+   `binaries` entirely, duplicating `check-pins` and `check-copies` in a
+   second job, and the toolchain pin in three files with one guarded —
+   and what the landing does about each: the gates job runs `make
+   gates`, the `policy` job keeps only `probe-gofix`, and `check-pins`
+   compares the three pin copies. Both tasks (`#81`, `#79`) are named,
+   per unpinned choice 7.
+2. **Unpinned choice 1 taken as recommended: one step named `gates`
+   running `make gates`** (`.github/workflows/ci.yml:56-57`), inside the
+   `gates (${{ matrix.os }})` job (`:31`). The six prior hand-written
+   steps are gone; the step's own comment (`:44-55`) states that the
+   recipes carry what the steps carried, naming `CGO_ENABLED=1` inline
+   in `test`'s recipe as the reason the job-level `env` keeps
+   `CGO_ENABLED: "0"` (`:26`) unchanged.
+3. **Unpinned choice 2 taken as recommended: the `policy` job survives**
+   (`.github/workflows/ci.yml:131`), with one step —
+   `go fix exit-code behaviour on the pinned toolchain` (`:148-149`),
+   running `probe-gofix.sh`. Its header comment (`:132-137`) states what
+   it is now for: the leg for checks that deliberately do not ride the
+   gate target. The `dependency pins` and `installed copies` steps are
+   deleted; a comment in their place (`:151-153`) names `check-pins` and
+   `check-copies` as where they run now, discharging obligation 5 for
+   those two.
+4. **Unpinned choice 3 taken as recommended: `check-doc-links` sits
+   immediately after `check-copies`** in the `gates` prerequisite list
+   (`Makefile:155`,
+   `build vet test lint fix-check vuln check-pins check-copies
+   check-doc-links check-test-design test-e2e binaries`), and its own
+   target is the fixture-then-comparison shape `check-copies` has
+   (`Makefile:130-133`).
+5. **`scripts/check-doc-links.sh` landed as drafted**, plus one property
+   the proposal's "What changes" section did not spell out as its own
+   sentence but the test obligations implied: the script also refuses
+   when `git` itself is absent from `PATH` (`scripts/check-doc-links.sh:24-27`),
+   before the work-tree check (`:28-31`) — a gate that cannot run must
+   not report success covers the tool's absence, not only a non-repo
+   root. The ROOT argument (`:23`), the tracked-set file list collected
+   before the loop (`:37-39`), and the unstaged-deletion skip (`:40-44`)
+   all landed as proposed.
+6. **`scripts/check-doc-links-fixture.sh` landed as a new file** (108
+   lines, per `git show --stat`), modelled on
+   `scripts/check-installed-copies-fixture.sh` as proposed; it is what
+   `make check-doc-links` (`Makefile:131-133`) runs before the real gate.
+7. **Unpinned choice 4 taken as recommended: no new `check-pins-fixture.sh`
+   script.** The triple-pin clause is `scripts/check-pins.sh`'s clause
+   **1b** (`scripts/check-pins.sh:6-14` for the header, `:41-55` for the
+   code), proved red by a scratch root whose three copies disagree
+   (`fail "the toolchain pin disagrees across its three copies…"`,
+   `:53-55`) and by a missing copy (`:47-48`), both against the same
+   `$1`-relative resolution `check-pins.sh` already used for `go.mod`.
+8. **Unpinned choice 5 taken as recommended: the fixture builds its
+   scratch tree with `git init -q` plus `git add`, no commit** — the
+   index is what `git ls-files` reads, so no identity configuration is
+   needed anywhere in the fixture.
+9. **Unpinned choice 6 taken as recommended: three `TC-OBS` rows, no new
+   `E-SCAFFOLD` card column.** `TC-OBS-120`, `TC-OBS-121` and `TC-OBS-122`
+   (`docs/v0-test-design.md:2999-3001`) sit beside `TC-OBS-54`–`TC-OBS-57`,
+   one row per normative property — the tracked-set list with its refusal
+   and its unstaged-deletion skip, the check's stated ceiling, and the
+   red fixture. `docs/v0-entity-state-reference.md` gains one observation
+   row beside the drift-step row, as recommended
+   (`docs/v0-entity-state-reference.md:3487`). Document revision 32 → 33;
+   §13's counts were recomputed by `scripts/check-test-design.py`, never
+   by hand — **1688 cases**, `contract` 1478, `char` 178, `regression` 32,
+   no `pending` row left (`docs/v0-test-design.md:3458-3459`); the
+   revision-33 note recording the three additions is at `:441-452`.
+10. **Unpinned choice 7 taken as recommended: the history entry names
+    both tasks**, `#81` and `#79` (`docs/v0-spec.md:571-575`).
+11. **`docs/v0-entity-state-reference.md` rev 19 → 20, one row.** Its
+    revision note (`:348-353`) states the amendment and the two rulings;
+    the observation-table row is `:3487`, cited above.
+12. **The gate's own token permissions landed as stated: unchanged.** No
+    job in `.github/workflows/ci.yml` gained a `permissions:` block; the
+    top-level `contents: read` (`:22-23`) is what `gates` and `policy`
+    inherit, as the proposal said they would.
+13. **No schema change, no schema-version bump, no dump migrates, no new
+    verb, no new flag, no `--json` document change**; `internal/`,
+    `test/` and `cmd/` are untouched — every edited code file is a build
+    file, a workflow file or a script, matching the proposal's own
+    scoping.
+
+**Verification status.** Every post-condition in "Verification" above was
+re-run at application time and passed, with one exception: `make gates`
+exits **2**, not 0, on the `vuln` prerequisite —
+`govulncheck` reports `GO-2026-6090` and `GO-2026-5972` against the
+pinned `go1.26.5` Go stdlib (`go.mod:5`, `go version` on this machine
+also `go1.26.5`), both fixed upstream in `go1.26.6`. No `.go`, `go.mod`
+or `go.sum` file is in this commit's diff (obligation 13, restated), so
+the finding is a pre-existing toolchain-pin exposure independent of this
+change, not a regression it introduced; the toolchain fork this raises —
+bump the pin now versus wait for a scheduled bump — is put to the owner
+rather than decided here. Obligation 9 in "Test obligations" (a green CI
+run of the applying commit) is **still pending**: it is CI's own report
+to make, not something a local re-run can substitute for. Both rulings'
+tracker rows (`#81`, `#79`) therefore stay open past this addendum: their
+close is recorded once `make gates` is green (the vuln fork resolved) and
+the CI run against `66fa0c6` (or its successor) has reported green, not
+before.
