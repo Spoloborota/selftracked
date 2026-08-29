@@ -15,7 +15,10 @@
 package surface_test
 
 import (
+	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,6 +27,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Spoloborota/selftracked/internal/schema"
 	"github.com/Spoloborota/selftracked/test/expectfail"
 	"github.com/Spoloborota/selftracked/test/scratch"
 )
@@ -203,6 +207,136 @@ func TestWartsChecklist(t *testing.T) {
 		assert.Contains(t, r.Stderr, `"two"`,
 			"an ownership ambiguity with two incumbents is two facts; reporting one hides the other")
 	})
+}
+
+// TestLoadForceAnnouncesTheDiscardLast is TC-REG-48: task #186's ruling,
+// landed by the amendment
+// `the-discard-is-announced-only-once-nothing-can-refuse`. It is the
+// build-stage half of the defect whose parse-stage half is item 6 of
+// TestWartsChecklist above: the announcement used to be printed before
+// `Build` ran, so a dump that parsed and then failed a §8.5 gate left
+// "discarding local database: ..." standing over a database nothing had
+// touched. §8.3 now states the ordering as a contract -- the summary is
+// printed only after every §8.5 gate has passed, immediately before the
+// atomic rename -- so no gate can refuse after the announcement.
+//
+// The case has two legs in one fixture because the defect is an ordering,
+// and only a pair distinguishes "moved" from "deleted": without the happy
+// leg a fix that simply removed the announcement would pass.
+//
+// It is a top-level test and not a TestWartsChecklist item: that checklist
+// is bound by its own doc comment to the ten items task #98 collected, and
+// #186 is not one of them.
+func TestLoadForceAnnouncesTheDiscardLast(t *testing.T) {
+	inst := scratch.New(t)
+	inst.Init()
+	inst.MustRun("create", "--title", "seed task")
+
+	dumpPath := filepath.Join(inst.Dir, ".selftracked", "dump.sql")
+	dbPath := filepath.Join(inst.Dir, ".selftracked", "db.sqlite")
+
+	valid, err := os.ReadFile(dumpPath)
+	require.NoError(t, err)
+
+	t.Run("1-a-build-stage-refusal-is-silent-on-the-discard", func(t *testing.T) {
+		// A dump that parses cleanly but trips a build-stage CHECK: the
+		// tasks row's status literal leaves the column's vocabulary, and
+		// the DDL block is left byte-identical so the §8.5 item-1
+		// byte-equality gate is not the one that fires.
+		require.NoError(t, os.WriteFile(dumpPath, []byte(bogusStatusDump(t, string(valid))), 0o600))
+
+		before, err := os.ReadFile(dbPath)
+		require.NoError(t, err)
+
+		r := inst.Run("load", "--force")
+		require.Equal(t, 2, r.Code, "a dump a build-stage gate refuses is §8.5's exit 2")
+		code, _ := errorMessage(t, lastLine(r.Stderr))
+		assert.Equal(t, "refused", code, "the refusal class is unchanged by the reorder")
+
+		for _, announcement := range []string{
+			"discarding local database",
+			"replacing an unreadable local database",
+			"replacing a local database that resists inspection",
+		} {
+			assert.NotContains(t, r.Stderr, announcement,
+				"nothing was discarded: no gate may refuse after the announcement has been made")
+		}
+
+		after, err := os.ReadFile(dbPath)
+		require.NoError(t, err)
+		assert.Len(t, after, len(before), "a refused load leaves the incumbent's size alone")
+		assert.Equal(t, sha256.Sum256(before), sha256.Sum256(after),
+			"a refused load leaves the incumbent byte-identical")
+	})
+
+	t.Run("2-a-passing-dump-still-announces-the-discard-once", func(t *testing.T) {
+		require.NoError(t, os.WriteFile(dumpPath, valid, 0o600))
+		tasks, epics, events := countRows(t, dbPath)
+		want := fmt.Sprintf("discarding local database: %d task(s), %d epic(s), %d event(s)",
+			tasks, epics, events)
+
+		r := inst.Run("load", "--force")
+		require.Equal(t, 0, r.Code, "a dump every gate passes loads: %s", r.Stderr)
+		assert.Equal(t, 1, strings.Count(r.Stderr, "discarding local database"),
+			"the discard is announced exactly once")
+		assert.Contains(t, r.Stderr, want+"\n",
+			"the announcement's text is unchanged by the reorder, counts included")
+	})
+}
+
+// bogusStatusDump rewrites the single `INSERT INTO tasks` statement's status
+// literal to a value outside the column's CHECK vocabulary, leaving every
+// other line -- the DDL block included -- byte-identical.
+func bogusStatusDump(t *testing.T, text string) string {
+	t.Helper()
+
+	lines := strings.Split(text, "\n")
+	edited := 0
+	for i, line := range lines {
+		if !strings.HasPrefix(line, "INSERT INTO tasks") {
+			continue
+		}
+		if replaced := strings.Replace(line, "'NEEDS-TRIAGE'", "'BOGUS-STATUS'", 1); replaced != line {
+			lines[i] = replaced
+			edited++
+		}
+	}
+	require.Equal(t, 1, edited, "the fixture needs exactly one tasks row to spoil")
+
+	return strings.Join(lines, "\n")
+}
+
+// countRows reads the incumbent database the way printDiscardSummary does,
+// so the expected announcement is the rendering of the real counts.
+func countRows(t *testing.T, dbPath string) (int64, int64, int64) {
+	t.Helper()
+
+	db, err := schema.OpenRead(dbPath)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, db.Close()) }()
+
+	var tasks, epics, events int64
+	for _, q := range []struct {
+		dst   *int64
+		query string
+	}{
+		{&tasks, `SELECT COUNT(*) FROM tasks`},
+		{&epics, `SELECT COUNT(*) FROM epics`},
+		{&events, `SELECT COUNT(*) FROM events`},
+	} {
+		require.NoError(t, db.QueryRowContext(context.Background(), q.query).Scan(q.dst))
+	}
+
+	return tasks, epics, events
+}
+
+// lastLine returns the final non-empty line of a stream: the §6.1 error
+// object is the last thing a refusal writes, and this case's stderr may
+// carry other advisory lines ahead of it.
+func lastLine(stream string) string {
+	lines := strings.Split(strings.TrimRight(stream, "\n"), "\n")
+
+	return lines[len(lines)-1]
 }
 
 // TestListStatusLabelRequiresLabels is TC-REG-33: task #31's ruling, landed

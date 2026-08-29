@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 56, 2026-08-29.
+Revision 57, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -861,6 +861,39 @@ fixtures UNCHANGED and its digest unmoved. Nothing in `internal/dump`'s or
 where the new interface is taken, which is the measurement that the signature
 change is source-compatible for pool callers. §13's counts are recomputed by the
 script, which also checks them.
+
+Revision 57 records the amendment
+`the-discard-is-announced-only-once-nothing-can-refuse` (spec rev 3.112, task
+**#186**): `load --force` printed "discarding local database: …" before
+`Build` ran, so a dump that parsed and then failed a §8.5 build-stage gate
+refused at exit 2 with the announcement already on the operator's terminal and
+the database byte-identical. §8.3 now states the ordering as the contract — the
+summary is printed only after every gate has passed, immediately before the
+atomic rename — and the code is a reorder and nothing else. **One row is ADDED
+and one is AMENDED IN PLACE, none is reclassified**: `TC-REG-48` in §10, per
+that section's one-case-per-adjudicated-defect-task rule, carrying both legs in
+one fixture because an ordering defect is only pinned by a pair — a refusal leg
+that asserts silence plus a byte-identical database, and a happy leg that
+asserts the announcement is still printed exactly once with its text unchanged,
+without which deleting the message would pass; and `TC-DB-58` in §5.3, whose
+sentence already claimed "the discard is the last step, not the first" about
+the DB file and now extends it to the message, `TC-REG-48` named as its
+evidence since no fixture binds that row by id. A second row was weighed and
+refused: splitting one sentence's subject across two ids would leave the
+E-DB "Deletion" claim answerable in two places. The happy-path rows are NOT
+rewritten — `TC-SIDE-06`, `TC-SIDE-14`, `TC-SIDE-23`, `TC-SIDE-33` and
+`TC-PAIR-33` all describe a `load --force` "with a parsing dump", the leg where
+`Build` succeeds and the announcement is still printed — and neither are the
+Stage-0 `TC-LOAD-29` … `TC-LOAD-32`, which assert DB-file immutability on a
+build-stage refusal and say nothing about stderr: this change asserts beside
+them rather than altering them. The two degraded announcement variants gain no
+row of their own: they are branches INSIDE the moved function, not call sites,
+and a fixture for them must first manufacture an unreadable database, a state
+no verb produces. The residual is stated and untested by decision — a failing
+`os.Rename` still leaves the announcement standing over an untouched database,
+which is an infrastructure error that names itself, and injecting a rename
+failure needs scaffolding this suite does not have. §13's counts are recomputed
+by the script, which also checks them.
 
 
 ## 1. How to read this document
@@ -2626,7 +2659,7 @@ binary, not against a shipped transform.
 | TC-DB-55 | E-DB / Creation | contract | unit | empty directory → `init` → the database is stamped `application_id` = the project magic and `user_version` = N | spec:§3.1, spec:§9 |
 | TC-DB-56 | E-DB / Creation | contract | unit | same database → the schema version is mirrored in `meta`, matching `user_version` | spec:§3.1 |
 | TC-DB-57 | E-DB / Creation | contract | cli | fresh clone, `load` interrupted mid-build → no `db.sqlite` lands; the build is a temp file renamed atomically only on success | spec:§8.3 |
-| TC-DB-58 | E-DB / Deletion | contract | cli | live database with local rows, tracked dump that fails a §8.5 gate → `load --force` → refuses before anything local is replaced; the database's rows are unchanged and the discard is the last step, not the first (the gate battery itself is §9's) | spec:§8.3, spec:§8.5 |
+| TC-DB-58 | E-DB / Deletion | contract | cli | live database with local rows, tracked dump that fails a §8.5 gate → `load --force` → refuses before anything local is replaced; the database's rows are unchanged and the discard is the last step, not the first — and the message that ANNOUNCES the discard is printed no earlier, so a §8.5-gate refusal is silent on it (the gate battery itself is §9's; evidenced by `TC-REG-48`, no fixture binding this row by id) | spec:§8.3, spec:§8.5 |
 | TC-DB-59 | E-DB / Attributes & constraints | contract | unit | fresh database → every one of the twelve declared tables is `STRICT` | spec:§5 |
 | TC-DB-60 | E-DB / Attributes & constraints | contract | unit | fresh database → exactly nine tables are `WITHOUT ROWID`: `meta`, `path_dictionary`, `epics`, `epic_criteria`, `task_links`, `stories`, `worklog`, `task_artifacts`, `epic_artifacts` | spec:§5 |
 | TC-DB-61 | E-DB / Attributes & constraints | contract | unit | fresh database → exactly three tables keep a rowid — `tasks`, `artifacts`, `events` — each declaring `INTEGER PRIMARY KEY AUTOINCREMENT`, which is why E-SEQ has three rows | spec:§5 |
@@ -3885,6 +3918,7 @@ one task #31's ruling routed out of its own scope).
 
 | TC-REG-46 | `#180` — `spec:§3.1` / `dump`; the standalone serialization pass | regression | unit | the tear the task measured, driven at a SEAM between two of the pass's table reads rather than probabilistically: a second `OpenWrite` connection attempts a commit at that seam while the pass is inside its read transaction, and it either waits and lands only after the pass's last statement or ends BUSY — never in between. The bytes carry the second assertion: the header's `MAX(tasks.id)` high-water equals the count of `tasks` rows the SAME pass serialized, which is the exact disagreement the note recorded. The seam is an unexported package-level hook, nil in production and set only by an in-package test, so no production surface is added; the negative control is that the same test fails with a pool passed in place of the transaction | `#180`, `spec:§3.1`, `spec:§8.1` |
 | TC-REG-47 | `#180` — `spec:§3.1` / `verify`; the rule battery's verdict | regression | unit | the same shape at rule granularity: a seam after R1's LIVE serialization pass — the pass whose tear the task measured — and before the next rule of `stage1`'s full-only slice, with a concurrent `OpenWrite` commit attempted there. The writer waits until the whole battery is over or ends BUSY, so the verdict's two halves describe one instant and never two committed states. The clean tracker's report stays free of red findings in the same run, without which the ordering could hold over a battery that had stopped judging anything. R1's check-2 pass over the rebuilt private database is deliberately NOT in this transaction — `TC-OBS-142` | `#180`, `spec:§3.1`, `spec:§7` |
+| TC-REG-48 | `#186` — `spec:§8.3` / `load --force`; the discard announcement's position | regression | cli | the build-stage half of the defect whose parse-stage half is `TC-REG-06`'s item 6: TWO LEGS in one fixture, because the defect is an ordering and only a pair distinguishes "moved" from "deleted". REFUSAL LEG: a tracked dump that parses cleanly but trips a build-stage CHECK — the single `INSERT INTO tasks` row's `status` literal put outside the column's vocabulary, the DDL block left byte-identical so the §8.5 item-1 gate is not what fires — under `load --force` on a live database prints NO `discarding local database` line and neither degraded variant, exits **2** with code `refused`, and leaves `.selftracked/db.sqlite` byte-identical, size and digest compared before and after. HAPPY LEG: the same fixture restored to the valid dump still prints the announcement, EXACTLY ONE line, with the rendered text `discarding local database: %d task(s), %d epic(s), %d event(s)` over counts read from the incumbent, at exit 0 — without which a fix that simply deleted the announcement would pass. It is also the named evidence for `TC-DB-58`, which no fixture binds by id | `#186`, `spec:§8.3`, `spec:§8.4`, `spec:§8.5` |
 
 
 ## 11. The sequence suite — the 1-switch escalations
@@ -3978,8 +4012,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 56: **1771 cases** across 28 section prefixes —
-`contract` 1547, `char` 177, `regression` 47, and no `pending` row left.
+As of revision 57: **1772 cases** across 28 section prefixes —
+`contract` 1547, `char` 177, `regression` 48, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3996,7 +4030,7 @@ As of revision 56: **1771 cases** across 28 section prefixes —
 | TC-EVENT | 50 | TC-IMP | 99 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
-| TC-REG | 47 | TC-SW | 21 |
+| TC-REG | 48 | TC-SW | 21 |
 
 The `pending` class is EMPTY as of revision 16: every routed amendment task
 it traced to has landed (#132 landed, its five rows now `contract`; #133

@@ -71,24 +71,19 @@ func run(e *cli.Env, force bool) error {
 		return err
 	}
 
-	// The parse runs BEFORE the discard announcement (task #98). §8.3 asks
-	// this verb to say what it is about to discard, and the announcement
-	// used to be printed at the top: a dump the parser then refused left the
-	// sentence standing over a database that was never touched, so the one
-	// message the operator had said the opposite of what happened. Nothing
-	// is discarded until the rename far below, and a refused dump never
-	// reaches it — so the announcement moves to the first point where the
-	// discard is still the outcome.
+	// The parse runs BEFORE the discard announcement (task #98), and since
+	// task #186 the whole §8.5 gate battery does too: the announcement is
+	// printed inside land, after Build has returned and immediately before
+	// the atomic rename, so no gate can refuse after it has been made
+	// (§8.3, amendment `the-discard-is-announced-only-once-nothing-can-refuse`).
+	// It used to be printed at the top: a dump that a gate then refused left
+	// the sentence standing over a database that was never touched, so the
+	// one message the operator had said the opposite of what happened.
 	parsed, err := parseAndMigrate(e, text)
 	if err != nil {
 		return err
 	}
-	if exists {
-		if err := printDiscardSummary(ctx, e, dbPath); err != nil {
-			return err
-		}
-	}
-	if err := land(ctx, dir, dbPath, text, parsed); err != nil {
+	if err := land(ctx, e, dir, dbPath, text, parsed, exists); err != nil {
 		return err
 	}
 	if e.JSON {
@@ -100,13 +95,31 @@ func run(e *cli.Env, force bool) error {
 	return nil
 }
 
-// land builds the new database and puts it in place: the atomic rename, the
-// sidecar, and the pending gate-skip conversion — everything between a
-// parsed dump and a loaded instance.
-func land(ctx context.Context, dir, dbPath string, text []byte, parsed *Dump) error {
+// land builds the new database and puts it in place: the discard
+// announcement, the atomic rename, the sidecar, and the pending gate-skip
+// conversion — everything between a parsed dump and a loaded instance.
+//
+// It carries the writer, and the caller's `exists` verdict on the incumbent,
+// solely so the announcement can sit between Build and the rename: §8.3
+// asks for the summary to be printed only once nothing can refuse. Build
+// never reads, opens or removes the incumbent — it builds into a fresh temp
+// file in the same directory — so the counts printed here are the counts
+// the top of run would have printed.
+func land(
+	ctx context.Context, e *cli.Env, dir, dbPath string, text []byte, parsed *Dump, exists bool,
+) error {
 	built, err := Build(ctx, dir, parsed)
 	if err != nil {
 		return classifyRefusal(err)
+	}
+	// Every §8.5 gate has passed and the only step left is the rename that
+	// performs the discard, so the announcement is true when it is made.
+	if exists {
+		if err := printDiscardSummary(ctx, e, dbPath); err != nil {
+			_ = os.Remove(built)
+
+			return err
+		}
 	}
 	// Atomic rename: an interrupted load never lands (§8.3). Both paths
 	// are fixed .selftracked names, not user input.

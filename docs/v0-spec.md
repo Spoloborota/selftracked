@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.111 — for owner review.**
+Status: **DRAFT, revision 3.112 — for owner review.**
 
 ## Revision history
 
@@ -1047,7 +1047,33 @@ concurrent writer — **not a byte of any dump changes**. Scope is `dump` and
 **#214**, which reuses this amendment's helper
 (`a-durable-artifact-is-read-from-one-instant`, §3.1, §8.1; task **#180**,
 owner-directed order "dump and verify first, then prime/state")
-(rev 3.111) → this revision.
+(rev 3.111) → **revision 3.112**: `load --force` announced the discard it
+had not yet earned the right to perform. §8.3's "it prints the divergence
+summary first" was satisfied by printing "discarding local database: …"
+before anything that could still refuse, so a dump that parsed and then
+failed a §8.5 build-stage gate refused at exit 2 with that sentence already
+on the operator's terminal and the database byte-identical — the one message
+the operator received said the opposite of what happened. The parse-stage
+half of the same defect landed as code under task #98; this half cannot,
+because the old sentence is equally satisfied by both orderings and the next
+gate added below the announcement would re-open the defect with the spec's
+blessing. §8.3 now states the position as the contract — the summary is
+printed only after every §8.5 gate has passed, immediately before the atomic
+rename, so **no gate can refuse after the announcement** — and §8.4's
+restatement inside the divergence recipe is aligned to it in one clause.
+The change is a reorder and nothing else: `Build` never reads, opens or
+removes the incumbent, so the counts printed at the new site are the counts
+printed at the old one; the two degraded variants are branches inside the
+moved function and travel with it; `--force` over a non-existent database
+still prints nothing. No gate is added, moved or relaxed, no refusal token,
+exit code, message text or `--json` document changes, no schema change and
+no schema-version bump. One residual is named rather than hidden: a failing
+`os.Rename` still leaves the announcement standing over an untouched
+database, which is an infrastructure error that names itself, not a
+validation verdict reached after promising the opposite
+(`the-discard-is-announced-only-once-nothing-can-refuse`, §8.3, §8.4; task
+**#186**, the residue of #98/#44's parse-stage half)
+(rev 3.112) → this revision.
 
 ## Markers and provenance
 
@@ -2422,9 +2448,16 @@ archiving may need to follow before a large dump drops back under 10 MB).
 DB commit, then dump+STATE render to temp + atomic rename, then sidecar hash
 update. The DB is the local truth; a crash between steps leaves derived files
 stale, and the next write (or pre-commit hook) regenerates them. `load
---force` is the only operation that discards local DB state; it prints the
-divergence summary first. `load` builds the new DB in a temp file and
-atomically renames (interrupted builds never land).
+--force` is the only operation that discards local DB state, and it
+announces that discard **last**: the divergence summary is printed only
+after every §8.5 gate has passed, immediately before the atomic rename that
+performs the discard, so **no gate can refuse after the announcement has
+been made**. A dump that parses and then fails a build-stage gate refuses in
+silence on that message. The one path that can still leave the announcement
+standing over an unchanged database is the rename itself failing, which is
+an infrastructure error (exit 2) that names itself, not a refusal. `load`
+builds the new DB in a temp file and atomically renames (interrupted builds
+never land).
 
 **State trails git by at most one commit**: the dump refreshed by the last
 write of a session rides in the *next* commit; the skill therefore ends every
@@ -2448,7 +2481,8 @@ mechanically, not by hope:
   dump is the good side — another machine's newer state arrived by a
   `git pull` and the local database is stale — the recovery is
   `selftracked load --force` (replace the local DB with the tracked dump
-  — the §8.3 discard floor, which prints what it discards first), then
+  — the §8.3 discard floor, which prints what it discards immediately
+  before discarding it), then
   re-apply unsynced local writes through verbs. If the **local
   database** is the good side — the working-tree dump was clobbered by a
   checkout, a merge resolution or a hand edit, while the database holds

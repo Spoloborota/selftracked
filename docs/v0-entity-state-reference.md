@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 36, 2026-08-29.
+Revision 37, 2026-08-29.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -619,6 +619,28 @@ corpus field reaches any of them. **No `SS-n`/`T-n` id is added, removed or
 renumbered**, no §12 entry opens or closes, no card, state or invariant moves,
 no state machine changes, and no write door's set is touched; the specification
 this document is read against is now **revision 3.110**.
+
+**Revision 37** applies one amendment
+(`the-discard-is-announced-only-once-nothing-can-refuse`, spec rev 3.112,
+task **#186**) to the two places this document states the `load --force`
+discard's ordering. **E-DB's "Deletion" bullet** carried the qualifier "it
+discards nothing until the dump **parses**" — the task **#98** boundary,
+narrower than the bullet's own list, which already reached "a pre-rename
+battery failure". The qualifier now names the §8.5 boundary and extends the
+claim from the file to the message: the discard is announced only once every
+gate has passed, and the bullet's quotation of §8.3 follows that section's
+own rewritten sentence. The bullet's closing sentence — "The discard is the
+last step, not the first" — is kept **verbatim**, since the amendment is what
+makes it true of the announcement as well as of the file. **§7.8's pair
+table** held the second copy: the `load --force` column of the "sidecar
+matches the tracked dump" row stated the older ordering outright ("printing
+the divergence summary first") and is aligned to the same wording; the three
+rows below it defer to that cell with "(row 1)" and **inherit the new wording
+unedited**. Without both edits the document would assert two contradictory
+orderings about the same door. **No `SS-n`/`T-n` id is added, removed or
+renumbered**, no §12 entry opens or closes, no card, state or invariant
+moves, no state machine changes, and no write door's set is touched; the
+specification this document is read against is now **revision 3.112**.
 
 ## Provenance grammar, section references, and contents
 
@@ -3115,8 +3137,9 @@ visible `spec:§11.1`.
    once here rather than in each of its rename columns.
 6. **Deletion** — not a verb's job; abandonment is deleting the directory
    `spec:§16`. `load --force` is "the only operation that discards local DB
-   state" and prints the divergence summary first `spec:§8.3` — **and it
-   discards nothing until the dump parses**. §8.5's gates run first: a DDL
+   state" and "announces that discard **last**" `spec:§8.3` — **and it
+   discards nothing until the dump has passed every §8.5 gate, and announces
+   the discard only then**. §8.5's gates run first: a DDL
    block that is not byte-equal to the compiled-in canonical DDL, a data
    statement outside the serializer's grammar, a `meta` failing the
    required-rows / closed-key / value checks, or a pre-rename battery
@@ -3275,7 +3298,7 @@ recovery directions and the selecting test, from the two shared texts
 
 | From \ Event | a write verb starts | `prime` | `dump` | `load` | `load --force` | a migration completes | `git pull` / checkout / hand edit of the tracked dump | crash between a dump write and the sidecar update | Provenance |
 |---|---|---|---|---|---|---|---|---|---|
-| sidecar **matches** the tracked dump | no external change is found, so the verb proceeds; its dump-regeneration tail rewrites the sidecar, `→ matching`. A DB `user_version` ahead of the tracked dump's header version is **migration-crash residue** (a crash between the DB swap and its re-dump), healed by re-running the re-dump | reports `"dump_divergence": false`; read-only, so the triple stands | re-serializes and rewrites the sidecar, `→ matching` | refuses — plain `load` "builds the DB when none exists and refuses any existing one" — and the triple stands; §11.1 states the refusal with **no exit code and no JSON code**, which is the second half of `SS-28` | discards local DB state, printing the divergence summary first; the sidecar then records the loaded dump, `→ matching`. **Conditional on the dump parsing**, in this cell and the three below it: §8.5's gates — byte-equal DDL, the statement grammar, the `meta` required-rows / closed-key / value checks, the pre-rename battery — all refuse **before** any discard, and the rebuild lands by atomic rename, so a dump this door rejects leaves the local database exactly where it was `spec:§8.5` | re-serializes with the current serializer, then updates the sidecar, `→ matching` | `→ mismatched-and-differing` — the tracked file moved while neither the sidecar nor the database did, so the regenerate-and-compare finds bytes that differ; this is the "external change (covering crash-*plus*-pull too)" arm | `→ mismatched-but-regeneration-equal` — the tail writes dump and `STATE.md` **before** the sidecar hash, so an interruption in that window leaves a tracked dump the database still regenerates byte-for-byte | spec:§8.3, §8.4, §11.1 |
+| sidecar **matches** the tracked dump | no external change is found, so the verb proceeds; its dump-regeneration tail rewrites the sidecar, `→ matching`. A DB `user_version` ahead of the tracked dump's header version is **migration-crash residue** (a crash between the DB swap and its re-dump), healed by re-running the re-dump | reports `"dump_divergence": false`; read-only, so the triple stands | re-serializes and rewrites the sidecar, `→ matching` | refuses — plain `load` "builds the DB when none exists and refuses any existing one" — and the triple stands; §11.1 states the refusal with **no exit code and no JSON code**, which is the second half of `SS-28` | discards local DB state, **announcing the discard only after every §8.5 gate has passed, immediately before it replaces the database**; the sidecar then records the loaded dump, `→ matching`. **Conditional on the dump parsing**, in this cell and the three below it: §8.5's gates — byte-equal DDL, the statement grammar, the `meta` required-rows / closed-key / value checks, the pre-rename battery — all refuse **before** any discard, and the rebuild lands by atomic rename, so a dump this door rejects leaves the local database exactly where it was `spec:§8.5` | re-serializes with the current serializer, then updates the sidecar, `→ matching` | `→ mismatched-and-differing` — the tracked file moved while neither the sidecar nor the database did, so the regenerate-and-compare finds bytes that differ; this is the "external change (covering crash-*plus*-pull too)" arm | `→ mismatched-but-regeneration-equal` — the tail writes dump and `STATE.md` **before** the sidecar hash, so an interruption in that window leaves a tracked dump the database still regenerates byte-for-byte | spec:§8.3, §8.4, §11.1 |
 | sidecar **does not match**, regeneration from the DB **equals** the tracked file | crash residue between dump write and sidecar update: the verb **heals the sidecar and proceeds**, `→ matching` | same comparison, read-only; the triple stands | re-serializes and rewrites the sidecar, `→ matching` | refuses (a DB exists), as above; the refusal's exit code and JSON code are unstated (`SS-28`) | discards local DB state once the dump parses (row 1); the sidecar then records the loaded dump, `→ matching` | the arm the migration consults is the **sidecar arm alone**, snapshotted before the swap — it cannot tell crash residue from an external change, having no old-version serializer to regenerate with — so the migration stays **DB-side only** and the triple stands | `→ mismatched-and-differing` — the arriving dump is no longer what the database regenerates, which is precisely the compound §8.4 names, crash plus pull | stays here — a second interruption in the same window leaves the same pair of artifacts unequal in the same direction, and the state is defined by that comparison rather than by how often it was reached | spec:§8.3, §8.4, §8.6, §11.1 |
 | sidecar **does not match**, regeneration **differs** | the tracked dump changed under us (a `git pull`, a checkout) and writing would clobber it, so the verb **refuses**, naming **both** recoveries and the test that selects between them; the triple stands | reports `"dump_divergence": true` so a session starts knowing; read-only and safe while diverged | the sanctioned recovery for the **local-DB-is-good** direction: re-derives the dump from the database and rewrites the sidecar, `→ matching`. Which direction holds is the operator's call, not the verb's | refuses (a DB exists), as above; code and exit `SS-28` | discards local DB state once the dump parses (row 1) — **total loss if the local DB was the good side**; the sidecar then records the loaded dump, `→ matching` | the migration completes **DB-side only** and does **not** write the dump: "nothing may overwrite a pulled dump before the divergence is reconciled"; the triple stands | stays here — a further external rewrite still leaves the tracked file differing from what the database regenerates | `→ mismatched-but-regeneration-equal` — a write verb refuses in this state before writing, so the only producer that reaches a dump write here is the sanctioned recovery `dump`; interrupted after the dump and before the sidecar hash, it leaves a tracked file the database regenerates equal, which is this table's second row by definition | spec:§8.3, §8.4, §8.6, §11.1 |
 | sidecar **absent** | treated as divergent (safe default) — and it **refuses outright rather than falling through** to the regenerate-and-compare, which was revision 1's reading and contradicted invariant 4(a) on this same card: without the anchor the compare cannot tell crash residue from external change, so there is nothing for it to decide. A write verb reaches this arm only where a database exists (plain `load` refusing any existing one — §11.1), so the recovery the refusal names is the same two-direction choice as the external-change refusal, never a bare "run `load`" `spec:§8.4` (rev 3.56); the message alignment landed (task **#132**) | treated as divergent | re-serializes and writes the sidecar, `→ matching` | on a fresh clone — no DB — this is `load`'s own path: it builds the database and writes the sidecar, `→ matching`; where a DB already exists, plain `load` refuses and the triple stands, code and exit `SS-28` | discards local DB state once the dump parses (row 1); the sidecar then records the loaded dump, `→ matching` | the sidecar arm finds no match, so the migration stays **DB-side only** and the triple stands | stays absent — what is missing is the sidecar, and an absent sidecar is treated as divergent whatever the tracked dump does | stays absent — the step that did not run is the one that would have created it | spec:§8.3, §8.4, §8.5, §8.6, §11.1 |
