@@ -8,12 +8,13 @@ _none_
 
 ## Task queue
 
-- open: 32
+- open: 31
 - in review: 3
 - needs triage: 0
 
 ## Recent activity
 
+- `2026-08-29T07:32:15Z` #176 set-status: Amendment the-projection-escapes-the-text-it-embeds: proposal 82a5323, applied 0e66c1b (spec 3.91, test-design rev 35). EscapeMarkdown on the two spans, clip then escape; STATE.md regenerated, R1 green. Critic round: A-1, A-2, B-1 MAJOR + A-3 MINOR fixed; residue (events.entity span) filed as #201. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T07:23:36Z` #31 set-status: Amendment a-status-filter-reaches-the-rows-it-names: proposal c701abf, applied 675a957 (spec 3.90, test-design rev 34, entity-ref rev 21). checkLabelFilter refuses --status LABEL without --labels before Read; TestListStatusLabelRequiresLabels (TC-REG-33). Critic round: A-1 MINOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T07:11:26Z` #201 set-status: Triaged on creation: security-relevant residue named by an adjudicated critic finding; route decided at drafting.
 - `2026-08-29T07:11:26Z` #201 create: STATE.md renders events.entity unescaped: an artifact token written by link/archive can carry \< or \& into the projection, and R17 has no shape check on entity; note: Residue of the-projection-escapes-the-text-it-embeds (#176, 82a5323), found by its critic round 2026-08-29: link epic:x 'research:\<b>evil.md' --role home + link archive ... --force places a raw tag in the entity span; verify stays green (r17.go lists entity with no ident check). The ruling scoped the escape to the goal and detail spans; the entity span (and the loader-only slug route, which R17 does catch) is this task's route: escape a third span, or shape-check artifact tokens at the link door, or both.
@@ -23,4 +24,3 @@ _none_
 - `2026-08-29T06:42:50Z` #197 set-status: Triage 2026-08-29: confirmed one-line defect, deferred by paths-set-does-not-create-the-root ('not here'). Fix: route overlapWarning's %s@%s through dictToken (dict.go); add a default-scope overlap testdata case.
 - `2026-08-29T06:42:46Z` #196 set-status: Triage 2026-08-29: premise false — test-design rev 26 (commit 2bf974e, before this task was filed) documents the fuzz vehicle for TC-DISP-43 as a design assignment deferred under rule P9; building the harness is separate future work.
 - `2026-08-29T06:42:44Z` #195 set-status: Triage 2026-08-29: genuine owner fork, named as residue by a-corpus-is-data-not-documentation. Question: extend the code-block refusal to HTML comments/blocks and YAML front matter (new amendment, pre-pass grows from 2 to 5 constructs) or WONT-DO. Live repro: HTML-comment-wrapped '## tasks' corpus imports at exit 0.
-- `2026-08-29T06:42:42Z` #193 set-status: Triage 2026-08-29: confirmed defect. criteria check's evidence write (close_conditions.go runOne) skips validateText; raw 0x01 and 0xff reach dump.sql and verify then blames 'no verb wrote this value' (R17). Fix flow: validateText before the UPDATE, rune-safe firstLine.
