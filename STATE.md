@@ -8,12 +8,13 @@ _none_
 
 ## Task queue
 
-- open: 25
+- open: 24
 - in review: 4
 - needs triage: 0
 
 ## Recent activity
 
+- `2026-08-29T10:26:33Z` #201 set-status: Amendment the-projection-escapes-the-reference-it-prints: proposal f34cdbd, applied eaa47ff (spec 3.100, test-design rev 44). The entity span is escaped after its clip; a lawful link+archive with a tag-shaped relpath now renders \\<; R17 still does not shape-check entity (characterization test) — the link-door relpath grammar and an R17 ident are the owner's fork. Critic round: A-1 MAJOR + B-3 MINOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T10:15:41Z` #204 set-status: Amendment the-idle-anchor-has-a-reader: proposal 9cd2ae5, applied dedf728 (spec 3.99, entity-ref rev 26, test-design rev 43). created_at surfaced by epic show and show epic:SLUG, text and JSON; epic list/prime unchanged. Critic round: B-2 MAJOR cross-reference + A-1 MINOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T09:59:05Z` #202 set-status: Amendment the-design-gate-reads-its-own-summary: proposal 71f3b69, applied 1de75a8 (spec 3.98, test-design rev 42). Six planted-stale cases go red naming the field and all pass against the pre-change script; fixture shellcheck/dash clean. Critic round: A-1, B-1 MAJOR + A-3, B-2 MINOR fixed, leak lens clean. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T09:35:58Z` #205 set-status: Premise false, re-derived 2026-08-29: the 'read against revision 3.89' sentence (entity-ref :361) is the closing line of the Revision 20 paragraph and is historically correct for that landing; the current statement lives in Revision 25's paragraph and already reads 3.97. Nothing to fix.
@@ -23,4 +24,3 @@ _none_
 - `2026-08-29T08:55:00Z` #179 set-status: Closed by a-closed-vocabulary-value-is-a-verb-refusal (b14cac6): TC-META-11 now states exit 2 by section 3.2's leading-dash positional guard, citing spec section 3.2, section 6.2 and #179 — its Done-when verbatim. #178 (TC-TLINK-01 attribution) stays open.
 - `2026-08-29T08:55:00Z` #170 set-status: Amendment a-closed-vocabulary-value-is-a-verb-refusal: proposal f10a15a, applied b14cac6 (spec 3.97, entity-ref rev 25, test-design rev 41). SS-62 Option A landed as the section 6.1 narrowing sentence, SS-66 as section 3.2's catalog + production_globs consequence, SS-61/63 withdrawn as answered with empirical grounds; zero code change. Critic round: A-1 MAJOR + A-2 MINOR fixed, leak lens clean. Independently verified 2026-08-29 (the verifier's stray tracker write, #207, was reverted via load --force before this commit); make gates exit 0.
 - `2026-08-29T08:45:52Z` #206 set-status: Owner question: is a timed-out corpus read a new refusal token (ruling C forbade one for the open) or the existing format refusal? Filed from an adjudicated critic finding.
-- `2026-08-29T08:45:52Z` #206 create: import has no read deadline: a writer that attaches to the corpus FIFO and never writes blocks import forever (adjacent to #187's size bound, not covered by it); note: Residue of import-opens-the-corpus-before-it-reads-it (#84, 8998c78), named by its critic round 2026-08-29: the non-blocking open ends only the wait for a writer that never attaches; once one attaches and sends nothing, io.ReadAll blocks as before. #187 bounds bytes read (LimitReader), which does not end a zero-growth stall. Route: a read deadline on the corpus read (ruling C forbade a new refusal token for the open; a deadline is a separate decision — owner ruling needed on whether a timed-out read is a new refusal or the existing format refusal).
