@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 48, 2026-08-29.
+Revision 49, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -647,6 +647,23 @@ vocabulary row) share this verb and none of the new row's clauses, and are
 characterization rows that ask whether `--parked` restricts or merely
 includes — a question this amendment deliberately does not answer. §13's
 counts are recomputed by the script, which also checks them.
+
+Revision 49 records the amendment
+`the-link-door-refuses-the-glyphs-the-projection-escapes` (spec rev 3.104,
+task **#208**), which closes the door half of the pair whose sink half
+landed as `the-projection-escapes-the-reference-it-prints`: §4 now refuses
+`<` and `&` — §11.1's escaped set exactly — in an artifact `class`, `scope`
+and relpath, at `link`, the door that creates an artifacts row. **One row is
+ADDED and none is rewritten or reclassified**: `TC-ART-49` in §4.1's E-ART
+block, carrying all eight legs in one assertion cell (the 2 × 3 refusal
+matrix, the regression control and the crafted-dump legacy-row `unlink`) —
+eight ids for one predicate at one site would inflate §13's counts without
+adding a contract. `TC-ART-33`, the containment fuzz seed family over the
+relpath domain, is **not** widened: `<` and `&` are not containment-relevant
+and a path-shape row must not come to assert a charset contract. No `TC-REG`
+row is added — the new row asserts the contract directly at the door and the
+trace runs through its `cites` cell, as the sibling amendment's landing did.
+§13's counts are recomputed by the script, which also checks them.
 
 ## 1. How to read this document
 
@@ -1883,6 +1900,7 @@ time, R3 checks it) versus ephemeral (existence-exempt, `stale` ignores).
 | TC-ART-46 | this reference §6.1.2 / `stale` | char | cli | `stale` invoked bare → pin the `--since` default the verb applies | SS-42 |
 | TC-ART-47 | this reference §6.1.2 / `stale` | char | cli | `stale --quiet` with a non-empty and with an empty result → pin output and exit code | SS-29 |
 | TC-ART-48 | this reference §6.1.2 / `stale` | contract | cli | stale set larger than `prime_cap` → `prime` → `prime.stale[]` carries the same set, capped | spec:§11.1 |
+| TC-ART-49 | E-ART / Creation | contract | cli | registered class, file present → `link` over the full 2 × 3 matrix of the two glyphs §11.1 escapes (`<`, `&`) in a relpath, in a `class` and in a `scope` → the six exit 1 with a `usage` refusal naming **which** of the three fields carries the glyph, and each leaves the door's own trail empty — no `artifacts` row **and** no `events` row, the check running ahead of the write transaction; a plain dotted relpath in the same test still exits 0 and inserts its row (the control that keeps the refusal from becoming a grammar); and a glyph-bearing `artifacts` row planted through a crafted-dump `load` — §8.5's own door, the fixture route R17's rows use — is still `unlink`-able at exit 0, `unlink`, `link archive` and `link unarchive` getting past the shared parse so a legacy row stays removable by its own token | spec:§4, spec:§6.2, spec:§11.1, #208 |
 
 ### 4.2 TC-ALINK — E-ALINK (the reference §6.2)
 
@@ -3714,8 +3732,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 48: **1726 cases** across 28 section prefixes —
-`contract` 1511, `char` 178, `regression` 37, and no `pending` row left.
+As of revision 49: **1727 cases** across 28 section prefixes —
+`contract` 1512, `char` 178, `regression` 37, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3725,7 +3743,7 @@ As of revision 48: **1726 cases** across 28 section prefixes —
 | TC-WLOG | 48 | TC-SKIP | 23 |
 | TC-TASK | 201 | TC-HOOKS | 56 |
 | TC-TLINK | 45 | TC-SCAF | 46 |
-| TC-ART | 48 | TC-PAIR | 56 |
+| TC-ART | 49 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 59 | TC-DIM | 74 |
 | TC-META | 55 | TC-OBS | 130 |

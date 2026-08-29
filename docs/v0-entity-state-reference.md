@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 29, 2026-08-29.
+Revision 30, 2026-08-29.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -479,6 +479,22 @@ close. **No `SS-n`/`T-n` id is added, removed or renumbered**, no §12 entry
 opens or closes, no card, state or invariant moves, and no state machine
 changes; the specification this document is read against is now **revision
 3.103**.
+
+**Revision 30** applies one amendment
+(`the-link-door-refuses-the-glyphs-the-projection-escapes`, spec rev 3.104,
+task #208) to one row this document already owns. **E-ART's item 3** gains
+the character constraint the card never carried: `class`, `scope` and
+`relpath` refuse `<` and `&` at `link`, the door that creates an artifacts
+row — §11.1's escaped set exactly, and deliberately no wider. The clause
+lands on **Attributes & constraints** and not on **Invariants**, because an
+invariant here is a property `verify` re-checks on stored rows and this
+amendment adds no detection rule; stating it as an invariant would promise
+a check that does not exist. The card previously stated the composite FK and
+the `archived` domain and said nothing about the three columns' characters
+beyond §4's rune bounds, so this is an addition and not a correction. **No
+`SS-n`/`T-n` id is added, removed or renumbered**, no §12 entry opens or
+closes, no card, state or invariant moves, and no state machine changes; the
+specification this document is read against is now **revision 3.104**.
 
 ## Provenance grammar, section references, and contents
 
@@ -2109,7 +2125,19 @@ only stated property of the traversal (queried undirected): `SS-48`.
    `relpath`, `archived` ∈ {0,1} default 0 (CHECK), `note`; composite FK
    `(class, scope) → path_dictionary(class, scope)` `spec:§5.8`. Which
    door writes `artifacts.note` is `SS-51`: `link` is the row's only
-   candidate producer and its signature carries no `--note` flag.
+   candidate producer and its signature carries no `--note` flag. Beyond
+   §4's rune bounds the three identifier columns carry one character
+   constraint: `class`, `scope` and `relpath` refuse `<` and `&` — the two
+   glyphs the `STATE.md` sink escapes, and no wider a set, a relpath being
+   a filesystem path whose lawful characters a grammar cannot enumerate —
+   at `link`, the door that creates the row `spec:§4`, `spec:§6.2` (rev
+   3.104, amendment
+   `the-link-door-refuses-the-glyphs-the-projection-escapes`). The clause
+   sits here and **not** among the invariants below deliberately: an
+   invariant in this document is a property `verify` re-checks on stored
+   rows, and that amendment adds no detection rule, so `unlink`, `link
+   archive` and `link unarchive` keep resolving a row that already carries
+   a glyph and `verify` stays green on one.
 4. **Invariants** — (a) an artifact cannot exist outside a registered
    (class, scope) — the composite FK, enforced per-connection by the DSN
    pragma and re-checked by `foreign_key_check` in Stage 0 `spec:§5`,

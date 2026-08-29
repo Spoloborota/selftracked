@@ -26,6 +26,11 @@ const (
 	evUnarchive = "unarchive"
 	roleHome    = "home"
 	roleRun     = "run"
+	// fieldClass and fieldScope name the two identifier columns every
+	// refusal over an artifact or a dictionary token quotes; the doors that
+	// bound them and the door that shapes them must name them alike.
+	fieldClass = "class"
+	fieldScope = "scope"
 	// artifactRefArg names the artifact positional in a refusal, the way
 	// the usage lines of `link`/`unlink` spell it.
 	artifactRefArg = "class[@scope]:relpath"
@@ -140,13 +145,50 @@ func artifactBounds(r ref.Ref) error {
 		value string
 		max   int
 	}{
-		{"class", r.Class, textrules.ClassMax},
-		{"scope", r.Scope, textrules.ScopeMax},
+		{fieldClass, r.Class, textrules.ClassMax},
+		{fieldScope, r.Scope, textrules.ScopeMax},
 		{"relpath", r.Rel, textrules.RelpathMax},
 	} {
 		if !textrules.InBounds(f.value, f.max) {
 			return refuse("usage", "the %s %q is %d runes; §4 bounds it to %d",
 				f.what, bounded(f.value), textrules.RuneLen(f.value), f.max)
+		}
+	}
+	return nil
+}
+
+// artifactRefusedGlyphs is §11.1's escaped set, exactly: the two glyphs the
+// STATE.md sink backslash-escapes on their way into prose. The set is
+// deliberately no wider — a relpath is a filesystem path, and an
+// allowed-character set tight enough to exclude markup would refuse lawful
+// filenames.
+const artifactRefusedGlyphs = "<&"
+
+// refuseArtifactGlyphs applies §4's glyph refusal to the three identifier
+// columns the artifact door writes, in artifactBounds's own field order and
+// with its code, its bounded echo and its field naming.
+//
+// It is called from linkArtifact alone — the door that CREATES an artifacts
+// row — and deliberately NOT from artifactBounds. That function is reached
+// through artifactRef, hence also from unlinkArtifact and archiveArtifact,
+// and in those two the parse runs before lookupArtifactID resolves the row;
+// there is no numeric-id alternative for the artifact positional. A refusal
+// seated there would therefore make a row that already carries a glyph —
+// written before this rule, or seated by §8.5's loader — permanently
+// unremovable and unarchivable. Removing such a row by its own token is the
+// repair path this placement keeps open.
+func refuseArtifactGlyphs(r ref.Ref) error {
+	for _, f := range []struct {
+		what  string
+		value string
+	}{
+		{fieldClass, r.Class},
+		{fieldScope, r.Scope},
+		{"relpath", r.Rel},
+	} {
+		if i := strings.IndexAny(f.value, artifactRefusedGlyphs); i >= 0 {
+			return refuse("usage", "the %s %q contains %q; §4 refuses < and & in an artifact class, scope and relpath",
+				f.what, bounded(f.value), string(f.value[i]))
 		}
 	}
 	return nil
@@ -159,6 +201,9 @@ func linkArtifact(e *cli.Env, targetTok, artTok, role string) error {
 	}
 	art, err := artifactRef(artTok)
 	if err != nil {
+		return err
+	}
+	if err := refuseArtifactGlyphs(art); err != nil {
 		return err
 	}
 	// Bare `== ""`, deliberately (task #163): `--role` is not free text but a

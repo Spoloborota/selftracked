@@ -220,8 +220,8 @@ func (c *corpus) validatePathIdentifiers() error {
 			value string
 			max   int
 		}{
-			{"class", p.Class, textrules.ClassMax},
-			{"scope", p.Scope, textrules.ScopeMax},
+			{fieldClass, p.Class, textrules.ClassMax},
+			{fieldScope, p.Scope, textrules.ScopeMax},
 		} {
 			if !textrules.InBounds(f.value, f.max) {
 				return refuse("usage", "%s: %s %q is %d runes; §4 bounds it to %d",
