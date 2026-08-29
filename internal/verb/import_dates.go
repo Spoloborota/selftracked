@@ -278,9 +278,19 @@ func firstCommitDate(ctx context.Context, file string) (string, bool) {
 // declaration was the defect; the message is unchanged, bound included, since
 // the value is still text this process did not write and a future caller that
 // DOES surface it must not be handed an unbounded echo.
+//
+// The UTC year is bounded by yearInStoredForm below, for the reason that
+// predicate's comment gives: a valid RFC3339 author date can convert to a year
+// canonTime cannot express in four digits, and worklog.date is one of the
+// columns §7's R17 judges against that form (amendment
+// the-timestamp-form-is-judged-in-every-column-that-holds-it). Out of range the
+// leg is DISQUALIFIED, not refused — the same existing error, so authorDate
+// returns ok=false and firstCommitDate skips the line exactly as they do for a
+// garbled date, and the episode falls back to the explicit date or the import
+// moment. No refusal class is added: this error still carries none.
 func normalizeGit(s string) (string, error) {
 	t, err := time.Parse(time.RFC3339, s)
-	if err != nil {
+	if err != nil || !yearInStoredForm(t) {
 		//nolint:err113 // no caller surfaces or matches this error; see the doc comment
 		return "", fmt.Errorf("unparseable git author date %q", bounded(s))
 	}

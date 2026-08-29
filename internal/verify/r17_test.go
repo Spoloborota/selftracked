@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -76,6 +77,65 @@ var r17SweepSeed = []string{
 		`VALUES ('2026-01-01T00:00:00Z', 'epic:zz-epic', 'epic', 'close: a lawful sweep')`,
 	r17Seed[2],
 	r17Seed[3],
+}
+
+// r17StampSeed is r17Seed plus one lawful row in each remaining table that
+// holds §5's stored timestamp form — the four columns the amendment
+// the-timestamp-form-is-judged-in-every-column-that-holds-it binds. r17Seed
+// carries no tasks, worklog or events row at all, so the columns have nowhere
+// to sit until they are seeded here.
+//
+// Every stamp is DISTINCT, and that is the fixture's load-bearing property:
+// craftSeed replaces a literal in the dump TEXT, so a value shared with another
+// column would seat the defect in several rows at once and the per-column
+// assertion below would prove nothing. The rows are lawful in every other
+// rule's eyes so R17 is the only rule with anything to say: the worklog row
+// names a real story of its epic at a contiguous seq (R4), the events row's
+// entity resolves to the seeded task (R8), and the task is OPEN so R12's
+// terminal-trail clause does not apply.
+var r17StampSeed = []string{
+	r17Seed[0],
+	r17Seed[1],
+	r17Seed[2],
+	r17Seed[3],
+	`INSERT INTO tasks (title, status, created_at, updated_at) ` +
+		`VALUES ('a lawful task', 'OPEN', '2026-03-02T00:00:00Z', '2026-03-03T00:00:00Z')`,
+	`INSERT INTO worklog (epic, seq, story, date, state) ` +
+		`VALUES ('zz-epic', 1, 'S1', '2026-03-04T00:00:00Z', 'IN-PROGRESS')`,
+	`INSERT INTO events (at, entity, event, detail) ` +
+		`VALUES ('2026-03-06T00:00:00Z', '#1', 'create', 'a lawful task')`,
+}
+
+// r17StampColumn is one of those four columns: the anchor r17StampSeed gives it
+// and the prefix R17's own label renders for the row it sits in.
+type r17StampColumn struct {
+	anchor string // the quoted SQL literal craftSeed mutates
+	where  string // the finding's leading "<row>: <column>"
+}
+
+var r17StampColumns = map[string]r17StampColumn{
+	"tasks.created_at": {anchor: `'2026-03-02T00:00:00Z'`, where: `task #1: created_at`},
+	"tasks.updated_at": {anchor: `'2026-03-03T00:00:00Z'`, where: `task #1: updated_at`},
+	"worklog.date":     {anchor: `'2026-03-04T00:00:00Z'`, where: `worklog "zz-epic"/1: date`},
+	"events.at":        {anchor: `'2026-03-06T00:00:00Z'`, where: `events seq 1: at`},
+}
+
+// r17StampLegs are the malformed shapes TC-OBS-129 enumerates for
+// epics.created_at, derived from whichever anchor is under test so each column
+// is judged against the same five legs. The fractional-second leg is the one
+// that discriminates the implementation: Go's seconds element accepts a
+// fractional part the layout does not carry, so time.Parse alone admits it and
+// only the parse-AND-reformat round trip rejects it.
+var r17StampLegs = map[string]func(anchor string) string{
+	"in no timestamp form at all": func(string) string { return `'zzzz'` },
+	"with a fractional second": func(a string) string {
+		return strings.Replace(a, `Z'`, `.5Z'`, 1)
+	},
+	"carrying a numeric offset": func(a string) string {
+		return strings.Replace(a, `Z'`, `+02:00'`, 1)
+	},
+	"spelled in lowercase": strings.ToLower,
+	"day-only":             func(a string) string { return a[:11] + `'` },
 }
 
 // craft seeds a lawful tracker, serializes it, replaces one literal in the
@@ -491,6 +551,117 @@ func TestR17CloseSweepPartition(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestR17TimestampFormInEveryStampColumn is the amendment
+// the-timestamp-form-is-judged-in-every-column-that-holds-it: the four columns
+// beside epics.created_at that hold §5's one stored timestamp form are judged
+// by the SAME predicate, and each is asserted on its own row rather than
+// inferred from the epic column's — a binding omitted from one of the four
+// scans is exactly the defect a single shared assertion cannot see.
+//
+// Every leg is red only after the bindings land: against the pre-amendment
+// tree the columns carry no ident at all, so R17 says nothing about any of them.
+func TestR17TimestampFormInEveryStampColumn(t *testing.T) {
+	t.Parallel()
+	for col, spec := range r17StampColumns {
+		for leg, mutate := range r17StampLegs {
+			t.Run(col+"/"+leg, func(t *testing.T) {
+				t.Parallel()
+				replacement := mutate(spec.anchor)
+				h := craftSeed(t, r17StampSeed, spec.anchor, replacement)
+				want := spec.where + " " + strconv.Quote(strings.Trim(replacement, `'`)) +
+					" is not §5's stored timestamp form `" + "2006-01-02T15:04:05Z" + "`"
+				got := requireR17(t, h, want)
+				for _, m := range got {
+					// R16's convention: every finding says what can and cannot
+					// clear it, and R17's subject is state no verb wrote.
+					if !strings.Contains(m, "no verb wrote this value") {
+						t.Errorf("a finding without its repair clause: %q", m)
+					}
+					if !utf8.ValidString(m) {
+						t.Errorf("a finding is not valid UTF-8: %q", m)
+					}
+				}
+			})
+		}
+	}
+}
+
+// TestR17StampColumnsPartitionAndRange is TestR17DateShapePartitionAndRange
+// per column: the two things the widened clause must NOT change, asserted
+// directly rather than inferred. Each malformed fixture is red under full
+// `verify` AND under `--fast` while rules.DBOnly stays silent, so a crafted
+// dump still loads at exit 0 and the next verify — either partition — is what
+// reports it; and a correctly shaped FAR-FUTURE stamp stays green in both
+// partitions, R17 judging the writer's grammar and never the clock.
+func TestR17StampColumnsPartitionAndRange(t *testing.T) {
+	t.Parallel()
+	for col, spec := range r17StampColumns {
+		t.Run(col, func(t *testing.T) {
+			t.Parallel()
+			h := craftSeed(t, r17StampSeed, spec.anchor, `'zzzz'`)
+			for _, fast := range []bool{false, true} {
+				found := false
+				for _, m := range r17Findings(h.verify(fast).Red) {
+					if strings.Contains(m, spec.where) &&
+						strings.Contains(m, "stored timestamp form") {
+						found = true
+					}
+				}
+				if !found {
+					t.Errorf("%s produced no red finding with fast=%v", col, fast)
+				}
+			}
+			h.withDB(func(db *sql.DB) {
+				vs, err := rules.DBOnly(context.Background(), db)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, m := range r17Findings(vs) {
+					if strings.Contains(m, spec.where) {
+						t.Errorf("DBOnly reported %s; the load door stays bounded to grammar: %q", col, m)
+					}
+				}
+			})
+
+			shaped := craftSeed(t, r17StampSeed, spec.anchor, `'2999-01-01T00:00:00Z'`)
+			for _, fast := range []bool{false, true} {
+				rep := shaped.verify(fast)
+				for _, m := range r17Findings(append(rep.Red, rep.Advisory...)) {
+					if strings.Contains(m, spec.where) {
+						t.Errorf("a correctly shaped stamp is not R17's subject (%s, fast=%v): %q",
+							col, fast, m)
+					}
+				}
+			}
+		})
+	}
+}
+
+// TestR17GreenOnTheStampSeed is the assertion that r17StampSeed's own rows are
+// canonical AND lawful in every other rule's eyes: R17 says nothing about them,
+// and neither do the structural rules the new rows could otherwise trip — R4 on
+// the worklog row's story and seq, R8 on the events row's entity, R12 on the
+// task's trail. Without it the fixtures above could be red for the wrong reason.
+func TestR17GreenOnTheStampSeed(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	for _, stmt := range r17StampSeed {
+		h.exec(stmt)
+	}
+	h.regen()
+	for _, fast := range []bool{false, true} {
+		rep := h.verify(fast)
+		if got := r17Findings(append(rep.Red, rep.Advisory...)); len(got) != 0 {
+			t.Errorf("R17 fired on the lawful stamp seed (fast=%v): %v", fast, got)
+		}
+		for _, v := range rep.Red {
+			if v.Rule == "R4" || v.Rule == "R8" || v.Rule == "R12" {
+				t.Errorf("the seeded rows must leave %s silent (fast=%v): %q", v.Rule, fast, v.Message)
+			}
+		}
+	}
 }
 
 // TestR17HostileDumpLoadsThenVerifyGoesRed is the joint assertion the

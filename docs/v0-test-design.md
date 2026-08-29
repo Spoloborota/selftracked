@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 54, 2026-08-29.
+Revision 55, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -811,6 +811,30 @@ green with their fixtures UNCHANGED and un-re-dated — the derived anchor
 keeps its timestamp form and only the column changes — and `TC-REG-43`'s row
 records the one fixture value this amendment re-dates, its own subject
 untouched. §13's counts are recomputed by the script, which also checks them.
+
+Revision 55 records the amendment
+`the-timestamp-form-is-judged-in-every-column-that-holds-it` (spec rev 3.110,
+task **#209**), which finishes what revision 45 began: R17's date-shape clause
+landed on `epics.created_at` alone, and the four columns beside it holding the
+SAME form — `tasks.created_at`, `tasks.updated_at`, `worklog.date` and
+`events.at` — carried no shape verdict at all, so four letters seated by a
+crafted dump or raw SQL left both `verify` partitions green. **Five rows are
+ADDED and none is rewritten or reclassified**: `TC-OBS-136`–`TC-OBS-139` in
+§8.3's R17 run for the store, `TC-IMP-99` in §9.1's import family for the one
+live writer that could produce the state. The per-column split of
+`TC-OBS-136`–`TC-OBS-138` is the rows' load-bearing property, not verbosity:
+the four bindings are four separate table entries, so an assertion made once
+over the set cannot see one of them missing, and each fixture's anchor is a
+stamp unique to its column because the fixture mutates the serialized dump as
+TEXT. `TC-OBS-139` carries the placement and far-future legs `TC-OBS-130`
+carries for the epic column, plus the seed's own green leg — the four lawful
+rows must leave R4, R8 and R12 silent, or the red legs prove nothing about R17.
+`TC-IMP-99` is the door's only half here and it adds NO refusal: an author date
+whose UTC year leaves `0000..9999` disqualifies the git leg the way an
+unparseable one already does, and the explicit date wins. `TC-OBS-129`,
+`TC-OBS-130` and `TC-OBS-134`–`TC-OBS-135` stay green with their fixtures
+UNCHANGED — the predicate they assert is the one this revision reuses. §13's
+counts are recomputed by the script, which also checks them.
 
 
 ## 1. How to read this document
@@ -3418,6 +3442,10 @@ tracker and then verified — rather than by driving a verb.
 | TC-OBS-130 | this reference §9 / `verify [--fast]` — the clause's placement and its subject | contract | unit | two assertions the clause must not move, both direct rather than inferred: the malformed-`created_at` fixture is red under full `verify` **and** under `--fast` while `rules.DBOnly` returns no R17 finding, so a crafted dump still `load`s at exit 0 and the next `verify` is what reports it; and a correctly shaped **far-future** stamp stays **green** in both partitions, because R17 asks whether a verb could have written the value and `now()` will write one in that year — the range is the import door's business (`TC-IMP-88`), never the rule's | spec:§7 R17, §8.5, §10; #203 |
 | TC-OBS-134 | this reference §9 / `verify [--fast]` — R17's day-shape clause on `epics.close_sweep` | contract | unit | a crafted dump seating a `close_sweep` on a CLOSED epic, loaded into a scratch tracker through §8.5's own door, in six legs. **Green**: the **day-only** value `2026-01-05` — the form `epic close` writes and the importer now canonicalizes to — and, on a non-CLOSED epic, the **empty** value, asserted directly rather than inferred from §5.3's cross-field CHECK, a predicate redding it redding every BACKLOG epic in existence. **Red** naming the column, quoting the value at the identifier bound and carrying the repair clause: the **timestamp form** `2026-01-05T00:00:00Z`, a **day carrying a zone** `2026-01-05+02:00`, **non-date text** `swept`, and an **impossible day** `2026-02-30`. The timestamp leg is the one that discriminates the implementation — it is the exact shape a predicate shared with `created_at` (`TC-OBS-129`) would have accepted, and the shape the pre-amendment importer would have written | spec:§7 R17, §5, §5.3, §8.5; #210 |
 | TC-OBS-135 | this reference §9 / `verify [--fast]` — the day clause's placement | contract | unit | the assertion the clause must not move, direct rather than inferred, mirroring `TC-OBS-130`'s partition leg: the malformed-`close_sweep` fixture is red under full `verify` **and** under `--fast` while `rules.DBOnly` returns no R17 finding for the column, so a crafted dump still `load`s at exit 0 and the next `verify` — either partition — is what reports it, §8.5's door staying bounded to grammar and execution posture. The fixture seeds the epic's close events row: R12 **is** in `rules.DBOnly`, so a CLOSED epic with no trail would make the door refuse the dump and the row would be testing the loader | spec:§7 R17, §8.5; #210 |
+| TC-OBS-136 | this reference §9 / `verify [--fast]` — R17's timestamp clause on `tasks.created_at` and `tasks.updated_at` | contract | unit | the `tasks` half of the amendment `the-timestamp-form-is-judged-in-every-column-that-holds-it`, mirroring `TC-OBS-129`'s legs against a column the clause did not reach before: a crafted dump seating a non-canonical value, loaded into a scratch tracker through §8.5's own door, in the same five legs — a value in no timestamp form at all, a **fractional second**, a numeric **offset**, a **lowercase** spelling, and a **day-only** value → each is R17-**red** naming `task #N` and the column, quoting the value at the identifier bound and carrying the repair clause. **Both** columns are asserted, each off its OWN anchor: the seed gives them distinct stamps, because a textual replacement shared between the two would seat the defect in both rows at once and neither assertion would discriminate a missing binding. The fractional-second leg discriminates the implementation for `TC-OBS-129`'s reason | spec:§7 R17, §5, §8.5; #209 |
+| TC-OBS-137 | this reference §9 / `verify [--fast]` — R17's timestamp clause on `worklog.date` | contract | unit | the `worklog` half, the same five legs off the column's own anchor, each R17-**red** naming `worklog "SLUG"/SEQ` and the column. The seeded row must be lawful in R4's eyes — a real story of its epic at a contiguous seq — so R17 is the only rule with anything to say and the row is not testing the ledger's structure instead. This is the one of the four columns with a live writer that could produce a non-canonical value before the amendment: the git leg, whose bound is `TC-IMP-99` | spec:§7 R17, §5, §8.5; #209 |
+| TC-OBS-138 | this reference §9 / `verify [--fast]` — R17's timestamp clause on `events.at` | contract | unit | the `events` half, the same five legs off the column's own anchor, each R17-**red** naming `events seq N` and the column. The seeded row's `entity` must resolve (R8) for the same reason `TC-OBS-137`'s row must satisfy R4. The column has no corpus-supplied path at all — every writer goes through the one per-transaction stamp — so the row's population is a crafted dump or raw SQL, and the append-only triggers make a value once stored permanent: the repair clause's first branch does not exist here and only the dump route reaches it | spec:§7 R17, §5, §5.9, §8.5; #209 |
+| TC-OBS-139 | this reference §9 / `verify [--fast]` — the widened clause's placement and its subject, per column | contract | unit | `TC-OBS-130`'s two assertions repeated for EACH of the four columns rather than once for the set, because a binding omitted from one of the four scans is exactly the defect a single shared assertion cannot see: each malformed fixture is red under full `verify` **and** under `--fast` while `rules.DBOnly` returns no R17 finding for that column, so a crafted dump still `load`s at exit 0; and a correctly shaped **far-future** stamp in each column stays **green** in both partitions, R17 judging the writer's grammar and never the clock. A third leg asserts the seed itself: the four lawful rows leave R17 silent AND leave R4, R8 and R12 silent, without which the red legs above could be red for another rule's reason | spec:§7 R17, §8.5, §10; #209 |
 | TC-OBS-131 | this reference §9 / `textrules.EscapeInvisible` — §11.1's rendered-invisible set | contract | unit | one case per member class: an invalid UTF-8 byte (rendering `\x{80}`), C0 including TAB, LF and NUL, DEL, the `Cf` class (`U+202E`, `U+200B`, `U+200D`, `U+FEFF`), the C1 controls, both variation-selector blocks, the Hangul fillers, `U+2800`, and the two line separators `U+2028` and `U+2029` rendering `\u{2028}` and `\u{2029}`. And the half without which the row proves nothing, the NEGATIVE CONTROLS: ASCII prose, an ideograph, a combining acute `U+0301`, the grapheme joiner `U+034F`, a private-use code point, a no-break space, `>`, a double quote, a literal backslash and a stored literal `\u{202E}` all return BYTE-IDENTICAL. Idempotence is asserted on every case; a second row pins that the escape form survives `EscapeMarkdown` in either order, which is why the form is brace-delimited and carries neither escaped glyph. Escaped literals, never pasted | `#183`, `#198`, `spec:§11.1`, `spec:§6.1` |
 | TC-OBS-132 | this reference §9 / `state` — the three `STATE.md` spans and the composition order | contract | unit | a `goal` carrying both `<` and `U+202E` renders `\<` and `\u{202E}` on ONE line; the `events.detail` span the same for `U+001B` and `U+2028`; the `events.entity` span the same for `U+202E`. No rendered line breaks, and no member of the set survives. The ORDER is pinned rather than assumed — clip, then `EscapeMarkdown`, then `EscapeInvisible` — and the NEGATIVE CONTROL is a projection carrying no member of the set, which renders byte-identically with `>` and a literal backslash intact; `TestRenderEmptyIsByteIdentical` stays green UNTOUCHED | `#183`, `#198`, `spec:§11.1` |
 | TC-OBS-133 | this reference §9 / `prime` — the human digest against the JSON payload | contract | cli | the active-epics goal line of the human digest renders `\u{202E}` escaped, while `prime --json`'s `epics_active[].goal` carries the stored bytes unaltered. The asymmetry IS the contract, and the row exists because a reader who has to infer it infers it wrong: after this landing the TEXT arm is the safer one | `#183`, `spec:§11.1` |
@@ -3634,6 +3662,7 @@ counterpart.
 | TC-IMP-96 | this reference §10.1 / A corpus `close_sweep` is canonicalized at the import door | contract | unit | the high year-boundary leg for the guard the shared explicit-date helper gains: `"close_sweep": "9999-12-31T23:00:00-05:00"` — valid RFC3339, UTC year **10000** — is refused `{"code":"date"}`, exit 1, the message naming the row, the bounded slug and `close_sweep`. Red against the pre-amendment tree by construction: it parsed, converted to `10000-01-01T04:00:00Z`, and passed the future bound's **lexical** compare, `'1' < '2'` reading as "not future" | spec:§6.2, §10, §5; #210 |
 | TC-IMP-97 | this reference §10.1 / A corpus `close_sweep` is canonicalized at the import door | contract | unit | the low year-boundary leg: `"close_sweep": "0000-01-01T00:30:00+01:00"` — UTC year **-1** — is refused the same way naming `close_sweep`; `'-' < '2'` is the compare that let it through before | spec:§6.2, §10, §5; #210 |
 | TC-IMP-98 | this reference §10.1 / A corpus `close_sweep` is canonicalized at the import door | contract | unit | the guard's **second consumer**: a corpus `created_at` of `9999-12-31T23:00:00-05:00` is refused `{"code":"date"}` naming `created_at`, the bound sitting in the helper both corpus date doors share. It records the latent gap `epics-created-at-is-bounded-and-shaped` left when it bounded the range but not the year's width — that value stored as `10000-01-01T04:00:00Z`, which R17 then redded on the next `verify` | spec:§6.2, §10, §5, §7 R17; #210 |
+| TC-IMP-99 | this reference §10.1 / A git author date whose UTC year leaves the stored range disqualifies the git leg | contract | unit | the one live writer that could seat a non-canonical `worklog.date` before amendment `the-timestamp-form-is-judged-in-every-column-that-holds-it`: `normalizeGit` re-renders the author date as `t.UTC()`, and `9999-12-31T23:00:00-05:00` — valid RFC3339 — renders `10000-01-01T04:00:00Z`, a year §5's stored form cannot express in four digits. The unit legs assert both ends, `9999-12-31T23:00:00-05:00` and `0000-01-01T00:30:00+01:00`, return an error that is **not** a `*cli.CodedError` — the bound must not smuggle in a §6.1 classification no caller can surface — while the in-range neighbours still normalise, so the bound is not a silent widening. The call-site leg is the one that pins the behaviour: an episode citing a commit forged with that author date, plus an explicit `date`, resolves to the **explicit** one with `source == srcExplicit` and the import still exits 0. It is a DISQUALIFICATION and not a refusal: the leg drops out exactly as an unparseable author date already makes it drop out, and no refusal class, code or token is added | spec:§10, §6.2, §5, §7 R17; #209 |
 
 ### 9.2 TC-LOAD — load (the reference §10.2)
 
@@ -3913,8 +3942,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 54: **1760 cases** across 28 section prefixes —
-`contract` 1538, `char` 177, `regression` 45, and no `pending` row left.
+As of revision 55: **1765 cases** across 28 section prefixes —
+`contract` 1543, `char` 177, `regression` 45, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3927,8 +3956,8 @@ As of revision 54: **1760 cases** across 28 section prefixes —
 | TC-ART | 49 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 60 | TC-DIM | 74 |
-| TC-META | 55 | TC-OBS | 135 |
-| TC-EVENT | 50 | TC-IMP | 98 |
+| TC-META | 55 | TC-OBS | 139 |
+| TC-EVENT | 50 | TC-IMP | 99 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 45 | TC-SW | 21 |

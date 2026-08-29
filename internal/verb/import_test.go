@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/rules"
@@ -224,6 +225,43 @@ func TestImportCalendarDayDisagreement(t *testing.T) {
 			t.Fatalf("same calendar day must be silent, warnings=%v note=%q", im.warnings, got.note)
 		}
 	})
+}
+
+// TestImportGitDateOutsideTheStoredYearRange is the call-site half of the
+// amendment the-timestamp-form-is-judged-in-every-column-that-holds-it. §7's
+// R17 now judges `worklog.date` against §5's stored timestamp form, and the git
+// leg was the one live writer that could violate it: `normalizeGit` re-renders
+// `t.UTC()`, and `9999-12-31T23:00:00-05:00` — a valid RFC3339 author date —
+// converts to year 10000, which canonTime cannot express in four digits.
+//
+// The bound DISQUALIFIES the leg, it does not refuse the import: `authorDate`
+// maps the error to ok=false exactly as it does for a garbled author date, so
+// `pickDate` falls through and the EXPLICIT date wins. The forged date is
+// written through git's raw `@<epoch> <tz>` form because `git commit` refuses
+// the ISO spelling of a year that large outright.
+func TestImportGitDateOutsideTheStoredYearRange(t *testing.T) {
+	dir := gitRepo(t)
+	// 253402315200 is 9999-12-31T23:00:00-05:00; `git show -s --format=%aI`
+	// prints it back in exactly that spelling.
+	sha := commitAt(t, dir, "@253402315200 -0500", "2026-01-02T09:00:00+00:00")
+	im := newImporter(t)
+
+	ep := resolvedEpisode{epic: "e", story: "S1", state: statusDone, commits: sha, date: "2026-01-03"}
+	got, err := im.resolveEpisode(context.Background(), ep)
+	if err != nil {
+		t.Fatalf("a disqualified git leg is not a refusal: %v", err)
+	}
+	if got.source != srcExplicit || got.date != "2026-01-03T00:00:00Z" {
+		t.Fatalf("the explicit date must win: source=%s date=%s", got.source, got.date)
+	}
+	// The leg contributed no date, so the day-disagreement rider never fires:
+	// there is nothing for the explicit date to disagree with.
+	if strings.Contains(got.note, "disagreed") {
+		t.Fatalf("a disqualified leg cannot disagree with anything, got note %q", got.note)
+	}
+	if _, err := time.Parse("2006-01-02T15:04:05Z", got.date); err != nil {
+		t.Fatalf("the stored date must be §5's timestamp form, the one R17 judges: %v", err)
+	}
 }
 
 func TestImportPlaceholderFallthrough(t *testing.T) {

@@ -191,14 +191,17 @@ func TestScripts(t *testing.T) {
 				ctx := context.Background()
 				ts.Check(schema.Create(ctx, db))
 				for _, stmt := range []string{
-					// created_at carries a real §5 stamp, not the `d`
+					// Every date column carries a real §5 stamp, not the `d`
 					// placeholder the neighbouring columns use: R17 judges
-					// this column's SHAPE (amendment
-					// epics-created-at-is-bounded-and-shaped), so a seeded
-					// placeholder would make every scenario's verify red.
+					// these columns' SHAPE (amendments
+					// epics-created-at-is-bounded-and-shaped and
+					// the-timestamp-form-is-judged-in-every-column-that-holds-it),
+					// so a seeded placeholder would make every scenario's
+					// verify red.
 					`INSERT INTO epics (slug, goal, status, created_at) VALUES ('e', 'goal', 'ACTIVE', '2999-01-01T00:00:00Z')`,
-					`INSERT INTO tasks (title, epic, created_at, updated_at) VALUES ('t', 'e', 'd', 'd')`,
-					`INSERT INTO events (at, entity, event) VALUES ('d', '#1', 'create')`,
+					`INSERT INTO tasks (title, epic, created_at, updated_at) ` +
+						`VALUES ('t', 'e', '2999-01-01T00:00:00Z', '2999-01-01T00:00:00Z')`,
+					`INSERT INTO events (at, entity, event) VALUES ('2999-01-01T00:00:00Z', '#1', 'create')`,
 				} {
 					_, err := db.ExecContext(ctx, stmt)
 					ts.Check(err)

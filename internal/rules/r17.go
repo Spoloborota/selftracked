@@ -24,8 +24,8 @@ const r17Repair = "no verb wrote this value — it arrived through `load` or raw
 // magic string elsewhere.
 const colSeq = "seq"
 
-// ruleR17 is the name every finding here carries. One rule, three clauses,
-// one spelling.
+// ruleR17 is the name every finding here carries. One rule, every clause
+// section 7 lists, one spelling.
 const ruleR17 = "R17"
 
 // textCol is one column R17 reads. Every column is scanned for §8.1's two
@@ -83,8 +83,8 @@ var textScans = []textScan{
 		{name: "status_note"},
 		{name: "parked"},
 		{name: "epic"},
-		{name: "created_at"},
-		{name: "updated_at"},
+		{name: "created_at", quote: textrules.SlugMax, ident: canonTimeDefect},
+		{name: "updated_at", quote: textrules.SlugMax, ident: canonTimeDefect},
 	}},
 	{
 		table: "task_links", keys: []string{"from_task", "to_task", "type"},
@@ -105,7 +105,7 @@ var textScans = []textScan{
 	{table: "worklog", keys: []string{"epic", colSeq}, label: "worklog %q/%s", cols: []textCol{
 		{name: "epic"},
 		{name: "story"},
-		{name: "date"},
+		{name: "date", quote: textrules.SlugMax, ident: canonTimeDefect},
 		{name: "state"},
 		{name: "commits"},
 		{name: "gate"},
@@ -131,7 +131,10 @@ var textScans = []textScan{
 		},
 	},
 	{table: "events", keys: []string{colSeq}, label: "events seq %s", cols: []textCol{
-		{name: "at"}, {name: "entity"}, {name: "event"}, {name: "detail"},
+		{name: "at", quote: textrules.SlugMax, ident: canonTimeDefect},
+		{name: "entity"},
+		{name: "event"},
+		{name: "detail"},
 	}},
 }
 

@@ -576,16 +576,16 @@ func TestR12MatchingEventGreen(t *testing.T) {
 			h.exec(`INSERT INTO epics (slug, goal, status, close_sweep, created_at)
 			        VALUES ('e','g','CLOSED','2026-01-02','2999-01-01T00:00:00Z')`)
 			h.exec(`INSERT INTO events (at, entity, event, detail) VALUES
-			        ('d','epic:e','epic','create: g'),
-			        ('d','epic:e','epic','close: 2026-01-02')`)
+			        ('2999-01-01T00:00:00Z','epic:e','epic','create: g'),
+			        ('2999-01-01T00:00:00Z','epic:e','epic','close: 2026-01-02')`)
 		}},
 		{name: "verb-dissolved epic", seed: func(h *harness) {
 			// `epic dissolve --why` writes `dissolve: <why>`.
 			h.exec(`INSERT INTO epics (slug, goal, status, status_note, created_at)
 			        VALUES ('e','g','DISSOLVED','why','2999-01-01T00:00:00Z')`)
 			h.exec(`INSERT INTO events (at, entity, event, detail) VALUES
-			        ('d','epic:e','epic','create: g'),
-			        ('d','epic:e','epic','dissolve: why')`)
+			        ('2999-01-01T00:00:00Z','epic:e','epic','create: g'),
+			        ('2999-01-01T00:00:00Z','epic:e','epic','dissolve: why')`)
 		}},
 		{name: "imported terminal epic", seed: func(h *harness) {
 			// The importer's row matches on entity and event alone: its
@@ -593,13 +593,13 @@ func TestR12MatchingEventGreen(t *testing.T) {
 			h.exec(`INSERT INTO epics (slug, goal, status, close_sweep, created_at)
 			        VALUES ('e','g','CLOSED','2026-01-02','2999-01-01T00:00:00Z')`)
 			h.exec(`INSERT INTO events (at, entity, event, detail)
-			        VALUES ('d','epic:e','import','1:field 2:derived')`)
+			        VALUES ('2999-01-01T00:00:00Z','epic:e','import','1:field 2:derived')`)
 		}},
 		{name: "imported terminal task", seed: func(h *harness) {
 			h.exec(`INSERT INTO tasks (title, status, status_note, created_at, updated_at)
-			        VALUES ('t','DONE','from the corpus','d','d')`)
+			        VALUES ('t','DONE','from the corpus','2999-01-01T00:00:00Z','2999-01-01T00:00:00Z')`)
 			h.exec(`INSERT INTO events (at, entity, event, detail)
-			        VALUES ('d','#1','import','import DONE (date:field)')`)
+			        VALUES ('2999-01-01T00:00:00Z','#1','import','import DONE (date:field)')`)
 		}},
 		{name: "verb-closed task whose note was later edited", seed: func(h *harness) {
 			// The task half stays the existence test, and this is why:
@@ -609,11 +609,11 @@ func TestR12MatchingEventGreen(t *testing.T) {
 			// afterwards under a different event, its own detail bounded.
 			// So neither the status nor the current note can be correlated.
 			h.exec(`INSERT INTO tasks (title, status, status_note, created_at, updated_at)
-			        VALUES ('t','DONE','the rewritten note','d','d')`)
+			        VALUES ('t','DONE','the rewritten note','2999-01-01T00:00:00Z','2999-01-01T00:00:00Z')`)
 			h.exec(`INSERT INTO events (at, entity, event, detail) VALUES
-			        ('d','#1','create','t'),
-			        ('d','#1','set-status','the closing note'),
-			        ('d','#1','edit','note: the closing note→the rewritten note')`)
+			        ('2999-01-01T00:00:00Z','#1','create','t'),
+			        ('2999-01-01T00:00:00Z','#1','set-status','the closing note'),
+			        ('2999-01-01T00:00:00Z','#1','edit','note: the closing note→the rewritten note')`)
 		}},
 		{name: "verb-dissolved story", seed: func(h *harness) {
 			// The story half's first discriminator (amendment
@@ -625,7 +625,7 @@ func TestR12MatchingEventGreen(t *testing.T) {
 			h.exec(`INSERT INTO stories (epic, id, title, status)
 			        VALUES ('e','S1','t','DISSOLVED')`)
 			h.exec(`INSERT INTO worklog (epic, seq, story, date, state, note)
-			        VALUES ('e',1,'S1','d','DISSOLVED','why')`)
+			        VALUES ('e',1,'S1','2999-01-01T00:00:00Z','DISSOLVED','why')`)
 		}},
 		{name: "legacy-imported DISSOLVED story", seed: func(h *harness) {
 			// The second discriminator: `import`'s explicit `stories`
@@ -639,7 +639,7 @@ func TestR12MatchingEventGreen(t *testing.T) {
 			h.exec(`INSERT INTO stories (epic, id, title, status)
 			        VALUES ('e','S1','t','DISSOLVED')`)
 			h.exec(`INSERT INTO events (at, entity, event, detail)
-			        VALUES ('d','epic:e','import','')`)
+			        VALUES ('2999-01-01T00:00:00Z','epic:e','import','')`)
 		}},
 	}
 	for _, c := range cases {
@@ -1193,10 +1193,12 @@ func TestPopulatedTrackerNoRed(t *testing.T) {
 	h.exec(`INSERT INTO stories (epic, id, title, status) VALUES ('e','S1','t','DONE')`)
 	h.exec(wl, sha)
 	// A valid duplicate pair with its link and an events trail (R7/R12 pass).
-	h.exec(`INSERT INTO tasks (id, title, status, created_at, updated_at) VALUES (1,'canon','OPEN','d','d')`)
-	h.exec(`INSERT INTO tasks (id, title, status, dup_of, created_at, updated_at) VALUES (2,'dupe','DUPLICATE',1,'d','d')`)
+	h.exec(`INSERT INTO tasks (id, title, status, created_at, updated_at)
+	        VALUES (1,'canon','OPEN','2020-01-03T00:00:00Z','2020-01-03T00:00:00Z')`)
+	h.exec(`INSERT INTO tasks (id, title, status, dup_of, created_at, updated_at)
+	        VALUES (2,'dupe','DUPLICATE',1,'2020-01-03T00:00:00Z','2020-01-03T00:00:00Z')`)
 	h.exec(`INSERT INTO task_links (from_task, to_task, type) VALUES (2,1,'duplicates')`)
-	h.exec(`INSERT INTO events (at, entity, event) VALUES ('d','#2','set-status')`)
+	h.exec(`INSERT INTO events (at, entity, event) VALUES ('2020-01-03T00:00:00Z','#2','set-status')`)
 	h.regen()
 
 	rep := h.verify(false)
