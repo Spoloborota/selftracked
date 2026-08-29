@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 
@@ -201,7 +200,13 @@ type importer struct {
 // decoder. The refusal names the file and the byte offset and nothing of the
 // content: a message carrying the sequence would be the defect's second copy.
 func readCorpus(file string) ([]byte, error) {
-	data, err := os.ReadFile(file) //nolint:gosec // the corpus path is an explicit operator argument
+	// The open and the read are one call off unix and two on it: a FIFO with
+	// no writer blocks in open(2) forever, so readCorpusFile opens without
+	// waiting and reads with the descriptor back in blocking mode (amendment
+	// import-opens-the-corpus-before-it-reads-it). Zero bytes then fall into
+	// the empty-corpus refusal below, and this refusal's text is unchanged
+	// because the helper yields os.ReadFile's own error values.
+	data, err := readCorpusFile(file)
 	if err != nil {
 		return nil, refuse("not-found", "cannot read %s: %v", file, err)
 	}

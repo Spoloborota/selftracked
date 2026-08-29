@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 39, 2026-08-29.
+Revision 40, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -3230,6 +3230,10 @@ counterpart.
 | TC-IMP-81 | this reference §10.1 / A record hidden in a code block | contract | unit | an offending line of 500 runes → the refusal quotes it clipped at the 40-rune bound with the `…` marker, asserted against an independent oracle rather than by calling the function under test, and the payload riding past the bound is absent from the message | spec:§6.2, §11.1 (rev 3.83) |
 | TC-IMP-82 | this reference §10.1 / Reader asymmetry × A record hidden in a code block | contract | unit | a JSON corpus whose string value contains ```` ``` ```` and a four-space-indented line → `import` → green, the value surviving verbatim: the rule sits inside the md-table reader, a code block being a construct the JSON reader has no concept of | spec:§6.2 (rev 3.83) |
 | TC-IMP-83 | this reference §10.1 / A record hidden in a code block | contract | unit | the accepted false positive, asserted rather than avoided: a corpus whose list continuation carries a table indented four spaces → refused, where it imported at `2 task(s)` before. What is pinned is the refusal's QUALITY — the construct and the line number that point at the single dedent that repairs it | spec:§6.2 (rev 3.83), #85 |
+| TC-IMP-84 | this reference §10.1 / The corpus is opened without waiting for a writer | contract | unit | a FIFO with **no writer** → `import --file` → the EXISTING empty-corpus refusal (`{"code":"format"}`, exit 1, "no md-table section was recognized"), and the call returns inside a bound the test enforces with a goroutine and a `select` on `time.After`, no context being plumbed through `runImport`. The bound is **2 s** and not the microseconds the open costs: this row is a hang detector, and a timing assertion would go red on a loaded runner for reasons that have nothing to do with the door. Red against the pre-amendment read by construction — that call never returns | spec:§6.2 (rev 3.96), #84 |
+| TC-IMP-85 | this reference §10.1 / The corpus is opened without waiting for a writer | contract | unit | a FIFO whose writer is attached **before** the verb and writes only after a delay → the whole content is read and the corpus imports. This is the row that discriminates the correct implementation from the two wrong ones — a descriptor left non-blocking either returns `EAGAIN` to the caller or, handed to the runtime poller, never wakes — and without it "does not block" could be satisfied by a read that waits for nothing | spec:§6.2 (rev 3.96), #84 |
+| TC-IMP-86 | this reference §10.1 / The corpus is opened without waiting for a writer | contract | unit | the sources a kind check would have broken and the refusals that must not move, in three legs: `/dev/fd/<n>` of an in-process `os.Pipe` imports (the process-substitution shape, reached without a shell); a missing path and a directory each still refuse `not-found`, their message compared against an `os.ReadFile` **control** on the same path rather than against a hard-coded string, which is what pins byte-identical error text rather than byte-identical on the day it was written | spec:§6.2 (rev 3.96), #84 |
+| TC-IMP-87 | this reference §10.1 / The corpus is opened without waiting for a writer | contract | unit | the behaviour the amendment CREATES, pinned so a later reader does not file it as a bug: a writer that attaches **after** the open → the empty-corpus refusal naming the file, not a wait. The FIFO rows live in a file carrying `//go:build unix` rather than a runtime `GOOS` check — the same mechanism the code under test uses, so the test cannot exist where the code it exercises does not; the `!unix` half is asserted by a cross-compile, no runner for it existing | spec:§6.2 (rev 3.96), #84 |
 
 ### 9.2 TC-LOAD — load (the reference §10.2)
 
@@ -3496,8 +3500,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 39: **1703 cases** across 28 section prefixes —
-`contract` 1489, `char` 178, `regression` 36, and no `pending` row left.
+As of revision 40: **1707 cases** across 28 section prefixes —
+`contract` 1493, `char` 178, `regression` 36, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -3511,7 +3515,7 @@ As of revision 39: **1703 cases** across 28 section prefixes —
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 55 | TC-DIM | 74 |
 | TC-META | 55 | TC-OBS | 126 |
-| TC-EVENT | 49 | TC-IMP | 83 |
+| TC-EVENT | 49 | TC-IMP | 87 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 36 | TC-SW | 21 |
