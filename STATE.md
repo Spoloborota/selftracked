@@ -8,12 +8,13 @@ _none_
 
 ## Task queue
 
-- open: 11
+- open: 10
 - in review: 4
 - needs triage: 0
 
 ## Recent activity
 
+- `2026-08-29T23:48:02Z` #181 set-status: Landed (fix flow: printPrimeDigest is outside section 11.1's stable contract by its own doc comment). The divergence line now renders divergenceRecoveries and divergenceSelectingTest from internal/verb/pipeline.go by reference, so the digest cannot drift from the write-verb refusals; TestPrimeDigestDivergenceNamesBothRecoveries pins it by referencing the constants (discrimination checked: reverting the line fails the test); test-design rev 62 (TC-OBS-12 narrowed to layout, TC-OBS-143 added). The shell pre-commit hook keeps its own paraphrase — gating that copy is #199's. Critics A/B on the design, independent verifier VERIFIED incl. a throwaway demonstration, make gates exit 0.
 - `2026-08-29T23:37:00Z` #189 set-status: Landed (amendment each-edit-branch-refuses-the-flags-it-does-not-read, proposal 94e846f): spec 3.115 section 6.2 edit row states the three flag domains and the cross-domain refusal (usage, exit 1, before any write, message names the whole foreign set); test-design rev 61 TC-EPIC-178; entity-ref rev 39 SS-60 answered. One subtest added for the task branch (no production code). Critics A/B on the proposal, independent verifier VERIFIED (flag sets re-derived against internal/verb/tasks.go), make gates exit 0.
 - `2026-08-29T23:27:30Z` #184 set-status: Landed (fix flow, precedent #190): one sentence restating spec section 9 in README, CONTRIBUTING, docs/migration-guide.md, PROMPT.md + template + golden (regenerated via -update-golden); ci.yml line 4 cites section 9. The note's line 71 citation was already gone; lines 60/160 cite section 16 legitimately. Critics A/B on the design (one sweep row added), independent verifier VERIFIED, make gates exit 0. Residue not touched: task #15's parked text still says spec 16 (a park reason recorded at park time; its note is correct); docs/research/2026-07-18-go-stack.md:409 attributes the runners clause to section 16 (a dated research record).
 - `2026-08-29T23:19:09Z` #178 set-status: Landed 2e20aa5 (fix flow: the spec never pinned the abort layer; test-design rev 60, TC-TLINK-01 rewritten to the composed pre-check refuseExistingEdge, cites spec 5.6 + 6.1; no row added or reclassified, 1775 cases unchanged). Critics A/B clean on the diff; check-test-design and make gates exit 0.
@@ -23,4 +24,3 @@ _none_
 - `2026-08-29T21:23:21Z` #186 set-status: Amendment the-discard-is-announced-only-once-nothing-can-refuse: proposal d41f7e0, applied 852d0a0 (spec 3.112, test-design rev 57, entity-ref rev 37). Announcement moved after Build, before the rename; TC-REG-48 two-leg regression red against the old order. Critic round: A-1 (section 7.8 pair-table cell), A-2, B-1 (rename-failure residual named) applied. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T21:13:26Z` #180 set-status: Amendment a-durable-artifact-is-read-from-one-instant: proposal d41f7e0, applied bb4b3c3 (spec 3.111, test-design rev 56). schema.BeginRead + schema.Queryer; standalone dump and verify read inside one deferred read-only transaction, rolled back before any output; write pipeline untouched; prime's divergenceReport is #214. Critic round: A-1 (rules' own Querier/RowsQuerier interfaces, count 34) and B-1 (tx must close before the stdout write) applied. Independently verified 2026-08-29; make gates exit 0.
 - `2026-08-29T20:33:09Z` #215 park: Deferred behind #177's landing; harness-only follow-up the owner may fold or drop
-- `2026-08-29T20:32:58Z` #215 unpark: auto-cleared by status transition
