@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.116 — for owner review.**
+Status: **DRAFT, revision 3.117 — for owner review.**
 
 ## Revision history
 
@@ -1152,7 +1152,23 @@ story tally gained `planned` in the same wave as a separate,
 implementation-only commit, that tally being pinned by no spec text
 (`the-loop-picks-the-story-prime-names`, §11.1, §11.3; task **#87**,
 raised 2026-07-26 on the owner's ruling of 2026-08-13)
-(rev 3.116) → this revision.
+(rev 3.116) → the payload grows with the active epics, by design: §11.1's
+render-bound paragraph closed by naming the count axis of the `prime`/
+STATE.md payload's growth, with the number of ACTIVE epics, an open
+question. Task **#191** asked whether that growth should be
+capped; the owner ruled option A — an ACTIVE epic is the owner's
+deliberate choice and never accumulates by accident, so the payload
+(`epics_active[]`, `sprint_goals[]`, the digest, STATE.md's Active epics
+block) is linear in the number of active epics and no cap, `prime_cap` or
+activation limit bounds it. The paragraph's closing sentence now states
+that design intent instead of leaving it open; INV-468, the "never capped"
+clause at :3313-3316, and every row that already tests the uncapped
+counts (`TC-EPIC-147`, `TC-STORY-107`, the `prime` entity-state row,
+`prime_test.go:279,282`) are unchanged. No code, no cap, no create-time
+limit, no test-design or entity-reference revision
+(`the-payload-grows-with-the-active-epics-by-design`, §11.1; task **#191**,
+owner-ruled 2026-08-30)
+(rev 3.117) → this revision.
 
 ## Markers and provenance
 
@@ -3403,7 +3419,11 @@ everything by being unreadable, which is the worse form of the same
 failure. And the bound is per **value**, not per payload: `prime` stays
 O(active) in the **number** of entries, which §2 requires, so a tracker
 holding very many ACTIVE epics still renders a large payload. That count
-axis is **not closed here**.
+axis stays open by design: an ACTIVE epic is the owner's
+deliberate choice and never accumulates by accident, so the payload —
+`epics_active[]`, `sprint_goals[]`, the digest and STATE.md's Active
+epics block — is linear in the number of active epics and no cap,
+`prime_cap` or activation limit bounds it (task #191).
 
 Identifiers clip at §4's own bound and not at that 40 because it makes the
 render bound invisible to lawful data — **no value a verb could have
