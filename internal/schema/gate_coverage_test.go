@@ -1,9 +1,10 @@
 // S8-B: the completeness half of §16's "a red fixture per V-rule and per
-// schema gate". The rule half has been mechanized since INV-495
-// (internal/verify's TestRuleFixtureCoverage); the schema half was a
-// hand-kept list, and a hand-kept list is exactly where a gate added to
-// ddl.sql without a fixture disappears — silently, because the suite that
-// would have caught it is the one nobody extended.
+// schema gate". The rule half was itself a hand-kept list until task #50
+// mechanized it the same way (internal/verify's declaredRules), this file's
+// schema half having been the first of the two to read its artifact. The
+// schema half was a hand-kept list, and a hand-kept list is exactly where a
+// gate added to ddl.sql without a fixture disappears — silently, because
+// the suite that would have caught it is the one nobody extended.
 //
 // This file closes it from the artifact rather than from memory: it parses
 // the compiled-in DDL, enumerates every CHECK constraint and every trigger

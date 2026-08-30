@@ -1343,7 +1343,7 @@ func TestRuleFixtureCoverage(t *testing.T) {
 	t.Parallel()
 	wantRules := []string{
 		"fk", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R15",
-		"R16",
+		"R16", "R17",
 	}
 	advisory := map[string]bool{"R10": true, "R11": true, "R13": true, "R15": true, "R16": true}
 	recent := time.Now().UTC().Format("2006-01-02T15:04:05Z")
@@ -1480,6 +1480,38 @@ func TestRuleFixtureCoverage(t *testing.T) {
 			"task #1 (OPEN) is homed here; repair: selftracked edit 1 --detach, or set it terminal",
 			"criterion 1 is not met; no verb writes this state here — it arrived by raw SQL",
 		}},
+		// R17's state is reachable only by LOADING a crafted dump (§7), so
+		// this fixture takes r17_test.go's own crafting path rather than
+		// inventing a second one. The leg reused is an already-green one —
+		// per-clause coverage stays TestR17RedOnePerClause's job; what this
+		// row adds is R17's membership in the §16 fixture battery.
+		"R17": {seed: func(h *harness) {
+			craftInto(h, r17Seed, `'a lawful goal'`, "'a lawful\x01goal'")
+		}, want: []string{
+			`epic "zz-epic": goal holds a control character (0x01) at rune 8`,
+		}},
+	}
+
+	// Completeness against the ENGINE: wantRules is hand-typed, so something
+	// mechanical has to hold it to what internal/verify and internal/rules
+	// actually declare. declaredRules parses those sources; the comparison
+	// runs in both directions and on the count, because either direction
+	// alone is a half-gate — an undeclared want guards nothing, and a
+	// declared rule missing from wantRules is the hole R17 sat in.
+	declared := declaredRules(t)
+	if len(declared) != len(wantRules) {
+		t.Errorf("the engine declares %d rules and wantRules carries %d; declared %v, wantRules %v",
+			len(declared), len(wantRules), declared, wantRules)
+	}
+	for _, r := range declared {
+		if !slices.Contains(wantRules, r) {
+			t.Errorf("the engine declares rule %s but wantRules omits it — add it here with a red fixture", r)
+		}
+	}
+	for _, r := range wantRules {
+		if !slices.Contains(declared, r) {
+			t.Errorf("wantRules carries rule %s but the engine no longer declares it", r)
+		}
 	}
 
 	// Completeness: the fixture set must match wantRules exactly.

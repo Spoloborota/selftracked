@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 62, 2026-08-29.
+Revision 63, 2026-08-29.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -979,6 +979,24 @@ second copy of the recipe. No row is deleted or reclassified, and `TC-OBS-143`
 is **not** added to `test/expected-fail.txt` — the test it pins is green once
 the fix lands. §13's counts are recomputed by the script, which also checks
 them.
+
+Revision 63 records the fix for task **#50**, a mechanization of an existing
+gate and not an amendment: §16's rule half asserted its coverage against a
+hand-typed list of rule names, so a rule the engine emits but the list omits
+was never seeded and never checked — R17 shipped that way and the gate stayed
+green. The list is now held to the engine's own source, the two packages that
+construct `Violation` parsed for every composite and the rule id each names,
+compared in both directions and on the count, with `integrity` excluded by an
+allow-list that carries the gate's stated reason. The schema half's identical
+mechanization landed as `TC-DB-73`/`TC-DB-74` with no amendment; this follows
+that precedent, and the two rows mirror those two 1:1. **Two rows are ADDED
+and none is edited, deleted or reclassified.** `TC-OBS-144` pins the
+completeness comparison and `TC-OBS-145` the parser behind it, because a
+parser that returned nothing would report perfect agreement with an empty
+list. They join `TC-OBS` rather than `TC-DB` because their subject is the §7
+rule engine behind `verify`, not the DDL. Neither is added to
+`test/expected-fail.txt` — the tests they pin are green once the fix lands.
+§13's counts are recomputed by the script, which also checks them.
 
 
 ## 1. How to read this document
@@ -3601,6 +3619,8 @@ tracker and then verified — rather than by driving a verb.
 | TC-OBS-111 | this reference §9 / `verify` — R17, the UTF-8 validity clause | contract | unit | a crafted dump seating an invalid sequence inside an epic `goal`, LOADED by plain `load` (no `--force`) — after this amendment the only remaining way to reach the state, no door producing it — → `verify` red naming R17, the finding naming the column and the **byte** offset, quoting nothing of the value, carrying the repair clause, and itself valid UTF-8 | spec:§7 R17, §8.1 |
 
 | TC-OBS-142 | this reference §9 / `verify` — R1 check 2's nested pass, amendment `a-durable-artifact-is-read-from-one-instant` | contract | unit | the battery reads one instant inside a single transaction, and R1's check-2 pass is the ONE read that stays outside it: `reloadRedump` rebuilds the tracked dump into a **private temp** database and re-serializes it on that database's own `OpenRead` pool, which has no concurrent writer and is not the live tracker. Driven with the live read transaction open: the nested pass completes, reports no round-trip defect on a clean tracker, and the live transaction is still usable afterwards. The row exists so a later refactor cannot fold the private rebuild into the live pass — which would make the battery wait on a lock it holds itself | spec:§3.1, §7 R1, §8.5; #180 |
+| TC-OBS-144 | this reference §9 / `verify [--quiet] [--fast]` — the §7 rule battery's fixture coverage | contract | unit | the non-test sources of `internal/verify` and `internal/rules` parsed for every `Violation` composite and the rule id each names — a string literal, a package-level `const`, or a drain helper's rule parameter resolved at that helper's call sites, anything else fatal rather than skipped → the declared set must equal the fixture gate's rule list in **both directions and on the count**, `integrity` excluded by an allow-list carrying the gate's own stated reason (its red state is not constructible hermetically without risking an unopenable DB) → a planted extra rule, a rule dropped from the list and a declared rule with no red fixture each fail. The list was hand-kept until this row, which is how R17 shipped outside the battery | spec:§7, spec:§16 |
+| TC-OBS-145 | this reference §9 / `verify [--quiet] [--fast]` — the fixture-coverage parser itself | contract | unit | the same parser driven directly → it finds at least fifteen rule ids and names three known ones, one per resolution shape (a literal, a package `const`, a helper parameter); the completeness gate above is only evidence while the parser reads the engine, and an empty parse would report perfect agreement with an empty list | spec:§7, spec:§16 |
 
 ### 8.4 TC-OBS — the file, dump and history surfaces (the reference §9)
 
@@ -4102,8 +4122,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 62: **1777 cases** across 28 section prefixes —
-`contract` 1553, `char` 176, `regression` 48, and no `pending` row left.
+As of revision 63: **1779 cases** across 28 section prefixes —
+`contract` 1555, `char` 176, `regression` 48, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4116,7 +4136,7 @@ As of revision 62: **1777 cases** across 28 section prefixes —
 | TC-ART | 49 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 60 | TC-DIM | 74 |
-| TC-META | 55 | TC-OBS | 143 |
+| TC-META | 55 | TC-OBS | 145 |
 | TC-EVENT | 50 | TC-IMP | 101 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |

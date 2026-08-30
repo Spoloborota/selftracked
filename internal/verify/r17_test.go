@@ -151,6 +151,18 @@ func craft(t *testing.T, old, replacement string) *harness {
 func craftSeed(t *testing.T, seed []string, old, replacement string) *harness {
 	t.Helper()
 	h := newHarness(t)
+	craftInto(h, seed, old, replacement)
+	return h
+}
+
+// craftInto is craftSeed's body over a harness the caller already owns, for
+// a fixture whose loop hands it one. The two paths stay one function, so a
+// fixture cannot reach R17's state by a second, weaker route. BOTH guards
+// travel with it: an absent anchor means the mutation hit nothing, and a
+// dump the loader refuses means the fixture never reached the state under
+// test — each is a fatal defect in the fixture, never a silent green.
+func craftInto(h *harness, seed []string, old, replacement string) {
+	h.t.Helper()
 	for _, stmt := range seed {
 		h.exec(stmt)
 	}
@@ -159,17 +171,16 @@ func craftSeed(t *testing.T, seed []string, old, replacement string) *harness {
 		var err error
 		text, err = dump.Serialize(context.Background(), db)
 		if err != nil {
-			t.Fatal(err)
+			h.t.Fatal(err)
 		}
 	})
 	if !strings.Contains(string(text), old) {
-		t.Fatalf("the fixture anchor %q is not in the serialized dump", old)
+		h.t.Fatalf("the fixture anchor %q is not in the serialized dump", old)
 	}
 	crafted := strings.ReplaceAll(string(text), old, replacement)
 	if err := h.loadCrafted([]byte(crafted)); err != nil {
-		t.Fatalf("the crafted dump must LOAD (plain load, no --force): %v", err)
+		h.t.Fatalf("the crafted dump must LOAD (plain load, no --force): %v", err)
 	}
-	return h
 }
 
 // r17Findings is every R17 message in a report, in order.
