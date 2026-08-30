@@ -4,10 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/textrules"
@@ -196,6 +198,14 @@ type importer struct {
 // off-by-one. Nothing else writes it.
 var corpusSizeCap = 64 << 20 // 67108864 bytes
 
+// corpusReadIdle bounds the time the corpus door will wait between two
+// successive deliveries of bytes (§6.2). It is IDLE and not total: a source
+// that keeps delivering is read to its end however slowly it is filled, which
+// §6.2 promises and a total budget could not keep. It is a var and not a const
+// for exactly one reason: the tests lower it, because a test that waited the
+// real bound would take 30 seconds to prove a refusal. Nothing else writes it.
+var corpusReadIdle = 30 * time.Second
+
 // readCorpus reads the corpus file and judges it as BYTES, above the reader
 // selection and above the empty-corpus refusal (§6.2, §10). The check cannot
 // live inside a reader, because the two fail differently: md-table carries an
@@ -213,6 +223,18 @@ func readCorpus(file string) ([]byte, error) {
 	// the empty-corpus refusal below, and this refusal's text is unchanged
 	// because the helper yields os.ReadFile's own error values.
 	data, err := readCorpusFile(file)
+	// The stall refusal precedes the not-found refusal because the sentinel
+	// arrives in the same slot as an OS error and is not one: the file was
+	// opened, and read, and simply stopped delivering (amendment
+	// import-gives-up-on-a-source-that-stops). The message names the idle
+	// bound and the bounded path and nothing of the content -- not even how
+	// many bytes had arrived, which is a fact about the source and not about
+	// what the operator must do.
+	if errors.Is(err, errCorpusStalled) {
+		return nil, refuse("timeout",
+			"%s delivered no byte for %s, so the corpus read gave up",
+			bounded(file), corpusReadIdle)
+	}
 	if err != nil {
 		return nil, refuse("not-found", "cannot read %s: %v", file, err)
 	}

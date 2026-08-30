@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 69, 2026-08-30.
+Revision 70, 2026-08-30.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1134,6 +1134,30 @@ control is probabilistic: both drive the tear through a `schema.Queryer` that
 lands one committed write at a chosen statement of the pass, so the pool's
 torn bytes are produced deterministically. None is added to
 `test/expected-fail.txt` — the rows are green once the amendment lands.
+§13's counts are recomputed by the script, which also checks them.
+
+Revision 70 records the amendment `import-gives-up-on-a-source-that-stops`
+(task **#206**, spec revision 3.122): the corpus read was bounded in bytes
+and in nothing else, so a source that was open and not delivering held the
+verb inside `io.ReadAll` forever. The read is now bounded in **time** as
+well, at 30 seconds of no delivery, and a source that stops is refused with
+the new token `timeout`. **Three rows are ADDED and none is edited, deleted
+or reclassified** — `TC-IMP-113` at the helper, `TC-IMP-114` at the FIFO an
+operator meets, and `TC-IMP-115` at the `/dev/fd` source with no name. The
+six neighbouring rows this amendment must not disturb stay green unedited:
+`TC-IMP-84` (a writer-less FIFO still returns at once with the empty-corpus
+refusal, the first read returning EOF and no idle timer ever firing),
+`TC-IMP-85` (its writer waits 100 ms, three orders of magnitude inside the
+shipped bound, and that test does not lower the var), `TC-IMP-86`,
+`TC-IMP-87`, `TC-IMP-100` and `TC-IMP-101` — an edit to any of them would
+have been a signal the change did more than it claims. `TC-IMP-113` carries
+no build tag, because the bound is a goroutine and a timer rather than a
+platform facility and is therefore not a unix-only property; `TC-IMP-114`
+and `TC-IMP-115` join the `//go:build unix` FIFO file, reusing its `newFIFO`,
+`importPath` and `requireRefusal`. The rows are `contract` and not
+`regression`: §13 fixes that class to the audit tasks, one row per task, and
+their ids drive `test/expected-fail.txt`'s inversion logic. None is added to
+`test/expected-fail.txt` — all three are green once the amendment lands.
 §13's counts are recomputed by the script, which also checks them.
 
 
@@ -4013,6 +4037,9 @@ counterpart.
 | TC-IMP-110 | this reference §10.1 / A record hidden in a code block or an HTML comment | contract | unit | the unwithdrawable case through the comment door: a `## worklog` section carrying a genuine `IN-PROGRESS` episode for `S1` and a commented `DONE` illustration of the same story → `import` → exit 1, and the assertions the exit code cannot make — **no worklog row** and **no story `S1`** in the serialized store. Red by measurement: `2 worklog row(s)` at exit 0, the story settling on the illustration as its last episode, and the worklog is append-only | spec:§6.2, §10 (rev 3.119); #195 |
 | TC-IMP-111 | this reference §10.1 / A record hidden in a code block or an HTML comment | contract | unit | the JSON reader is untouched: a JSON corpus whose string value contains `<!--` and `-->` beside the backticks it already carried → `import` → green, every marker surviving verbatim. The rule sits **inside** the md-table reader, an HTML comment being a construct the JSON reader has no concept of, exactly as `TC-IMP-82` states for the code block | spec:§6.2, §10 (rev 3.119); #195 |
 | TC-IMP-112 | this reference §10.1 / A record hidden in a code block or an HTML comment | contract | unit | line endings decide nothing, both ways: `TC-IMP-102`'s corpus written with **CRLF** endings refuses with the same message and the same line number as its LF twin, and a lawful CRLF corpus imports green. Lines come from a `\n` split, so every line carries a trailing `\r` that the opener's prefix test and the closer's substring test cannot see and the recognizers' `TrimSpace` erases — stated once here rather than re-derived by whoever next meets a Windows-authored corpus | spec:§6.2, §10 (rev 3.119); #195 |
+| TC-IMP-113 | this reference §10.1 / The corpus read is bounded in time at a stated idle bound | contract | unit | the idle bound at the helper, both directions, over an `os.Pipe` whose write end the test controls. Every leg lowers `corpusReadIdle` to **1 s** — `lowerCorpusCap`'s pattern for the other bound of the same door — so no leg waits the shipped 30 s, and each observes its result inside a **5 s** test-side guard, a hang detector as `TC-IMP-84`'s 2 s bound is and not a timing benchmark; the lowered bound is 1 s and not the ~200 ms the legs strictly need because a tight bound goes red on a loaded runner, doubly so under `-race`. Four legs: (i) a writer that attaches and never writes → `errCorpusStalled`, **no bytes**, and not before the bound could have fired; (ii) a writer that sends **six** chunks each preceded by a **200 ms** pause and then closes → the whole content with a nil error: six gaps at a 5x margin pin that the timer is re-armed on **every** delivery, and the ~1.2 s of elapsed time sits above the same 1 s, so a **total** budget would refuse the leg the idle bound admits — which is what lets it discriminate idle from total; (iii) a writer that sends a partial corpus and then stops → the sentinel again and the bytes already delivered **discarded**, asserted against a marker the fixture plants; (iv) with `corpusSizeCap` lowered too, a writer that delivers `corpusSizeCap+1` bytes and then stops → **no sentinel**, exactly `corpusSizeCap+1` bytes returned, which leaves the over-bound case to `readCorpus`'s existing `too-large` branch and pins the ordering between the two bounds. Legs (i), (iii) and (iv) strand a reader, so each closes the pipe's write end in `t.Cleanup` — in a test the process does not exit after the refusal the way the verb's does. The file carries **no build tag**: the loop is a goroutine and a timer, not a syscall or a poller behaviour, so it is exercised wherever the suite runs. Red against the pre-amendment tree by construction — `readCorpusBytes` does not exist, and the `io.ReadAll` it replaces returns from none of legs (i), (iii) or (iv) | spec:§6.2, §6.1 (rev 3.122); #206 |
+| TC-IMP-114 | this reference §10.1 / The corpus read is bounded in time at a stated idle bound | contract | unit | the refusal an operator meets, on a FIFO: a writer attached **before** the verb and never writing → `import --file` → `{"code":"timeout"}`, exit 1, observed inside a 5 s guard with `corpusReadIdle` lowered to 1 s. The corpus is named by its **base name** from the instance's own directory, so §11.1's render bound leaves the path whole and the assertion is about the message rather than about the length of a temporary directory's path; the message must carry that path and `corpusReadIdle.String()`. Red against the pre-amendment tree not as a failure but as a **hang** — this is the shape reproduced live before the amendment was drafted, still running after 15 s with zero bytes on either stream and ended only by `kill -9` — so the proof is a killed transcript and not a green/red flip. The test closes its write end in `t.Cleanup` so the abandoned reader goroutine sees EOF and finishes before the binary exits | spec:§6.2, §6.1 (rev 3.122); #206 |
+| TC-IMP-115 | this reference §10.1 / The corpus read is bounded in time at a stated idle bound | contract | unit | the second door, a source with no name: a `/dev/fd/<n>` of an in-process `os.Pipe` whose writer emits a partial md-table corpus and then holds the pipe open → the same `timeout` refusal, the message naming the path and the idle bound and carrying **no byte** of the partial content. This is the process-substitution shape reproduced live, reached without a shell — the vehicle `TC-IMP-86` and `TC-IMP-101` already use — and it is what shows the bound is a property of the **read** and not of FIFOs: it needs no `mkfifo` and no named path, so any generator a shell can spawn reaches it. The leg skips itself where `/dev/fd` is absent, as `TC-IMP-101`'s does, and closes its write end in `t.Cleanup` for the reader it strands | spec:§6.2, §6.1 (rev 3.122); #206 |
 
 ### 9.2 TC-LOAD — load (the reference §10.2)
 
@@ -4298,8 +4325,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 69: **1813 cases** across 28 section prefixes —
-`contract` 1587, `char` 176, `regression` 50, and no `pending` row left.
+As of revision 70: **1816 cases** across 28 section prefixes —
+`contract` 1590, `char` 176, `regression` 50, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4313,7 +4340,7 @@ As of revision 69: **1813 cases** across 28 section prefixes —
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
 | TC-META | 55 | TC-OBS | 154 |
-| TC-EVENT | 50 | TC-IMP | 112 |
+| TC-EVENT | 50 | TC-IMP | 115 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 50 | TC-SW | 21 |

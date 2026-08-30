@@ -3,7 +3,6 @@
 package verb
 
 import (
-	"io"
 	"os"
 	"syscall"
 )
@@ -19,20 +18,22 @@ import (
 // Every error below is returned RAW, which is what the wrapcheck directives
 // record: os.OpenFile yields the same *os.PathError os.ReadFile does, so the
 // caller's not-found refusal keeps its shipped text byte for byte, and any
-// wrapping here would reword a message the spec fixes. The read stops one
-// byte past corpusSizeCap, so the allocation is finite for every source kind;
-// the caller refuses the over-bound case, because the limit is a property of
-// the read and the refusal is a property of the verb.
+// wrapping here would reword a message the spec fixes. The read is bounded in
+// bytes and in TIME both, at corpusSizeCap and at corpusReadIdle of silence
+// (amendment import-gives-up-on-a-source-that-stops), and readCorpusBytes
+// OWNS the descriptor from the moment it is handed over: it closes f itself,
+// so no Close is deferred here. The two error returns below are not
+// symmetric for that reason -- the SetNonblock path has an open f and closes
+// it explicitly, while the open path has no descriptor to close.
 func readCorpusFile(file string) ([]byte, error) {
 	//nolint:gosec // the corpus path is an explicit operator argument
 	f, err := os.OpenFile(file, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // os.ReadFile's own open error, verbatim
 	}
-	defer func() { _ = f.Close() }()
 	if err := syscall.SetNonblock(int(f.Fd()), false); err != nil {
+		_ = f.Close()
 		return nil, err //nolint:wrapcheck // the refusal quotes the OS error as it is
 	}
-	limited := io.LimitReader(f, int64(corpusSizeCap)+1)
-	return io.ReadAll(limited) //nolint:wrapcheck // os.ReadFile's own read error, verbatim
+	return readCorpusBytes(f)
 }

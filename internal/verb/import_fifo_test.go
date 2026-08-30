@@ -232,3 +232,116 @@ func TestImportFIFOLateWriterReadsAsEmpty(t *testing.T) {
 		t.Fatalf("the refusal must name the corpus file so the race is visible: %q", msg)
 	}
 }
+
+// TC-IMP-114. The amendment `import-gives-up-on-a-source-that-stops`, at the
+// door an operator actually meets: a FIFO whose writer is attached BEFORE the
+// verb and never writes. The open succeeds, the read starts and never
+// finishes, so no refusal this door already carries names it — the verb
+// refuses `{"code":"timeout"}` at exit 1, the message naming the corpus path
+// and the idle bound and nothing of the content. The outer bound is 5 s and
+// not the lowered 1 s the refusal costs: this row is a hang detector, as
+// TC-IMP-84's 2 s bound is, and not a timing benchmark.
+func TestImportFIFOStalledWriterRefusesTimeout(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	seedInstance(t, dir)
+	lowerCorpusReadIdle(t)
+
+	path := newFIFO(t, dir, "corpus.fifo")
+
+	// The write end is obtained by first parking a read end open, because
+	// O_WRONLY on a FIFO blocks until a reader appears; that parked descriptor
+	// is never read from, and the writer never writes. Closing the write end
+	// at cleanup is what lets the reader this leg strands see EOF and exit
+	// before the test binary does — after a verb-body refusal the process ends
+	// and collects it, and in a test the process does not.
+	park, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		t.Fatalf("park a reader on the FIFO: %v", err)
+	}
+	defer func() { _ = park.Close() }()
+
+	w, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatalf("attach a writer to the FIFO: %v", err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+
+	// Imported by its base name from the instance's own directory, so §11.1's
+	// render bound leaves the path whole and the assertion below is about the
+	// message and not about the length of a temporary directory's path.
+	arg := filepath.Base(path)
+
+	done := make(chan error, 1)
+	go func() { done <- importPath(t, arg) }()
+
+	select {
+	case err := <-done:
+		msg := requireRefusal(t, err, "timeout")
+		if !strings.Contains(msg, arg) {
+			t.Fatalf("the refusal must name the corpus path, got %q", msg)
+		}
+		if !strings.Contains(msg, corpusReadIdle.String()) {
+			t.Fatalf("the refusal must name the idle bound %s, got %q", corpusReadIdle, msg)
+		}
+	case <-time.After(testCorpusGuard):
+		t.Fatalf("import --file <FIFO whose writer never writes> did not return within %s: "+
+			"the corpus read is bounded in bytes and in nothing else, so a source that is "+
+			"open and not delivering holds the verb forever", testCorpusGuard)
+	}
+}
+
+// TC-IMP-115. The second door: a source with no name. A `/dev/fd/<n>` of an
+// in-process os.Pipe whose writer emits a partial md-table corpus and then
+// holds the pipe open — the process-substitution shape reached without a
+// shell, the vehicle TC-IMP-86 and TC-IMP-101 already use — meets the same
+// `timeout` refusal. The bound is therefore a property of the READ and not of
+// FIFOs, and the message carries no byte of the partial content.
+func TestImportStalledSourceWithoutNameRefusesTimeout(t *testing.T) {
+	if _, err := os.Stat("/dev/fd"); err != nil {
+		t.Skip("/dev/fd is absent on this platform; the FIFO row still binds")
+	}
+	dir := t.TempDir()
+	t.Chdir(dir)
+	seedInstance(t, dir)
+	lowerCorpusReadIdle(t)
+
+	const marker = "ZZ-corpus-content-marker-ZZ"
+
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("os.Pipe: %v", err)
+	}
+	// Both ends at cleanup: closing the write end is what releases the reader
+	// this leg strands, exactly as the FIFO row above releases its own.
+	t.Cleanup(func() { _ = r.Close() })
+	t.Cleanup(func() { _ = w.Close() })
+
+	if _, err := w.WriteString("## tasks\n| id | title | status |\n|---|---|---|\n" +
+		marker + "\n"); err != nil {
+		t.Fatalf("write the partial corpus: %v", err)
+	}
+
+	path := fmt.Sprintf("/dev/fd/%d", r.Fd())
+
+	done := make(chan error, 1)
+	go func() { done <- importPath(t, path) }()
+
+	select {
+	case err := <-done:
+		msg := requireRefusal(t, err, "timeout")
+		if !strings.Contains(msg, path) {
+			t.Fatalf("the refusal must name the corpus path, got %q", msg)
+		}
+		if !strings.Contains(msg, corpusReadIdle.String()) {
+			t.Fatalf("the refusal must name the idle bound %s, got %q", corpusReadIdle, msg)
+		}
+		if strings.Contains(msg, marker) {
+			t.Fatalf("the refusal must carry no byte of the content, got %q", msg)
+		}
+	case <-time.After(testCorpusGuard):
+		t.Fatalf("import --file /dev/fd/<n> of a stalled pipe did not return within %s: "+
+			"the idle bound must reach a source that declares no name and no size",
+			testCorpusGuard)
+	}
+}
