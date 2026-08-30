@@ -8,12 +8,13 @@ _none_
 
 ## Task queue
 
-- open: 18
+- open: 17
 - in review: 1
 - needs triage: 0
 
 ## Recent activity
 
+- `2026-08-30T05:29:14Z` #214 set-status: Pile 8 (2026-08-30): amendment the-verdict-and-the-state-are-read-from-one-instant applied — schema.BeginRead wraps prime's divergence serialize (Rollback before the regen-vs-tracked compare) and the standalone state verb's render via the RenderState/WriteStateText split (Rollback before the file write and stdout); one unexported nil-in-production seam beside Read; seven -race tests incl. deterministic pool negative controls and tx-closes-before-first-byte; the sidecar/tracked file reads stay outside the class by §3.1's wording (named residue, no task); write-pipeline divergenceCore is #217. §3.1's #214 parenthetical struck, enumeration extended; spec 3.121, test-design rev 69 (1813 cases), entity-reference unchanged (rev 43). Orchestrator ruling at application: the refusal returns through the package's nolint:wrapcheck precedent (pipeline.go:267), no pass-through helper. Independently verified: byte-identical STATE.md across runs, make gates exit 0.
 - `2026-08-30T05:04:21Z` #212 set-status: Pile 8 (2026-08-30): amendment the-dictionary-door-refuses-the-glyphs-the-projection-escapes applied — refusedClassScope folded into classScope's reservedClass call site (cyclop stays under the ceiling without nolint; reservedClass byte-identical), refusedGlyphs shared with the artifact door, usage refusal naming the half and the glyph via bounded(tok), before any write at both doors; §4 names the two dictionary doors beside link, §6.2 paths row and §11.1 cross-reference extended, E-PATH item 3 gains the sentence before the import clause; import stays ungated by the 2026-08-13 ruling (named residue); spec 3.120, test-design rev 68 (TC-PATH-61, 1808 cases), entity-reference rev 43. Independently verified live on a throwaway (both glyphs, both halves, both doors; > control accepted) and make gates exit 0.
 - `2026-08-30T04:51:58Z` #195 set-status: Pile 8 (2026-08-30): amendment an-html-comment-is-data-to-the-reader applied (owner option A) — hiddenScan state machine adds the HTML-comment state (CommonMark type 2: 0-3 space \<!-- opener, closed by the first line containing -->, unterminated to EOF, whichever-opened-first precedence across three states), every in-block line through the existing refuseHidden oracle naming 'an HTML comment', the 1-based line and the bounded line, format token, exit 1; cyclop 7/3/2 without nolint; CRLF and mid-cell openers pinned green; spec 3.119, test-design rev 67 (TC-IMP-102..112, 1807 cases), entity-reference rev 42, migration guide names the construct. Independently verified live on a throwaway and make gates exit 0. Residue unchanged: \<details>/HTML block types 1,6 and YAML front matter stay unaddressed by ruling.
 - `2026-08-30T04:36:06Z` #227 link: origin-research research:2026-08-30-v0-state-and-direction.md
@@ -23,4 +24,3 @@ _none_
 - `2026-08-30T04:36:05Z` #223 link: origin-research research:2026-08-30-v0-state-and-direction.md
 - `2026-08-30T04:36:05Z` #222 link: origin-research research:2026-08-30-v0-state-and-direction.md
 - `2026-08-30T04:36:05Z` #221 link: origin-research research:2026-08-30-v0-state-and-direction.md
-- `2026-08-30T04:36:05Z` #220 link: origin-research research:2026-08-30-v0-state-and-direction.md
