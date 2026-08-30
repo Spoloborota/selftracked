@@ -59,6 +59,7 @@ func renderActiveEpics(ctx context.Context, db schema.Queryer, b *strings.Builde
 		SELECT e.slug, e.goal,
 		  COUNT(CASE WHEN s.status = 'DONE' THEN 1 END),
 		  COUNT(CASE WHEN s.status = 'IN-PROGRESS' THEN 1 END),
+		  COUNT(CASE WHEN s.status = 'PLANNED' THEN 1 END),
 		  COUNT(CASE WHEN s.status = 'READY' THEN 1 END),
 		  COUNT(CASE WHEN s.status = 'BLOCKED' THEN 1 END)
 		FROM epics e LEFT JOIN stories s ON s.epic = e.slug
@@ -71,8 +72,8 @@ func renderActiveEpics(ctx context.Context, db schema.Queryer, b *strings.Builde
 	found := false
 	for rows.Next() {
 		var slug, goal string
-		var done, inProgress, ready, blocked int64
-		if err := rows.Scan(&slug, &goal, &done, &inProgress, &ready, &blocked); err != nil {
+		var done, inProgress, planned, ready, blocked int64
+		if err := rows.Scan(&slug, &goal, &done, &inProgress, &planned, &ready, &blocked); err != nil {
 			return fmt.Errorf("state: active epics: %w", err)
 		}
 		found = true
@@ -83,11 +84,14 @@ func renderActiveEpics(ctx context.Context, db schema.Queryer, b *strings.Builde
 		// the clip — §11.1's bound is on the stored value, not the render.
 		// §11.1's text-mode render escape runs LAST, over the Markdown
 		// escape's output: clip, then EscapeMarkdown, then EscapeInvisible.
-		fmt.Fprintf(b, "- **%s** — %s\n  (stories: %d done, %d in progress, %d ready, %d blocked)\n",
+		// The tally's order mirrors prime's epicStories field order
+		// (done, in_progress, planned, ready, blocked): two projections of
+		// one tally that order the same counts differently is drift.
+		fmt.Fprintf(b, "- **%s** — %s\n  (stories: %d done, %d in progress, %d planned, %d ready, %d blocked)\n",
 			textrules.Clip(slug, textrules.SlugMax),
 			textrules.EscapeInvisible(
 				textrules.EscapeMarkdown(textrules.Clip(goal, textrules.ProseMax))),
-			done, inProgress, ready, blocked)
+			done, inProgress, planned, ready, blocked)
 	}
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("state: active epics: %w", err)

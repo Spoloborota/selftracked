@@ -33,6 +33,10 @@ func TestRenderDeterministic(t *testing.T) {
 			`VALUES ('paused','x','PAUSED','waiting','2020-01-01T00:00:00Z')`,
 		`INSERT INTO stories (epic, id, title, status) VALUES ('e','S1','a','DONE')`,
 		`INSERT INTO stories (epic, id, title, status) VALUES ('e','S2','b','IN-PROGRESS')`,
+		// Two PLANNED stories on 'e' and none on 'zebra': the tally's planned
+		// count is what keeps the two epics from rendering identically.
+		`INSERT INTO stories (epic, id, title, status) VALUES ('e','S3','c','PLANNED')`,
+		`INSERT INTO stories (epic, id, title, status) VALUES ('e','S4','d','PLANNED')`,
 		`INSERT INTO tasks (title, status, created_at, updated_at) VALUES ('t','OPEN','d','d')`,
 	}
 	// Thirteen events so the LIMIT 10 window and DESC ordering both bite.
@@ -59,11 +63,18 @@ func TestRenderDeterministic(t *testing.T) {
 	got := string(first)
 	for _, want := range []string{
 		"# Project state", "## Active epics", "**e** — ship it", "**zebra** — later",
-		"1 done, 1 in progress", "## Task queue", "open: 1", "## Recent activity", "#1 create: made it",
+		"(stories: 1 done, 1 in progress, 2 planned, 0 ready, 0 blocked)",
+		"(stories: 0 done, 0 in progress, 0 planned, 0 ready, 0 blocked)",
+		"## Task queue", "open: 1", "## Recent activity", "#1 create: made it",
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("render missing %q; got:\n%s", want, got)
 		}
+	}
+	// An epic holding only PLANNED stories must not render as an empty epic
+	// does: the two tally lines above differ in exactly the planned count.
+	if strings.Contains(got, "**e** — ship it\n  (stories: 0 done, 0 in progress, 0 planned") {
+		t.Fatal("an epic holding PLANNED stories must render differently from an empty one")
 	}
 	// Active epics are ordered by slug: 'e' before 'zebra'.
 	if strings.Index(got, "**e**") > strings.Index(got, "**zebra**") {
