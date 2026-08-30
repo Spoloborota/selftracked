@@ -905,6 +905,46 @@ matching history entry; and `docs/v0-test-design.md`'s and
 `docs/v0-entity-state-reference.md`'s own revision bumps with their required
 "Revision N …" paragraphs.
 
-## Application addendum
+## Application addendum (2026-08-30)
 
-Reserved — filled at application time.
+Proposal `1238047`; preceding (B) commit `0fb073c` (#87 (B), STATE.md's
+tally gains `planned`, implementation-only); applying commit `6aeaf6c` — 10
+files, 416 insertions, 30 deletions (`git show 6aeaf6c --stat`), incl.
+`docs/v0-spec.md`, `docs/v0-test-design.md`,
+`docs/v0-entity-state-reference.md`, `internal/verb/prime.go`,
+`internal/verb/prime_test.go`, `internal/cli/testdata/prime.txtar`, the
+three skill-copy files, and the new
+`TC-STORY-120-the-pick-carries-the-same-clipped-id-as-the-lists.txtar`.
+Bookkeeping `4e69486` (#87 DONE, "independently verified").
+
+**Landed shape.** Spec revision 3.116 (`docs/v0-spec.md:13`). §11.3 reads:
+"the pick is each active epic's `stories.next` … and only with **no**
+active epic, or when every active epic reports `no-workable-story`, does
+the pick come from the task queue `ready[]`" (`:3541-3545`). Test-design
+revision 64 (`:3`), `TC-STORY-114`–`122` present (`:1744-1752`).
+Entity-reference revision 40 (`:3`). The three skill copies remain
+byte-identical (`diff` both pairs, exit 0 re-run now).
+
+**Deviations from the proposal as drafted.** (a) The `StoryToOffer` call
+lives in a new helper, `epicNextStory` (`internal/verb/prime.go:317-336`),
+called once per active epic (`:264`), rather than inlined into
+`epicStoryTally` per choice 1 — golangci-lint's `cyclop` went red on the
+inlined form; same one call per epic, same field position. (b) Obligation
+7 (`TC-STORY-120`) took vehicle `cli` with its own scenario file under
+`test/e2e/testdata/`, since `scripts/check-test-design.py` rejects `e2e` as
+a declared vehicle (`docs/v0-test-design.md:1016`). No other deviation
+found: `git show 6aeaf6c --stat`'s file set matches "What changes" §§1–5.
+
+**Verification evidence.** `go test ./internal/verb/... -count=1` (re-run
+now) → `ok github.com/Spoloborota/selftracked/internal/verb 8.178s`. `python3
+scripts/check-test-design.py --manifest test/expected-fail.txt` (re-run
+now) → `OK: 1788 cases, 28 prefixes`, `TC-STORY: 122`. `make check-copies`
+(re-run now) → the three guarded pairs report `ok`, exit 0. `make gates`
+exit 0 is the independent verifier's result, recorded in the #87 tracker
+note: govulncheck re-run after a DNS outage reported no vulnerabilities;
+`make gates` itself is not re-run in this addendum pass.
+
+**Residue.** None known beyond "What this change does NOT do":
+`rules.StoryToOffer`, R10, `verify` unchanged; the pick is stated, not
+enforced; no title in `next`; `PROMPT.md` untouched; no schema/verb/flag
+change.
