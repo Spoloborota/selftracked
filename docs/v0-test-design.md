@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 65, 2026-08-30.
+Revision 66, 2026-08-30.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1039,6 +1039,32 @@ comparison and `TC-OBS-147` the extractor behind it. Neither is added to
 `test/expected-fail.txt` — the tests they pin are green once the fix
 lands. §13's counts are recomputed by the script, which also checks
 them.
+
+Revision 66 records the amendment `the-hook-copies-are-gated` (task
+**#199**, spec revision 3.118): the generated `pre-commit` exists four
+times — the template, its golden, this repository's installed hook and
+§9's verbatim block — and exactly one of those pairs was held equal by
+anything. §16's installed-copy step now guards **five** pairs instead of
+three, the tracked `.selftracked/hooks/` pre-commit and post-commit
+joining it as rows rather than as a code path, and the battery gains a
+**spec-fence step** that extracts §9's block by a stated rule and `cmp`s
+it against the template with no normalization. **Six rows are ADDED and
+four are REWRITTEN; none is deleted or reclassified.** The added rows are
+`TC-SCAF-47` and `TC-SCAF-48` in §5.7, in the "(hook rider)" shape
+`TC-SCAF-17` already established there for a hook fact inside the
+E-SCAFFOLD card, and `TC-OBS-148`–`TC-OBS-151` in §8.3, the family every
+§16 battery entry uses — one row for the widened pair list and three for
+the fence step, one per normative property. They join `TC-OBS` and
+`TC-SCAF` rather than `TC-PAIR`: §5.8's `TC-PAIR` is the **derived pair**
+(`dump.sql` and `STATE.md`) and its freshness states, a different sense
+of the word. The rewritten rows are `TC-SCAF-10`, `TC-SCAF-46` and
+`TC-OBS-54`, whose text stated the figure three, and §5.7's P3 partition
+paragraph, whose class (i) enumerated the list; `TC-SCAF-15`,
+`TC-SCAF-16` and `TC-SCAF-17` are worded over one pair-list document or
+over `init`'s unconditional hook rewrite and stay true unedited. No row
+is added to `test/expected-fail.txt` — the gates these rows pin are green
+at the landing. §13's counts are recomputed by the script, which also
+checks them.
 
 
 ## 1. How to read this document
@@ -3069,7 +3095,11 @@ the pair list.
 
 **P3 partition over the card's members** (the drift detector is what the
 classes differ in): (i) **pair-list templated** — `PROMPT.md`, the skill
-file, the rule file: the only three the drift step compares; (ii)
+file, the rule file and, since the amendment `the-hook-copies-are-gated`
+(spec rev 3.118, task **#199**), the tracked `.selftracked/hooks/`
+pre-commit and post-commit: the five the drift step compares, the two
+hook rows belonging to **E-HOOKS's file set** (the reference §7.6) and
+sitting on the step's list without being members of this card; (ii)
 **templated but off the list** — `AGENTS.md`, the class-contract READMEs,
 the ADR `_template.md`: drift undetected rather than tolerated; (iii)
 **excluded by name with a stated reason** — `.claude/settings.json`; (iv)
@@ -3088,7 +3118,7 @@ one-byte difference, the comparison having no tolerance.
 | TC-SCAF-07 | `E-SCAFFOLD / present, identical to its template × init --force` | contract | cli | same → `init --force` on an existing tracker → untouched; the never-overwrite rule holds with the flag | spec:§9 (rev 3.47) |
 | TC-SCAF-08 | `E-SCAFFOLD / present, identical to its template × a hand edit` | contract | cli | identical member → one byte edited by hand → `→ drifted`; the next drift step run fails on it if it is on the pair list | spec:§16 |
 | TC-SCAF-09 | `E-SCAFFOLD / present, identical to its template × a template edit upstream` | contract | unit | identical member, its template edited upstream → `→ drifted`, the installed copy standing still | spec:§16 |
-| TC-SCAF-10 | `E-SCAFFOLD / present, identical to its template × make gates — its installed-copy drift step` | contract | cli | all three pair-list documents byte-identical to their templates → the drift step → exits 0 | spec:§16 |
+| TC-SCAF-10 | `E-SCAFFOLD / present, identical to its template × make gates — its installed-copy drift step` | contract | cli | all five pair-list members byte-identical to their templates → the drift step → exits 0 | spec:§16 |
 | TC-SCAF-11 | `E-SCAFFOLD / present, drifted from its template × init` | contract | cli | drifted member → `init` → untouched; `init` overwrites nothing | spec:§9, spec:§16 |
 | TC-SCAF-12 | `E-SCAFFOLD / present, drifted from its template × init --force` | contract | cli | drifted member → `init --force` → untouched; the flag is not a re-sync path and §16 ships none | spec:§9 (rev 3.47), spec:§16 |
 | TC-SCAF-13 | `E-SCAFFOLD / present, drifted from its template × a hand edit` | contract | cli | drifted member → a further hand edit → stays drifted | spec:§16 |
@@ -3124,7 +3154,9 @@ one-byte difference, the comparison having no tolerance.
 | TC-SCAF-43 | `E-SCAFFOLD / field 2 (skill file)` | contract | cli | `init` → the skill file's pick step honours `sprint_goals` when choosing from `ready` | spec:§11.3 |
 | TC-SCAF-44 | `E-SCAFFOLD / field 1 (.gitignore entries)` | contract | cli | repository with an existing `.gitignore` → `init` → the entries are **appended** to the host file, its prior content intact | spec:§9 |
 | TC-SCAF-45 | `E-SCAFFOLD / field 1 (.gitignore entries)` | contract | cli | the appended `.gitignore` entries edited by hand → the drift step → exits 0; the entries have no template counterpart and the gate does not reach them | spec:§9, spec:§16 |
-| TC-SCAF-46 | `E-SCAFFOLD / invariant 4(c) (scoping)` | contract | cli | all three pair-list documents identical but a build/vet/test/lint step failing → `make gates` → red without a drift finding; the target's exit code is not a drift verdict, and the drift step reports separately | spec:§16 |
+| TC-SCAF-46 | `E-SCAFFOLD / invariant 4(c) (scoping)` | contract | cli | all five pair-list members identical but a build/vet/test/lint step failing → `make gates` → red without a drift finding; the target's exit code is not a drift verdict, and the drift step reports separately | spec:§16 |
+| TC-SCAF-47 | `E-SCAFFOLD / present, identical to its template × make gates — its installed-copy drift step` (hook rider) | contract | cli | all five pair-list members byte-identical to their templates, the tracked hook pair included → the drift step → exits 0, its summary naming five guarded pairs and its not-compared note naming eight | spec:§16, `#199` |
+| TC-SCAF-48 | `E-SCAFFOLD / present, drifted from its template × make gates — its installed-copy drift step` (hook rider) | contract | cli | a one-byte divergence planted in either tracked hook → the drift step → **fails**, naming that pair; proven by the existing fixture's per-row red cases with no fixture code added, the fixture reading the table through `--list` | spec:§16, `#199` |
 
 ### 5.8 TC-PAIR — the derived pair (the reference §7.8)
 
@@ -3637,7 +3669,7 @@ tracker and then verified — rather than by driving a verb.
 | TC-OBS-51 | this reference §9 / `verify [--quiet] [--fast]` | char | cli | whether R16 runs under `--fast` is stated both ways by omission in one passage — pin it via `--quiet`'s stderr line, which names the advisory rules that ran | T-16 |
 | TC-OBS-52 | this reference §9 / `verify [--quiet] [--fast]` | char | cli | `--fast` skips R13 while §7's own `--quiet` example line names R13 among the advisories it prints — pin what `verify --fast --quiet` actually names | T-6 |
 | TC-OBS-53 | this reference §9 / `verify [--quiet] [--fast]` | contract | cli | `--quiet` prints **exactly one** stderr line when the run is red-free but advisory findings exist; with no advisories and no reds it prints none | spec:§7 |
-| TC-OBS-54 | this reference §9 / `make gates` — the installed-copy drift step | contract | cli | byte-for-byte with no tolerance over the three-pair data list; a planted one-byte divergence is red | spec:§16 |
+| TC-OBS-54 | this reference §9 / `make gates` — the installed-copy drift step | contract | cli | byte-for-byte with no tolerance over the five-pair data list; a planted one-byte divergence is red | spec:§16 |
 | TC-OBS-55 | this reference §9 / `make gates` — the installed-copy drift step | contract | cli | the step names what it does **not** compare (`.claude/settings.json`) and a divergence there is not reported | spec:§16 |
 | TC-OBS-56 | this reference §9 / `make gates` — the installed-copy drift step | contract | cli | the drift step is **one step inside** `make gates` — the target also loads build/vet/test, the red fixtures, lint, govulncheck and the e2e suite — so the target's exit code is not a drift verdict | spec:§16 |
 | TC-OBS-57 | this reference §9 / `make gates` — the installed-copy drift step | char | cli | what the comparison does when one side is **missing** rather than different is unstated — pin the recorded outcome for an absent installed copy: it fails the drift gate exactly like a byte mismatch, "DRIFT … is missing", `failed=1`, exit 1 | SS-44, audit:first-pass §4 |
@@ -3645,6 +3677,10 @@ tracker and then verified — rather than by driving a verb.
 | TC-OBS-121 | this reference §9 / `make gates` — the doc-links step | contract | cli | the check states its own ceiling: external URLs and `mailto:` are out of scope (gates run without network), an anchor is stripped before the target is resolved, and a reference-style link (`[text][ref]`) is **not matched** — the limit the script's own header carries, so adding one silently escapes the check | spec:§16 |
 | TC-OBS-122 | this reference §9 / `make gates` — the doc-links step | contract | cli | the red fixture: on a scratch git work tree it builds itself, identity exits 0, one deliberately broken relative link exits non-zero **naming the file**, and an **untracked** file carrying a broken link leaves the gate green — the assertion that pins the tracked-set list rather than restating it; no tracked file is read, written or diffed | spec:§16 |
 | TC-OBS-127 | this reference §9 / `make gates` — the design-counts step | contract | cli | the stated side is compared with the computed side, and the red fixture proves it: an unmodified copy exits 0, while a planted stale total, a planted stale per-prefix row, a planted stale "as of" revision and a planted **duplicate** anchor each exit non-zero **naming the disagreeing or duplicated field** — four plants, since a check reading only the prose sentence passes the first and a check ignoring multiplicity passes the fourth. Absence fails closed: a missing heading, sentence, table header or numeric field is a violation naming the field, never a skip. The narrative paragraphs are **not** compared, by the step's own stated ceiling | spec:§16 |
+| TC-OBS-148 | this reference §9 / `make gates` — the installed-copy drift step | contract | cli | the pair list carries **five** rows, the tracked `.selftracked/hooks/pre-commit` and `.selftracked/hooks/post-commit` among them, each byte-for-byte against its `internal/scaffold/templates/hooks/` counterpart with no tolerance; the installed side is the location `core.hooksPath` activates and not `.git/hooks/`, and the comparison is over content, the executable bit being R11's | spec:§16, `#199` |
+| TC-OBS-149 | this reference §9 / `make gates` — the spec-fence step | contract | cli | §9's verbatim `pre-commit` block is extracted by the stated rule — the lead-in "Generated `pre-commit`:" occurring exactly once, the first non-blank line after it opening a fence, the body strictly between that fence and the next closing one — and `cmp`ed against the template with no normalization; identity exits 0 and a one-character difference in the body is red naming the document | spec:§16, `#199` |
+| TC-OBS-150 | this reference §9 / `make gates` — the spec-fence step | contract | cli | the step **fails closed**: an absent marker, a marker occurring more than once, a marker not followed by a fence, a fence never closed, an absent template and an absent document are each a separate named failure at exit 1 — never a skip and never a silent match on the first occurrence | spec:§16, `#199` |
+| TC-OBS-151 | this reference §9 / `make gates` — the spec-fence step | contract | cli | the step **names what it does not compare**: §9's `post-commit` is narrative prose with no verbatim block, so it has no specification copy to guard, and the note says so on every run; the step is **one step inside** `make gates`, so the target's exit code is not a fence verdict | spec:§16, `#199` |
 | TC-OBS-94 | this reference §9 / `verify` — R17, the control-character clause | contract | unit | crafted dump seating `\x01` inside an epic `goal` and DEL inside a story `title`, LOADED by plain `load` with no `--force` → full `verify` → red, R17 naming the row, the column, the byte as `0x01`/`0x7f` and the offset in runes. The fixture's hostile bytes are constructed from escaped Go literals, so no tracked file stores a raw control character | spec:§7 R17, §8.1 |
 | TC-OBS-95 | this reference §9 / `verify` — R17, the NUL clause | contract | unit | the same door seating a NUL-PREFIXED goal → `SELECT LENGTH(goal)` reads **0** while the stored bytes are the whole value → R17 red naming `0x00` at rune 0. This is the case a pure-SQL predicate cannot see, and therefore the one that proves the verdict is computed in Go | spec:§7 R17 |
 | TC-OBS-96 | this reference §9 / `verify` — R17, the grammar clause | contract | unit | a loaded slug `Not_Kebab` → R17 red naming §4's kebab grammar; the value arrived through a door that validates statement shape and no value domain | spec:§7 R17, §4 |
@@ -4175,8 +4211,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 65: **1790 cases** across 28 section prefixes —
-`contract` 1566, `char` 176, `regression` 48, and no `pending` row left.
+As of revision 66: **1796 cases** across 28 section prefixes —
+`contract` 1572, `char` 176, `regression` 48, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4185,11 +4221,11 @@ As of revision 65: **1790 cases** across 28 section prefixes —
 | TC-STORY | 122 | TC-SIDE | 55 |
 | TC-WLOG | 48 | TC-SKIP | 23 |
 | TC-TASK | 203 | TC-HOOKS | 57 |
-| TC-TLINK | 46 | TC-SCAF | 46 |
+| TC-TLINK | 46 | TC-SCAF | 48 |
 | TC-ART | 49 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 60 | TC-DIM | 74 |
-| TC-META | 55 | TC-OBS | 147 |
+| TC-META | 55 | TC-OBS | 151 |
 | TC-EVENT | 50 | TC-IMP | 101 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |

@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 40, 2026-08-30.
+Revision 41, 2026-08-30.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -701,6 +701,31 @@ removed, withdrawn or renumbered**, no §12 entry opens or closes, no row is
 added and no table cell is invented, no card, state or invariant moves, no
 state machine changes, and no write door's set is touched; the
 specification this document is read against is now **revision 3.116**.
+
+**Revision 41** applies one amendment (`the-hook-copies-are-gated`, spec
+rev 3.118, task **#199**) to the seven places that stated the size or the
+membership of §16's installed-copy pair list, and adds one row and one
+invariant. **§7.7**, E-SCAFFOLD: field 4(c)'s pair list, §7.7.1's scoping
+paragraph, its transition table's `make gates` column header and its
+`present, identical × init --force` cell, and §7.7.2's observation
+sentence all move from **three** pairs to **five** — the tracked
+`.selftracked/hooks/` pre-commit and post-commit joining them, with the
+note each place now carries that those two are **E-HOOKS's file set**
+(§7.6) reached by the step and not members of this card. §7.7.1's next
+sentence — that every other member of the card has no drift detector at
+all — stays true and is not edited. **§9**'s observation table: the
+installed-copy row takes the same figure plus the content-not-mode scope
+and the installed side's identity, and a **new row** records the
+**spec-fence step**, beside the installed-copy and doc-links rows and in
+their shape. **§7.6**, E-HOOKS, gains invariant **(f)**: for this
+repository only, three of the generated `pre-commit`'s four copies are
+held equal by machines, and the recovery direction differs by copy.
+`SS-44`'s text takes the corrected figure; **the silence it records is
+untouched**, the code's answer already covering a missing side for any
+row. **No `SS-n`/`T-n` id is added, removed, withdrawn or renumbered**,
+no §12 entry opens or closes, no card, state or state machine changes,
+and no write door's set is touched; the specification this document is
+read against is now **revision 3.118**.
 
 ## Provenance grammar, section references, and contents
 
@@ -3537,7 +3562,17 @@ states and not an unconditional line `spec:§7`.
    as absent, "the semantics git itself applies to hooks" `spec:§9`;
    (e) the recipe mandates **subprocess execution, never `source`**, since
    the generated scripts contain internal `exit` statements that would
-   otherwise terminate the incumbent hook `spec:§9`.
+   otherwise terminate the incumbent hook `spec:§9`; (f) for **this
+   repository only**, the tracked pair is on the installed-copy drift
+   step's list and §9's verbatim `pre-commit` block is compared with the
+   same template by the **spec-fence step**, so three of that script's
+   four copies — template, golden, installed copy and specification
+   block — are held equal by machines rather than by a session's
+   attention; the recovery for a drifted installed hook is re-running
+   `init`, which rewrites the directory unconditionally, while the
+   specification's block and the template are reconciled deliberately
+   `spec:§9`, `spec:§16` (amendment `the-hook-copies-are-gated`, spec rev
+   3.118, task **#199**).
 5. **Creation** — `init` generates the pair `spec:§9`.
 6. **Deletion** — abandonment is deleting the directory; the guards are
    what make that safe for the host repository `spec:§9`, `spec:§16`.
@@ -3740,8 +3775,12 @@ R11 in full `verify` runs only: `--fast` skips it as filesystem/git-bound
    `spec:§9`; (c) for **this repository only**, the **installed-copy
    drift step** of `make gates` fails when an installed copy differs from
    the template it ships — byte-for-byte, over a pair list that is
-   **data** (`PROMPT.md`, the skill file and the rule file against their
-   template counterparts), naming what it does not compare and why
+   **data** (`PROMPT.md`, the skill file, the rule file and, since the
+   amendment `the-hook-copies-are-gated` (spec rev 3.118, task **#199**),
+   the tracked `.selftracked/hooks/` pre-commit and post-commit, against
+   their template counterparts: five pairs, not three; the two hook rows
+   are **E-HOOKS's file set** (this reference §7.6) reached by the step,
+   not members of this card), naming what it does not compare and why
    (`.claude/settings.json`, which legitimately differs), proved by a red
    fixture; it runs on no adopted repository `spec:§16`. The scoping
    matters and revision 1 elided it: the drift comparison is **one step
@@ -3774,9 +3813,12 @@ anything — so for them the space collapses to present or absent, and the
 
 The `make gates` column is scoped narrower still — to **one step** of
 that target, the installed-copy drift step (field 4(c)), and inside it to
-the **pair list**, which is data and names exactly three installed copies — `PROMPT.md`, the
-skill file and the rule file, against their template counterparts
-`spec:§16`. Every other member of this card (`AGENTS.md`, the class
+the **pair list**, which is data and names exactly five installed copies — `PROMPT.md`, the
+skill file, the rule file and the tracked `.selftracked/hooks/` pre-commit
+and post-commit, against their template counterparts `spec:§16` (the two
+hook rows added by the amendment `the-hook-copies-are-gated`, spec rev
+3.118, task **#199**; they are **E-HOOKS's file set** — this reference
+§7.6 — reached by the step, not members of this card). Every other member of this card (`AGENTS.md`, the class
 READMEs, the ADR template, `.claude/settings.json`, the seeded roots) has
 **no drift detector at all**: `settings.json` is excluded by name and with
 a stated reason, the rest are simply not on the list, so their drift is
@@ -3786,15 +3828,15 @@ Three of the five columns are events **no verb produces** — a hand edit, a
 template edit upstream, and `make gates`, which is a repository command
 rather than a verb — declared here per this reference §2.
 
-| From \ Event | `init` | `init --force` | a hand edit | a template edit upstream | `make gates` — its **installed-copy drift step** (this repository, pair-list documents only) | Provenance |
+| From \ Event | `init` | `init --force` | a hand edit | a template edit upstream | `make gates` — its **installed-copy drift step** (this repository, pair-list members only — three documents of this card plus E-HOOKS's tracked hook pair, since `the-hook-copies-are-gated`) | Provenance |
 |---|---|---|---|---|---|---|
 | absent | `→ present` (generated) | `→ present` — an absent scaffold document is created with the flag exactly as without it; the flag's own semantics are stated (`SS-30`, `T-12` withdrawn — field 4(a)), and it refuses outright on a clone, so this cell describes an existing tracker | `n/a` — a hand edit needs a file to edit; creating one by hand is not `init`'s path and lands in one of the rows below | `n/a` — a template edit changes the template, which this row's installed copy does not have | what a byte-for-byte comparison does when one side is **missing** is not stated: §16 states the comparison, the pair list and the red fixture, and none of them covers an absent installed copy — `SS-44` | spec:§9, §16 |
-| present, identical to its template | untouched — `init` overwrites nothing | **untouched** — the never-overwrite rule holds with the flag too (field 4(a)); the one member of this card the flag does rewrite unconditionally is none of the pair-list documents but the **generated hook pair**, which is E-HOOKS's file set (this reference §7.6) | `→ drifted` | `→ drifted` (the installed copy stands still) | the drift step exits 0 | spec:§9, §16 |
+| present, identical to its template | untouched — `init` overwrites nothing | **untouched** — the never-overwrite rule holds with the flag too (field 4(a)); the one thing the flag does rewrite unconditionally is still the **generated hook pair**, which is E-HOOKS's file set (this reference §7.6) and no member of this card — but since `the-hook-copies-are-gated` (spec rev 3.118, task **#199**) that pair is also **on the drift step's list**, so the two facts have to be read together: a drifted installed hook is repaired by re-running `init`, while a drifted member of this card is not repaired by any flag | `→ drifted` | `→ drifted` (the installed copy stands still) | the drift step exits 0 | spec:§9, §16 |
 | present, drifted from its template | untouched | **untouched**, as above — `--force` is not a re-sync path, and §16 ships none deliberately | stays drifted | stays drifted | the drift step **fails**, byte-for-byte, naming the pair | spec:§16 |
 
 #### 7.7.2 Observation
 
-`make gates` for this repository, over the three-pair list `spec:§16`. No
+`make gates` for this repository, over the five-pair list `spec:§16`. No
 verb reads the **content** of any of these documents — no `--json`
 surface prints a scaffold file, and the drift comparison is not a verb.
 Their **existence** is read, however, for one member of the set: R2
@@ -3992,8 +4034,9 @@ text on stdout at exit 0 rather than an error at all `spec:§6.1`,
 | `criteria check SLUG` | Executes every `$ `-prefixed criterion and reports; **records** unless the epic is terminal, where it prints that it did not **Every stored prose value this surface prints is escaped**: §11.1's text-mode render rule replaces every member of the rendered-invisible set — an invalid UTF-8 byte, the C0 controls and DEL, §6.1's enumerated invisible set, and `U+2028`/`U+2029` — with `\u{HHHH}` or `\x{HH}`, uppercase and brace-delimited. The escape is a property of what this surface PRINTS: the stored value, the dump and every `--json` payload are unaltered by it (amendment `text-mode-shows-the-rune-instead-of-obeying-it`, spec rev 3.108, tasks #183 and #198). | Stops at the first failure; **exits 1 on any failure** — a clause of the verb's contract, which the terminal carve-out does not reach, that carve-out being scoped by its own reasoning to persistence. `SS-13` is the neighbouring silence: behaviour on an epic with no runnable criterion at all | spec:§6.2 |
 | `verify [--quiet] [--fast]` | Stage 0 (`integrity_check` + `foreign_key_check`) and Stage 1 (R1–R13, R15, R16); R1 itself is three conjuncts — regenerated dump ≡ tracked file, **tracked file loaded in memory via the driver's Serialize/Deserialize re-dumps byte-equally**, `STATE.md` ≡ its render (R14 folded in) — of which the **second is gated** and revision 1 stated it unconditionally: it "is skipped entirely — parse step included — while any DB-only rule (R6–R9, R12) reports a violation", because the loader re-runs those rules and would re-name the same violation as an unhelpful "does not rebuild"; conjuncts 1 and 3 always run. The named consequence is accepted, not a defect: a tracked dump that violates the load grammar goes **unreported for exactly as long as a DB-only violation stands** — `verify` is already red on that violation, so detection is delayed to the next clean run, never lost `spec:§7 R1` (rev 3.59, amendment `r1s-second-conjunct-gate-is-stated`) | `--fast` = `quick_check` + `foreign_key_check` + **every pure-SQL Stage-1 rule** + R15, and it "skips **only**" the serialization-bound R1 (R14 folded in) and the filesystem/git-bound R2, R3, R5, R11, R13. R16 is named in neither list — the exhaustive skip clause leaves it running, while §7's parenthetical enumeration of the pure-SQL rules the partition admits (R4, R6–R10, R12) leaves it out: `T-16`. Separately, the `--quiet` example line names R13 among fast advisories: `T-6`. `--quiet`'s one stderr line is printed when the run is **red-free but advisory findings exist**. What that partition means at the commit boundary is now stated: **a red only full `verify` can see does not fail a commit**, and the gate's own RED message names the partition it ran and the classes it skips. Of the four red-capable rules outside the fast set — R1, R2, R3, R5 — R1 is healed by the hook itself, whose `dump` / `state` / `git add` tail runs immediately after the gate, so the commit object carries a fresh pair; R2, R3 and R5 commit cleanly and stay red, and what re-checks them is a CI step running full `verify` against the **tracked tracker**, on a full-history checkout and after a `load`, the database being gitignored `spec:§7`, `spec:§9`, `spec:§16` (rev 3.88, amendment `the-gate-names-its-partition`) | spec:§7 |
 | `dump [--stdout]` and the tracked dump | The review surface and the only sync channel; a status flip diffs as two lines, `story done` as three, and **`story unblock` as the two-line shape with its resolution prose riding in the events line** It is **not** escaped: the dump is the faithful channel and carries every stored byte as the row holds it, §11.1's text-mode render escape reaching human surfaces only (amendment `text-mode-shows-the-rune-instead-of-obeying-it`, spec rev 3.108). | Fixed table order with `events` last; rows ORDER BY full PK | spec:§8.1, §8.2 |
-| `make gates` — the **installed-copy drift step** (this repository only) | Whether an installed generated document still byte-equals the template it ships, over a three-pair data list; it names what it does not compare (`.claude/settings.json`) and why. Scope, which revision 1 left out: this is **one step inside** `make gates`, which §16 also loads with build/vet/test, the per-rule and per-gate red fixtures, lint, govulncheck and the testscript e2e suite — so the target's exit code is not a drift verdict | Byte-for-byte, no tolerance; a red fixture proves it can fail. It runs on no adopted repository, and what it does when one side is **missing** is `SS-44` | spec:§16 |
+| `make gates` — the **installed-copy drift step** (this repository only) | Whether an installed generated file still byte-equals the template it ships, over a **five-pair** data list — `PROMPT.md`, the skill file, the rule file and, since the amendment `the-hook-copies-are-gated` (spec rev 3.118, task **#199**), the tracked `.selftracked/hooks/` pre-commit and post-commit, the installed side being the location `core.hooksPath` activates and never `.git/hooks/`; the comparison is over **content**, the executable bit being R11's business (`spec:§7`) rather than this step's. It names what it does not compare (`.claude/settings.json`) and why. Scope, which revision 1 left out: this is **one step inside** `make gates`, which §16 also loads with build/vet/test, the per-rule and per-gate red fixtures, lint, govulncheck and the testscript e2e suite — so the target's exit code is not a drift verdict | Byte-for-byte, no tolerance; a red fixture proves it can fail. It runs on no adopted repository, and what it does when one side is **missing** is `SS-44` | spec:§16 |
 | `make gates` — the **doc-links step** (this repository only) | Whether every relative markdown link in a **tracked** file resolves — the file list is `git ls-files '*.md'`, not a directory walk, so an untracked scratch document is nobody's contract and is not read, and a listed file the work tree no longer holds (an unstaged deletion) is skipped. The check states its own ceiling: external URLs and `mailto:` are out of scope (gates run without network), anchors are stripped, and reference-style links (`[text][ref]`) are not matched. It is **one step inside** `make gates`, so the target's exit code is not a link verdict | A root that is not a git work tree makes the gate **refuse** rather than report success; a red fixture on a scratch git work tree proves it can fail — identity exits 0, a broken link exits non-zero naming the file, an untracked file's broken link stays green — and it runs on no adopted repository | spec:§16 |
+| `make gates` — the **spec-fence step** (this repository only) | Whether the body of §9's verbatim generated `pre-commit` block still byte-equals `internal/scaffold/templates/hooks/pre-commit`, the file `init` installs — the fourth copy of that script, the golden being held by `TestInitGolden` and the installed copy by the drift step above. The block is located by a stated extraction rule: the lead-in line "Generated `pre-commit`:" occurring **exactly once**, the first non-blank line after it opening a fenced block, the body every line strictly between that fence and the next closing one. It is **one step inside** `make gates`, so the target's exit code is not a fence verdict (amendment `the-hook-copies-are-gated`, spec rev 3.118, task **#199**) | `cmp` past the extraction, with no normalization — no trimmed trailing whitespace, no folded indentation, no tolerated missing final newline, and a CRLF line is a byte it sees. It **fails closed** on every way the extraction can fail: an absent marker, a marker occurring more than once, a marker not followed by a fence, a fence never closed, a missing document and a missing template are each a separate named failure at exit 1, never a skip. What it does not compare is `post-commit`, which §9 describes in narrative prose and quotes in no verbatim block, and it says so on every run. A red fixture over a synthesized scratch tree proves it can fail; the step writes no file at all | spec:§16 |
 | the migration's stderr notice | That this invocation migrated, `vK→vN` — the one surface for a state no verb prints | Always to stderr; **no output-limiting flag suppresses it**, and `prime` reports the same fact as its `migrated` field | spec:§8.6, §11.1 |
 | the post-commit hook's sidecar comparison | The just-committed `dump.sql` blob against the sidecar hash: a mismatch right after a commit means the commit carried a stale dump — "the only in-repo trace" a `git commit -n` bypass leaves | Warn-only; it never fails a commit, the commit having already happened | spec:§9 |
 | `git log -p .selftracked/dump.sql` | The full history of every state change, on any clone | git's own ordering | spec:§12 |
@@ -4183,7 +4226,7 @@ register by either.
 | SS-41 | The value `log --limit N` takes when the flag is omitted. **The code's answer** (`audit:first-pass §4`): bare `log` is unlimited — the whole trail — while `--limit N` returns the last N re-sorted chronological. The second pass refines the boundary: any value of zero or less, an explicit negative included, is unbounded, the gate reading `if limit > 0`; and a non-integer is a dispatcher parse error at exit 2 (`audit:second-pass §3`) | §6.2 |
 | SS-42 | The `--since` default when `stale` is invoked bare. The generated pre-commit passes `--since HEAD` explicitly, which states the hook's choice and not the verb's. **The code's answer** (`audit:first-pass §4`): bare `stale` diffs against literal `HEAD` — `git diff --name-only HEAD` — so the hook's explicit choice is also the verb's default | §6.2, §9 |
 | SS-43 | **Withdrawn — answered: §9 (rev 3.57).** The question was how the staging files are named and what becomes of one a crash orphans. §9 now names **four** patterns — `.selftracked/db.sqlite.load-*`, `.selftracked/dump.sql.tmp-*`, `STATE.md.tmp-*` at the repository root, and `.selftracked/instance.salt.tmp-*` — correcting this register's own "all three producers", obliges the generated ignore set to cover **every** pattern rather than catching some by prefix accident (the template update landed with task #133), and states the orphan's disposition: inert, gitignored, read by nothing, swept by no verb, removal manual until `gc` ships, safe because every producer opens a fresh `CreateTemp` name and none re-reads a staging path (amendment `staging-files-are-gitignored`). The citing text in this reference §7.8 states the answer. The id is kept for numbering stability; nothing cites it as live | (formerly §8.3, §8.5, §8.6 — answered at §9) |
-| SS-44 | What the `make gates` drift step does when an installed copy is **missing** rather than different. §16 states the byte-for-byte comparison, the three-pair list and a red fixture for a planted divergence, none of which covers an absent side. Distinct from `SS-30`, which is `init --force`'s undefined semantics. **The code's answer**, the completed failure-direction matrix (`audit:first-pass §4` for the missing-copy direction, `audit:second-pass §3` for the rest): a missing **installed copy** fails the drift gate exactly like a byte mismatch — "DRIFT … is missing", `failed=1`, exit 1; a missing **template** raises a pair-table error rather than a DRIFT, exit 1; with both sides missing only the template error prints, the row's `continue` ending it there; an empty pair table reports "nothing was compared" at exit 1, on the comparison run only, `--list` short-circuiting earlier and exiting 0; a symlinked or otherwise irregular component on **either** side of a pair turns the run red at the first such component; a malformed row exits 1; and a row bearing `..` refuses the whole run, `--list` included | §16 |
+| SS-44 | What the `make gates` drift step does when an installed copy is **missing** rather than different. §16 states the byte-for-byte comparison, the five-pair list (three at the time this silence was recorded; the hook pair joined it with the amendment `the-hook-copies-are-gated`, spec rev 3.118, task **#199**, which changes the figure and not the silence) and a red fixture for a planted divergence, none of which covers an absent side. Distinct from `SS-30`, which is `init --force`'s undefined semantics. **The code's answer**, the completed failure-direction matrix (`audit:first-pass §4` for the missing-copy direction, `audit:second-pass §3` for the rest): a missing **installed copy** fails the drift gate exactly like a byte mismatch — "DRIFT … is missing", `failed=1`, exit 1; a missing **template** raises a pair-table error rather than a DRIFT, exit 1; with both sides missing only the template error prints, the row's `continue` ending it there; an empty pair table reports "nothing was compared" at exit 1, on the comparison run only, `--list` short-circuiting earlier and exiting 0; a symlinked or otherwise irregular component on **either** side of a pair turns the run red at the first such component; a malformed row exits 1; and a row bearing `..` refuses the whole run, `--list` included | §16 |
 | SS-45 | **Withdrawn — answered: §9 (rev 3.46).** The question was where a configuration key's value comes from before any `config set` writes it, on the reading that §9's list seeded the `meta` **system** rows only. §9 now names the seeding it always performed: `init` writes the two system rows **and the three configuration keys at their §5.1 defaults**, "so a configuration key is never absent in a database `init` produced, and no reader needs a fallback" (amendment `init-seeds-the-configuration-defaults`). The register's second half — what R10(b) and `prime` read when a row is missing anyway — is answered in the same sentence and deliberately **not** unified: a database reaching a verb with a key absent (raw SQL, a legacy artifact) meets three stated, uncoordinated behaviours — R10 reports an infrastructure failure, `prime` falls back silently to the seeded `prime_cap` default, and the post-commit untraced-production warning silently disarms. The citing cells (E-META's Creation, this reference §5.1.3's R10(b)) state the answer. The id is kept for numbering stability; nothing cites it as live | (formerly §5.1, §6.2, §9, §11.1 — answered at §9) |
 | SS-46 | Whether a **passing** `criteria check` flips a runnable criterion's `met` `0→1`. §6.2 states that the check "records pass/fail + timestamp as evidence" and that it "flips `met` 1→0 on a failing re-run"; the opposite direction is stated for `criteria met` alone, which refuses runnable criteria — so no sentence names the writer. **Counter-evidence, recorded because it is strong**: that same clause presupposes the flip. A failing "**re-run**" flipping `1→0`, glossed "regressions cannot stay green", requires `met = 1` to be reachable for a runnable criterion, and the only candidate writer on that side is a passing check — `criteria met` being refused there by name. So the reading that no such writer exists survives only on a literal-enumeration test, and this entry is a silence about *wording* rather than about design. `T-20` once carried the consequence as a tension and is **withdrawn — misfiled** for exactly this reason. **The code's answer** (`audit:first-pass §4`): yes — a passing `criteria check` flips `met` `0→1`, `runOne` writing it whenever it is persisting, and it is the only writer of `met = 1` for a runnable criterion, so the counter-evidence reading recorded above was right. The entry stays live: what is unstated is the wording, and only a ratified sentence closes it | §5.4, §6.2, §7 |
 | SS-47 | Whether `link unarchive` carries any guard. `link archive` has one — it warns and requires `--force` against a live `home` — and §6.2 states nothing at all for the reverse direction: no `--force`, no warning, no condition on the artifact, its links or their roles. **The code's answer** (`audit:first-pass §4`): none of any kind — `link unarchive` carries no flag, no live-home check and no condition | §6.2 |

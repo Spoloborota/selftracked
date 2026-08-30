@@ -10,6 +10,8 @@
 # that the copies stay copies, and the drift that followed was filed as a task
 # before this gate existed.
 #
+# init rewrites .selftracked/hooks/ unconditionally — spec §9 (and §16's fence-gate bullet)
+#
 # The comparison is byte-for-byte. The failure class is a template edit that
 # did not propagate, and any tolerance is a hole shaped like the next
 # incident.
@@ -32,7 +34,9 @@ set -eu
 # not a code path, and the fixture reads this same table through --list.
 pairs='PROMPT.md internal/scaffold/templates/PROMPT.md
 .claude/skills/selftracked/SKILL.md internal/scaffold/templates/claude_skill.md
-.claude/rules/selftracked.md internal/scaffold/templates/claude_rule.md'
+.claude/rules/selftracked.md internal/scaffold/templates/claude_rule.md
+.selftracked/hooks/pre-commit internal/scaffold/templates/hooks/pre-commit
+.selftracked/hooks/post-commit internal/scaffold/templates/hooks/post-commit'
 
 # The table is validated once, before anything reads it — --list included,
 # because the fixture builds its scratch tree from --list and a row with a

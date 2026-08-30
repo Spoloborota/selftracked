@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.117 — for owner review.**
+Status: **DRAFT, revision 3.118 — for owner review.**
 
 ## Revision history
 
@@ -1168,7 +1168,32 @@ counts (`TC-EPIC-147`, `TC-STORY-107`, the `prime` entity-state row,
 limit, no test-design or entity-reference revision
 (`the-payload-grows-with-the-active-epics-by-design`, §11.1; task **#191**,
 owner-ruled 2026-08-30)
-(rev 3.117) → this revision.
+(rev 3.117) → the hook copies are gated: the generated `pre-commit` exists
+four times — the template, its golden, this repository's installed hook and
+§9's verbatim block — and exactly one of those pairs was held equal by
+anything, the scaffold suite's golden test; the other copies were kept
+byte-identical by the attention of whichever session last edited all four
+at once, and a miss would have surfaced first at a user's commit, as a
+specification describing a hook the tool does not install. §16's
+installed-copy step now guards **five** pairs instead of three, the two new
+rows being the tracked `.selftracked/hooks/` pre-commit and post-commit
+against their templates — a row, not a code path, exactly as that step's
+own policy sentence provides — and the battery gains a **spec-fence step**
+that extracts §9's block by a stated rule (the lead-in "Generated
+`pre-commit`:" exactly once, the first non-blank line after it opening a
+fence, the body strictly between that fence and the next closing one) and
+compares it with the template byte-for-byte, taking no normalization past
+the extraction. Both steps fail closed and name what they do not compare:
+`.claude/settings.json` for the first, §9's narrative-only `post-commit`
+for the second, whose installed and golden copies are guarded while its
+specification copy does not exist. The hook's bytes, `init`'s unconditional
+rewrite of `.selftracked/hooks/`, R11 and the fast partition are all
+unchanged; what changes is that three of the four copies are now held equal
+by a gate. No schema change, no schema-version bump, no new verb, no new
+flag, no new refusal token, no `--json` document change, and CI is untouched
+— the gates job already invokes the target
+(`the-hook-copies-are-gated`, §16; task **#199**)
+(rev 3.118) → this revision.
 
 ## Markers and provenance
 
@@ -3765,10 +3790,19 @@ Open: none.
   is a template edit that did not propagate, and any tolerance is a hole
   shaped like the next incident. (2) The **pair list is data**,
   enumerated in the step itself — `PROMPT.md`,
-  `.claude/skills/selftracked/SKILL.md` and `.claude/rules/selftracked.md`
-  against their `internal/scaffold/templates/` counterparts — and the
-  step **names what it does not compare and why**, `.claude/settings.json`
-  by name: it legitimately differs from its template because this
+  `.claude/skills/selftracked/SKILL.md`, `.claude/rules/selftracked.md`
+  and the generated hook pair `.selftracked/hooks/pre-commit` and
+  `.selftracked/hooks/post-commit`, against their
+  `internal/scaffold/templates/` counterparts: **five pairs**, the two
+  hook rows added by the amendment `the-hook-copies-are-gated` on this
+  bullet's own policy below. The hooks' installed side is the **tracked**
+  `.selftracked/hooks/` pair — the location `core.hooksPath` activates,
+  and the surface a clone inherits — never `.git/hooks/`, which this
+  repository does not populate; and the comparison is over **content**,
+  the executable bit being R11's business (§7) rather than this step's.
+  The step **names what it does not compare and why**,
+  `.claude/settings.json` by name: it legitimately differs from its
+  template because this
   repository's settings carry local configuration an adopter's scaffold
   has no business receiving, and without that sentence "the drift gate
   is green" would read as "every generated file matches", which is
@@ -3908,6 +3942,57 @@ Open: none.
   tracked file; it copies the tracked document read-only and plants
   every defect in the copy, so no run can strand a mutilated document
   in the work tree.
+- **Spec-fence step** (amendment `the-hook-copies-are-gated`):
+  `make gates` fails when the body of §9's verbatim generated
+  `pre-commit` block differs from
+  `internal/scaffold/templates/hooks/pre-commit`, the file `init`
+  installs. It runs inside `gates`, not as a separate ritual — this
+  section's standing rule that a check nobody is obliged to run is not a
+  gate. Three properties are normative. (1) The **extraction rule is
+  stated here, and the comparison past it is byte-for-byte**. The block
+  is located by its lead-in line, "Generated `pre-commit`:", which must
+  occur in the specification **exactly once**; the first non-blank line
+  after it must open a fenced block; the body is every line strictly
+  between that opening fence and the next closing fence; and that body is
+  compared with `cmp` against the template with **no** normalization — no
+  trimmed trailing whitespace, no folded indentation, no tolerated
+  missing final newline. A carriage return is content, not whitespace: a
+  CRLF line in either file is a byte the comparison sees, and the gate
+  goes red. The extraction is the only liberty this step takes with the
+  document's bytes and it is stated in this section rather than left to
+  the script, because a tolerance invented in an implementation is the
+  hole the installed-copy step's property (1) already names, and §9's
+  copy is the one that lives inside reflowable prose. (2) The step
+  **fails closed on every way the extraction can fail, and names what it
+  does not compare**. A marker that is absent, a marker that occurs more
+  than once, a marker not followed by a fence, and a fence never closed
+  are each a **separate named failure** — never a skip, and never a
+  silent match on the first occurrence, since a check that switches
+  itself off when the surrounding prose is reworded restores the drift at
+  the moment the reword makes it likely. What it does not compare is
+  **`post-commit`**: §9 describes that hook in narrative prose and quotes
+  no verbatim block, so there is nothing to extract, and the step says so
+  on every run for the reason the installed-copy step names
+  `.claude/settings.json`. (3) A **red fixture proves it fails**: on a
+  scratch tree it synthesizes under its own temporary directory, an
+  identical fence exits 0 while a one-character difference in the body,
+  an absent marker, a doubled marker, an unclosed fence and a missing
+  side each exit non-zero **naming the failure** — six plants rather than
+  one, because a step that only diffed the body would pass the other
+  five. The fixture reads no tracked file and the step itself writes
+  none. Two facts stand beside this step. The four copies of the
+  generated `pre-commit` — template, golden, this repository's installed
+  hook and §9's block — are from this amendment held equal by machines
+  rather than by a session's attention: the golden by the scaffold
+  suite's golden test, the installed copy by the installed-copy step
+  above, and §9's block here. And the recovery direction differs by copy,
+  because `init` rewrites `.selftracked/hooks/` **unconditionally** on
+  any run that proceeds (§9, the stated exception to never-overwrite): a
+  drifted installed hook is repaired by re-running `init`, while the
+  specification's block and the template are reconciled deliberately,
+  either side being able to be the right one. Like the installed-copy and
+  doc-links steps this judges *this repository's* discipline rather than
+  the tool's behaviour, and it ships no sync command.
 - Implementation-phase re-verification of research-pass findings before
   reliance (each currently documented, with method, in
   `docs/research/2026-07-18-sqlite-advanced-features.md`): driver
