@@ -791,6 +791,131 @@ Run at application time; every one must exit 0.
    bytes and the same verdict as before the landing; the sha256 of the
    regenerated `STATE.md` equals the tracked file's.
 
-## Application addendum
+## Application addendum (2026-08-30)
 
-Reserved — filled at application time.
+Applied against `ea416609850e` (`git rev-parse HEAD` at application) — six
+files changed, one added: `docs/v0-spec.md`, `docs/v0-test-design.md`,
+`internal/derived/derived.go`, `internal/verb/pipeline.go`,
+`internal/verb/prime.go`, `internal/verb/state_verb.go`, and the new
+`internal/verb/read_instant_test.go` (`git diff --stat`: 188 insertions, 23
+deletions across the six, plus the test file). Every drafting-time anchor was
+re-derived before editing; the numbers below are the LANDED ones. Proposal
+commit `cf9c5be`; applying commit `d25d597`; bookkeeping commit `013c110`.
+
+**Anchors as landed** (all re-derived this pass, not carried from drafting):
+
+- `docs/v0-spec.md` **revision 3.121** (3.120 at the start of this pass, not
+  the 3.117 of drafting): the status line, the §3.1 enumeration (Edit A) and
+  the closing parenthetical (Edit B) as the proposal quotes them, and the
+  revision-history entry filling the `(rev 3.120) → this revision.`
+  placeholder with a fresh `(rev 3.121) → this revision.` after it.
+- `docs/v0-test-design.md` **revision 69** (68 at the start of this pass, not
+  the 64 of drafting), with its own "Revision 69 records the amendment ..."
+  paragraph in revision 68's form.
+- **The five ids are `TC-REG-49`, `TC-REG-50`, `TC-OBS-152`, `TC-OBS-153` and
+  `TC-OBS-154`** — not the drafting placeholders `TC-OBS-146`–`TC-OBS-148`,
+  which the `the-hook-copies-are-gated` landing had taken. Re-derived with the
+  two greps the proposal names: the maxima at application were `TC-REG-48` and
+  `TC-OBS-151`. Placement is by SUBJECT, following #180's own practice rather
+  than the proposal's ordinal "lands after" column: the two `prime` rows in
+  §8.1 (`prime` and its human digest) after `TC-OBS-107`, the `state` row in
+  §8.4 (the file, dump and history surfaces) after `TC-OBS-141`, beside the
+  sibling amendment's own close-point row, and the two `TC-REG` rows after
+  `TC-REG-48`.
+- §13 recomputed by `python3 scripts/check-test-design.py --manifest
+  test/expected-fail.txt`, which reports `OK: 1813 cases, 28 prefixes` —
+  `contract` 1587, `char` 176, `regression` 50.
+- `docs/v0-spec.md` §8.1 **not edited**, as item 2 argues.
+  `docs/v0-entity-state-reference.md` **not edited**; revision 43 stands (43,
+  not the 40 of drafting — three sibling landings moved it, none of them this
+  amendment's).
+
+**The seven unpinned choices, each landed as its recommended outcome:**
+
+1. **`derived.Writer.State` kept and retyped** to `schema.Queryer`
+   (`internal/derived/derived.go:151`). `internal/derived/derived_test.go`
+   compiles and passes unedited, which is obligation 6's measurement.
+2. **The names `RenderState` / `WriteStateText`** (`:162`, `:169`), as drafted.
+3. **One seam variable, not two**: `readInstantSeam`
+   (`internal/verb/pipeline.go:339`) with the four literals as package
+   constants (`:325-328`) and a one-line `atSeam` helper (`:341`), so each
+   call site reads as one statement.
+4. **`TC-OBS-153` (obligation 5) landed** — the matching-sidecar branch takes
+   no transaction.
+5. **§6.2's `state` row gains no clause**, on §8.1's own one-statement
+   principle.
+6. **`Rollback` closes both transactions** (`internal/verb/prime.go:604`,
+   `internal/verb/state_verb.go:51`).
+7. **`prime`'s transaction opens AFTER the hash comparison**
+   (`internal/verb/prime.go:595`), so the file reads and the compare stay
+   outside the lock.
+
+**Deviations from the proposal's letter, disclosed:**
+
+1. **`stateRun`'s render refusal returns through `//nolint:wrapcheck`, not a
+   pass-through helper.** `stateRun` must carry the render's failure out past
+   the transaction's close unchanged; `wrapcheck` reports a returned variable
+   whose origin is an external package while accepting the identical
+   direct-call form (measured both ways this pass). An earlier pass of this
+   change routed the error through an unexported pass-through function,
+   `renderRefusal`, to dodge the lint without a suppression. The orchestrator
+   ruled for the package's own established precedent instead: this same
+   package already carries the identical class of error under
+   `//nolint:wrapcheck // wrapTail applied this tail's own prose already` in
+   `regenerateDerived` (`internal/verb/pipeline.go:267`), and `stateRun`
+   (`internal/verb/state_verb.go`) now returns its refusal through the
+   identical annotation with the identical justification, rather than adding
+   a second, one-off answer to the same problem. No pass-through helper
+   exists in `internal/verb` after this pass. `make lint` is green.
+2. **The two negative controls are coded, and coded DETERMINISTICALLY, rather
+   than left as the stated "the same test with the pool passed" that #180's
+   landed rows carry.** `TestPrimeDivergencePoolControlTears` and
+   `TestStateRenderPoolControlTears` drive the pass through a
+   `schema.Queryer` (`writeAtQuery`) that commits one write immediately before
+   a chosen `QueryContext` of the pass — before the first table read for the
+   serializer, before the third section for the render. `internal/dump`'s
+   `afterTable` is package-private and unreachable from `internal/verb`, which
+   is the proposal's own reason for the seam; this wrapper is the same idea
+   built from the exported interface, and it makes the tear a fact the test
+   OBSERVES rather than one it asserts by construction. The controls prove
+   what obligations 1 and 3 name: a header high-water of `tasks=1` against two
+   serialized task rows, and a render matching neither the pre-write nor the
+   post-write one.
+3. **Both ordering tests additionally assert the writer is still blocked** at
+   the moment the pass begins (`stillBlocked`), which the obligations imply
+   ("waits until that writer is blocked rather than merely scheduled") but do
+   not state as an assertion. Without it a writer that had already finished
+   would satisfy the ordering by accident.
+4. **The seam's declaration sits in `internal/verb/pipeline.go`, beside
+   `Read`**, rather than in either call site's own file: one variable serves
+   two files, and `Read` is the function both call sites' transactions are
+   opened inside.
+
+**Verification evidence, run at application:**
+
+1. `go test ./internal/verb/ ./internal/derived/ ./internal/state/ -count=1
+   -race` — exit 0. The five new tests plus the two controls pass with
+   `-count=2 -race` as well (the obligations are orderings).
+2. `make lint` — exit 0, `0 issues`, no `nolint` added anywhere.
+3. `make gates` — exit 0 (build, vet, test, lint, fix-check, vuln,
+   check-pins, check-copies, check-doc-links, check-test-design, test-e2e,
+   binaries).
+4. `python3 scripts/check-test-design.py --manifest test/expected-fail.txt` —
+   `OK: 1813 cases, 28 prefixes`.
+5. `bash scripts/check-doc-links.sh` — exit 0.
+6. **`STATE.md` byte-stability, twice.** On a throwaway tracker (fresh `init`,
+   two `create`s): two consecutive `state` runs produce the same sha256. On a
+   COPY of this repository's own tracker, `state` rewrote `STATE.md` to the
+   byte-identical file (sha256 `c4a21d62287b` before and after), and `dump
+   --stdout` matched the tracked `.selftracked/dump.sql` (sha256
+   `3bc5225c2ada`). In the checkout itself, `verify --quiet` exits 0 (advisory
+   R13 only, pre-existing) and `prime --json` reports `dump_divergence:
+   false`; `.selftracked/` and `STATE.md` are untouched by this landing
+   (`git status --porcelain`).
+7. **Independent verifier, 2026-08-30: nine criteria PASS** — `BeginRead`/
+   `Rollback` order held at both sites, the seam nil in production, seven
+   `-race` tests plus `TestStateWritesRenderByteEqual`, `make lint` 0 with the
+   one ruled `nolint`, a live throwaway's byte-identical `STATE.md`, a
+   corrupted sidecar handled per §8.4, spec/test-design/§13's 1813 cases held
+   consistent, and `make gates` 0.
+   As of dump `4f54f373a710`.
