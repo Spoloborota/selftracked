@@ -1131,6 +1131,56 @@ revision lines (`docs/v0-spec.md:13`, `docs/v0-test-design.md:3`,
 the number that stood when the applier began, with the matching revision
 entries present.
 
-## Application addendum
+## Application addendum (2026-08-30)
 
-Reserved — filled at application time.
+Proposal commit `4837d34`; applying commit `7293a7d` — 6 files, 222
+insertions, 26 deletions (`git show --stat 7293a7d`): `docs/v0-spec.md`,
+`docs/v0-test-design.md`, `docs/v0-entity-state-reference.md`,
+`internal/verb/dict.go`, `internal/verb/artifacts.go`,
+`internal/verb/dict_token_test.go`. Bookkeeping `64affde` (#212 DONE).
+
+**Landed shape.** Spec revision 3.119 → **3.120** (`docs/v0-spec.md:13`,
+history entry at `:1223`). Test-design revision 67 → **68**
+(`docs/v0-test-design.md:3`, `TC-PATH-61`). Entity-reference revision 42 →
+**43** (`docs/v0-entity-state-reference.md:3`). §4's door clause lands at
+`docs/v0-spec.md:1543`; §6.2's `paths` row clause inside the single-cell row
+at `:2296`; §11.1's cross-reference at `:3461`; E-PATH's sentence at
+`docs/v0-entity-state-reference.md:2679`. `refusedClassScope` lands at
+`internal/verb/dict.go:123`; the shared `refusedGlyphs` constant at
+`internal/verb/artifacts.go:165`, read from `dict.go:134` and
+`artifacts.go:192`. `reservedClass` is byte-identical: `git show 7293a7d --
+internal/verb/dict.go | grep -c reservedClass` → 3 (one removed call site,
+one identical call site now inside `refusedClassScope`, one unchanged
+doc-comment context line) — the function's own body carries no diff hunk.
+
+**Three disclosed deviations of letter.** (1) §13's count cells
+(`docs/v0-test-design.md:4275` and the `TC-PATH` row) were edited by hand to
+the values the checker prints — the script verifies, it does not write. (2)
+The five new rows in `TestClassScopeRefusesTheShapesAReferenceRefuses`'s
+literal (`internal/verb/dict_token_test.go:47-53`) keep the table's
+refused-then-accepted grouping rather than landing as one undifferentiated
+block: the four `true` glyph rows join the end of the existing `true`
+cluster, and the `a>b` control opens the existing `false` cluster, matching
+the convention the pre-existing rows already use. (3) `TC-PATH-61` appears
+twice in the test-design document — once as its own row (`:2525`) and once
+named in revision 68's paragraph (`:1106`) — as revision 67's paragraph does
+for its own rows.
+
+**Verifier's results (nine criteria, all PASS).** `go test ./internal/verb/`;
+`golangci-lint` 0 issues (`classScope` still measures at cyclop's ceiling,
+no new branch); `go test ./internal/state/ ./internal/textrules/`; `go test
+./internal/ref/`; the live throwaway transcript, re-run this session on a
+fresh `mktemp` instance — all four glyph tokens and the `move` refuse at exit
+1 naming the half and echoing the token, `a>b` accepted at exit 0 and
+rendered unescaped in `STATE.md` ("a>b", no backslash); `selftracked verify`
+unchanged; `make gates` exit 0 (re-run this session); `check-test-design.py`;
+`check-doc-links.sh`.
+
+**Re-run this session.** `python3 scripts/check-test-design.py --manifest
+test/expected-fail.txt` → "OK: 1808 cases, 28 prefixes", `TC-PATH: 61`, "by
+class: char=176, contract=1584, regression=48", manifest OK. `make gates` →
+exit 0, including `go test ./test/e2e` green.
+
+**Evidence anchor.** Dump sha12 at bookkeeping `0b7c1b512d32` (`git
+hash-object .selftracked/dump.sql | cut -c1-12`); date `2026-08-30` (`date
++%F`).
