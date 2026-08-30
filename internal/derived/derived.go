@@ -24,6 +24,7 @@ import (
 	"path/filepath"
 
 	"github.com/Spoloborota/selftracked/internal/dump"
+	"github.com/Spoloborota/selftracked/internal/schema"
 	"github.com/Spoloborota/selftracked/internal/state"
 )
 
@@ -142,11 +143,31 @@ func (w *Writer) Sidecar(text []byte) error {
 	return w.writeSidecar(text)
 }
 
-// State regenerates STATE.md alone — the standalone `state` verb, which
-// mutates no row and so writes no dump.
-func (w *Writer) State(ctx context.Context, db *sql.DB) error {
+// State regenerates STATE.md alone — the standalone state verb, which
+// mutates no row and so writes no dump. It reads through a schema.Queryer,
+// so a caller may hand it either the pool it already holds the exclusive
+// lock on or a read transaction; a caller that must close the transaction
+// before the file write uses RenderState and WriteStateText instead.
+func (w *Writer) State(ctx context.Context, q schema.Queryer) error {
 	w.observe(StageState)
-	return w.writeState(ctx, db)
+	return w.writeState(ctx, q)
+}
+
+// RenderState returns STATE.md's bytes without writing them — the read half
+// of State, split out so the standalone state verb can close its §3.1 read
+// transaction before the file write starts. It observes StageState, the one
+// step the render and the write are traced as together, at exactly the point
+// State observes it; WriteStateText observes nothing, so the §6.1 order trace
+// is unchanged.
+func (w *Writer) RenderState(ctx context.Context, q schema.Queryer) ([]byte, error) {
+	w.observe(StageState)
+	return w.renderState(ctx, q)
+}
+
+// WriteStateText lands STATE.md bytes the caller already has — the write half
+// of State, on the precedent Sidecar sets for a caller that holds the bytes.
+func (w *Writer) WriteStateText(text []byte) error {
+	return w.landState(text)
 }
 
 // StatePath is the file State writes, for a caller that names it in prose.
@@ -175,12 +196,29 @@ func (w *Writer) writeSidecar(text []byte) error {
 }
 
 // writeState renders the projection and lands STATE.md at the repository
-// root, staged unless the site asked for the plain write.
-func (w *Writer) writeState(ctx context.Context, db *sql.DB) error {
-	text, err := state.Render(ctx, db)
+// root, staged unless the site asked for the plain write. The two halves are
+// separate functions so a caller that must not hold a read transaction across
+// the file write can take them one at a time.
+func (w *Writer) writeState(ctx context.Context, q schema.Queryer) error {
+	text, err := w.renderState(ctx, q)
 	if err != nil {
-		return w.wrap(StageRender, err)
+		return err
 	}
+	return w.landState(text)
+}
+
+// renderState is the DB-to-bytes half: no file is touched here.
+func (w *Writer) renderState(ctx context.Context, q schema.Queryer) ([]byte, error) {
+	text, err := state.Render(ctx, q)
+	if err != nil {
+		return nil, w.wrap(StageRender, err)
+	}
+	return text, nil
+}
+
+// landState is the file half: the bytes are already rendered, so nothing here
+// reads the database.
+func (w *Writer) landState(text []byte) error {
 	target := w.StatePath()
 	if w.opts.PlainStateWrite {
 		if err := os.WriteFile(target, text, stateFileMode); err != nil {

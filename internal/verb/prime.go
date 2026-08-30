@@ -587,9 +587,24 @@ func divergenceReport(ctx context.Context, db *sql.DB, dir string) (bool, error)
 	}
 	// Mismatch: regenerate from the DB (in memory) and compare. Equal ⇒ crash
 	// residue (DB and dump agree, only the sidecar is stale) ⇒ not divergent.
-	regen, err := dump.Serialize(ctx, db)
+	// The regeneration is a verdict composed from the database, so it reads
+	// one instant (§3.1): the whole 16-statement pass runs inside one deferred
+	// read transaction, opened here and not at the top of the function — the
+	// file reads and the hash comparison above touch no database and stay
+	// outside the lock.
+	tx, err := schema.BeginRead(ctx, db)
 	if err != nil {
 		return false, fmt.Errorf("prime: divergence report: %w", err)
+	}
+	atSeam(seamPrimeOpen, tx)
+	regen, serr := dump.Serialize(ctx, tx)
+	// The read pass is over, so the SHARED lock goes back NOW — before the
+	// comparison below, which needs no database, and long before prime writes
+	// its first output byte.
+	_ = tx.Rollback()
+	atSeam(seamPrimeClosed, tx)
+	if serr != nil {
+		return false, fmt.Errorf("prime: divergence report: %w", serr)
 	}
 	if string(regen) == string(tracked) {
 		return false, nil

@@ -317,6 +317,33 @@ func Read(ctx context.Context, body func(ctx context.Context, db *sql.DB) error)
 	return body(ctx, db)
 }
 
+// The two §3.1 read-transaction sites in this package: prime's divergence
+// serialization and the standalone state verb's STATE.md render. Both open a
+// transaction with schema.BeginRead and close it before their first output
+// byte, so the SHARED lock's cost is bounded by the reading.
+const (
+	seamPrimeOpen   = "prime:open"
+	seamPrimeClosed = "prime:closed"
+	seamStateOpen   = "state:open"
+	seamStateClosed = "state:closed"
+)
+
+// readInstantSeam is a test-only seam at those four points: nil in
+// production, so the cost is two nil checks per standalone state run and two
+// per prime run on the divergence-mismatch branch alone. An in-package test
+// sets it to drive a concurrent writer against the open transaction and to
+// prove the close happened before the output, exactly as internal/dump's
+// afterReadClose and internal/verify's afterRule do for their own passes.
+// One variable serves both sites: they are in one package, both hand out a
+// *sql.Tx, and the point label is what a test switches on.
+var readInstantSeam func(point string, tx *sql.Tx)
+
+func atSeam(point string, tx *sql.Tx) {
+	if readInstantSeam != nil {
+		readInstantSeam(point, tx)
+	}
+}
+
 // Event is one audit row a mutation produces. detail carries the verb's
 // human-readable payload VERBATIM (§5.9).
 type Event struct {

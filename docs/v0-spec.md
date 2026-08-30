@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.120 — for owner review.**
+Status: **DRAFT, revision 3.121 — for owner review.**
 
 ## Revision history
 
@@ -1246,7 +1246,33 @@ changes
 §11.1; task **#212**, the dictionary half of
 `the-link-door-refuses-the-glyphs-the-projection-escapes` and #208's own
 Fork 1)
-(rev 3.120) → this revision.
+(rev 3.120) → the verdict and the state are read from one instant: §3.1
+already required a verb composing **a durable artifact or a verdict** to
+read it inside one deferred transaction, and already named two members of
+that class as out of its own scope by number. Two of them were `prime`'s
+divergence report — the 16-statement serialization behind `dump_divergence`,
+the boolean the generated pre-commit refuses on and calls not bypassable —
+and the standalone `state` verb's `STATE.md` render, three query passes over
+a tracked file R1 requires to byte-equal its render. Both read the plain
+`OpenRead` pool, so both could compose an artifact from two committed
+states; `verify`'s own render of `STATE.md` has read from one instant since
+#180, which left R1 comparing a file built from many instants against a
+render built from one. §3.1's enumeration now names both passes, in the
+bullet that already exists — `prime`'s only on the branch where the sidecar
+disagrees, which is the only branch that reads the database at all. §8.1 is
+unchanged: its serializer clause is stated over any serialization pass and
+becomes true of one more caller without a word moving. The cost accepted: a
+write verb arriving inside either pass now waits within `busy_timeout` and
+can end BUSY, growing the exit-2 `busy` population with no new code, message
+or refusal code, and the generated pre-commit can abort on it and be re-run.
+The write pipeline's own pre-write divergence check keeps its pool and is
+task **#217**. No schema change, no schema-version bump, no new verb, flag
+or `--json` document, no rule moves partition, and — with no concurrent
+writer — not a byte of any dump or of `STATE.md` changes
+(`the-verdict-and-the-state-are-read-from-one-instant`, §3.1; task **#214**,
+successor of **#180** under the owner's order "dump and verify first, then
+prime/state")
+(rev 3.121) → this revision.
 
 ## Markers and provenance
 
@@ -1401,8 +1427,11 @@ prose documents.
   reads it inside **one deferred transaction**, so the artifact describes
   **one instant**: the standalone `dump` verb's whole serialization pass and
   `verify`'s whole battery — stage 0 and stage 1, both partitions — each run
-  inside a single `BEGIN` taken on the read connection, and every statement
-  of that pass sees the same committed state. The transaction is deferred,
+  inside a single `BEGIN` taken on the read connection, and so do `prime`'s
+  divergence report (the serialization it regenerates to compare against the
+  tracked dump, reached only on the branch where the sidecar disagrees) and
+  the standalone `state` verb's whole `STATE.md` render; every statement of
+  such a pass sees the same committed state. The transaction is deferred,
   never immediate: the connection is opened `query_only(1)`, so announcing a
   write intent would contend with writers for nothing. It is released as
   soon as the READ pass returns and **before the first output byte is
@@ -1415,10 +1444,12 @@ prose documents.
   exit 2 `{"error":{"code":"busy"}}`. The write pipeline's own
   dump/`STATE.md` regeneration tail needs no such transaction and does not
   take one — it runs on the connection that already holds the exclusive lock
-  from its first write (amendment
-  `a-durable-artifact-is-read-from-one-instant`; task **#180**. `prime`'s
-  divergence report is the same class reached from another verb and is task
-  **#214**, not this amendment).
+  from its first write (amendments
+  `a-durable-artifact-is-read-from-one-instant`, task **#180**, and
+  `the-verdict-and-the-state-are-read-from-one-instant`, task **#214**, which
+  added `prime`'s divergence report and the standalone `state` verb's render.
+  The write pipeline's own pre-write divergence check runs on its own
+  `OpenRead` pool and is task **#217**, not this amendment).
 - Journal: default rollback journal + FULL sync; **WAL explicitly not used**
   (persistent mode flag, `-wal`/`-shm` litter, no network-FS support). Crash
   recovery = SQLite hot-journal rollback + §8.3/§8.4.
