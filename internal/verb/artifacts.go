@@ -157,16 +157,19 @@ func artifactBounds(r ref.Ref) error {
 	return nil
 }
 
-// artifactRefusedGlyphs is §11.1's escaped set, exactly: the two glyphs the
-// STATE.md sink backslash-escapes on their way into prose. The set is
-// deliberately no wider — a relpath is a filesystem path, and an
-// allowed-character set tight enough to exclude markup would refuse lawful
-// filenames.
-const artifactRefusedGlyphs = "<&"
+// refusedGlyphs is §11.1's escaped set, exactly: the two glyphs the STATE.md
+// sink backslash-escapes on their way into prose. It names the sink's set and
+// not any one door's columns, which is why both doors that write those columns
+// read it — the artifact door here, and the two dictionary doors through
+// refusedClassScope in dict.go.
+const refusedGlyphs = "<&"
 
 // refuseArtifactGlyphs applies §4's glyph refusal to the three identifier
 // columns the artifact door writes, in artifactBounds's own field order and
-// with its code, its bounded echo and its field naming.
+// with its code, its bounded echo and its field naming. The set is
+// deliberately no wider here — a relpath is a filesystem path, and an
+// allowed-character set tight enough to exclude markup would refuse lawful
+// filenames.
 //
 // It is called from linkArtifact alone — the door that CREATES an artifacts
 // row — and deliberately NOT from artifactBounds. That function is reached
@@ -186,7 +189,7 @@ func refuseArtifactGlyphs(r ref.Ref) error {
 		{fieldScope, r.Scope},
 		{"relpath", r.Rel},
 	} {
-		if i := strings.IndexAny(f.value, artifactRefusedGlyphs); i >= 0 {
+		if i := strings.IndexAny(f.value, refusedGlyphs); i >= 0 {
 			return refuse("usage", "the %s %q contains %q; §4 refuses < and & in an artifact class, scope and relpath",
 				f.what, bounded(f.value), string(f.value[i]))
 		}

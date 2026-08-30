@@ -87,7 +87,7 @@ func classScope(tok string) (string, string, error) {
 	}
 	// Runs before the scope branches, so `epic@back` is refused as the
 	// reserved class rather than as a scope defect.
-	if err := reservedClass(class, tok); err != nil {
+	if err := refusedClassScope(class, scope, tok); err != nil {
 		return "", "", err
 	}
 	if scoped && scope == "" {
@@ -111,6 +111,35 @@ func classScope(tok string) (string, string, error) {
 			textrules.RuneLen(scope), textrules.ScopeMax)
 	}
 	return class, scope, nil
+}
+
+// refusedClassScope applies the two shape gates this door owes a token whose
+// halves it is about to store permanently: the class spellings §4's reference
+// grammar reserves (task #36) and the two glyphs §11.1 escapes on their way
+// into STATE.md (task #212, amendment
+// the-dictionary-door-refuses-the-glyphs-the-projection-escapes). It is one
+// function and not two calls in classScope deliberately — classScope stands at
+// cyclop's ceiling of 10, and production code here carries every linter.
+func refusedClassScope(class, scope, tok string) error {
+	if err := reservedClass(class, tok); err != nil {
+		return err
+	}
+	for _, f := range []struct {
+		what  string
+		value string
+	}{
+		{fieldClass, class},
+		{fieldScope, scope},
+	} {
+		if i := strings.IndexAny(f.value, refusedGlyphs); i >= 0 {
+			return refuse("usage",
+				"%q has a %s containing %q; §4 refuses < and & in a dictionary class and scope, "+
+					"the two glyphs §11.1 escapes on their way into STATE.md",
+				bounded(tok), f.what, string(f.value[i]))
+		}
+	}
+
+	return nil
 }
 
 // reservedClass refuses the two class spellings §4's reference grammar

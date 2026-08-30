@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 42, 2026-08-30.
+Revision 43, 2026-08-30.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -744,6 +744,24 @@ removed or moved**, no card, state or state machine changes, no §12 entry
 opens or closes, and no `SS-n`/`T-n` id is added, removed, withdrawn or
 renumbered; the specification this document is read against is now **revision
 3.119**.
+
+**Revision 43** applies one amendment
+(`the-dictionary-door-refuses-the-glyphs-the-projection-escapes`, spec rev
+3.120, task **#212**) to **one** row this document already owns — E-PATH's
+item 3, "Attributes & constraints", whose class/scope clause gains the glyph
+half of its constraint: `paths set` and `paths move` now refuse either half of
+the `CLASS[@SCOPE]` token carrying `<` or `&`, §11.1's escaped set exactly and
+the set §4 already refuses at the `link` door. The sentence lands inside the
+class/scope enumeration and **before** the `import` sentence that follows it,
+so the residue already stated there — `import` applies none of this gate, the
+legacy-corpus edge accepted on 2026-08-13 — covers the new refusal without a
+second clause. It goes on Attributes & constraints and **not** on Invariants,
+E-ART's landed precedent and for its stated reason: an invariant here is a
+property `verify` re-checks on stored rows, and this amendment adds no
+detection rule. **No `SS-n`/`T-n` id is added, removed, withdrawn or
+renumbered**, no §12 entry opens or closes, no card, state or invariant moves,
+and no state machine changes; the specification this document is read against
+is now **revision 3.120**.
 
 ## Provenance grammar, section references, and contents
 
@@ -2658,7 +2676,12 @@ git-changed files `spec:§6.2`, `spec:§7`.
    not) and any class beginning with `#` `spec:§4`, `spec:§6.2` (rev
    3.102, amendment
    `the-dictionary-refuses-a-class-no-reference-can-address`; the earlier
-   shapes landed with task **#118**). `import`, the third door, applies
+   shapes landed with task **#118**). Beyond the reserved spellings,
+   `class` and `scope` carry one character constraint at the two verb
+   doors: either half containing `<` or `&` — §11.1's escaped set exactly
+   — is refused (`usage`), and the sink already escapes both (rev 3.120,
+   amendment `the-dictionary-door-refuses-the-glyphs-the-projection-escapes`,
+   task **#212**). `import`, the third door, applies
    **none** of this gate — the legacy-corpus edge accepted on 2026-08-13
    — so a corpus can still seat a row the verbs would refuse, and the
    no-delete trigger makes it permanent; `ephemeral` ∈ {0,1} default 0

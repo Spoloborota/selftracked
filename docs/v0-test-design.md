@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 67, 2026-08-30.
+Revision 68, 2026-08-30.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1096,6 +1096,24 @@ a row for a defect fixed in the same landing must not enter it. None is
 added to `test/expected-fail.txt` — all eleven are green once the
 amendment lands. §13's counts are recomputed by the script, which also
 checks them.
+
+Revision 68 records the amendment
+`the-dictionary-door-refuses-the-glyphs-the-projection-escapes` (task
+**#212**, spec revision 3.120): the two dictionary doors, `paths set` and
+`paths move`, now refuse either half of a `CLASS[@SCOPE]` token carrying `<`
+or `&` — §11.1's escaped set exactly, the set §4 already refuses at the
+`link` door. **One row is ADDED and none is edited, deleted or
+reclassified** — `TC-PATH-61`, which holds the eight-leg two-door matrix and
+its two controls in one assertion cell, `TC-ART-49`'s shape for the sibling
+amendment at the artifact door. In particular `TC-PATH-56`–`TC-PATH-59`, the
+reserved-class rows it sits beside, are untouched: the reservation and the
+glyph refusal are two different questions about the same token, and the
+reserved spelling is still named first because `reservedClass` runs ahead of
+the glyph walk inside the one guard. The row is `contract` and not
+`regression`: §13 fixes that class to the audit tasks, one row per task, and
+their ids drive `test/expected-fail.txt`'s inversion logic. None is added to
+`test/expected-fail.txt` — the row is green once the amendment lands. §13's
+counts are recomputed by the script, which also checks them.
 
 
 ## 1. How to read this document
@@ -2504,6 +2522,7 @@ TC-PATH-24 are the arms this amendment must NOT disturb and are unchanged.
 | TC-PATH-58 | `E-PATH / paths move CLASS[@SCOPE] NEWROOT`, the CLASS token | contract | unit | `paths move epic NEWROOT` and `paths move '#foo' NEWROOT` → refused identically to `paths set`: both writing verbs read the positional through the one `classScope` call, so the reservation sits at every write door and not only at the first one a reader thinks of — the shape `TC-PATH-42` asserts for the ROOT bound | `spec:§4`, `spec:§6.2`, #36 |
 | TC-PATH-59 | E-PATH / Creation, the classes the grammar admits | contract | unit | the negative control: `paths set 12 ROOT` (a numerically-spelled class, which `internal/ref` parses as an artifact class — `12:f.md` fails at the store with `not-found`, never at the grammar), a class merely containing a `#` away from the first rune, and an ordinary kebab class → accepted, exit 0, rows written; a reservation that refused these would be a shape rule the grammar does not have | `spec:§4`, `spec:§6.2`, #36 |
 | TC-PATH-60 | E-PATH / `paths ls` — site 12 | contract | cli | a `path_dictionary.note` carrying `U+001B` renders `\u{1B}`, with the token, the root and the ephemeral marker beside it byte-identical | `#198`, `spec:§11.1`, `spec:§6.2` |
+| TC-PATH-61 | E-PATH / Creation and `paths move`, the two glyphs §11.1 escapes | contract | unit | `paths set` and `paths move` over the full **2 × 2 × 2 matrix**: each of `<` and `&`, in each of the token's two halves (`a<b`, `a&b`, `x@s<c`, `y@s&c`), at each of the two writing doors → all eight exit 1 with a `usage` refusal echoing the token and naming **which half** carries the glyph, and each leaves the door's own trail empty — no `path_dictionary` row and **no `events` row**, the check running ahead of the write; plus two controls in the same row — `a>b`, the glyph the sink does not escape, and an ordinary kebab class, both accepted at exit 0 with their rows written, which is what keeps the refusal from becoming a grammar | `spec:§4`, `spec:§6.2`, `spec:§11.1`, #212 |
 
 ### 4.4 TC-META — E-META (the reference §6.4)
 
@@ -4253,8 +4272,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 67: **1807 cases** across 28 section prefixes —
-`contract` 1583, `char` 176, `regression` 48, and no `pending` row left.
+As of revision 68: **1808 cases** across 28 section prefixes —
+`contract` 1584, `char` 176, `regression` 48, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4266,7 +4285,7 @@ As of revision 67: **1807 cases** across 28 section prefixes —
 | TC-TLINK | 46 | TC-SCAF | 48 |
 | TC-ART | 49 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
-| TC-PATH | 60 | TC-DIM | 74 |
+| TC-PATH | 61 | TC-DIM | 74 |
 | TC-META | 55 | TC-OBS | 151 |
 | TC-EVENT | 50 | TC-IMP | 112 |
 | TC-SEQ | 14 | TC-LOAD | 35 |

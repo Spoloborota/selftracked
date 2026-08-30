@@ -32,6 +32,15 @@ import (
 // is the negative control — `internal/ref` parses `12:f.md` as an artifact
 // reference and fails only at the store, so the reservation is these two
 // spellings and not a general suspicion of odd class names.
+//
+// The two glyphs the STATE.md sink escapes joined the table with the
+// amendment the-dictionary-door-refuses-the-glyphs-the-projection-escapes
+// (task #212): §11.1 backslash-escapes < and & on their way into that file
+// and §4 already refuses them at the artifact door, while this door wrote
+// them raw into two columns no verb rewrites and no trigger deletes. The >
+// row is the ceiling control — §11.1 escapes exactly those two glyphs and
+// explicitly not that one — so what lands here stays a forbidden pair and
+// does not become a character grammar.
 func TestClassScopeRefusesTheShapesAReferenceRefuses(t *testing.T) {
 	t.Parallel()
 
@@ -49,6 +58,11 @@ func TestClassScopeRefusesTheShapesAReferenceRefuses(t *testing.T) {
 		{"the reserved class epic, scoped", epicRefHead + "@back", true},
 		{"a class starting with #", "#foo", true},
 		{"a #-prefixed class that is task-shaped", "#12", true},
+		{"a '<' in the class", "a<b", true},
+		{"an '&' in the class", "a&b", true},
+		{"a '<' in the scope", "x@s<c", true},
+		{"an '&' in the scope", "y@s&c", true},
+		{"a '>', which the sink does not escape", "a>b", false},
 		{"a numeric class, which the grammar admits", "12", false},
 		{"a bare class", "cls", false},
 		{"a class and a scope", "cls@sc", false},
@@ -110,6 +124,79 @@ func TestBothPathsDoorsRefuseTheReservedClasses(t *testing.T) {
 	for _, token := range []string{"12", "a#b", "run-book"} {
 		if err := pathsSet(env, []string{token, "work/ok"}, false, ""); err != nil {
 			t.Fatalf("paths set %q, which the grammar admits: %v", token, err)
+		}
+	}
+}
+
+// TestBothPathsDoorsRefuseTheEscapedGlyphs asserts the glyph refusal at the
+// verbs and not at the shape test alone (TC-PATH-61), on the full matrix: each
+// of < and &, in each half of the token, at each of the two writing doors. The
+// message must name the half, because a single token carrying the glyph in
+// both halves passes against an implementation that checks only one of them.
+//
+// The two controls keep the refusal a pair rather than a grammar: > is the
+// glyph §11.1 does not escape, and an ordinary kebab class was never in
+// question — both are still written. The no-row/no-event leg is the
+// load-bearing one: the guard sits inside classScope, ahead of either verb's
+// write, and a check seated below the door would satisfy every message
+// assertion above and still store the token.
+func TestBothPathsDoorsRefuseTheEscapedGlyphs(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	seedInstance(t, dir)
+
+	env := &cli.Env{Stdout: &strings.Builder{}, Stderr: &strings.Builder{}}
+	refused := []struct {
+		token string
+		half  string
+	}{
+		{"a<b", fieldClass},
+		{"a&b", fieldClass},
+		{"x@s<c", fieldScope},
+		{"y@s&c", fieldScope},
+	}
+	for _, tc := range refused {
+		for door, call := range map[string]func(string) error{
+			"paths set":  func(tok string) error { return pathsSet(env, []string{tok, "work/x"}, false, "") },
+			"paths move": func(tok string) error { return pathsMove(env, []string{tok, "work/x"}, false) },
+		} {
+			err := call(tc.token)
+			var coded *cli.CodedError
+			if !errors.As(err, &coded) || coded.Code != "usage" {
+				t.Fatalf("%s %q: want a usage refusal, got %v", door, tc.token, err)
+			}
+			if !strings.Contains(coded.Message, tc.token) {
+				t.Fatalf("%s %q: the refusal must echo the token; got %q", door, tc.token, coded.Message)
+			}
+			if !strings.Contains(coded.Message, tc.half) {
+				t.Fatalf("%s %q: the refusal must name the %s half; got %q",
+					door, tc.token, tc.half, coded.Message)
+			}
+		}
+	}
+
+	// The controls: the glyph the sink does not escape, and a class nothing
+	// in this amendment questions.
+	for _, token := range []string{"a>b", "run-book"} {
+		if err := pathsSet(env, []string{token, "work/ok"}, false, ""); err != nil {
+			t.Fatalf("paths set %q, which §11.1 does not escape: %v", token, err)
+		}
+	}
+
+	// The refusal ran AT the door: neither door left a row or an event.
+	for _, tc := range refused {
+		if got := eventDetails(t, tc.token, evPaths); len(got) != 0 {
+			t.Fatalf("the refused token %q left %d paths event(s): %v", tc.token, len(got), got)
+		}
+		class, scope, _ := strings.Cut(tc.token, "@")
+		var n int
+		if err := openInstanceRead(t).QueryRowContext(t.Context(),
+			`SELECT COUNT(*) FROM path_dictionary WHERE class = ? AND scope = ?`,
+			class, scope).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n != 0 {
+			t.Fatalf("the refused token %q left %d dictionary row(s) behind", tc.token, n)
 		}
 	}
 }
