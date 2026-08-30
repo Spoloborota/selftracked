@@ -1080,4 +1080,71 @@ unless the applier's own re-check says otherwise.
 
 ## Application addendum
 
-Reserved — filled at application time.
+Proposal commit `d65238d`, applied at `2c02ec0`, bookkept at `7e0a24d`.
+Revisions: `docs/v0-spec.md` 3.121 → 3.122 (`:13`); `docs/v0-test-design.md`
+69 → 70 (`:3`); `docs/v0-entity-state-reference.md` unchanged at 43 (`:3`,
+checked, not assumed). The tentative ids `TC-IMP-102`–`104` were already
+consumed by #195's comment-hiding rows (`docs/v0-test-design.md:4029-4031`,
+`; #195`) by the time this change landed; the max-id re-run gave
+`TC-IMP-113`–`115` (`:4040-4042`), landed under §9.1's new subsection "The
+corpus read is bounded in time at a stated idle bound". §13: `python3
+scripts/check-test-design.py --manifest test/expected-fail.txt` → `OK: 1816
+cases, 28 prefixes`; manifest gains no id.
+
+**Where each piece landed**, re-derived by grep this pass: the §6.1 sentence
+sits in the `import` catalogue-row cell at `docs/v0-spec.md:2360`, not as a
+separate §6.1 bullet — the row and the convention text were merged during
+drafting's sibling amendments and the applier followed the merged shape; the
+row's own time-bound clause ("What is read is also bounded in TIME") is the
+same cell, same line; the history entry is `:1275-1297`, `(rev 3.121) → …`
+through `(rev 3.122) → this revision.`. `corpusReadIdle` is declared at
+`internal/verb/import.go:207`, `readCorpus` at `:218`, the stall branch at
+`:233-236`. `readcorpus.go` is 109 lines; `errCorpusStalled` at `:13`,
+`corpusReadChunk` at `:20`, the loop `readCorpusBytes` at `:50`.
+
+**Choices, as landed**, each against the proposal's own list: (1) idle, not
+total — `readCorpusBytes`'s single `idle.Reset` site, per landed leg (ii).
+(2) 30 s shipped (`import.go:207`), lowered to 1 s only in tests. (3) READ
+only, both platforms — the open and `SetNonblock` clear are byte-identical
+to before. (4) goroutine + timer, not `SetReadDeadline` — the Evidence
+anchor's seven-way measurement (`os.ErrNoDeadline` on every production
+construction) stands unrevisited. (5) message
+`"%s delivered no byte for %s, so the corpus read gave up"`, landed verbatim
+at `import.go:234-236`. (6) new file `internal/verb/readcorpus.go`, no build
+tag, landed as proposed. (7) chunk size 32 KiB (`readcorpus.go:20`),
+unasserted by any test. (8) no entity-reference row — checked this pass,
+none added. (9) `TC-IMP-85` untouched — `docs/v0-test-design.md` carries it
+unedited at its pre-existing text.
+
+**Deviations from the proposal's letter, disclosed:**
+
+1. `lowerCorpusReadIdle(t)` (`internal/verb/import_idle_test.go:45`) takes no
+   duration, against the proposal's `lowerCorpusReadIdle(t, d)`: every leg
+   wants the same lowered bound, and a parameter fed one constant is what
+   `unparam` fails lint on; `testCorpusReadIdle = 1 * time.Second` is a
+   package-level const instead (`:33`).
+2. `TC-IMP-113` (`TestImportCorpusReadIdleBound`,
+   `internal/verb/import_idle_test.go:102`) carries all four legs of the Test
+   obligations as one row, including leg (iv), the byte-vs-idle ordering leg
+   ("the byte bound is reached, not the idle one") — the proposal's own text
+   already folds all four under one id.
+3. `TC-IMP-114` (`internal/verb/import_fifo_test.go:270-273`) imports the
+   FIFO by its base name (`filepath.Base(path)`), not the full temp path,
+   because `bounded` (`internal/verb/tasks.go:1410,1426`) clips at 40 runes
+   and a `t.TempDir()` path routinely exceeds that, which would make the
+   substring assertion depend on the runner's temp-dir length rather than on
+   the refusal.
+
+**Verifier evidence, nine PASS, independent pass 2026-08-30:** both hang
+shapes (writer-attached FIFO, `/dev/fd` process-substitution generator) exit
+1 with `{"code":"timeout"}` at ~30 s under the `mkfifo`/background/`ps`/
+`kill -9` watchdog of the Verification section, a writer-less FIFO still
+answers `{"code":"format"}` in ~22 ms (ruling C untouched), and a regular
+file imports at exit 0. `go test ./internal/... ./test/... -race` exit 0;
+`make lint` exit 0, two `//nolint:wrapcheck` removed from
+`readcorpus_unix.go`/`readcorpus_other.go`'s old read lines and none added
+in `readcorpus.go` or the two new test files. `GOOS=windows GOARCH=amd64 go
+build ./...` exit 0; `make gates` exit 0.
+
+Dump `git rev-parse 7e0a24d:.selftracked/dump.sql | cut -c1-12` →
+`60ac4e0d8460`. Date: 2026-08-30.
