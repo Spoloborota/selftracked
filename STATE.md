@@ -14,13 +14,13 @@ _none_
 
 ## Recent activity
 
-- `2026-08-30T04:34:07Z` #199 set-status: Pile 8 (2026-08-30): amendment the-hook-copies-are-gated applied — .selftracked/hooks/pre-commit and post-commit join scripts/check-installed-copies.sh's pair table (5 pairs, fixture covers them with no code change); new scripts/check-hook-fence.sh compares §9's verbatim pre-commit fence body byte-for-byte against the template (red on drift, missing/doubled marker, unclosed fence; fixture proves each), wired into make gates; §16 names five pairs and gains the fence-gate bullet cross-citing §9's unconditional rewrite; spec 3.118, test-design rev 66 (TC-OBS-148..151, TC-SCAF-47/48), entity-reference rev 41 (seven 'exactly three' sites rewritten). Independently verified: four red plants on copies, make gates exit 0. Two deviations of letter disclosed (unclosed-fence plant drops later delimiters; one pointer line in the copies-gate header).
-- `2026-08-30T04:21:16Z` #227 set-status
-- `2026-08-30T04:21:16Z` #227 create: bare-files-are-the-flow-not-the-fallback carries an unfilled Application addendum although it was applied on 2026-08-13; note: Origin: the 2026-08-30 state-and-direction survey (docs/research/2026-08-30-v0-state-and-direction.md); the owner accepted its recommendations on 2026-08-30. Fix flow, one paragraph: the proposal's addendum still reads 'Reserved — filled at application time'; git history shows the application commit; fill it so the gate that counts unapplied proposals by that line is exact.
-- `2026-08-30T04:21:16Z` #226 set-status
-- `2026-08-30T04:21:16Z` #226 create: First tagged release (v0.1.0) after the pre-publication audit and the push; note: Origin: the 2026-08-30 state-and-direction survey (docs/research/2026-08-30-v0-state-and-direction.md); the owner accepted its recommendations on 2026-08-30. README's install line points at @latest while its own caveat says pin a commit; zero tags exist. Order ruled by the owner: security self-audit, then push, then tag.
-- `2026-08-30T04:21:16Z` #225 set-status
-- `2026-08-30T04:21:16Z` #225 create: Document an uninstall / rollback procedure for a repository that adopted selftracked; note: Origin: the 2026-08-30 state-and-direction survey (docs/research/2026-08-30-v0-state-and-direction.md); the owner accepted its recommendations on 2026-08-30. Adoption barrier: no uninstall verb and no documented removal (hooks, core.hooksPath, .selftracked/, generated files); a documented procedure first, a verb only if the owner asks (amendment).
-- `2026-08-30T04:21:16Z` #224 set-status
-- `2026-08-30T04:21:16Z` #224 create: State the single-writer model and the absence of a dump.sql merge driver before install; note: Origin: the 2026-08-30 state-and-direction survey (docs/research/2026-08-30-v0-state-and-direction.md); the owner accepted its recommendations on 2026-08-30. Adoption barrier: a second machine or branch touching .selftracked/ has no merge story; one paragraph on the public surface (README / migration guide), citing the spec's multi-writer deferral; fix flow.
-- `2026-08-30T04:21:16Z` #223 set-status
+- `2026-08-30T04:36:06Z` #227 link: origin-research research:2026-08-30-v0-state-and-direction.md
+- `2026-08-30T04:36:06Z` #226 link: origin-research research:2026-08-30-v0-state-and-direction.md
+- `2026-08-30T04:36:06Z` #225 link: origin-research research:2026-08-30-v0-state-and-direction.md
+- `2026-08-30T04:36:06Z` #224 link: origin-research research:2026-08-30-v0-state-and-direction.md
+- `2026-08-30T04:36:05Z` #223 link: origin-research research:2026-08-30-v0-state-and-direction.md
+- `2026-08-30T04:36:05Z` #222 link: origin-research research:2026-08-30-v0-state-and-direction.md
+- `2026-08-30T04:36:05Z` #221 link: origin-research research:2026-08-30-v0-state-and-direction.md
+- `2026-08-30T04:36:05Z` #220 link: origin-research research:2026-08-30-v0-state-and-direction.md
+- `2026-08-30T04:36:05Z` #219 link: origin-research research:2026-08-30-v0-state-and-direction.md
+- `2026-08-30T04:36:05Z` #218 link: origin-research research:2026-08-30-v0-state-and-direction.md

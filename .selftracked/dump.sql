@@ -1,4 +1,4 @@
--- selftracked dump schema_version=1 tasks=227 artifacts=4
+-- selftracked dump schema_version=1 tasks=227 artifacts=5
 -- selftracked schema, version 1.
 --
 -- Verbatim from the specification's §5. This file is the single compiled-in
@@ -748,7 +748,18 @@ INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (1, 'ad
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (2, 'research', '', '2026-07-26-entity-lifecycle-modeling-practices.md', 0, '');
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (3, 'research', '', '2026-07-26-go-testing-practices.md', 0, '');
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (4, 'research', '', '2026-07-26-entity-state-reference-critic-rounds.md', 0, '');
+INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (5, 'research', '', '2026-08-30-v0-state-and-direction.md', 0, '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (18, 1, 'grounding', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (218, 5, 'origin-research', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (219, 5, 'origin-research', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (220, 5, 'origin-research', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (221, 5, 'origin-research', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (222, 5, 'origin-research', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (223, 5, 'origin-research', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (224, 5, 'origin-research', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (225, 5, 'origin-research', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (226, 5, 'origin-research', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (227, 5, 'origin-research', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('stabilization', 2, 'origin-research', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('stabilization', 3, 'origin-research', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('stabilization', 4, 'evidence', '');
@@ -1717,3 +1728,13 @@ INSERT INTO events (seq, at, entity, event, detail) VALUES (961, '2026-08-30T04:
 INSERT INTO events (seq, at, entity, event, detail) VALUES (962, '2026-08-30T04:21:16Z', '#227', 'create', 'bare-files-are-the-flow-not-the-fallback carries an unfilled Application addendum although it was applied on 2026-08-13; note: Origin: the 2026-08-30 state-and-direction survey (docs/research/2026-08-30-v0-state-and-direction.md); the owner accepted its recommendations on 2026-08-30. Fix flow, one paragraph: the proposal''s addendum still reads ''Reserved — filled at application time''; git history shows the application commit; fill it so the gate that counts unapplied proposals by that line is exact.');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (963, '2026-08-30T04:21:16Z', '#227', 'set-status', '');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (964, '2026-08-30T04:34:07Z', '#199', 'set-status', 'Pile 8 (2026-08-30): amendment the-hook-copies-are-gated applied — .selftracked/hooks/pre-commit and post-commit join scripts/check-installed-copies.sh''s pair table (5 pairs, fixture covers them with no code change); new scripts/check-hook-fence.sh compares §9''s verbatim pre-commit fence body byte-for-byte against the template (red on drift, missing/doubled marker, unclosed fence; fixture proves each), wired into make gates; §16 names five pairs and gains the fence-gate bullet cross-citing §9''s unconditional rewrite; spec 3.118, test-design rev 66 (TC-OBS-148..151, TC-SCAF-47/48), entity-reference rev 41 (seven ''exactly three'' sites rewritten). Independently verified: four red plants on copies, make gates exit 0. Two deviations of letter disclosed (unclosed-fence plant drops later delimiters; one pointer line in the copies-gate header).');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (965, '2026-08-30T04:36:05Z', '#218', 'link', 'origin-research research:2026-08-30-v0-state-and-direction.md');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (966, '2026-08-30T04:36:05Z', '#219', 'link', 'origin-research research:2026-08-30-v0-state-and-direction.md');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (967, '2026-08-30T04:36:05Z', '#220', 'link', 'origin-research research:2026-08-30-v0-state-and-direction.md');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (968, '2026-08-30T04:36:05Z', '#221', 'link', 'origin-research research:2026-08-30-v0-state-and-direction.md');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (969, '2026-08-30T04:36:05Z', '#222', 'link', 'origin-research research:2026-08-30-v0-state-and-direction.md');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (970, '2026-08-30T04:36:05Z', '#223', 'link', 'origin-research research:2026-08-30-v0-state-and-direction.md');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (971, '2026-08-30T04:36:06Z', '#224', 'link', 'origin-research research:2026-08-30-v0-state-and-direction.md');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (972, '2026-08-30T04:36:06Z', '#225', 'link', 'origin-research research:2026-08-30-v0-state-and-direction.md');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (973, '2026-08-30T04:36:06Z', '#226', 'link', 'origin-research research:2026-08-30-v0-state-and-direction.md');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (974, '2026-08-30T04:36:06Z', '#227', 'link', 'origin-research research:2026-08-30-v0-state-and-direction.md');
