@@ -1080,6 +1080,63 @@ unchanged — CommonMark HTML block types 1 and 6 and YAML front matter
 still green, still named, and still no tracker record of their own unless
 the owner rules otherwise.
 
-## Application addendum
+## Application addendum (2026-08-30)
 
-Reserved — filled at application time.
+Proposal commit `75e67b1`; applying commit `df2a119` — 6 files, 325
+insertions, 55 deletions (`git show --stat df2a119`): `docs/migration-guide.md`,
+`docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
+`docs/v0-test-design.md`, `internal/verb/import_codeblocks_test.go`,
+`internal/verb/import_mdtable.go`. Bookkeeping `cb49c52` (#195 DONE).
+
+**Landed shape.** Spec revision 3.118 → **3.119** (`docs/v0-spec.md:13`
+status line; history entry `:1196`). Test-design revision 66 → **67**
+(`docs/v0-test-design.md:3`). Entity-reference revision 41 → **42**
+(`docs/v0-entity-state-reference.md:3`). Ids: the proposal's tentative
+`TC-IMP-102`-`112` held (`grep -n "^| TC-IMP-10[2-9]\|^| TC-IMP-11[0-2]"
+docs/v0-test-design.md` → 11 rows, `:3962-3972`), no sibling having taken
+them first. §6.2's clause lands appended at the import cell's end
+(`docs/v0-spec.md:2266`); §10's mirror clause at `:3227-3233`; the
+entity-reference's edited §10.1 row at `docs/v0-entity-state-reference.md:4107`,
+its revision narration at `:730-746`; the migration-guide's enumeration
+clause at `docs/migration-guide.md:166-172`. §13's counts, recomputed
+this session (`python3 scripts/check-test-design.py --manifest
+test/expected-fail.txt` against the landed design): "OK: 1807 cases, 28
+prefixes", `TC-IMP: 112`, by class `char=176, contract=1583,
+regression=48`, exit 0. Cyclop, as measured at application under a
+cyclop-only config: `hiddenScan.read` **7**, `refuseHiddenRecords` **3**,
+`opensComment` **2**.
+
+**Two disclosed deviations of letter.** (1) Obligation 3's "an opener
+inside a lawful cell" subtest (`internal/verb/import_codeblocks_test.go:298-299`)
+runs through the family's shared `map[string]string` table and asserts a
+green parse and a count of one task, but does not additionally assert the
+task's title cell text (`a <!-- b`) — the arrow-marker mirror subtest
+just above it stops at the same count. (2) Of the doc comments the
+proposal re-stated verbatim, only `opensComment`'s
+(`internal/verb/import_mdtable.go:252-255`) uses backticks, quoting
+`<!--` as the proposal's own code does; the rest name the construct in
+prose, with no backticked token.
+
+**Verifier's nine PASS results at application:** `go build ./...`; `go
+test ./internal/verb/ -run HiddenRecord` and `-run Import`; `go test
+./internal/verb/`; the live throwaway transcript — a comment-wrapped
+`## tasks` corpus refuses `{"code":"format"}` exit 1, "section heading
+'## tasks' at line 4 is inside an HTML comment", and a closed one-line
+`<!-- a note -->` before a lawful section imports exit 0 with one task;
+`check-test-design.py --manifest test/expected-fail.txt`; `make lint`;
+`make gates` — all exit 0.
+
+**Re-run at addendum time**, against the applying commit in isolation (a
+`git archive` extraction of df2a119, removed after use — the working tree
+then carried the next wave's uncommitted changes, left untouched): `go
+build ./...` exit 0; `go
+test ./internal/verb/ -run 'HiddenRecord|Import' -v` — every subtest
+PASS, comment shapes included; `go test ./internal/verb/` — ok; the live
+transcript reproduced verbatim on a freshly built binary (hostile exit 1
+naming the comment at line 4; lawful exit 0, one task); the same
+1807-case `check-test-design.py` OK, exit 0; `go tool golangci-lint run
+./internal/verb/...` — 0 issues.
+
+**Evidence anchor.** Dump sha12 at this reading `6c1fa52b63a3`
+(`git hash-object .selftracked/dump.sql | cut -c1-12`); date `2026-08-30`
+(`date +%F`).
