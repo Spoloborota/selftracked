@@ -150,4 +150,34 @@ regardless.
 
 ## Application addendum
 
-Reserved — filled at application time.
+Proposal commit `cdca203`; applying commit `3f834e8` — 1 file, 23
+insertions, 3 deletions (`git show --stat 3f834e8`); bookkeeping `7947d7e`
+(#191 DONE). Spec revision 3.116 → 3.117 (`docs/v0-spec.md:13`).
+
+**Landed shape.** The replacement sentence lands byte-exact at its
+re-derived line: `grep -n "stays open by design" docs/v0-spec.md` → one
+hit, `docs/v0-spec.md:3422` (drafted against `:3406`; the history-entry
+insertion above it shifted the paragraph down 16 lines). No test-design or
+entity-reference revision: both stay at the values the proposal pinned —
+`docs/v0-test-design.md:3` reads "Revision 64, 2026-08-30."; `docs/v0-
+entity-state-reference.md:3` reads "Revision 40, 2026-08-30." — confirmed
+this session, not carried over from drafting.
+
+**Deviation from the proposal as drafted.** One, of letter only: the new
+`docs/v0-spec.md:13` history entry paraphrases the removed clause ("closed
+... an open question") instead of quoting "not closed here" verbatim, so
+`grep -n "not closed here" docs/v0-spec.md` still returns no hit and the
+proposal's own verification grep (`stays open by design`) stays the only
+match. The §11.1 sentence itself lands exactly as drafted, word for word.
+
+**Verification evidence.** `bash scripts/check-doc-links.sh` (re-run now)
+→ "check-doc-links: all relative links resolve", exit 0. `python3
+scripts/check-test-design.py --manifest test/expected-fail.txt` (re-run
+now) → "OK: 1788 cases, 28 prefixes", case count unchanged from drafting.
+`make gates` exit 0 is the independent verifier's result, not re-run in
+this addendum pass. No code, cap or create-time limit was added — `git
+show --stat 3f834e8` touches only `docs/v0-spec.md`.
+
+**Evidence anchor.** Dump sha12 at application `c943839bd61a`
+(`git hash-object .selftracked/dump.sql | cut -c1-12`); date `2026-08-30`
+(`date +%F`).
