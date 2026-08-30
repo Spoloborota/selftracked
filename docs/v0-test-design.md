@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 63, 2026-08-29.
+Revision 64, 2026-08-30.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -998,6 +998,29 @@ rule engine behind `verify`, not the DDL. Neither is added to
 `test/expected-fail.txt` — the tests they pin are green once the fix lands.
 §13's counts are recomputed by the script, which also checks them.
 
+Revision 64 records the amendment `the-loop-picks-the-story-prime-names`
+(task **#87**, spec revision 3.116): `prime`'s per-epic tally gains `next`,
+the one story `rules.StoryToOffer` returns for that epic as `{id, status}`,
+absent if and only if that epic carries a `no-workable-story` notice; §11.3's
+pick step consults `epics_active[]` before the task queue and names the two
+lists spelled `ready` apart; and the tracked `STATE.md`'s story tally gains
+`planned` as an implementation-only half, pinned by no spec text. **Nine
+rows are ADDED and none is edited, deleted or reclassified** —
+`TC-STORY-114`–`TC-STORY-122`, one per case as §1 requires. They join
+`TC-STORY` because their subject is E-STORY's observation through `prime`,
+where `TC-STORY-104`–`TC-STORY-108` already pin the tally's shape; those
+rows stay true, a sixth key having been added to an object none of them
+claims is closed. `TC-STORY-115` and `TC-STORY-116` are two rows and not
+one on purpose: a single row asserting one direction of the invariant passes
+against an implementation computing `next` from a second, divergent
+predicate. `TC-STORY-120` takes its own scenario file under `test/e2e`
+because the state it asserts — a story id past its §4 bound — is reachable
+through `load` alone, and it carries the `cli` vehicle like every other
+scenario driven through the real binary.
+None is added to `test/expected-fail.txt`: all nine are green once the
+amendment lands. §13's counts are recomputed by the script, which also
+checks them.
+
 
 ## 1. How to read this document
 
@@ -1718,6 +1741,15 @@ flags naming a `stories` column get their own class representatives.
 | TC-STORY-111 | E-STORY / Creation × the story-id ceiling | contract | unit | epic whose highest story number is already `S9223372036854775807` → `story add SLUG --title T` → exit 1, JSON code `ceiling`, and a composed message naming the epic, the saturated id, and that there is deliberately no big-integer story id; never the driver's account of `ddl.sql`'s `CHECK (id GLOB 'S[0-9]*')`, which the wrapped successor used to reach | spec:§4, §6.1 |
 | TC-STORY-112 | E-STORY / Attributes × `id` inside §4's int64 ceiling | contract | unit | the shared id predicate against the schema's own `CHECK (id GLOB 'S[0-9]*')`, whose `*` constrains nothing after the first digit: `S1` and `S9223372036854775807` accepted; `S1x` and `S1.5` — both admitted by the GLOB — refused, with `S0`, `S9223372036854775808`, a longer run of digits, a bare `S`, `V-1` and the empty string | spec:§4 |
 | TC-STORY-113 | E-STORY / `show <story-ref>` — sites 5, 6 and 7 | contract | cli | `title`, `dod`, `consumes`, `produces` and an episode row's `commits` and `note` each render escaped across the six spans — `U+202E`, `U+001B` and `U+007F` between them — the labels, the story ref, the seq, the date and the state beside them byte-identical, and no member of the set surviving into the render | `#183`, `#198`, `spec:§11.1`, `spec:§6.2` |
+| TC-STORY-114 | this reference §5.3.3 / `prime.epics_active[].stories.next` | contract | cli | ACTIVE epic with one READY story → `prime --json` → `stories.next` is `{"id":"S1","status":"READY"}`, and the digest's per-epic line carries the same id and status | spec:§11.1 |
+| TC-STORY-115 | this reference §5.3.3 / `stories.next` × no workable story | contract | cli | ACTIVE epic whose only stories are DONE and DISSOLVED → `prime --json` → the `stories` object carries **no `next` key at all** (absent, not `null`) and `notices[]` carries `no-workable-story` for that epic | spec:§11.1 |
+| TC-STORY-116 | this reference §5.3.3 / `stories.next` × the other direction | contract | cli | the same epic gains one PLANNED story → `prime --json` → the notice is gone **and** `next` is `{"id":"S…","status":"PLANNED"}`; two rows and never one, since one direction alone passes against a second, divergent predicate | spec:§11.1 |
+| TC-STORY-117 | this reference §5.3.3 / `stories.next` × WIP=1 priority | contract | cli | ACTIVE epic with `S1` IN-PROGRESS and `S2` READY → `prime --json` → `stories.ready` is `["S2"]` **and** `stories.next` is `{"id":"S1","status":"IN-PROGRESS"}` — without this row an implementation offering the first READY id advises the `story start` the WIP index refuses | spec:§11.1 |
+| TC-STORY-118 | this reference §5.3.3 / `stories.next` × tie-breaking | contract | unit | ACTIVE epic with `S2` and `S10` both READY and nothing IN-PROGRESS → `prime` → `next.id` is `S2`, the numeric part of the id ordering first, asserted through the contract channel and not only through the rules package | spec:§11.1 |
+| TC-STORY-119 | this reference §5.3.3 / the digest's per-epic line | contract | cli | two ACTIVE epics, one with a workable story and one without → `prime` (text) → the first epic's line carries the `next:` segment with id and status, the second carries no such segment, and the `no-workable-story` sentence prints below unchanged in wording | spec:§11.1 |
+| TC-STORY-120 | this reference §5.3.3 / `stories.next.id` × the render bound | contract | cli | a story id longer than the §4 bound, seatable only through `load` → `prime` → `next.id` renders clipped at 20 runes with the trailing `…` marker in both the JSON and the digest, the same value `stories.ready[]` carries for the same story in the same payload | spec:§11.1, spec:§4 |
+| TC-STORY-121 | this reference §5.3.3 / `STATE.md`'s story tally | contract | unit | an ACTIVE epic holding two PLANNED stories and an ACTIVE epic holding none → `state` → the two render **differently**, the first as `(stories: 0 done, 0 in progress, 2 planned, 0 ready, 0 blocked)`; the ordering mirrors `prime`'s tally field order | spec:§6.2 |
+| TC-STORY-122 | this reference §5.3.3 / the two `ready` lists | contract | cli | one ACTIVE epic holding a READY story and **no** OPEN task → `prime --json` → top-level `"ready"` is `[]` while `epics_active[0].stories.ready` is `["S1"]` and `stories.next` is that story — the two lists are disjoint namespaces | spec:§11.1, spec:§11.3 |
 
 ### 3.4 TC-WLOG — E-WORKLOG (the reference §5.4)
 
@@ -4122,14 +4154,14 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 63: **1779 cases** across 28 section prefixes —
-`contract` 1555, `char` 176, `regression` 48, and no `pending` row left.
+As of revision 64: **1788 cases** across 28 section prefixes —
+`contract` 1564, `char` 176, `regression` 48, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
 | TC-EPIC | 178 | TC-SALT | 19 |
 | TC-CRIT | 89 | TC-DB | 75 |
-| TC-STORY | 113 | TC-SIDE | 55 |
+| TC-STORY | 122 | TC-SIDE | 55 |
 | TC-WLOG | 48 | TC-SKIP | 23 |
 | TC-TASK | 203 | TC-HOOKS | 57 |
 | TC-TLINK | 46 | TC-SCAF | 46 |

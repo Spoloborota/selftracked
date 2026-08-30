@@ -55,22 +55,69 @@ stdout '"notices":\[\{"code":"no-workable-story","epic":"homeless"\}\]'
 # The typed notice sits between sprint_goals[] and totals{} (field order is
 # part of the contract), and the epic's tally now carries `planned`.
 stdout '"sprint_goals":\[\],"notices":\[\{"code":"no-workable-story","epic":"homeless"\}\],"totals":\{'
-stdout '"stories":\{"done":0,"in_progress":0,"planned":0,"ready":\[\],"blocked":\[\]\}'
+# `next` is ABSENT — not null, not empty — exactly when the epic carries the
+# notice: the field and the notice are two renderings of one predicate. The
+# tally object therefore closes at `blocked` and criteria_unmet follows it.
+stdout '"stories":\{"done":0,"in_progress":0,"planned":0,"ready":\[\],"blocked":\[\]\},"criteria_unmet":0'
+! stdout '"next"'
 
 # The digest says it in a sentence, before the counter line. The slug is
 # %q-quoted: it is interpolated into fluent English and `import` can mint one
 # with any shape at all, so the boundary between sentence and data is drawn.
 expectexit 0 selftracked prime
 stdout 'notice: epic "homeless" has no story that can receive work — new work has no home; opening a story is the owner''s call'
+# and the per-epic line carries no `next:` segment: the sentence above is the
+# digest's statement of that case, and a "next: —" beside it would say the
+# same thing twice in two vocabularies.
+stdout '^  homeless — nothing can be recorded here \(unmet criteria: 0\)$'
 
 # A PLANNED story is a home: the notice goes silent and `planned` counts it —
 # without that field this epic and an empty one would render identically.
 expectexit 0 selftracked story add homeless --title 'the home'
 expectexit 0 selftracked prime --json
 stdout '"notices":\[\]'
-stdout '"stories":\{"done":0,"in_progress":0,"planned":1,"ready":\[\],"blocked":\[\]\}'
+# …and the notice going silent is the same event as `next` appearing: the
+# pick reads LAST inside the tally, after blocked[].
+stdout '"stories":\{"done":0,"in_progress":0,"planned":1,"ready":\[\],"blocked":\[\],"next":\{"id":"S1","status":"PLANNED"\}\}'
 expectexit 0 selftracked prime
 ! stdout 'notice: epic homeless'
+stdout '^  homeless — nothing can be recorded here \(unmet criteria: 0\) → next: S1 \[PLANNED\]$'
+
+# A READY story: `next` names it, in the JSON and in the digest, from the one
+# definition in internal/rules that `worklog add` already reads.
+expectexit 0 selftracked story ready homeless S1
+expectexit 0 selftracked prime --json
+stdout '"ready":\["S1"\],"blocked":\[\],"next":\{"id":"S1","status":"READY"\}'
+expectexit 0 selftracked prime
+stdout '→ next: S1 \[READY\]'
+
+# The two `ready` lists are different things. The top-level one is the TASK
+# queue — OPEN tasks — and reads `[]` here while the epic holds a READY story
+# that `next` names: an empty top-level `ready` is not a statement that there
+# is nothing to do.
+expectexit 0 selftracked prime --json
+stdout '"ready":\[\],"triage":\["#1"\]'
+
+# WIP=1 priority, the defect this field exists to close: with S1 IN-PROGRESS
+# and S2 READY the only story list under the epic says S2, while the story
+# the tracker will actually admit is S1. An implementation offering the first
+# READY id passes every other row here and advises a refused `story start`.
+expectexit 0 selftracked story start homeless S1
+expectexit 0 selftracked story add homeless --title 'the second'
+expectexit 0 selftracked story ready homeless S2
+expectexit 0 selftracked prime --json
+stdout '"ready":\["S2"\],"blocked":\[\],"next":\{"id":"S1","status":"IN-PROGRESS"\}'
+expectexit 0 selftracked prime
+stdout '→ next: S1 \[IN-PROGRESS\]'
+
+# Two ACTIVE epics in one tracker: the one with a workable story carries the
+# segment, the one without carries none and keeps its sentence below.
+expectexit 0 selftracked epic create barren --goal 'no home here'
+expectexit 0 selftracked epic activate barren
+expectexit 0 selftracked prime
+stdout '^  barren — no home here \(unmet criteria: 0\)$'
+stdout '^  homeless — nothing can be recorded here \(unmet criteria: 0\) → next: S1 \[IN-PROGRESS\]$'
+stdout 'notice: epic "barren" has no story that can receive work'
 
 # A moved tracked dump (a pull) flips dump_divergence — read-only: prime must
 # not rewrite the dump it reports on.

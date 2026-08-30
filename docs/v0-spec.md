@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.115 — for owner review.**
+Status: **DRAFT, revision 3.116 — for owner review.**
 
 ## Revision history
 
@@ -1132,7 +1132,27 @@ schema change, no schema-version bump, no new verb, no new flag, no new
 refusal token, no `--json` document change; §6.1 is not touched
 (`each-edit-branch-refuses-the-flags-it-does-not-read`, §6.2; task **#189**,
 filed by #89's triage, closing `SS-60`)
-(rev 3.115) → this revision.
+(rev 3.115) → the loop picks the story `prime` names: `prime` published a
+tally of an epic's stories and never the pick over it, while
+`rules.StoryToOffer` — whose ordering is a correctness property, IN-PROGRESS
+first because the WIP index admits one per epic — computed exactly that for
+`worklog add`'s refusals alone; §11.3's loop therefore said "pick from
+`ready` honoring `sprint_goals`", which advised a `story start` the tracker
+refuses whenever an IN-PROGRESS story held the slot, and named neither of
+the two lists spelled `ready` (the top-level task queue and the per-epic
+story list, whose namespaces §11.3 now states apart). `epics_active[]`'s
+tally gains **`next`** — `{id, status}` from that one shared definition,
+last inside `stories{}`, no title, the id under the same bound its
+neighbours carry, and **absent if and only if** the epic carries a
+`no-workable-story` notice in the same payload; the human digest's per-epic
+line and the skill's step 3 render the same rule. `StoryToOffer`, §7's R10,
+the schema and every refusal are unchanged, and the pick is stated, not
+enforced — no verb requires the agent to take it. The tracked `STATE.md`'s
+story tally gained `planned` in the same wave as a separate,
+implementation-only commit, that tally being pinned by no spec text
+(`the-loop-picks-the-story-prime-names`, §11.1, §11.3; task **#87**,
+raised 2026-07-26 on the owner's ruling of 2026-08-13)
+(rev 3.116) → this revision.
 
 ## Markers and provenance
 
@@ -3233,12 +3253,24 @@ upgrade path) is all the session sees — the typed
 **first field of the payload struct**, immediately before
 `epics_active[]`; amendment `a-tracker-carries-a-name`),
 `epics_active[]` (slug, goal, stories
-{done, in_progress, planned, ready[], blocked[]}, criteria_unmet — a
+{done, in_progress, planned, ready[], blocked[], next}, criteria_unmet — a
 **count**, never criterion text; `planned` joined the tally with amendment
 `prime-names-an-epic-that-cannot-receive-work` — without it an epic holding
 three PLANNED stories and an empty epic render identically, which would make
 the absence of a notice the only signal and put the whole weight on a
-field's silence), `epics_paused[]` (slugs),
+field's silence; **`next`** joined it with amendment
+`the-loop-picks-the-story-prime-names` and is the one story the tracker
+will let the agent work on under that epic, as `{id, status}` and nothing
+else — its definition is `rules.StoryToOffer` in `internal/rules` and this
+contract points at it rather than restating it, on the precedent §7's R10
+row sets for the neighbouring predicate; it sits **last inside `stories{}`,
+after `blocked[]`** (the counts and lists describe the epic's population,
+`next` is the pick over it), it carries **no `title`** because that would
+be a third naming field, its `id` is clipped at the same §4 bound
+`ready[]`/`blocked[]` carry, and it is **absent — not null, not empty — if
+and only if that epic carries a `no-workable-story` notice in the same
+payload**, the two being renderings of one predicate rather than a
+coincidence), `epics_paused[]` (slugs),
 `epics_backlog[]` (slugs), `ready[]`, `triage[]` (NEEDS-TRIAGE queue),
 `in_review[]`, `stale[]`, `totals{}`, `dump_divergence` (bool),
 `dump_requires_newer_binary` (bool — §8.6 forward-only surfaced at session
@@ -3268,7 +3300,11 @@ choice to the owner is deliberately v0.1. The human digest (explicitly
 outside this stable contract) renders each notice as a sentence before its
 counter line, which is the whole point: a bare `sprint goals: 0` reads the
 same for a healthy epic between two stories as for one nothing can be
-recorded against. The backlog-type lists —
+recorded against. That digest's per-epic line renders `next` as a
+` → next: SID [STATUS]` segment appended after the goal — a rendering of
+the field, never a second source of it, printing the payload's own clipped
+`id` — and omits the segment entirely when `next` is absent, the notice
+sentence below being that case's statement in words. The backlog-type lists —
 `ready[]`, `triage[]`, `in_review[]`, `stale[]`, `epics_paused[]`,
 `epics_backlog[]` — are **capped** at `prime_cap` entries (a validated
 `config` key, default 20) in stated deterministic order (id ASC; `stale[]`
@@ -3501,8 +3537,12 @@ points at the generated contract's two branches and §8.4's test rather
 than reaching for `load --force` → 
 **backlog refinement** when `totals.triage > 0` (triage → OPEN /
 IN-REVIEW / park / WONT-DO; when the queue exceeds the capped `triage[]`
-slice, re-`prime` between passes until `totals.triage` reaches 0) → pick
-from `ready` honoring `sprint_goals` →
+slice, re-`prime` between passes until `totals.triage` reaches 0) → **the
+pick**: if `epics_active[]` is non-empty, the pick is each active epic's
+`stories.next` — an IN-PROGRESS one is the sprint goal, so finish it or
+choose explicitly, never silently — and only with **no** active epic, or
+when every active epic reports `no-workable-story`, does the pick come
+from the task queue `ready[]` →
 `story start` → work → commit with `#NN`/slug → `story done --commits …
 --gate …` → at epic end `epic close` → **end every session with a
 bookkeeping commit** (the dump refreshed by the session's last write must
@@ -3522,6 +3562,12 @@ drift rule governs work discovered **while a story is in progress**
 (capture it, do not pivot); the classification governs work being **taken
 up now**, when no story holds it — because left unscoped they answer the
 same trigger differently.
+The two `ready` lists are different things and the loop means the one it
+names. Top-level **`ready[]` is the task queue** — OPEN tasks, capped at
+`prime_cap`; `epics_active[].stories.ready[]` is a **story** list under one
+epic, uncapped. A tracker with an ACTIVE epic holding a READY story and no
+OPEN task reports `"ready":[]` at the top level, which is not a statement
+that there is nothing to do.
 **Terminal-epic branch** (amendment `contract-answers-the-first-hour`):
 when the work in hand touches an epic `prime` reports as neither active
 nor paused — for a **terminal** one, which appears in none of `prime`'s

@@ -78,12 +78,37 @@ type activeEpic struct {
 // three PLANNED stories and an epic holding none render identically, and the
 // ABSENCE of a no-workable-story notice becomes the only way to tell them
 // apart — a contract whose signal is a field's silence.
+//
+// `next` joined the tally with amendment
+// `the-loop-picks-the-story-prime-names`: the tally said how many stories
+// sat in each status and never which one the agent should work on, while
+// rules.StoryToOffer already computed exactly that for `worklog add` alone.
+// It reads LAST because the counts and lists describe the epic's
+// population and `next` is the pick over that population.
 type epicStories struct {
 	Done       int      `json:"done"`
 	InProgress int      `json:"in_progress"`
 	Planned    int      `json:"planned"`
 	Ready      []string `json:"ready"`
 	Blocked    []string `json:"blocked"`
+	// Next is the ONE story rules.StoryToOffer returns for this epic, and
+	// a POINTER because `omitempty` yields an absent key for a struct only
+	// through one. ABSENT — never null, never empty — exactly when that
+	// epic carries a no-workable-story notice in the same payload: both
+	// are built from NonTerminalStoryStatuses(), so the field and the
+	// notice are two renderings of one predicate.
+	Next *storyRef `json:"next,omitempty"`
+}
+
+// storyRef names one story by identifier and status and carries NO title:
+// a title would be a third naming field, and §11.1 admits exactly two (the
+// epic goal and the story title in sprint_goals[]). Both keys are closed
+// classes — the id is schema-shaped `S[0-9]*`, clipped at StoryIDMax like
+// every other id in the payload, and the status is one of the six
+// schema-pinned tokens — so neither is prose (INV-469).
+type storyRef struct {
+	ID     string `json:"id"`
+	Status string `json:"status"`
 }
 
 // sprintGoal is one IN-PROGRESS story: the (epic, story, title) tuple, one of
@@ -234,6 +259,12 @@ func fillActiveEpics(ctx context.Context, db *sql.DB, out *primeOutput, _ int) e
 		if err != nil {
 			return err
 		}
+		// The pick reads last inside stories{}: the tally's counts and
+		// lists describe the epic's population, `next` is the pick over it.
+		st.Next, err = epicNextStory(ctx, db, slug)
+		if err != nil {
+			return err
+		}
 		// §11.1's render bound. Every query above ran on the RAW slug — the
 		// clip is the payload's, never the lookup's — and a §4-legal value
 		// passes through it unaltered, so `epics_active[].slug` still
@@ -281,6 +312,29 @@ func epicStoryTally(ctx context.Context, db *sql.DB, slug string) (epicStories, 
 		return st, fmt.Errorf("prime: story tally: %w", err)
 	}
 	return st, nil
+}
+
+// epicNextStory returns the pick for one epic, or nil when the epic has no
+// workable story — the state rules.EpicsWithoutWorkableStory reports as a
+// notice, both being built from the same NonTerminalStoryStatuses() slice.
+//
+// The pick has ONE definition, in internal/rules, shared with `worklog add`'s
+// refusals: prime is its second reader and never a second implementation.
+// The id is clipped exactly as the ids in ready[] and blocked[] are — one
+// bound, one behaviour — and the status needs none, being one of the six
+// schema-pinned tokens.
+func epicNextStory(ctx context.Context, db *sql.DB, slug string) (*storyRef, error) {
+	offer, ok, err := rules.StoryToOffer(ctx, db, slug)
+	if err != nil {
+		return nil, fmt.Errorf("prime: story to offer: %w", err)
+	}
+	if !ok {
+		return nil, nil //nolint:nilnil // absent is the answer: `next` is omitted, never null
+	}
+	return &storyRef{
+		ID:     textrules.Clip(offer.ID, textrules.StoryIDMax),
+		Status: offer.Status,
+	}, nil
 }
 
 func epicUnmetCount(ctx context.Context, db *sql.DB, slug string) (int, error) {
@@ -611,8 +665,20 @@ func printPrimeDigest(e *cli.Env, out *primeOutput) {
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "%sactive epics: %d\n", prefix, len(out.EpicsActive))
 	for _, ep := range out.EpicsActive {
-		_, _ = fmt.Fprintf(e.Stdout, "  %s — %s (unmet criteria: %d)\n", ep.Slug,
-			textrules.EscapeInvisible(ep.Goal), ep.CriteriaUnmet)
+		// The pick is appended AFTER the goal: a token placed before a
+		// prose field is read after an arbitrary amount of text, one
+		// placed after is read after a clipped one. Both values in the
+		// segment are bounded identifiers, and the id is the one the JSON
+		// carries — there is no second, unclipped read here. With no
+		// workable story the segment is omitted entirely: the
+		// no-workable-story sentence below already states that case, and
+		// printing "next: —" beside it would say it twice.
+		next := ""
+		if ep.Stories.Next != nil {
+			next = fmt.Sprintf(" → next: %s [%s]", ep.Stories.Next.ID, ep.Stories.Next.Status)
+		}
+		_, _ = fmt.Fprintf(e.Stdout, "  %s — %s (unmet criteria: %d)%s\n", ep.Slug,
+			textrules.EscapeInvisible(ep.Goal), ep.CriteriaUnmet, next)
 	}
 	// Each notice renders as a sentence BEFORE the counter line — the whole
 	// point of the field: a bare `sprint goals: 0` reads the same for a

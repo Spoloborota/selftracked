@@ -1,0 +1,35 @@
+# TC-STORY-120 (spec §11.1): `epics_active[].stories.next.id` is bounded by
+# the same §11.1 render bound the ids beside it carry. `stories.id` is
+# `CHECK (id GLOB 'S[0-9]*')` with no length bound at any layer, so a dump
+# can seat an arbitrarily long id — the only door that reaches this state,
+# which is why this scenario goes through `load` and not through the verbs.
+#
+# The assertion is that ONE bound is applied and not two: the same story
+# renders identically in `ready[]` and in `next.id`, in the same payload,
+# clipped at StoryIDMax (20 runes) with the trailing marker — and the human
+# digest carries that same clipped value, never a second unclipped read of
+# the database.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 0 selftracked epic create longid --goal 'a story id past its bound'
+expectexit 0 selftracked epic activate longid
+expectexit 0 selftracked story add longid --title 'the long one'
+expectexit 0 selftracked story ready longid S1
+
+# Rewrite the tracked dump so the story (and its events trail) carries a
+# 31-character id, then seat it. Every other row is the serializer's own.
+exec sh -c 'sed "s/S1\\([^0-9]\\)/S1234567890123456789012345678901\\1/g" .selftracked/dump.sql > dump.long && cp dump.long .selftracked/dump.sql'
+grep 'S1234567890123456789012345678901' .selftracked/dump.sql
+expectexit 0 selftracked load --force
+
+# One bound, one behaviour: ready[] and next.id carry the same clipped value.
+expectexit 0 selftracked prime --json
+stdout '"ready":\["S1234567890123456789…"\],"blocked":\[\],"next":\{"id":"S1234567890123456789…","status":"READY"\}'
+! stdout 'S1234567890123456789012'
+
+# The digest renders the field, never the database.
+expectexit 0 selftracked prime
+stdout '→ next: S1234567890123456789… \[READY\]'
+! stdout 'S1234567890123456789012'

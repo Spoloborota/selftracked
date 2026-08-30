@@ -93,9 +93,101 @@ func TestPrimeActiveEpicsShape(t *testing.T) {
 	if e.CriteriaUnmet != 1 {
 		t.Fatalf("criteria_unmet = %d, want 1", e.CriteriaUnmet)
 	}
+	// next is the pick rules.StoryToOffer computes, and the WIP index admits
+	// one IN-PROGRESS story per epic — so it is S2, the story holding the
+	// slot, and NOT the READY S3 an implementation offering the first ready
+	// id would return. (S3's title in this seed happens to be the string
+	// "next"; that is a coincidence, not an assertion.)
+	if e.Stories.Next == nil {
+		t.Fatal("stories.next is absent on an epic with four workable stories")
+	}
+	if *e.Stories.Next != (storyRef{ID: "S2", Status: "IN-PROGRESS"}) {
+		t.Fatalf("stories.next = %+v, want {S2 IN-PROGRESS}", *e.Stories.Next)
+	}
 	// The criterion text must never appear anywhere in the payload (INV-458).
 	if blob := marshal(t, out); strings.Contains(blob, "ships secretly") {
 		t.Fatalf("criterion text leaked into prime output:\n%s", blob)
+	}
+}
+
+// storiesObject returns one active epic's `stories` object as a raw key map,
+// which is what an assertion about a key's ABSENCE needs: a decoded struct
+// cannot tell an absent key from a null one, and `next` promises absence.
+func storiesObject(t *testing.T, out primeOutput, idx int) map[string]json.RawMessage {
+	t.Helper()
+	var top struct {
+		EpicsActive []struct {
+			Stories map[string]json.RawMessage `json:"stories"`
+		} `json:"epics_active"`
+	}
+	if err := json.Unmarshal([]byte(marshal(t, out)), &top); err != nil {
+		t.Fatal(err)
+	}
+	if idx >= len(top.EpicsActive) {
+		t.Fatalf("want at least %d active epic(s), got %d", idx+1, len(top.EpicsActive))
+	}
+	return top.EpicsActive[idx].Stories
+}
+
+// TestPrimeNextAbsentIffNoWorkableStory pins the stated invariant in BOTH
+// directions: for an ACTIVE epic, `next` is absent if and only if that epic
+// carries a no-workable-story notice in the same payload. One direction
+// alone would pass against an implementation computing `next` from a second,
+// divergent predicate; the two are two rows for that reason.
+func TestPrimeNextAbsentIffNoWorkableStory(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	seedInstance(t, dir)
+	// Only terminal stories: DONE and DISSOLVED. StoryToOffer returns false.
+	primeExec(t, dir,
+		`INSERT INTO epics (slug, goal, status, created_at) VALUES ('spent', 'nothing left', 'ACTIVE', 'd')`,
+		`INSERT INTO stories (epic, id, title, status) VALUES ('spent','S1','shipped','DONE')`,
+		`INSERT INTO stories (epic, id, title, status) VALUES ('spent','S2','dropped','DISSOLVED')`,
+	)
+	out := buildFromDB(t, dir)
+	if out.EpicsActive[0].Stories.Next != nil {
+		t.Fatalf("stories.next present on an epic with no workable story: %+v",
+			*out.EpicsActive[0].Stories.Next)
+	}
+	// Absent, not null: a null would satisfy a presence test and break the
+	// omitempty promise, so the raw key set is what is asserted.
+	if _, present := storiesObject(t, out, 0)["next"]; present {
+		t.Fatalf("stories carries a `next` key when there is no workable story:\n%s", marshal(t, out))
+	}
+	if len(out.Notices) != 1 || out.Notices[0].Code != noticeNoWorkableStory || out.Notices[0].Epic != "spent" {
+		t.Fatalf("want one no-workable-story notice for `spent`, got %+v", out.Notices)
+	}
+
+	// The other direction: one PLANNED story and the notice goes silent
+	// while `next` names that story.
+	primeExec(t, dir,
+		`INSERT INTO stories (epic, id, title, status) VALUES ('spent','S3','the home','PLANNED')`)
+	out = buildFromDB(t, dir)
+	next := out.EpicsActive[0].Stories.Next
+	if next == nil || *next != (storyRef{ID: "S3", Status: "PLANNED"}) {
+		t.Fatalf("stories.next = %v, want {S3 PLANNED}", next)
+	}
+	if len(out.Notices) != 0 {
+		t.Fatalf("the notice must go silent once a story can receive work, got %+v", out.Notices)
+	}
+}
+
+// TestPrimeNextBreaksTiesByNumericID asserts StoryToOffer's tie-break through
+// the CONTRACT channel and not only through the rules package: within one
+// status the numeric part of the id orders first, so S2 precedes S10.
+func TestPrimeNextBreaksTiesByNumericID(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	seedInstance(t, dir)
+	primeExec(t, dir,
+		`INSERT INTO epics (slug, goal, status, created_at) VALUES ('tied', 'two ready', 'ACTIVE', 'd')`,
+		`INSERT INTO stories (epic, id, title, status) VALUES ('tied','S10','later one','READY')`,
+		`INSERT INTO stories (epic, id, title, status) VALUES ('tied','S2','earlier one','READY')`,
+	)
+	out := buildFromDB(t, dir)
+	next := out.EpicsActive[0].Stories.Next
+	if next == nil || *next != (storyRef{ID: "S2", Status: "READY"}) {
+		t.Fatalf("stories.next = %v, want {S2 READY} (numeric part first)", next)
 	}
 }
 
@@ -283,6 +375,14 @@ func TestPrimeTotalsAndNoProseScan(t *testing.T) {
 		// an identifier by construction (amendment `a-tracker-carries-a-name`),
 		// so §11.1's two-prose-fields rule holds unchanged.
 		"instance": true,
+		// epics_active[].stories.next{id,status}: a story id is
+		// schema-shaped (`CHECK (id GLOB 'S[0-9]*')`) and a story status is
+		// one of the six schema-pinned tokens, of which StoryToOffer can
+		// return only the four non-terminal ones. Both are chosen by the
+		// code that emits them, never written by a user — IDENTIFIERS, so
+		// §11.1's two-prose-fields rule holds. `next` deliberately carries
+		// no title: that would be a third naming field.
+		"id": true, "status": true,
 		// the ONLY two prose fields (INV-469):
 		"goal": true, "title": true,
 	}
@@ -306,6 +406,12 @@ func stringJSONFields(t reflect.Type) map[string]bool {
 				out[tag] = true
 			}
 		case reflect.Slice:
+			walk(rt.Elem(), tag)
+		// A pointer is what `omitempty` on a struct requires (encoding/json
+		// omits no non-nil struct value), so epics_active[].stories.next is
+		// a *storyRef. Without this arm the walk would drop it through
+		// default: and INV-469's guard would quietly stop covering it.
+		case reflect.Pointer:
 			walk(rt.Elem(), tag)
 		case reflect.Struct:
 			for i := range rt.NumField() {

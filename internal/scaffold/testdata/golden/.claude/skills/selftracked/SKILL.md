@@ -40,9 +40,16 @@ description: The selftracked working loop — how to prime, refine the backlog, 
    NEEDS-TRIAGE task to `OPEN`, `IN-REVIEW`, park it, or `WONT-DO`. The
    `triage[]` list is capped (`prime_cap`), so when the queue is larger,
    re-`prime` between passes until `totals.triage` reaches 0.
-3. **Pick** from `ready[]`, honoring `sprint_goals[]` — every IN-PROGRESS
-   story is a sprint goal; multiple entries mean "finish or choose
-   explicitly", never a silent pick.
+3. **Pick** by consulting `epics_active[]` first: when it is non-empty, the
+   pick is each active epic's `stories.next` — the one story the tracker
+   will let you work on. An IN-PROGRESS one is a sprint goal, so finish it
+   or choose explicitly, never silently; multiple entries mean the same.
+   Only with **no** active epic, or when every active epic reports
+   `no-workable-story`, does the pick come from the task queue `ready[]`.
+   The two `ready` lists are different things: top-level **`ready[]` is the
+   task queue** (OPEN tasks, capped at `prime_cap`), while
+   `epics_active[].stories.ready[]` is a **story** list under one epic. A
+   top-level `"ready":[]` is not a statement that there is nothing to do.
    **Work that did not come from `ready[]`** — an owner's request, a defect
    found mid-task, a follow-up, which is how most work arrives — is
    classified before any write by PROMPT.md's "Where new work goes": work

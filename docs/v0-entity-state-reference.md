@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 39, 2026-08-29.
+Revision 40, 2026-08-30.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -682,6 +682,25 @@ or renumbered**, no §12 entry opens or closes, no row is added and no table
 cell is invented, no card, state or invariant moves, no state machine changes,
 and no write door's set is touched; the specification this document is read
 against is now **revision 3.115**.
+
+**Revision 40** applies one amendment
+(`the-loop-picks-the-story-prime-names`, spec rev 3.116, task **#87**) to
+the three places this document walks `prime`'s payload. **§5.3.3**,
+E-STORY's observation walk, and **§5.1.3**, E-EPIC's, both enumerate the
+per-epic story tally; both gain **`next`** — the one story
+`rules.StoryToOffer` returns for that epic as `{id, status}`, last inside
+the object, no title, its `id` under the same §4 bound its neighbours
+carry, IN-PROGRESS first because the WIP index admits one per epic — and
+§5.3.3 states the invariant beside the notice it already records: `next` is
+absent **if and only if** that epic carries `no-workable-story` in the same
+payload. **§5.5.3**, E-TASK's observation paragraph, is where the top-level
+`ready[]` is already identified as the task queue, and it gains the clause
+naming it as distinct from `epics_active[].stories.ready[]` — the
+distinction §11.3's pick step now relies on. **No `SS-n`/`T-n` id is added,
+removed, withdrawn or renumbered**, no §12 entry opens or closes, no row is
+added and no table cell is invented, no card, state or invariant moves, no
+state machine changes, and no write door's set is touched; the
+specification this document is read against is now **revision 3.116**.
 
 ## Provenance grammar, section references, and contents
 
@@ -1418,7 +1437,7 @@ that ordering for `epic show` in the same clause that states it for `show`
 `spec:§6.2`. `epic list` states neither an ordering nor a cap: `SS-48`.
 `prime` exposes epic state as three
 disjoint lists — `epics_active[]` (slug, goal, story tally
-{done, in_progress, planned, ready[], blocked[]}, `criteria_unmet` as a
+{done, in_progress, planned, ready[], blocked[], next}, `criteria_unmet` as a
 **count**, never criterion text), `epics_paused[]` (slugs) and
 `epics_backlog[]` (slugs); the two backlog-type epic lists are capped at
 `prime_cap`, `epics_active[]` is never capped `spec:§11.1`. **A terminal
@@ -1837,14 +1856,22 @@ not on the story.
 
 `show epic:SLUG/SID` — stories show their episodes `spec:§6.2`;
 `epic show SLUG`; `prime.epics_active[].stories{done, in_progress,
-planned, ready[], blocked[]}` — `planned` is part of the tally
+planned, ready[], blocked[], next}` — `planned` is part of the tally
 deliberately, so that an epic holding three PLANNED stories and an empty
-epic do not render identically `spec:§11.1`; `prime.sprint_goals[]` — every
+epic do not render identically, and `next` is the one story
+`rules.StoryToOffer` returns for that epic as `{id, status}` (no title:
+that would be a third naming field), last inside the object, its `id`
+under the same §4 bound `ready[]`/`blocked[]` carry, ordered IN-PROGRESS
+first — the WIP index admits one per epic — then READY, BLOCKED, PLANNED,
+ties by the numeric part of the id and then the raw id `spec:§11.1`;
+`prime.sprint_goals[]` — every
 IN-PROGRESS story as an `(epic, story, title)` tuple, **including one whose
 epic is PAUSED**, which is the one window into a paused epic's in-flight
 work, and never capped `spec:§11.1`. `prime.notices[]` carries
 `no-workable-story` per ACTIVE epic with no story in a non-terminal status
-`spec:§11.1`. R10(a) reports the same condition in `verify` — advisory,
+`spec:§11.1`; `stories.next` is **absent — not null, not empty — if and
+only if** that same epic carries that notice in the same payload, the two
+being renderings of one predicate rather than a coincidence `spec:§11.1`. R10(a) reports the same condition in `verify` — advisory,
 never affecting the exit code `spec:§7`. Whether DISSOLVED stories appear
 in default listings is `SS-21`.
 
@@ -2258,7 +2285,13 @@ them — `in_review[]` is not filtered, that sentence naming two lists),
 `totals{}` carrying the
 full count of every list plus `parked` — the capped lists are capped at
 `prime_cap` (default 20) in id ASC order, and `totals{}` is the
-authoritative count `spec:§6.2`, `spec:§11.1`. R13 (advisory) reports OPEN
+authoritative count `spec:§6.2`, `spec:§11.1`. This top-level `ready[]` is
+the **task** queue and is a different thing from
+`epics_active[].stories.ready[]`, a **story** list under one epic that is
+never capped: a tracker with an ACTIVE epic holding a READY story and no
+OPEN task reports `"ready":[]` at the top level, which is not a statement
+that there is nothing to do — the distinction §11.3's pick step relies on
+`spec:§11.3`. R13 (advisory) reports OPEN
 tasks with no **live** `home` link, an archived home not counting
 `spec:§7`.
 
