@@ -167,9 +167,13 @@ A column outside its section's list is refused, as is a data row whose
 cell count does not match its header. The reader reads **every line of
 the file**, so a section heading or a table row inside a fenced code
 block (three or more backticks or tildes) or an indented one (four spaces
-or a tab) is refused too, naming the construct and the line: keep worked
-examples of the format in a separate document, not in the corpus. The
-same rule catches a table indented as a list continuation — dedent it.
+or a tab), **or inside an HTML comment** (from `<!--` to `-->`), is
+refused too, naming the construct and the line: keep worked examples of
+the format in a separate document, not in the corpus. The same rule
+catches a table indented as a list continuation — dedent it — and a
+section commented out with `<!--`: delete it or move it out of the
+corpus, because commenting a section out does not hide it from this
+reader.
 Section 3's two authoring
 constraints apply here rather than being restated — the md-table-specific
 one of the pair is that a bundled increment cannot be expressed, so such

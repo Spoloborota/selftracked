@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 66, 2026-08-30.
+Revision 67, 2026-08-30.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1064,6 +1064,37 @@ paragraph, whose class (i) enumerated the list; `TC-SCAF-15`,
 over `init`'s unconditional hook rewrite and stay true unedited. No row
 is added to `test/expected-fail.txt` — the gates these rows pin are green
 at the landing. §13's counts are recomputed by the script, which also
+checks them.
+
+Revision 67 records the amendment `an-html-comment-is-data-to-the-reader`
+(task **#195**, spec revision 3.119): the md-table reader's hidden-record
+pre-pass grows from two constructs to three, an HTML comment joining the
+fenced and the indented code block under the same `format` token, the same
+exit and the same message shape. **Eleven rows are ADDED and none is
+edited, deleted or reclassified** — `TC-IMP-102`–`TC-IMP-112`, one per
+case as §1 requires. They join `TC-IMP` beside `TC-IMP-72`–`TC-IMP-83`,
+the code-block landing's own rows, whose text stays true: none of them
+claims the construct set is closed, and the sweep the proposal ran found
+no tracked fixture, corpus or template whose behaviour the rule changes,
+so every row below needed a new run-time corpus rather than an adapted
+one. `TC-IMP-102` and `TC-IMP-110` are the two shapes the ruling names,
+each asserting **no row of any kind was written** rather than the exit
+code alone; `TC-IMP-104` and `TC-IMP-105` are the state machine's own
+termination behaviour, the second being the one place a plausible
+implementation imports a record silently; `TC-IMP-106`–`TC-IMP-108` pin
+the three-state precedence in both directions and at the four-space
+boundary, so neither an early exit nor a stuck-open state is discovered
+after the fact. `TC-IMP-109` is the over-detection regression and
+`TC-IMP-111` the JSON reader, untouched by a rule that lives inside the
+md-table one. `TC-IMP-112` is its own row and not a leg of another:
+what it pins is that a line ending is invisible to every predicate in the
+walk, and folding it into a row that also varies the comment shape would
+leave a failure ambiguous between the two. The rows are `contract` and
+not `regression`: §13 fixes that class to the audit tasks, one row per
+task, and their ids drive `test/expected-fail.txt`'s inversion logic, so
+a row for a defect fixed in the same landing must not enter it. None is
+added to `test/expected-fail.txt` — all eleven are green once the
+amendment lands. §13's counts are recomputed by the script, which also
 checks them.
 
 
@@ -3928,6 +3959,17 @@ counterpart.
 | TC-IMP-99 | this reference §10.1 / A git author date whose UTC year leaves the stored range disqualifies the git leg | contract | unit | the one live writer that could seat a non-canonical `worklog.date` before amendment `the-timestamp-form-is-judged-in-every-column-that-holds-it`: `normalizeGit` re-renders the author date as `t.UTC()`, and `9999-12-31T23:00:00-05:00` — valid RFC3339 — renders `10000-01-01T04:00:00Z`, a year §5's stored form cannot express in four digits. The unit legs assert both ends, `9999-12-31T23:00:00-05:00` and `0000-01-01T00:30:00+01:00`, return an error that is **not** a `*cli.CodedError` — the bound must not smuggle in a §6.1 classification no caller can surface — while the in-range neighbours still normalise, so the bound is not a silent widening. The call-site leg is the one that pins the behaviour: an episode citing a commit forged with that author date, plus an explicit `date`, resolves to the **explicit** one with `source == srcExplicit` and the import still exits 0. It is a DISQUALIFICATION and not a refusal: the leg drops out exactly as an unparseable author date already makes it drop out, and no refusal class, code or token is added | spec:§10, §6.2, §5, §7 R17; #209 |
 | TC-IMP-100 | this reference §10.1 / The corpus read is bounded at a stated byte count | contract | unit | the bound, both sides of it, and the proof that it lives in the **read**. The test lowers `corpusSizeCap` for its duration and restores it, so no test allocates 64 MiB to prove an off-by-one. A file of **exactly** `corpusSizeCap` bytes is accepted by `readCorpus` and falls through to the judgements below the read; a file of `corpusSizeCap+1` bytes is refused `{"code":"too-large"}`, exit 1, the message naming the bound in bytes and the bounded path and carrying **no byte of the content** (asserted against a marker the fixture plants). A third leg asserts the read itself — `readCorpusFile` returns exactly `corpusSizeCap` bytes for the first file and exactly `corpusSizeCap+1`, not more, for a file four times the bound — which is what distinguishes a limited read from a check placed after an unbounded one; a fourth runs the whole verb so the refusal is pinned where an operator meets it. Red against the pre-amendment tree by construction: with no refusal to produce, the over-bound legs return the empty-corpus `format` refusal instead | spec:§6.2, §6.1, §11.1; #187 |
 | TC-IMP-101 | this reference §10.1 / The corpus read is bounded at a stated byte count | contract | unit | the bound reaches a source with **no declared size**: the same over-bound content delivered through a `/dev/fd/<n>` of an in-process `os.Pipe` — the process-substitution shape, reachable without a shell, the same vehicle `TC-IMP-86` uses — is refused `too-large` exactly as a regular file is. This is the row that discriminates a bounded **read** from a `Stat`-based size cap: a size pre-check passes this leg silently, the source declaring no size. The leg skips itself where `/dev/fd` is absent, the regular-file legs of `TC-IMP-100` still binding there | spec:§6.2, §6.1; #187 |
+| TC-IMP-102 | this reference §10.1 / A record hidden in a code block or an HTML comment | contract | unit | prose plus a `<!--` block holding `## tasks` and a data row → `import` → exit 1, `{"code":"format"}`, the message naming **an HTML comment**, a **section heading**, the 1-based line and the bounded heading; **no task inserted**, asserted on the serialized store. Red against the pre-amendment reader by measurement, not by construction: the same corpus imported `{"tasks":1}` at exit 0, so a block a renderer prints nothing at all for landed as a backlog item | spec:§6.2, §10 (rev 3.119); #195 |
+| TC-IMP-103 | this reference §10.1 / A record hidden in a code block or an HTML comment | contract | unit | a lawful `## tasks` section followed by a commented illustration row → `import` → exit 1, the message naming a **pipe row** and its line; **neither** row inserted, the lawful one included, the batch being refused whole. Red by measurement: `{"tasks":2}` at exit 0, both rows landing | spec:§6.2, §10 (rev 3.119); #195 |
+| TC-IMP-104 | this reference §10.1 / A record hidden in a code block or an HTML comment | contract | unit | the unterminated comment: a `<!--` that never closes, then a lawful heading and table → refused, everything after the opener being inside the block to the end of the file. The state machine's termination is pinned rather than discovered, exactly as `TC-IMP-77` pins the unclosed fence's; the accepted cost — a stray marker swallowing the remainder of a document — is asserted here as behaviour | spec:§6.2, §10 (rev 3.119); #195 |
+| TC-IMP-105 | this reference §10.1 / A record hidden in a code block or an HTML comment | contract | unit | the closing line is **inside** the block it closes: a comment whose `-->` line is itself a pipe row → refused, the message naming that line and its number. This is the one place a plausible implementation — clearing the state before the line is checked — silently imports a record, and no other corpus in the family shows it | spec:§6.2, §10 (rev 3.119); #195 |
+| TC-IMP-106 | this reference §10.1 / A record hidden in a code block or an HTML comment | contract | unit | the indentation boundary, both sides: a `<!--` at **three** spaces opens the comment and the refusal names **an HTML comment**; the same marker at **four** spaces opens nothing and the refusal names the **indented code block**, which already refuses the same records under its own name. CommonMark's own threshold, and the reason the comment adds no new door at four spaces | spec:§6.2, §10 (rev 3.119); #195 |
+| TC-IMP-107 | this reference §10.1 / A record hidden in a code block or an HTML comment | contract | unit | precedence, comment against fence, in three shapes: a `<!--` inside an open fence is inert and the refusal names a **fenced code block**; a fence marker inside an open comment is inert and the refusal names **an HTML comment**; and the green half — a fence that holds a `<!--` and then **closes** leaves no comment open, so the lawful section after it imports. The third is where a wrong precedence turns a lawful corpus into a refusal rather than one refusal into another | spec:§6.2, §10 (rev 3.119); #195 |
+| TC-IMP-108 | this reference §10.1 / A record hidden in a code block or an HTML comment | contract | unit | precedence, comment against indent, both ways: a `<!--` inside an indented block is inert and the refusal names an **indented code block**; a four-space line inside an open comment is comment text and the refusal names **an HTML comment**. The second half is red on the message against the pre-amendment reader, which named the indented block the author cannot see | spec:§6.2, §10 (rev 3.119); #195 |
+| TC-IMP-109 | this reference §10.1 / A record hidden in a code block or an HTML comment | contract | unit | the over-detection regression: a closed one-line comment before a lawful section, a multi-line comment carrying no record, a `-->` in prose with no comment open, a `-->` inside a lawful table cell, and a **`<!--` inside** a lawful table cell (`\| a <!-- b \| OPEN \|`) → all import. The rule is about a line's position in a block, never about a string appearing in it; the opener in particular must be the line's **first non-space bytes**, so a marker arriving mid-cell opens nothing, which is what an unanchored substring test would get wrong | spec:§6.2, §10 (rev 3.119); #195 |
+| TC-IMP-110 | this reference §10.1 / A record hidden in a code block or an HTML comment | contract | unit | the unwithdrawable case through the comment door: a `## worklog` section carrying a genuine `IN-PROGRESS` episode for `S1` and a commented `DONE` illustration of the same story → `import` → exit 1, and the assertions the exit code cannot make — **no worklog row** and **no story `S1`** in the serialized store. Red by measurement: `2 worklog row(s)` at exit 0, the story settling on the illustration as its last episode, and the worklog is append-only | spec:§6.2, §10 (rev 3.119); #195 |
+| TC-IMP-111 | this reference §10.1 / A record hidden in a code block or an HTML comment | contract | unit | the JSON reader is untouched: a JSON corpus whose string value contains `<!--` and `-->` beside the backticks it already carried → `import` → green, every marker surviving verbatim. The rule sits **inside** the md-table reader, an HTML comment being a construct the JSON reader has no concept of, exactly as `TC-IMP-82` states for the code block | spec:§6.2, §10 (rev 3.119); #195 |
+| TC-IMP-112 | this reference §10.1 / A record hidden in a code block or an HTML comment | contract | unit | line endings decide nothing, both ways: `TC-IMP-102`'s corpus written with **CRLF** endings refuses with the same message and the same line number as its LF twin, and a lawful CRLF corpus imports green. Lines come from a `\n` split, so every line carries a trailing `\r` that the opener's prefix test and the closer's substring test cannot see and the recognizers' `TrimSpace` erases — stated once here rather than re-derived by whoever next meets a Windows-authored corpus | spec:§6.2, §10 (rev 3.119); #195 |
 
 ### 9.2 TC-LOAD — load (the reference §10.2)
 
@@ -4211,8 +4253,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 66: **1796 cases** across 28 section prefixes —
-`contract` 1572, `char` 176, `regression` 48, and no `pending` row left.
+As of revision 67: **1807 cases** across 28 section prefixes —
+`contract` 1583, `char` 176, `regression` 48, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4226,7 +4268,7 @@ As of revision 66: **1796 cases** across 28 section prefixes —
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 60 | TC-DIM | 74 |
 | TC-META | 55 | TC-OBS | 151 |
-| TC-EVENT | 50 | TC-IMP | 101 |
+| TC-EVENT | 50 | TC-IMP | 112 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 48 | TC-SW | 21 |

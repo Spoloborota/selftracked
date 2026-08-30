@@ -39,6 +39,24 @@ const lawfulCorpus = "How to write a corpus.\n" +
 	"| --- | --- |\n" +
 	"| an illustrative task | OPEN |\n"
 
+// The amendment an-html-comment-is-data-to-the-reader. A renderer prints a
+// fenced block and prints an indented one; for an HTML comment it prints
+// nothing at all, which makes it the strongest of the three ways an author
+// says "this is not content" — and the reader had no concept of it, so the
+// invisible block imported as data at exit 0.
+//
+// commentCorpus is the ruling's own shape and the comment twin of
+// fencedCorpus: the same document with the fence swapped for a comment.
+// Measured to import at exit 0 with 1 task(s) before this arm landed.
+const commentCorpus = "How to write a corpus.\n" +
+	"\n" +
+	"<!--\n" +
+	"## tasks\n" +
+	"| title | status |\n" +
+	"| --- | --- |\n" +
+	"| an illustrative task | OPEN |\n" +
+	"-->\n"
+
 // requireHiddenRecordRefusal is the shared oracle: the reader refuses at the
 // pre-pass, with `format` at exit 1, and the message names the construct, the
 // side of the pair (heading or row) and the 1-based line.
@@ -46,7 +64,7 @@ func requireHiddenRecordRefusal(t *testing.T, err error, want ...string) {
 	t.Helper()
 
 	if err == nil {
-		t.Fatal("a record hidden in a code block must be refused")
+		t.Fatal("a record hidden in a code block or an HTML comment must be refused")
 	}
 	var coded *cli.CodedError
 	if !errors.As(err, &coded) || coded.Status != refusal {
@@ -62,9 +80,11 @@ func requireHiddenRecordRefusal(t *testing.T, err error, want ...string) {
 	}
 }
 
-// TestImportRefusesHiddenRecords walks the four shapes the ruling names, plus
-// the two the state machine's own termination behaviour turns on, at the unit
-// level where the message shape is the assertion.
+// TestImportRefusesHiddenRecords walks the hostile shapes the rulings name,
+// plus the ones the state machine's own termination behaviour turns on, at
+// the unit level where the message shape is the assertion. The comment
+// shapes arrived with the amendment an-html-comment-is-data-to-the-reader;
+// the fenced and indented ones with a-corpus-is-data-not-documentation.
 func TestImportRefusesHiddenRecords(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -122,6 +142,55 @@ func TestImportRefusesHiddenRecords(t *testing.T) {
 			"~~~\n```\n## tasks\n| title |\n| --- |\n| a task |\n~~~\n",
 			[]string{`section heading "## tasks" at line 3 is inside a fenced code block`},
 		},
+		// The comment shapes. The ruling's own: a document of prose whose
+		// single HTML comment holds a heading and a data row.
+		"a commented heading": {
+			commentCorpus,
+			[]string{
+				`section heading "## tasks" at line 4 is inside an HTML comment`,
+				"so a commented-out example imports as data",
+			},
+		},
+		// A lawful section read first, so the commented illustration below it
+		// is what the refusal names.
+		"a commented row inside a real section": {
+			"## tasks\n" +
+				"| title | status |\n" +
+				"| --- | --- |\n" +
+				"| a real task | OPEN |\n" +
+				"\n<!--\n" +
+				"| an example row | OPEN |\n" +
+				"-->\n",
+			[]string{`pipe row "| an example row | OPEN |" at line 7 is inside an HTML comment`},
+		},
+		// The comment that never closes runs to the end of the file, exactly
+		// as an unclosed fence does.
+		"an unclosed comment": {
+			"Prose.\n\n<!--\nnever closed\n\n## tasks\n| title |\n| --- |\n| a task |\n",
+			[]string{`section heading "## tasks" at line 6 is inside an HTML comment`},
+		},
+		// The closing line is INSIDE the block it closes: a close tested
+		// before the line was checked would import this row.
+		"the closing line is itself a pipe row": {
+			"<!--\nHow a row is written:\n| a task | OPEN | -->\n" +
+				"\n## tasks\n| title | status |\n| --- | --- |\n| a real task | OPEN |\n",
+			[]string{`pipe row "| a task | OPEN | -->" at line 3 is inside an HTML comment`},
+		},
+		// The indentation boundary's admitting side: three spaces still open
+		// the comment. Its four-space twin belongs to the precedence test,
+		// where it names the indented block instead.
+		"a three-space-indented comment opener": {
+			"Prose.\n\n   <!--\n## tasks\n| title | status |\n| --- | --- |\n| a task | OPEN |\n   -->\n",
+			[]string{`section heading "## tasks" at line 4 is inside an HTML comment`},
+		},
+		// Line endings decide nothing: the opener's prefix test and the
+		// closer's substring test cannot see a trailing \r, and the
+		// recognizers' TrimSpace erases it. Its own subtest rather than a
+		// variation on a comment shape, so a failure is unambiguous.
+		"a CRLF comment-wrapped heading": {
+			strings.ReplaceAll(commentCorpus, "\n", "\r\n"),
+			[]string{`section heading "## tasks" at line 4 is inside an HTML comment`},
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -149,6 +218,29 @@ func TestHiddenRecordPrecedenceRunsBothWays(t *testing.T) {
 		"an indent inside a fenced block": {
 			"```\n    indented, and still fence content\n## tasks\n| title |\n| --- |\n| a task |\n```\n",
 			`section heading "## tasks" at line 3 is inside a fenced code block`,
+		},
+		// The fence opened first; the comment marker inside it opened nothing.
+		// A comment state that opened here would name the comment instead.
+		"a comment marker inside a fenced block": {
+			"```\n<!--\n## tasks\n| title |\n| --- |\n| a task |\n```\n",
+			`section heading "## tasks" at line 3 is inside a fenced code block`,
+		},
+		// The comment opened first; the fence line inside it is comment text.
+		"a fence marker inside a comment": {
+			"<!--\n```\n## tasks\n| title |\n| --- |\n| a task |\n-->\n",
+			`section heading "## tasks" at line 3 is inside an HTML comment`,
+		},
+		// The comment opened first; a four-space line inside it is comment
+		// text and not an indented block of its own.
+		"an indented line inside a comment": {
+			"<!--\n    ## tasks\n    | title |\n    | --- |\n    | a task |\n-->\n",
+			`section heading "## tasks" at line 2 is inside an HTML comment`,
+		},
+		// The indent opened first: at four spaces the marker is indented
+		// content, so the new start condition never steals that door.
+		"a comment opener inside an indented block": {
+			"Prose.\n\n    <!--\n    ## tasks\n    | title |\n    | --- |\n    | a task |\n",
+			`section heading "## tasks" at line 4 is inside an indented code block`,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -187,6 +279,32 @@ func TestLawfulCorporaStillImport(t *testing.T) {
 			"   | title | status |\n   | --- | --- |\n   | a task | OPEN |\n",
 		"a fence carrying no record at all": "```go\nfmt.Println(\"hi\")\n```\n\n" +
 			"## tasks\n| title | status |\n| --- | --- |\n| a task | OPEN |\n",
+		// The comment's over-detection guard. A closed one-line comment owns
+		// only its own line.
+		"a closed one-line comment before the section": "<!-- a note -->\n\n" +
+			"## tasks\n| title | status |\n| --- | --- |\n| a task | OPEN |\n",
+		"a comment carrying no record at all": "<!--\na note about the format,\nspanning two lines\n-->\n\n" +
+			"## tasks\n| title | status |\n| --- | --- |\n| a task | OPEN |\n",
+		// A close marker with nothing open closes nothing, in prose and in a
+		// cell alike: the rule is about a line's position in a block, never
+		// about a string appearing in it.
+		"an arrow in prose": "A note about --> arrows.\n\n" +
+			"## tasks\n| title | status |\n| --- | --- |\n| a task | OPEN |\n",
+		"an arrow inside a lawful cell": "## tasks\n" +
+			"| title | status |\n| --- | --- |\n| a --> b | OPEN |\n",
+		// The start condition's anchoring: opensComment tests the line's
+		// first non-space bytes, so a marker arriving mid-cell opens nothing.
+		// An unanchored Contains would refuse this lawful row.
+		"an opener inside a lawful cell": "## tasks\n" +
+			"| title | status |\n| --- | --- |\n| a <!-- b | OPEN |\n",
+		// Precedence's green half: the fence owned the marker, so nothing is
+		// open once the fence closes. This is the one shape where a wrong
+		// precedence turns a lawful corpus into a refusal.
+		"a comment marker inside a fence that closes": "```\n<!--\n```\n\n" +
+			"## tasks\n| title | status |\n| --- | --- |\n| a task | OPEN |\n",
+		// A corpus a Windows editor wrote is still a corpus: the green half
+		// of the line-ending pin whose red half is in the refusal table.
+		"a lawful CRLF corpus": strings.ReplaceAll(lawfulCorpus, "\n", "\r\n"),
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -227,13 +345,20 @@ func TestListContinuationRefusesLoudly(t *testing.T) {
 // format only one reader parses.
 func TestJSONReaderIgnoresCodeBlocks(t *testing.T) {
 	t.Parallel()
-	body := `{"tasks":[{"title":"a task quoting ` + "```" + ` and a\n    four-space line"}]}`
+	body := `{"tasks":[{"title":"a task quoting ` + "```" + `, <!-- and --> and a\n    four-space line"}]}`
 	c, err := parseJSON([]byte(body))
 	if err != nil {
 		t.Fatalf("the JSON reader must be untouched by the md-table rule: %v", err)
 	}
-	if len(c.Tasks) != 1 || !strings.Contains(c.Tasks[0].Title, "```") {
+	if len(c.Tasks) != 1 {
 		t.Fatalf("the JSON value did not survive verbatim: %+v", c.Tasks)
+	}
+	// An HTML comment is a construct the JSON reader has no concept of either,
+	// so its markers ride through the value like the backticks beside them.
+	for _, marker := range []string{"```", "<!--", "-->"} {
+		if !strings.Contains(c.Tasks[0].Title, marker) {
+			t.Errorf("the JSON value lost %q: %+v", marker, c.Tasks)
+		}
 	}
 }
 
@@ -270,6 +395,22 @@ func TestImportRefusesHiddenRecordsWholeBatch(t *testing.T) {
 				"\nHow a DONE episode is written:\n\n```\n" +
 				"| demo | S1 | DONE | finished |\n```\n",
 			[]string{`pipe row "| demo | S1 | DONE | finished |" at line 14`},
+		},
+		// The same unwithdrawable shape through the comment door: the block a
+		// renderer prints nothing for settled the story's status.
+		"a commented worklog row": {
+			"## epics\n| slug | goal |\n| --- | --- |\n| demo | a goal |\n" +
+				"\n## worklog\n| epic | story | state | note |\n| --- | --- | --- | --- |\n" +
+				"| demo | S1 | IN-PROGRESS | started |\n" +
+				"\nHow a DONE episode is written:\n\n<!--\n" +
+				"| demo | S1 | DONE | finished |\n-->\n",
+			[]string{`pipe row "| demo | S1 | DONE | finished |" at line 14 is inside an HTML comment`},
+		},
+		// Both rows are rejected, the lawful one included.
+		"a commented row beside a lawful one": {
+			"## tasks\n| title | status |\n| --- | --- |\n| a real task | OPEN |\n" +
+				"\n<!--\n| an example row | OPEN |\n-->\n",
+			[]string{`pipe row "| an example row | OPEN |" at line 7 is inside an HTML comment`},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

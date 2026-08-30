@@ -22,19 +22,25 @@ const (
 	// row and its `--- | ---` separator. Fewer means no table.
 	minPipeRows = 2
 
-	// minFenceRun is CommonMark's shortest code fence, and indentLead its
-	// indented-code-block trigger — the two constructs the pre-pass tracks.
-	minFenceRun = 3
-	indentLead  = "    "
+	// minFenceRun is CommonMark's shortest code fence, indentLead its
+	// indented-code-block trigger, and commentOpen/commentClose the two
+	// markers of an HTML comment — the three constructs the pre-pass
+	// tracks.
+	minFenceRun  = 3
+	indentLead   = "    "
+	commentOpen  = "<!--"
+	commentClose = "-->"
 )
 
-// codeBlock names one of the two constructs a corpus can hide a record in.
+// hiddenConstruct names one of the three constructs a corpus can hide a
+// record in: a fenced code block, an indented one, or an HTML comment.
 // Both fields carry their article, the refusal being a sentence.
-type codeBlock struct{ block, example string }
+type hiddenConstruct struct{ block, example string }
 
 var (
-	fencedBlock   = codeBlock{"a fenced code block", "a fenced example"}
-	indentedBlock = codeBlock{"an indented code block", "an indented example"}
+	fencedBlock   = hiddenConstruct{"a fenced code block", "a fenced example"}
+	indentedBlock = hiddenConstruct{"an indented code block", "an indented example"}
+	commentBlock  = hiddenConstruct{"an HTML comment", "a commented-out example"}
 )
 
 // mdTable is one parsed pipe table: the header column names and the data
@@ -135,44 +141,66 @@ func mdTableVocabulary() string {
 // the file being the one named; and it asks the walkers' own two recognizers,
 // so the two cannot disagree about what a heading is.
 //
-// The two states do not overlap — whichever construct opened first owns the
-// lines until its own close condition. A state that exited early would put an
-// illustration back in front of the recognizers, silent and green, which is
-// this defect re-created inside its own repair.
+// The three states do not overlap — whichever construct opened first owns
+// the lines until its own close condition, which is the rule hiddenScan
+// carries. A state that exited early would put an illustration back in
+// front of the recognizers, silent and green, which is this defect
+// re-created inside its own repair.
 func refuseHiddenRecords(doc string) error {
-	var fence byte
-	var fenceLen, num int
+	var s hiddenScan
+	var num int
 	for line := range strings.SplitSeq(doc, "\n") {
 		num++
-		switch {
-		case fenceLen > 0:
-			if closesFence(line, fence, fenceLen) {
-				fenceLen = 0
-				continue
-			}
-			if err := refuseHidden(line, num, fencedBlock); err != nil {
-				return err
-			}
-		case indentedLine(line):
-			if err := refuseHidden(line, num, indentedBlock); err != nil {
-				return err
-			}
-		default:
-			if char, run, _, ok := fenceMarker(line); ok {
-				fence, fenceLen = char, run
-			}
+		if err := s.read(line, num); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
-// refuseHidden asks the two recognizers whether one line inside a code block
-// would be read as a record. The heading arm is scoped to a KNOWN heading: a
+// hiddenScan carries the pre-pass's ONE open construct across lines.
+// The three states do not overlap: a state opens only from the fall-
+// through below, which runs when none is open.
+type hiddenScan struct {
+	fence    byte
+	fenceLen int
+	comment  bool
+}
+
+// read judges one line against the open construct, opening a new one only
+// when none is. The comment's two halves share an arm because opensComment
+// carries its own indent guard: an open comment owns an indented line, while
+// a four-space marker opens nothing and falls to the indented block's door.
+// The close is computed before the refusal is returned, which changes no
+// outcome — a refusal ends the scan either way.
+func (s *hiddenScan) read(line string, num int) error {
+	switch {
+	case s.fenceLen > 0:
+		if closesFence(line, s.fence, s.fenceLen) {
+			s.fenceLen = 0
+			return nil
+		}
+		return refuseHidden(line, num, fencedBlock)
+	case s.comment || opensComment(line):
+		s.comment = !strings.Contains(line, commentClose)
+		return refuseHidden(line, num, commentBlock)
+	case indentedLine(line):
+		return refuseHidden(line, num, indentedBlock)
+	}
+	if char, run, _, ok := fenceMarker(line); ok {
+		s.fence, s.fenceLen = char, run
+	}
+	return nil
+}
+
+// refuseHidden asks the two recognizers whether one line inside a hidden
+// construct — a code block, or an HTML comment — would be read as a
+// record. The heading arm is scoped to a KNOWN heading: a
 // fenced `## Tasks` keeps the unknown-section refusal, which is its stated
 // home. Both echoes are bounded, like every corpus-supplied token this door
 // quotes, and both carry the 1-based line number — a 40-rune clip of a pipe
 // row often ends inside the second cell, and the author has to find the place.
-func refuseHidden(line string, num int, in codeBlock) error {
+func refuseHidden(line string, num int, in hiddenConstruct) error {
 	if kind, ok := mdHeading(line); ok {
 		if _, known := knownColumns[kind]; known {
 			return refuse("format",
@@ -219,6 +247,15 @@ func fenceMarker(line string) (byte, int, string, bool) {
 		return 0, 0, "", false
 	}
 	return char, run, rest[run:], true
+}
+
+// opensComment reports CommonMark's HTML block type 2 start: `<!--`
+// as the line's first non-space characters, below four spaces of
+// indentation — deeper is the indented block's door, which refuses
+// the same records under its own name.
+func opensComment(line string) bool {
+	return !indentedLine(line) &&
+		strings.HasPrefix(strings.TrimLeft(line, " "), commentOpen)
 }
 
 // indentedLine reports CommonMark's indented-code-block lead, which the
