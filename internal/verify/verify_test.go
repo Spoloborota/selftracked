@@ -1514,6 +1514,42 @@ func TestRuleFixtureCoverage(t *testing.T) {
 		}
 	}
 
+	// The same mechanization one level down, for SEVERITY. The advisory map
+	// above is hand-typed too, and it STAYS: it is this test's independent
+	// statement of what §7's Stage-1 table marks Advisory, exactly as
+	// wantRules is an independent statement of membership. What is
+	// mechanized is its agreement with the engine's own advisoryRules
+	// literal, read out of internal/verify's source. Without it, a severity
+	// flipped in the engine alone surfaced only as this map disagreeing with
+	// what verify had just done, whose signposted repair is to edit the map
+	// to match — never as a claim to be checked against §7.
+	declaredAdvisory, declaredAdvisoryAt := declaredAdvisoryRules(t)
+	testAdvisory := make([]string, 0, len(advisory))
+	for r := range advisory {
+		testAdvisory = append(testAdvisory, r)
+	}
+	slices.Sort(testAdvisory)
+	if len(declaredAdvisory) != len(testAdvisory) {
+		t.Errorf("the engine marks %d rules advisory and this test's advisory map carries %d; "+
+			"engine %v (%s, advisoryRules), test %v (the advisory map in TestRuleFixtureCoverage)",
+			len(declaredAdvisory), len(testAdvisory), declaredAdvisory, declaredAdvisoryAt, testAdvisory)
+	}
+	for _, r := range declaredAdvisory {
+		if !advisory[r] {
+			t.Errorf("%s marks %s advisory, but this test's advisory map treats it as red — verify "+
+				"files it into Report.Advisory while this test asserts Report.Red. One of the two "+
+				"disagrees with §7's Stage-1 table, which names each advisory rule with the word "+
+				"Advisory; fix the one that is wrong there, not merely the one that is easier to edit",
+				declaredAdvisoryAt, r)
+		}
+	}
+	for _, r := range testAdvisory {
+		if !slices.Contains(declaredAdvisory, r) {
+			t.Errorf("this test's advisory map marks %s advisory, but %s does not — verify files it "+
+				"into Report.Red", r, declaredAdvisoryAt)
+		}
+	}
+
 	// Completeness: the fixture set must match wantRules exactly.
 	if len(fixtures) != len(wantRules) {
 		t.Fatalf("fixture count %d != wantRules count %d", len(fixtures), len(wantRules))

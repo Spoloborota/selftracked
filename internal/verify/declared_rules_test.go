@@ -75,6 +75,109 @@ func declaredRules(t *testing.T) []string {
 	return out
 }
 
+// declAdvisoryDir is the package whose own advisoryRules literal states §7's
+// red/advisory partition, and declAdvisoryVar is the variable holding it.
+// The walker keys on that NAME: a literal renamed or moved out of this
+// package leaves zero declarations, which is fatal, rather than an empty
+// advisory set reported as perfect agreement.
+const (
+	declAdvisoryDir = "internal/verify"
+	declAdvisoryVar = "advisoryRules"
+)
+
+// declaredAdvisoryRules is the set of rule ids internal/verify's own
+// advisoryRules literal marks advisory, sorted, with the repository-relative
+// file:line it was read at. TestRuleFixtureCoverage keeps its own advisory
+// map as an independent statement of what §7's Stage-1 table marks Advisory;
+// this reads the engine's claim so the two can be compared.
+//
+// It fails closed exactly as the rule walker does. A declaration count other
+// than one, a value that is not a map composite literal, an element the
+// walker cannot read, an entry whose value is not the identifier true, and
+// an empty literal are each fatal, never skipped: a walker that skipped what
+// it could not read would report perfect agreement while missing a severity,
+// which is the drift this extractor exists to catch.
+func declaredAdvisoryRules(t *testing.T) ([]string, string) {
+	t.Helper()
+	p := declParsePackage(t, declRepoRoot(t), declAdvisoryDir)
+
+	type declAdvisoryHit struct {
+		spec  *ast.ValueSpec
+		value ast.Expr // nil when the spec declares the name without a value
+	}
+	var hits []declAdvisoryHit
+	for _, f := range p.files {
+		for _, d := range f.Decls {
+			gd, ok := d.(*ast.GenDecl)
+			if !ok || gd.Tok != token.VAR {
+				continue
+			}
+			for _, s := range gd.Specs {
+				vs, ok := s.(*ast.ValueSpec)
+				if !ok {
+					continue
+				}
+				for i, n := range vs.Names {
+					if n.Name != declAdvisoryVar {
+						continue
+					}
+					hit := declAdvisoryHit{spec: vs}
+					if i < len(vs.Values) {
+						hit.value = vs.Values[i]
+					}
+					hits = append(hits, hit)
+				}
+			}
+		}
+	}
+	if len(hits) != 1 {
+		t.Fatalf("%s declares %d package-level vars named %s; the severity gate needs exactly one — "+
+			"a literal renamed or moved out of this package must fail here, not pass silently",
+			declAdvisoryDir, len(hits), declAdvisoryVar)
+	}
+	cl, ok := hits[0].value.(*ast.CompositeLit)
+	if !ok {
+		t.Fatalf("%s: advisoryRules is not a map composite literal: %s",
+			p.pos(hits[0].spec), p.src(hits[0].spec))
+	}
+
+	set := map[string]bool{}
+	for _, el := range cl.Elts {
+		kv, ok := el.(*ast.KeyValueExpr)
+		if !ok {
+			t.Fatalf("%s: advisoryRules holds an element the walker cannot read: %s — the walker "+
+				"refuses to guess which rule it names", p.pos(el), p.src(el))
+		}
+		key, ok := kv.Key.(*ast.BasicLit)
+		if !ok || key.Kind != token.STRING {
+			t.Fatalf("%s: advisoryRules holds an element the walker cannot read: %s — the walker "+
+				"refuses to guess which rule it names", p.pos(el), p.src(el))
+		}
+		id, err := strconv.Unquote(key.Value)
+		if err != nil {
+			t.Fatalf("%s: advisoryRules holds an element the walker cannot read: %s — the walker "+
+				"refuses to guess which rule it names", p.pos(el), p.src(el))
+		}
+		val, ok := kv.Value.(*ast.Ident)
+		if !ok || val.Name != "true" {
+			t.Fatalf("%s: the advisoryRules entry %s does not map to the identifier true: %s — write it "+
+				"as true or delete it; route reads a false entry as red, which reads here as advisory",
+				p.pos(kv), id, p.src(kv.Value))
+		}
+		set[id] = true
+	}
+	if len(set) == 0 {
+		t.Fatalf("%s: advisoryRules is empty; the walker read no advisory key from advisoryRules", p.pos(cl))
+	}
+
+	out := make([]string, 0, len(set))
+	for id := range set {
+		out = append(out, id)
+	}
+	slices.Sort(out)
+	return out, p.pos(cl)
+}
+
 // TestDeclaredRulesParserSeesTheEngine guards the parser itself: the
 // completeness gate in TestRuleFixtureCoverage is only evidence while
 // declaredRules actually reads the engine, and a parser returning nothing
@@ -94,6 +197,38 @@ func TestDeclaredRulesParserSeesTheEngine(t *testing.T) {
 	for _, want := range []string{"R1", "R11", "R4"} {
 		if !slices.Contains(declared, want) {
 			t.Errorf("declaredRules did not find %q; got %v", want, declared)
+		}
+	}
+}
+
+// TestDeclaredAdvisoryParserSeesTheLiteral guards the severity extractor for
+// the reason above, one level down: the severity comparison in
+// TestRuleFixtureCoverage is only evidence while declaredAdvisoryRules
+// actually reads the engine's literal, and an extractor returning nothing
+// would report perfect agreement with an empty set.
+//
+// Deliberately no hand-kept id list, unlike the guard above. That one needs
+// one known id per resolution shape; this extractor has a single shape, keys
+// on the variable name so it cannot read some other map, and is already
+// fatal on an empty or missing literal. A hand-typed R10 here would be a
+// third copy of the severity claim, buying nothing the subset check below
+// does not already buy.
+func TestDeclaredAdvisoryParserSeesTheLiteral(t *testing.T) {
+	t.Parallel()
+
+	ids, at := declaredAdvisoryRules(t)
+	if len(ids) == 0 {
+		t.Fatalf("declaredAdvisoryRules found no advisory rule id at %s; the extractor is not reading "+
+			"the engine's literal", at)
+	}
+	if !strings.HasPrefix(at, declAdvisoryDir+"/") {
+		t.Errorf("declaredAdvisoryRules read %s; the literal it must read lives in %s", at, declAdvisoryDir)
+	}
+	declared := declaredRules(t)
+	for _, id := range ids {
+		if !slices.Contains(declared, id) {
+			t.Errorf("declaredAdvisoryRules returned %q, which the engine declares no rule for; "+
+				"got %v against declared %v", id, ids, declared)
 		}
 	}
 }

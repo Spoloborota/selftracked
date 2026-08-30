@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 64, 2026-08-30.
+Revision 65, 2026-08-30.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1020,6 +1020,25 @@ scenario driven through the real binary.
 None is added to `test/expected-fail.txt`: all nine are green once the
 amendment lands. §13's counts are recomputed by the script, which also
 checks them.
+
+Revision 65 records the fix for task **#216**, a mechanization of an
+existing gate and not an amendment: §16's rule battery asserted each
+rule's severity against a second hand-typed map of advisory ids, a copy of
+the engine's own `advisoryRules` that nothing held to it. A severity
+changed in the engine and not in the test surfaced as the test's map
+disagreeing with what `verify` had just done, never as a claim to be
+checked against §7. The test's map stays, as an independent statement of
+what §7's Stage-1 table marks Advisory; what is mechanized is its
+agreement with the engine's literal, read out of `internal/verify`'s own
+source and compared in both directions and on the count. Task #50's
+identical mechanization of the rule LIST landed as
+`TC-OBS-144`/`TC-OBS-145` with no amendment; this follows that precedent
+one level down, and the two rows mirror those two 1:1. **Two rows are
+ADDED and none is edited, deleted or reclassified.** `TC-OBS-146` pins the
+comparison and `TC-OBS-147` the extractor behind it. Neither is added to
+`test/expected-fail.txt` — the tests they pin are green once the fix
+lands. §13's counts are recomputed by the script, which also checks
+them.
 
 
 ## 1. How to read this document
@@ -3653,6 +3672,8 @@ tracker and then verified — rather than by driving a verb.
 | TC-OBS-142 | this reference §9 / `verify` — R1 check 2's nested pass, amendment `a-durable-artifact-is-read-from-one-instant` | contract | unit | the battery reads one instant inside a single transaction, and R1's check-2 pass is the ONE read that stays outside it: `reloadRedump` rebuilds the tracked dump into a **private temp** database and re-serializes it on that database's own `OpenRead` pool, which has no concurrent writer and is not the live tracker. Driven with the live read transaction open: the nested pass completes, reports no round-trip defect on a clean tracker, and the live transaction is still usable afterwards. The row exists so a later refactor cannot fold the private rebuild into the live pass — which would make the battery wait on a lock it holds itself | spec:§3.1, §7 R1, §8.5; #180 |
 | TC-OBS-144 | this reference §9 / `verify [--quiet] [--fast]` — the §7 rule battery's fixture coverage | contract | unit | the non-test sources of `internal/verify` and `internal/rules` parsed for every `Violation` composite and the rule id each names — a string literal, a package-level `const`, or a drain helper's rule parameter resolved at that helper's call sites, anything else fatal rather than skipped → the declared set must equal the fixture gate's rule list in **both directions and on the count**, `integrity` excluded by an allow-list carrying the gate's own stated reason (its red state is not constructible hermetically without risking an unopenable DB) → a planted extra rule, a rule dropped from the list and a declared rule with no red fixture each fail. The list was hand-kept until this row, which is how R17 shipped outside the battery | spec:§7, spec:§16 |
 | TC-OBS-145 | this reference §9 / `verify [--quiet] [--fast]` — the fixture-coverage parser itself | contract | unit | the same parser driven directly → it finds at least fifteen rule ids and names three known ones, one per resolution shape (a literal, a package `const`, a helper parameter); the completeness gate above is only evidence while the parser reads the engine, and an empty parse would report perfect agreement with an empty list | spec:§7, spec:§16 |
+| TC-OBS-146 | this reference §9 / `verify [--quiet] [--fast]` — the §7 red/advisory partition against the engine's own literal | contract | unit | `internal/verify`'s non-test sources parsed for the package-level `advisoryRules` map and the rule id each of its keys names — a declaration count other than one, a non-string key, an entry whose value is not the identifier `true`, and an empty literal each fatal rather than skipped → the engine's advisory set must equal the fixture gate's own `advisory` map in **both directions and on the count**, every failure naming the id, the engine's live `file:line` and the test's map. That map STAYS a hand-written statement of what §7's Stage-1 table marks Advisory, exactly as the gate's rule list stays a hand-written statement of membership; what is mechanized is the agreement between the two, so a severity flipped in the engine alone can no longer be repaired by editing the test to match | spec:§7, spec:§16 |
+| TC-OBS-147 | this reference §9 / `verify [--quiet] [--fast]` — the severity extractor itself | contract | unit | the same extraction driven directly → a non-empty advisory set, a `file:line` inside `internal/verify`, and every id it returns is one the rule walker independently finds the engine declaring; a literal renamed, moved out of the package or reduced to nothing fails here rather than reporting perfect agreement with an empty set. The row exists for `TC-OBS-145`'s reason one level down: the comparison above is only evidence while the extractor reads the engine | spec:§7, spec:§16 |
 
 ### 8.4 TC-OBS — the file, dump and history surfaces (the reference §9)
 
@@ -4154,8 +4175,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 64: **1788 cases** across 28 section prefixes —
-`contract` 1564, `char` 176, `regression` 48, and no `pending` row left.
+As of revision 65: **1790 cases** across 28 section prefixes —
+`contract` 1566, `char` 176, `regression` 48, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4168,7 +4189,7 @@ As of revision 64: **1788 cases** across 28 section prefixes —
 | TC-ART | 49 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 60 | TC-DIM | 74 |
-| TC-META | 55 | TC-OBS | 145 |
+| TC-META | 55 | TC-OBS | 147 |
 | TC-EVENT | 50 | TC-IMP | 101 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
