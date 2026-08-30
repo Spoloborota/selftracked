@@ -1083,6 +1083,56 @@ reading N, the next free revision, with the matching history entry; and
 reading one revision higher, with §13's figures agreeing with the script's
 own output.
 
-## Application addendum
+## Application addendum (2026-08-30)
 
-Reserved — filled at application time.
+Proposal commit `610224f`; applying commit `6de03ef` — 7 files, 754
+insertions, 29 deletions (`git show --stat 6de03ef`): `Makefile`,
+`docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
+`docs/v0-test-design.md`, the two new `scripts/check-hook-fence.sh` and
+`scripts/check-hook-fence-fixture.sh`, and `scripts/check-installed-copies.sh`.
+Bookkeeping `4787cdb` (#199 DONE).
+
+**Landed shape.** Spec revision 3.117 → **3.118** (`docs/v0-spec.md:13`,
+history entry `:1171`). Test-design revision 65 → **66**
+(`docs/v0-test-design.md:3`). Entity-reference revision 40 → **41**
+(`docs/v0-entity-state-reference.md:3`). Ids actually used — the drafting's
+tentative `TC-OBS-146`–`149` moved: `#216` landed first and took `146`/`147`,
+so the applier's re-run gave `TC-OBS-148`–`TC-OBS-151`
+(`docs/v0-test-design.md:3680-3683`); `TC-SCAF-47`/`TC-SCAF-48` landed as
+drafted (`:3158-3159`) — confirmed this session by `grep -n
+"TC-OBS-14[5-9]\|TC-OBS-15[0-1]\|TC-SCAF-4[5-8]" docs/v0-test-design.md`.
+The rewritten rows landed at `TC-SCAF-10` (`:3121`), `TC-SCAF-46` (`:3157`),
+`TC-OBS-54` (`:3672`) and the P3 partition paragraph (`:3097`), each reading
+five pairs, not three. §16's pair-list bullet lands at `docs/v0-spec.md:3791`
+(drafted at `:3766`); the new fence-gate bullet at `:3945`; §9's lead-in
+marker at `:3063` (drafted at `:3038`). `Makefile`: the `check-hook-fence`
+target at `:131-133` and the `gates` prerequisite line at `:170`.
+
+**Two disclosed deviations of letter.** (1) The fixture's `unclosed` plant
+(`scripts/check-hook-fence-fixture.sh:97-99,113-133`) drops every later fence
+delimiter, not only the guarded block's own closing fence: had the trailing
+unrelated fenced block stayed in place, its closing fence would satisfy the
+"next closing fence" rule and the document would degrade from
+"never closed" to a body mismatch, i.e. a `DRIFT`, not the distinct
+never-closed failure the assertion means to prove. (2) The copies-gate
+header (`scripts/check-installed-copies.sh:13`) gained exactly the one
+prescribed pointer line — `# init rewrites .selftracked/hooks/
+unconditionally — spec §9 (and §16's fence-gate bullet)` — placed after the
+never-overwrite paragraph (`:4-10`) and before the byte-for-byte paragraph,
+and the identical line was carried into `scripts/check-hook-fence.sh:45`.
+
+**Verifier's results (nine criteria, all PASS).** Four red plants on
+`mktemp` copies (one-byte divergence, absent/doubled marker, unclosed
+fence); the fixture's own summary line naming the plants proven; 5 guarded
+pairs (`./scripts/check-installed-copies.sh` → "5 guarded pairs identical
+to their templates", not-compared note reporting 8); `make gates` exit 0;
+`check-doc-links` exit 0; the fence body `cmp`-identical to the template.
+
+**Re-run this session.** `bash scripts/check-hook-fence.sh; echo $?` →
+"check-hook-fence: 1 guarded fences identical to their templates" plus the
+`post-commit` not-compared note, exit `0`. `bash
+scripts/check-installed-copies.sh --list | wc -l` → `5`.
+
+**Evidence anchor.** Dump sha12 at application `0016e9dabc82`
+(`git hash-object .selftracked/dump.sql | cut -c1-12`); date `2026-08-30`
+(`date +%F`).
