@@ -341,33 +341,38 @@ func preservedNotice(preserved []string) string {
 func settingsRecipe() string {
 	consequence := settingsTarget + " existed and was preserved: the SessionStart hook was NOT installed,\n" +
 		"so selftracked prime will not reach the agent's context at session start."
+	// Every early return below is the degrade path — unreachable for a
+	// well-formed build, since the template is embedded and
+	// TestPreservedNoticeCarriesTheSettingsRecipe pins its shape. If it
+	// ever fails to parse, the consequence is still the load-bearing half
+	// of the notice: the adopter learns the hook is missing and can copy
+	// the entry out of the template itself, so degrading to those two
+	// lines loses advice, never the warning.
 	raw, err := templates.ReadFile(settingsTemplate)
-	if err == nil {
-		var doc struct {
-			Hooks map[string]json.RawMessage `json:"hooks"`
-		}
-		if err := json.Unmarshal(raw, &doc); err == nil {
-			// The SessionStart MEMBER is printed, never the enclosing "hooks"
-			// object: a literal paste of a second top-level "hooks" key is
-			// resolved by most JSON tooling in favour of the last occurrence,
-			// silently discarding the hooks the adopter already had.
-			if member, ok := doc.Hooks["SessionStart"]; ok {
-				var indented bytes.Buffer
-				if err := json.Indent(&indented, member, "    ", "  "); err == nil {
-					return consequence + "\n" +
-						`Add this entry to the "hooks" object of ` + settingsTarget + ` (create "hooks" if it is absent):` + "\n" +
-						`    "SessionStart": ` + indented.String()
-				}
-			}
-		}
+	if err != nil {
+		return consequence
 	}
-	// Unreachable for a well-formed build — the template is embedded and
-	// TestPreservedNoticeCarriesTheSettingsRecipe pins its shape. If it ever
-	// fails to parse, the consequence is still the load-bearing half of the
-	// notice: the adopter learns the hook is missing and can copy the entry
-	// out of the template itself, so degrading to those two lines loses
-	// advice, never the warning.
-	return consequence
+	var doc struct {
+		Hooks map[string]json.RawMessage `json:"hooks"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return consequence
+	}
+	// The SessionStart MEMBER is printed, never the enclosing "hooks"
+	// object: a literal paste of a second top-level "hooks" key is
+	// resolved by most JSON tooling in favour of the last occurrence,
+	// silently discarding the hooks the adopter already had.
+	member, ok := doc.Hooks["SessionStart"]
+	if !ok {
+		return consequence
+	}
+	var indented bytes.Buffer
+	if err := json.Indent(&indented, member, "    ", "  "); err != nil {
+		return consequence
+	}
+	return consequence + "\n" +
+		`Add this entry to the "hooks" object of ` + settingsTarget + ` (create "hooks" if it is absent):` + "\n" +
+		`    "SessionStart": ` + indented.String()
 }
 
 // mergeGitignore appends the selftracked entries to any existing

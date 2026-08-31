@@ -524,7 +524,7 @@ func TestPreservedNoticeCarriesTheSettingsRecipe(t *testing.T) {
 	}
 	var tmpl struct {
 		Hooks struct {
-			SessionStart json.RawMessage `json:"SessionStart"`
+			SessionStart json.RawMessage `json:"SessionStart"` //nolint:tagliatelle // Claude Code's key is PascalCase, not ours
 		} `json:"hooks"`
 	}
 	if err := json.Unmarshal(raw, &tmpl); err != nil {
