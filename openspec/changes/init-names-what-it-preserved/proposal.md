@@ -88,7 +88,7 @@ the same rule on both paths.
 
 ## Status
 
-Status: **drafted, not accepted** · task **#222** ("init silently skips an
+Status: **accepted by the owner, 2026-08-31; not yet applied** · task **#222** ("init silently skips an
 existing .claude/settings.json: merge or warn"), homed to epic
 `first-adoption` (story S1) · review tier FULL (plan §5, D-EP7 — mandatory
 for anything touching the spec) · **not yet applied**; the application
