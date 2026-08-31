@@ -483,9 +483,9 @@ func TestPreservedNoticeNamesEveryPath(t *testing.T) {
 
 // TestPreservedNoticeCarriesTheSettingsRecipe is TC-SCAF-50: when
 // .claude/settings.json is preserved the notice states the consequence and
-// prints the hook object to merge — and that object is the template's own
-// `hooks` value, so the printed recipe cannot drift from what a clean init
-// would have installed.
+// prints the SessionStart entry to add — and that entry is the template's own
+// `hooks.SessionStart` value, so the printed recipe cannot drift from what a
+// clean init would have installed.
 func TestPreservedNoticeCarriesTheSettingsRecipe(t *testing.T) {
 	t.Parallel()
 	got := preservedNotice([]string{agentsTarget, settingsTarget})
@@ -493,38 +493,49 @@ func TestPreservedNoticeCarriesTheSettingsRecipe(t *testing.T) {
 		"SessionStart hook was NOT installed",
 		"prime will not reach",
 		settingsTarget,
-		`"hooks": `,
+		`Add this entry to the "hooks" object of `,
+		`    "SessionStart": `,
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("the notice is missing %q:\n%s", want, got)
 		}
 	}
 
-	// The printed object, parsed back, must equal the template's own.
-	_, obj, ok := strings.Cut(got, `"hooks": `)
+	// What is printed is the SessionStart MEMBER, so a literal paste adds no
+	// second top-level "hooks" key — which JSON tooling resolves by keeping
+	// the last occurrence, discarding the adopter's own hooks entries.
+	_, obj, ok := strings.Cut(got, `    "SessionStart": `)
 	if !ok {
-		t.Fatalf("no hook object in the notice:\n%s", got)
+		t.Fatalf("no SessionStart entry in the notice:\n%s", got)
 	}
 	var printed any
 	if err := json.Unmarshal([]byte(obj), &printed); err != nil {
-		t.Fatalf("the printed hook object is not valid JSON (%v):\n%s", err, obj)
+		t.Fatalf("the printed SessionStart entry is not valid JSON (%v):\n%s", err, obj)
 	}
+	if top, isObject := printed.(map[string]any); isObject {
+		if _, carriesHooks := top["hooks"]; carriesHooks {
+			t.Errorf("the printed entry carries a top-level \"hooks\" key; pasting it shadows the incumbent one:\n%s", obj)
+		}
+	}
+	// The printed entry, parsed back, must equal the template's own.
 	raw, err := os.ReadFile(filepath.Join("templates", "claude_settings.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var tmpl struct {
-		Hooks json.RawMessage `json:"hooks"`
+		Hooks struct {
+			SessionStart json.RawMessage `json:"SessionStart"`
+		} `json:"hooks"`
 	}
 	if err := json.Unmarshal(raw, &tmpl); err != nil {
 		t.Fatal(err)
 	}
 	var want any
-	if err := json.Unmarshal(tmpl.Hooks, &want); err != nil {
+	if err := json.Unmarshal(tmpl.Hooks.SessionStart, &want); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(printed, want) {
-		t.Errorf("the printed hook object differs from the template's:\ngot  %#v\nwant %#v", printed, want)
+		t.Errorf("the printed SessionStart entry differs from the template's:\ngot  %#v\nwant %#v", printed, want)
 	}
 }
 
@@ -577,6 +588,16 @@ func TestInitTextQuietRunPrintsNoPreservedLine(t *testing.T) {
 	out := initOutput(t, t.TempDir(), false)
 	if strings.Contains(out, "preserved") {
 		t.Errorf("a fresh init printed a preserved line:\n%s", out)
+	}
+	// Byte-identity, not the absence of one word: the two lines init printed
+	// before the amendment and nothing after them. The second is
+	// machine-dependent (takeover advice vs chaining recipe), so it comes
+	// from the helper the verb itself calls, on the root initOutput left the
+	// process in.
+	want := "initialized selftracked in .selftracked/ — run selftracked verify\n" +
+		hookActivation(context.Background(), ".") + "\n"
+	if out != want {
+		t.Errorf("the quiet run's stdout is not byte-identical to its pre-amendment shape:\ngot  %q\nwant %q", out, want)
 	}
 }
 

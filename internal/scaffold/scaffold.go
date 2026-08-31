@@ -41,6 +41,11 @@ const (
 	agentsTarget   = "AGENTS.md"
 	workReadme     = "work/README.md"
 	settingsTarget = ".claude/settings.json"
+
+	// settingsTemplate is the embedded source both the staticFiles row and
+	// settingsRecipe render, so the printed recipe cannot drift from the
+	// installed file by way of two literals kept in step by hand.
+	settingsTemplate = "templates/claude_settings.json"
 )
 
 // defaultRoots is the seeded path dictionary (§5.2, D14 minimal seed): the
@@ -71,7 +76,7 @@ var staticFiles = []struct{ tmpl, target string }{
 	{"templates/readme_reports.md", "work/reports/README.md"},
 	{"templates/claude_rule.md", ".claude/rules/selftracked.md"},
 	{"templates/claude_skill.md", ".claude/skills/selftracked/SKILL.md"},
-	{"templates/claude_settings.json", settingsTarget},
+	{settingsTemplate, settingsTarget},
 }
 
 // writeScaffold sets up (or refreshes) a tracker under root. It is
@@ -329,32 +334,39 @@ func preservedNotice(preserved []string) string {
 // .claude/settings.json — chainingRecipe's posture applied to the one
 // integration surface init used to skip silently. It states the
 // consequence (no SessionStart hook, so `prime` never reaches the agent's
-// context) and prints the object to merge, rendered from the SAME embedded
-// template a clean init installs: the printed recipe is derived from those
-// bytes, so it cannot drift from what the installation would have written.
+// context) and prints the SessionStart entry to add to the incumbent file's
+// `hooks` object, rendered from the SAME embedded template a clean init
+// installs: the printed recipe is derived from those bytes, so it cannot
+// drift from what the installation would have written.
 func settingsRecipe() string {
 	consequence := settingsTarget + " existed and was preserved: the SessionStart hook was NOT installed,\n" +
 		"so selftracked prime will not reach the agent's context at session start."
-	raw, err := templates.ReadFile("templates/claude_settings.json")
+	raw, err := templates.ReadFile(settingsTemplate)
 	if err == nil {
 		var doc struct {
-			Hooks json.RawMessage `json:"hooks"`
+			Hooks map[string]json.RawMessage `json:"hooks"`
 		}
 		if err := json.Unmarshal(raw, &doc); err == nil {
-			var indented bytes.Buffer
-			if err := json.Indent(&indented, doc.Hooks, "    ", "  "); err == nil {
-				return consequence + "\n" +
-					`Merge this object into the "hooks" section of ` + settingsTarget + ":\n" +
-					`    "hooks": ` + indented.String()
+			// The SessionStart MEMBER is printed, never the enclosing "hooks"
+			// object: a literal paste of a second top-level "hooks" key is
+			// resolved by most JSON tooling in favour of the last occurrence,
+			// silently discarding the hooks the adopter already had.
+			if member, ok := doc.Hooks["SessionStart"]; ok {
+				var indented bytes.Buffer
+				if err := json.Indent(&indented, member, "    ", "  "); err == nil {
+					return consequence + "\n" +
+						`Add this entry to the "hooks" object of ` + settingsTarget + ` (create "hooks" if it is absent):` + "\n" +
+						`    "SessionStart": ` + indented.String()
+				}
 			}
 		}
 	}
 	// Unreachable for a well-formed build — the template is embedded and
-	// the content test pins its shape. If it ever fails to parse, the
-	// consequence is still the load-bearing half of the notice: the
-	// adopter learns the hook is missing and can copy the object out of
-	// the template itself, so degrading to those two lines loses advice,
-	// never the warning.
+	// TestPreservedNoticeCarriesTheSettingsRecipe pins its shape. If it ever
+	// fails to parse, the consequence is still the load-bearing half of the
+	// notice: the adopter learns the hook is missing and can copy the entry
+	// out of the template itself, so degrading to those two lines loses
+	// advice, never the warning.
 	return consequence
 }
 
