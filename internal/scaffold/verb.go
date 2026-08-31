@@ -29,7 +29,8 @@ func Verb() cli.Verb {
 
 func run(e *cli.Env, force bool) error {
 	ctx := context.Background()
-	if err := writeScaffold(ctx, ".", force); err != nil {
+	preserved, err := writeScaffold(ctx, ".", force)
+	if err != nil {
 		var ex *existsError
 		if errors.As(err, &ex) {
 			return &cli.CodedError{Code: "exists", Message: ex.Error(), Status: 1}
@@ -41,14 +42,23 @@ func run(e *cli.Env, force bool) error {
 		return err
 	}
 	hooks := hookActivation(ctx, ".")
+	if preserved == nil {
+		preserved = []string{}
+	}
 	if e.JSON {
 		// Both lines of the text arm, as fields: what was created, and the
-		// per-machine hook activation the second line spells out.
+		// per-machine hook activation the second line spells out. The
+		// machine arm states the same run the text arm warns about, so
+		// `preserved` is always present — an empty array, never null.
 		return cli.EmitJSON(e, map[string]any{ //nolint:wrapcheck // the encoder's prose is the contract
 			"initialized": instanceDir, "forced": force, "hooks": hooks,
+			"preserved": preserved,
 		})
 	}
 	_, _ = fmt.Fprintln(e.Stdout, "initialized selftracked in .selftracked/ — run selftracked verify")
 	_, _ = fmt.Fprintln(e.Stdout, hooks)
+	if len(preserved) > 0 {
+		_, _ = fmt.Fprintln(e.Stdout, preservedNotice(preserved))
+	}
 	return nil
 }

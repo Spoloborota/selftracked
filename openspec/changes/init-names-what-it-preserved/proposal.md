@@ -103,3 +103,109 @@ motivating defect: on any adopting repository that already uses Claude Code,
 `.claude/settings.json` exists, the skip is silent, and the adoption
 criterion recorded on #226 — "the SessionStart hook delivers prime into the
 agent's context" — fails with no signal pointing at the cause.
+
+## Delta at application (exact text; written at landing per the accepted design)
+
+The accepted sections above fix the design; this section, written when the
+application began, fixes the exact text so the critic pass can diff the
+applied documents against the proposal (plan §2.1). The ruling and scope
+above are unchanged by it.
+
+### 1. `docs/v0-spec.md` §9 — the `--force` block names the rule's new voice
+
+In the `init --force` paragraph, the sentence
+
+> Generated scaffold documents keep `init`'s never-overwrite rule with or
+> without the flag: an absent one is created, a present one untouched.
+
+becomes
+
+> Generated scaffold documents keep `init`'s never-overwrite rule with or
+> without the flag: an absent one is created, a present one untouched —
+> and preserved documents are named on the run's output either way
+> (amendment `init-names-what-it-preserved`, below).
+
+### 2. `docs/v0-spec.md` §9 — the preserved-list contract, one new paragraph
+
+Inserted after the hook-activation/chaining paragraph (the one ending
+"…whose incumbent pre-commit was load-bearing.") and before the
+"Generated `pre-commit`:" listing:
+
+> **`init` names what it preserved** (amendment
+> `init-names-what-it-preserved`; task **#222**). A run that proceeds and
+> skips one or more generated documents because the target already existed
+> prints one additional text-arm line after its existing output, naming
+> every preserved relative path — same stream, exit 0 unchanged, on the
+> warn contract `paths set` established (§6.2): the preservation is the
+> never-overwrite rule working, so it is reported, never refused. When
+> nothing was preserved the line does not print — the quiet run's output
+> is byte-identical to what it was before this amendment. When the
+> preserved set includes `.claude/settings.json` the warning additionally
+> states the consequence — the SessionStart hook was NOT installed, so
+> `prime` will not reach the agent's context at session start (§11.1) —
+> and prints the object to merge into the incumbent file's `hooks`
+> section, rendered from the same embedded template a clean `init`
+> installs, so the printed recipe cannot drift from the installation;
+> this is the incumbent-git-hook detect-and-advise posture above applied
+> to the one integration surface that was still skipped silently, and
+> `init` still writes into no adopter-owned file. Under `--json` the
+> document carries the same fact as a **`preserved`** field — an array of
+> the skipped relative paths, empty when none: a fact the text arm warns
+> about is never absent from the machine arm.
+
+### 3. `docs/v0-spec.md` — status line and revision history
+
+`docs/v0-spec.md:13`: "revision 3.122" → "revision 3.123". The history's
+closing line "(rev 3.122) → this revision." becomes:
+
+> (rev 3.122) → `init` names what it preserved: the never-overwrite rule
+> for generated scaffold documents held silently, and on any adopting
+> repository that already uses Claude Code the silence broke the
+> integration promise with no signal — `.claude/settings.json` exists
+> there, so the SessionStart hook that delivers `prime` into the agent's
+> context (§11.1) was simply not installed, and nothing said so. A
+> proceeding run now prints one additional text-arm line naming every
+> preserved relative path (same stream, exit 0, `paths set`'s warn
+> precedent), the `.claude/settings.json` case additionally states the
+> consequence and prints the hook object to merge, rendered from the same
+> embedded template a clean `init` installs so the recipe cannot drift,
+> and the `--json` document gains the one field `preserved`, an array of
+> the skipped relative paths, empty when none. The rule itself is
+> untouched — with or without `--force`, an absent document is created
+> and a present one preserved; a run that preserved nothing prints
+> byte-identically to before. No schema change, no new verb, no new flag,
+> no new refusal token, no exit-code change
+> (`init-names-what-it-preserved`, §9; task **#222**, owner-ruled
+> 2026-08-31: warn, not merge — `init` performs no surgery on an
+> adopter-owned JSON file)
+> (rev 3.123) → this revision.
+
+### 4. `docs/v0-test-design.md` — four `TC-SCAF` rows, revision 71
+
+Header revision 70 → 71 with the date of landing. Appended after
+`TC-SCAF-48` in §5.7:
+
+> | TC-SCAF-49 | `E-SCAFFOLD / present × init — the preserved-list line` | contract | cli | at least one generated document present before a proceeding `init` → the text arm prints one additional line naming every preserved relative path; same stream, exit 0 | spec:§9, `#222` |
+> | TC-SCAF-50 | `E-SCAFFOLD / present .claude/settings.json × init — consequence and recipe` | contract | cli | `.claude/settings.json` present before a proceeding `init` → the warning states the SessionStart hook was not installed and prints the hook object to merge, derived from the same embedded template a clean `init` installs | spec:§9, spec:§11.1, `#222` |
+> | TC-SCAF-51 | `E-SCAFFOLD / present × init --json — the preserved field` | contract | cli | the same runs under `--json` → the document carries `preserved` listing the same relative paths the text arm names; an empty array when nothing was preserved, never null | spec:§9, `#222` |
+> | TC-SCAF-52 | `E-SCAFFOLD / absent × init — the quiet run` | contract | cli | no generated document present → a proceeding `init` prints no preserved line; its output is byte-identical to the pre-amendment shape | spec:§9, `#222` |
+
+A revision-71 history paragraph records the landing in the document's own
+established shape; §13's counts are recomputed by
+`scripts/check-test-design.py`, never by hand.
+
+### 5. Code — exact shape
+
+- `writeStatic(root string) ([]string, error)`: collects `f.target` at the
+  existing skip, in `staticFiles` order; the skip itself is untouched.
+- `writeScaffold(ctx, root, force) ([]string, error)`: threads the list
+  through; all callers (tests included) updated.
+- `run` (`internal/scaffold/verb.go`): JSON arm gains
+  `"preserved": preserved` normalized to an empty non-nil slice; text arm
+  appends `preservedNotice(preserved)` after the two existing lines iff
+  the list is non-empty.
+- `preservedNotice` + `settingsRecipe` live beside `writeStatic` in
+  `internal/scaffold/scaffold.go`; `settingsRecipe` unmarshals the
+  embedded `templates/claude_settings.json` and re-emits its `hooks`
+  member indented — the printed object is derived from the same bytes a
+  clean `init` writes, so drift is structurally impossible.

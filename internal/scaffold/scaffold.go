@@ -8,12 +8,15 @@
 package scaffold
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"embed"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/derived"
@@ -87,25 +90,31 @@ var staticFiles = []struct{ tmpl, target string }{
 // Generated documents are never overwritten if they already exist
 // (writeStatic), so an adopted repo's own PROMPT.md/README/ADR files
 // survive; only files init itself owns exclusively (the dump, STATE.md, the
-// database) are rewritten.
-func writeScaffold(ctx context.Context, root string, force bool) error {
+// database) are rewritten. The relative paths writeStatic preserved travel
+// back to the caller so the verb can name them (amendment
+// `init-names-what-it-preserved`).
+func writeScaffold(ctx context.Context, root string, force bool) ([]string, error) {
 	hasDB, err := guardExisting(filepath.Join(root, instanceDir), force)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := makeDirs(root); err != nil {
-		return err
+		return nil, err
 	}
 	if err := buildOrRefresh(ctx, root, hasDB); err != nil {
-		return err
+		return nil, err
 	}
-	if err := writeStatic(root); err != nil {
-		return err
+	preserved, err := writeStatic(root)
+	if err != nil {
+		return nil, err
 	}
 	if err := writeHooks(root); err != nil {
-		return err
+		return nil, err
 	}
-	return mergeGitignore(root)
+	if err := mergeGitignore(root); err != nil {
+		return nil, err
+	}
+	return preserved, nil
 }
 
 // guardExisting enforces the non-destructive contract and reports whether a
@@ -281,22 +290,72 @@ func seedPathDictionary(ctx context.Context, db *sql.DB) error {
 // ADR template from a stale selftracked copy, so it never overwrites one —
 // a generated doc is authored once, and refreshing it is a delete-and-init
 // the owner performs deliberately. Only the files init owns exclusively
-// (the dump, STATE.md, the DB) are rewritten on --force.
-func writeStatic(root string) error {
+// (the dump, STATE.md, the DB) are rewritten on --force. It returns the
+// relative paths it preserved, in staticFiles order, so the verb can name
+// them (amendment `init-names-what-it-preserved`).
+func writeStatic(root string) ([]string, error) {
+	var preserved []string
 	for _, f := range staticFiles {
 		target := filepath.Join(root, f.target)
 		if exists(target) {
+			preserved = append(preserved, f.target)
 			continue // never clobber an existing file
 		}
 		content, err := templates.ReadFile(f.tmpl)
 		if err != nil {
-			return fmt.Errorf("init: read template %s: %w", f.tmpl, err)
+			return nil, fmt.Errorf("init: read template %s: %w", f.tmpl, err)
 		}
 		if err := writeAt(target, content); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return preserved, nil
+}
+
+// preservedNotice is the one line init adds when the never-overwrite rule
+// fired: it names every relative path the run left alone, on `paths set`'s
+// warn contract — same stream, exit 0, the run still succeeded. When
+// .claude/settings.json is among them the notice carries the settings
+// recipe too, because that skip is the one with a silent consequence.
+func preservedNotice(preserved []string) string {
+	notice := "preserved existing files (never overwritten): " + strings.Join(preserved, ", ")
+	if slices.Contains(preserved, settingsTarget) {
+		notice += "\n" + settingsRecipe()
+	}
+	return notice
+}
+
+// settingsRecipe is the detect-and-advise text for an incumbent
+// .claude/settings.json — chainingRecipe's posture applied to the one
+// integration surface init used to skip silently. It states the
+// consequence (no SessionStart hook, so `prime` never reaches the agent's
+// context) and prints the object to merge, rendered from the SAME embedded
+// template a clean init installs: the printed recipe is derived from those
+// bytes, so it cannot drift from what the installation would have written.
+func settingsRecipe() string {
+	consequence := settingsTarget + " existed and was preserved: the SessionStart hook was NOT installed,\n" +
+		"so selftracked prime will not reach the agent's context at session start."
+	raw, err := templates.ReadFile("templates/claude_settings.json")
+	if err == nil {
+		var doc struct {
+			Hooks json.RawMessage `json:"hooks"`
+		}
+		if err := json.Unmarshal(raw, &doc); err == nil {
+			var indented bytes.Buffer
+			if err := json.Indent(&indented, doc.Hooks, "    ", "  "); err == nil {
+				return consequence + "\n" +
+					`Merge this object into the "hooks" section of ` + settingsTarget + ":\n" +
+					`    "hooks": ` + indented.String()
+			}
+		}
+	}
+	// Unreachable for a well-formed build — the template is embedded and
+	// the content test pins its shape. If it ever fails to parse, the
+	// consequence is still the load-bearing half of the notice: the
+	// adopter learns the hook is missing and can copy the object out of
+	// the template itself, so degrading to those two lines loses advice,
+	// never the warning.
+	return consequence
 }
 
 // mergeGitignore appends the selftracked entries to any existing

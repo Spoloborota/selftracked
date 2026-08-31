@@ -1,16 +1,21 @@
 package scaffold
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
 
+	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/schema"
 )
 
@@ -28,7 +33,7 @@ const dbFileRel = ".selftracked/db.sqlite"
 // regenerates them FROM the code (never hand-edit them to match).
 func TestInitGolden(t *testing.T) {
 	root := t.TempDir()
-	if err := writeScaffold(context.Background(), root, false); err != nil {
+	if _, err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
 	got := walkFiles(t, root)
@@ -138,7 +143,7 @@ func assertNoOrphanGoldens(t *testing.T, got []string) {
 func TestInitSeedsMetaAndPaths(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if err := writeScaffold(context.Background(), root, false); err != nil {
+	if _, err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
 	db, err := schema.Open(filepath.Join(root, instanceDir, dbFile))
@@ -201,16 +206,16 @@ func TestInitForcePreservesData(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	ctx := context.Background()
-	if err := writeScaffold(ctx, root, false); err != nil {
+	if _, err := writeScaffold(ctx, root, false); err != nil {
 		t.Fatal(err)
 	}
 	execOn(t, root, `INSERT INTO tasks (title, status, created_at, updated_at) VALUES ('keep me','OPEN','d','d')`)
 
 	var ee *existsError
-	if err := writeScaffold(ctx, root, false); !errors.As(err, &ee) {
+	if _, err := writeScaffold(ctx, root, false); !errors.As(err, &ee) {
 		t.Fatalf("second init without --force must refuse with existsError, got %v", err)
 	}
-	if err := writeScaffold(ctx, root, true); err != nil {
+	if _, err := writeScaffold(ctx, root, true); err != nil {
 		t.Fatalf("second init with --force must succeed, got %v", err)
 	}
 	if n := countTasks(t, root, "keep me"); n != 1 {
@@ -231,10 +236,10 @@ func TestInitRefusesOnClone(t *testing.T) {
 	writeFile(t, root, filepath.Join(instanceDir, dumpFile), tracked)
 
 	var ce *cloneError
-	if err := writeScaffold(context.Background(), root, false); !errors.As(err, &ce) {
+	if _, err := writeScaffold(context.Background(), root, false); !errors.As(err, &ce) {
 		t.Fatalf("init on a clone must refuse with cloneError, got %v", err)
 	}
-	if err := writeScaffold(context.Background(), root, true); !errors.As(err, &ce) {
+	if _, err := writeScaffold(context.Background(), root, true); !errors.As(err, &ce) {
 		t.Fatalf("--force must NOT override the clone guard, got %v", err)
 	}
 	if got := readFile(t, root, filepath.Join(instanceDir, dumpFile)); got != tracked {
@@ -280,8 +285,15 @@ func TestInitDoesNotClobberAdopterFiles(t *testing.T) {
 	}
 	writeFile(t, root, ".claude/settings.json", "{\"mine\":true}\n")
 	writeFile(t, root, ".gitignore", "node_modules/\n")
-	if err := writeScaffold(context.Background(), root, false); err != nil {
+	preserved, err := writeScaffold(context.Background(), root, false)
+	if err != nil {
 		t.Fatal(err)
+	}
+	// The rule firing is reported, not just obeyed (amendment
+	// `init-names-what-it-preserved`): the two planted targets come back in
+	// staticFiles order, and nothing else does.
+	if want := []string{agentsTarget, settingsTarget}; !slices.Equal(preserved, want) {
+		t.Fatalf("preserved list = %q, want %q", preserved, want)
 	}
 	if got := readFile(t, root, "AGENTS.md"); got != "MY OWN AGENTS FILE\n" {
 		t.Fatalf("init clobbered the adopter's AGENTS.md: %q", got)
@@ -294,8 +306,14 @@ func TestInitDoesNotClobberAdopterFiles(t *testing.T) {
 		t.Fatalf(".gitignore merge dropped a line: %q", gi)
 	}
 	// Idempotent merge: a second (forced) init adds no duplicate entries.
-	if err := writeScaffold(context.Background(), root, true); err != nil {
+	// By now every generated document exists, so --force preserves them all
+	// — the rule is the same rule on both paths.
+	again2, err := writeScaffold(context.Background(), root, true)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if len(again2) != len(staticFiles) {
+		t.Fatalf("forced re-init preserved %d of %d generated documents: %q", len(again2), len(staticFiles), again2)
 	}
 	again := readFile(t, root, ".gitignore")
 	if again != gi {
@@ -343,7 +361,7 @@ func TestPrivacyContentPublishesToDumpAndState(t *testing.T) {
 	t.Parallel()
 	const secret = "/Users/someone/private/notes.md"
 	root := t.TempDir()
-	if err := writeScaffold(context.Background(), root, false); err != nil {
+	if _, err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
 	const insTask = `INSERT INTO tasks (title, status, created_at, updated_at) VALUES (?, 'OPEN', 'd', 'd')`
@@ -351,7 +369,7 @@ func TestPrivacyContentPublishesToDumpAndState(t *testing.T) {
 	execOn(t, root, insTask, "see "+secret)
 	execOn(t, root, insEvent, "ref "+secret)
 	// Refresh the derived surfaces from the DB.
-	if err := writeScaffold(context.Background(), root, true); err != nil {
+	if _, err := writeScaffold(context.Background(), root, true); err != nil {
 		t.Fatal(err)
 	}
 	if dump := readFile(t, root, filepath.Join(instanceDir, dumpFile)); !strings.Contains(dump, secret) {
@@ -370,7 +388,7 @@ func TestPrivacyContentPublishesToDumpAndState(t *testing.T) {
 func TestTaskStoryCorrelationNotSchematic(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if err := writeScaffold(context.Background(), root, false); err != nil {
+	if _, err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
 	db, err := schema.Open(filepath.Join(root, instanceDir, dbFile))
@@ -426,5 +444,153 @@ func TestNoConfigFileReader(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// TestInitOnAFreshRepoPreservesNothing is the quiet run (TC-SCAF-52): with
+// no generated document present there is nothing to name, so the list init
+// hands back is empty and the verb prints no extra line.
+func TestInitOnAFreshRepoPreservesNothing(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	preserved, err := writeScaffold(context.Background(), root, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(preserved) != 0 {
+		t.Fatalf("a fresh init preserved %q; nothing existed to preserve", preserved)
+	}
+}
+
+// TestPreservedNoticeNamesEveryPath is TC-SCAF-49: the notice names every
+// preserved path and stays a plain one-liner when the settings file is not
+// among them — the consequence text belongs to that one skip only.
+func TestPreservedNoticeNamesEveryPath(t *testing.T) {
+	t.Parallel()
+	got := preservedNotice([]string{agentsTarget, workReadme})
+	for _, want := range []string{agentsTarget, workReadme} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the notice does not name %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "SessionStart") {
+		t.Errorf("the notice carries the settings consequence with no settings file preserved:\n%s", got)
+	}
+	if strings.Count(got, "\n") != 0 {
+		t.Errorf("the notice is not a single line:\n%s", got)
+	}
+}
+
+// TestPreservedNoticeCarriesTheSettingsRecipe is TC-SCAF-50: when
+// .claude/settings.json is preserved the notice states the consequence and
+// prints the hook object to merge — and that object is the template's own
+// `hooks` value, so the printed recipe cannot drift from what a clean init
+// would have installed.
+func TestPreservedNoticeCarriesTheSettingsRecipe(t *testing.T) {
+	t.Parallel()
+	got := preservedNotice([]string{agentsTarget, settingsTarget})
+	for _, want := range []string{
+		"SessionStart hook was NOT installed",
+		"prime will not reach",
+		settingsTarget,
+		`"hooks": `,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("the notice is missing %q:\n%s", want, got)
+		}
+	}
+
+	// The printed object, parsed back, must equal the template's own.
+	_, obj, ok := strings.Cut(got, `"hooks": `)
+	if !ok {
+		t.Fatalf("no hook object in the notice:\n%s", got)
+	}
+	var printed any
+	if err := json.Unmarshal([]byte(obj), &printed); err != nil {
+		t.Fatalf("the printed hook object is not valid JSON (%v):\n%s", err, obj)
+	}
+	raw, err := os.ReadFile(filepath.Join("templates", "claude_settings.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tmpl struct {
+		Hooks json.RawMessage `json:"hooks"`
+	}
+	if err := json.Unmarshal(raw, &tmpl); err != nil {
+		t.Fatal(err)
+	}
+	var want any
+	if err := json.Unmarshal(tmpl.Hooks, &want); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(printed, want) {
+		t.Errorf("the printed hook object differs from the template's:\ngot  %#v\nwant %#v", printed, want)
+	}
+}
+
+// initOutput runs the verb in dir (run hardcodes "."), returning stdout.
+// t.Chdir excludes t.Parallel, which is why the run-level cases below are
+// serial.
+func initOutput(t *testing.T, dir string, jsonMode bool) string {
+	t.Helper()
+	t.Chdir(dir)
+	var out, errOut bytes.Buffer
+	if err := run(&cli.Env{Stdout: &out, Stderr: &errOut, JSON: jsonMode}, false); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	return out.String()
+}
+
+// TestInitJSONNamesThePreservedSettingsFile is TC-SCAF-51's populated half:
+// the machine arm carries the same fact the text arm warns about.
+func TestInitJSONNamesThePreservedSettingsFile(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".claude"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, root, settingsTarget, "{\"mine\":true}\n")
+	var doc struct {
+		Preserved []string `json:"preserved"`
+	}
+	out := initOutput(t, root, true)
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("init --json emitted invalid JSON (%v):\n%s", err, out)
+	}
+	if want := []string{settingsTarget}; !slices.Equal(doc.Preserved, want) {
+		t.Errorf("preserved = %q, want %q", doc.Preserved, want)
+	}
+}
+
+// TestInitJSONPreservedIsAnEmptyArray is TC-SCAF-51's quiet half: the field
+// is always present and is an empty array, never null — a consumer indexes
+// it without a nil branch.
+func TestInitJSONPreservedIsAnEmptyArray(t *testing.T) {
+	out := initOutput(t, t.TempDir(), true)
+	if !strings.Contains(strings.ReplaceAll(out, " ", ""), `"preserved":[]`) {
+		t.Errorf("init --json on a fresh repo did not emit an empty preserved array:\n%s", out)
+	}
+}
+
+// TestInitTextQuietRunPrintsNoPreservedLine is TC-SCAF-52 at the verb: with
+// nothing preserved the output keeps its pre-amendment shape.
+func TestInitTextQuietRunPrintsNoPreservedLine(t *testing.T) {
+	out := initOutput(t, t.TempDir(), false)
+	if strings.Contains(out, "preserved") {
+		t.Errorf("a fresh init printed a preserved line:\n%s", out)
+	}
+}
+
+// TestInitTextNamesThePreservedFile is TC-SCAF-49 at the verb: one planted
+// document, one additional line naming it, on the same stream and exit 0.
+func TestInitTextNamesThePreservedFile(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, agentsTarget, "MY OWN AGENTS FILE\n")
+	out := initOutput(t, root, false)
+	want := "preserved existing files (never overwritten): " + agentsTarget
+	if !strings.Contains(out, want) {
+		t.Errorf("stdout does not carry %q:\n%s", want, out)
+	}
+	if strings.Contains(out, "SessionStart") {
+		t.Errorf("the settings consequence printed with no settings file preserved:\n%s", out)
 	}
 }

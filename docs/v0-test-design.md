@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 70, 2026-08-30.
+Revision 71, 2026-08-31.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1159,6 +1159,23 @@ and `TC-IMP-115` join the `//go:build unix` FIFO file, reusing its `newFIFO`,
 their ids drive `test/expected-fail.txt`'s inversion logic. None is added to
 `test/expected-fail.txt` — all three are green once the amendment lands.
 §13's counts are recomputed by the script, which also checks them.
+
+Revision 71 records the amendment `init-names-what-it-preserved` (task
+**#222**, spec revision 3.123): `init`'s never-overwrite rule for the
+generated documents held silently, so on an adopting repository that
+already carried `.claude/settings.json` the SessionStart hook was not
+installed and nothing said so. A proceeding run now names every preserved
+relative path. **Four rows are ADDED and none is edited, deleted or
+reclassified** — `TC-SCAF-49` for the preserved-list line itself,
+`TC-SCAF-50` for the `.claude/settings.json` case that adds the
+consequence and the mergeable hook object, `TC-SCAF-51` for the `--json`
+arm's `preserved` field, and `TC-SCAF-52` for the quiet run, whose output
+must stay byte-identical to its pre-amendment shape. The four are
+`contract` and not `regression`: §13 fixes that class to the audit tasks,
+one row per task, and their ids drive `test/expected-fail.txt`'s inversion
+logic. None is added to `test/expected-fail.txt` — all four are green once
+the amendment lands. §13's counts are recomputed by the script, which also
+checks them.
 
 
 ## 1. How to read this document
@@ -3252,6 +3269,10 @@ one-byte difference, the comparison having no tolerance.
 | TC-SCAF-46 | `E-SCAFFOLD / invariant 4(c) (scoping)` | contract | cli | all five pair-list members identical but a build/vet/test/lint step failing → `make gates` → red without a drift finding; the target's exit code is not a drift verdict, and the drift step reports separately | spec:§16 |
 | TC-SCAF-47 | `E-SCAFFOLD / present, identical to its template × make gates — its installed-copy drift step` (hook rider) | contract | cli | all five pair-list members byte-identical to their templates, the tracked hook pair included → the drift step → exits 0, its summary naming five guarded pairs and its not-compared note naming eight | spec:§16, `#199` |
 | TC-SCAF-48 | `E-SCAFFOLD / present, drifted from its template × make gates — its installed-copy drift step` (hook rider) | contract | cli | a one-byte divergence planted in either tracked hook → the drift step → **fails**, naming that pair; proven by the existing fixture's per-row red cases with no fixture code added, the fixture reading the table through `--list` | spec:§16, `#199` |
+| TC-SCAF-49 | `E-SCAFFOLD / present × init — the preserved-list line` | contract | cli | at least one generated document present before a proceeding `init` → the text arm prints one additional line naming every preserved relative path; same stream, exit 0 | spec:§9, `#222` |
+| TC-SCAF-50 | `E-SCAFFOLD / present .claude/settings.json × init — consequence and recipe` | contract | cli | `.claude/settings.json` present before a proceeding `init` → the warning states the SessionStart hook was not installed and prints the hook object to merge, derived from the same embedded template a clean `init` installs | spec:§9, spec:§11.1, `#222` |
+| TC-SCAF-51 | `E-SCAFFOLD / present × init --json — the preserved field` | contract | cli | the same runs under `--json` → the document carries `preserved` listing the same relative paths the text arm names; an empty array when nothing was preserved, never null | spec:§9, `#222` |
+| TC-SCAF-52 | `E-SCAFFOLD / absent × init — the quiet run` | contract | cli | no generated document present → a proceeding `init` prints no preserved line; its output is byte-identical to the pre-amendment shape | spec:§9, `#222` |
 
 ### 5.8 TC-PAIR — the derived pair (the reference §7.8)
 
@@ -4325,8 +4346,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 70: **1816 cases** across 28 section prefixes —
-`contract` 1590, `char` 176, `regression` 50, and no `pending` row left.
+As of revision 71: **1820 cases** across 28 section prefixes —
+`contract` 1594, `char` 176, `regression` 50, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4335,7 +4356,7 @@ As of revision 70: **1816 cases** across 28 section prefixes —
 | TC-STORY | 122 | TC-SIDE | 55 |
 | TC-WLOG | 48 | TC-SKIP | 23 |
 | TC-TASK | 203 | TC-HOOKS | 57 |
-| TC-TLINK | 46 | TC-SCAF | 48 |
+| TC-TLINK | 46 | TC-SCAF | 52 |
 | TC-ART | 49 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |

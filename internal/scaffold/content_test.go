@@ -64,7 +64,7 @@ var settingsRel = filepath.Join(".claude", "settings.json")
 func TestGeneratedDocsCarryNoAbsolutePaths(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if err := writeScaffold(context.Background(), root, false); err != nil {
+	if _, err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
@@ -105,7 +105,7 @@ func TestGeneratedDocsCarryNoAbsolutePaths(t *testing.T) {
 func TestGeneratedContentAssertions(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if err := writeScaffold(context.Background(), root, false); err != nil {
+	if _, err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
 	// Whitespace-normalise so a match survives line-wrapping in the template.

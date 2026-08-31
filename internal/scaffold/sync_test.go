@@ -14,7 +14,7 @@ import (
 func TestSidecarHashesLastDump(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if err := writeScaffold(context.Background(), root, false); err != nil {
+	if _, err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
 	dumpBytes, err := os.ReadFile(filepath.Join(root, instanceDir, dumpFile))
@@ -38,7 +38,7 @@ func TestSidecarHashesLastDump(t *testing.T) {
 func TestTwoWriterDumpConflictsLoudly(t *testing.T) {
 	t.Parallel()
 	root := newRepo(t)
-	if err := writeScaffold(context.Background(), root, false); err != nil {
+	if _, err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
 	dump := filepath.Join(instanceDir, dumpFile)
@@ -83,7 +83,7 @@ func TestTwoWriterDumpConflictsLoudly(t *testing.T) {
 func TestFileSyncExclusionDocumented(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if err := writeScaffold(context.Background(), root, false); err != nil {
+	if _, err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
 	prompt, err := os.ReadFile(filepath.Join(root, promptTarget))
@@ -106,7 +106,7 @@ func TestGeneratedHooksAreExecutable(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	ctx := context.Background()
-	if err := writeScaffold(ctx, root, false); err != nil {
+	if _, err := writeScaffold(ctx, root, false); err != nil {
 		t.Fatal(err)
 	}
 	assertExecutable := func(name string) {
@@ -126,7 +126,7 @@ func TestGeneratedHooksAreExecutable(t *testing.T) {
 	if err := os.Chmod(hook, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeScaffold(ctx, root, true); err != nil {
+	if _, err := writeScaffold(ctx, root, true); err != nil {
 		t.Fatal(err)
 	}
 	assertExecutable("pre-commit")

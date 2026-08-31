@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.122 — for owner review.**
+Status: **DRAFT, revision 3.123 — for owner review.**
 
 ## Revision history
 
@@ -1294,7 +1294,26 @@ gains the token and nothing else: no schema change, no schema-version bump,
 no new verb, no new flag, no `--json` document changes
 (`import-gives-up-on-a-source-that-stops`, §6.2, §6.1; task **#206**, the
 residue of **#84**, owner-ruled 2026-08-30)
-(rev 3.122) → this revision.
+(rev 3.122) → `init` names what it preserved: the never-overwrite rule for
+generated scaffold documents held silently, and on any adopting repository
+that already uses Claude Code the silence broke the integration promise
+with no signal — `.claude/settings.json` exists there, so the SessionStart
+hook that delivers `prime` into the agent's context (§11.1) was simply not
+installed, and nothing said so. A proceeding run now prints one additional
+text-arm line naming every preserved relative path (same stream, exit 0,
+`paths set`'s warn precedent), the `.claude/settings.json` case
+additionally states the consequence and prints the hook object to merge,
+rendered from the same embedded template a clean `init` installs so the
+recipe cannot drift, and the `--json` document gains the one field
+`preserved`, an array of the skipped relative paths, empty when none. The
+rule itself is untouched — with or without `--force`, an absent document
+is created and a present one preserved; a run that preserved nothing
+prints byte-identically to before. No schema change, no new verb, no new
+flag, no new refusal token, no exit-code change
+(`init-names-what-it-preserved`, §9; task **#222**, owner-ruled
+2026-08-31: warn, not merge — `init` performs no surgery on an
+adopter-owned JSON file)
+(rev 3.123) → this revision.
 
 ## Markers and provenance
 
@@ -3055,8 +3074,10 @@ plain `init` refuses `exists`, `--force` proceeds by opening the database
 **read-only** and regenerating only the derived pair and the sidecar — no
 entity row is written or dropped. Generated scaffold documents keep
 `init`'s never-overwrite rule with or without the flag: an absent one is
-created, a present one untouched. The **hook scripts are the stated
-exception** (second-pass addendum): `.selftracked/hooks/` is rewritten
+created, a present one untouched — and preserved documents are named on
+the run's output either way (amendment `init-names-what-it-preserved`,
+below). The **hook scripts are the stated exception** (second-pass
+addendum): `.selftracked/hooks/` is rewritten
 unconditionally on any `init` run that proceeds — they live in
 selftracked's own namespace, never an adopter's, so a refresh keeps them
 current rather than preserving a stale copy; a local edit to a generated
@@ -3180,6 +3201,28 @@ the R15 marker); the incumbent's own skip conventions are untouched. Blindly
 repointing hooksPath would silently disable the host project's existing
 gates — a real hazard, observed in a pilot rehearsal against a host repo
 whose incumbent pre-commit was load-bearing.
+
+**`init` names what it preserved** (amendment
+`init-names-what-it-preserved`; task **#222**). A run that proceeds and
+skips one or more generated documents because the target already existed
+prints one additional text-arm line after its existing output, naming
+every preserved relative path — same stream, exit 0 unchanged, on the
+warn contract `paths set` established (§6.2): the preservation is the
+never-overwrite rule working, so it is reported, never refused. When
+nothing was preserved the line does not print — the quiet run's output is
+byte-identical to what it was before this amendment. When the preserved
+set includes `.claude/settings.json` the warning additionally states the
+consequence — the SessionStart hook was NOT installed, so `prime` will
+not reach the agent's context at session start (§11.1) — and prints the
+object to merge into the incumbent file's `hooks` section, rendered from
+the same embedded template a clean `init` installs, so the printed recipe
+cannot drift from the installation; this is the incumbent-git-hook
+detect-and-advise posture above applied to the one integration surface
+that was still skipped silently, and `init` still writes into no
+adopter-owned file. Under `--json` the document carries the same fact as
+a **`preserved`** field — an array of the skipped relative paths, empty
+when none: a fact the text arm warns about is never absent from the
+machine arm.
 
 Generated `pre-commit`:
 
