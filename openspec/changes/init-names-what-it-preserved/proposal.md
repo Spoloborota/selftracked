@@ -88,11 +88,11 @@ the same rule on both paths.
 
 ## Status
 
-Status: **accepted by the owner, 2026-08-31; not yet applied** · task **#222** ("init silently skips an
+Status: **accepted by the owner, 2026-08-31; applied 2026-08-31** · task **#222** ("init silently skips an
 existing .claude/settings.json: merge or warn"), homed to epic
 `first-adoption` (story S1) · review tier FULL (plan §5, D-EP7 — mandatory
-for anything touching the spec) · **not yet applied**; the application
-addendum is reserved and is filled at landing.
+for anything touching the spec) · **applied in commit `21b5a55`**; the
+application addendum is at the end of this document.
 
 The owner's ruling of 2026-08-31, recorded here as the ground: **warn, not
 merge** — `init` does not perform surgery on an adopter-owned JSON file; the
@@ -209,3 +209,54 @@ established shape; §13's counts are recomputed by
   embedded `templates/claude_settings.json` and re-emits its `hooks`
   member indented — the printed object is derived from the same bytes a
   clean `init` writes, so drift is structurally impossible.
+
+## Application addendum (2026-08-31)
+
+Applying commit `21b5a55`
+(`21b5a55a3eaf8a741f06c19b7e20a5f27466ac14`) — 10 files, 455 insertions,
+47 deletions: `docs/v0-spec.md`, `docs/v0-test-design.md`, the
+`internal/scaffold` code and its tests, and the derived tracker pair
+riding along. The citations below are the **landed** ones, re-derived
+from the committed files.
+
+1. **Spec: revision 3.123.** `docs/v0-spec.md:13` reads "DRAFT, revision
+   3.123 — for owner review."; the new §9 paragraph "**`init` names what
+   it preserved**" landed at `:3205-3225`; the rev-3.122 history entry
+   opens at `:1297` and the history's closing line "(rev 3.123) → this
+   revision." is at `:1316`.
+2. **Test-design: revision 71.** `docs/v0-test-design.md:3` reads
+   "Revision 71, 2026-08-31."; the revision-71 paragraph is at `:1163`;
+   rows `TC-SCAF-49`–`TC-SCAF-52` landed at `:3272-3275`; §13's count,
+   recomputed by `scripts/check-test-design.py` and never by hand, reads
+   **1820 cases** at `:4349`.
+3. **Code.** `preservedNotice`
+   (`internal/scaffold/scaffold.go:320`) and `settingsRecipe` (`:335`)
+   live beside `writeStatic`; the text arm prints the notice from
+   `internal/scaffold/verb.go:61`, and the JSON arm carries `preserved`.
+
+**Deviation of letter — the fidelity characterization.** The accepted
+sections above say the hook object is printed "verbatim from the
+template" (*What changes* §2) and call the embedded template "the
+**verbatim source** of the printed hook object" (*Code and files at
+application time*). What landed is weaker in letter and equal in value:
+`settingsRecipe` `json.Unmarshal`s the embedded
+`templates/claude_settings.json`, takes its `hooks` member as a
+`json.RawMessage` and re-emits it through `json.Indent`
+(`internal/scaffold/scaffold.go:343-348`) — a **value-identical
+re-indentation of the same embedded bytes** a clean `init` writes. The
+JSON value cannot differ; the byte formatting can. The reason: the recipe
+prints only the `hooks` member, indented for the terminal, so a
+byte-verbatim excerpt of the template file does not exist as a printable
+unit. Value identity preserves the accepted design's intent — the printed
+recipe cannot drift from the installation — so the landed wording
+("rendered from the same embedded template a clean `init` installs, so
+the printed recipe cannot drift from the installation",
+`docs/v0-spec.md:3217-3219`) is the accurate one and stands.
+
+**Gates at landing.** `make gates` exit 0; `go test ./...` exit 0;
+`python3 scripts/check-test-design.py` exit 0 (1820 cases);
+`./scripts/check-doc-links.sh` exit 0.
+
+**Verification.** A FULL-tier critic round ran at landing per plan §5 /
+D-EP7, its corrections landing as follow-up commits; the evidence is
+recorded on the tracker's story S1 of epic `first-adoption`.
