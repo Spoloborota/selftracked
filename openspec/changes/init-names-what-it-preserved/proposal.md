@@ -240,18 +240,32 @@ template" (*What changes* §2) and call the embedded template "the
 **verbatim source** of the printed hook object" (*Code and files at
 application time*). What landed is weaker in letter and equal in value:
 `settingsRecipe` `json.Unmarshal`s the embedded
-`templates/claude_settings.json`, takes its `hooks` member as a
-`json.RawMessage` and re-emits it through `json.Indent`
-(`internal/scaffold/scaffold.go:343-348`) — a **value-identical
-re-indentation of the same embedded bytes** a clean `init` writes. The
-JSON value cannot differ; the byte formatting can. The reason: the recipe
-prints only the `hooks` member, indented for the terminal, so a
-byte-verbatim excerpt of the template file does not exist as a printable
-unit. Value identity preserves the accepted design's intent — the printed
+`templates/claude_settings.json`, takes the `SessionStart` member of its
+`hooks` object as a `json.RawMessage` and re-emits it through
+`json.Indent` (`internal/scaffold/scaffold.go:344-359`) — a
+**value-identical re-indentation of the same embedded bytes** a clean
+`init` writes. The JSON value cannot differ; the byte formatting can. The
+reason: the recipe prints only that `SessionStart` member, re-indented
+for the terminal under its own key, so a byte-verbatim excerpt of the
+template file does not exist as a printable unit. Value identity preserves the accepted design's intent — the printed
 recipe cannot drift from the installation — so the landed wording
 ("rendered from the same embedded template a clean `init` installs, so
 the printed recipe cannot drift from the installation",
 `docs/v0-spec.md:3217-3219`) is the accurate one and stands.
+
+**Review-round correction — which member is printed (commit
+`7d75ee7`).** As commit `21b5a55` landed it, `settingsRecipe` printed the
+whole hooks-keyed object and told the adopter to merge that object into
+the incumbent file — the shape the delta section above records for that
+epoch. The round's S-1 security finding showed the hazard: a literal
+paste of a second top-level `"hooks"` key is resolved by most JSON
+tooling in favour of the last occurrence, silently discarding the hooks
+the adopter already had. Commit `7d75ee7` narrowed the printed unit to
+the `SessionStart` entry of the template's `hooks` object and aligned the
+instruction to `Add this entry to the "hooks" object of
+.claude/settings.json (create "hooks" if it is absent):`. The delta
+section above is left untouched as the record of what `21b5a55` did;
+this addendum describes what is in the tree.
 
 **Gates at landing.** `make gates` exit 0; `go test ./...` exit 0;
 `python3 scripts/check-test-design.py` exit 0 (1820 cases);
