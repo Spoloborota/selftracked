@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 71, 2026-08-31.
+Revision 72, 2026-09-01.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1177,6 +1177,32 @@ logic. None is added to `test/expected-fail.txt` — all four are green once
 the amendment lands. §13's counts are recomputed by the script, which also
 checks them.
 
+Revision 72 records the amendment `r5-reachable-not-merely-resolvable`
+(task **#237**, spec revision 3.124): R5's whole normative text asked
+cited commits to resolve via `git cat-file`, which consults the object
+store and no ref, so a parentless commit pointed at by no ref passed as
+evidence while §16's full-history CI checkout and any negotiated fetch
+would report it red. R5 now requires resolution **and** reachability from
+at least one ref or from `HEAD`, `refs/remotes` counting and reflog-only
+survival not, with two distinct messages because the repairs differ.
+**Four rows are ADDED and none is edited, deleted or reclassified** —
+`TC-WLOG-49` for the orphan citation and its own message, `TC-WLOG-50` for
+tag-only reachability (the case that separates "reachable from at least
+one ref" from "ancestor of `HEAD`"), `TC-WLOG-51` for `refs/remotes`-only
+reachability, and `TC-WLOG-52` for the separation of the two messages. The
+four are `contract` and not `regression`: §13 fixes that class to the
+audit tasks, one row per task, and their ids drive
+`test/expected-fail.txt`'s inversion logic. None is added to
+`test/expected-fail.txt` — all four are green once the amendment lands.
+§13's counts are recomputed by the script, which also checks them. The
+same amendment's application-time hardening — the batch pass's tokens
+travel NUL-delimited, and a residue check catches a desynced reply —
+adds two more rows in the same application: `TC-WLOG-53` for a NUL byte
+inside a citation token (excluded and reported like the leading-dash
+guard, leaving a co-cited good token to judge clean) and `TC-WLOG-54`
+for a range cell whose two endpoints carry different verdicts (`HEAD`
+reachable, an orphan not).
+
 
 ## 1. How to read this document
 
@@ -1976,6 +2002,12 @@ refusals the same subsection declares.**
 | TC-WLOG-33 | E-WORKLOG / Invariant (c) × `corrects` (seq boundary, equal) | contract | cli | `--corrects` naming the row that would be its own seq → exit 1; "smaller seq" is strict | spec:§5.7 |
 | TC-WLOG-34 | E-WORKLOG / Invariant (c) × `corrects` (state mismatch) | contract | cli | original row at `state='DONE'` → `worklog add … --state IN-PROGRESS --corrects <its seq>` → exit 1; the correction's state must equal the corrected row's | spec:§5.7 |
 | TC-WLOG-35 | E-WORKLOG / Lifetime × correction volume | contract | cli | twenty corrections of one original row → all accepted, no rule treating N corrections as anomalous, and the dump diff carrying all twenty | spec:§5.7 |
+| TC-WLOG-49 | E-WORKLOG / Invariant (f) × R5 (reachability) | contract | unit | DONE row citing a parentless commit built with `git write-tree` + `git commit-tree` and pointed at by no ref → `verify` → R5 red with the **reachable-from-no-ref** message, not the "does not resolve" one | spec:§7, `#237` |
+| TC-WLOG-50 | E-WORKLOG / Invariant (f) × R5 (tag-only reachability) | contract | unit | DONE row citing a commit reachable only through a tag (committed on a branch, tagged, branch deleted) → `verify` → R5 green; the case that separates "reachable from at least one ref" from "ancestor of `HEAD`" | spec:§7, `#237` |
+| TC-WLOG-51 | E-WORKLOG / Invariant (f) × R5 (`refs/remotes` reachability) | contract | unit | DONE row citing a commit reached only by a `refs/remotes/origin/*` ref, no local branch or tag reaching it → `verify` → R5 green; the case that forbids narrowing the walk to `--branches --tags` | spec:§7, `#237` |
+| TC-WLOG-52 | E-WORKLOG / Invariant (f) × R5 (the two messages) | contract | unit | one tracker carrying an unresolvable sha-shaped token, an unreachable-but-resolvable object and a `legacy:` cell → `verify` → exactly two R5 violations, each with its own message, the `legacy:` cell exempt | spec:§7, `#237` |
+| TC-WLOG-53 | E-WORKLOG / Invariant (f) × R5 (NUL-byte token) | contract | unit | commits cell holding a well-formed reachable sha and a second token containing a NUL byte → `verify` → exactly one R5 violation, the NUL token carrying the "is not a revision" message and the other token judged clean, on its own | spec:§7, `#237` |
+| TC-WLOG-54 | E-WORKLOG / Invariant (f) × R5 (range endpoint reachability) | contract | unit | commits cell `HEAD..<orphan>` where the orphan is a parentless commit pointed at by no ref → `verify` → exactly one R5 violation, naming the orphan endpoint with the reachable-from-no-ref message, `HEAD` judged clean | spec:§7, `#237` |
 
 **D — Creation producers and the remaining invariants.**
 
@@ -4346,15 +4378,15 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 71: **1820 cases** across 28 section prefixes —
-`contract` 1594, `char` 176, `regression` 50, and no `pending` row left.
+As of revision 72: **1826 cases** across 28 section prefixes —
+`contract` 1600, `char` 176, `regression` 50, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
 | TC-EPIC | 178 | TC-SALT | 19 |
 | TC-CRIT | 89 | TC-DB | 75 |
 | TC-STORY | 122 | TC-SIDE | 55 |
-| TC-WLOG | 48 | TC-SKIP | 23 |
+| TC-WLOG | 54 | TC-SKIP | 23 |
 | TC-TASK | 203 | TC-HOOKS | 57 |
 | TC-TLINK | 46 | TC-SCAF | 52 |
 | TC-ART | 49 | TC-PAIR | 56 |

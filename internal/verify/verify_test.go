@@ -433,6 +433,12 @@ func TestR5CommitResolution(t *testing.T) {
 	if n := countRule(rep.Red, "R5"); n != 1 {
 		t.Fatalf("only the deadbeef token should flag; got %d R5 violations", n)
 	}
+	// The message stays the existing one: a token that resolves nowhere is a
+	// typo in the cell, not the reachability failure R5 also now reports
+	// (amendment `r5-reachable-not-merely-resolvable`).
+	if msg := rulesNamed(rep.Red, "R5")[0]; !strings.Contains(msg, "does not resolve") {
+		t.Fatalf("an unresolvable token must keep the 'does not resolve' message, got %q", msg)
+	}
 }
 
 // --- the DB-only red rules verify must surface, each branch (R4, R6-R9, R12) ---

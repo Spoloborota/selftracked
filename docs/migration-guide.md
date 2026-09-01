@@ -206,7 +206,7 @@ clone under a gitignored path, refresh it by pull, and import from
 scratch each round:
 
 ```sh
-git clone --no-hardlinks /path/to/project work/local/pilot-client
+git clone --no-local /path/to/project work/local/pilot-client
 cd work/local/pilot-client
 selftracked init
 selftracked import --file ../corpus.json --format json --legacy
@@ -220,6 +220,25 @@ local repository and publishes nothing; the exposure it does have is
 that the clone holds a full copy of your project's history, which is why
 it lives under a gitignored path and is deleted when the rehearsal ends.
 A copy made any other way does not have this property — see section 8.
+
+`--no-local` is doing real work here, and it is not the flag this recipe used
+to carry. Cloning a local path — with or without `--no-hardlinks`, which only
+declines to hardlink — copies the **whole object store**, including commits
+reachable from no ref, so a citation that only a stale local object supports
+would resolve in the rehearsal clone and pass `verify` there while failing on
+CI's full-history checkout and in every real fetch. `--no-local` forces the
+pack negotiation a genuine remote performs, so those objects do not ride
+along and R5's reachability clause is exercised the way CI will exercise it.
+`git clone file:///path/to/project` is the equivalent form and forces the
+same transport.
+
+If that clone itself fails — `remote: fatal: bad object …` or
+`git upload-pack: aborting due to possible repository corruption` — the
+finding is about the **source repository**, not about the rehearsal: the
+negotiated transport is asking for objects the source's store does not have.
+Diagnose it with `git fsck` in the source, repair it there, and clone again.
+A local copy would have hidden the problem, and a `git push` of the affected
+branch would have hit the same wall later.
 
 Repeat — delete `.selftracked/`, re-init, re-import — until `verify` is
 green and the advisories are ones you have read and accepted. Importer

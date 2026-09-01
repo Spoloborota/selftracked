@@ -282,14 +282,22 @@ add a sibling in the same file, and add the matching design rows:
 
 ## Status
 
-Status: **drafted 2026-09-01, not yet accepted; revised 2026-09-01 after the
-options research** · task **#237** ("R5 accepts
-store-resolvable but ref-unreachable commits; guide's local-clone rehearsal
-cannot catch it"), homed to epic `pilot-rework` (story S1) · review tier
-**FULL** (plan §5, D-EP7 — mandatory for anything touching the spec).
+Status: **accepted by the owner, 2026-09-01; applied 2026-09-01** · task
+**#237** ("R5 accepts store-resolvable but ref-unreachable commits; guide's
+local-clone rehearsal cannot catch it"), homed to epic `pilot-rework`
+(story S1) · review tier **FULL** (plan §5, D-EP7 — mandatory for anything
+touching the spec) · **applied in commit `<to be filled by the
+committer>`**; the application addendum is at the end of this document.
 
-Owner's ruling: _pending_. To be quoted here verbatim with its date and where
-it is recorded, before any delta is applied.
+The owner's ruling of 2026-09-01, recorded here in English by meaning:
+**accept as revised, with no changes** — the revision this document carries
+after the options research
+(`docs/research/2026-09-01-r5-reachability-options.md`) is the one accepted,
+and nothing in it is amended at acceptance. That covers the adopted
+predicate (membership in `git rev-list --all`), the batch implementation
+shape, the two separate messages, the `refs/remotes`-counts and
+reflog-does-not-count clauses, the stated residue, and the guide's move to
+`--no-local`.
 
 ## Delta at application (exact text)
 
@@ -489,3 +497,114 @@ options against this repository and throwaway ones at git 2.54.0:
    alone; the measurement shows that reports a false violation for a tag-only
    commit. Flagging it because the failure mode is a *false red on legitimate
    history*.
+
+## Application addendum (2026-09-01)
+
+Applied 2026-09-01 — 6 files: `docs/v0-spec.md`, `docs/migration-guide.md`,
+`docs/v0-test-design.md`, `internal/verify/rules_fs.go`,
+`internal/verify/verify_test.go` and the new
+`internal/verify/r5_reachability_test.go`, plus this proposal. The citations
+below are the **landed** ones, re-derived from the edited files.
+
+1. **Spec: revision 3.124.** `docs/v0-spec.md:13` reads "DRAFT, revision
+   3.124 — for owner review."; the rewritten R5 row is the single table
+   line at `:2573`; the partition sentence gained its local-copy clause at
+   `:2556-2560`; the rev-3.123 history entry opens at `:1316` and the
+   history's closing line "(rev 3.124) → this revision." is at `:1342`.
+   §16 was **not** edited: its full-history clause already states the
+   requirement the new clause leans on, and the delta named no §16 change.
+   `docs/v0-entity-state-reference.md` was checked and needs none — no
+   entity moves between states.
+2. **Guide: the rehearsal clone.** `docs/migration-guide.md:209` now reads
+   `git clone --no-local /path/to/project work/local/pilot-client`; the two
+   new paragraphs — why `--no-local` is load-bearing, and how to read a
+   clone that fails with "possible repository corruption" — are at
+   `:224-233` and `:235-241`.
+3. **Test-design: revision 72.** `docs/v0-test-design.md:3` reads
+   "Revision 72, 2026-09-01."; the revision-72 paragraph is at `:1180`;
+   rows `TC-WLOG-49`–`TC-WLOG-52` landed at `:1998-2001`, appended to the
+   value-regimes table that already holds R5's rows. §13's figures,
+   recomputed by `scripts/check-test-design.py` and never by hand, read
+   **1824 cases** / `contract` 1598 at `:4372-4373` and `TC-WLOG | 52` at
+   `:4380`.
+4. **Code.** `commitResolves` is gone — no occurrence remains in the tree.
+   `r5` (`internal/verify/rules_fs.go:282`) reads the table through
+   `r5Citations` (`:395`, the `legacy:` exclusion untouched in its SQL),
+   gets both verdicts from `r5Verdicts` (`:347`) and emits per token
+   through `r5Findings` (`:307`), which carries the argv guard first and
+   then the two messages. The two git processes are
+   `gitReachableCommits` (`:681`, `git rev-list --all` into a
+   `map[string]struct{}`) and `gitBatchResolve` (`:714`, one
+   `git cat-file --batch-check -z` fed `<token>^{commit}` per citation on
+   stdin). `gitPresent` (`:755`) and `commitRefs` (`:651`) are unchanged.
+5. **Two shapes decided at application, both inside the accepted design.**
+   (a) `gitBatchResolve` matches git's per-record output by **echo
+   prefix** rather than by counting lines: git's `-z` NUL-delimits the
+   *input* only — its output records stay LF-terminated (measured, git
+   2.54.0) — so a stored cell holding a newline would otherwise
+   desynchronise the walk. Any non-`<sha> commit <size>` record (git's
+   `missing`, `ambiguous`, …) is treated as "does not resolve", which is
+   the pre-amendment verdict for all of them. (b) Tokens are
+   **deduplicated** before the batch and the verdict is reused per
+   occurrence, so a citation repeated across rows — or twice inside one
+   cell — is asked about once and still reported once per occurrence.
+6. **Tests.** New file `internal/verify/r5_reachability_test.go`:
+   `TestR5OrphanCitationIsReachableFromNoRef` (`:54`, the `git write-tree`
+   + `git commit-tree` orphan fixture — no such object existed in any
+   fixture before), `TestR5TagOnlyCitationIsGreen` (`:79`),
+   `TestR5RemoteTrackingOnlyCitationIsGreen` (`:102`),
+   `TestR5SeparatesItsTwoMessages` (`:126`) and
+   `TestR5RepeatedTokenIsJudgedPerOccurrence` (`:157`, the batch's own
+   dedup edge). `TestR5CommitResolution`
+   (`internal/verify/verify_test.go:412`) keeps its single-violation
+   assertion and now also pins that the garbage token carries "does not
+   resolve" and not the new message. `TestR5RefusesALeadingDashCitation`
+   (`internal/verify/r5_argv_test.go:13`) is untouched and passes, and the
+   fast/full matrix's `"R5"` seed (`internal/verify/verify_test.go:1390`)
+   is unchanged — R5 stays outside the fast set.
+7. **Hardening, landed in this same application.** Two shapes the accepted
+   design implies but the initial landing left implicit: (a) a NUL byte
+   inside a citation token now gets the same verdict as a leading-dash
+   token, and for the same class of reason — `cat-file --batch-check -z`
+   frames its *input* on NUL, so a NUL embedded in a token would split
+   into two records and desynchronise the batch walk for every token
+   after it (`internal/verify/rules_fs.go:325`, the shared
+   `r5MalformedToken` guard factored out of `r5Findings` and `r5Verdicts`
+   to keep the latter's cyclomatic complexity under the lint gate; `:372`,
+   its exclusion from the batch); (b) `gitBatchResolve` now treats any
+   unconsumed output left after every token has been answered as an
+   error rather than silence — a desync at the *end* of the stream is the
+   same class of infrastructure failure the existing truncated-record
+   check already catches at token boundaries, and it must surface the
+   same way (`internal/verify/rules_fs.go:773`, `errBatchResidue`). Two
+   tests pin both: `TestR5NulByteTokenIsRejectedLikeADash` (`:182`) and
+   `TestR5RangeCellJudgesEachEndpoint` (`:217`)
+   (`internal/verify/r5_reachability_test.go`), landing as
+   `TC-WLOG-53`/`TC-WLOG-54` (`docs/v0-test-design.md:2009-2010`
+   thereafter, `:4381` and `:4389` for the recomputed §13 figures —
+   1826 cases, `contract` 1600, `TC-WLOG | 54`).
+8. **Documentation residue, accepted with the predicate.** §16's own
+   full-history-checkout step is not the only shape a "local copy" can
+   take: a commit held only by a linked worktree's detached HEAD is
+   inside `rev-list --all`'s walk (git documents that walk as covering
+   every ref plus `HEAD`, and a linked worktree's HEAD is included) and
+   so is reachable and green in a rehearsal run against this same
+   repository, while it is absent from a fresh clone, which copies no
+   worktree state. This is not a gap in the clause — the clause is
+   stated in terms of a commit's reachability from a ref or `HEAD`, which
+   a linked worktree's detached HEAD literally is — it is a residue of
+   what a *local* rehearsal can still miss beyond the unreachable-object
+   case the spec already names, and it is accepted here rather than
+   amended: fixing it would require the verifier to know which HEAD is
+   "the" repository's, which the predicate does not and should not ask.
+
+**Gates at landing.** `go build ./...` exit 0; `go vet ./...` exit 0;
+`go test ./internal/verify/...` exit 0; `make lint` exit 0 (0 issues);
+`make gates` exit 0 — which includes `scripts/check-test-design.py`
+(1824 cases) and `scripts/check-doc-links.sh`. This repository's own
+tracker is green under the widened rule: `selftracked verify` reports 0
+violations, 19 advisory.
+
+**Verification.** A FULL-tier critic round is owed at landing per plan §5 /
+D-EP7; the evidence belongs on the tracker's story S1 of epic
+`pilot-rework`.

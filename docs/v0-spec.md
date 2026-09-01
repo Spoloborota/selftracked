@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.123 — for owner review.**
+Status: **DRAFT, revision 3.124 — for owner review.**
 
 ## Revision history
 
@@ -1313,7 +1313,33 @@ flag, no new refusal token, no exit-code change
 (`init-names-what-it-preserved`, §9; task **#222**, owner-ruled
 2026-08-31: warn, not merge — `init` performs no surgery on an
 adopter-owned JSON file)
-(rev 3.123) → this revision.
+(rev 3.123) → R5 is reachable, not merely resolvable: the rule's whole
+normative text asked cited commits to "resolve via `git cat-file`", which
+asks the object store and consults no ref, so a parentless commit pointed at
+by no ref passed as evidence — and the migration guide's rehearsal recipe
+cloned a local path, which copies the entire object store including such
+objects, making every rehearsal round structurally blind to it while §16's
+full-history CI checkout and any negotiated fetch would report the citation
+red. R5 now requires **resolution and reachability**: each cited sha, both
+endpoints of a range included, is reachable from at least one ref or from
+`HEAD`, with `refs/remotes` counting — a commit only a remote-tracking ref
+reaches is already on the remote CI clones from — and reflog-only survival
+explicitly not counting. The clause states the predicate and not the command,
+which lets the check land as a batch (one `rev-list --all` walk plus one
+`cat-file --batch-check` pass over every citation) that is **cheaper than the
+single check it replaces**. The two failures carry two messages because a
+typo in the cell and an orphaned or rewritten-away commit are different
+repairs, and the rule states its own residue: reachability is necessary and
+not sufficient, a reachable commit with missing tree or blob objects being
+`git fsck`'s subject rather than R5's, and published-ness being outside the
+rule entirely. The rule keeps its data source (`worklog.commits`), its
+`legacy:` exemption and its place outside the fast set — it was git-bound
+before and is git-bound after — and the guide's rehearsal clone becomes
+`--no-local` so the rehearsal exercises the transport CI will. No schema
+change, no new verb, no new flag, no new refusal token, no exit-code change
+(`r5-reachable-not-merely-resolvable`, §7, §16; task **#237**, from the
+2026-08-31 import-verification round)
+(rev 3.124) → this revision.
 
 ## Markers and provenance
 
@@ -2526,7 +2552,12 @@ sentence above names CI and not the gate. A project that wants that residue
 re-checked runs full `verify` against **its own tracked tracker** in CI —
 materializing the database from the tracked dump with `load`, the database
 being gitignored by design (§9), on a **full-history** checkout, since R5
-resolves cited commits against git and a shallow one holds none of them;
+resolves cited commits against git and a shallow one holds none of them —
+and R5's reachability clause is the reason a *local* copy is not a substitute
+for that checkout: git's local transport copies the whole object store,
+unreachable objects included, so a rehearsal run against one sees green where
+a negotiated fetch sees red (amendment
+`r5-reachable-not-merely-resolvable`);
 this repository's own such step is §16's. The pre-commit's RED message names
 its partition (§9), so the gate's own voice does not overstate what it
 checked.
@@ -2539,7 +2570,7 @@ Stage 1:
 | R2 | Every path root exists — resolved against the repository root, the one resolution base every consumer of `path_dictionary.root` shares (amendment `path-roots-are-bounded-to-the-repository`); a root outside the §5.2 bound is reported here as out-of-bound, never resolved |
 | R3 | Every non-archived artifact of a non-ephemeral class resolves — against the same repository-root base |
 | R4 | `worklog.story` ∈ stories(epic) or `V-[0-9]+` (V only on CLOSED epics); `corrects` targets an existing smaller seq of the same story, the target is itself a **non-correction** row (the no-chains backstop — same shape as R7's dup-chain rule), AND the correction's state equals the corrected row's state. Of that set the **original-row** and **matching-state** clauses are the verb-level rules (§5.7/§6.2) re-checked here; the **smaller-seq** clause is enforced by the insert mechanism and not by a verb-level test (amendment `worklog-add-prose-matches-the-verb`) — an appended row's `seq` is the epic's `MAX(seq)+1`, so it exceeds every existing seq and no verb call can name a target that is not smaller. R4 still checks it, which is what makes it a rule about the **table**: a raw-SQL or migration-produced row can violate the clause where a verb cannot |
-| R5 | Non-`legacy:` commits resolve via `git cat-file` |
+| R5 | Non-`legacy:` commits **resolve and are reachable** (amendment `r5-reachable-not-merely-resolvable`): every cited sha — both endpoints of a range — resolves via `git cat-file` **and** is **reachable from at least one ref or from `HEAD`**. The clause fixes the predicate and not the command, so an implementation is free to answer it for every citation in one batch pass. Store resolution alone is not evidence: a parentless object pointed at by no ref resolves in the local store, is transported by no fetch or clone that negotiates a pack, and is gc-eligible — so a citation the local run blessed goes red on §16's full-history CI checkout and in every fresh clone, which is the failure this clause exists to catch at the source. **`refs/remotes` counts**: a commit only a remote-tracking ref reaches is one this repository has evidence is *already on the remote*, which is exactly what CI's clone holds, so excluding remotes would turn the best available published-ness evidence into a false red. **Reflog-only survival does not count**: a reflog entry expires and is per-machine, so it is exactly the survival a fresh clone will not reproduce. The two failures carry **two messages** — a token that resolves nowhere keeps the existing "does not resolve", a token nothing reaches is reported as reachable from no ref — because the repairs differ: the first is a typo in the cell, the second is an **orphaned or rewritten-away** commit. **Stated residue**: reachability is necessary, not sufficient. The rule asks about the commit object's reachability and never about object-graph completeness, so a reachable commit whose tree or blob objects are missing passes here and still cannot be cloned — that is `git fsck`'s subject, not R5's, and a green R5 is not a transport guarantee. Nor is it a claim of published-ness: a commit on a local branch that was never pushed is reachable and green, which is correct, because when a worklog row is written the commit is by definition not yet pushed |
 | R6 | DONE story ⇔ DONE worklog row with commits, both directions (correction rows excluded from the count) |
 | R7 | duplicates links ⇔ dup_of, one-to-one; no dup_of target is itself DUPLICATE (no chains/cycles) |
 | R8 | Every `events.entity` resolves (grammar + existence) — except `paths`/`config`/`gate-skip` events, instance-scoped by design: their entity is the affected token verbatim (or, for `gate-skip`, a fixed instance token), skipped by event type |

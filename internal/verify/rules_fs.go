@@ -26,6 +26,17 @@ import (
 // raw-SQL tamper surfaced while a rule tried to read it.
 var errTamperedConfig = errors.New("config value is not verb-writable")
 
+// errBatchTruncated marks a `git cat-file --batch-check` stream that ended
+// before every input token had been answered — an infrastructure failure of
+// R5's batch pass, never a rule finding.
+var errBatchTruncated = errors.New("git cat-file --batch-check: truncated record")
+
+// errBatchResidue marks a `git cat-file --batch-check` stream that left
+// unconsumed output after every input token had been answered — a desync
+// between the batch and its reply, which must surface as an error and never
+// be silently dropped into a verdict.
+var errBatchResidue = errors.New("git cat-file --batch-check: unconsumed trailing output")
+
 // r1 is the serialization rule (§7), checks 1–3. Check 3 (STATE.md
 // byte-equals its render, the folded R14) lands here at S8c with the
 // renderer (amendment r14-rides-its-renderer-at-s8c).
@@ -249,14 +260,157 @@ func r3(ctx context.Context, db schema.Queryer, dir string) ([]rules.Violation, 
 	return out, nil
 }
 
-// r5 is §7's commit rule: every non-`legacy:` commits cell resolves via
-// `git cat-file`. A range A..B resolves both endpoints. Runs from the repo
-// root, dir's parent.
+// r5 is §7's commit rule: every non-`legacy:` cited sha resolves via
+// `git cat-file` AND is reachable from at least one ref or from `HEAD`
+// (amendment `r5-reachable-not-merely-resolvable`). A range A..B is judged
+// at both endpoints. Runs from the repo root, dir's parent.
+//
+// Resolution alone is not evidence: a parentless object pointed at by no ref
+// resolves in the local store, is transported by no fetch or clone that
+// negotiates a pack, and is gc-eligible — so a citation the local run
+// blessed goes red on §16's full-history CI checkout and in every fresh
+// clone. `refs/remotes` counts (it is evidence the commit is already on the
+// remote CI clones from); reflog-only survival does not (it expires and is
+// per-machine). The two failures carry two messages because the repairs
+// differ: a token that resolves nowhere is a typo in the cell, a token
+// nothing reaches is an orphaned or rewritten-away commit.
+//
+// The spec fixes the predicate and not the command, so the whole scan is
+// answered by TWO git processes whatever the citation count: one
+// `rev-list --all` walk and one `cat-file --batch-check` pass. That makes
+// R5 cheaper than the per-citation shape it replaces while adding the
+// obligation, which is why it stays in the same (non-fast) partition.
+//
+// Stated residue: reachability is necessary, not sufficient. The rule asks
+// about the commit object and never about object-graph completeness, so a
+// reachable commit whose tree or blob objects are missing passes here and
+// still cannot be cloned — that is `git fsck`'s subject, not R5's.
 func r5(ctx context.Context, db schema.Queryer, dir string) ([]rules.Violation, error) {
 	base := filepath.Dir(dir)
 	if err := gitPresent(ctx, base); err != nil {
 		return nil, err
 	}
+	cited, err := r5Citations(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	resolved, reachable, err := r5Verdicts(ctx, base, cited)
+	if err != nil {
+		return nil, err
+	}
+	var out []rules.Violation
+	for _, row := range cited {
+		for _, ref := range row.refs {
+			out = append(out, r5Findings(row, ref, resolved, reachable)...)
+		}
+	}
+	return out, nil
+}
+
+// r5MalformedToken reports whether ref can never reach git as a revision.
+//
+// A leading-dash argv is read by git as an option, not a revision, so such
+// a token would reach cat-file as a flag. Nothing legitimate has this shape
+// — git itself refuses a branch or tag starting with '-' — so the cell is
+// malformed or planted. The batch pass feeds tokens on stdin rather than
+// argv, where such a token is inert, so this guard is now belt and braces —
+// and it stays, message and position included, because it is a tested
+// contract of ADR 0001's posture.
+//
+// A NUL byte inside a token gets the same verdict for a different reason:
+// `cat-file --batch-check -z` frames its input on NUL, so a NUL embedded in
+// a token would split into two records and desynchronise the batch walk for
+// every token after it. Nothing legitimate has a NUL in a revision name
+// either, so it is excluded here rather than fed to git at all.
+func r5MalformedToken(ref string) bool {
+	return strings.HasPrefix(ref, "-") || strings.Contains(ref, "\x00")
+}
+
+// r5Findings judges ONE citation token of one row. It is the whole of R5's
+// verdict vocabulary in one place: the argv/NUL guard first, then the two
+// batch-derived failures.
+func r5Findings(row r5Row, ref string, resolved map[string]string, reachable map[string]struct{}) []rules.Violation {
+	if r5MalformedToken(ref) {
+		return []rules.Violation{{
+			Rule:    "R5",
+			Message: fmt.Sprintf("worklog %s/%d cites %q, which is not a revision", row.epic, row.seq, ref),
+		}}
+	}
+	name, ok := resolved[ref]
+	if !ok {
+		return []rules.Violation{{
+			Rule:    "R5",
+			Message: fmt.Sprintf("worklog %s/%d cites %q, which does not resolve", row.epic, row.seq, ref),
+		}}
+	}
+	if _, live := reachable[name]; !live {
+		return []rules.Violation{{
+			Rule: "R5",
+			Message: fmt.Sprintf("worklog %s/%d cites %q, which resolves but is reachable from no ref",
+				row.epic, row.seq, ref),
+		}}
+	}
+	return nil
+}
+
+// r5Verdicts answers the WHOLE scan with two git processes, whatever the
+// citation count: one `cat-file --batch-check` pass over every token and one
+// `rev-list --all` walk. It returns the token → full-objectname map (absent
+// = does not resolve) and the reachable objectname set.
+//
+// Tokens are deduplicated first — a citation repeated across rows, or twice
+// inside one cell, is asked about once and its verdict reused — and
+// leading-dash tokens are excluded here rather than filtered later, so the
+// argv guard keeps its position ahead of every git call.
+func r5Verdicts(
+	ctx context.Context, base string, cited []r5Row,
+) (map[string]string, map[string]struct{}, error) {
+	var tokens []string
+	seen := make(map[string]struct{})
+	for _, row := range cited {
+		for _, ref := range row.refs {
+			if r5MalformedToken(ref) {
+				continue
+			}
+			if _, dup := seen[ref]; dup {
+				continue
+			}
+			seen[ref] = struct{}{}
+			tokens = append(tokens, ref)
+		}
+	}
+	resolved := map[string]string{}
+	if len(tokens) == 0 {
+		return resolved, map[string]struct{}{}, nil
+	}
+	names, err := gitBatchResolve(ctx, base, tokens)
+	if err != nil {
+		return nil, nil, err
+	}
+	for i, tok := range tokens {
+		if names[i] != "" {
+			resolved[tok] = names[i]
+		}
+	}
+	reachable, err := gitReachableCommits(ctx, base)
+	if err != nil {
+		return nil, nil, err
+	}
+	return resolved, reachable, nil
+}
+
+// r5Row is one scanned worklog cell with its citation tokens already
+// expanded — R5 reads the table once and judges afterwards, because the
+// verdicts come from a batch over the whole scan.
+type r5Row struct {
+	epic string
+	seq  int64
+	refs []string
+}
+
+// r5Citations reads every non-`legacy:` commits cell. The `legacy:`
+// exclusion is by name in the SQL and is untouched in both directions.
+func r5Citations(ctx context.Context, db schema.Queryer) ([]r5Row, error) {
 	rows, err := db.QueryContext(ctx, `
 		SELECT epic, seq, commits FROM worklog
 		WHERE commits <> '' AND commits NOT LIKE 'legacy:%'`)
@@ -264,32 +418,14 @@ func r5(ctx context.Context, db schema.Queryer, dir string) ([]rules.Violation, 
 		return nil, fmt.Errorf("R5: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	var out []rules.Violation
+	var out []r5Row
 	for rows.Next() {
 		var epic, commits string
 		var seq int64
 		if err := rows.Scan(&epic, &seq, &commits); err != nil {
 			return nil, fmt.Errorf("R5: %w", err)
 		}
-		for _, ref := range commitRefs(commits) {
-			if strings.HasPrefix(ref, "-") {
-				// git reads a leading-dash argv as an option, not a revision,
-				// so such a token would reach cat-file as a flag. Nothing
-				// legitimate has this shape — git itself refuses a branch or
-				// tag starting with '-' — so the cell is malformed or planted.
-				out = append(out, rules.Violation{
-					Rule:    "R5",
-					Message: fmt.Sprintf("worklog %s/%d cites %q, which is not a revision", epic, seq, ref),
-				})
-				continue
-			}
-			if !commitResolves(ctx, base, ref) {
-				out = append(out, rules.Violation{
-					Rule:    "R5",
-					Message: fmt.Sprintf("worklog %s/%d cites %q, which does not resolve", epic, seq, ref),
-				})
-			}
-		}
+		out = append(out, r5Row{epic: epic, seq: seq, refs: commitRefs(commits)})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("R5: %w", err)
@@ -552,12 +688,91 @@ func commitRefs(cell string) []string {
 	return refs
 }
 
-func commitResolves(ctx context.Context, base, ref string) bool {
-	// base is the repo root and ref is an opaque token passed as an argument,
-	// never interpolated into a shell — cat-file resolves or it does not.
+// gitReachableCommits is R5's reachability predicate: the objectnames
+// `git rev-list --all` walks. git documents that walk as "all the refs in
+// refs/, along with HEAD", so `refs/remotes` is included and reflogs are
+// not — exactly what the rule states. One process answers the whole scan.
+//
+// `--objects` is deliberately NOT used: it walks trees and blobs, which
+// makes it a repository-integrity check at unbounded cost with the wrong
+// subject. R5 asks about commits.
+func gitReachableCommits(ctx context.Context, base string) (map[string]struct{}, error) {
+	// base is the repo root; the command takes no data-derived argument.
 	//nolint:gosec // fixed argv, no shell
-	cmd := exec.CommandContext(ctx, "git", "-C", base, "cat-file", "-e", ref+"^{commit}")
-	return cmd.Run() == nil
+	cmd := exec.CommandContext(ctx, "git", "-C", base, "rev-list", "--all")
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("verify R5: git rev-list --all in %s: %w", base, err)
+	}
+	set := make(map[string]struct{})
+	for line := range strings.SplitSeq(string(out), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			set[line] = struct{}{}
+		}
+	}
+	return set, nil
+}
+
+// gitBatchResolve resolves every token in ONE `git cat-file --batch-check`
+// pass and returns a slice parallel to tokens: the full commit objectname,
+// or "" when the token resolves to no commit. The full objectname is what
+// makes the membership test in gitReachableCommits work for an abbreviated
+// citation.
+//
+// The tokens travel on STDIN, NUL-delimited (`-z`), never on argv: a stored
+// cell may hold anything, and NUL framing removes any embedded-whitespace
+// or embedded-newline splitting hazard on the way in without depending on
+// another rule having run first.
+//
+// Output framing is git's, not ours: one LF-terminated record per input, in
+// input order, either "<objectname> <type> <size>" for a hit or an echo of
+// the input followed by a status word ("missing", "ambiguous", …). The echo
+// is matched by prefix rather than by counting lines, because an input that
+// itself contains a newline would otherwise desynchronise the walk.
+func gitBatchResolve(ctx context.Context, base string, tokens []string) ([]string, error) {
+	var stdin bytes.Buffer
+	for _, tok := range tokens {
+		stdin.WriteString(tok)
+		stdin.WriteString("^{commit}\x00")
+	}
+	// base is the repo root; every token is stdin data, not an argument.
+	//nolint:gosec // fixed argv, no shell
+	cmd := exec.CommandContext(ctx, "git", "-C", base, "cat-file", "--batch-check", "-z")
+	cmd.Stdin = &stdin
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("verify R5: git cat-file --batch-check in %s: %w", base, err)
+	}
+	names := make([]string, len(tokens))
+	rest := string(out)
+	for i, tok := range tokens {
+		echo := tok + "^{commit} "
+		if strings.HasPrefix(rest, echo) {
+			// A status record: the object does not resolve to a commit.
+			_, tail, ok := strings.Cut(rest[len(echo):], "\n")
+			if !ok {
+				return nil, fmt.Errorf("verify R5: %w for %q", errBatchTruncated, tok)
+			}
+			rest = tail
+			continue
+		}
+		line, tail, ok := strings.Cut(rest, "\n")
+		if !ok {
+			return nil, fmt.Errorf("verify R5: %w for %q", errBatchTruncated, tok)
+		}
+		rest = tail
+		if fields := strings.Fields(line); len(fields) == 3 && fields[1] == "commit" {
+			names[i] = fields[0]
+		}
+	}
+	// Every token has now been answered. Any output left over means git
+	// wrote more records than were asked for — the same desync the
+	// truncated-record check guards from the other end — and it must
+	// surface as an error, never be folded into a verdict.
+	if strings.TrimSuffix(rest, "\n") != "" {
+		return nil, fmt.Errorf("verify R5: %w", errBatchResidue)
+	}
+	return names, nil
 }
 
 // gitPresent confirms base is inside a git work tree, so R5's per-ref
