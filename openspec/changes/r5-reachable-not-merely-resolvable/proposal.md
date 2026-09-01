@@ -3,7 +3,7 @@
 Target: `docs/v0-spec.md` §7's R5 row (`docs/v0-spec.md:2542`, the whole of
 R5's normative text today) and the surrounding partition prose that names R5
 among the rules outside the fast set (`docs/v0-spec.md:2500`,
-`docs/v0-spec.md:2519-2528`), plus §16's full-history clause which states why
+`docs/v0-spec.md:2519-2529`), plus §16's full-history clause which states why
 CI needs the objects (`docs/v0-spec.md:3994`). Revision bump: **revision next**
 at application time (revision 3.123 is current in the working tree at drafting,
 `docs/v0-spec.md:13`; the history's last line is "(rev 3.123) → this revision."
@@ -32,24 +32,34 @@ by nothing.
 import-verification round of 2026-08-31 found a worklog row citing a parentless
 root commit reachable from no ref; R5 stayed green because the object sits in
 the local store. The finding is recorded in the tracked trail as task **#237**'s
-create event (`.selftracked/dump.sql:1838`), which states the mechanism and
+create event (`.selftracked/dump.sql:1839`), which states the mechanism and
 both candidate repairs; the surviving evidence is quoted from there rather than
 from the round's private report.
 
-**Probe, re-run in this session** (git 2.54.0, throwaway repository, a seed
-commit plus an orphan built with `git write-tree` + `git commit-tree` and
-pointed at by no ref):
+**Probe, measured in the options research** (git 2.54.0, throwaway
+repositories; `docs/research/2026-09-01-r5-reachability-options.md` §3): four
+objects — an orphan built with `git write-tree` + `git commit-tree` and pointed
+at by no ref; a commit reachable only through a tag (branch deleted); an
+ordinary `HEAD` ancestor; and a commit whose only holder is a **detached linked
+worktree**:
 
-| command | exit / output |
-|---|---|
-| `git cat-file -e <orphan>^{commit}` | **exit 0** — R5 calls this green |
-| `git merge-base --is-ancestor <orphan> HEAD` | exit 1 |
-| `git for-each-ref --contains <orphan>` | exit 0, **0 lines of stdout** |
-| `git merge-base --is-ancestor <seed> HEAD` | exit 0 |
-| `git for-each-ref --contains <seed>` | exit 0, `… commit refs/heads/main` |
+| object | `cat-file -e` | `merge-base --is-ancestor … HEAD` | member of `git rev-list --all` |
+|---|---|---|---|
+| orphan, no ref | **exit 0** — R5 calls this green | exit 1 | **absent** |
+| tag-only | exit 0 | exit 1 | present |
+| `HEAD` ancestor | exit 0 | exit 0 | present |
+| detached linked worktree | exit 0 | exit 1 | present |
 
-So `for-each-ref --contains` answers "reachable from some ref" in one call
-whose *exit code is 0 either way* — the signal is whether it printed anything.
+**The predicate this amendment adopts is membership in `git rev-list --all`** —
+git documents that walk as "all the refs in `refs/`, along with `HEAD`", and the
+measurement above shows it also covers a linked worktree's `HEAD`.
+`git for-each-ref --contains` was measured as the alternative and was **not
+chosen**, for three reasons: it exits **0 either way**, so only its output
+separates the cases and a code-only test would call every citation reachable; it
+is O(refs) per citation, where `rev-list --all` is one process for the whole
+run; and its answer, even unioned with the `HEAD`-ancestor probe, is a strict
+*subset* of `rev-list --all` — it reports a false violation for the
+worktree-only row above, with no compensating precision anywhere.
 
 **The transport half is what makes the green a lie.** Cloned four ways from
 that same repository, then asked for the orphan:
@@ -79,69 +89,117 @@ pack, and is invisible to §16's full-history CI checkout — so it proves nothi
 to a fresh agent, and the citation flips red later, on a clean run, for a row
 the local gate blessed.
 
+**What this does not become — the residue, stated rather than implied.**
+Reachability is *necessary*, not *sufficient*: a reachable commit whose tree or
+blob objects are missing is equally untransportable, and no ref-based predicate
+sees that. The research observed exactly that state in this repository —
+`git clone --no-local` and the `file://` form of this checkout both fail with
+`remote: fatal: bad tree object …` / `git upload-pack: aborting due to possible
+repository corruption`, on a commit that `refs/heads/main` contains and that
+every reachability predicate considered here calls green
+(`docs/research/2026-09-01-r5-reachability-options.md` §4.2). That is
+`git fsck`'s subject, not R5's, so the rule must **say** it checks reachability
+and not object-graph completeness. R5 equally cannot check *published-ness*: a
+commit on a local branch that was never pushed is reachable and stays green,
+which is the correct behaviour — when a worklog row is written the commit is by
+definition not yet pushed.
+
 ## What changes
 
 R5's obligation becomes **resolve AND reachable**, with two distinct messages.
 
-1. **The normative clause.** Every non-`legacy:` cited sha — both endpoints of
-   a range, which `commitRefs` already expands
-   (`internal/verify/rules_fs.go:533-553`) — must resolve via `git cat-file`
-   **and** be reachable: an ancestor of `HEAD`, or contained by at least one
-   ref (`git for-each-ref --contains` printing at least one line).
-2. **Reflog-only survival does not count.** A reflog entry expires and is
-   per-machine; a citation whose only survival is a reflog is precisely the
-   citation a fresh clone will not have. The clause says so explicitly so that
-   a later implementer does not reach for `--walk-reflogs` as a kindness.
+1. **The normative clause states a predicate, not a command.** Every
+   non-`legacy:` cited sha — both endpoints of a range, which `commitRefs`
+   already expands (`internal/verify/rules_fs.go:533-553`) — must resolve via
+   `git cat-file` **and** be **reachable from at least one ref or from
+   `HEAD`**. The spec fixes the question; how an implementation answers it is
+   the implementation's business, which is what lets the check land as one
+   batch pass rather than as per-citation probes.
+2. **`refs/remotes` counts; reflog-only survival does not.** A commit that only
+   a remote-tracking ref contains is one this repository has evidence is
+   *already on the remote* — precisely what CI's clone will hold — so excluding
+   `refs/remotes` would turn the best available published-ness evidence into a
+   false red. A reflog entry, by contrast, expires and is per-machine; a
+   citation whose only survival is a reflog is exactly the citation a fresh
+   clone will not have. The clause says both explicitly so that a later
+   implementer neither narrows to `--branches --tags` nor reaches for
+   `--walk-reflogs` as a kindness.
 3. **The existing message is unchanged for the existing case.** A token that
    resolves to nothing keeps `worklog <epic>/<seq> cites %q, which does not
    resolve`; the leading-dash argv guard keeps its own message and its position
-   ahead of both git calls (`internal/verify/rules_fs.go:274-285`). The new
+   ahead of the git calls (`internal/verify/rules_fs.go:274-285`). The new
    case gets its own sentence: `worklog <epic>/<seq> cites %q, which resolves
    but is reachable from no ref`. The two are separated because the repairs
-   differ — the first is a typo in the cell, the second is an un-pushed,
-   orphaned or rewritten-away commit, and a shared message would send the
-   operator to fix the wrong thing.
-4. **The partition does not change, and the spec says why.** R5 stays outside
+   differ — the first is a typo in the cell, the second is an **orphaned or
+   rewritten-away** commit — and a shared message would send the operator to
+   fix the wrong thing. The new message's cause list stops there on purpose: a
+   commit that is merely un-pushed is reachable and stays green.
+4. **The rule states its residue.** R5's green is not a transport guarantee:
+   reachability is necessary, not sufficient, and a reachable commit with a
+   missing tree or blob is `git fsck`'s subject rather than R5's. Saying so in
+   the row is what stops a later reader from reading a green R5 as "this
+   history clones".
+5. **The partition does not change, and the spec says why.** R5 stays outside
    the fast set (`docs/v0-spec.md:2500`, `docs/v0-spec.md:2519`) — it is
-   git-bound before and after, and the added check is one more `git` invocation
-   in the same cost class as the one already there. It is not promoted into the
+   git-bound before and after, and the batch implementation makes it *cheaper*
+   than it is today while adding the check (§"Code at application time"). It is
+   not promoted into the
    pre-commit gate and not demoted out of full `verify`/CI: an amendment that
    silently moved a rule between partitions would change what a commit means,
    which is not this change's subject.
 
 ## Code at application time
 
-- `internal/verify/rules_fs.go` — a new helper beside `commitResolves`
-  (`:555-561`):
+**The check is a batch, not a per-citation probe.** `r5`
+(`internal/verify/rules_fs.go:255-298`) collects every citation token from
+`commitRefs` across all scanned rows first, then answers the whole set with
+**two** `git` processes, whatever the citation count:
 
-  ```go
-  // commitReachable reports whether ref is reachable from some ref, not
-  // merely present in the object store.
-  func commitReachable(ctx context.Context, base, ref string) bool {
-      if exec.CommandContext(ctx, "git", "-C", base,
-          "merge-base", "--is-ancestor", ref, "HEAD").Run() == nil {
-          return true
-      }
-      out, err := exec.CommandContext(ctx, "git", "-C", base,
-          "for-each-ref", "--contains", ref).Output()
-      return err == nil && len(bytes.TrimSpace(out)) > 0
-  }
-  ```
+1. `git rev-list --all` — one process, its stdout read into a
+   `map[string]struct{}` of full objectnames. This is the predicate: git
+   documents the walk as "all the refs in `refs/`, along with `HEAD`", so
+   `refs/remotes` is included and reflogs are not, exactly as the rule states.
+2. `git cat-file --batch-check -z`, fed every token as `<token>^{commit}` on
+   stdin. Measured mechanics: one output line per input line **in input order**;
+   `%(objectname) commit <size>` for a hit and `<input line> missing` for a
+   miss; a 7-hex abbreviation resolves to the full sha, which is what makes the
+   set lookup in step 1 work.
 
-  Fixed argv, no shell, matching the existing helpers' construction and their
-  `//nolint:gosec` justification comment. **`for-each-ref --contains` is
-  judged on stdout, never on its exit code** — the probe above shows it exits 0
-  with empty output for an unreachable object; a code-only test would call every
-  citation reachable.
-- `r5` (`internal/verify/rules_fs.go:255-298`) calls it inside the existing
-  `for _, ref := range commitRefs(commits)` loop, after `commitResolves`
-  succeeds and after the leading-dash guard, appending the new violation.
-- **Cost, stated:** at most two extra `git` invocations per citation, and only
-  for citations that already resolve — an unresolvable token short-circuits at
-  the existing check. The `HEAD`-ancestor probe is tried first because it is the
-  common case and the cheaper of the two.
+That single pass yields **both** verdicts. `missing` → the existing "does not
+resolve". A full objectname that is absent from the step-1 set → the new
+"resolves but is reachable from no ref". Fixed argv, no shell, matching the
+existing helpers' construction and their `//nolint:gosec` justification comment.
+
+- **Cost, measured** (`docs/research/2026-09-01-r5-reachability-options.md` §2;
+  this repository, **93** citation tokens, **3** refs, **606** commits): the
+  current per-token `cat-file -e` shape takes **0.755 s**; a per-citation
+  implementation of the new check — `cat-file -e`, then
+  `merge-base --is-ancestor`, then a per-token ref scan on a miss — takes
+  **1.634 s**; the batch takes **0.029 s**. In a throwaway repository scaled to
+  1001 refs the per-citation shape reaches 2.595 s while the batch stays at
+  0.020 s. The batch therefore makes R5 **cheaper than it is today** while
+  adding an obligation, which is why the partition argument above holds without
+  qualification.
+- **The leading-dash argv guard stays** — its message, its position and
+  `TestR5RefusesALeadingDashCitation` (`internal/verify/r5_argv_test.go:13`)
+  are all unchanged (`internal/verify/rules_fs.go:274-285`). Under
+  `--batch-check` such a token is read from **stdin** rather than argv and is
+  inert there (it simply reports `missing`, exit 0), so the guard becomes belt
+  and braces rather than the only defence — which is a strengthening of ADR
+  0001's argument-injection posture, not a weakening, and no reason to remove a
+  tested contract.
+- **`-z` rather than newline framing.** NUL-delimited input exists at git 2.54.0
+  and removes any embedded-newline splitting hazard in a stored cell without
+  depending on R17 having run first.
 - `gitPresent` (`internal/verify/rules_fs.go:565-571`) is untouched; its
-  precondition error still aborts the run.
+  precondition error still aborts the run. `commitResolves`
+  (`internal/verify/rules_fs.go:555-561`) is superseded by the batch and is
+  removed with its call site, not left dead.
+- **`git rev-list --all --objects` is deliberately not used.** It walks trees
+  and blobs, which makes it a repository-integrity check at unbounded cost with
+  the wrong subject — and it exits 128 in this very repository today
+  (`docs/research/2026-09-01-r5-reachability-options.md` §5 G). The commit-only
+  `rev-list --all` is unaffected.
 
 ## Test obligations
 
@@ -160,16 +218,23 @@ add a sibling in the same file, and add the matching design rows:
    stays green; the `legacy:` cell stays exempt. The assertion that exactly one
    R5 violation fires (`:433-435`) is what pins the separation.
 3. **Tag-only reachability is green.** Commit on a branch, tag it, delete the
-   branch, cite the sha → green. This pins "contained by at least one ref"
-   rather than "on the current branch". Probed in this session: for such a sha
-   `git merge-base --is-ancestor <sha> HEAD` exits **1** while
-   `git for-each-ref --contains <sha>` prints `… commit refs/tags/t1` — so a
+   branch, cite the sha → green. This pins "reachable from at least one ref"
+   rather than "on the current branch". Measured: for such a sha
+   `git merge-base --is-ancestor <sha> HEAD` exits **1** while the sha is a
+   member of `git rev-list --all`
+   (`docs/research/2026-09-01-r5-reachability-options.md` §3) — so a
    `HEAD`-ancestor-only implementation would report a false violation, and this
    test is what catches it.
-4. **The argv guard is unmoved.** `TestR5RefusesALeadingDashCitation`
-   (`internal/verify/r5_argv_test.go`) must still see "is not a revision", which
-   proves the guard still fires ahead of *both* git calls.
-5. **The fast/full matrix** (`internal/verify/verify_test.go:1384-1391`, the
+4. **`refs/remotes`-only reachability is green** — the new case the clause's
+   `refs/remotes` sentence adds. Commit, point a `refs/remotes/origin/*` ref at
+   it, delete every local branch and tag that reaches it, cite the sha → green.
+   Without it, an implementer who narrows the walk to `--branches --tags` ships
+   a false red on the commonest legitimate shape there is: work already on the
+   remote.
+5. **The argv guard is unmoved.** `TestR5RefusesALeadingDashCitation`
+   (`internal/verify/r5_argv_test.go:13`) must still see "is not a revision",
+   which proves the guard still fires ahead of the git calls.
+6. **The fast/full matrix** (`internal/verify/verify_test.go:1384-1390`, the
    `"R5"` seed) is unchanged — R5 stays in the non-fast partition, and this
    test is the executable statement of that.
 
@@ -197,9 +262,12 @@ add a sibling in the same file, and add the matching design rows:
 
 ## Riders at application time
 
-- **`docs/migration-guide.md` §6** (heading at `:202`): the clone command at
-  `:209` changes and the section gains two sentences — the exact text is in the
-  delta below. This is the half of the defect the code cannot fix: without it,
+- **`docs/migration-guide.md` §6** (heading at `docs/migration-guide.md:202`):
+  the clone command at `docs/migration-guide.md:209` changes and the section
+  gains a paragraph — including a sentence on how to read a clone that fails
+  with "possible repository corruption", which is a finding about the *source*
+  repository and not a rehearsal failure. The exact text is in the delta below.
+  This is the half of the defect the code cannot fix: without it,
   the rehearsal keeps validating against a copy that carries objects a real
   remote would drop.
 - **`docs/v0-test-design.md`** (Revision 71 at drafting,
@@ -214,7 +282,8 @@ add a sibling in the same file, and add the matching design rows:
 
 ## Status
 
-Status: **drafted 2026-09-01, not yet accepted** · task **#237** ("R5 accepts
+Status: **drafted 2026-09-01, not yet accepted; revised 2026-09-01 after the
+options research** · task **#237** ("R5 accepts
 store-resolvable but ref-unreachable commits; guide's local-clone rehearsal
 cannot catch it"), homed to epic `pilot-rework` (story S1) · review tier
 **FULL** (plan §5, D-EP7 — mandatory for anything touching the spec).
@@ -234,20 +303,31 @@ After:
 
 > | R5 | Non-`legacy:` commits **resolve and are reachable** (amendment
 > `r5-reachable-not-merely-resolvable`): every cited sha — both endpoints of a
-> range — resolves via `git cat-file` **and** is an ancestor of `HEAD` or is
-> contained by at least one ref (`git for-each-ref --contains`, judged on its
-> output and never on its exit code, which is 0 either way). Store resolution
-> alone is not evidence: a parentless object pointed at by no ref resolves in
-> the local store, is transported by no fetch or clone that negotiates a pack,
-> and is gc-eligible — so a citation the local run blessed goes red on §16's
-> full-history CI checkout and in every fresh clone, which is the failure this
-> clause exists to catch at the source. **Reflog-only survival does not
-> count**: a reflog entry expires and is per-machine, so it is exactly the
-> survival a fresh clone will not reproduce. The two failures carry **two
-> messages** — a token that resolves nowhere keeps the existing "does not
-> resolve", a token no ref contains is reported as reachable from no ref —
-> because the repairs differ: the first is a typo in the cell, the second is an
-> un-pushed or orphaned commit |
+> range — resolves via `git cat-file` **and** is **reachable from at least one
+> ref or from `HEAD`**. The clause fixes the predicate and not the command, so
+> an implementation is free to answer it for every citation in one batch pass.
+> Store resolution alone is not evidence: a parentless object pointed at by no
+> ref resolves in the local store, is transported by no fetch or clone that
+> negotiates a pack, and is gc-eligible — so a citation the local run blessed
+> goes red on §16's full-history CI checkout and in every fresh clone, which is
+> the failure this clause exists to catch at the source. **`refs/remotes`
+> counts**: a commit only a remote-tracking ref reaches is one this repository
+> has evidence is *already on the remote*, which is exactly what CI's clone
+> holds, so excluding remotes would turn the best available published-ness
+> evidence into a false red. **Reflog-only survival does not count**: a reflog
+> entry expires and is per-machine, so it is exactly the survival a fresh clone
+> will not reproduce. The two failures carry **two messages** — a token that
+> resolves nowhere keeps the existing "does not resolve", a token nothing
+> reaches is reported as reachable from no ref — because the repairs differ:
+> the first is a typo in the cell, the second is an **orphaned or
+> rewritten-away** commit. **Stated residue**: reachability is necessary, not
+> sufficient. The rule asks about the commit object's reachability and never
+> about object-graph completeness, so a reachable commit whose tree or blob
+> objects are missing passes here and still cannot be cloned — that is
+> `git fsck`'s subject, not R5's, and a green R5 is not a transport guarantee.
+> Nor is it a claim of published-ness: a commit on a local branch that was
+> never pushed is reachable and green, which is correct, because when a worklog
+> row is written the commit is by definition not yet pushed |
 
 ### 2. `docs/v0-spec.md` §7 — the partition prose
 
@@ -287,10 +367,18 @@ in the established shape:
 > objects, making every rehearsal round structurally blind to it while §16's
 > full-history CI checkout and any negotiated fetch would report the citation
 > red. R5 now requires **resolution and reachability**: each cited sha, both
-> endpoints of a range included, is an ancestor of `HEAD` or is contained by at
-> least one ref, with reflog-only survival explicitly not counting, and the two
-> failures carry two messages because a typo and an un-pushed commit are
-> different repairs. The rule keeps its data source (`worklog.commits`), its
+> endpoints of a range included, is reachable from at least one ref or from
+> `HEAD`, with `refs/remotes` counting — a commit only a remote-tracking ref
+> reaches is already on the remote CI clones from — and reflog-only survival
+> explicitly not counting. The clause states the predicate and not the command,
+> which lets the check land as a batch (one `rev-list --all` walk plus one
+> `cat-file --batch-check` pass over every citation) that is **cheaper than the
+> single check it replaces**. The two failures carry two messages because a
+> typo in the cell and an orphaned or rewritten-away commit are different
+> repairs, and the rule states its own residue: reachability is necessary and
+> not sufficient, a reachable commit with missing tree or blob objects being
+> `git fsck`'s subject rather than R5's, and published-ness being outside the
+> rule entirely. The rule keeps its data source (`worklog.commits`), its
 > `legacy:` exemption and its place outside the fast set — it was git-bound
 > before and is git-bound after — and the guide's rehearsal clone becomes
 > `--no-local` so the rehearsal exercises the transport CI will. No schema
@@ -327,8 +415,16 @@ way does not have this property — see section 8."):
 > along and R5's reachability clause is exercised the way CI will exercise it.
 > `git clone file:///path/to/project` is the equivalent form and forces the
 > same transport.
+>
+> If that clone itself fails — `remote: fatal: bad object …` or
+> `git upload-pack: aborting due to possible repository corruption` — the
+> finding is about the **source repository**, not about the rehearsal: the
+> negotiated transport is asking for objects the source's store does not have.
+> Diagnose it with `git fsck` in the source, repair it there, and clone again.
+> A local copy would have hidden the problem, and a `git push` of the affected
+> branch would have hit the same wall later.
 
-### 5. `docs/v0-test-design.md` — three `TC-WLOG` rows
+### 5. `docs/v0-test-design.md` — four `TC-WLOG` rows
 
 Header revision 71 → 72 with the date of landing. Appended to the
 value-regimes table that holds `TC-WLOG-19`–`TC-WLOG-25`
@@ -336,33 +432,60 @@ value-regimes table that holds `TC-WLOG-19`–`TC-WLOG-25`
 `TC-WLOG-48` (`docs/v0-test-design.md:2001`) — final ids confirmed at landing:
 
 > | TC-WLOG-49 | E-WORKLOG / Invariant (f) × R5 (reachability) | contract | unit | DONE row citing a parentless commit built with `git write-tree` + `git commit-tree` and pointed at by no ref → `verify` → R5 red with the **reachable-from-no-ref** message, not the "does not resolve" one | spec:§7, `#237` |
-> | TC-WLOG-50 | E-WORKLOG / Invariant (f) × R5 (tag-only reachability) | contract | unit | DONE row citing a commit reachable only through a tag (committed on a branch, tagged, branch deleted) → `verify` → R5 green; the case that separates "contained by at least one ref" from "ancestor of `HEAD`" | spec:§7, `#237` |
-> | TC-WLOG-51 | E-WORKLOG / Invariant (f) × R5 (the two messages) | contract | unit | one tracker carrying an unresolvable sha-shaped token, an unreachable-but-resolvable object and a `legacy:` cell → `verify` → exactly two R5 violations, each with its own message, the `legacy:` cell exempt | spec:§7, `#237` |
+> | TC-WLOG-50 | E-WORKLOG / Invariant (f) × R5 (tag-only reachability) | contract | unit | DONE row citing a commit reachable only through a tag (committed on a branch, tagged, branch deleted) → `verify` → R5 green; the case that separates "reachable from at least one ref" from "ancestor of `HEAD`" | spec:§7, `#237` |
+> | TC-WLOG-51 | E-WORKLOG / Invariant (f) × R5 (`refs/remotes` reachability) | contract | unit | DONE row citing a commit reached only by a `refs/remotes/origin/*` ref, no local branch or tag reaching it → `verify` → R5 green; the case that forbids narrowing the walk to `--branches --tags` | spec:§7, `#237` |
+> | TC-WLOG-52 | E-WORKLOG / Invariant (f) × R5 (the two messages) | contract | unit | one tracker carrying an unresolvable sha-shaped token, an unreachable-but-resolvable object and a `legacy:` cell → `verify` → exactly two R5 violations, each with its own message, the `legacy:` cell exempt | spec:§7, `#237` |
 
 A revision history paragraph records the landing in that document's own shape;
 §13's counts are recomputed by `scripts/check-test-design.py`, never by hand.
 
 ### 6. Code — exact shape
 
-- `commitReachable(ctx context.Context, base, ref string) bool` added beside
-  `commitResolves` in `internal/verify/rules_fs.go`; `bytes` added to the
-  import block if not already present.
-- `r5`'s loop gains the second branch and its `rules.Violation` with the
-  message `worklog %s/%d cites %q, which resolves but is reachable from no ref`.
+- In `internal/verify/rules_fs.go`: two helpers replace `commitResolves`
+  (`internal/verify/rules_fs.go:555-561`), which is removed with its call site —
+  one running `git rev-list --all` into a `map[string]struct{}`, one running
+  `git cat-file --batch-check -z` over every collected token spelled
+  `<token>^{commit}` and returning, per token in input order, either the full
+  objectname or a miss. Both keep the existing helpers' fixed-argv, no-shell
+  construction and their `//nolint:gosec` justification comment.
+- `r5` (`internal/verify/rules_fs.go:255-298`) keeps its SQL, its `legacy:`
+  exclusion (`internal/verify/rules_fs.go:260-262`), its `commitRefs` expansion
+  (`internal/verify/rules_fs.go:531-553`) and its leading-dash guard
+  (`internal/verify/rules_fs.go:274-285`); it gathers tokens per row, runs the
+  two commands once for the whole scan, and emits per token either the existing
+  `worklog %s/%d cites %q, which does not resolve` or the new
+  `worklog %s/%d cites %q, which resolves but is reachable from no ref`.
+- `gitPresent` (`internal/verify/rules_fs.go:565-571`) is unchanged and still
+  runs first.
 - Test file changes per the obligations above. Exact line anchors **to be
-  filled at landing** — the file moves under its own edits.
+  filled at landing** — the files move under their own edits.
+
+## Evidence
+
+The design decided here is the one adopted in
+`docs/research/2026-09-01-r5-reachability-options.md`, which measured six
+options against this repository and throwaway ones at git 2.54.0:
+
+- **§1–§2** — the gap re-derived, and the cost table this proposal quotes
+  (93 citation tokens, 3 refs, 606 commits; **0.755 s** for today's shape,
+  **1.634 s** for a per-citation implementation of the new check, **0.029 s**
+  for the batch, and the 1001-ref scaling run).
+- **§3** — the reachability predicates measured against an orphan, a tag-only
+  commit, a detached `HEAD` and a detached linked worktree: the source of
+  "membership in `git rev-list --all`", of the `refs/remotes` inclusion, and of
+  the reflog exclusion.
+- **§4** — what no ref-based predicate catches: the un-pushed-but-reachable
+  case that the over-claim correction removes (§4.1), and the
+  reachable-but-not-transportable case that becomes the rule's stated residue
+  and the guide's `git fsck` sentence (§4.2).
+- **§5–§6** — the option comparison (a new rule id, guide-only, write-time
+  gating and `rev-list --all --objects` each rejected with a reason) and the
+  eight deltas this revision applies.
 
 ## Drafter's notes
 
-1. **`for-each-ref --contains` is O(refs) per citation.** On this repository
-   it is trivial; on a host with thousands of remote-tracking refs it is not,
-   and R5 runs it once per citation that resolves. The `HEAD`-ancestor probe
-   first keeps the common case at one cheap call, but the worst case (many
-   citations on side branches) is real and unmeasured here.
-2. **The tag-only test is load-bearing, not decorative.** An implementer who
+1. **The tag-only test is load-bearing, not decorative.** An implementer who
    reads only the R5 row's first clause could ship `merge-base --is-ancestor`
-   alone; the probe shows that reports a false violation for a tag-only commit.
-   Flagging it because the failure mode is a *false red on legitimate history*.
-3. **The guide edit narrows what the rehearsal proves in one other way,
-   unstated above**: `--no-local` clones are slower on large hosts. Worth the
-   owner knowing before the guide tells every adopter to use one.
+   alone; the measurement shows that reports a false violation for a tag-only
+   commit. Flagging it because the failure mode is a *false red on legitimate
+   history*.

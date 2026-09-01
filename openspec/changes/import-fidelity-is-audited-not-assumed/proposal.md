@@ -9,14 +9,17 @@ in the working tree at drafting, `docs/v0-spec.md:13`; the history's last line
 is "(rev 3.123) → this revision." at `docs/v0-spec.md:1316`) — stated as "next"
 because a sibling S1 amendment may land first. The **primary text lands in
 `docs/migration-guide.md` as riders**: a new section 9, "Definition of Done for
-an import round"; two additions to §4 (`docs/migration-guide.md:93`); and one
-clause added to §8's sufficiency criterion (`docs/migration-guide.md:316-319`).
-No code change, no schema change, no verb change, no verify rule change.
+an import round" — including the instruction to put a runnable criterion naming
+the audit document on the adoption epic, which is what makes `epic close` refuse
+without it; two additions to §4 (`docs/migration-guide.md:93`); and one clause
+added to §8's sufficiency criterion (`docs/migration-guide.md:316-319`).
+No code change, no schema change, no verb change, no verify rule change — the
+criterion uses `criteria add` and `epic close` exactly as they already behave.
 
 ## Why
 
 **Every check used to close an import story is structural.** Task **#236**'s
-create event, in the tracked trail at `.selftracked/dump.sql:1837`, states the
+create event, in the tracked trail at `.selftracked/dump.sql:1838`, states the
 finding from the 2026-08-31 import-verification round (V-2 blocker, with V-3,
 V-14 and V-15 as its systemics):
 
@@ -33,6 +36,15 @@ Those two counts are the shape of the hole: **48 of 48** imported DONE stories
 carried no `dod`, and **7** carried no commit evidence — the second set being
 permanently outside R5, which reads only non-`legacy:` cells it can resolve.
 Nothing was red anywhere.
+
+One correction to the quoted note, made here rather than in the trail it is
+quoted from: `verify`'s table carries **16 rule rows**, not 17 — R1–R13 and
+R15–R17, with R14 folded into R1 and the row saying so
+(`docs/v0-spec.md:2538`). The count in the quote is the reporter's; every count
+this amendment states in its own voice is 16. The finding is unaffected: none
+of the 16 reads detail text, and the only text-reading rule, R17, judges form —
+control characters, UTF-8 validity, identifier grammar, date shape — never
+meaning (`docs/v0-spec.md:2553`).
 
 **The structural checks are structural by design, not by oversight.** R6 asks
 "DONE story ⇔ DONE worklog row with commits, both directions"
@@ -79,8 +91,9 @@ only person who could notice is the one who derived it.
 
 ## What changes
 
-Nothing executable. One spec bullet names the boundary; the guide gains the
-procedure that sits on the far side of it.
+No code changes. One spec bullet names the boundary; the guide gains the
+procedure that sits on the far side of it, plus one instruction that wires the
+procedure's output into a close condition the existing verbs already execute.
 
 1. **Spec §10 states the boundary.** Import's refusals and `verify`'s rules are
    structural — counts, bounds, refusals, R5's resolution, R6's
@@ -97,6 +110,20 @@ procedure that sits on the far side of it.
 4. **§8's sufficiency criterion gains one clause** — "and the fidelity audit
    passed" — so the handoff's own done-test cannot be satisfied by the
    count-level table alone.
+5. **The audit's existence becomes an executable close condition.** The guide
+   instructs the adopter to put a runnable criterion on the adoption epic —
+   `criteria add <slug> --text '$ test -f <path of the audit document>'` —
+   before the import story closes. `criteria check` **executes** every
+   `$ `-prefixed criterion (`docs/v0-spec.md:2373`) and `epic close` refuses
+   unless it passes for every runnable criterion
+   (`docs/v0-spec.md:2425-2427`), so a missing audit document blocks the close
+   with a non-zero exit rather than with a reviewer's attention. This is the
+   only enforcement available without new code, and its two limits are stated
+   rather than glossed: the criterion must be **authored before the close** —
+   nothing forces it to exist — and it binds only epics **this tracker
+   closes**, since an epic arriving CLOSED through `import` never passed the
+   gate (`docs/v0-spec.md:2552`). The adoption epic is created live, which is
+   why it is inside the gate.
 
 ### Placement of the new guide section — the choice and its reason
 
@@ -120,16 +147,39 @@ The values below — the sample floor, the percentage, the fail-list — are
 than as "an adequate sample" because an unstated sample size is the shape of
 the defect this protocol exists to close.
 
-1. **Actor.** The audit is run by someone who did **not** author the corpus and
-   has **not** read the derivation notes — a fresh-context agent or a second
-   person. The deriver's own re-reading is not an audit: it re-runs the
-   judgement that produced the corpus.
+1. **Actor, defined as an input set.** The auditor is **given** the source prose
+   and the imported corpus (or the dump rendered from it), and is **not given**
+   anything from the derivation: no derivation notes, no mapping table, no
+   session transcript, no conversation with the deriver. The auditor is not the
+   person or agent that authored the corpus. Freshness is stated this way — as
+   what was handed over — because that is the only form an agent can be held to
+   and the only one the audit record can name; it is the same construction §8's
+   sufficiency criterion already uses for its handoff test ("a fresh-context
+   agent given **ONLY the handoff**", `docs/migration-guide.md:316-319`). The
+   deriver's own re-reading is not an audit: it re-runs the judgement that
+   produced the corpus.
 2. **Sample.** At least **20 rows or 10 % of the corpus, whichever is larger**,
-   drawn by a **stated rule** — for example, every k-th row in table order from
-   a stated offset — **stratified** so that every table with rows contributes at
-   least one row, and so that **every DONE story is included when there are 20
-   or fewer of them**. The sample list is written down **before** checking
-   starts; a sample chosen while checking is a sample chosen for its answer.
+   drawn by a **stated rule**: `shasum -a 256` the corpus file, take its leading
+   hex digits mod k as the offset, and sample every k-th row in table order from
+   there. The seed is a public property of the artefact being audited, so the
+   sample is **recomputable by the reviewer** and cannot have been chosen after
+   the answers were known — which is the only useful half of a tool-emitted
+   sample, obtained with no new flag and no new verb. The draw is
+   **stratified** so that every table with rows contributes at least one row,
+   and so that **every DONE story is included when there are 20 or fewer of
+   them**. The sample list is written down **before** checking starts; a sample
+   chosen while checking is a sample chosen for its answer.
+
+   **What 20 buys, stated so the number is defended rather than asserted.** For
+   a defect present at rate `p`, a sample of `n` catches at least one with
+   probability `1 − (1 − p)^n`: at n = 20 that is about **88 %** for a 10 %
+   defect rate. Read the other way, a **clean** sample of 20 bounds the true
+   defect rate at roughly **15 %**, not at zero — 29 rows would bound it at
+   10 %, 59 at 5 %. The floor is therefore about *scattered* defects. The defect
+   this protocol exists for was **systematic** — 48 of 48 — and a systematic
+   defect shows at n = 1, which is why the load-bearing clauses are the
+   stratification and the per-field completeness of part 3, not the size of the
+   sample.
 3. **Check.** For each sampled row the auditor locates the source prose it came
    from and compares **every field that carries meaning** — title, status,
    `dod`, `commits`, dates, note — recording **match / mismatch /
@@ -141,20 +191,40 @@ the defect this protocol exists to close.
    sample**. Mismatches confined to wording pass, with the list recorded. The
    asymmetry is deliberate — a reworded note is a transcription artefact, a
    wrong status or a wrong commit range is a false record of what happened.
-5. **Record.** The sample, the per-row results and the verdict are saved as a
-   **dated document** alongside the corpus's derivation notes, and the import
-   story's `gate`/`review` fields cite it. An audit whose result lives only in a
-   session is not evidence.
+5. **Record, and one criterion that refuses without it.** The sample, its
+   derivation (the corpus hash and the offset it produced), the per-row results
+   and the verdict are saved as a **dated document** alongside the corpus's
+   derivation notes, and the import story's `gate`/`review` fields cite it. An
+   audit whose result lives only in a session is not evidence. Before the
+   import story closes, the adoption epic carries a runnable criterion naming
+   that document's path —
+   `criteria add <slug> --text '$ test -f <path of the audit document>'` — so
+   the document's absence is caught by a **command**: `criteria check` executes
+   every `$ `-prefixed criterion (`docs/v0-spec.md:2373`) and `epic close`
+   refuses unless it passes for every runnable one
+   (`docs/v0-spec.md:2425-2427`). Its limits are part of the protocol, not
+   footnotes to it: the criterion proves the document **exists**, never that its
+   content is honest; it must be authored before the close, and nothing forces
+   an adopter to author it; and it binds only an epic **this tracker closes** —
+   an epic that arrived CLOSED through `import` never passed the gate
+   (`docs/v0-spec.md:2552`). The adoption epic is created live, so it is inside
+   the gate.
 6. **DONE stories carry their evidence, and the residue is counted.** An
    imported DONE story carries a `dod` whenever the source states or implies
-   what closed it; where the source does not, `dod` is set **explicitly** to
-   `legacy: not recorded in the source` rather than left empty, so an absent
-   DoD is a recorded fact and not an omission. Its DONE worklog row cites the
-   commits that did the work when they are recoverable, and a `legacy:` cell
-   with its reason otherwise. The fidelity table reports **two counts** — "DONE
-   stories whose `dod` is the `legacy:` placeholder" and "DONE stories on
+   what closed it. Where the source does not, `dod` may be set to
+   `legacy: not recorded in the source` — **permitted, not required**: it is a
+   convention no verb supports, `show` renders any non-empty `dod` as a
+   Definition of Done (`docs/v0-spec.md:2363`), and requiring it would write N
+   identical strings into a dump that is published and permanent. The fact it
+   would record is already recorded twice over — by part 3's *unverifiable*
+   verdict, with the row named, and by the counts below. Its DONE worklog row
+   cites the commits that did the work when they are recoverable, and a
+   `legacy:` cell with its reason otherwise. The fidelity table reports **two
+   counts** — "DONE stories whose `dod` is empty" and "DONE stories on
    `legacy:` commits" — so the unverifiable residue is a number a reviewer
-   reads, not something they find by accident.
+   reads, not something they find by accident. The first count is on emptiness
+   rather than on the placeholder precisely because the placeholder is
+   optional: an empty `dod` is the fact that needs a number.
 
 ## What does not change
 
@@ -171,13 +241,25 @@ the defect this protocol exists to close.
 - **§8's fidelity table survives.** The count-level table is not replaced; it
   gains two counts (protocol part 6) and one clause on the criterion that
   consumes it.
+- **`criteria` and `epic close` are used, not changed.** Protocol part 5's
+  criterion is an ordinary `criteria add` on an ordinary epic, executed by the
+  `criteria check` engine that already runs `$ `-prefixed criteria
+  (`docs/v0-spec.md:2373`) at the close condition that already exists
+  (`docs/v0-spec.md:2425-2427`). No verb learns anything, and no rule does.
+- **No new `verify` rule.** Counting DONE stories with an empty `dod` inside
+  `verify` was considered and is not proposed here: an advisory rule refuses
+  nothing (`docs/v0-spec.md:2552`), so it would buy the same visibility the
+  fidelity table's two counts already buy, at the cost of a rule id, code, a
+  red fixture and a test-design rider. It stays a candidate for natively
+  authored rows, which the guide never sees, and belongs to a task of its own.
 - **The `--legacy` relaxations are untouched** (`docs/migration-guide.md:182`):
   the protocol asks an author to *record* what is unrecoverable, never to
   fabricate it.
 
 ## Status
 
-Status: **drafted 2026-09-01, not yet accepted** · task **#236** ("Import has
+Status: **drafted 2026-09-01, not yet accepted; revised 2026-09-01 after the
+options research** · task **#236** ("Import has
 no fidelity gate: structural checks pass while the imported rows misstate the
 prose"), homed to epic `pilot-rework` (story S1) · review tier **FULL** (plan
 §5, D-EP7 — mandatory for anything touching the spec).
@@ -207,11 +289,17 @@ bullet that ends "…teach a wrong model of what `git clone` does."
 >   discipline and not a schema gate by §2's own definition, because no check
 >   distinguishes a command from prose. The content gate is therefore a
 >   **documented procedure, not verb logic** — the migration guide's fidelity
->   protocol: an independent sampled prose-versus-row audit by an actor who did
->   not author the corpus, with a stated sample rule, a recorded per-field
->   verdict and a dated record the import story's `gate`/`review` fields cite.
->   It is part of an import round's definition of done, and a round closed
->   without it has been checked for shape only.
+>   protocol: an independent sampled prose-versus-row audit by an actor given
+>   the source prose and the corpus and nothing from the derivation, with a
+>   sample rule whose offset is derived from the corpus's own hash so the
+>   reviewer can recompute it, a recorded per-field verdict and a dated record
+>   the import story's `gate`/`review` fields cite. It is part of an import
+>   round's definition of done, and a round closed without it has been checked
+>   for shape only. **One half of it is executable**: the guide has the adopter
+>   put a runnable criterion naming the audit document's path on the adoption
+>   epic, so `epic close`'s condition (3) refuses while the document is absent —
+>   existence by command, content by review. That gate reaches only epics this
+>   tracker closes; one arriving CLOSED through `import` never passed it.
 
 ### 2. `docs/v0-spec.md` — status line and revision history
 
@@ -228,13 +316,21 @@ closing line "(rev 3.123) → this revision." (`docs/v0-spec.md:1316`) becomes:
 > a **documented procedure and not verb logic**, because §2 already settles
 > that story DoD is authoring discipline rather than a schema gate. The
 > procedure itself is the migration guide's new fidelity protocol — an
-> independent sampled prose-versus-row audit by an actor who did not author the
-> corpus, a stated sample rule, a per-field match/mismatch/unverifiable
-> verdict, a dated record the import story's `gate`/`review` fields cite, and
-> two counted residue figures so an unfilled `dod` is a number rather than an
-> omission — with §4 gaining the authoring expectations for a DONE story's
-> `dod` and commits and §8's sufficiency criterion gaining the clause that the
-> audit passed. No code change, no schema change, no verb change, no verify
+> independent sampled prose-versus-row audit by an actor given the source prose
+> and the corpus and nothing from the derivation, a sample whose offset is
+> derived from the corpus file's SHA-256 so the reviewer can recompute it and
+> whose floor is stated with what it does and does not buy, a per-field
+> match/mismatch/unverifiable verdict, a dated record the import story's
+> `gate`/`review` fields cite, and two counted residue figures — DONE stories
+> whose `dod` is empty, and DONE stories on `legacy:` commits — so an unfilled
+> `dod` is a number rather than an omission. The document's **existence** is
+> enforced by a command rather than by attention: the guide has the adopter put
+> a runnable criterion naming its path on the adoption epic, and `epic close`
+> refuses while `criteria check` cannot pass it; its content stays a reviewer's
+> subject, and an epic arriving CLOSED through `import` is outside the gate.
+> §4 gains the authoring expectations for a DONE story's `dod` and commits and
+> §8's sufficiency criterion gains the clause that the audit passed. No code
+> change, no schema change, no verb change, no verify
 > rule change: R5 and R6 stay structural and no rule learns to read prose
 > (`import-fidelity-is-audited-not-assumed`, §10; task **#236**, from the
 > 2026-08-31 import-verification round)
@@ -255,16 +351,40 @@ paragraph (`docs/migration-guide.md:322-328`):
 > pass **and** the content has been audited by someone other than the person who
 > derived it.
 >
+> **What enforces what, plainly.** One thing here is executable and the rest is
+> not. Part 5 has you add a runnable criterion naming the audit document's path
+> to the adoption epic, so `epic close` refuses while that document is missing —
+> that is a command, and it checks **existence only**. Whether the audit was
+> honestly conducted, and whether its verdict was right, is a reviewer's
+> judgement reading the document and the import story's `gate`/`review` fields.
+> Nothing lints this guide, so the rest of this section is discipline you keep,
+> not a gate you pass.
+>
 > **1. Actor.** The audit is run by an auditor who did not author the corpus and
-> has not read the derivation notes — a fresh-context agent or a second person.
-> The deriver re-reading their own work re-runs the judgement that produced it.
+> who is **given** the source prose and the imported corpus (or the dump) and
+> **nothing from the derivation** — no derivation notes, no mapping table, no
+> session transcript, no walkthrough from the deriver. Stating it as an input
+> set is what makes it checkable: the audit record can name what was handed
+> over, where "has a fresh mind" names nothing. The deriver re-reading their own
+> work re-runs the judgement that produced it.
 >
 > **2. Sample.** At least **20 rows, or 10 % of the corpus, whichever is
-> larger**, drawn by a **stated rule** (for example: every k-th row in table
-> order, from a stated offset), **stratified** so every table with rows
-> contributes at least one, and so that **every DONE story is in the sample when
-> there are 20 or fewer of them**. Write the sample list down **before**
-> checking starts.
+> larger**, drawn by a **stated rule**: `shasum -a 256` the corpus file, take
+> its leading hex digits mod k as the offset, and take every k-th row in table
+> order from there. Record the hash and the offset — the reviewer recomputes
+> them, which is what stops a sample from being chosen after its answers are
+> known. **Stratify** so every table with rows contributes at least one, and so
+> that **every DONE story is in the sample when there are 20 or fewer of them**.
+> Write the sample list down **before** checking starts.
+>
+> Twenty is a floor with a known reach: it catches a defect present in 10 % of
+> rows about **88 %** of the time, and a clean twenty bounds the real defect
+> rate near **15 %**, not at zero (29 rows would bound it at 10 %, 59 at 5 %).
+> Raise it if you want a tighter bound. The systematic defects this section
+> exists for — a derivation script that dropped a field, a prose convention read
+> the wrong way — show up at the first row that has them, which is why the
+> stratification and the per-field completeness below matter more than the
+> number.
 >
 > **3. Check.** For each sampled row, find the source prose it came from and
 > compare every field that carries meaning — title, status, `dod`, `commits`,
@@ -278,21 +398,40 @@ paragraph (`docs/migration-guide.md:322-328`):
 > reworded note is a transcription artefact; a wrong status or commit range is a
 > false record of what happened.
 >
-> **5. Record.** Save the sample, the per-row results and the verdict as a dated
-> document alongside the corpus's derivation notes, and cite it from the import
-> story's `gate`/`review` fields. An audit whose result lives only in a session
-> is not evidence.
+> **5. Record, and make its absence fail a command.** Save the sample, its
+> derivation (the corpus hash and the resulting offset), the per-row results and
+> the verdict as a dated document alongside the corpus's derivation notes, and
+> cite it from the import story's `gate`/`review` fields. An audit whose result
+> lives only in a session is not evidence.
+>
+> Then make that document a close condition. On the adoption epic, **before the
+> import story closes**:
+>
+> ```sh
+> selftracked criteria add <slug> --text '$ test -f docs/research/<date>-import-fidelity-audit.md'
+> ```
+>
+> `criteria check` executes every criterion whose text starts with `$ `, and
+> `epic close` refuses unless it passes for every runnable criterion — so the
+> epic cannot be closed while the audit document is absent. Two limits, so you
+> do not over-read it: it proves the file **exists** and nothing about what is
+> in it, and it only binds an epic *this* tracker closes — an epic that arrived
+> already CLOSED through `import` never went through that gate. Your adoption
+> epic is created live, so it does.
 >
 > **6. DONE stories carry their evidence, and the residue is counted.** An
 > imported DONE story carries a `dod` whenever the source states or implies what
-> closed it; where the source does not, set `dod` explicitly to
-> `legacy: not recorded in the source` rather than leaving it empty, so a
-> missing DoD is a recorded fact. Its DONE worklog row cites the commits that
-> did the work where they are recoverable and a `legacy:` cell with its reason
-> otherwise. Add two counts to the fidelity table — **DONE stories whose
-> `dod` is the `legacy:` placeholder** and **DONE stories on `legacy:`
-> commits** — so the unverifiable residue is a number a reviewer reads rather
-> than something they find by accident.
+> closed it. Where the source says nothing, leaving `dod` empty is fine; you may
+> instead write `legacy: not recorded in the source`, but it is **not
+> required** — `show` prints any non-empty `dod` as a Definition of Done, and
+> the string lands permanently in a published dump, so a corpus with fifty such
+> stories would carry fifty identical sentences that read like DoDs and are not.
+> The counts below record the same fact without that cost. Its DONE worklog row
+> cites the commits that did the work where they are recoverable and a `legacy:`
+> cell with its reason otherwise. Add two counts to the fidelity table — **DONE
+> stories whose `dod` is empty** and **DONE stories on `legacy:` commits** — so
+> the unverifiable residue is a number a reviewer reads rather than something
+> they find by accident.
 
 ### 4. `docs/migration-guide.md` §4 — the two authoring expectations
 
@@ -311,11 +450,11 @@ After:
 > exists, never whether it is *this* story's work, so cite the commits that
 > actually closed the increment and use a `legacy: <why>` cell where they are
 > not recoverable. The same holds for a DONE story's **`dod`**: fill it from
-> what the source says closed the story, and where the source says nothing,
-> write `legacy: not recorded in the source` rather than leaving the field
-> empty — nothing in the importer or in `verify` reads `dod`, so an empty one is
-> indistinguishable from an absent source statement unless you make the
-> difference explicit. Section 9 is where both are audited.
+> what the source says closed the story. Where the source says nothing, leave
+> the field empty and let the count carry it — nothing in the importer or in
+> `verify` reads `dod`, so section 9 has you report the number of DONE stories
+> whose `dod` is empty rather than write a placeholder into every one of them.
+> Section 9 is where both are audited.
 
 ### 5. `docs/migration-guide.md` §8 — the sufficiency criterion
 
@@ -333,8 +472,11 @@ After:
 > fidelity audit passed**, no improvised recovery and no questions asked. The
 > added clause is not a formality: the table and `verify` are both shape checks,
 > so a handoff that satisfies them alone has been shown to produce the right
-> *number* of rows and nothing about what they say. Validate by actually running
-> one — twice, on two fresh copies — before calling the handoff done.
+> *number* of rows and nothing about what they say. The handoff therefore also
+> carries section 9's close criterion — `criteria add <slug> --text '$ test -f
+> <audit document path>'` on the adoption epic — so a fresh agent following it
+> cannot close the epic on shape alone. Validate by actually running one —
+> twice, on two fresh copies — before calling the handoff done.
 
 ### 6. Riders — checked rather than assumed
 
@@ -349,19 +491,43 @@ After:
 - **`scripts/check-doc-links.sh`** runs at landing: the guide gains one internal
   forward reference (§8 → §9) and §4 gains one (§4 → §9).
 
+## Evidence
+
+The design decided here is the one adopted in
+`docs/research/2026-09-01-import-fidelity-gate-options.md`, which compared eight
+options against the constraints the spec already fixes:
+
+- **§1–§2** — the gap as the record states it, and the four constraints no
+  option may break (no rule reads prose, `docs/v0-spec.md:1405`; a new rule
+  ships with a red fixture; an advisory refuses nothing; `--legacy` relaxes
+  exactly three things; a published dump is permanent).
+- **§3 A, B, F, H** — the deltas this revision applies to the protocol: the
+  actor clause as an **input set** (H), the SHA-256-derived sample offset as a
+  recipe rather than as a new flag (B), and the sample-size calibration and its
+  limit (F).
+- **§3 E** — the runnable criterion on the adoption epic, with the close
+  condition it leans on (`docs/v0-spec.md:2425-2427`, `docs/v0-spec.md:2373`)
+  and both of its limits (`docs/v0-spec.md:2552`).
+- **§3 C, D, G** — the three rejections this proposal now states rather than
+  leaves implicit: an advisory `verify` rule (visibility already bought, at the
+  cost of a rule), a door-level `import` refusal (a fourth relaxation, and
+  permanent boilerplate), and a **required** `dod` placeholder — demoted to
+  permitted, with the residue count moved onto emptiness.
+- **§4** — the decision (A amended, plus E) and the eight deltas, of which this
+  revision applies seven; the eighth, `docs/v0-spec.md:1405`'s unbacked
+  "PROMPT.md-enforced" claim, is out of this amendment's scope and is a task.
+
 ## Drafter's notes
 
-1. **The sample floor is guessable, not derived.** "20 rows or 10 %" has no
-   evidence behind it in this repository — it is a stated number chosen so the
-   rule is checkable, which is better than "an adequate sample" but is not the
-   same as calibrated. Whatever the owner picks, the property that matters is
-   that it is written down.
-2. **Nothing enforces this.** The protocol lives in a guide with no doc-lint
-   over it (§17's deferred lint core), so its only enforcement is the reviewer
-   who reads the import story's `gate`/`review` fields — the same class of
-   actor that closed the observed round on structural checks. Part 5's "cite the
-   dated record" is the thin thread the whole gate hangs from.
-3. **`legacy: not recorded in the source` in `dod` is a new convention** with
-   no verb support and no grammar behind it, unlike `commits`' `legacy:` form
-   which R5 skips by name. It is prose in a prose field; a later reader could
-   reasonably mistake it for a real DoD. Worth the owner's eye.
+1. **Nothing enforces the protocol's *content*.** The audit document's
+   existence is now a command (part 5's criterion), but the guide itself has no
+   doc-lint over it (§17's deferred lint core, `docs/v0-spec.md:4201-4212`), so
+   whether the audit was honestly conducted still rests on the reviewer who
+   reads the import story's `gate`/`review` fields — the same class of actor
+   that closed the observed round on structural checks. The criterion converts
+   "someone must notice the audit is missing" into "a command fails"; it does
+   not convert "someone must read it" into anything.
+2. **The criterion is authored by the same actor it constrains.** Nothing forces
+   an adopter to add it, and `$ test -f` passes on an empty file. It is the
+   strongest gate available without new code, and it is worth the owner knowing
+   that its floor is that low.
