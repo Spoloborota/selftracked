@@ -183,7 +183,9 @@ The design is the one adopted in
 ## Status
 
 Status: **drafted 2026-09-02; design ruled by the owner 2026-09-02 (option A of the
-options research); proposal text not yet accepted** · task **#241** ("Importer:
+options research); accepted 2026-09-02; applied 2026-09-02 — spec revision 3.128,
+test-design revision 75, applied in the commit that cites #241; its hash is recorded
+here by the bookkeeping commit that follows it** · task **#241** ("Importer:
 duplicate JSON keys in a corpus are last-wins and pass DisallowUnknownFields"), homed to
 epic `pilot-rework` (story S2) · review tier **FULL** (plan §5, D-EP7)
 
@@ -215,3 +217,111 @@ guessing.
    drafting). The §6.2 delta above is an **append** to the `import` cell, so if a
    sibling lands first the anchor is that sibling's final sentence, not the one quoted
    here.
+
+## Application addendum (2026-09-02)
+
+Applied 2026-09-02 — 4 files edited and 1 added: `docs/v0-spec.md`,
+`docs/v0-test-design.md`, `internal/verb/import.go`, this proposal, plus the new
+`internal/verb/import_duplicate_keys_test.go`. The citations below are the **landed**
+ones, re-derived from the edited files after the edits.
+
+1. **Re-anchoring: both spec Before blocks moved, one materially.** This amendment
+   landed **last** of the three S2 siblings. `import-tasks-refuse-a-repeat-corpus`
+   (#239) took revision 3.126 and `worklog-mixed-increments-shape-is-refused` (#240)
+   took 3.127, so this one took **3.128**, not the "next" the draft left open, and its
+   history entry opens `(rev 3.127) →` rather than the drafted `(rev 3.125) →`. The
+   **§6.2 delta's anchor changed**, exactly as the drafter's landing-order note
+   anticipated: the `import` cell's final sentence at landing was #240's "…the md-table
+   reader cannot express an increment at all, so the shape is reachable only from a JSON
+   corpus.", not the drafted one-line-HTML-comment sentence, so the new clause was
+   appended after **that** sentence. Every drafted line number is stale by construction
+   and is superseded by the list below.
+2. **Spec: revision 3.128.** `docs/v0-spec.md:13` reads "DRAFT, revision 3.128 — for
+   owner review."; the history entry opens at `:1433` (`(rev 3.127) → a JSON corpus with
+   a duplicate key is refused:…`) and the history's closing line
+   `(rev 3.128) → this revision.` is at `:1459`. The §6.2 `import` cell is the single
+   table line at `:2522`, its new clause appended at the end after #240's. No other
+   section changed: `docs/v0-entity-state-reference.md` and `docs/migration-guide.md`
+   were re-checked and need none, for the reasons the Riders section states — the
+   refusal writes nothing and moves no entity, and the guide nowhere shows or sanctions
+   a repeated key.
+3. **Test-design: revision 75.** `docs/v0-test-design.md:3` reads "Revision 75,
+   2026-09-02."; the revision-75 paragraph opens at `:1250`; row `TC-IMP-119` landed at
+   `:4164`, in the slot revision 73 reserved for it — between `TC-IMP-118` (`:4163`) and
+   `TC-IMP-120` (`:4165`) — which closes the batch's reservation. §13's figures,
+   recomputed by `scripts/check-test-design.py` and never by hand, read **1831 cases** /
+   `contract` 1605 at `:4451-4452` and `TC-IMP | 120` at `:4466`. The landed row is
+   wider than the drafted one: it names the two red legs' paths (`tasks[0]` and
+   `worklog[0].increments[1]`), the red measurement, and the malformed-corpus leg — the
+   drafted wording is superseded, not silently dropped.
+4. **Code.** The pre-pass is `checkDuplicateJSONKeys`
+   (`internal/verb/import.go:613`), called from `parseJSON` at `:648` — after the
+   `looksJSON` guard and **before** the decoder is built, so a corpus carrying both a
+   duplicate key and an unknown key meets this refusal first, the ordering "What does
+   not change" states. The refusal is at `:637`. The walk is split across a small
+   scanner rather than one function, `make lint` having refused the single-function
+   form at cyclomatic 11 against its ceiling of 10: `jsonScope` (`:487`) is one open
+   container, `dupKeyScan` (`:500`) the stack, and `top`/`open`/`closeScope`/`value`/
+   `step`/`path` (`:504`, `:513`, `:534`, `:542`, `:568`, `:584`) its moves.
+   `DisallowUnknownFields`
+   (`:653`) and the two-tier criteria redirect are untouched, `internal/schema/ddl.sql`
+   was **not** edited, and `go.mod` gained nothing.
+5. **The tokeniser-error decision, and one shape decided at application.** (a) A
+   tokeniser error **discards the finding and returns nil**, leaving the syntax error to
+   `Decode` — the "run the pre-pass only when the document tokenises cleanly" branch of
+   the brief, taken because the alternative maps two different faults onto one message.
+   The walk therefore also **stops where `Decode` stops**, when the top-level value
+   closes, so trailing bytes decide nothing here that they do not decide there; the
+   `nilerr` linter's objection is answered in place with a `//nolint:nilerr` carrying
+   that reason. `TestMalformedCorpusKeepsItsSyntaxRefusal` pins it. (b) **Both** message
+   operands ride `bounded` (§11.1), not the key alone: the path is built from
+   corpus-supplied key names, so bounding the key and echoing the path unbounded would
+   leave the flood door the clause's parenthetical closes. A realistic path
+   (`epics[0].criteria[1]` is 20 runes) is far inside the 40-rune bound and is never
+   clipped. No byte offset is promised or printed, as the normative clause requires.
+   (c) **One ordering consequence, named rather than left general.** Because the
+   pre-pass runs before `Decode`, a duplicate key sitting *inside* an unknown field —
+   `{"tasks":[{"title":"a","x":{"title":"q","title":"r"}}]}` — is reported as
+   `duplicate key "title" in tasks[0].x`, where the pre-amendment door reported
+   `unknown field "x"`, arguably the more actionable message since the whole `x`
+   object is unreachable anyway. Both faults are the author's to fix and the corpus
+   is refused either way; the order is disclosed here so it is not mistaken for a
+   regression. (d) Two post-verification shapes, same landing: the pre-pass reads the
+   corpus through `bytes.NewReader(data)` rather than a second `string(data)` copy (the
+   verifier measured the copy at roughly the corpus's own size in retained heap), and
+   `value()` keeps the key/value phase in step on a duplicate hit even though only
+   the first hit is reported.
+6. **Tests.** New file `internal/verb/import_duplicate_keys_test.go`, five leaves over
+   the shared assertion `assertDuplicateKeyRefused` (`:45`) and the shared green fixture
+   `dupKeyGreenCorpus` (`:29`). TC-IMP-119's red half:
+   `TestImportRefusesADuplicateKeyInATaskRow` (`:79`, `"title"` twice in `tasks[0]`) and
+   `TestImportRefusesADuplicateKeyInANestedIncrement` (`:87`, `"note"` twice two arrays
+   down, asserting the rendered `worklog[0].increments[1]`); both pin the `format` code,
+   exit 1 (`refusal`), the key and the path in the message, and the three assertions the
+   exit code cannot make — zero task, epic and worklog rows after the refused corpus.
+   TC-IMP-119's green half: `TestImportAdmitsARepeatedKeyNameInDifferentObjects`
+   (`:100`) imports one corpus repeating `title` across two **sibling** task rows and
+   `note` across **nesting levels** (a task and two increments), asserting both task rows
+   and both split episodes landed. Two further leaves pin the edges the design names
+   rather than the story: `TestMalformedCorpusKeepsItsSyntaxRefusal` (`:118`) and
+   `TestDuplicateKeyAtTheRootNamesTheTopLevelObject` (`:130`, the root's `the top-level
+   object` wording).
+   **The red legs were measured against the pre-pass disabled**: with the call's
+   condition short-circuited in a working copy of `internal/verb/import.go` — restored
+   from a backup taken before the edit, no git command run — all three duplicate-key
+   leaves fail with "got &lt;nil&gt;", i.e. exit 0, which is the silent last-wins shape
+   itself and not a different failure; the green leaf and the malformed leaf stayed green
+   in that same run, which is what shows they are not measuring the new door.
+7. **No existing test changed.** The full suite passed unmodified both before and after
+   the pre-pass landed: no fixture in the tree carries a duplicate key, which the options
+   research (§3.3) had predicted and the run confirms.
+
+**Gates at landing.** `go build ./...` exit 0; `go vet ./...` exit 0; `go test ./...`
+exit 0; `gofmt -l internal/` exit 0 (no file listed); `make lint` exit 0 (0 issues);
+`make gates` exit 0 — which includes `scripts/check-test-design.py` (1831 cases) and
+`scripts/check-doc-links.sh`; `bash scripts/check-doc-links.sh` exit 0 ("all relative
+links resolve"); `./bin/selftracked verify` exit 0, reporting `verify full: 0
+violation(s), 18 advisory`.
+
+**Verification.** A FULL-tier critic round is owed at landing per plan §5 / D-EP7; the
+evidence belongs on the tracker's story S2 of epic `pilot-rework`.

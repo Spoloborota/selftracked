@@ -1,6 +1,7 @@
 package verb
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -480,9 +481,176 @@ func looksJSON(data []byte) bool {
 	return strings.HasPrefix(strings.TrimSpace(string(data)), "{")
 }
 
+// jsonScope is one open container in the duplicate-key pre-pass. An object
+// carries the keys seen in it so far and whether the next token is a key; an
+// array carries its element counter. Both carry the segment they contribute to
+// the refusal's path.
+type jsonScope struct {
+	object     bool
+	keys       map[string]struct{}
+	pendingKey string
+	wantKey    bool
+	index      int
+	seg        string
+}
+
+// dupKeyScan walks a corpus's tokens keeping a STACK of open containers,
+// because the corpus nests objects inside arrays (`epics[].criteria[]`,
+// `worklog[].increments[]`) and the same key name in a sibling or a nested
+// object is lawful. Only a key repeated inside ONE object is the defect.
+type dupKeyScan struct {
+	stack []jsonScope
+}
+
+func (s *dupKeyScan) top() *jsonScope {
+	if len(s.stack) == 0 {
+		return nil
+	}
+	return &s.stack[len(s.stack)-1]
+}
+
+// open pushes a container, taking its path segment from the parent it hangs
+// under: the pending key under an object, the element index under an array.
+func (s *dupKeyScan) open(object bool) {
+	seg := ""
+	if top := s.top(); top != nil {
+		if top.object {
+			seg = "." + top.pendingKey
+		} else {
+			seg = "[" + strconv.Itoa(top.index) + "]"
+			top.index++
+		}
+	}
+	sc := jsonScope{object: object, seg: seg}
+	if object {
+		sc.keys = map[string]struct{}{}
+		sc.wantKey = true
+	}
+	s.stack = append(s.stack, sc)
+}
+
+// closeScope pops the finished container and hands the parent back its turn:
+// in an object the next token is a key again, in an array the element that
+// just closed was counted when it opened.
+func (s *dupKeyScan) closeScope() {
+	s.stack = s.stack[:len(s.stack)-1]
+	if top := s.top(); top != nil && top.object {
+		top.wantKey = true
+	}
+}
+
+// value takes a non-delimiter token and reports the key it repeats, if any.
+func (s *dupKeyScan) value(tok json.Token) (string, bool) {
+	top := s.top()
+	if top == nil {
+		return "", false
+	}
+	if !top.object {
+		top.index++
+		return "", false
+	}
+	if !top.wantKey {
+		top.wantKey = true
+		return "", false
+	}
+	key, _ := tok.(string)
+	if _, seen := top.keys[key]; seen {
+		// Keep the key/value phase in step even though only the first hit is
+		// reported: a later reader of the walk must not inherit a stale phase.
+		top.pendingKey, top.wantKey = key, false
+		return key, true
+	}
+	top.keys[key] = struct{}{}
+	top.pendingKey = key
+	top.wantKey = false
+	return "", false
+}
+
+// step advances the walk by one token. It reports the key that token repeats,
+// if any, and whether the top-level value has just closed — the walk stops
+// where `Decode` stops, so trailing bytes decide nothing here either.
+func (s *dupKeyScan) step(tok json.Token) (string, bool, bool) {
+	d, isDelim := tok.(json.Delim)
+	if !isDelim {
+		key, dup := s.value(tok)
+		return key, dup, false
+	}
+	if d == '{' || d == '[' {
+		s.open(d == '{')
+		return "", false, false
+	}
+	s.closeScope()
+	return "", false, len(s.stack) == 0
+}
+
+// path renders the open containers as `tasks[2]` or `epics[0].criteria[1]`.
+// The root object has no segment to render, so it is named in words.
+func (s *dupKeyScan) path() string {
+	var b strings.Builder
+	for _, sc := range s.stack {
+		b.WriteString(sc.seg)
+	}
+	p := strings.TrimPrefix(b.String(), ".")
+	if p == "" {
+		return "the top-level object"
+	}
+	return p
+}
+
+// checkDuplicateJSONKeys walks the corpus once BEFORE it is decoded and
+// refuses the first key repeated inside one object (§6.2; amendment
+// `corpus-json-refuses-duplicate-keys`). `DisallowUnknownFields` rejects a key
+// with NO matching field and says nothing about a KNOWN field written twice,
+// which encoding/json resolves last-wins — so a corpus carrying `"title"`
+// twice imported its second value at exit 0, the first value reaching no
+// column and nothing downstream able to report it.
+//
+// A tokeniser error is NOT this door's to report: the walk drops whatever it
+// found and returns nil, leaving the syntax error to `Decode`, so a malformed
+// corpus meets exactly one message and it is the one it already met. The walk
+// therefore also stops where `Decode` stops — when the top-level value closes
+// — and trailing bytes decide nothing here that they do not decide there.
+//
+// Both operands ride `bounded` (§11.1): a JSON key has no length limit, and
+// the path is built from those same keys, so an unbounded echo would let a
+// corpus paste an arbitrary payload into a reading agent's context.
+func checkDuplicateJSONKeys(data []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	var s dupKeyScan
+	var dupKey, dupPath string
+	found := false
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			//nolint:nilerr // a tokeniser error is the decoder's to report,
+			// not this door's: the walk drops what it found so a malformed
+			// corpus meets exactly one message, the one `Decode` already gave.
+			return nil
+		}
+		key, dup, done := s.step(tok)
+		if dup && !found {
+			dupKey, dupPath, found = key, s.path(), true
+		}
+		if done {
+			break
+		}
+	}
+	if !found {
+		return nil
+	}
+	return refuse("format", "invalid import JSON: duplicate key %q in %s",
+		bounded(dupKey), bounded(dupPath))
+}
+
 func parseJSON(data []byte) (corpus, error) {
 	if !looksJSON(data) {
 		return corpus{}, refuse("format", "--format json but the file does not begin with a JSON object")
+	}
+	// The pre-pass runs before the decoder and answers a different question
+	// than `DisallowUnknownFields` does; a corpus carrying both faults meets
+	// the duplicate-key refusal first (§6.2).
+	if err := checkDuplicateJSONKeys(data); err != nil {
+		return corpus{}, err
 	}
 	var c corpus
 	dec := json.NewDecoder(strings.NewReader(string(data)))
