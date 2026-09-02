@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/ref"
 	"github.com/Spoloborota/selftracked/internal/schema"
@@ -155,14 +156,42 @@ func r7(ctx context.Context, db schema.Queryer) ([]Violation, error) {
 	return collect(rows, out, "R7", "task #%v points dup_of at #%v, itself DUPLICATE (chain)")
 }
 
+// The R8 fingerprint exemption's two literals (§7; amendment
+// import-tasks-refuse-a-repeat-corpus): the event name `import` rows carry,
+// and the prefix a corpus fingerprint opens with.
+const (
+	evImport           = "import"
+	corpusEntityPrefix = "corpus:"
+	corpusHexDigits    = 64
+)
+
+// isCorpusFingerprint reports whether entity is EXACTLY `corpus:` followed by
+// 64 lowercase hex digits — the grammar §6.2's guard writes and §7's R8 exempts
+// from the existence half. Narrow on purpose: a token that merely starts with
+// the prefix names no fingerprint and stays R8's business.
+func isCorpusFingerprint(entity string) bool {
+	hexDigits, ok := strings.CutPrefix(entity, corpusEntityPrefix)
+	if !ok || len(hexDigits) != corpusHexDigits {
+		return false
+	}
+	for _, c := range hexDigits {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
 // r8: every events.entity resolves — §4 grammar plus existence.
 func r8(ctx context.Context, db schema.Queryer) ([]Violation, error) {
 	// paths/config/gate-skip events are instance-scoped: their entity
 	// carries the affected token verbatim (or, for gate-skip, a fixed
 	// instance token), not a §4 reference (spec §5.9, R8 carve-out;
-	// amendments instance-scoped-events-and-r8, gate-skip-joins-the-r8-carve-out).
+	// amendments instance-scoped-events-and-r8, gate-skip-joins-the-r8-carve-out,
+	// and — scoped by event type AND token — import-tasks-refuse-a-repeat-corpus).
 	rows, err := db.QueryContext(ctx,
-		`SELECT seq, entity FROM events WHERE event NOT IN ('paths', 'config', 'gate-skip') ORDER BY seq`)
+		`SELECT seq, entity, event FROM events
+		 WHERE event NOT IN ('paths', 'config', 'gate-skip') ORDER BY seq`)
 	if err != nil {
 		return nil, fmt.Errorf("R8: %w", err)
 	}
@@ -170,9 +199,19 @@ func r8(ctx context.Context, db schema.Queryer) ([]Violation, error) {
 	var out []Violation
 	for rows.Next() {
 		var seq int64
-		var entity string
-		if err := rows.Scan(&seq, &entity); err != nil {
+		var entity, event string
+		if err := rows.Scan(&seq, &entity, &event); err != nil {
 			return nil, fmt.Errorf("R8: %w", err)
+		}
+		// The corpus fingerprint an `import` row records names no entity: it
+		// is the SHA-256 of a corpus's bytes, §6.2's re-import guard key. The
+		// exemption is a SHAPE CHECK and not a skip — an `import` row whose
+		// entity merely starts `corpus:` is judged as any other reference —
+		// and it is qualified by the event name so the importer's own `#NN`
+		// and `epic:SLUG` rows, and a genuine artifact of class `corpus`,
+		// all stay in scope.
+		if event == evImport && isCorpusFingerprint(entity) {
+			continue
 		}
 		r, err := ref.Parse(entity)
 		if err != nil {

@@ -283,7 +283,11 @@ condition, so a corpus that omits an epic from its `epics` list and
 merely references the slug from a story, a task or a worklog row lands
 those children under the closed epic and exits 0. (A corpus that
 re-declares the epic is refused `epic-exists`; the seam is exactly the
-children-only shape.)
+children-only shape.) The repeat this section sanctions is a **delta**
+round, and it is the corpus that differs: re-running an **unmodified**
+corpus file is refused `corpus-already-imported`, the whole batch
+rejected before any row is written, because the importer fingerprints
+the corpus bytes and a task row has no natural key to collide on.
 
 The result is an **R16 advisory** — a CLOSED epic no longer satisfying
 the conditions it was closed on. Two consequences worth stating

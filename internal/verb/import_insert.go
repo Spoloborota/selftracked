@@ -390,6 +390,10 @@ func validateAll(field string, values ...string) error {
 func (im *importer) insert(ctx context.Context, tx *sql.Tx,
 	c corpus, episodes []resolvedEpisode, tasks []resolvedTask,
 ) ([]Event, error) {
+	corpusEvent, err := im.guardRepeatCorpus(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	if err := im.insertPaths(ctx, tx, c.Paths); err != nil {
 		return nil, err
 	}
@@ -407,7 +411,47 @@ func (im *importer) insert(ctx context.Context, tx *sql.Tx,
 	if err != nil {
 		return nil, err
 	}
-	return append(taskEvents, epicEvents(c.Epics, c.Stories, sourceMap)...), nil
+	// The fingerprint row is PREPENDED: it records the corpus the same
+	// transaction just wrote, ahead of the per-task and per-epic import rows.
+	events := append([]Event{corpusEvent}, taskEvents...)
+	return append(events, epicEvents(c.Epics, c.Stories, sourceMap)...), nil
+}
+
+// guardRepeatCorpus is the first statement of the insert path (§6.2, §10.1;
+// amendment import-tasks-refuse-a-repeat-corpus). A corpus whose fingerprint
+// already carries an `import` events row was imported into this instance
+// before, and the whole batch is refused before any row is written — the
+// `worklog-exists` shape exactly, and for the same reason: a task row has no
+// natural key and no uniqueness constraint, so a corpus run twice inserted
+// every task it declared a second time at exit 0.
+//
+// It returns the events row that records THIS corpus. Check and record share
+// the import's own transaction, so a refused corpus records nothing and a
+// committed one is recorded exactly once. The lookup is an equality on the
+// indexed `events.entity` (§5.9), qualified by the event name because the
+// prefix is a naming convention in a shared column and not a table of its own.
+func (im *importer) guardRepeatCorpus(ctx context.Context, tx *sql.Tx) (Event, error) {
+	entity := corpusEntityPrefix + im.fingerprint
+	var at string
+	err := tx.QueryRowContext(ctx,
+		`SELECT at FROM events WHERE entity = ? AND event = ?`, entity, evImport).Scan(&at)
+	switch {
+	case err == nil:
+		// The base name rides `bounded` on the rule every corpus-supplied
+		// value in a refusal message rides (§11.1); `at` is a stored canonical
+		// timestamp and is quoted whole.
+		return Event{}, refuse("corpus-already-imported",
+			"corpus %s was already imported at %s; importing it again would insert "+
+				"every task it declares a second time", bounded(im.corpusName), at)
+	case errors.Is(err, sql.ErrNoRows):
+	default:
+		return Event{}, fmt.Errorf("corpus fingerprint: %w", err)
+	}
+	return Event{
+		Entity: entity,
+		Event:  evImport,
+		Detail: fmt.Sprintf("%s corpus %s", im.corpusFormat, bounded(im.corpusName)),
+	}, nil
 }
 
 func (im *importer) insertPaths(ctx context.Context, tx *sql.Tx, paths []pathRow) error {

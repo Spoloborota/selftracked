@@ -32,6 +32,10 @@ stderr 'first commit'
 # The back door still reads the front door's rows out: verify is GREEN.
 expectexit 0 selftracked verify
 
+# The corpus fingerprint row the import recorded (a `corpus:<sha256>` events
+# entity) is inside R8's carve-out on both partitions: --fast runs DBOnly too.
+expectexit 0 selftracked verify --fast
+
 # INV-548: a future-dated row fails the whole import, naming the offending row.
 expectexit 1 selftracked import --legacy --file future.json
 stderr 'future'

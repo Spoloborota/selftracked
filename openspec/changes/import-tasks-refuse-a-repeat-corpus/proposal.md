@@ -219,10 +219,10 @@ cross-batch `dup_of` case that refutes the mis-link framing), **§1.1** (the spe
 
 ## Status
 
-Status: **drafted 2026-09-02; design ruled by the owner 2026-09-02 (option A of the options
-research); proposal text not yet accepted** · task **#239** ("Importer: task inserts have no
-collision guard on re-import, and dup_of resolves as a raw task id"), homed to epic
-`pilot-rework` (story S2) · review tier **FULL** (plan §5, D-EP7)
+Status: **accepted by the owner, 2026-09-02; applied 2026-09-02** — applied in the commit that
+cites #239; its hash is recorded here by the bookkeeping commit that follows it · task **#239**
+("Importer: task inserts have no collision guard on re-import, and dup_of resolves as a raw
+task id"), homed to epic `pilot-rework` (story S2) · review tier **FULL** (plan §5, D-EP7)
 
 The owner's ruling of 2026-09-02, recorded here in English by meaning: **option A is adopted**
 — a corpus-fingerprint guard and the new refusal token `corpus-already-imported` — and `dup_of`
@@ -258,3 +258,103 @@ storage the first draft had chosen: the fingerprint lives in the **`events` tabl
    assigns the test-design revisions contiguously. The `TC-IMP` ids above are deconflicted
    against both siblings, but the applier re-checks the then-current highest. The §6.2 delta is
    an **append**: if a sibling lands first, the anchor is that sibling's final sentence.
+
+## Application addendum (2026-09-02)
+
+Applied 2026-09-02 — 6 files edited and 3 added: `docs/v0-spec.md`,
+`docs/v0-test-design.md`, `docs/migration-guide.md`, `internal/verb/import.go`,
+`internal/verb/import_insert.go`, `internal/rules/rules.go`, plus the new
+`internal/verb/import_repeat_test.go`, `internal/rules/r8_corpus_fingerprint_test.go`
+and `internal/load/r8_corpus_fingerprint_test.go`, and this proposal. The
+citations below are the **landed** ones, re-derived from the edited files.
+
+1. **Spec: revision 3.126.** This amendment landed **first** of the three S2
+   siblings, so it took the first free number and its history entry follows
+   rev 3.125. `docs/v0-spec.md:13` reads "DRAFT, revision 3.126 — for owner
+   review."; the history entry opens at `:1370` (`(rev 3.125) → a repeat corpus
+   is refused…`) and the history's closing line "(rev 3.126) → this revision."
+   is at `:1403`. The §6.2 `import` cell is the single table line at `:2466`,
+   its new clause appended after the one-line-HTML-comment sentence exactly as
+   the delta specified — no sibling had landed, so the anchor was the drafted
+   one. The rewritten R8 row is the single table line at `:2637`. §10.1's two
+   new clauses run `:3437-3446`: the corpus-wide guard opens at `:3437` and the
+   `dup_of` corpus-time rule at `:3443`, both inside the existing
+   importer-obligations bullet and ahead of the "slated as a future increment"
+   clause the delta named as the anchor. `docs/v0-entity-state-reference.md` was
+   checked and needs none — the fingerprint holds no entity.
+2. **Guide: the sanctioned repeat is a delta round.** `docs/migration-guide.md:286-290`
+   now closes §7.1's first paragraph with the sentence the rider asked for: the
+   repeat the section sanctions is a delta round, and an unmodified corpus file
+   re-run is refused `corpus-already-imported`. No link was added;
+   `scripts/check-doc-links.sh` ran at landing.
+3. **Test-design: revision 73.** `docs/v0-test-design.md:3` reads "Revision 73,
+   2026-09-02."; the revision-73 paragraph opens at `:1206`; rows `TC-IMP-116`,
+   `TC-IMP-117` and `TC-IMP-120` landed at `:4120-4122`, appended to the TC-IMP
+   table after `TC-IMP-115` (`:4119`). The **gap is deliberate and is stated in
+   the revision paragraph**: `TC-IMP-118` and `TC-IMP-119` stay reserved for the
+   two siblings, which land after this one. §13's figures, recomputed by
+   `scripts/check-test-design.py` and never by hand, read **1829 cases** /
+   `contract` 1603 at `:4408-4409` and `TC-IMP | 118` at `:4423`.
+4. **Code.** The fingerprint is `corpusFingerprint`
+   (`internal/verb/import.go:38`, SHA-256 → 64 lowercase hex digits) and the
+   entity's prefix is `corpusEntityPrefix` (`:32`). `runImport` takes the
+   fingerprint on the bytes `readCorpus` returned (`:306`) and seats it, with
+   the corpus's `filepath.Base` and the reader's format token, on the importer
+   (`:324`). The guard is `guardRepeatCorpus`
+   (`internal/verb/import_insert.go:433`), called as the **first statement** of
+   `im.insert` (`:393`) ahead of `insertPaths`; its refusal is at `:443` and its
+   returned `Event` is **prepended** to the slice `insert` hands `mutateInTx`
+   (`:416`), so check and record share the import's own transaction. R8's
+   exemption is `isCorpusFingerprint` (`internal/rules/rules.go:172`) applied at
+   `:213`, qualified by the event name; `r8`'s query gained the `event` column
+   for it and nothing else changed in the rule. `internal/schema/ddl.sql` was
+   **not touched**, comments included, and `schema.Version` stays 1.
+5. **Two shapes decided at application, both inside the accepted design.**
+   (a) The proposal's `SELECT at FROM events WHERE entity = ? AND event =
+   'import'` is issued verbatim, on the transaction's own handle rather than the
+   database's, so the check reads the same snapshot the INSERTs will write into.
+   (b) The refusal's message quotes the base name through `bounded` (§11.1's
+   argv tier, the rule every corpus-supplied value in an importer refusal
+   already rides) and the earlier `at` **whole**, that value being a stored
+   canonical timestamp the tracker itself wrote and not corpus-supplied text.
+6. **Tests.** New file `internal/verb/import_repeat_test.go`:
+   `TestImportRefusesAByteIdenticalRepeat` (`:23`, TC-IMP-116 — the refusal, its
+   `code`, exit 1, the two message operands, and the two assertions the exit
+   code cannot make: one task row and one fingerprint row after the refused
+   batch), `TestImportAdmitsACorpusWithDifferentBytes` (`:63`, TC-IMP-117 — two
+   corpora, two tasks, two distinct `corpus:` entities, and the `detail`'s
+   format-plus-base-name shape) and
+   `TestCorpusFingerprintIsSixtyFourLowercaseHexDigits` (`:94`, the token's own
+   grammar). New file `internal/rules/r8_corpus_fingerprint_test.go`:
+   `TestR8CorpusFingerprintExemption` (`:52`, TC-IMP-120's rule half) — one
+   green case and **six red** ones, covering both halves of the qualifier: the
+   same token on a `create` event, 63 digits, 65 digits, an uppercase digit, a
+   non-hex character, and an `import` event naming a task that does not exist.
+   New file `internal/load/r8_corpus_fingerprint_test.go`:
+   `TestCorpusFingerprintRowRebuilds` (`:18`, TC-IMP-120's load half — a dump
+   carrying a fingerprint row goes through `load.Parse`/`load.Build`, which runs
+   `DBOnly`, and re-dumps byte-identical with the entity intact).
+   **Both new rule tests were measured red against the un-exempted rule**: with
+   the carve-out disabled they fail with `entity "corpus:0123…" does not exist`,
+   the load one as `Build: dump refused: R8: …`, which is the unloadable-dump
+   failure the exemption exists to prevent.
+7. **No existing test changed.** The full suite passed unmodified both before
+   and after the guard landed: no fixture in the tree re-imports a
+   byte-identical corpus, and no assertion counts the events rows an import
+   writes, so the prepended fingerprint row broke nothing.
+8. **Post-verification fixes, same landing.** The independent verifier found
+   two test-design rows overstating their tests: TC-IMP-117's fixture wording
+   now names the fixture built (one further `tasks[]` row), and TC-IMP-120's
+   `--fast` claim is now exercised — `internal/cli/testdata/import.txtar` runs
+   `verify --fast` after the import (line 37, re-derived). The guard SQL binds
+   `evImport` instead of a literal (`internal/verb/import_insert.go:437`).
+
+**Gates at landing.** `go build ./...` exit 0; `go vet ./...` exit 0;
+`go test ./...` exit 0; `make lint` exit 0 (0 issues); `make gates` exit 0 —
+which includes `scripts/check-test-design.py` (1829 cases) and
+`scripts/check-doc-links.sh`; `bash scripts/check-doc-links.sh` exit 0 ("all
+relative links resolve"); `./bin/selftracked verify` exit 0, reporting
+`verify full: 0 violation(s), 20 advisory`.
+
+**Verification.** A FULL-tier critic round is owed at landing per plan §5 /
+D-EP7; the evidence belongs on the tracker's story S2 of epic `pilot-rework`.

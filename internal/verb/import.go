@@ -2,11 +2,14 @@ package verb
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +22,23 @@ import (
 // it as the terminal-state trail, and the per-epic row's detail is the
 // date-source map.
 const evImport = "import"
+
+// corpusEntityPrefix opens the entity a committed corpus is recorded under —
+// `corpus:` plus the 64 lowercase hex digits of its SHA-256 (§6.2, §7's R8
+// carve-out; amendment import-tasks-refuse-a-repeat-corpus). It is a naming
+// convention in the append-only trail and not a typed table: nothing but R8's
+// clause and §6.2's prose says what the prefix means, and the SQL that finds
+// it is an equality on the indexed `events.entity`.
+const corpusEntityPrefix = "corpus:"
+
+// corpusFingerprint hashes the corpus bytes AS READ — before either reader
+// touches them — so the guard's key is what the operator handed the door and
+// never a re-serialization of it. 64 lowercase hex digits, the form §6.2 and
+// R8 both state.
+func corpusFingerprint(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
 
 const (
 	formatJSON    = "json"
@@ -179,7 +199,16 @@ type importer struct {
 	legacy      bool
 	sourceFirst string
 	haveBound   bool
-	warnings    []string
+
+	// The corpus's identity, for the repeat guard and for the events row that
+	// records it (amendment import-tasks-refuse-a-repeat-corpus): the SHA-256
+	// of the bytes as read, the corpus's BASE name — a path would carry a home
+	// directory into a published dump — and the format the reader used, a
+	// two-value vocabulary a reader needs to reproduce the import.
+	fingerprint  string
+	corpusName   string
+	corpusFormat string
+	warnings     []string
 
 	// storiesInserted counts the story rows this import actually wrote —
 	// the declared ones AND the materialized ones. The counts line reports
@@ -272,6 +301,9 @@ func runImport(e *cli.Env, file, format string, legacy bool) error {
 	if err != nil {
 		return err
 	}
+	// The fingerprint is taken here, on the bytes readCorpus returned: after
+	// the timeout, too-large and UTF-8 refusals, and before either reader.
+	fingerprint := corpusFingerprint(data)
 	c, reader, err := parseCorpus(data, format)
 	if err != nil {
 		return err
@@ -287,7 +319,10 @@ func runImport(e *cli.Env, file, format string, legacy bool) error {
 		return err
 	}
 	ctx := context.Background()
-	im := &importer{moment: now(), legacy: legacy}
+	im := &importer{
+		moment: now(), legacy: legacy,
+		fingerprint: fingerprint, corpusName: filepath.Base(file), corpusFormat: reader,
+	}
 	im.sourceFirst, im.haveBound = firstCommitDate(ctx, file)
 
 	episodes, err := im.resolveWorklog(ctx, c.Worklog)

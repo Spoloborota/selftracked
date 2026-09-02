@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 72, 2026-09-01.
+Revision 73, 2026-09-02.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1202,6 +1202,30 @@ inside a citation token (excluded and reported like the leading-dash
 guard, leaving a co-cited good token to judge clean) and `TC-WLOG-54`
 for a range cell whose two endpoints carry different verdicts (`HEAD`
 reachable, an orphan not).
+
+Revision 73 records the amendment `import-tasks-refuse-a-repeat-corpus`
+(task **#239**, spec revision 3.126): every entity the importer writes
+had a collision door — `epic-exists`, `story-exists`, `worklog-exists` —
+except tasks, which carry no natural key and no uniqueness constraint, so
+a byte-identical corpus imported twice inserted every task it declared a
+second time at exit 0. The corpus is now fingerprinted with SHA-256 and
+the digest recorded as one `import` events row under the entity
+`corpus:<64 lowercase hex>`, in the import's own transaction; a
+fingerprint already present refuses the batch
+`{"code":"corpus-already-imported"}` at exit 1 before any row is written,
+and §7's R8 gains the matching exemption, scoped by event type **and**
+token. **Three rows are ADDED and none is edited, deleted or
+reclassified** — `TC-IMP-116` for the refused repeat, `TC-IMP-117` for
+the delta round that must still land, and `TC-IMP-120` for R8's
+exemption and its red near misses. The ids are not contiguous by design:
+`TC-IMP-118` and `TC-IMP-119` are **reserved** for the two sibling
+amendments of the same batch (`worklog-mixed-increments-shape-is-refused`
+and `corpus-json-refuses-duplicate-keys`), which land after this one. The
+three are `contract` and not `regression`: §13 fixes that class to the
+audit tasks, one row per task, and their ids drive
+`test/expected-fail.txt`'s inversion logic. None is added to
+`test/expected-fail.txt` — all three are green once the amendment lands.
+§13's counts are recomputed by the script, which also checks them.
 
 
 ## 1. How to read this document
@@ -4093,6 +4117,9 @@ counterpart.
 | TC-IMP-113 | this reference §10.1 / The corpus read is bounded in time at a stated idle bound | contract | unit | the idle bound at the helper, both directions, over an `os.Pipe` whose write end the test controls. Every leg lowers `corpusReadIdle` to **1 s** — `lowerCorpusCap`'s pattern for the other bound of the same door — so no leg waits the shipped 30 s, and each observes its result inside a **5 s** test-side guard, a hang detector as `TC-IMP-84`'s 2 s bound is and not a timing benchmark; the lowered bound is 1 s and not the ~200 ms the legs strictly need because a tight bound goes red on a loaded runner, doubly so under `-race`. Four legs: (i) a writer that attaches and never writes → `errCorpusStalled`, **no bytes**, and not before the bound could have fired; (ii) a writer that sends **six** chunks each preceded by a **200 ms** pause and then closes → the whole content with a nil error: six gaps at a 5x margin pin that the timer is re-armed on **every** delivery, and the ~1.2 s of elapsed time sits above the same 1 s, so a **total** budget would refuse the leg the idle bound admits — which is what lets it discriminate idle from total; (iii) a writer that sends a partial corpus and then stops → the sentinel again and the bytes already delivered **discarded**, asserted against a marker the fixture plants; (iv) with `corpusSizeCap` lowered too, a writer that delivers `corpusSizeCap+1` bytes and then stops → **no sentinel**, exactly `corpusSizeCap+1` bytes returned, which leaves the over-bound case to `readCorpus`'s existing `too-large` branch and pins the ordering between the two bounds. Legs (i), (iii) and (iv) strand a reader, so each closes the pipe's write end in `t.Cleanup` — in a test the process does not exit after the refusal the way the verb's does. The file carries **no build tag**: the loop is a goroutine and a timer, not a syscall or a poller behaviour, so it is exercised wherever the suite runs. Red against the pre-amendment tree by construction — `readCorpusBytes` does not exist, and the `io.ReadAll` it replaces returns from none of legs (i), (iii) or (iv) | spec:§6.2, §6.1 (rev 3.122); #206 |
 | TC-IMP-114 | this reference §10.1 / The corpus read is bounded in time at a stated idle bound | contract | unit | the refusal an operator meets, on a FIFO: a writer attached **before** the verb and never writing → `import --file` → `{"code":"timeout"}`, exit 1, observed inside a 5 s guard with `corpusReadIdle` lowered to 1 s. The corpus is named by its **base name** from the instance's own directory, so §11.1's render bound leaves the path whole and the assertion is about the message rather than about the length of a temporary directory's path; the message must carry that path and `corpusReadIdle.String()`. Red against the pre-amendment tree not as a failure but as a **hang** — this is the shape reproduced live before the amendment was drafted, still running after 15 s with zero bytes on either stream and ended only by `kill -9` — so the proof is a killed transcript and not a green/red flip. The test closes its write end in `t.Cleanup` so the abandoned reader goroutine sees EOF and finishes before the binary exits | spec:§6.2, §6.1 (rev 3.122); #206 |
 | TC-IMP-115 | this reference §10.1 / The corpus read is bounded in time at a stated idle bound | contract | unit | the second door, a source with no name: a `/dev/fd/<n>` of an in-process `os.Pipe` whose writer emits a partial md-table corpus and then holds the pipe open → the same `timeout` refusal, the message naming the path and the idle bound and carrying **no byte** of the partial content. This is the process-substitution shape reproduced live, reached without a shell — the vehicle `TC-IMP-86` and `TC-IMP-101` already use — and it is what shows the bound is a property of the **read** and not of FIFOs: it needs no `mkfifo` and no named path, so any generator a shell can spawn reaches it. The leg skips itself where `/dev/fd` is absent, as `TC-IMP-101`'s does, and closes its write end in `t.Cleanup` for the reader it strands | spec:§6.2, §6.1 (rev 3.122); #206 |
+| TC-IMP-116 | this reference §10.1 / Re-importing the same corpus | contract | cli | a corpus with a `tasks[]` row imported twice, byte-identical → second `import` → `{"code":"corpus-already-imported"}`, exit 1, the message naming the bounded base name and the earlier import's `at`; the tracker holds exactly one task row and exactly one `corpus:` events row | spec:§6.2, §7; #239 |
+| TC-IMP-117 | this reference §10.1 / Re-importing the same corpus | contract | cli | the delta round stays green: a second corpus differing in bytes (one more `tasks[]` row the first corpus did not carry) → `import` → exit 0, its rows inserted, and a second `import` events row present under a **different** `corpus:` entity; the guard is byte identity and not logical similarity | spec:§6.2, §10; #239 |
+| TC-IMP-120 | this reference §7 / R8's fingerprint exemption | contract | cli | a tracker holding a `corpus:` events row stays green: `verify` (full and `--fast`) reports no R8 finding, and its dump round-trips through `load`, which runs `DBOnly`; the negative half in the same case: an `import` events row whose entity is `corpus:` plus a non-hex or wrong-length tail is **red** under R8 (the R8 rule half and the load half are unit tests in internal/rules and internal/load; the verify half is the cli txtar) | spec:§7, §8.5; #239 |
 
 ### 9.2 TC-LOAD — load (the reference §10.2)
 
@@ -4378,8 +4405,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 72: **1826 cases** across 28 section prefixes —
-`contract` 1600, `char` 176, `regression` 50, and no `pending` row left.
+As of revision 73: **1829 cases** across 28 section prefixes —
+`contract` 1603, `char` 176, `regression` 50, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4393,7 +4420,7 @@ As of revision 72: **1826 cases** across 28 section prefixes —
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
 | TC-META | 55 | TC-OBS | 154 |
-| TC-EVENT | 50 | TC-IMP | 115 |
+| TC-EVENT | 50 | TC-IMP | 118 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 50 | TC-SW | 21 |
