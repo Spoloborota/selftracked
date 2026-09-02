@@ -224,7 +224,9 @@ The design is the one adopted in
 ## Status
 
 Status: **drafted 2026-09-02; design ruled by the owner 2026-09-02 (option A of the
-options research); proposal text not yet accepted** · task **#240** ("Importer: a
+options research); accepted 2026-09-02; applied 2026-09-02 — spec revision 3.127,
+test-design revision 74, applied in the commit that cites #240; its hash is recorded
+here by the bookkeeping commit that follows it** · task **#240** ("Importer: a
 worklog row bundling increments[] silently discards its own top-level commits/gate"),
 homed to epic `pilot-rework` (story S2) · review tier **FULL** (plan §5, D-EP7)
 
@@ -249,3 +251,98 @@ refusal-and-ask-the-author over the tool guessing.
    `TC-IMP` ids contiguously from the then-current highest (`TC-IMP-115` at drafting).
    The §6.2 delta above is an **append** to the `import` cell, so if a sibling lands
    first the anchor is that sibling's final sentence, not the one quoted here.
+
+## Application addendum (2026-09-02)
+
+Applied 2026-09-02 — 4 files edited and 1 added: `docs/v0-spec.md`,
+`docs/v0-test-design.md`, `internal/verb/import_dates.go`, this proposal, plus
+the new `internal/verb/import_mixed_shape_test.go`. The citations below are the
+**landed** ones, re-derived from the edited files after the edits.
+
+1. **Re-anchoring: two of the three Before blocks moved, one materially.** The
+   sibling `import-tasks-refuse-a-repeat-corpus` (#239) landed first and took
+   revision 3.126, so this amendment took **3.127**, not the 3.126 the drafted
+   "next" left open, and its history entry follows rev 3.126 rather than
+   rev 3.125. The **§6.2 delta's anchor changed**, exactly as the drafter's
+   landing-order note anticipated: the `import` cell's final sentence at
+   landing was #239's "There is **no override flag**: a corpus that should land
+   is a different corpus…", not the drafted one-line-HTML-comment sentence, so
+   the new clause was appended after **that** sentence. The §10.1 Before block
+   still matched verbatim — #239's two new clauses landed further down the same
+   bullet (`docs/v0-spec.md:3437-3446` at its landing) and did not touch the
+   split sentence — and it was re-derived against the current file before the
+   edit. Line numbers moved throughout; the drafted ones are stale by
+   construction and are superseded by the list below. One rider's text also
+   changed at landing: the drafted `TC-IMP-118` row carried a green half ("the
+   same corpus with the top-level cells removed imports green…"); the landed
+   row cites `TC-IMP-31` for that half instead of restating it, matching the
+   test choice item 7 records — the drafted wording is superseded, not
+   silently dropped.
+2. **Spec: revision 3.127.** `docs/v0-spec.md:13` reads "DRAFT, revision 3.127
+   — for owner review."; the history entry opens at `:1403`
+   (`(rev 3.126) → a worklog row that mixes increments with its own cells is…`)
+   and the history's closing line `(rev 3.127) → this revision.` is at `:1433`.
+   §10.1's new clause runs `:3434-3439`, inside the importer-obligations bullet
+   whose first line is `:3432`, between "are split" and "a story row is
+   materialized". The §6.2 `import` cell is the single table line at `:2496`,
+   its new clause appended at the end after #239's. `docs/v0-entity-state-reference.md`
+   and `docs/migration-guide.md` were re-checked and need none, for the reasons
+   the Riders section states: the refusal writes nothing and moves no entity,
+   and the guide already tells an md-table author to split bundled increments
+   or author in JSON.
+3. **Test-design: revision 74.** `docs/v0-test-design.md:3` reads "Revision 74,
+   2026-09-02."; the revision-74 paragraph opens at `:1230`; row `TC-IMP-118`
+   landed at `:4142`, in the position revision 73 reserved for it — between
+   `TC-IMP-117` (`:4141`) and `TC-IMP-120` (`:4143`). `TC-IMP-119` stays
+   reserved for the remaining sibling. §13's figures, recomputed by
+   `scripts/check-test-design.py` and never by hand, read **1830 cases** /
+   `contract` 1604 at `:4429-4430` and `TC-IMP | 119` at `:4444`.
+4. **Code.** The guard is the first statement of `resolveWorklog`'s row loop
+   (`internal/verb/import_dates.go:388`, the loop now indexed): the refusal is
+   at `:393`, ahead of the `splitIncrements` call it protects, and the
+   function's doc comment names the mixed shape among its fatal errors. The
+   predicate is the new helper `mixedWorklogCells` (`:421`), extracted rather
+   than inlined so `resolveWorklog` gains one branch and not four — `make lint`
+   stayed at 0 issues. It returns only the cells actually present, so the
+   message names `commits`, `gate`, or `commits and gate`. Every
+   corpus-supplied value in the message rides `bounded` (§11.1's argv tier);
+   the row's 1-based position is the loop index, not corpus-supplied, and is
+   printed whole. `internal/schema/ddl.sql` was **not touched** and
+   `splitIncrements` is unchanged.
+5. **One shape decided at application, inside the accepted design.** The
+   JSON-only reachability is stated **in a code comment** on
+   `mixedWorklogCells` rather than left implicit: the surrounding file's style
+   is to say why a door sits where it does (`checkCommitsShape`'s comment is
+   the local precedent), and the fact is what justifies the rule living at the
+   verb instead of in a reader.
+6. **Tests.** New file `internal/verb/import_mixed_shape_test.go`:
+   `TestImportRefusesIncrementsWithTopLevelCommits` (`:84`) and
+   `TestImportRefusesIncrementsWithTopLevelGate` (`:91`), both TC-IMP-118, over
+   the shared fixture builder `mixedCorpus` (`:26`) and the shared assertion
+   `assertMixedShapeRefused` (`:44`). The offending row is the corpus's
+   **second** worklog row, so `worklog row 2` is asserted against a locator
+   that cannot be reached by accident; the assertions cover the `usage` code,
+   exit 1 (`refusal`), the epic, the story, the locator, the field named — and
+   the field **not** named, the `gate`-only leg requiring that `commits` is
+   absent from the message. The three assertions the exit code cannot make are
+   the zero counts of `worklog`, `tasks` and `epics` after the refused batch:
+   the whole corpus, not merely its worklog, reached no column.
+   **Both legs were measured red against the un-guarded resolver**: with the
+   condition disabled they fail with "want the `usage` refusal, got &lt;nil&gt;"
+   — exit 0, which is the silent-drop shape itself and not a different failure.
+7. **The green control is cited, not duplicated.**
+   `TestImportStructuralAndLegacy` (`internal/verb/import_test.go:332`) already
+   imports a worklog row bundling two increments with no top-level cells, and
+   `assertStructural` pins INV-444's two split rows; it passed unchanged. No
+   existing test was edited, and the full suite passed both before and after.
+
+**Gates at landing.** `go build ./...` exit 0; `go vet ./...` exit 0;
+`go test ./...` exit 0; `gofmt -l internal/` exit 0 (no file listed);
+`make lint` exit 0 (0 issues); `make gates` exit 0 — which includes
+`scripts/check-test-design.py` (1830 cases) and `scripts/check-doc-links.sh`;
+`bash scripts/check-doc-links.sh` exit 0 ("all relative links resolve");
+`./bin/selftracked verify` exit 0, reporting `verify full: 0 violation(s),
+19 advisory`.
+
+**Verification.** A FULL-tier critic round is owed at landing per plan §5 /
+D-EP7; the evidence belongs on the tracker's story S2 of epic `pilot-rework`.

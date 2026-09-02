@@ -377,14 +377,25 @@ type resolvedTask struct {
 	note   string
 }
 
-// resolveWorklog splits bundled increments (INV-444) into one episode each,
-// then derives each episode's date, commits and note (§6.2). A fatal error
-// (future date, or a relaxation used without --legacy) aborts the whole
-// import before any write.
+// resolveWorklog refuses the mixed shape (§6.2, §10.1), splits bundled
+// increments (INV-444) into one episode each, then derives each episode's
+// date, commits and note (§6.2). A fatal error (the mixed shape, a future
+// date, or a relaxation used without --legacy) aborts the whole import before
+// any write.
 func (im *importer) resolveWorklog(ctx context.Context, rows []worklogRow) ([]resolvedEpisode, error) {
 	var out []resolvedEpisode
 	order := 0
-	for _, r := range rows {
+	for i, r := range rows {
+		// Before the split, not after: splitIncrements reads a bundling
+		// row's cells from its increments alone, so the row's own cells
+		// would reach no episode and no column.
+		if fields := mixedWorklogCells(r); len(fields) > 0 {
+			return nil, refuse("usage",
+				"epic %q story %q worklog row %d carries increments and its own top-level %s; "+
+					"a row carries increments or its own commit cells, never both — "+
+					"move the cells into an increment, or drop them",
+				bounded(r.Epic), bounded(r.Story), i+1, strings.Join(fields, " and "))
+		}
 		for _, ep := range splitIncrements(r) {
 			ep.order = order
 			order++
@@ -396,6 +407,29 @@ func (im *importer) resolveWorklog(ctx context.Context, rows []worklogRow) ([]re
 		}
 	}
 	return out, nil
+}
+
+// mixedWorklogCells names the top-level cells a bundling row carries beside
+// its increments — the field combination §6.2 refuses (amendment
+// `worklog-mixed-increments-shape-is-refused`). Only the cells actually
+// present are named, so an author who set only `gate` is not sent looking for
+// a `commits` cell. A row without increments carries none by definition, and
+// the shape is reachable only from a JSON corpus: `increments` is a
+// JSON-tagged field and the md-table reader has no increments column, so the
+// rule sits at the verb, where both readers' rows arrive, rather than in a
+// reader.
+func mixedWorklogCells(r worklogRow) []string {
+	if len(r.Increments) == 0 {
+		return nil
+	}
+	var fields []string
+	if r.Commits != "" {
+		fields = append(fields, "commits")
+	}
+	if r.Gate != "" {
+		fields = append(fields, "gate")
+	}
+	return fields
 }
 
 // splitIncrements turns one corpus worklog entry into its episodes: a row
