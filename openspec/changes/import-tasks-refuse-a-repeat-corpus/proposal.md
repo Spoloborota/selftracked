@@ -219,8 +219,7 @@ cross-batch `dup_of` case that refutes the mis-link framing), **§1.1** (the spe
 
 ## Status
 
-Status: **accepted by the owner, 2026-09-02; applied 2026-09-02** — applied in the commit that
-cites #239; its hash is recorded here by the bookkeeping commit that follows it · task **#239**
+Status: **accepted by the owner, 2026-09-02; applied 2026-09-02** — **applied in commit `5fa74d3`** · task **#239**
 ("Importer: task inserts have no collision guard on re-import, and dup_of resolves as a raw
 task id"), homed to epic `pilot-rework` (story S2) · review tier **FULL** (plan §5, D-EP7)
 
