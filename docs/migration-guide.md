@@ -136,7 +136,16 @@ narrative date — a calendar-day disagreement is warned about and the
 warning is corpus-audit material. An explicit `date` field is an
 ordinary source for any import. Cite only strings that actually resolve
 as commits in the repository: a sha-shaped string that does not resolve
-imports silently and fails later at `verify` (R5).
+imports silently and fails later at `verify` (R5). Resolving is the
+floor, not the bar — R5 asks whether a sha exists, never whether it is
+*this* story's work, so cite the commits that actually closed the
+increment and use a `legacy: <why>` cell where they are not recoverable.
+The same holds for a DONE story's **`dod`**: fill it from what the
+source says closed the story. Where the source says nothing, leave the
+field empty and let the count carry it — nothing in the importer or in
+`verify` reads `dod`, so section 9 has you report the number of DONE
+stories whose `dod` is empty rather than write a placeholder into every
+one of them. Section 9 is where both are audited.
 
 ### 4.1 The md-table corpus
 
@@ -333,9 +342,15 @@ instruction** the agent executes. Rehearsed handoffs share a shape:
   install itself stay with the owner.
 
 **Sufficiency criterion:** a fresh-context agent given ONLY the handoff
-reaches `verify` green with the fidelity table matching, no improvised
-recovery and no questions asked. Validate by actually running one — twice,
-on two fresh copies — before calling the handoff done.
+reaches `verify` green with the fidelity table matching **and the section 9
+fidelity audit passed**, no improvised recovery and no questions asked. The
+added clause is not a formality: the table and `verify` are both shape checks,
+so a handoff that satisfies them alone has been shown to produce the right
+*number* of rows and nothing about what they say. The handoff therefore also
+carries section 9's close criterion — `criteria add <slug> --text '$ test -f
+<audit document path>'` on the adoption epic — so a fresh agent following it
+cannot close the epic on shape alone. Validate by actually running one —
+twice, on two fresh copies — before calling the handoff done.
 
 **Multi-subproject hosts.** One repository still means one tracker; the
 partition lives in the data: scoped dictionary rows (`paths set
@@ -345,3 +360,95 @@ active imports as terminal records (`park --why` for what remains). Imported
 backlog rows reference their prose homes as text, which `verify` surfaces
 as R13 advisories; `link <id> class@scope:relpath --role home` retires
 them row by row. Both are safely deferred until after the import lands.
+
+## 9. Definition of Done for an import round
+
+Everything above this section checks **shape**. `import` refuses a corpus it
+cannot read; `verify` checks that rows resolve, correspond and count. No rule
+reads what a row *says*: a corpus whose statuses, DoDs, commit ranges and
+dates contradict the prose they came from imports green, verifies green and
+matches a count-level fidelity table. A round is done when the shape checks
+pass **and** the content has been audited by someone other than the person who
+derived it.
+
+**What enforces what, plainly.** One thing here is executable and the rest is
+not. Part 5 has you add a runnable criterion naming the audit document's path
+to the adoption epic, so `epic close` refuses while that document is missing —
+that is a command, and it checks **existence only**. Whether the audit was
+honestly conducted, and whether its verdict was right, is a reviewer's
+judgement reading the document and the import story's `gate`/`review` fields.
+Nothing lints this guide, so the rest of this section is discipline you keep,
+not a gate you pass.
+
+**1. Actor.** The audit is run by an auditor who did not author the corpus and
+who is **given** the source prose and the imported corpus (or the dump) and
+**nothing from the derivation** — no derivation notes, no mapping table, no
+session transcript, no walkthrough from the deriver. Stating it as an input
+set is what makes it checkable: the audit record can name what was handed
+over, where "has a fresh mind" names nothing. The deriver re-reading their own
+work re-runs the judgement that produced it.
+
+**2. Sample.** At least **20 rows, or 10 % of the corpus, whichever is
+larger**, drawn by a **stated rule**: `shasum -a 256` the corpus file, take
+its leading hex digits mod k as the offset, and take every k-th row in table
+order from there. Record the hash and the offset — the reviewer recomputes
+them, which is what stops a sample from being chosen after its answers are
+known. **Stratify** so every table with rows contributes at least one, and so
+that **every DONE story is in the sample when there are 20 or fewer of them**.
+Write the sample list down **before** checking starts.
+
+Twenty is a floor with a known reach: it catches a defect present in 10 % of
+rows about **88 %** of the time, and a clean twenty bounds the real defect
+rate near **15 %**, not at zero (29 rows would bound it at 10 %, 59 at 5 %).
+Raise it if you want a tighter bound. The systematic defects this section
+exists for — a derivation script that dropped a field, a prose convention read
+the wrong way — show up at the first row that has them, which is why the
+stratification and the per-field completeness below matter more than the
+number.
+
+**3. Check.** For each sampled row, find the source prose it came from and
+compare every field that carries meaning — title, status, `dod`, `commits`,
+dates, note — recording **match**, **mismatch** or **unverifiable** per field.
+Keep "unverifiable" as a real verdict: it is what "the source never said" looks
+like, and folding it into "match" is how a silent drop becomes a green audit.
+
+**4. Verdict.** Any mismatch in **status, `dod`, `commits` or a date** fails
+the round: re-derive, re-import on a fresh copy, re-audit with a **fresh
+sample**. Mismatches confined to wording pass, with the list recorded. A
+reworded note is a transcription artefact; a wrong status or commit range is a
+false record of what happened.
+
+**5. Record, and make its absence fail a command.** Save the sample, its
+derivation (the corpus hash and the resulting offset), the per-row results and
+the verdict as a dated document alongside the corpus's derivation notes, and
+cite it from the import story's `gate`/`review` fields. An audit whose result
+lives only in a session is not evidence.
+
+Then make that document a close condition. On the adoption epic, **before the
+import story closes**:
+
+```sh
+selftracked criteria add <slug> --text '$ test -f docs/research/<date>-import-fidelity-audit.md'
+```
+
+`criteria check` executes every criterion whose text starts with `$ `, and
+`epic close` refuses unless it passes for every runnable criterion — so the
+epic cannot be closed while the audit document is absent. Two limits, so you
+do not over-read it: it proves the file **exists** and nothing about what is
+in it, and it only binds an epic *this* tracker closes — an epic that arrived
+already CLOSED through `import` never went through that gate. Your adoption
+epic is created live, so it does.
+
+**6. DONE stories carry their evidence, and the residue is counted.** An
+imported DONE story carries a `dod` whenever the source states or implies what
+closed it. Where the source says nothing, leaving `dod` empty is fine; you may
+instead write `legacy: not recorded in the source`, but it is **not
+required** — `show` prints any non-empty `dod` as a Definition of Done, and
+the string lands permanently in a published dump, so a corpus with fifty such
+stories would carry fifty identical sentences that read like DoDs and are not.
+The counts below record the same fact without that cost. Its DONE worklog row
+cites the commits that did the work where they are recoverable and a `legacy:`
+cell with its reason otherwise. Add two counts to the fidelity table — **DONE
+stories whose `dod` is empty** and **DONE stories on `legacy:` commits** — so
+the unverifiable residue is a number a reviewer reads rather than something
+they find by accident.

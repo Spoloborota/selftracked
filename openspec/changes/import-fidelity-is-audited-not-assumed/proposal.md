@@ -258,15 +258,27 @@ the defect this protocol exists to close.
 
 ## Status
 
-Status: **drafted 2026-09-01, not yet accepted; revised 2026-09-01 after the
-options research** · task **#236** ("Import has
-no fidelity gate: structural checks pass while the imported rows misstate the
-prose"), homed to epic `pilot-rework` (story S1) · review tier **FULL** (plan
-§5, D-EP7 — mandatory for anything touching the spec).
+Status: **accepted by the owner, 2026-09-01; applied 2026-09-02** · task
+**#236** ("Import has no fidelity gate: structural checks pass while the
+imported rows misstate the prose"), homed to epic `pilot-rework` (story S1) ·
+review tier **FULL** (plan §5, D-EP7 — mandatory for anything touching the
+spec) · **applied in the commit that cites #236; its hash is recorded here by
+the bookkeeping commit that follows it**; the application addendum is at the
+end of this document.
 
-Owner's ruling: _pending_ — including on the protocol's numbers (sample floor
-20, 10 %, the four fail-fields). To be quoted here verbatim with its date and
-where it is recorded, before any delta is applied.
+The owner's ruling of 2026-09-01, recorded here in English by meaning:
+**accept as revised, with the drafter's three recommendations confirmed** —
+(1) the protocol's numbers stand as proposed: a sample floor of 20 rows or
+10 % of the corpus, whichever is larger, and the four fail-fields (status,
+`dod`, `commits`, date); (2) of the options research's two enforcement
+candidates, option E — the runnable criterion on the adoption epic — is
+applied now, and option C — an advisory `verify` rule counting DONE stories
+with an empty `dod` — is filed as task **#249** rather than folded in;
+(3) the protocol governs **every** import round, rehearsals included, which is
+why the guide's new section sits after §8 as the closing gate over §6, §7,
+§7.1 and §8 alike. The revision this document carries after the options
+research (`docs/research/2026-09-01-import-fidelity-gate-options.md`) is the
+one accepted; nothing in it was amended at acceptance.
 
 ## Delta at application (exact text)
 
@@ -531,3 +543,36 @@ options against the constraints the spec already fixes:
    an adopter to add it, and `$ test -f` passes on an empty file. It is the
    strongest gate available without new code, and it is worth the owner knowing
    that its floor is that low.
+
+## Application addendum (2026-09-02)
+
+Applied 2026-09-02 — 2 files: `docs/v0-spec.md`, `docs/migration-guide.md`,
+plus this proposal. No code, schema, verb or verify-rule file changed. The
+citations below are the **landed** ones, re-derived with `grep -n` on the
+edited files after the edits landed.
+
+1. **Spec: revision 3.125.** `docs/v0-spec.md:13` reads "DRAFT, revision
+   3.125 — for owner review."; the new §10 bullet opens at `:3490`; the
+   rev-3.124 history entry (this amendment's) opens at `:1342` and the
+   closing line "(rev 3.125) → this revision." is at `:1370`. Note that the
+   entry follows the rev-3.123 entry of `r5-reachable-not-merely-resolvable`,
+   which landed first — hence 3.125 and not the "next" the draft left open.
+2. **Guide.** §4's git-first paragraph now carries the two authoring
+   expectations at `:139-148`; §8's sufficiency criterion with the "section 9
+   fidelity audit passed" clause is at `:344-353`; the new §9 heading is at
+   `:364` and the section runs to the end of the file (`:454`); its
+   `criteria add` recipe is at `:431`.
+3. **Proposal.** Status and ruling updated as above.
+4. **Riders checked.** `docs/v0-test-design.md`: no change (no executable
+   behaviour changes) — confirmed by `make gates`, which reports the case
+   count unchanged at 1826. `docs/v0-entity-state-reference.md`: no change
+   (no entity moves between states). No code, schema, verb or verify-rule
+   change — the edited set is exactly the three documents named above.
+5. **Gates at landing.** `scripts/check-doc-links.sh` exit 0 ("all relative
+   links resolve"); `make gates` exit 0 — including
+   `scripts/check-test-design.py` ("OK: 1826 cases, 28 prefixes", by class
+   char=176/contract=1600/regression=50, unchanged) and
+   `scripts/check-doc-links.sh` a second time inside the `make gates`
+   pipeline.
+6. **Verification.** A FULL-tier verification is owed at landing per plan §5 /
+   D-EP7; the evidence belongs on story S1 of epic `pilot-rework`.

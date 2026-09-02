@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.124 — for owner review.**
+Status: **DRAFT, revision 3.125 — for owner review.**
 
 ## Revision history
 
@@ -1339,7 +1339,35 @@ before and is git-bound after — and the guide's rehearsal clone becomes
 change, no new verb, no new flag, no new refusal token, no exit-code change
 (`r5-reachable-not-merely-resolvable`, §7, §16; task **#237**, from the
 2026-08-31 import-verification round)
-(rev 3.124) → this revision.
+(rev 3.124) → import fidelity is audited, not assumed: every check an import
+round closes on — counts, exit codes, refusals, R5's commit resolution, R6's
+DONE-story correspondence — is a check of shape, and none of `verify`'s rules
+reads detail text, so a corpus that contradicts the prose it was derived from
+passes all of them; the observed round closed with 48 of 48 imported DONE
+stories carrying no `dod` and 7 carrying no commit evidence at all, with
+nothing red anywhere. §10 now states the boundary and names the content gate:
+a **documented procedure and not verb logic**, because §2 already settles
+that story DoD is authoring discipline rather than a schema gate. The
+procedure itself is the migration guide's new fidelity protocol — an
+independent sampled prose-versus-row audit by an actor given the source prose
+and the corpus and nothing from the derivation, a sample whose offset is
+derived from the corpus file's SHA-256 so the reviewer can recompute it and
+whose floor is stated with what it does and does not buy, a per-field
+match/mismatch/unverifiable verdict, a dated record the import story's
+`gate`/`review` fields cite, and two counted residue figures — DONE stories
+whose `dod` is empty, and DONE stories on `legacy:` commits — so an unfilled
+`dod` is a number rather than an omission. The document's **existence** is
+enforced by a command rather than by attention: the guide has the adopter put
+a runnable criterion naming its path on the adoption epic, and `epic close`
+refuses while `criteria check` cannot pass it; its content stays a reviewer's
+subject, and an epic arriving CLOSED through `import` is outside the gate.
+§4 gains the authoring expectations for a DONE story's `dod` and commits and
+§8's sufficiency criterion gains the clause that the audit passed. No code
+change, no schema change, no verb change, no verify
+rule change: R5 and R6 stay structural and no rule learns to read prose
+(`import-fidelity-is-audited-not-assumed`, §10; task **#236**, from the
+2026-08-31 import-verification round)
+(rev 3.125) → this revision.
 
 ## Markers and provenance
 
@@ -3459,6 +3487,29 @@ migration guide (a v0 deliverable, written generically per the charter):
   copy, before `init` and before the corpus; the two shapes get two
   different instructions because one instruction covering both would
   teach a wrong model of what `git clone` does.
+- **Import's checks are structural, and the content gate is the guide's**
+  (amendment `import-fidelity-is-audited-not-assumed`; task **#236**). Every
+  check this section and §7 place on an import is a check of *shape*:
+  counts, bounds, refusals, R5's resolution of cited commits, R6's
+  DONE-story ⇔ DONE-worklog-row correspondence. **None of them reads detail
+  text**, so a corpus whose rows contradict the prose they were derived from
+  passes all of them — the observed case being an import round closed on
+  counts, exit codes and `verify` in which every DONE story had arrived with
+  an empty `dod`. That is not a gap in the rules: story DoD is authoring
+  discipline and not a schema gate by §2's own definition, because no check
+  distinguishes a command from prose. The content gate is therefore a
+  **documented procedure, not verb logic** — the migration guide's fidelity
+  protocol: an independent sampled prose-versus-row audit by an actor given
+  the source prose and the corpus and nothing from the derivation, with a
+  sample rule whose offset is derived from the corpus's own hash so the
+  reviewer can recompute it, a recorded per-field verdict and a dated record
+  the import story's `gate`/`review` fields cite. It is part of an import
+  round's definition of done, and a round closed without it has been checked
+  for shape only. **One half of it is executable**: the guide has the adopter
+  put a runnable criterion naming the audit document's path on the adoption
+  epic, so `epic close`'s condition (3) refuses while the document is absent —
+  existence by command, content by review. That gate reaches only epics this
+  tracker closes; one arriving CLOSED through `import` never passed it.
 
 ---
 
