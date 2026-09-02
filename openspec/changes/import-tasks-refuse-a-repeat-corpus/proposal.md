@@ -73,7 +73,7 @@ comment: the spec's `dup_of` prose is the live door's (`:1829-1832`).
    **by event type** (`docs/v0-spec.md:2604`; `internal/rules/rules.go:164-165`). A `corpus:`
    token *parses* — `ref.Parse` reads any `HEAD:REST` as an artifact reference
    (`internal/ref/ref.go:88-95,136-139`) — then **fails existence**, `refExists` querying
-   `artifacts WHERE class='corpus' AND scope='' AND relpath=<hex>` (`:212-214`). Without the
+   `artifacts WHERE class='corpus' AND scope='' AND relpath=<hex>` (`internal/rules/rules.go:212-214`). Without the
    carve-out every tracker that imported once goes red **and its dump stops loading**: R8 is in
    `DBOnly` (`:25-33`), which `load` runs at `internal/load/build.go:231`.
 6. **`dup_of`'s corpus rule becomes spec prose**, unchanged in substance: in a corpus it names

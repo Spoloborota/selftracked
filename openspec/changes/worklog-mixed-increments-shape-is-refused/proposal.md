@@ -87,7 +87,7 @@ is the only design row on this shape ("one ledger row bundling three increments 
    md-table format cannot express a bundled increment; split such rows per increment, or
    author in JSON" (`docs/migration-guide.md:90-91`, restated at `:188-189`), and the
    md-table worklog column list has no increments column
-   (`docs/migration-guide.md:172`). The rule is therefore stated at the **verb**, where
+   (`docs/migration-guide.md:173`). The rule is therefore stated at the **verb**, where
    both readers' rows arrive, and is simply unreachable from md-table — which is why
    md-table needs no clause and gets none.
 
