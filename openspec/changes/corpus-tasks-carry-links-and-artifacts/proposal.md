@@ -578,3 +578,172 @@ version of A.
    #238's landed text. If #238 has not landed when this proposal is
    applied, the applier re-derives every Before block against the
    then-current file rather than trusting the text above.
+
+## Application addendum (2026-09-03)
+
+Applied 2026-09-03 — 6 files edited and 1 added: `docs/v0-spec.md`,
+`docs/migration-guide.md`, `docs/v0-test-design.md`,
+`docs/v0-entity-state-reference.md`, `internal/verb/import.go`,
+`internal/verb/import_insert.go`, plus the new
+`internal/verb/import_links_artifacts_test.go`, and this proposal. #238 had
+already landed (spec 3.129, test-design 76), so every Before block was
+anchored on its landed text as the delta assumed; **all four matched the
+files verbatim and none had to be improvised**. The citations below are the
+**landed** ones, re-derived from the edited files.
+
+1. **Spec: revision 3.130.** `docs/v0-spec.md:13` reads "DRAFT, revision
+   3.130 — for owner review." The §6.2 `import` cell is the single table
+   line at `:2585`; its new clause is appended after #238's own
+   worklog-row-gets-no-row sentence, ahead of the cell's closing `|`,
+   exactly as the delta specified. §10.1's new clause lands at `:3639`,
+   at the true end of the importer-obligations bullet whose closing
+   sentence ("…never the corpus's.") was the anchor. The history entry
+   opens at `:1488` and its closing line "(rev 3.130) → this revision." is
+   at `:1522`.
+2. **Guide: §4's corpus section.** `docs/migration-guide.md:150` opens the
+   new passage, immediately after "Section 9 is where both are audited." and
+   before `### 4.1 The md-table corpus`. It adds no relative link;
+   `scripts/check-doc-links.sh` was run at landing and exited **0**.
+3. **Test-design: revision 77.** `docs/v0-test-design.md:3` reads "Revision
+   77, 2026-09-03."; the revision-77 paragraph opens at `:1296`, in the same
+   header-note pattern revisions 75 and 76 use. Rows `TC-IMP-124`..
+   `TC-IMP-130` landed at `:4219-4225`, appended to the TC-IMP table
+   directly after `TC-IMP-123`, verbatim from the rider. §13's figures were
+   recomputed by `scripts/check-test-design.py` and never by hand: **1841
+   cases** / `contract` 1615 at `:4511-4512` and `TC-IMP | 130` at `:4526`.
+   `TC-TLINK-11` (`:2462`) is reworded, not added or reclassified — it stays
+   `char`.
+4. **Code — the corpus struct.** `internal/verb/import.go:174-175` adds
+   `Links []taskLinkRow` and `Artifacts []taskArtifactRow` to `taskRowIn`
+   with the tags the proposal gives; `taskLinkRow` is at `:185` and
+   `taskArtifactRow` at `:195`. The md-table reader gained nothing and can
+   produce neither: `knownColumns[secTasks]`
+   (`internal/verb/import_mdtable.go:476-477`) still defines exactly the nine
+   scalar headings, and an unknown heading is refused by that reader —
+   `TestImportMdTableCarriesNeitherField` asserts the absence of both column
+   names directly against that map.
+5. **Code — the validation-and-insert pass.** `im.insert`
+   (`internal/verb/import_insert.go:420`) calls
+   `insertTaskLinksAndArtifacts(ctx, tx, c.Tasks, taskIDs)` immediately after
+   `insertTasks`, which now returns `([]Event, []int64, error)`
+   (`:1066`), the second slice holding the assigned id per corpus position.
+   The pass itself is `:1193`, its four stages in the proposal's order:
+   `checkTaskLinkShape` (`:1241`, `usage`), `checkTaskLinkVocabulary`
+   (`:1270`, `usage` for the type — `duplicates` and unknown answered
+   separately, mirroring `relType` — and `checkLinkRole` **reused unchanged**
+   for the role, so its `constraint` token and message stand word for word),
+   `resolveTaskLinkTargets` (`:1296`) with `resolveLinkTarget` (`:1328`), and
+   `resolveTaskArtifacts` (`:1376`) reusing `ensureArtifact` unchanged. The
+   two INSERTs run only after all four stages have cleared for the whole
+   corpus, and the pass returns `error` alone — no events row is minted for a
+   link or an artifact. `taskArrayLocator` (`:1234`) restates `insertTasks`'s
+   own `tasks[] row %d (task %q)` locator, and every corpus-supplied token a
+   refusal quotes goes through `bounded`.
+6. **Tests.** `internal/verb/import_links_artifacts_test.go` (new, 10 test
+   functions) covers the seven rows: `TC-IMP-124` at `:84` (the home artifact
+   written **and** R13's own SQL returning 0 for it, against a sibling corpus
+   without `artifacts[]` that still returns 1), `TC-IMP-125` at `:121`,
+   `TC-IMP-126` at `:156`, `TC-IMP-127` at `:199` (a **forward** `tasks[N]`
+   reference resolving to the batch's own assigned ids), `TC-IMP-128` at
+   `:240`, `TC-IMP-129` at `:275`, `TC-IMP-130` at `:308`. Three further
+   functions cover what the delta states but the rider did not list a row
+   for: the self-link `constraint` (`:342`), the four blank-field `usage`
+   refusals (`:352`), and the scoped `CLASS@SCOPE:RELPATH` form with a
+   non-`home` role (`:391`). Every refusal leg asserts **nothing written** —
+   zero `tasks`, `task_links` and `task_artifacts` rows after the refused
+   batch. No txtar leg was added: the proposal asks for none, and
+   `internal/cli/testdata/import.txtar` is untouched.
+7. **Riders.** All six were opened and rewritten minimally, each keeping its
+   rev anchor and following #238's own precedent of editing
+   `docs/v0-entity-state-reference.md` **in place with a `rev 3.130` anchor
+   and no document-revision bump** (that file still reads "Revision 43"):
+   - `:2370` (E-TLINK producer-scope passage) — the "open set the
+     specification never enumerates" premise now carries an explicit
+     exception for a JSON task row's `links[]`/`artifacts[]`, staying silent
+     only for any other JSON-side `task_links` writer.
+   - `:2414` (E-TLINK Creation, item 5) — now names the JSON `links[]` as a
+     producer and scopes the `SS-18` silence to the md-table reader.
+   - `:4122` (the `import` catalog row) — the md-table-scoped sentence was
+     confirmed still md-table-scoped and made explicitly so ("the scope this
+     sentence and the next are about"), with the JSON exception named beside
+     the `SS-18` citation.
+   - `:4144` ("Reader asymmetry") — narrowed rather than deleted: the JSON
+     reader's coverage of `task_links` and `artifacts`/`task_artifacts` is
+     now settled from the text for those two fields, the set staying open for
+     every other section, and `epic_artifacts` gaining no corpus-time writer.
+   - `:4255` (`SS-18`) — **closed for the JSON reader**, the pre-3.130 code
+     answer kept as history and the md-table half named as what remains of
+     the silence.
+   - `docs/v0-test-design.md:2462` (`TC-TLINK-11`) — its "never enumerated"
+     framing replaced by the enumerated set (`links[]`, `artifacts[]`, and
+     nothing else), the silence scoped to md-table.
+8. **Gates.** `make lint` → **exit 0** ("0 issues."). `make gates` → **exit
+   0** (its tail: `check-test-design.py` reporting 1841 cases / TC-IMP 130 /
+   `contract` 1615, the manifest check, `go test ./test/e2e` ok, and both
+   binaries built). `go test ./...` → all packages ok, `internal/verb` in
+   31.0s. `scripts/check-doc-links.sh` → **exit 0**. `./bin/selftracked
+   verify` → **exit 0**, `verify full: 0 violation(s), 18 advisory`, all 18
+   being R13.
+9. **Judgment calls, every one flagged.**
+   - **`checkLinkRole` carries no row locator.** The proposal says "reused
+     unchanged", so a bad role's refusal is the live door's message verbatim
+     and does **not** name the `tasks[] row N` the entry sits on, unlike
+     every other refusal this pass composes. The alternative — prefixing the
+     locator — would have changed the message the live `link` door prints.
+   - **`ensureArtifact` is called in stage four, not again in the write
+     phase.** It is both the existence check and the `artifacts`-row
+     resolver, so calling it twice would be a second INSERT attempt; its
+     returned id is carried to the write phase instead. A row it creates for
+     an entry that clears the stage is undone with the rest of the batch if a
+     later entry fails — the import transaction is what "nothing is written"
+     means at this door, and the tests assert exactly that.
+   - **A `path` that parses as a non-artifact reference is refused
+     `usage`.** The §4 grammar reads a bare integer as a **task**, so
+     `"path": "5"` parses successfully as a task reference; the pass checks
+     `Kind == ref.Artifact` as well as the parse and refuses `usage` (a
+     malformed shape), the delta having specified no token for this case.
+   - **An out-of-int64 `#<digits>` target is `usage`, an out-of-int
+     `tasks[<digits>]` index is `not-found`.** Both are shape-matched but
+     unrepresentable; the first is treated as a malformed id, the second
+     folds into the existing "past this corpus's `tasks[]`" refusal, which is
+     true of it.
+   - **A duplicate `(task, artifact)` pair inside one corpus is not
+     pre-refused.** `insertLink`'s `refuseExistingLink` is deliberately not
+     reproduced (the proposal's own reasoning), so such a pair meets
+     `task_artifacts`' primary key through the mapper. This is residue of the
+     same class as the declined cycle detection, named here rather than
+     assumed absent.
+   - **`errTaskIDsNotPerRow`** (`internal/verb/import_insert.go:1159`) guards
+     `len(taskIDs) == len(rows)`. It is an internal-consistency failure, not
+     a corpus refusal, and carries no §6.1 code — added because the
+     positional spelling indexes both slices in lockstep.
+10. **Unverified.** The brief's baseline of "19 advisory" did not reproduce:
+    `verify` reports **18**, all R13. `.selftracked/db.sqlite` and
+    `.selftracked/dump.sql` share an mtime of 2026-09-03 09:59:43, before
+    this application began, and this session ran no `selftracked` write verb
+    — only `verify`. Nothing in this amendment writes to the repository's own
+    instance (the importer tests all run against fresh instances in
+    `t.TempDir()`), so the one-advisory difference is attributed to the
+    tracker write already uncommitted in the tree when this work started, not
+    re-derived from a pre-change measurement.
+
+11. **Post-verification notes (2026-09-03).** An independent verifier
+    (programmatic string match of every After block, a pre-amendment run of
+    the new test file on a `git archive HEAD` tree — 8 of 10 functions red,
+    the two green ones being controls — and an end-to-end rehearsal on a
+    fresh instance) returned ACCEPTABLE with no blocking item. Two notes
+    recorded here rather than fixed: (a) the one-advisory `verify`
+    difference in item 10 is explained — task #238 moved to DONE in the same
+    working tree, and R13 counts OPEN tasks only; (b) the rider sweep's "no
+    other hit" claim in item 9 overlooks
+    `docs/research/2026-09-03-import-contract-options.md:241` and `:432`
+    ("both readers parse exactly five sections"), now false of the JSON
+    reader — a dated evidence snapshot this repository never retro-edits,
+    so it stands as the pre-amendment observation it is. A residue worth a
+    tracker line, not a fix here: a duplicate `(task, artifact)` pair inside
+    one corpus surfaces as the driver's raw UNIQUE message under code
+    `constraint` (judgment call 5), the shape `checkLinkRole` and
+    `insertPaths` compose away for their own doors. The verifier also found
+    that a fresh instance's `init` seeds `research` with an empty scope, so
+    an unscoped `research` row in a corpus's `paths[]` collides
+    `path-exists`; the guide's example is scoped and unaffected.

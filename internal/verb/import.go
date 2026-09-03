@@ -162,15 +162,42 @@ type storyRow struct {
 }
 
 type taskRowIn struct {
-	Title           string `json:"title"`
-	Status          string `json:"status"`
-	Note            string `json:"note"`
-	Epic            string `json:"epic"`
-	Date            string `json:"date"`
-	DupOf           int64  `json:"dup_of"`
-	FutureIncrement bool   `json:"future_increment"`
-	PointerNote     string `json:"pointer_note"`
-	OwnerSteer      string `json:"owner_steer"`
+	Title           string            `json:"title"`
+	Status          string            `json:"status"`
+	Note            string            `json:"note"`
+	Epic            string            `json:"epic"`
+	Date            string            `json:"date"`
+	DupOf           int64             `json:"dup_of"`
+	FutureIncrement bool              `json:"future_increment"`
+	PointerNote     string            `json:"pointer_note"`
+	OwnerSteer      string            `json:"owner_steer"`
+	Links           []taskLinkRow     `json:"links"`
+	Artifacts       []taskArtifactRow `json:"artifacts"`
+}
+
+// taskLinkRow and taskArtifactRow are the two nested arrays a JSON task row
+// may carry (amendment `corpus-tasks-carry-links-and-artifacts`, §6.2). They
+// are JSON-ONLY by the existing `criteria` precedent: md-table has no
+// construct for a nested array on a row, and `knownColumns`
+// (import_mdtable.go) therefore defines no heading for either — a task
+// authored in md-table cannot carry them, exactly as an epic authored in
+// md-table cannot carry `criteria`.
+type taskLinkRow struct {
+	// Type is one of `depends`, `relates`, `supersedes` — never
+	// `duplicates`, which `dup_of` owns exclusively (schema §5.6).
+	Type string `json:"type"`
+	// Target is either an absolute `#<id>` that existed BEFORE this batch or
+	// a same-batch position `tasks[<n>]`, 0-based into this corpus's own
+	// `tasks[]`. The two spellings are disjoint id spaces.
+	Target string `json:"target"`
+}
+
+type taskArtifactRow struct {
+	// Path is the §4 artifact reference `link`'s own argument takes —
+	// `CLASS[@SCOPE]:RELPATH` — resolved exactly as a live `link` resolves it.
+	Path string `json:"path"`
+	// Role is one of §5.8's closed vocabulary (`linkRoles`).
+	Role string `json:"role"`
 }
 
 type incrementRow struct {

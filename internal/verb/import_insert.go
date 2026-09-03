@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
@@ -388,6 +389,12 @@ func validateAll(field string, values ...string) error {
 // writes (amendment `import-events-cover-stories-and-paths`, task #238), one
 // per epic that is terminal, received worklog rows or received terminal story
 // rows, the worklogged ones carrying the date-source map (INV-264/265/447).
+//
+// A JSON task row's `links[]`/`artifacts[]` are validated and written between
+// insertTasks and insertWorklog (amendment
+// `corpus-tasks-carry-links-and-artifacts`, task #242) — after every task in
+// the batch has an assigned id, since a same-batch `tasks[N]` target resolves
+// against one. That pass mints NO events row of its own.
 func (im *importer) insert(ctx context.Context, tx *sql.Tx,
 	c corpus, episodes []resolvedEpisode, tasks []resolvedTask,
 ) ([]Event, error) {
@@ -406,8 +413,11 @@ func (im *importer) insert(ctx context.Context, tx *sql.Tx,
 	if err != nil {
 		return nil, err
 	}
-	taskEvents, err := im.insertTasks(ctx, tx, tasks)
+	taskEvents, taskIDs, err := im.insertTasks(ctx, tx, tasks)
 	if err != nil {
+		return nil, err
+	}
+	if err := insertTaskLinksAndArtifacts(ctx, tx, c.Tasks, taskIDs); err != nil {
 		return nil, err
 	}
 	sourceMap, err := im.insertWorklog(ctx, tx, episodes)
@@ -1046,8 +1056,16 @@ func storyExists(ctx context.Context, tx *sql.Tx, epic, id string) (bool, error)
 // only the terminal ones; the extra rows are the INV-056/440 backfill marking
 // (a backdated OPEN task is otherwise indistinguishable from a genuine old
 // one), and R8 resolves each `#id` (A5).
-func (im *importer) insertTasks(ctx context.Context, tx *sql.Tx, tasks []resolvedTask) ([]Event, error) {
+//
+// The second return is the assigned id of each task in CORPUS POSITION ORDER
+// (amendment `corpus-tasks-carry-links-and-artifacts`): a `links[].target`
+// spelled `tasks[N]` cannot resolve until every task in the batch has an
+// AUTOINCREMENT id — the exact premise validateDupTarget states for why
+// `dup_of` points only at an already-present task — so the ids are threaded
+// out of the one loop that assigns them rather than re-queried afterwards.
+func (im *importer) insertTasks(ctx context.Context, tx *sql.Tx, tasks []resolvedTask) ([]Event, []int64, error) {
 	var events []Event
+	taskIDs := make([]int64, 0, len(tasks))
 	for i, t := range tasks {
 		status := t.in.Status
 		if status == "" {
@@ -1058,7 +1076,7 @@ func (im *importer) insertTasks(ctx context.Context, tx *sql.Tx, tasks []resolve
 		// validateIdentifiers builds at the pre-transaction door.
 		where := fmt.Sprintf("tasks[] row %d (task %q)", i+1, bounded(t.in.Title))
 		if err := screenImportStatus(where, "a task", status, statusVocabulary); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		var epicVal, dupVal any
 		if t.in.Epic != "" {
@@ -1066,7 +1084,7 @@ func (im *importer) insertTasks(ctx context.Context, tx *sql.Tx, tasks []resolve
 		}
 		if t.in.DupOf != 0 {
 			if err := validateDupTarget(ctx, tx, t.in); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			dupVal = t.in.DupOf
 		}
@@ -1075,13 +1093,14 @@ func (im *importer) insertTasks(ctx context.Context, tx *sql.Tx, tasks []resolve
 			`INSERT INTO tasks (title, status, status_note, epic, dup_of, created_at, updated_at)
 			 VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 			t.in.Title, status, t.note, epicVal, dupVal, t.date, t.date).Scan(&id); err != nil {
-			return nil, err //nolint:wrapcheck // the terminal-state CHECKs speak through the mapper
+			return nil, nil, err //nolint:wrapcheck // the terminal-state CHECKs speak through the mapper
 		}
+		taskIDs = append(taskIDs, id)
 		if dupVal != nil {
 			if _, err := tx.ExecContext(ctx,
 				`INSERT INTO task_links (from_task, to_task, type) VALUES (?, ?, 'duplicates')`,
 				id, dupVal); err != nil {
-				return nil, err //nolint:wrapcheck // the link CHECKs speak through the mapper
+				return nil, nil, err //nolint:wrapcheck // the link CHECKs speak through the mapper
 			}
 		}
 		events = append(events, Event{
@@ -1089,7 +1108,7 @@ func (im *importer) insertTasks(ctx context.Context, tx *sql.Tx, tasks []resolve
 			Detail: fmt.Sprintf("import %s (date:%s)", status, t.source),
 		})
 	}
-	return events, nil
+	return events, taskIDs, nil
 }
 
 // validateDupTarget checks a DUPLICATE task's dup_of BEFORE insert: the target
@@ -1112,6 +1131,272 @@ func validateDupTarget(ctx context.Context, tx *sql.Tx, t taskRowIn) error {
 			bounded(t.Title), t.DupOf)
 	}
 	return nil
+}
+
+// ---- a JSON task row's links[] and artifacts[] ----
+//
+// Amendment `corpus-tasks-carry-links-and-artifacts` (task #242, §6.2, §10.1).
+// A rehearsal import left 17 R13 advisories ("OPEN tasks with no live `home`
+// link") because the corpus format had no field on a task row for either a
+// task-to-task relation or a task-to-artifact link: R13 reads a
+// `task_artifacts` row of role `home` and never `tasks.epic`, the one field
+// that did exist.
+
+// absoluteLinkTarget and positionalLinkTarget are the two — and only two —
+// spellings a `links[].target` may take. They name DISJOINT id spaces: `#id`
+// is a task that existed BEFORE this batch (the shape `dup_of` already
+// resolves against, for validateDupTarget's own stated reason), while
+// `tasks[N]` is a 0-based position in THIS corpus's `tasks[]`.
+var (
+	absoluteLinkTarget   = regexp.MustCompile(`^#(\d+)$`)
+	positionalLinkTarget = regexp.MustCompile(`^tasks\[(\d+)\]$`)
+)
+
+// errTaskIDsNotPerRow guards the invariant the positional spelling rests on:
+// resolveTasks appends one resolvedTask per corpus row in order, so insertTasks
+// returns exactly one id per row. It is an internal-consistency failure, not a
+// corpus refusal, and carries no §6.1 code for that reason.
+var errTaskIDsNotPerRow = errors.New("task ids are not one per corpus row")
+
+// resolvedTaskLink and resolvedTaskArtifact carry one entry that has cleared
+// every stage through to the write phase, so no stage's work is redone there.
+type resolvedTaskLink struct {
+	from, to int64
+	linkType string
+}
+
+type resolvedTaskArtifact struct {
+	task     int64
+	artifact int64
+	role     string
+}
+
+// insertTaskLinksAndArtifacts validates and writes every JSON task row's
+// `links[]` and `artifacts[]`, running AFTER insertTasks so a same-batch
+// `tasks[N]` target has an id to resolve against.
+//
+// It runs four strict stages — shape, vocabulary, target resolution, artifact
+// existence — and every one of them completes over the WHOLE corpus before
+// the first `task_links` or `task_artifacts` row is written, so a corpus with
+// one bad entry anywhere in `tasks[]` writes none of them: the discipline
+// every other importer door already keeps. It returns no []Event: the
+// unconditional per-task `import` row insertTasks already writes is the row a
+// reader consults for "this task was touched by this import", and a further
+// row per link or per artifact would be scope the amendment does not open.
+//
+// What it deliberately does NOT reproduce is `rel add`'s cycle detection and
+// its LABEL/DUPLICATE target screening (relations.go): reproducing cycle
+// detection across a whole corpus batch is materially more code than this
+// amendment's scope, so the plain `task_links` CHECKs and foreign keys stay
+// the only backstop for those two shapes — narrower coverage than the live
+// verb's, named here rather than silently assumed equivalent.
+func insertTaskLinksAndArtifacts(ctx context.Context, tx *sql.Tx,
+	rows []taskRowIn, taskIDs []int64,
+) error {
+	if len(rows) != len(taskIDs) {
+		return fmt.Errorf("%w: %d assigned for %d corpus rows", errTaskIDsNotPerRow, len(taskIDs), len(rows))
+	}
+	if err := checkTaskLinkShape(rows); err != nil {
+		return err
+	}
+	if err := checkTaskLinkVocabulary(rows); err != nil {
+		return err
+	}
+	links, err := resolveTaskLinkTargets(ctx, tx, rows, taskIDs)
+	if err != nil {
+		return err
+	}
+	arts, err := resolveTaskArtifacts(ctx, tx, rows, taskIDs)
+	if err != nil {
+		return err
+	}
+	for _, l := range links {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO task_links (from_task, to_task, type) VALUES (?, ?, ?)`,
+			l.from, l.to, l.linkType); err != nil {
+			return err //nolint:wrapcheck // the link CHECKs speak through the mapper
+		}
+	}
+	for _, a := range arts {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO task_artifacts (task, artifact, role) VALUES (?, ?, ?)`,
+			a.task, a.artifact, a.role); err != nil {
+			return err //nolint:wrapcheck // the role CHECK and the PK speak through the mapper
+		}
+	}
+	return nil
+}
+
+// taskArrayLocator is insertTasks's own `tasks[] row %d (task %q)` locator,
+// restated so a links/artifacts refusal points at the same row the status and
+// date refusals point at. The title is bounded for those doors' reason: it is
+// unbounded corpus prose landing in a diagnostic an agent reads.
+func taskArrayLocator(i int, t taskRowIn) string {
+	return fmt.Sprintf("tasks[] row %d (task %q)", i+1, bounded(t.Title))
+}
+
+// checkTaskLinkShape is stage one: a blank required field, refused `usage`
+// naming the row, the array, the 0-based index within it and the field left
+// empty — the shape the door's other blank-field refusals already compose.
+func checkTaskLinkShape(rows []taskRowIn) error {
+	for i, t := range rows {
+		where := taskArrayLocator(i, t)
+		for j, l := range t.Links {
+			if l.Type == "" {
+				return refuse("usage", "%s: links[%d] has an empty type", where, j)
+			}
+			if l.Target == "" {
+				return refuse("usage", "%s: links[%d] has an empty target", where, j)
+			}
+		}
+		for j, a := range t.Artifacts {
+			if a.Path == "" {
+				return refuse("usage", "%s: artifacts[%d] has an empty path", where, j)
+			}
+			if a.Role == "" {
+				return refuse("usage", "%s: artifacts[%d] has an empty role", where, j)
+			}
+		}
+	}
+	return nil
+}
+
+// checkTaskLinkVocabulary is stage two. `links[].type` is the three-value set
+// `rel add` offers, `duplicates` excluded because `dup_of` is its single
+// writer (schema §5.6) — the two refusals mirror relType's own two for the
+// identical mistake. `artifacts[].role` goes through checkLinkRole UNCHANGED,
+// so a role outside §5.8's vocabulary meets the live door's `constraint`
+// refusal and its message word for word: one violation, one spelling.
+func checkTaskLinkVocabulary(rows []taskRowIn) error {
+	for i, t := range rows {
+		where := taskArrayLocator(i, t)
+		for j, l := range t.Links {
+			switch l.Type {
+			case relDepends, relRelates, relSupersedes:
+			case relDuplicates:
+				return refuse("usage",
+					"%s: links[%d] has no duplicates type; the row's own dup_of is its single writer", where, j)
+			default:
+				return refuse("usage", "%s: links[%d] unknown relation type %q", where, j, bounded(l.Type))
+			}
+		}
+		for _, a := range t.Artifacts {
+			if err := checkLinkRole(a.Role); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// resolveTaskLinkTargets is stage three, run only once every row's shape and
+// vocabulary have passed. It also refuses a link a task declares on itself —
+// `constraint`, ahead of `task_links`' own `CHECK (from_task <> to_task)`,
+// the relationship checkLinkRole holds to the role CHECK.
+func resolveTaskLinkTargets(ctx context.Context, tx *sql.Tx,
+	rows []taskRowIn, taskIDs []int64,
+) ([]resolvedTaskLink, error) {
+	batch := make(map[int64]int, len(taskIDs))
+	for n, id := range taskIDs {
+		batch[id] = n
+	}
+	var out []resolvedTaskLink
+	for i, t := range rows {
+		where := taskArrayLocator(i, t)
+		for j, l := range t.Links {
+			to, err := resolveLinkTarget(ctx, tx, where, j, l.Target, taskIDs, batch)
+			if err != nil {
+				return nil, err
+			}
+			if to == taskIDs[i] {
+				return nil, refuseConstraint(
+					"%s: links[%d] targets its own task #%d; a link joins two tasks", where, j, to)
+			}
+			out = append(out, resolvedTaskLink{from: taskIDs[i], to: to, linkType: l.Type})
+		}
+	}
+	return out, nil
+}
+
+// resolveLinkTarget reads one target in the two spellings and nothing else.
+//
+// An absolute `#id` that resolves to a task THIS BATCH inserted is refused
+// `usage` naming the position to use instead: a corpus author cannot know a
+// batch's AUTOINCREMENT id in advance — validateDupTarget's own premise — so
+// such an id is never an intention, only a corpus written against one
+// instance and imported into another.
+func resolveLinkTarget(ctx context.Context, tx *sql.Tx, where string, j int,
+	target string, taskIDs []int64, batch map[int64]int,
+) (int64, error) {
+	if m := absoluteLinkTarget.FindStringSubmatch(target); m != nil {
+		id, err := strconv.ParseInt(m[1], 10, 64)
+		if err != nil {
+			return 0, refuse("usage", "%s: links[%d] target %q is not a task id", where, j, bounded(target))
+		}
+		if n, inBatch := batch[id]; inBatch {
+			return 0, refuse("usage",
+				"%s: links[%d] target #%d names task %d of this batch; spell it tasks[%d]",
+				where, j, id, n+1, n)
+		}
+		var one int
+		err = tx.QueryRowContext(ctx, `SELECT 1 FROM tasks WHERE id = ?`, id).Scan(&one)
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, refuse("not-found", "%s: links[%d] target #%d does not exist", where, j, id)
+		}
+		if err != nil {
+			return 0, fmt.Errorf("link target lookup: %w", err)
+		}
+		return id, nil
+	}
+	if m := positionalLinkTarget.FindStringSubmatch(target); m != nil {
+		n, err := strconv.Atoi(m[1])
+		if err != nil || n >= len(taskIDs) {
+			return 0, refuse("not-found",
+				"%s: links[%d] target %q is past this corpus's tasks[], which has %d row(s)",
+				where, j, bounded(target), len(taskIDs))
+		}
+		return taskIDs[n], nil
+	}
+	return 0, refuse("usage",
+		"%s: links[%d] target %q is neither an absolute #<id> nor a same-batch tasks[<n>]",
+		where, j, bounded(target))
+}
+
+// resolveTaskArtifacts is stage four, reusing ensureArtifact UNCHANGED: the
+// `(class, scope)` must already be a registered path_dictionary row — from
+// this corpus's own paths[] section or already in the instance — and, unless
+// the class is ephemeral, the file must exist under the registered root at
+// import time. Both refusals are `not-found`, the live `link` door's own.
+//
+// ensureArtifact is the existence check AND the artifacts-row resolver, so it
+// is called here once and its id carried to the write phase rather than
+// called a second time there. A row it creates for an entry that clears the
+// stage is undone with the rest of the batch if a LATER entry fails, the
+// import transaction being what "nothing is written" means at this door.
+func resolveTaskArtifacts(ctx context.Context, tx *sql.Tx,
+	rows []taskRowIn, taskIDs []int64,
+) ([]resolvedTaskArtifact, error) {
+	var out []resolvedTaskArtifact
+	for i, t := range rows {
+		where := taskArrayLocator(i, t)
+		for j, a := range t.Artifacts {
+			art, err := ref.Parse(a.Path)
+			// The §4 grammar reads a bare integer as a TASK, so the kind is
+			// checked as well as the parse: `"5"` is a well-formed reference
+			// and not an artifact one.
+			if err != nil || art.Kind != ref.Artifact {
+				return nil, refuse("usage",
+					"%s: artifacts[%d] path %q is not a CLASS[@SCOPE]:RELPATH artifact reference",
+					where, j, bounded(a.Path))
+			}
+			id, err := ensureArtifact(ctx, tx, art)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, resolvedTaskArtifact{task: taskIDs[i], artifact: id, role: a.Role})
+		}
+	}
+	return out, nil
 }
 
 // insertWorklog orders each epic's episodes chronologically (by derived

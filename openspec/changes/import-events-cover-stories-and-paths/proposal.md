@@ -380,7 +380,7 @@ half.
 
 Status: **accepted by the owner, 2026-09-03 (text accepted together with
 `corpus-tasks-carry-links-and-artifacts`; ruled in principle the same day by
-generality); application in progress** · task **#238** ("89 events rows in
+generality); applied 2026-09-03** — **applied in commit `cbbfa4e`** · task **#238** ("89 events rows in
 the dump against 199 imported entities (stories, worklog rows and path rows
 get none)"), homed to epic `pilot-rework` (story S3) · review tier **FULL**
 (plan §5, D-EP7)

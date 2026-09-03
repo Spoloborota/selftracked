@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 76, 2026-09-03.
+Revision 77, 2026-09-03.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1293,6 +1293,31 @@ the audit tasks, one row per task. None is added to `test/expected-fail.txt` —
 they are green once the amendment lands. §13's counts are recomputed by the
 script, which also checks them.
 
+Revision 77 records the amendment `corpus-tasks-carry-links-and-artifacts`
+(task **#242**, spec revision 3.130): a rehearsal import left 17 R13
+advisories ("OPEN tasks with no live `home` link") because the JSON corpus
+format had no field on a task row for either a task-to-task relation or a
+task-to-artifact link — `tasks.epic`, the one field that existed, is never
+read by R13 at all. A JSON task row now carries `links[]` (`type` one of
+`depends`/`relates`/`supersedes`, never `duplicates`, which `dup_of` owns
+exclusively; `target` an absolute `#id` present **before this batch**, or a
+same-batch positional `tasks[N]`) and `artifacts[]` (`role` one of §5.8's
+closed vocabulary, `path` a §4 artifact reference resolved exactly as a live
+`link` call resolves it, on-disk existence included). All four validation
+stages — shape, vocabulary, target resolution, artifact existence — run
+before any row is written, so one bad entry anywhere in `tasks[]` refuses
+the whole corpus. md-table carries neither field, by the existing `criteria`
+precedent. **Seven rows are ADDED and none is edited, deleted or
+reclassified** — `TC-IMP-124`..`TC-IMP-130`, under a new behavior heading
+`A task's links[] and artifacts[]` in §9.1's import family. `TC-TLINK-11` is
+the one row this amendment REWORDS rather than adds: its "the JSON reader's
+set is never enumerated" premise is exactly what this amendment ends for the
+JSON reader, whose set is now enumerated as `links[]`/`artifacts[]` and
+nothing else. All seven new rows are `contract` and not `regression`: §13
+fixes that class to the audit tasks, one row per task. None is added to
+`test/expected-fail.txt` — they are green once the amendment lands. §13's
+counts are recomputed by the script, which also checks them.
+
 
 ## 1. How to read this document
 
@@ -2434,7 +2459,7 @@ both. The `rel rm` half is a different cell and carries one row
 | TC-TLINK-08 | E-TLINK / `type` domain — outside the four | contract | cli | tasks A, B → `rel add A blocks B` → refused, exit 1; the CHECK on `type` is the stated backstop behind whatever layer speaks first | `spec:§5.6` |
 | TC-TLINK-09 | E-TLINK / Creation — `--note` | contract | cli | tasks A, B → `rel add A relates B --note "why"` → the note is stored on the row | `spec:§6.2` |
 | TC-TLINK-10 | E-TLINK / Creation — bulk producers | contract | cli | one case deferring to the reference §10: `load` and the §8.6 migration rebuild reach `task_links` as whole-database producers; their enumeration lives there | `spec:§8.5`, `spec:§8.6` |
-| TC-TLINK-11 | E-TLINK / Creation — the importer's reach | char | cli | corpus carrying task relations → `import --format md-table` and `import --format json` → pin whether either creates a `task_links` row; md-table's five sections write none and the JSON reader's set is never enumerated | `SS-18` |
+| TC-TLINK-11 | E-TLINK / Creation — the importer's reach | char | cli | corpus carrying task relations → `import --format md-table` and `import --format json` → pin whether either creates a `task_links` row; md-table's five sections write none, and the JSON reader's set is enumerated at spec rev 3.130 as exactly a task row's `links[]` (`depends`/`relates`/`supersedes`, never `duplicates`) and `artifacts[]`, and nothing else — the silence `SS-18` recorded now covers the md-table reader only | `SS-18` |
 | TC-TLINK-12 | E-TLINK / refusal 3 — self-link | contract | unit | task A → `rel add A depends A` → the table's own `CHECK (from_task <> to_task)` aborts, exit 1; a schema gate, so it binds any process and not only the verb path | `spec:§5`, `spec:§5.6` |
 | TC-TLINK-13 | E-TLINK / Attributes — FK on `to_task` | contract | cli | no task 9999 → `rel add A depends 9999` → exit 1; both endpoints are FKs to `tasks(id)` | `spec:§5.6` |
 | TC-TLINK-14 | E-TLINK / Attributes — FK on `from_task` | contract | cli | no task 9999 → `rel add 9999 depends B` → exit 1 | `spec:§5.6` |
@@ -4191,6 +4216,13 @@ counterpart.
 | TC-IMP-121 | this reference §10.1 / Every story and every path row gets an import events row | contract | cli | a JSON corpus whose `stories[]` declares a **non-terminal, worklog-less** story (`PLANNED`, say) under an epic that is itself non-terminal and receives no worklog rows → `import` → exit 0, and the tracker holds exactly one `import` events row under entity `epic:SLUG/SID`, detail `import PLANNED`; a second leg materializes a story purely from the worklog (no `stories[]` row) and asserts the same shape with the worklog-derived status | spec:§6.2, §10.1; #238 |
 | TC-IMP-122 | this reference §10.1 / Every story and every path row gets an import events row | contract | cli | a JSON corpus's `paths[]` row → `import` → exit 0, and the tracker holds exactly one `import` events row under entity `dictToken(class, scope)`, detail `import <token> -> <root>`; `verify` (full and `--fast`) reports no R8 finding and the dump round-trips through `load` | spec:§6.2, §7, §10.1; #238 |
 | TC-IMP-123 | this reference §10.1 / Every story and every path row gets an import events row | contract | cli | a worklog row still gets no events row of its own: after a corpus with tasks, a story, a path row and worklog rows imports, the ordered list of `events` entities is exactly the fingerprint, the tasks, the stories, the path tokens and the qualifying epics — no worklog-shaped entity — and the DB-only rules (R8 included) stay green; `TC-IMP-31`'s and `TC-IMP-116`'s fixtures run unmodified under the same gate | spec:§6.2, §7, §10.1; #238 |
+| TC-IMP-124 | this reference §10.1 / A task's links[] and artifacts[] | contract | cli | a JSON corpus whose one task carries `artifacts: [{"path": "...", "role": "home"}]` against a registered, existing path → `import` → exit 0, `task_artifacts` holds the row, and `verify` reports no R13 advisory for that task where an unmodified sibling corpus (no `artifacts[]`) still reports one | spec:§6.2, §7 R13; #242 |
+| TC-IMP-125 | this reference §10.1 / A task's links[] and artifacts[] | contract | cli | an `artifacts[].path` naming an unregistered `(class, scope)`, and a second leg naming a registered root whose file is absent on disk → `import` → `{"code":"not-found"}`, exit 1 in each leg, no row written in either | spec:§6.2; #242 |
+| TC-IMP-126 | this reference §10.1 / A task's links[] and artifacts[] | contract | cli | an `artifacts[].role` outside §5.8's vocabulary → `import` → `{"code":"constraint"}`, exit 1, the message naming the vocabulary; a second leg puts `duplicates` in `links[].type` → `{"code":"usage"}`, exit 1, distinguishing the two tokens for the two mistakes | spec:§6.2; #242 |
+| TC-IMP-127 | this reference §10.1 / A task's links[] and artifacts[] | contract | cli | `links[].target` spelled `"tasks[N]"` pointing at a **later** task in the same corpus → `import` → exit 0, `task_links` holds the resolved `(from_task, to_task, type)` pair with the batch's own assigned ids; an out-of-range index → `{"code":"not-found"}`, exit 1 | spec:§6.2; #242 |
+| TC-IMP-128 | this reference §10.1 / A task's links[] and artifacts[] | contract | cli | `links[].target` spelled `"#N"` against an **already-present** task from a prior import → `import` → exit 0, the cross-batch pair resolved; the same spelling against a nonexistent id → `{"code":"not-found"}`, exit 1 | spec:§6.2; #242 |
+| TC-IMP-129 | this reference §10.1 / A task's links[] and artifacts[] | contract | cli | an equivalent md-table corpus has no `links`/`artifacts` columns to author at all — `knownColumns` accepts no such heading — so the case is a documentation leg, not a refusal leg: an md-table corpus importing the same task with no link/artifact fields still imports green, and the guide states the exclusion | spec:§6.2, §10; #242 |
+| TC-IMP-130 | this reference §10.1 / A task's links[] and artifacts[] | contract | cli | `links[].target` spelled `"#N"` where `#N` resolves to a task this same batch inserted (its id is among the batch's own assigned ids) → `import` → `{"code":"usage"}`, exit 1, nothing written, the message naming the `tasks[N]` spelling to use instead | spec:§6.2; #242 |
 
 ### 9.2 TC-LOAD — load (the reference §10.2)
 
@@ -4476,8 +4508,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 76: **1834 cases** across 28 section prefixes —
-`contract` 1608, `char` 176, `regression` 50, and no `pending` row left.
+As of revision 77: **1841 cases** across 28 section prefixes —
+`contract` 1615, `char` 176, `regression` 50, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4491,7 +4523,7 @@ As of revision 76: **1834 cases** across 28 section prefixes —
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
 | TC-META | 55 | TC-OBS | 154 |
-| TC-EVENT | 50 | TC-IMP | 123 |
+| TC-EVENT | 50 | TC-IMP | 130 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 50 | TC-SW | 21 |

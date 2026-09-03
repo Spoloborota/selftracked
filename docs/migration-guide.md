@@ -147,6 +147,39 @@ field empty and let the count carry it — nothing in the importer or in
 stories whose `dod` is empty rather than write a placeholder into every
 one of them. Section 9 is where both are audited.
 
+A JSON task row may also carry `links` and `artifacts`, each an array:
+
+```json
+{"title": "Wire the export path", "epic": "demo",
+ "links": [{"type": "depends", "target": "#3"}],
+ "artifacts": [{"path": "research@backend:2026-05-01-export.md", "role": "home"}]}
+```
+
+`links[].type` is `depends`, `relates` or `supersedes` — never
+`duplicates`, which the task's own `dup_of` field owns exclusively.
+`links[].target` is either an **absolute, already-present** task that
+existed **before this batch** (`"#3"`, resolved the way `dup_of` resolves
+its own target — a corpus author cannot know a batch AUTOINCREMENT id) or
+a **same-batch position** (`"tasks[2]"`, a 0-based index into this same
+corpus's `tasks[]` array, resolved once the whole batch has assigned
+ids). The two spellings are disjoint id spaces: an absolute `#id` that
+resolves to a task this same batch inserted is refused `usage`, naming
+the position to use instead — e.g. `links[].target #7 names task 3 of
+this batch; spell it tasks[2]` — since a corpus author cannot know a
+batch's assigned id in advance, so an absolute id landing inside the
+batch is an accident, never an intention. `artifacts[].role` is one
+of the closed vocabulary `home`, `origin-research`, `evidence`,
+`grounding`, `decision-package`, `adr`, `workdir`, `output`, `report`,
+`run`; `artifacts[].path` is a class[@scope]:relpath reference — the same
+spelling `link`'s own second argument takes — and the file it names must
+already exist on disk under the registered root at import time unless the
+class is `ephemeral`, exactly as a live `link` call requires. A task whose
+corpus row names a `role: "home"` artifact clears an R13 advisory on
+import; a task with neither field is unaffected. **md-table cannot express
+either field** — a task authored in md-table cannot carry a link or an
+artifact, the way an epic authored in md-table cannot carry `criteria`;
+author the task in JSON if it needs one.
+
 ### 4.1 The md-table corpus
 
 `import --file corpus.md --format md-table [--legacy]`. Decide this
