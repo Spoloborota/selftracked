@@ -195,6 +195,28 @@ path headless does not have.
 For all three, also record `claude --version` and `date -u` at run time,
 since this document cannot carry results it did not produce.
 
+### 5.1 Interactive results (owner-run, 2026-09-03)
+
+The owner ran the three steps on 2026-09-03 (date from the recording
+session's clock, `date -u` → `Thu Sep  3 21:56:49 UTC 2026`; the owner's own
+`date -u` field was not captured) in three scratch projects built from §3's
+files with fresh markers, each initialised as its own git repository so the
+enclosing repository's project settings could not supply the hook. Reported
+verbatim from the owner's results table; `claude --version` at run time:
+`2.1.259 (Claude Code)`, the same build as the headless runs.
+
+| Run | Hook shape | Hook exit | Session started? | Model's reply | Hook-error notice in the TUI |
+|---|---|---|---|---|---|
+| I1 | plain text | 0 | yes | `MARKER-I1-VX4K9Q` — **delivered** | none recorded |
+| I2 | `hookSpecificOutput.additionalContext` JSON | 0 | yes | `MARKER-I2-RB7T2M` — **delivered** | none recorded |
+| I3 | plain text | 2 | yes | `NONE` — **not delivered** | `SessionStart:startup hook error [sh $CLAUDE_PROJECT_DIR/hook.sh]: No stderr output` |
+
+Interactive and headless agree on every row that has a counterpart (I1↔H1,
+I2↔H2, I3↔H3). One thing interactive shows that the headless `stream-json`
+capture did not (§6 item 4): a visible hook-error line naming the hook
+command, which quotes the hook's stderr and reports "No stderr output" when
+the script wrote nothing there. The marker on stdout is still dropped.
+
 ## 6. Conclusions
 
 Strictly limited to what was observed in this session (`claude --version`
@@ -227,6 +249,15 @@ Strictly limited to what was observed in this session (`claude --version`
 5. **The interactive half (I1–I3) was not run** in this session — no tool
    available to this agent can drive an interactive TTY and read its
    transcript non-interactively. §5 hands the owner the exact steps.
+   *Superseded the same day by §5.1:* the owner ran all three; interactive
+   delivery matches headless on every row, and a nonzero exit additionally
+   surfaces a visible hook-error line in the TUI (which also refines item 4:
+   the notice exists interactively, quoting the hook's stderr).
+7. **Consequence for the hook's failure branch, now settled in both modes:**
+   whatever the SessionStart hook wants the model to see — including a
+   warning that the install is incomplete — must be written to stdout with
+   exit 0. A nonzero exit turns the whole stdout into a TUI error line the
+   model never reads; stderr is the only text that line quotes.
 6. Session budget used: 7 of the 8 permitted headless `claude` invocations;
    the launch-capability check needed only 1 of the 2 permitted attempts to
    succeed (the first failed only for lack of the macOS `timeout` binary,
