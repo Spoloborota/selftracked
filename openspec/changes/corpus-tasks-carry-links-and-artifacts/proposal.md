@@ -534,8 +534,8 @@ importer refusal-token vocabulary and against `relType`
 ## Status
 
 Status: **accepted by the owner, 2026-09-03 (text accepted together with
-`import-events-cover-stories-and-paths`, which lands first); application
-pending** · task **#242** ("the JSON corpus schema has exactly five sections
+`import-events-cover-stories-and-paths`, which landed first in `cbbfa4e`);
+applied 2026-09-03** — **applied in commit `8794bf5`** · task **#242** ("the JSON corpus schema has exactly five sections
 and no artifact/link field on any task row, so the importer cannot express
 task homing"), homed to epic `pilot-rework` (story S3) · review tier **FULL**
 (plan §5, D-EP7)
