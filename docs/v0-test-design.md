@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 75, 2026-09-02.
+Revision 76, 2026-09-03.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1267,6 +1267,31 @@ half rides in the same row rather than in a second one, because it is what
 makes the rule correct rather than merely strict: one key name repeated across
 sibling objects and across nesting levels is lawful and must stay lawful.
 §13's counts are recomputed by the script, which also checks them.
+
+Revision 76 records the amendment `import-events-cover-stories-and-paths`
+(task **#238**, spec revision 3.129): the importer wrote one `import` events
+row per task unconditionally and one aggregate row per epic that was terminal,
+received worklog rows or received a terminal story, but **never** a row for a
+story as its own entity or for a path-dictionary row — a rehearsal import left
+89 events rows against 199 imported entities, while `docs/migration-guide.md`
+claimed that every imported entity still got one. Every declared or
+materialized story now gets its own row under its §4 entity `epic:SLUG/SID`,
+and every imported path-dictionary row gets one under its own `dictToken`;
+neither write is conditional, unlike the epic's aggregate row, which is
+unchanged. §7's R8 gains a third exemption, narrower than the
+corpus-fingerprint one it sits beside, that resolves an `import` event's
+path-dictionary token against `path_dictionary(class, scope)` directly, since
+that token carries no colon and is not a §4 reference at all. A worklog row
+still gets none — the §4 grammar has no production for one. **Three rows are
+ADDED and none is edited, deleted or reclassified** — `TC-IMP-121` and
+`TC-IMP-122`, the two positive halves (a story's own row, declared and
+materialized; a path row's own row, with `verify` and the `load` round trip
+over the new R8 exemption), and `TC-IMP-123`, the negative one: a worklog row
+still gets no row of its own and R8/R12 stay exactly as green or red as they
+were. All three are `contract` and not `regression`: §13 fixes that class to
+the audit tasks, one row per task. None is added to `test/expected-fail.txt` —
+they are green once the amendment lands. §13's counts are recomputed by the
+script, which also checks them.
 
 
 ## 1. How to read this document
@@ -4163,6 +4188,9 @@ counterpart.
 | TC-IMP-118 | this reference §10.1 / A worklog row that mixes increments with its own cells | contract | cli | a JSON corpus whose **second** worklog row carries one `increments[]` entry **and** a top-level `commits` → `import` → `{"code":"usage"}`, exit 1, the message naming the epic, the story, `worklog row 2` (the 1-based position, asserted against a position it cannot reach by accident) and the offending field; the refused batch writes **nothing** — zero worklog, task and epic rows, the check preceding the split and every write. A second leg carries a top-level `gate` alone and must name `gate` and **not** `commits`, so an author who set one cell is not sent looking for the other. Red against the pre-amendment tree as **exit 0**, which is the silent-drop shape itself. The green control is `TC-IMP-31`'s, not duplicated here: a bundling row with no top-level cells still splits per increment | spec:§6.2, §10.1; #240 |
 | TC-IMP-119 | this reference §10.1 / A duplicate key in a JSON corpus | contract | cli | a JSON corpus whose `tasks[0]` row carries `"title"` twice → `import` → `{"code":"format"}`, exit 1, the message naming the bounded key and the object it sat in as `tasks[0]`; the refused corpus writes **nothing** — zero task, epic and worklog rows, the pre-pass preceding the decode and every write. A second leg puts the duplicate two arrays down, in `worklog[0].increments[1]`, where a flat key set would either miss it or fire on the lawful repetitions above it, and asserts that rendered path. Both legs are red against the pre-amendment tree as **exit 0** — the last-wins shape itself and not a different failure. The green half is the same case's other side and is asserted in a third leg: one key name repeated across **sibling** objects (`title` in each of two task rows) and across **nesting levels** (`note` on a task and `note` on an increment) imports green, both task rows and both episodes landing. A malformed corpus keeps exactly one message and it is the decoder's: the pre-pass drops what it found when the document does not tokenise to the close of its top-level value | spec:§6.2, §10.1; #241 |
 | TC-IMP-120 | this reference §7 / R8's fingerprint exemption | contract | cli | a tracker holding a `corpus:` events row stays green: `verify` (full and `--fast`) reports no R8 finding, and its dump round-trips through `load`, which runs `DBOnly`; the negative half in the same case: an `import` events row whose entity is `corpus:` plus a non-hex or wrong-length tail is **red** under R8 (the R8 rule half and the load half are unit tests in internal/rules and internal/load; the verify half is the cli txtar) | spec:§7, §8.5; #239 |
+| TC-IMP-121 | this reference §10.1 / Every story and every path row gets an import events row | contract | cli | a JSON corpus whose `stories[]` declares a **non-terminal, worklog-less** story (`PLANNED`, say) under an epic that is itself non-terminal and receives no worklog rows → `import` → exit 0, and the tracker holds exactly one `import` events row under entity `epic:SLUG/SID`, detail `import PLANNED`; a second leg materializes a story purely from the worklog (no `stories[]` row) and asserts the same shape with the worklog-derived status | spec:§6.2, §10.1; #238 |
+| TC-IMP-122 | this reference §10.1 / Every story and every path row gets an import events row | contract | cli | a JSON corpus's `paths[]` row → `import` → exit 0, and the tracker holds exactly one `import` events row under entity `dictToken(class, scope)`, detail `import <token> -> <root>`; `verify` (full and `--fast`) reports no R8 finding and the dump round-trips through `load` | spec:§6.2, §7, §10.1; #238 |
+| TC-IMP-123 | this reference §10.1 / Every story and every path row gets an import events row | contract | cli | a worklog row still gets no events row of its own: after a corpus with tasks, a story, a path row and worklog rows imports, the ordered list of `events` entities is exactly the fingerprint, the tasks, the stories, the path tokens and the qualifying epics — no worklog-shaped entity — and the DB-only rules (R8 included) stay green; `TC-IMP-31`'s and `TC-IMP-116`'s fixtures run unmodified under the same gate | spec:§6.2, §7, §10.1; #238 |
 
 ### 9.2 TC-LOAD — load (the reference §10.2)
 
@@ -4448,8 +4476,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 75: **1831 cases** across 28 section prefixes —
-`contract` 1605, `char` 176, `regression` 50, and no `pending` row left.
+As of revision 76: **1834 cases** across 28 section prefixes —
+`contract` 1608, `char` 176, `regression` 50, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4463,7 +4491,7 @@ As of revision 75: **1831 cases** across 28 section prefixes —
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
 | TC-META | 55 | TC-OBS | 154 |
-| TC-EVENT | 50 | TC-IMP | 120 |
+| TC-EVENT | 50 | TC-IMP | 123 |
 | TC-SEQ | 14 | TC-LOAD | 35 |
 | TC-INST | 33 | TC-MIG | 11 |
 | TC-REG | 50 | TC-SW | 21 |

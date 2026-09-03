@@ -203,39 +203,127 @@ func r8(ctx context.Context, db schema.Queryer) ([]Violation, error) {
 		if err := rows.Scan(&seq, &entity, &event); err != nil {
 			return nil, fmt.Errorf("R8: %w", err)
 		}
-		// The corpus fingerprint an `import` row records names no entity: it
-		// is the SHA-256 of a corpus's bytes, §6.2's re-import guard key. The
-		// exemption is a SHAPE CHECK and not a skip — an `import` row whose
-		// entity merely starts `corpus:` is judged as any other reference —
-		// and it is qualified by the event name so the importer's own `#NN`
-		// and `epic:SLUG` rows, and a genuine artifact of class `corpus`,
-		// all stay in scope.
-		if event == evImport && isCorpusFingerprint(entity) {
-			continue
-		}
-		r, err := ref.Parse(entity)
-		if err != nil {
-			out = append(out, Violation{
-				Rule:    "R8",
-				Message: fmt.Sprintf("events seq %d: entity %q does not parse", seq, entity),
-			})
-			continue
-		}
-		exists, err := refExists(ctx, db, r)
+		vs, err := r8Judge(ctx, db, seq, entity, event)
 		if err != nil {
 			return nil, err
 		}
-		if !exists {
-			out = append(out, Violation{
-				Rule:    "R8",
-				Message: fmt.Sprintf("events seq %d: entity %q does not exist", seq, entity),
-			})
-		}
+		out = append(out, vs...)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("R8: %w", err)
 	}
 	return out, nil
+}
+
+// r8Judge is R8's verdict on ONE events row: the violations it earns, empty
+// when its entity resolves or is exempt. It is a function of its own because
+// the row's judgment now carries two exemptions and two lookups, and the loop
+// above owes the reader nothing but the iteration.
+func r8Judge(ctx context.Context, db schema.Queryer, seq int64, entity, event string) ([]Violation, error) {
+	// The corpus fingerprint an `import` row records names no entity: it
+	// is the SHA-256 of a corpus's bytes, §6.2's re-import guard key. The
+	// exemption is a SHAPE CHECK and not a skip — an `import` row whose
+	// entity merely starts `corpus:` is judged as any other reference —
+	// and it is qualified by the event name so the importer's own `#NN`
+	// and `epic:SLUG` rows, and a genuine artifact of class `corpus`,
+	// all stay in scope.
+	if event == evImport && isCorpusFingerprint(entity) {
+		return nil, nil
+	}
+	r, err := ref.Parse(entity)
+	if err != nil {
+		resolved, perr := importNamesAPathToken(ctx, db, event, entity)
+		if perr != nil {
+			return nil, perr
+		}
+		if resolved {
+			return nil, nil
+		}
+		return []Violation{{
+			Rule:    "R8",
+			Message: fmt.Sprintf("events seq %d: entity %q does not parse", seq, entity),
+		}}, nil
+	}
+	exists, err := refExists(ctx, db, r)
+	if err != nil {
+		return nil, err
+	}
+	if !exists {
+		return []Violation{{
+			Rule:    "R8",
+			Message: fmt.Sprintf("events seq %d: entity %q does not exist", seq, entity),
+		}}, nil
+	}
+	return nil, nil
+}
+
+// importNamesAPathToken is R8's second, narrower exemption (§7; amendment
+// `import-events-cover-stories-and-paths`, task #238): the path-dictionary
+// token an `import` row carries since the importer began writing one events
+// row per imported path-dictionary row. `dictToken` renders `CLASS` or
+// `CLASS@SCOPE` — no colon — so it is not a §4 reference and never parses,
+// while the carve-out in r8's own query skips that token only under the
+// `paths`, `config` and `gate-skip` event names, which an `import` row does
+// not share.
+//
+// Unlike the corpus fingerprint's exemption, this one is NOT a shape check and
+// not a skip: it performs the real existence check R8 promises everywhere
+// else, because the token names a real row rather than a guard key. An entity
+// that resolves to neither a §4 reference nor a live dictionary row falls
+// through to the caller's "does not parse" violation, so a genuinely
+// malformed `import` entity is still caught.
+func importNamesAPathToken(ctx context.Context, db schema.Queryer, event, entity string) (bool, error) {
+	if event != evImport {
+		return false, nil
+	}
+	return pathTokenExists(ctx, db, entity)
+}
+
+// pathTokenSplit is one candidate reading of a `dictToken`: the (class, scope)
+// pair the token could have been composed from.
+type pathTokenSplit struct{ class, scope string }
+
+// pathTokenSplits enumerates every reading of entity as a `dictToken`, in the
+// order `dictToken` itself would have produced them: first the scope-less form
+// (the whole string is the class), then each `@` in turn as the class/scope
+// boundary, left to right. The token's separator is AMBIGUOUS because the
+// importer applies no shape rule to either half — `insertPaths` bounds the
+// root and nothing else — so a class may itself contain `@` and a single
+// leftmost cut would misread it.
+func pathTokenSplits(entity string) []pathTokenSplit {
+	out := []pathTokenSplit{{class: entity}}
+	for i := range len(entity) {
+		if entity[i] == '@' {
+			out = append(out, pathTokenSplit{class: entity[:i], scope: entity[i+1:]})
+		}
+	}
+	return out
+}
+
+// pathTokenExists reports whether entity is a live `path_dictionary` row's own
+// `dictToken`. Every candidate split is tried and the token resolves if ANY of
+// them names a row: the separator is not fixed at a position, so a class
+// containing `@` (which the import door permits) must not be misread into a
+// class/scope pair that exists nowhere and flip an honest row red. One query
+// per candidate; a token carries a handful of `@` at most.
+//
+// An accepted residue, stated rather than hidden: a class that is a bare
+// positive integer is ambiguous with the §4 task form and resolves as a task
+// reference before this fallback is ever reached.
+func pathTokenExists(ctx context.Context, db schema.Queryer, entity string) (bool, error) {
+	for _, c := range pathTokenSplits(entity) {
+		var one int
+		err := db.QueryRowContext(ctx,
+			`SELECT 1 FROM path_dictionary WHERE class = ? AND scope = ?`, c.class, c.scope).Scan(&one)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return false, fmt.Errorf("R8 path token: %w", err)
+		}
+		return true, nil
+	}
+	return false, nil
 }
 
 func refExists(ctx context.Context, db schema.Queryer, r ref.Ref) (bool, error) {
@@ -346,7 +434,9 @@ func boundaryViolation(ctx context.Context, db schema.Queryer) ([]Violation, err
 // An `import` row matches on entity and event alone, its detail never read:
 // §10's importer obligation writes one row per imported task and one per epic
 // that is terminal, received worklog rows, or received terminal story rows,
-// and that row's detail carries the date-source map, not a transition.
+// and — since amendment `import-events-cover-stories-and-paths` — one per
+// story and one per path-dictionary row; the epic row's detail carries the
+// date-source map, not a transition.
 //
 // The detail correlation is SCOPED TO EPICS and the task half is the
 // EXISTENCE TEST — the ratified contract, not a lag (amendment

@@ -203,8 +203,15 @@ ones. `--legacy` relaxes exactly three things, nothing else:
    `WONT-DO`, `DUPLICATE`) may be inserted directly; the transition
    matrices gate only the UPDATE path.
 
-Every imported entity still gets its events row, so the audit trail
-stays whole. Synthesized timestamps carry the import's wall clock:
+Every imported task gets its own events row, unconditionally, and so does
+every declared or materialized story and every imported path-dictionary row
+(amendment `import-events-cover-stories-and-paths`). Each epic that is
+terminal, received worklog rows, or received a terminal story gets one
+further, aggregate row carrying the per-worklog-row provenance. A worklog
+row has no events identity of its own — no reference grammar exists for
+one — and live `worklog add` folds it into its epic or story's row the same
+way import does; this is a structural property of the reference grammar,
+not a gap in the audit trail. Synthesized timestamps carry the import's wall clock:
 re-importing from scratch produces equal state but not byte-identical
 dumps — only git-anchored rows are stable across rounds.
 

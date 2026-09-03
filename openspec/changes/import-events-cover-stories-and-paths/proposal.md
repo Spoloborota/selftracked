@@ -331,7 +331,7 @@ After:
 
 > | TC-IMP-121 | this reference §10.1 / Every story and every path row gets an import events row | contract | cli | a JSON corpus whose `stories[]` declares a **non-terminal, worklog-less** story (`PLANNED`, say) under an epic that is itself non-terminal and receives no worklog rows → `import` → exit 0, and the tracker holds exactly one `import` events row under entity `epic:SLUG/SID`, detail `import PLANNED`; a second leg materializes a story purely from the worklog (no `stories[]` row) and asserts the same shape with the worklog-derived status | spec:§6.2, §10.1; #238 |
 > | TC-IMP-122 | this reference §10.1 / Every story and every path row gets an import events row | contract | cli | a JSON corpus's `paths[]` row → `import` → exit 0, and the tracker holds exactly one `import` events row under entity `dictToken(class, scope)`, detail `import <token> -> <root>`; `verify` (full and `--fast`) reports no R8 finding and the dump round-trips through `load` | spec:§6.2, §7, §10.1; #238 |
-> | TC-IMP-123 | this reference §10.1 / Every story and every path row gets an import events row | contract | cli | a worklog row still gets no events row of its own: after the same corpus imports, no `events` row's entity is worklog-shaped, and R8/R12 stay exactly as green or red as they were before this amendment — pinned by re-running `TC-IMP-31`'s and `TC-IMP-116`'s fixtures unmodified and asserting their `verify` output is unchanged | spec:§6.2, §7, §10.1; #238 |
+> | TC-IMP-123 | this reference §10.1 / Every story and every path row gets an import events row | contract | cli | a worklog row still gets no events row of its own: after a corpus with tasks, a story, a path row and worklog rows imports, the ordered list of `events` entities is exactly the fingerprint, the tasks, the stories, the path tokens and the qualifying epics — no worklog-shaped entity — and the DB-only rules (R8 included) stay green; `TC-IMP-31`'s and `TC-IMP-116`'s fixtures run unmodified under the same gate | spec:§6.2, §7, §10.1; #238 |
 
   Header revision 75 → 76 with the landing date; §13's counts are
   recomputed by `scripts/check-test-design.py`, never by hand.
@@ -378,12 +378,12 @@ half.
 
 ## Status
 
-Status: **accepted in principle 2026-09-03 (owner ruled by generality); text
-pending owner acceptance** · task **#238** ("Importer: task inserts have no
-collision guard on re-import" — corrected: #238 is "89 events rows in the
-dump against 199 imported entities (stories, worklog rows and path rows get
-none)"), homed to epic `pilot-rework` (story S3) · review tier presumed
-**FULL** (plan §5, D-EP7) pending the owner's tier ruling at acceptance
+Status: **accepted by the owner, 2026-09-03 (text accepted together with
+`corpus-tasks-carry-links-and-artifacts`; ruled in principle the same day by
+generality); application in progress** · task **#238** ("89 events rows in
+the dump against 199 imported entities (stories, worklog rows and path rows
+get none)"), homed to epic `pilot-rework` (story S3) · review tier **FULL**
+(plan §5, D-EP7)
 
 The owner's ruling of 2026-09-03, recorded here in English by meaning:
 **option A of §1.6 is adopted** — the importer writes the missing per-story
@@ -421,3 +421,179 @@ reason other than that the importer had not yet been made to cover it.
    §6.2's `import` cell by appending at its end; #242 lands second and its
    own Before block (in that sibling proposal) is written to anchor after
    this amendment's appended clause, not after the pre-#238 text.
+
+## Application addendum (2026-09-03)
+
+Applied 2026-09-03 — 6 files edited and 3 added: `docs/v0-spec.md`,
+`docs/migration-guide.md`, `docs/v0-test-design.md`,
+`internal/verb/import_insert.go`, `internal/rules/rules.go`,
+`internal/verb/import_test.go` (two call-site updates and one assertion,
+item 6), plus `internal/verb/fuzz_pathroot_test.go`'s one call site, and the
+new `internal/verb/import_events_cover_test.go`,
+`internal/rules/r8_path_token_test.go` and
+`internal/load/r8_path_token_test.go`, and this proposal. The citations below
+are the **landed** ones, re-derived from the edited files.
+
+1. **Spec: revision 3.129.** `docs/v0-spec.md:13` reads "DRAFT, revision
+   3.129 — for owner review."; the history entry opens at `:1459` (`(rev
+   3.128) → the importer writes an `import` events row per story and per…`)
+   and the history's closing line "(rev 3.129) → this revision." is at
+   `:1488`. The §6.2 `import` cell is the single table line at `:2551`, its
+   new clause appended after the duplicate-key sentence exactly as the delta
+   specified — no sibling had landed, so the anchor was the drafted one. The
+   rewritten R8 row is the single table line at `:2722`. §10.1's new clause
+   opens at `:3494`, inside the existing importer-obligations bullet and
+   ahead of the story-materialization clause the delta named as the anchor.
+   Every Before block matched the file verbatim; none had to be improvised.
+2. **Guide: §5's closing sentence.** `docs/migration-guide.md:206-214` now
+   carries the corrected sentence: per-task, per-story and per-path rows
+   unconditional, the epic aggregate separate, and the worklog row's absence
+   stated as a property of the reference grammar. No link was added;
+   `scripts/check-doc-links.sh` ran at landing and passed.
+3. **Test-design: revision 76.** `docs/v0-test-design.md:3` reads "Revision
+   76, 2026-09-03."; the revision-76 paragraph opens at `:1271`; rows
+   `TC-IMP-121`, `TC-IMP-122` and `TC-IMP-123` landed at `:4191-4193`,
+   appended to the TC-IMP table after `TC-IMP-120` (`:4190`), verbatim from
+   the rider. §13's figures, recomputed by `scripts/check-test-design.py` and
+   never by hand, read **1834 cases** / `contract` 1608 at `:4479-4480` and
+   `TC-IMP | 123` at `:4494`.
+4. **Code — the importer.** `insertPaths`
+   (`internal/verb/import_insert.go:480`) returns `([]Event, error)` and
+   appends `Event{Entity: dictToken(class, scope), Event: evImport, Detail:
+   "import <token> -> <root>"}` after each successful INSERT, using the
+   **bounded** root `boundRoot` returned and not the corpus's raw one, then
+   sorts by entity. `insertExplicitStories` (`:838`) and `materializeStories`
+   (`:904`) each return `([]Event, error)` and append `Event{Entity:
+   storyEntity(...), Event: evImport, Detail: "import <status>"}` after their
+   own INSERT, using the `status` variable each already computed;
+   `insertStories` (`:805`) concatenates the two and sorts by entity.
+   `im.insert` (`:391`) takes both slices from the call sites that were
+   already there and assembles `[corpusEvent, taskEvents…, storyEvents…,
+   pathEvents…, epicEvents…]` at `:425-428`, so every row lands in the one
+   transaction `mutateInTx` commits. `epicEvents`, `insertTasks`,
+   `guardRepeatCorpus` and `internal/schema/ddl.sql` were **not touched**,
+   and `schema.Version` stays 1.
+5. **Code — R8.** The new exemption is `importNamesAPathToken`
+   (`internal/rules/rules.go:275`), which qualifies on the event name and
+   delegates to `pathTokenExists` (`:288`) — a single `SELECT 1 FROM
+   path_dictionary WHERE class = ? AND scope = ?` after `strings.Cut(entity,
+   "@")`, the token's own separator. It is reached only from the
+   `ref.Parse` failure branch, now inside `r8Judge` (`:222`), the per-row
+   verdict `r8` (`:186`) calls at `:206`. The corpus-fingerprint exemption
+   (`:230`) and the `WHERE event NOT IN ('paths', 'config', 'gate-skip')`
+   skip (`:194`) are unchanged, and R12 was not touched.
+6. **Tests.** New `internal/verb/import_events_cover_test.go`:
+   `TestImportWritesAnEventsRowPerStory` (`:58`, TC-IMP-121 — the declared
+   non-terminal story under a bare epic, the worklog-materialized story with
+   its derived status, and a third leg pinning that a story already in the
+   instance records nothing), `TestImportWritesAnEventsRowPerPathRow`
+   (`:135`, TC-IMP-122 — both token shapes, `CLASS@SCOPE` and the scope-less
+   `CLASS`, with their details) and `TestImportWritesNoEventsRowPerWorklogRow`
+   (`:164`, TC-IMP-123 — a corpus of one of every kind, asserting the WHOLE
+   ordered entity list of the batch's `import` rows and the epic aggregate's
+   unchanged source map). New `internal/rules/r8_path_token_test.go`:
+   `TestR8PathTokenExemption` (`:59`, nine cases — two green tokens naming
+   live rows, four red ones covering a missing row, a wrong scope and a
+   non-`import` event, the `paths`-event skip and the fingerprint exemption
+   both re-pinned, and a malformed `import` entity still red) and
+   `TestR8NumericPathClassResolvesAsATask` (`:120`, the stated numeric-class
+   residue, pinned rather than left to be rediscovered). New
+   `internal/load/r8_path_token_test.go`:
+   `TestPathTokenImportRowRebuilds` (`:18`, the `load` half — a dump carrying
+   both token shapes rebuilds byte-identically through `DBOnly`).
+   `internal/cli/testdata/import.txtar` needed **no change** and now covers
+   the new R8 exemption end to end: its corpus carries a `paths[]` row and two
+   `stories[]` rows, and it runs `selftracked verify` both full and `--fast`.
+7. **Existing assertions updated — one, and it is a query and not a count.**
+   `internal/verb/import_test.go:653`'s INV-446 assertion ("want 3 epic import
+   events") counted `entity LIKE 'epic:%'`, which a story's new
+   `epic:SLUG/SID` entity also matches; it went from 6 back to 3 by narrowing
+   the query with `AND entity NOT LIKE '%/%'` rather than by restating the
+   number, because the assertion's subject is the EPIC aggregate rows and
+   conflating the two counts would have lost that. **Judgment call.** The
+   same file's `:1645` assertion (`0` epic rows for a bare epic) needed no
+   change — its corpus carries no story. Two call sites changed shape only:
+   `internal/verb/import_test.go:1926, :1939` and
+   `internal/verb/fuzz_pathroot_test.go:276`. `queryString`
+   (`internal/verb/import_test.go:120`) gained `args ...any` so a test can
+   bind a token; every existing caller is unaffected.
+8. **Riders.** Applied: the test-design rows and revision (item 3), the guide
+   sentence (item 2). Declined, with the reason: `scripts/check-doc-links.sh`
+   — no relative link added, and the gate passed. The "five sections" /
+   "exactly five" sweep — re-run at application, every hit still describes the
+   corpus's section count or which link/artifact tables import can populate,
+   neither of which changed. `grep -rn "Every imported entity"` — re-run at
+   application, the only remaining hit is
+   `docs/research/2026-09-03-import-contract-options.md:20`, a quotation
+   inside the research document, which this amendment does not edit.
+9. **Two things decided at application, both flagged.** (a) **Judgment
+   call:** the sort is `slices.SortFunc` with `strings.Compare`, not the
+   proposal's `sort.Slice` — the same total order on `Entity`, in the idiom
+   `internal/verb` already uses (`prime.go:545`) and the one `make lint`
+   accepts. (b) **Judgment call:** `docs/v0-entity-state-reference.md:4111`
+   was re-read at application and left unchanged, as the rider says — but the
+   rider's stated reason does not hold for the whole cell. Its R12 column ends
+   "plus the `import` events rows the importer must write, now one **per
+   imported task** and one per **epic** that is terminal, received worklog
+   rows, or received terminal story rows (rev 3.53; …)", which is an
+   enumeration of the importer's events rows, not a `task_links`/`artifact`
+   claim. It is rev-anchored and non-exclusive — both obligations it names
+   still hold — so it is now **incomplete rather than false**, and correcting
+   it is scope this amendment's Delta does not carry. Surfaced here for the
+   owner rather than edited silently.
+10. **Gates.** `make lint` → exit 0 ("0 issues."). `make gates` → exit 0
+    (build, vet, test, lint, fix-check, vuln, check-pins, check-copies,
+    check-hook-fence, check-doc-links, check-test-design — "OK: 1834 cases,
+    28 prefixes … by class: char=176, contract=1608, regression=50" — test-e2e
+    and binaries). `./bin/selftracked verify` → exit 0, **0 violation(s), 19
+    advisory**, identical to the pre-change baseline taken in the same
+    session; the tracked instance holds no imported path or story rows, so
+    the change is additive to future imports and moves nothing here.
+11. **Post-verification fixes (2026-09-03).** An independent verification of
+    the landing raised four findings, all adjudicated as fixes and applied
+    here. **F1 — R8's path-token fallback split on the first `@` only.** The
+    import door applies no shape rule to a path class (`insertPaths`,
+    `internal/verb/import_insert.go:480`), so a corpus may supply a class
+    that itself contains `@`; `dictToken("a@b", "")` is `"a@b"`, and the
+    single leftmost `strings.Cut` read it as class `a` / scope `b`, found no
+    row, and flagged the importer's own events row — `verify` red and `load`
+    refusing the very dump the import had just written. **Decision: every
+    split point is now tried** — the scope-less reading first, then each `@`
+    as the boundary, left to right — and the token resolves if ANY of them
+    names a live row (`pathTokenSplits`, `internal/rules/rules.go:293`;
+    `pathTokenExists`, `:313`). This adds **no new refusal**: a token whose
+    every reading names nothing is still red, pinned by
+    `internal/rules/r8_path_token_test.go:94`. The **spec text is unchanged**
+    — §7's R8 row says "split on `@`" and fixes no position, so which split
+    is implementation, not contract. New cases:
+    `internal/rules/r8_path_token_test.go:89` (a class containing `@`), `:90`
+    and `:91` (the leftmost and rightmost boundaries of `a@b@c`), `:94` (no
+    split resolves), and the importer half at
+    `internal/verb/import_events_cover_test.go:140` and `:151`, whose
+    `assertDBGreen` is the end-to-end pin. `internal/load/r8_path_token_test.go`
+    carries no case table and needed no mirror. **Residue, recorded and not
+    fixed here:** a class containing `@` is addressable by no live `paths`
+    verb token — `classScope` (`internal/verb/dict.go:84`) cuts on the first
+    `@`, so `paths set a@b …` names class `a` scope `b`. Such a row can be
+    imported and now verifies, but only `import` can create it and no verb can
+    name it afterwards. Whether the import door should refuse a class
+    containing `@` instead is a contract question this fix does not answer.
+    **F2 — the entity-state reference's events-obligations cell**
+    (`docs/v0-entity-state-reference.md:4127`) said "Three" and enumerated
+    (1)–(3); it now says "Five" and carries clauses (4) per story and (5) per
+    path-dictionary row, rev-anchored to 3.129. This is the correction item
+    9(b) flagged for the owner rather than making silently. **F3 — R12's
+    `import` comment** (`internal/rules/rules.go:437`) named only the task and
+    epic rows; it now names the story and path rows too, and attributes the
+    detail map to the epic row specifically. **F4 — `TC-IMP-123`'s
+    description** promised a pin the landed test does not perform: it drives
+    its own corpus and asserts the whole ordered entity list, rather than
+    re-running `TC-IMP-31`'s and `TC-IMP-116`'s fixtures and diffing their
+    `verify` output. **The row text was changed at application to describe the
+    landed pin** (`docs/v0-test-design.md:4193`), and the same wording was
+    mirrored into this proposal's Delta block (`:334`) so the two agree —
+    precedent: `worklog-mixed-increments-shape-is-refused`'s TC-IMP-118 note.
+    The row keeps its id, class and every other column. Gates after all four:
+    `make lint` exit 0 ("0 issues."), `make gates` exit 0 (1834 cases,
+    contract 1608, `TC-IMP | 123` — unchanged, no row added or removed),
+    `./bin/selftracked verify` exit 0, **0 violation(s), 19 advisory**.

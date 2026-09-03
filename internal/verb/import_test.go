@@ -117,10 +117,10 @@ func openInstance(t *testing.T, dir string) *sql.DB {
 	return db
 }
 
-func queryString(t *testing.T, db *sql.DB, q string) string {
+func queryString(t *testing.T, db *sql.DB, q string, args ...any) string {
 	t.Helper()
 	var s string
-	if err := db.QueryRowContext(context.Background(), q).Scan(&s); err != nil {
+	if err := db.QueryRowContext(context.Background(), q, args...).Scan(&s); err != nil {
 		t.Fatalf("query %q: %v", q, err)
 	}
 	return s
@@ -643,8 +643,13 @@ func assertEventsPerTerminal(t *testing.T, db *sql.DB) {
 	}
 	// INV-446: one epic import row each for done-epic (terminal + worklog),
 	// gone-epic (terminal, no worklog) and live-epic (non-terminal + worklog).
+	// The `/` exclusion keeps this an EPIC count: since the amendment
+	// `import-events-cover-stories-and-paths` a story's own row is an
+	// `epic:SLUG/SID` entity and would otherwise be counted here. The story
+	// rows have their own case (TC-IMP-121).
 	if n := queryString(t, db,
-		`SELECT COUNT(*) FROM events WHERE event='import' AND entity LIKE 'epic:%'`); n != "3" {
+		`SELECT COUNT(*) FROM events
+		 WHERE event='import' AND entity LIKE 'epic:%' AND entity NOT LIKE '%/%'`); n != "3" {
 		t.Fatalf("INV-446: want 3 epic import events, got %s", n)
 	}
 	// INV-447/265/440: the source map is the per-row seq:source enumeration,
@@ -1918,7 +1923,8 @@ func TestImportRefusalsBoundTheValuesTheyEcho(t *testing.T) {
 	}, {
 		name: "path-exists names the class and the scope",
 		body: func() error {
-			return im.insertPaths(ctx, pathTx, []pathRow{{Class: slug, Scope: long, Root: "x"}})
+			_, err := im.insertPaths(ctx, pathTx, []pathRow{{Class: slug, Scope: long, Root: "x"}})
+			return err
 		},
 		want: []string{`path ("` + cut(slug) + `", "` + cut(long) + `") already exists`},
 	}, {
@@ -1930,8 +1936,9 @@ func TestImportRefusalsBoundTheValuesTheyEcho(t *testing.T) {
 	}, {
 		name: "story-exists names the epic and the id",
 		body: func() error {
-			return im.insertExplicitStories(ctx, storyTx,
+			_, err := im.insertExplicitStories(ctx, storyTx,
 				[]storyRow{{Epic: slug, ID: storyID, Title: "t"}}, map[string]bool{})
+			return err
 		},
 		want: []string{`story "` + cut(slug) + `"/"` + cut(storyID) + `" already exists`},
 	}, {

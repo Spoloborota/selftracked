@@ -384,9 +384,10 @@ func validateAll(field string, values ...string) error {
 // transaction (so the contiguity trigger, terminal-INSERT allowance and the
 // CHECKs bind exactly as for a live write) and returns the events rows — one
 // per imported task (the terminal ones R12 requires, plus the INV-056/440
-// backfill marks), one per epic that is terminal, received worklog rows or
-// received terminal story rows, the worklogged ones carrying the date-source
-// map (INV-264/265/447).
+// backfill marks), one per story it writes and one per path-dictionary row it
+// writes (amendment `import-events-cover-stories-and-paths`, task #238), one
+// per epic that is terminal, received worklog rows or received terminal story
+// rows, the worklogged ones carrying the date-source map (INV-264/265/447).
 func (im *importer) insert(ctx context.Context, tx *sql.Tx,
 	c corpus, episodes []resolvedEpisode, tasks []resolvedTask,
 ) ([]Event, error) {
@@ -394,13 +395,15 @@ func (im *importer) insert(ctx context.Context, tx *sql.Tx,
 	if err != nil {
 		return nil, err
 	}
-	if err := im.insertPaths(ctx, tx, c.Paths); err != nil {
+	pathEvents, err := im.insertPaths(ctx, tx, c.Paths)
+	if err != nil {
 		return nil, err
 	}
 	if err := im.insertEpics(ctx, tx, c.Epics, earliestWorklog(episodes)); err != nil {
 		return nil, err
 	}
-	if err := im.insertStories(ctx, tx, c.Stories, episodes); err != nil {
+	storyEvents, err := im.insertStories(ctx, tx, c.Stories, episodes)
+	if err != nil {
 		return nil, err
 	}
 	taskEvents, err := im.insertTasks(ctx, tx, tasks)
@@ -412,8 +415,16 @@ func (im *importer) insert(ctx context.Context, tx *sql.Tx,
 		return nil, err
 	}
 	// The fingerprint row is PREPENDED: it records the corpus the same
-	// transaction just wrote, ahead of the per-task and per-epic import rows.
+	// transaction just wrote, ahead of the per-entity import rows. The order
+	// is fixed and corpus-independent (amendment
+	// `import-events-cover-stories-and-paths`): fingerprint, then every
+	// entity-level row — tasks, then the sorted story rows, then the sorted
+	// path rows — and last the epic aggregate, the one row that folds worklog
+	// provenance in. It is a documentation-and-code convention, not a rule
+	// any `verify` check reads.
 	events := append([]Event{corpusEvent}, taskEvents...)
+	events = append(events, storyEvents...)
+	events = append(events, pathEvents...)
 	return append(events, epicEvents(c.Epics, c.Stories, sourceMap)...), nil
 }
 
@@ -454,7 +465,20 @@ func (im *importer) guardRepeatCorpus(ctx context.Context, tx *sql.Tx) (Event, e
 	}, nil
 }
 
-func (im *importer) insertPaths(ctx context.Context, tx *sql.Tx, paths []pathRow) error {
+// insertPaths writes the corpus paths[] and returns one `import` events row
+// per row it wrote (amendment `import-events-cover-stories-and-paths`, §6.2,
+// §10.1; task #238). Before it, this door had no `Event` return path at all,
+// while live `paths set`/`move` write one events row over the identical
+// `path_dictionary` row — the one clean asymmetry the import-coverage survey
+// found. The entity is the row's own `dictToken`, the token those live verbs
+// already address; the detail adapts `setDetail`'s "set TOKEN -> ROOT" shape
+// for a first set, there being no superseded root to name (a collision is
+// `path-exists` above, so import never overwrites one). §7's R8 carries the
+// matching exemption: a `dictToken` carries no colon and is not a §4
+// reference, and the `paths`/`config`/`gate-skip` skip is keyed on the event
+// name, which an `import` row does not share.
+func (im *importer) insertPaths(ctx context.Context, tx *sql.Tx, paths []pathRow) ([]Event, error) {
+	var events []Event
 	for _, p := range paths {
 		// A (class, scope) already in the dictionary is a clean refusal, not a
 		// raw UNIQUE driver string (RC-3). Both halves ride `%q` and `bounded`
@@ -462,10 +486,10 @@ func (im *importer) insertPaths(ctx context.Context, tx *sql.Tx, paths []pathRow
 		// a length rule, so a corpus chooses them freely.
 		exists, err := pathExists(ctx, tx, p.Class, p.Scope)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if exists {
-			return refuse("path-exists", "path (%q, %q) already exists in the instance",
+			return nil, refuse("path-exists", "path (%q, %q) already exists in the instance",
 				bounded(p.Class), bounded(p.Scope))
 		}
 		// The import door writes the same column `paths set` does, so it
@@ -476,7 +500,7 @@ func (im *importer) insertPaths(ctx context.Context, tx *sql.Tx, paths []pathRow
 		// entered the dictionary.
 		root, err := boundRoot(p.Root)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		eph := int64(0)
 		if p.Ephemeral {
@@ -485,10 +509,18 @@ func (im *importer) insertPaths(ctx context.Context, tx *sql.Tx, paths []pathRow
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES (?, ?, ?, ?, ?)`,
 			p.Class, p.Scope, root, eph, p.Note); err != nil {
-			return err //nolint:wrapcheck // constraint codes ride to the mapper
+			return nil, err //nolint:wrapcheck // constraint codes ride to the mapper
 		}
+		token := dictToken(p.Class, p.Scope)
+		events = append(events, Event{
+			Entity: token, Event: evImport,
+			Detail: fmt.Sprintf("import %s -> %s", token, root),
+		})
 	}
-	return nil
+	// Sorted by the row's own token, so the trail's order is the dictionary's
+	// and not the corpus author's.
+	slices.SortFunc(events, func(a, b Event) int { return strings.Compare(a.Entity, b.Entity) })
+	return events, nil
 }
 
 // pathExists reports whether the instance already holds a (class, scope) path.
@@ -761,14 +793,34 @@ var worklogStoryStatus = map[string]string{
 // every worklog-referenced id that has none (INV-270/445), in the status its
 // worklog rows imply; a `V-<n>` reference is exempt (it is a post-close
 // validation row, not a story).
+//
+// It returns the two doors' `import` events rows concatenated and sorted by
+// entity (amendment `import-events-cover-stories-and-paths`, §6.2, §10.1;
+// task #238). Before it, neither door emitted an Event at all, so a
+// non-terminal declared story under a non-terminal, worklog-free epic got no
+// events row ever — a reachable corpus shape and not a hypothetical. The
+// entity is `storyEntity`'s own §4 form `epic:SLUG/SID`, the one live `story
+// add`/`story start` write, which R8 resolves through the ordinary
+// story-existence check and which therefore needs no carve-out.
 func (im *importer) insertStories(ctx context.Context, tx *sql.Tx,
 	stories []storyRow, episodes []resolvedEpisode,
-) error {
+) ([]Event, error) {
 	present := map[string]bool{}
-	if err := im.insertExplicitStories(ctx, tx, stories, present); err != nil {
-		return err
+	explicit, err := im.insertExplicitStories(ctx, tx, stories, present)
+	if err != nil {
+		return nil, err
 	}
-	return im.materializeStories(ctx, tx, episodes, present)
+	materialized, err := im.materializeStories(ctx, tx, episodes, present)
+	if err != nil {
+		return nil, err
+	}
+	// Sorted by `epic:SLUG/SID`, which orders by epic slug first and story id
+	// second, so the trail's order is the instance's and not the corpus's
+	// authoring order — and not the accident of which of the two doors wrote
+	// the row.
+	explicit = append(explicit, materialized...)
+	slices.SortFunc(explicit, func(a, b Event) int { return strings.Compare(a.Entity, b.Entity) })
+	return explicit, nil
 }
 
 // insertExplicitStories writes the corpus stories[]. Both UNIQUE collisions
@@ -778,16 +830,22 @@ func (im *importer) insertStories(ctx context.Context, tx *sql.Tx,
 // partial index used to speak that one itself (task #156). The epic and the
 // id ride `%q` and `bounded` on `refuseIdentifier`'s reasoning (`storyIDShape`
 // bounds the digits' shape, not how many of them there are).
+//
+// Each row it writes carries an `import` events row out with it (amendment
+// `import-events-cover-stories-and-paths`): a story that already exists in
+// the instance refuses here and so records nothing, matching the live verbs'
+// own rule that an events row records a WRITE and not a fact.
 func (im *importer) insertExplicitStories(ctx context.Context, tx *sql.Tx,
 	stories []storyRow, present map[string]bool,
-) error {
+) ([]Event, error) {
+	var events []Event
 	for i, s := range stories {
 		exists, err := storyExists(ctx, tx, s.Epic, s.ID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if exists {
-			return refuse("story-exists", "story %q/%q already exists in the instance",
+			return nil, refuse("story-exists", "story %q/%q already exists in the instance",
 				bounded(s.Epic), bounded(s.ID))
 		}
 		present[s.Epic+"\x00"+s.ID] = true
@@ -800,19 +858,25 @@ func (im *importer) insertExplicitStories(ctx context.Context, tx *sql.Tx,
 		// the %q/%q spelling the story-exists refusal above already prints.
 		where := fmt.Sprintf("stories[] row %d (story %q/%q)", i+1, bounded(s.Epic), bounded(s.ID))
 		if err := screenImportStatus(where, "a story", status, rules.StoryStatuses()); err != nil {
-			return err
+			return nil, err
 		}
 		if err := refuseSecondWIP(ctx, tx, s.Epic, s.ID, status, wipFromStories); err != nil {
-			return err
+			return nil, err
 		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO stories (epic, id, title, status, dod, consumes, produces) VALUES (?, ?, ?, ?, ?, ?, ?)`,
 			s.Epic, s.ID, s.Title, status, s.Dod, s.Consumes, s.Produces); err != nil {
-			return err //nolint:wrapcheck // the story id-shape and status CHECKs speak through the mapper
+			return nil, err //nolint:wrapcheck // the story id-shape and status CHECKs speak through the mapper
 		}
 		im.storiesInserted++
+		// The status is the corpus-declared one (defaulted to PLANNED above),
+		// which is the status the row was WRITTEN with.
+		events = append(events, Event{
+			Entity: storyEntity(s.Epic, s.ID), Event: evImport,
+			Detail: "import " + status,
+		})
 	}
-	return nil
+	return events, nil
 }
 
 // materializeStories writes a story for every worklog-referenced id that has
@@ -832,9 +896,15 @@ func (im *importer) insertExplicitStories(ctx context.Context, tx *sql.Tx,
 // The `blocked` reason column is deliberately NOT filled from the episode's
 // note: a corpus note is free text, not the block reason `story block` puts
 // in both places, and materialization invents nothing it was not given.
+//
+// Each row it writes carries an `import` events row out with it (amendment
+// `import-events-cover-stories-and-paths`), in the DERIVED status the row was
+// written with; a story already present in the instance is skipped here and
+// so records nothing, this door writing no row for it.
 func (im *importer) materializeStories(ctx context.Context, tx *sql.Tx,
 	episodes []resolvedEpisode, present map[string]bool,
-) error {
+) ([]Event, error) {
+	var events []Event
 	for _, ep := range episodes {
 		key := ep.epic + "\x00" + ep.story
 		if strings.HasPrefix(ep.story, vRowPrefix) || present[key] {
@@ -843,7 +913,7 @@ func (im *importer) materializeStories(ctx context.Context, tx *sql.Tx,
 		present[key] = true
 		exists, err := storyExists(ctx, tx, ep.epic, ep.story)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if exists {
 			continue
@@ -859,19 +929,23 @@ func (im *importer) materializeStories(ctx context.Context, tx *sql.Tx,
 		// the INSERT.
 		where := fmt.Sprintf("materialized story %q/%q", bounded(ep.epic), bounded(ep.story))
 		if err := screenImportStatus(where, "a story", status, rules.StoryStatuses()); err != nil {
-			return err
+			return nil, err
 		}
 		if err := refuseSecondWIP(ctx, tx, ep.epic, ep.story, status, wipFromWorklog); err != nil {
-			return err
+			return nil, err
 		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO stories (epic, id, title, status) VALUES (?, ?, ?, ?)`,
 			ep.epic, ep.story, ep.story, status); err != nil {
-			return err //nolint:wrapcheck // the story id-shape CHECK speaks through the mapper
+			return nil, err //nolint:wrapcheck // the story id-shape CHECK speaks through the mapper
 		}
 		im.storiesInserted++
+		events = append(events, Event{
+			Entity: storyEntity(ep.epic, ep.story), Event: evImport,
+			Detail: "import " + status,
+		})
 	}
-	return nil
+	return events, nil
 }
 
 // The clause naming WHICH corpus construct put the second story mid-flight.

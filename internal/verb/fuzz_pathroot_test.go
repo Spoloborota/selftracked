@@ -273,7 +273,7 @@ func importPathRow(t *testing.T, class, root string) error {
 	im := &importer{moment: "2026-08-10T00:00:00Z"}
 
 	return Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
-		if err := im.insertPaths(context.Background(), tx, []pathRow{{Class: class, Root: root}}); err != nil {
+		if _, err := im.insertPaths(context.Background(), tx, []pathRow{{Class: class, Root: root}}); err != nil {
 			return nil, err
 		}
 

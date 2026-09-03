@@ -533,12 +533,12 @@ importer refusal-token vocabulary and against `relType`
 
 ## Status
 
-Status: **accepted in principle 2026-09-03 (owner ruled by generality); text
-pending owner acceptance** · task **#242** ("the JSON corpus schema has
-exactly five sections and no artifact/link field on any task row, so the
-importer cannot express task homing"), homed to epic `pilot-rework` (story
-S3) · review tier presumed **FULL** (plan §5, D-EP7) pending the owner's tier
-ruling at acceptance
+Status: **accepted by the owner, 2026-09-03 (text accepted together with
+`import-events-cover-stories-and-paths`, which lands first); application
+pending** · task **#242** ("the JSON corpus schema has exactly five sections
+and no artifact/link field on any task row, so the importer cannot express
+task homing"), homed to epic `pilot-rework` (story S3) · review tier **FULL**
+(plan §5, D-EP7)
 
 The owner's ruling of 2026-09-03, recorded here in English by meaning:
 **option A of §2.4 is adopted** — per-task `links[]` and `artifacts[]`
