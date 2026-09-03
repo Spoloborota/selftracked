@@ -582,6 +582,19 @@ func TestGeneratedContentAssertions(t *testing.T) {
 	if !strings.Contains(settings, `Bash(sqlite3:*)`) {
 		t.Error("INV-472: .claude/settings.json missing the sqlite3 deny-list entry")
 	}
+	// The SessionStart guard clause warns when the git gate is not live on
+	// this machine (§9, §11.1), and §9 requires it to name BOTH repairs —
+	// naming the takeover alone would hand a chained adopter the advice §9
+	// exists to prevent. Each repair is pinned here, in the package that owns
+	// the template, so a reworded warning that dropped one goes red.
+	for _, want := range []string{
+		"git config core.hooksPath .selftracked/hooks",
+		".selftracked/hooks/pre-commit",
+	} {
+		if !strings.Contains(settings, want) {
+			t.Errorf(".claude/settings.json SessionStart guard missing %q", want)
+		}
+	}
 
 	// Each seeded class README documents its class contract (INV-403), not
 	// just its existence — asserted per file so a garbled one is caught

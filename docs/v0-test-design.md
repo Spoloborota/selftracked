@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 77, 2026-09-03.
+Revision 78, 2026-09-03.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -3420,6 +3420,12 @@ one-byte difference, the comparison having no tolerance.
 | TC-SCAF-50 | `E-SCAFFOLD / present .claude/settings.json × init — consequence and recipe` | contract | cli | `.claude/settings.json` present before a proceeding `init` → the warning states the SessionStart hook was not installed and prints the hook object to merge, derived from the same embedded template a clean `init` installs | spec:§9, spec:§11.1, `#222` |
 | TC-SCAF-51 | `E-SCAFFOLD / present × init --json — the preserved field` | contract | cli | the same runs under `--json` → the document carries `preserved` listing the same relative paths the text arm names; an empty array when nothing was preserved, never null | spec:§9, `#222` |
 | TC-SCAF-52 | `E-SCAFFOLD / absent × init — the quiet run` | contract | cli | no generated document present → a proceeding `init` prints no preserved line; its output is byte-identical to the pre-amendment shape | spec:§9, `#222` |
+| TC-SCAF-53 | `E-SCAFFOLD / .claude/settings.json × SessionStart — the gate is live` | contract | cli | `core.hooksPath` at a `.selftracked/hooks` holding both generated hooks executable → the shipped SessionStart command → exit 0, the `prime` payload alone, **no warning line**: the first R11 clause satisfied is silence | spec:§9, spec:§11.1, `#231` |
+| TC-SCAF-54 | `E-SCAFFOLD / .claude/settings.json × SessionStart — unset and unchained` | contract | cli | `core.hooksPath` unset and the incumbent hook location holding no `pre-commit` → exit 0, one warning line **before** the payload, naming `git config core.hooksPath .selftracked/hooks` **and** the chaining alternative **and** the trust note; the payload bytes that follow it are unchanged (the case asserts bytes only; the resulting harness delivery mode is task `#233`'s subject) | spec:§9, spec:§11.1, `#231` |
+| TC-SCAF-55 | `E-SCAFFOLD / .claude/settings.json × SessionStart — a chained incumbent` | contract | cli | `core.hooksPath` unset and an executable incumbent `pre-commit` carrying the line `init` prints (`[ ! -x .selftracked/hooks/pre-commit ] \|\| .selftracked/hooks/pre-commit \|\| exit $?`) → exit 0, **no warning line**. The row exists for the false positive: a predicate reading `core.hooksPath` alone would warn every session at an adopter who chained exactly as §9 told them to | spec:§9, spec:§11.1, `#231` |
+| TC-SCAF-56 | `E-SCAFFOLD / .claude/settings.json × SessionStart — the must-warn incumbents` | contract | cli | three legs, each → exit 0 with the warning line: an incumbent `pre-commit` naming the counterpart only after a `#` (R11's own must-not-match case, `TC-HOOKS-53`/`-54`), a chaining wrapper at mode 0644 (R11's mode condition, `TC-HOOKS-49`), and a `core.hooksPath` naming a location that holds no `pre-commit` at all — an absent directory and an empty one, which R11 reports identically (`internal/verify/r11.go:96-99`; R11's existence condition, `TC-HOOKS-46`). The hook's verdict matches R11's on every leg | spec:§7 R11, spec:§11.1, `#231` |
+| TC-SCAF-57 | `E-SCAFFOLD / .claude/settings.json × SessionStart — no git to ask` | contract | cli | two legs → exit 0 in each: the tracker in a directory that is in no git repository, and the same tracker with no `git` on `PATH`. Each prints the warning and then runs the chain normally. R11 treats an undeterminable location as §6.1's environment class and aborts the run (`internal/verify/r11.go:37-42`); the hook may not, a SessionStart hook that fails delivers nothing | spec:§11.1, `#231` |
+| TC-SCAF-58 | `E-SCAFFOLD / .claude/settings.json × SessionStart — the warning rides every branch` | contract | cli | gate inactive, database removed and the tracked dump made unloadable so both `prime` and `load` fail → exit 0, the warning line **first** and the static error JSON after it; the same corpus with the gate active prints the error JSON alone. The guard is ahead of the chain, so no branch can lose it and none can change the exit status | spec:§11.1, `#231` |
 
 ### 5.8 TC-PAIR — the derived pair (the reference §7.8)
 
@@ -4508,8 +4514,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 77: **1841 cases** across 28 section prefixes —
-`contract` 1615, `char` 176, `regression` 50, and no `pending` row left.
+As of revision 78: **1847 cases** across 28 section prefixes —
+`contract` 1621, `char` 176, `regression` 50, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4518,7 +4524,7 @@ As of revision 77: **1841 cases** across 28 section prefixes —
 | TC-STORY | 122 | TC-SIDE | 55 |
 | TC-WLOG | 54 | TC-SKIP | 23 |
 | TC-TASK | 203 | TC-HOOKS | 57 |
-| TC-TLINK | 46 | TC-SCAF | 52 |
+| TC-TLINK | 46 | TC-SCAF | 58 |
 | TC-ART | 49 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |

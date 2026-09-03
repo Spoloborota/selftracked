@@ -1,0 +1,19 @@
+# TC-SCAF-57 — the §11.1 SessionStart guard clause when there is no git to
+# ask: a tracker in a directory that is in no git repository, and the same
+# tracker with no `git` on PATH. R11 treats an undeterminable hook location
+# as the section 6.1 environment class and aborts the run; the hook may not,
+# because a SessionStart hook that fails delivers nothing. Each leg prints
+# the warning and then runs the chain normally, exiting 0.
+
+# Leg 1 — no git repository at all: `git rev-parse --git-path hooks` fails,
+# the guard's first disjunct fires.
+expectexit 0 selftracked init
+sessionstart
+stdout '(?s)selftracked: WARNING git hooks are NOT active in this clone.*"epics_active"'
+
+# Leg 2 — the same tracker with every directory holding a `git` executable
+# dropped from PATH: the guard cannot run git at all and warns rather than
+# refusing.
+nogitpath
+sessionstart
+stdout '(?s)selftracked: WARNING git hooks are NOT active in this clone.*"epics_active"'

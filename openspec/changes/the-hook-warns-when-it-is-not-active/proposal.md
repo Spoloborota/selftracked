@@ -17,7 +17,7 @@ exit-code change, and no change to `prime`'s JSON contract.**
 ## Why
 
 Task **#231** ("core.hooksPath activation is machine-local and documented in
-no committed file", `./bin/selftracked show 231`, run this session) names a
+no committed file", `selftracked show 231`, run this session) names a
 gap the research re-derived in full
 (`docs/research/2026-09-03-install-recipe-and-activation-options.md` §2.1–§2.2):
 
@@ -46,7 +46,7 @@ stages `dump.sql` and `STATE.md`, and the first signal is whatever damage the
 missing gate lets through.
 
 **The owner ruled 2026-09-03** (recorded here in English by meaning; the
-story's own DoD carries it — `./bin/selftracked show epic:pilot-rework/S4`,
+story's own DoD carries it — `selftracked show epic:pilot-rework/S4`,
 run this session): **option B** — the SessionStart hook itself warns every
 session when the repository's git hooks are not active, the warning printed
 on **stdout** with the hook exiting **0**. Options A and C (a paragraph in
@@ -73,8 +73,10 @@ model to see … must be written to stdout with exit 0."
 
 1. **The generated SessionStart command gains a guard clause ahead of the
    existing fallback chain.** The whole command stays a single `sh -c '…'`
-   string (INV-454, asserted at `internal/cli/script_test.go:149-151`), so
-   nothing about how the harness invokes it changes. The guard, written out:
+   string; that SessionStart is a single command hook is INV-454, asserted at
+   `internal/cli/script_test.go:149-150`, while the `sh -c` wrapper itself is
+   asserted nowhere. Nothing about how the harness invokes the command
+   changes. The guard, written out:
 
    ```sh
    h=$(git rev-parse --git-path hooks 2>/dev/null)
@@ -146,6 +148,25 @@ model to see … must be written to stdout with exit 0."
    warning line. The narrowing is stated in the spec rather than left for a
    reader to infer.
 
+   **A printed warning also flips how the harness reads that stdout, and this
+   proposal states it rather than leaving it to be discovered.** Claude Code
+   chooses between hook JSON and plain text by the stream's first and last
+   characters: stdout that starts with `{` and ends with `}` is parsed as
+   JSON, stdout starting with anything else is taken as plain text
+   (`docs/research/2026-09-03-sessionstart-exit-code-and-headless-delivery.md:51-56`,
+   quoting the harness rule). Under the JSON path `prime --json`'s flat keys
+   are dropped as unrecognized (`:29-32` of the same document, recording
+   `docs/research/2026-09-03-experiment-02-hook-delivery-results.md:117`'s
+   "Hook JSON output had unrecognized keys (ignored)"). So when the guard is
+   silent, stdout still begins `{` and the payload is JSON-parsed and — as
+   today — dropped; when the guard prints its warning, stdout begins
+   `selftracked: WARNING`, the whole stdout is read as plain text, and the
+   `prime` payload that follows it reaches the model as context. This is a
+   **delivery-mode** consequence only: the amendment changes no byte of the
+   payload, and the delivery mode of the success branch is task **#233**'s
+   subject, a follow-up amendment. The flip is derived from the documented
+   harness rule above, not measured against a live `claude`.
+
 ## What does not change
 
 - **`prime` itself.** No flag, no field, no code path. The research's option
@@ -155,17 +176,21 @@ model to see … must be written to stdout with exit 0."
   byte-identical for every other caller and no `TC-OBS`/`prime` row moves.
 - **R11.** Its rule, message, exit contribution and placement are untouched.
   R11 stays the authoritative check; the hook's guard is a **coarser**
-  session-start reminder, and this proposal states the three ways it is
+  session-start reminder, and this proposal states the two ways it is
   coarser rather than implying equivalence: it inspects **`pre-commit` only**
   (a post-commit-only gap is R11's to report — post-commit is warn-only,
-  while pre-commit is the gate that refreshes and stages the pair); it does
-  **not** resolve a relative `core.hooksPath` against the repository root the
-  way `hooksResolutionRoot` does (`internal/verify/r11.go:211-222`) — it
-  takes `git rev-parse --git-path hooks`'s output as given, which is correct
-  wherever the hook runs from the project root and is the only place
-  SessionStart runs it; and its single token would accept an unrelated
-  incumbent hook that happens to run some other `selftracked`-named command
-  on a live line.
+  while pre-commit is the gate that refreshes and stages the pair); and its
+  single token would accept an unrelated incumbent hook that happens to run
+  some other `selftracked`-named command on a live line. It is **not** coarser
+  about resolving a relative `core.hooksPath`: `git rev-parse --git-path
+  hooks` honours the setting, resolves a relative value against the repository
+  root and re-expresses the answer relative to the current directory — the
+  rule `hooksResolutionRoot` implements (`internal/verify/r11.go:171-178, :211-222`),
+  measured this session on git 2.54.0, where `core.hooksPath sub/hooks`
+  returns `sub/hooks` from the repository root and `hooks` from `sub/`, the
+  same directory named twice. The guard therefore agrees with R11's resolution
+  from any working directory, not only the project root SessionStart runs
+  from.
 - **The hook's exit status, in every branch.** It stays the fallback chain's,
   which is 0 in all three branches today; the guard sits ahead of the chain
   and contributes nothing to it. Confirmed end to end this session: warning +
@@ -177,7 +202,7 @@ model to see … must be written to stdout with exit 0."
 - **Task #233's plain-text rewrite of the success branch (`pilot-rework` S5)
   and task #254's `SELFTRACKED_CALLER=hook` self-marking (epic `telemetry`)
   both edit this same generated string, and this amendment is the base they
-  diff against.** `./bin/selftracked show 233` (run this session) records the
+  diff against.** `selftracked show 233` (run this session) records the
   coupling in its own note — "#254 (telemetry, SELFTRACKED_CALLER=hook) edits
   the same generated script — whichever lands second diffs against the
   first's applied text" — and `show 254` records that "the spec quotes the
@@ -204,7 +229,7 @@ model to see … must be written to stdout with exit 0."
   `core.hooksPath` is set, so the warning would not fire here.
 - **No new INV id is minted.** The bootstrap inventory retired at S10
   (`.claude/CLAUDE.md`, "Non-negotiables" item 2); the new content assertion
-  rides beside INV-472 in `internal/scaffold/content_test.go:581-585` without
+  rides beside INV-472 in `internal/scaffold/content_test.go:580-584` without
   an id of its own.
 
 ## Delta at application (exact text)
@@ -266,7 +291,8 @@ After:
 > exactly R11's sense and deliberately coarser than R11: it reads
 > `pre-commit` only, and R11 under a full `verify` remains the authoritative
 > rule. Three branches, each emitting exactly one JSON object — a warning
-> line, when one is printed, precedes it and is not part of it: healthy
+> line, when one is printed, precedes it, and its presence makes the harness
+> read the whole stdout as plain text rather than as hook JSON: healthy
 > `prime` —
 > which itself reports `"dump_divergence": true` when the tracked dump moved
 > under a readable DB (the common post-pull case: surfaced by the *flag*, not
@@ -276,7 +302,7 @@ After:
 ### 3. `docs/v0-spec.md` §9 — the activation passage
 
 Appended after the chaining paragraph's closing sentence. Before
-(`docs/v0-spec.md:3411-3414`):
+(`docs/v0-spec.md:3410-3414`):
 
 > `SELFTRACKED_SKIP=1` bypasses only selftracked's own gate (and still writes
 > the R15 marker); the incumbent's own skip conventions are untouched. Blindly
@@ -331,9 +357,8 @@ becomes:
 > the session with nothing, measured in both headless and interactive modes,
 > so the guard prints and never refuses, and it sits **ahead** of the chain so
 > the command's exit status stays the chain's own rather than the warning's.
-> The check is deliberately coarser than R11 — `pre-commit` only, no
-> repository-root resolution of a relative `core.hooksPath`, one token — and
-> R11 under a full `verify` stays the authoritative rule. A paragraph in the
+> The check is deliberately coarser than R11 — `pre-commit` only, one token —
+> and R11 under a full `verify` stays the authoritative rule. A paragraph in the
 > generated `PROMPT.md` was declined: it must be re-read to work, and under
 > the plugin design that file leaves the adopter repository. `prime` is
 > untouched — no flag, no field, no change to its JSON contract — and so are
@@ -392,8 +417,14 @@ After:
 
 ### 7. `docs/v0-test-design.md`
 
-Revision 77 at drafting (`:3`) → **78** with the landing date; §13's figures
-are recomputed by `scripts/check-test-design.py`, never by hand. Six rows
+Revision 77 at drafting (`:3`) → **78** with the landing date; §13's stated
+figures (the total, the prefix count, the class counts, and the `TC-SCAF` row
+of the per-prefix table) are edited **by hand** and then **compared** by
+`scripts/check-test-design.py`, which recomputes but never writes
+(`scripts/check-test-design.py:23-25`, "recomputed and COMPARED … the
+comparison runs on every invocation, flag or no flag"; the script has no write
+path — `grep -nE "open\(.*['\"]w|\.write\(|writelines"` over it returns
+nothing, run this session). Six rows
 appended to the `TC-SCAF` table after `TC-SCAF-52` (`:3422`), continuing the
 family that already owns `.claude/settings.json` (`TC-SCAF-50`, `:3420`).
 Every row is driven through the `sessionstart` builtin
@@ -402,7 +433,7 @@ generated `.claude/settings.json` rather than transcribing it, and which
 already fails the script if the hook exits nonzero (`:156-157`):
 
 > | TC-SCAF-53 | `E-SCAFFOLD / .claude/settings.json × SessionStart — the gate is live` | contract | cli | `core.hooksPath` at a `.selftracked/hooks` holding both generated hooks executable → the shipped SessionStart command → exit 0, the `prime` payload alone, **no warning line**: the first R11 clause satisfied is silence | spec:§9, spec:§11.1, `#231` |
-> | TC-SCAF-54 | `E-SCAFFOLD / .claude/settings.json × SessionStart — unset and unchained` | contract | cli | `core.hooksPath` unset and the incumbent hook location holding no `pre-commit` → exit 0, one warning line **before** the payload, naming `git config core.hooksPath .selftracked/hooks` **and** the chaining alternative **and** the trust note; the payload that follows it is unchanged | spec:§9, spec:§11.1, `#231` |
+> | TC-SCAF-54 | `E-SCAFFOLD / .claude/settings.json × SessionStart — unset and unchained` | contract | cli | `core.hooksPath` unset and the incumbent hook location holding no `pre-commit` → exit 0, one warning line **before** the payload, naming `git config core.hooksPath .selftracked/hooks` **and** the chaining alternative **and** the trust note; the payload bytes that follow it are unchanged (the case asserts bytes only; the resulting harness delivery mode is task `#233`'s subject) | spec:§9, spec:§11.1, `#231` |
 > | TC-SCAF-55 | `E-SCAFFOLD / .claude/settings.json × SessionStart — a chained incumbent` | contract | cli | `core.hooksPath` unset and an executable incumbent `pre-commit` carrying the line `init` prints (`[ ! -x .selftracked/hooks/pre-commit ] || .selftracked/hooks/pre-commit || exit $?`) → exit 0, **no warning line**. The row exists for the false positive: a predicate reading `core.hooksPath` alone would warn every session at an adopter who chained exactly as §9 told them to | spec:§9, spec:§11.1, `#231` |
 > | TC-SCAF-56 | `E-SCAFFOLD / .claude/settings.json × SessionStart — the must-warn incumbents` | contract | cli | three legs, each → exit 0 with the warning line: an incumbent `pre-commit` naming the counterpart only after a `#` (R11's own must-not-match case, `TC-HOOKS-53`/`-54`), a chaining wrapper at mode 0644 (R11's mode condition, `TC-HOOKS-49`), and a `core.hooksPath` naming a location that holds no `pre-commit` at all — an absent directory and an empty one, which R11 reports identically (`internal/verify/r11.go:96-99`; R11's existence condition, `TC-HOOKS-46`). The hook's verdict matches R11's on every leg | spec:§7 R11, spec:§11.1, `#231` |
 > | TC-SCAF-57 | `E-SCAFFOLD / .claude/settings.json × SessionStart — no git to ask` | contract | cli | two legs → exit 0 in each: the tracker in a directory that is in no git repository, and the same tracker with no `git` on `PATH`. Each prints the warning and then runs the chain normally. R11 treats an undeterminable location as §6.1's environment class and aborts the run (`internal/verify/r11.go:37-42`); the hook may not, a SessionStart hook that fails delivers nothing | spec:§11.1, `#231` |
@@ -479,8 +510,8 @@ already fails the script if the hook exits nonzero (`:156-157`):
 ## Evidence
 
 - Task **#231**'s record and story `pilot-rework` S4's DoD, both read this
-  session (`./bin/selftracked show 231`,
-  `./bin/selftracked show epic:pilot-rework/S4`): the DoD names option B,
+  session (`selftracked show 231`,
+  `selftracked show epic:pilot-rework/S4`): the DoD names option B,
   the hook as the carrier, and "the warning printed on stdout with exit 0,
   the only shape the 2026-09-03 exit-code experiment showed is delivered".
 - `docs/research/2026-09-03-install-recipe-and-activation-options.md` §2.1
@@ -509,7 +540,7 @@ already fails the script if the hook exits nonzero (`:156-157`):
 
 ## Status
 
-Status: **draft — not accepted**
+Status: **accepted — 2026-09-03** (batched mode: owner ruling of 2026-09-03 for #231 option B; independent verifier round 1 ACCEPTABLE WITH EDITS, all seven applied; round 2 ACCEPTABLE with one minor edit, applied) · **applied 2026-09-03** (spec 3.131, test-design 78; fresh-context verifier PASS WITH NOTES, make gates exit 0).
 
 ## Drafter's notes
 
@@ -530,12 +561,15 @@ Status: **draft — not accepted**
 2. **`git rev-parse --git-path hooks` was verified, not assumed.** The brief
    offered it or `git config --get core.hooksPath` as alternatives. It honours
    `core.hooksPath` — verified on git 2.54.0 across unset, relative and
-   absolute values — which is what lets one call replace R11's two. Its output
-   for a relative value is relative to the **process** working directory,
-   where R11 resolves against the repository root
-   (`internal/verify/r11.go:171-178`); SessionStart runs from the project
-   root, so the two agree there, and the divergence is named in "What does not
-   change" rather than left to be discovered.
+   absolute values — which is what lets one call replace R11's two. A
+   **relative** value is resolved against the repository root and the answer
+   re-expressed relative to the current directory, which is R11's own rule
+   (`internal/verify/r11.go:171-178, :211-222`): measured on git 2.54.0, with
+   `core.hooksPath sub/hooks` the call returns `sub/hooks` from the repository
+   root and `hooks` from `sub/` — the same directory named twice. The guard
+   therefore agrees with `hooksResolutionRoot` from any working directory, not
+   only the project root SessionStart runs from, so there is no divergence to
+   state.
 3. **Three copies of one string, gated by nothing.** Delta 1 (§11.1), delta 5
    (template and golden) must be edited together and no script checks that
    they were — the fence gate covers §9's `pre-commit` only. This is a

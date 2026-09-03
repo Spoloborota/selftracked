@@ -1,9 +1,32 @@
 # S8c SessionStart: the §11.1 hook's three branches, driven through the exact
 # command the generated .claude/settings.json ships (INV-454–457). Each branch
-# emits exactly one JSON object and the hook always exits 0.
+# emits exactly one JSON object; the guard clause that runs ahead of the three
+# may print one warning line before it, and the hook always exits 0.
 
 exec git init
 expectexit 0 selftracked init
+
+# TC-SCAF-54 — the gate is not live: core.hooksPath is unset and the incumbent
+# hook location holds no pre-commit, so the guard clause prints one warning
+# line on stdout BEFORE the payload, naming the takeover command AND the
+# chaining alternative AND the trust note. The hook still exits 0.
+sessionstart
+stdout '(?s)selftracked: WARNING git hooks are NOT active in this clone.*"epics_active"'
+stdout 'git config core\.hooksPath \.selftracked/hooks'
+stdout 'chain \.selftracked/hooks/pre-commit from them instead'
+stdout 'enable only on repos you trust'
+
+# TC-SCAF-53 — the gate is live: core.hooksPath points at .selftracked/hooks,
+# which holds the generated hooks as executable files (R11's first clause).
+# The guard is silent and the payload is all the session sees.
+exec git config core.hooksPath .selftracked/hooks
+sessionstart
+stdout '"epics_active"'
+! stdout 'selftracked: WARNING'
+
+# Back to the unset state the three branch cases below run in — every one of
+# them therefore prints the warning line ahead of its JSON object.
+exec git config --unset core.hooksPath
 
 # Branch 1 — healthy: prime succeeds, one JSON object with the contract.
 sessionstart

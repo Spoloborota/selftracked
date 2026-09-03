@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.130 — for owner review.**
+Status: **DRAFT, revision 3.131 — for owner review.**
 
 ## Revision history
 
@@ -1519,7 +1519,35 @@ tasks, because it does not address the defect — R13 never reads
 change, no new table, no new column, no new verb, no new flag, no
 exit-code change (`corpus-tasks-carry-links-and-artifacts`, §6.2, §10.1;
 task **#242**, from the 2026-08-31 import-verification round)
-(rev 3.130) → this revision.
+(rev 3.130) → the SessionStart hook warns when the git gate is not active:
+`core.hooksPath` activation is per-machine local git config, `init` prints
+it once at the run that scaffolds the repository, and no committed file
+restates it — so a fresh clone of an already-adopted repository ran with no
+pre-commit gate, nothing refreshing or staging `dump.sql` and `STATE.md`,
+and R11, the one rule that reports the state, is skipped by the `--fast`
+partition the hook itself runs. The owner ruled that the reminder belongs in
+the surface every session already reads: the generated SessionStart hook
+gains a guard clause ahead of its three branches that resolves the effective
+hook location with one `git rev-parse --git-path hooks` and judges the gate
+live only when that location's `pre-commit` exists, is executable, and names
+`selftracked` outside a comment — R11's two clauses and its own
+comment-stripping rule collapsed into one test. Otherwise one warning line
+is printed on **stdout**, naming the takeover command and the chaining
+alternative together, since repointing over an incumbent gate is the hazard
+§9 already states, and closing with the same trust note both activation
+forms carry. **Stdout with exit 0 is the only shape that delivers**: a
+nonzero SessionStart exit discards the hook's stdout entirely and reaches
+the session with nothing, measured in both headless and interactive modes,
+so the guard prints and never refuses, and it sits **ahead** of the chain so
+the command's exit status stays the chain's own rather than the warning's.
+The check is deliberately coarser than R11 — `pre-commit` only, one token —
+and R11 under a full `verify` stays the authoritative rule. A paragraph in the
+generated `PROMPT.md` was declined: it must be re-read to work, and under
+the plugin design that file leaves the adopter repository. `prime` is
+untouched — no flag, no field, no change to its JSON contract — and so are
+the three branches, the hook's exit status, R11 and the schema
+(`the-hook-warns-when-it-is-not-active`, §9, §11.1; task **#231**, from the
+first adoption round) (rev 3.131) → this revision.
 
 ## Markers and provenance
 
@@ -3411,7 +3439,15 @@ and skip its remaining gates (the exact hazard chaining exists to prevent).
 the R15 marker); the incumbent's own skip conventions are untouched. Blindly
 repointing hooksPath would silently disable the host project's existing
 gates — a real hazard, observed in a pilot rehearsal against a host repo
-whose incumbent pre-commit was load-bearing.
+whose incumbent pre-commit was load-bearing. **This printout is the only
+place `init` states the activation, and it is printed once, on one machine**
+— the activation is local git config and travels with no clone, while the
+hook scripts themselves do. So the generated SessionStart hook restates it
+every session the gate is not live (amendment
+`the-hook-warns-when-it-is-not-active`, §11.1; task **#231**): a warning
+line on stdout naming both this takeover command and the chaining
+alternative above, printed by the hook and never by a `verify` rule, so a
+fresh clone is told before its first commit rather than after.
 
 **`init` names what it preserved** (amendment
 `init-names-what-it-preserved`; task **#222**). A run that proceeds and
@@ -3703,10 +3739,34 @@ migration guide (a v0 deliverable, written generically per the charter):
 
 ```json
 {"hooks": {"SessionStart": [{"hooks": [{"type": "command",
-  "command": "sh -c 'selftracked prime --json 2>/dev/null || { selftracked load >/dev/null 2>&1 && selftracked prime --json; } || echo \"{\\\"error\\\":\\\"selftracked state unavailable\\\",\\\"hint\\\":\\\"run selftracked load (if load refuses a newer dump, upgrade selftracked); see .selftracked/dump.sql\\\"}\"'"}]}]}}
+  "command": "sh -c 'h=$(git rev-parse --git-path hooks 2>/dev/null); if [ -z \"$h\" ] || [ ! -x \"$h/pre-commit\" ] || ! sed \"s/#.*//\" \"$h/pre-commit\" 2>/dev/null | grep -q selftracked; then echo \"selftracked: WARNING git hooks are NOT active in this clone — the pre-commit gate will not run, and the tracked dump and STATE.md will not be refreshed or staged. If this repository runs no git hooks of its own, activate with: git config core.hooksPath .selftracked/hooks — if it does run its own, chain .selftracked/hooks/pre-commit from them instead, because repointing core.hooksPath would disable them; selftracked init prints both recipes. (repo-tracked hooks execute on your machine — enable only on repos you trust.)\"; fi; selftracked prime --json 2>/dev/null || { selftracked load >/dev/null 2>&1 && selftracked prime --json; } || echo \"{\\\"error\\\":\\\"selftracked state unavailable\\\",\\\"hint\\\":\\\"run selftracked load (if load refuses a newer dump, upgrade selftracked); see .selftracked/dump.sql\\\"}\"'"}]}]}}
 ```
 
-Three branches, all emitting exactly one JSON object: healthy `prime` —
+**A guard clause runs ahead of the three branches and warns when the git
+gate is not live on this machine** (amendment
+`the-hook-warns-when-it-is-not-active`; task **#231**): one
+`git rev-parse --git-path hooks` gives the location git would dispatch
+from — the call honours `core.hooksPath` — and the gate counts as live only
+when that location's `pre-commit` exists, carries an executable bit, and
+names `selftracked` on a line outside a `#` comment, which is §7's R11
+first clause (the location IS the generated directory) and second clause (a
+wrapper chaining it) collapsed into one test with R11's own
+comment-stripping rule. In every other state — unset and unchained, a
+dangling `core.hooksPath`, a wrapper git would not run, a directory in no
+repository, no `git` on `PATH` — one warning line is printed on **stdout**,
+naming the takeover command and the chaining alternative and never one
+without the other, since repointing over an incumbent gate is the hazard §9
+states. The shape is not stylistic: a SessionStart hook's stdout reaches the
+session only when the hook exits 0, a nonzero exit discards it and delivers
+nothing (measured headless and interactively, `claude` 2.1.259), so the
+guard **prints and never refuses**, and it sits ahead of the chain so the
+command's exit status stays the chain's own. The check is advisory in
+exactly R11's sense and deliberately coarser than R11: it reads
+`pre-commit` only, and R11 under a full `verify` remains the authoritative
+rule. Three branches, each emitting exactly one JSON object — a warning
+line, when one is printed, precedes it, and its presence makes the harness
+read the whole stdout as plain text rather than as hook JSON: healthy
+`prime` —
 which itself reports `"dump_divergence": true` when the tracked dump moved
 under a readable DB (the common post-pull case: surfaced by the *flag*, not
 the error branch); `load` then `prime` (fresh clone / missing DB); the

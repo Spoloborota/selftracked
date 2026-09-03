@@ -25,6 +25,17 @@ subprocess call added to yours. Abandonment is deleting the
 you added to your own hook (a call to a deleted script would otherwise
 fail your hook loudly).
 
+**Activation is per machine, and every clone needs it again.** The hook
+scripts are tracked and travel with the clone; the `core.hooksPath` setting
+that makes git run them is local configuration and does not. So the
+generated SessionStart hook checks the effective hook location at every
+session start and, when the gate is not live there, prints one warning line
+naming both repairs — the takeover command if your repository runs no hooks
+of its own, the chaining line if it does. It only warns: the hook always
+exits 0 and never blocks a session, and a repository whose
+`.claude/settings.json` already existed when `init` ran received no
+SessionStart hook at all and so gets no warning either.
+
 selftracked v0 targets POSIX environments: its hooks are POSIX `sh` and
 its gate suite is exercised by CI on Linux and macOS, while on Windows
 the hooks run under Git-for-Windows' `sh` and CI covers only the dump's

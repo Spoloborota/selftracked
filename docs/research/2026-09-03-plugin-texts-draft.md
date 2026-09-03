@@ -340,7 +340,7 @@ description: The selftracked working loop — how to prime, refine the backlog, 
 # The selftracked working loop
 
 The reference this loop points at is
-[references/PROMPT.md](${CLAUDE_PLUGIN_ROOT}/skills/strk/references/PROMPT.md) —
+`references/PROMPT.md` (linked in the shipped skill as `${CLAUDE_PLUGIN_ROOT}/skills/strk/references/PROMPT.md`) —
 the full verb catalog, the divergence procedure, the new-work classification
 rule and the closed-epic refusal routes. Read the section named, not the whole
 file.
@@ -444,7 +444,7 @@ Every command above also runs as
 
 - The full reference — verb catalog, status vocabulary, closed-epic refusal
   routes, durable-doc authoring rules:
-  [references/PROMPT.md](${CLAUDE_PLUGIN_ROOT}/skills/strk/references/PROMPT.md)
+  `references/PROMPT.md` (linked in the shipped skill as `${CLAUDE_PLUGIN_ROOT}/skills/strk/references/PROMPT.md`)
 - Setting a new repository up, or repairing an adoption:
   `/selftracked:adopt`
 ```
