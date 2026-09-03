@@ -105,6 +105,35 @@ the owner's, or your own discovery — falls outside it:
 4. **Park by writing the line immediately** — not "at the end of the
    session", which is where parked items go to be forgotten.
 
+## Decision forks — research first, ask only what survives
+
+Owner's ruling of 2026-09-03 (recorded in English by meaning). A fork —
+two or more designs, fixes or readings of the spec that a stage cannot
+choose between — is never taken straight to the owner. First a deep
+options research is run on it, as a dated document under `docs/research/`
+(the 2026-09-02 and 2026-09-03 importer-options documents are the house
+style): where the fork came from and what chain of events created it, what
+each reading costs or breaks, and the candidate fixes with their concrete
+consequences, each claim cited `file:line` from commands run in that
+session. Often the research leaves exactly one option standing — the
+others are contradicted by code, an accepted ADR, an earlier ruling, or a
+standing principle the owner has already given (currently: prefer the most
+general contract over one shaped by a single pilot; when the tool faces an
+ambiguous corpus, refuse and ask the author rather than guess). Then the
+fork has dissolved: report the finding with its evidence and continue —
+do not block on it. Only a fork that survives the research reaches the
+owner, explained from the ground up with a worked example per option
+(the owner's user-level CLAUDE.md, "Presenting decision forks to me", is
+the format).
+
+While an epic runs in batched mode (the owner's choice per epic): the
+stories' options research is run together, the surviving forks are put to
+the owner in one sitting, and an accepted amendment's text counts as
+accepted when an independent verifier returns ACCEPTABLE and the text
+follows the ruled option — the owner still sees every landing in the
+commit log and the proposal's Status, and any finding that changes the
+basis of an earlier ruling is reported before work continues.
+
 ## Conventions
 
 - Documentation, code, comments and commit messages are written in English —
