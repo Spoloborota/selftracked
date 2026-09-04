@@ -12,7 +12,6 @@ each document states its own.
 | Artifact | What it is |
 |---|---|
 | `docs/v0-spec.md` | The specification: the single authoritative description of v0. |
-| `docs/v0-execution-plan.md` | How v0 got built; frozen at S10 close — only its §2 lifecycle contract stays live. |
 | `selftracked prime` / `STATE.md` + `PROMPT.md` | The living project state and the working contract — read first in every session, update the tracker last. |
 | `docs/research/` | The evidence base. Every design decision in the spec cites a document here. |
 | `docs/decisions/` | Accepted ADRs, including the ones that say a thing is deliberately *not* done. A finding that contradicts one is a proposal to supersede it — the amendment flow, not the fix flow. |
@@ -23,7 +22,15 @@ each document states its own.
    written as a change proposal under `openspec/changes/<name>/` and
    reviewed before the deviating code merges — never as a code comment, a
    task note or a silent choice. An approval given in conversation is not
-   an amendment: the proposal exists first, the code lands after.
+   an amendment: the proposal exists first, the code lands after. One
+   change is one directory holding exactly one `proposal.md` with four
+   parts: **rationale** (why, with evidence cited to file and line),
+   **inline delta** (the exact before/after text of every edit, in the
+   proposal itself, no parallel tree), **status** (accepted / applied, and
+   the review tier), **ratification** (the owner's ruling, quoted, dated).
+   No `tasks.md`, no `design.md`; tracking lives in `.selftracked/`, never
+   in the change directory. (The convention is D-EP15 of the frozen
+   `docs/v0-execution-plan.md`; history only.)
 2. **Every obligation is accounted for.** Added scope needs a tracker record
    (story, task or criteria row) and, if the spec did not ask for it, an
    amendment whose applier re-walks the affected obligations.
@@ -40,18 +47,6 @@ each document states its own.
    repository adds to every round are in `.claude/critic-lenses.md`.
 6. **Commit freely, never push.** Publishing is the owner's act alone: never
    run `git push`, never suggest a workflow whose next step is one.
-
-## Assertion provenance
-
-Five claim types need a fresh command **in the same reply**: any number
-about the repository or the spec; any `file:line` citation; any claim about
-what is on disk; any claim about what code does (from reading it, not its
-comment or a document about it); any event date (from `date`, an mtime or
-`git log`). Mark each such claim `✓` (verified in this reply, output in the
-thread) or `?` (from memory or earlier context). A `?` claim may not ground
-a decision and may not enter a document. The advisory hook
-`.claude/hooks/assertion_check.py` flags the mechanical half; a quiet hook is
-not evidence that the numbers are right.
 
 ## Scope discipline
 

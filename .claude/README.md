@@ -37,10 +37,9 @@ and doing another.
   translations kept for the owner's convenience.
 - `agents/` and `hooks/local/` — security material that maps this
   repository's own exposure (audit agents, the leak scanner and its commit
-  guard) stays local by owner policy; `hooks/assertion_check.py` is a normal
-  tracked component. The tracker's event log is append-only and cannot be
-  redacted, so security-work task titles and notes are written neutral from
-  creation.
+  guard) stays local by owner policy. The tracker's event log is append-only
+  and cannot be redacted, so security-work task titles and notes are written
+  neutral from creation.
 
 The rule of thumb: **what a contributor must obey is tracked; what only this
 machine needs to know is not.** The project's methodology is not a secret —

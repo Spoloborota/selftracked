@@ -23,7 +23,8 @@ What an adopter does *not* receive: grepping
 `internal/scaffold/templates/` for `openspec` and for `critic` returns no
 matches for either term. The amendment flow that routes a spec deviation
 through `openspec/changes/<name>/`, the critic-ledger round protocol, and
-the assertion-provenance Stop-hook (`.claude/hooks/assertion_check.py`) are
+the assertion-provenance Stop-hook (`.claude/hooks/assertion_check.py`,
+removed with its rule on 2026-09-04 by owner ruling) are
 declared only in this repository's own checked-in `.claude/CLAUDE.md` and
 `.claude/hooks/`, none of which is a scaffold template or a generated file.
 A second repository running `init` gets the tool and the agent contract, not
