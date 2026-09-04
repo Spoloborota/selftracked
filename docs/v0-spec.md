@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.133 — for owner review.**
+Status: **DRAFT, revision 3.134 — for owner review.**
 
 ## Revision history
 
@@ -1628,7 +1628,16 @@ stands as the contract of the verb invoked directly. The guard clause added
 at rev 3.131 is kept byte for byte, and with it the hook's exit status,
 R11 and the schema
 (`the-hook-speaks-plain-text`, §11.1; task **#233**, epic `pilot-rework`
-story S5) (rev 3.133) → this revision.
+story S5) (rev 3.133) → the fence covers the SessionStart command: §11.1's
+quoted command, the settings template's and the golden's were three copies of
+one string held equal by a session's attention, and two amendments in one week
+diffed them by hand. §16's battery gains a **settings-fence step** — §9's
+extraction rule, then a comparison over the decoded `hooks.SessionStart`
+member, §11.1 quoting a fragment at its own indentation and there being no
+byte comparison to make. No specification text outside §16 changes and no
+generated file changes
+(`the-fence-covers-the-sessionstart-command`, §16; task **#262**, epic
+`pilot-rework`) (rev 3.134) → this revision.
 
 ## Markers and provenance
 
@@ -4757,6 +4766,55 @@ Open: none.
   either side being able to be the right one. Like the installed-copy and
   doc-links steps this judges *this repository's* discipline rather than
   the tool's behaviour, and it ships no sync command.
+- **Settings-fence step** (amendment `the-fence-covers-the-sessionstart-command`;
+  task **#262**): `make gates` fails when the `SessionStart` command §11.1
+  quotes differs from the one
+  `internal/scaffold/templates/claude_settings.json` carries or from the one
+  its golden `internal/scaffold/testdata/golden/.claude/settings.json`
+  carries. It runs inside `gates`, this section's standing rule applying
+  here as it does above. Three properties are normative. (1) The
+  **extraction rule is §9's, and the comparison past it is over decoded
+  JSON**. The block is located by its lead-in line — the §11.1 heading,
+  which must occur in the specification **exactly once** — the first
+  non-blank line after it must open a fenced block, and the body is every
+  line strictly between that fence and the next closing one: the spec-fence
+  step's rule, word for word, because two extraction rules would be two
+  things to keep true. Past the extraction the comparison **decodes** and
+  does not `cmp`, and the reason is stated rather than left to the script:
+  §11.1 quotes a **fragment** — its only top-level member is `hooks`, while
+  the template carries `permissions` beside it — at its own indentation, so
+  there is no byte comparison between them that could exist, and the one
+  thing the three copies genuinely share is the decoded `hooks.SessionStart`
+  member. That member, and not the whole `hooks` object, is what is
+  compared: §11.1 documents the SessionStart member alone, and a template
+  that later carried a second hook event must not redden a block that never
+  claimed to quote it. A disagreement names **all three paths** and the
+  first differing byte of a canonical serialization, so the report points at
+  a place and not merely at a verdict. (2) The step **fails closed on every
+  way the extraction or the decode can fail, and names what it does not
+  compare**. An absent marker, a marker occurring more than once, a marker
+  not followed by a fence, a fence never closed, a body or a file that is not
+  valid JSON, the member absent from any copy, and an absent file are each a
+  **separate named failure** — never a skip. What it does not compare is
+  **this repository's own `.claude/settings.json`**, which the installed-copy
+  step names as the pair that must stay unguarded, and the **`permissions`**
+  object, whose contract is §7's R18; the step says so on every run. (3) A
+  **red fixture proves it fails**: on a scratch tree it synthesizes under its
+  own temporary directory, identity exits 0 while a one-byte divergence in
+  the document, a one-byte divergence in the **golden**, an absent marker, a
+  doubled marker, a fence never closed, an undecodable body, an absent member
+  and a missing side each exit non-zero **naming the failure**. The golden
+  leg is not decoration: `init` writes the settings file from the embedded
+  template verbatim (`staticFiles`), so `TestInitGolden` holds golden and
+  template equal **today** — and would go on passing if that write ever grew
+  a substitution, the golden being regenerated from the generator rather than
+  from the template. Three copies compared here is what survives that change.
+  The recovery direction differs by copy: a drifted golden is regenerated
+  with `go test ./internal/scaffold -update-golden`, while the specification's
+  block and the template are reconciled deliberately, any of the three being
+  able to be the right one. Like the steps above it this judges *this
+  repository's* discipline rather than the tool's behaviour, and it ships no
+  sync command.
 - Implementation-phase re-verification of research-pass findings before
   reliance (each currently documented, with method, in
   `docs/research/2026-07-18-sqlite-advanced-features.md`): driver

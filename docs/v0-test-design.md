@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 80, 2026-09-04.
+Revision 81, 2026-09-04.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -4043,6 +4043,10 @@ cases assert determinism and diff shape.
 | TC-OBS-157 | this reference §9 / `verify [--quiet] [--fast] [--install]` | contract | cli | the two PARTITION SELECTORS are alternatives: `--fast --install` is a **verb-body** refusal at exit **1** carrying `usage` (both flags are registered and both parse, so the dispatcher cannot see it), naming the two partitions, with nothing on stdout and the same verdict in either flag order. `--quiet` composes with the partition unchanged — stdout byte-empty, the exit code the whole answer — both while choices are unrecorded (exit 1) and once every one is recorded and corroborated (exit 0) | spec:§6.1, spec:§6.2, spec:§7; #232 |
 | TC-OBS-158 | this reference §9 / `verify [--quiet] [--fast] [--install]` | contract | unit | the `--json` document gains `"install": bool` beside the existing `"fast"`, making the mode three-valued, and an `"ok"` array of `{rule, element, detail}` objects alongside `red` and `advisory` — one entry per non-failing `adopt.*` key, and rendered `[]` and never `null` when the partition did not run | spec:§7, spec:§11.1; #232 |
 | TC-OBS-159 | this reference §9 / `verify [--quiet] [--fast] [--install]` | contract | unit | plain `verify` gains exactly ONE thing — R18, red — and does NOT run R19: a tracker that recorded no choice makes no claim and stays green, which is every tracker that installed the tool the plain way, while a recorded choice disk contradicts is red. `--fast`'s membership is unchanged in both directions, so no commit can newly fail | spec:§7; #232 |
+| TC-OBS-160 | this reference §16 / `make gates` — the settings-fence step | contract | cli | §11.1's fenced block is extracted by the spec-fence step's rule — the heading lead-in occurring exactly once, the first non-blank line after it opening a fence, the body strictly between that fence and the next closing one — decoded as JSON, and its `hooks.SessionStart` member compared with the same member of `internal/scaffold/templates/claude_settings.json` **and** of `internal/scaffold/testdata/golden/.claude/settings.json`; identity exits 0 and a one-byte difference in the command exits non-zero naming **all three paths** and the first differing byte | spec:§16, `#262` |
+| TC-OBS-161 | this reference §16 / `make gates` — the settings-fence step | contract | cli | the comparison is over the **decoded member**, and both halves of that are asserted: a copy re-indented, re-ordered at the object level, or with the fragment's `permissions` presence changed is **green** — none of that reaches the member — while the same three plants applied *inside* the command string are **red**. The naive design, `cmp` against the template file, is red on the untouched tree, §11.1 quoting a fragment at its own indentation | spec:§16, `#262` |
+| TC-OBS-162 | this reference §16 / `make gates` — the settings-fence step | contract | cli | the step **fails closed**: an absent marker, a marker occurring more than once, a marker not followed by a fence, a fence never closed, a body that is not valid JSON, a template or golden that is not valid JSON, the member absent from any of the three copies, an absent file and an **empty table** are each a separate named failure at exit 1 — never a skip and never a silent match | spec:§16, `#262` |
+| TC-OBS-163 | this reference §16 / `make gates` — the settings-fence step | contract | cli | the step **names what it does not compare**: this repository's own `.claude/settings.json`, which the installed-copy step names as the pair that must stay unguarded, and the `permissions` object, whose contract is §7's R18 — the note printed on every run, green or red; the step is **one step inside** `make gates`, so the target's exit code is not a fence verdict | spec:§16, `#262` |
 
 ### 8.5 TC-OBS — the reading rules (the reference §9.1)
 
@@ -4551,8 +4555,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 80: **1875 cases** across 28 section prefixes —
-`contract` 1649, `char` 176, `regression` 50, and no `pending` row left.
+As of revision 81: **1879 cases** across 28 section prefixes —
+`contract` 1653, `char` 176, `regression` 50, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4565,7 +4569,7 @@ As of revision 80: **1875 cases** across 28 section prefixes —
 | TC-ART | 49 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
-| TC-META | 63 | TC-OBS | 159 |
+| TC-META | 63 | TC-OBS | 163 |
 | TC-EVENT | 50 | TC-IMP | 130 |
 | TC-SEQ | 14 | TC-LOAD | 38 |
 | TC-INST | 33 | TC-MIG | 15 |

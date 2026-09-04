@@ -133,6 +133,17 @@ check-hook-fence: ## Fail when section 9's verbatim pre-commit block differs fro
 	./scripts/check-hook-fence-fixture.sh
 	./scripts/check-hook-fence.sh
 
+# The fixture first, then the check, for the reason above. This gate is the
+# spec-fence step's JSON sibling: section 11.1 quotes a FRAGMENT of the
+# settings template with its own indentation, so there is no byte comparison
+# to make and the decoded hooks.SessionStart member is what the three copies
+# share. The fixture synthesizes its own scratch tree — no tracked file is
+# read, written or diffed, and the gate itself writes no file at all.
+.PHONY: check-settings-fence
+check-settings-fence: ## Fail when section 11.1's quoted SessionStart command differs from the settings template or its golden
+	./scripts/check-settings-fence-fixture.sh
+	python3 scripts/check-settings-fence.py
+
 # The fixture first, then the check, for the reason above: a check nobody is
 # obliged to run is not a gate, and this one was exactly that until it joined
 # the target. The fixture builds its own scratch git work tree — no tracked
@@ -167,7 +178,7 @@ probe-gofix: ## Re-prove the undocumented `go fix -diff` exit-code behaviour
 # SessionStart hook run bin/selftracked off PATH, and a gates run is the
 # natural moment the working binary must match the code it just proved.
 .PHONY: gates
-gates: build vet test lint fix-check vuln check-pins check-copies check-hook-fence check-doc-links check-test-design test-e2e binaries ## Everything a stage close needs
+gates: build vet test lint fix-check vuln check-pins check-copies check-hook-fence check-settings-fence check-doc-links check-test-design test-e2e binaries ## Everything a stage close needs
 
 .PHONY: clean
 clean: ## Remove build output
