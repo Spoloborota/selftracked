@@ -2,7 +2,9 @@
 
 Status: **DRAFT, revision 2** — for the critic round, then the coordinating
 agent's refute-by-default adjudication, then the owner's ratification of the
-two classes critic-protocol rule 6 reserves to the owner (an accepted
+two classes rule 6 of the former critic protocol (retired 2026-08-13; the
+same reservation — publication-class findings are the owner's — now stands
+in the owner's critic-ledger rules) reserves to the owner (an accepted
 deviation from the spec or the plan; any privacy- or security-class finding).
 No item in this document has been implemented. It exists because implementing a
 finding at the moment it is found spreads unreviewed decisions across a run;
@@ -292,8 +294,11 @@ to provide.
 
 **Class:** process, with a security-and-publication dimension: the question
 it raises is whether this repository is published on the strength of an
-audit whose evidence is not machine-confirmed. **Per critic-protocol rule 6
-this item escalates to the owner** — that publication decision is the
+audit whose evidence is not machine-confirmed. **Per rule 6 of the former
+critic protocol (retired 2026-08-13; the same reservation —
+publication-class findings are the owner's — now stands in the owner's
+critic-ledger rules) this item escalates to the owner** — that publication
+decision is the
 owner's alone, and this register routes the question upward rather than
 presupposing the owner already knows it is open.
 

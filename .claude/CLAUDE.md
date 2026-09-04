@@ -46,6 +46,9 @@ its own, and a number copied here is a number that goes stale unnoticed.
    the spec is ratified by the owner. The full protocol is the owner's
    user-level CLAUDE.md ("Running critic / adversarial subagents") and the
    installed `critic-ledger` plugin it delegates to; this repo keeps no copy.
+   The plugin is the only critic procedure here — every earlier or in-house
+   scheme is retired — and the lenses this repository adds to every round
+   are listed in `.claude/critic-lenses.md`.
 6. **Commit freely, never push.** Local commits are made as often as work
    reaches a coherent state — they cost nothing and are the only restore
    point untracked files do not have. **Publishing is a separate act and is

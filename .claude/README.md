@@ -18,6 +18,9 @@ belongs to a machine.
   start. It lives here rather than at the repository root: both locations
   are first-class project-memory paths, and keeping it beside the settings
   and this README puts every agent-facing file in one place.
+- `critic-lenses.md` — the standing lenses this repository adds to every
+  critic round run through the installed `critic-ledger` plugin (the only
+  critic procedure here).
 
 Both are tracked on purpose. This project ships the same pattern to its
 adopters: `init` generates `PROMPT.md`, `AGENTS.md` and `.claude/` files as

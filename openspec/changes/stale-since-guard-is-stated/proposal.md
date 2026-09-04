@@ -3,7 +3,9 @@
 Status: **accepted** · raised 2026-08-09 by the owner's ruling on task #91
 (the guard is a deliberate defensive decision, not an accident) and drafted
 2026-08-10 as task #125 (epic `hardening`) · security-class, reserved to the
-owner by `.claude/rules/critic-protocol.md` rule 6 · **ratified by the owner
+owner by rule 6 of the former `.claude/rules/critic-protocol.md` (retired
+2026-08-13; the reservation now stands in the owner's critic-ledger rules) ·
+**ratified by the owner
 2026-08-10 (chat): the WIDE class-1 formulation is chosen** — any value the
 verb did not itself compose, repository- or caller-supplied, reaching a git
 subprocess as an option — with the site sweep filed as its own task so the
@@ -90,8 +92,10 @@ not answer.
 
 ## Why it waits for the owner
 
-`.claude/rules/critic-protocol.md` rule 6 escalates two classes to the owner
-without exception, and this is both of them: it states a **security** posture
+Rule 6 of the former `.claude/rules/critic-protocol.md` (retired 2026-08-13;
+the reservation now stands in the owner's critic-ledger rules) escalates
+two classes to the owner without exception, and this is both of them: it
+states a **security** posture
 and it edits an **accepted ADR**. The PO #139 autonomous regime covers
 delegated rulings on ordinary amendments; it does not cover revising a
 decision record the owner signed.

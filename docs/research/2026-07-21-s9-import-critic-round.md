@@ -6,7 +6,8 @@ implementation (`internal/verb/import*.go`, `import_test.go`,
 
 Five fresh adversarial critics ran in parallel, read-only, sandboxed
 (per-critic `HOME`), distinct non-overlapping lenses, maximum-flaws /
-zero-solutions (`.claude/rules/critic-protocol.md`): spec-fidelity,
+zero-solutions (`.claude/rules/critic-protocol.md`, retired 2026-08-13, the
+protocol of the time, in favour of the `critic-ledger` plugin): spec-fidelity,
 code-correctness, data/semantics, test-design, security/privacy. Verdicts below
 are the coordinator's, refute-by-default; security/privacy refutations
 hand-verified.

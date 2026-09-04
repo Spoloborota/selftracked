@@ -383,10 +383,11 @@ mechanical and the suite green throughout:
   from the bootstrap execution plan §5, which froze at S10 close as a
   historical record; THIS specification is the live authority for
   phase-4 tiers, and the three names are written in upper case
-  throughout. Applied: B1 and B2 land under FULL — a fresh-context
-  critic round per `.claude/rules/critic-protocol.md` with the standing
-  security-and-leak lens; B3–B6 land under MEDIUM — a fresh-context
-  reviewer re-running the verification commands. No batch lands under
+  throughout. Applied: B1 and B2 land under FULL — a fresh-context critic
+  round per the `critic-ledger` plugin, which on 2026-08-13 replaced the
+  retired `.claude/rules/critic-protocol.md`, with the standing
+  security-and-leak lens; B3–B6 land under MEDIUM — a fresh-context reviewer
+  re-running the verification commands. No batch lands under
   LIGHT: a batch that gets a reviewer pass at all is MEDIUM by
   definition, and the third tier is stated for completeness. Stories
   S1 and S8 (infrastructure) take MEDIUM; S9 (epic-close audit) takes

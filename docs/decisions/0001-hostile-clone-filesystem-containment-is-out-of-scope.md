@@ -61,8 +61,9 @@ The verb surface stays free of a refusal class with no recovery path, and the
 exit-code contract of §6.1 keeps one meaning per code.
 
 Harder: a reviewer applying the standing security lens
-(`.claude/rules/critic-protocol.md` rule 8) will keep rediscovering the
-symlink class and rating it critical. That is expected. Before accepting such
+(the standing security-and-leak lens, `.claude/critic-lenses.md` §1;
+formerly rule 8 of `.claude/rules/critic-protocol.md`, retired 2026-08-13)
+will keep rediscovering the symlink class and rating it critical. That is expected. Before accepting such
 a finding, check it against the threat model the spec declares — a finding
 that assumes a stricter boundary than §1.1/§8.5/§14 is a proposal to change
 the spec, and travels the amendment flow, not the fix flow.

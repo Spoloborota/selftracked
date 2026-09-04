@@ -11,7 +11,9 @@ restate the oracle's content.
 
 ## Method
 
-Four adversarial rounds, all under `.claude/rules/critic-protocol.md`:
+Four adversarial rounds, all under `.claude/rules/critic-protocol.md`, retired
+2026-08-13 (the protocol of the time; in favour of the `critic-ledger`
+plugin):
 every critic ran read-only in a fresh context, was forbidden to run the
 tracker binary, enumerated defects with file:line evidence on both sides,
 and proposed no fixes. Adjudication (refute-by-default) and every fix
