@@ -67,7 +67,11 @@ description: The selftracked working loop — how to prime, refine the backlog, 
    is closed": it holds the closed list of what stays open after a close,
    and that list has one home.
 4. **Execute:** `story start` → do the work → commit with `#NN` and/or the
-   epic slug in the message → `story done --commits … --gate …`.
+   epic slug in the message → `story done --commits … --gate …`. Run the
+   gate, read its exit code, and only then — in a separate command — run
+   the verb that records it: a gate string recorded before the result is
+   read is a claim in an append-only worklog, repairable only by a
+   `--corrects` row.
 5. **At epic end:** `epic close` (it runs the criteria, sweeps the stories,
    and stamps the close in one transaction).
 6. **End every session with a bookkeeping commit** — the dump refreshed by
