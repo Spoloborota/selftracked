@@ -66,9 +66,9 @@ ACCEPTABLE and the text follows the ruled option.
   quoted decisions — is in English. An owner's ruling given in another
   language is recorded in English by meaning, never pasted verbatim.
 - A file goes where the path dictionary says (`selftracked paths ls`);
-  anything private goes under `work/local/` (gitignored, see
-  `.claude/README.md`); results of research, review and analysis are dated
-  documents there, not conversation.
+  anything private goes under `work/local/` (gitignored). Results of
+  research, review and analysis are dated documents under `docs/research/`,
+  not conversation.
 - Durable documents never duplicate state a verb or `STATE.md` can print;
   numbers quoted from the database carry an `as of dump <sha12>` anchor;
   dates come from the clock or git, never from a session's narrative. The
