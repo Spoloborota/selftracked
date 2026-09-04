@@ -34,7 +34,12 @@ and doing another.
   permissions, anything specific to one workstation.
 - `work/local/` — operational notes that are nobody else's business:
   which models run which roles, orchestration details, private analysis,
-  translations kept for the owner's convenience.
+  translations kept for the owner's convenience. Private research (the
+  pre-publication privacy work, audit dossiers) goes under
+  `work/local/research-archive/`; its public counterpart is `docs/research/`.
+- The commit-signing key is machine-local: commits are SSH-signed
+  (`commit.gpgsign`), and `rebase` or `filter-branch` strip the signatures,
+  so any history rewrite is followed by re-signing.
 - `agents/` and `hooks/local/` — security material that maps this
   repository's own exposure (audit agents, the leak scanner and its commit
   guard) stays local by owner policy. The tracker's event log is append-only

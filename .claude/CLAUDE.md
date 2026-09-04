@@ -45,9 +45,7 @@ each document states its own.
    owner). The lenses this
    repository adds to every round are in `.claude/critic-lenses.md`.
 6. **Commit freely, never push.** Publishing is the owner's act alone: never
-   run `git push`, never suggest a workflow whose next step is one. Commits
-   are SSH-signed (`commit.gpgsign`); `rebase` and `filter-branch` strip the
-   signatures, so any history rewrite is followed by re-signing.
+   run `git push`, never suggest a workflow whose next step is one.
 
 ## Decision forks
 
