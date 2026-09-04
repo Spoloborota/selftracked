@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.132 — for owner review.**
+Status: **DRAFT, revision 3.133 — for owner review.**
 
 ## Revision history
 
@@ -1606,7 +1606,29 @@ travels its own amendment
 (`verify-gains-an-install-partition-and-the-schema-moves-to-2`, §5.1, §6.1,
 §6.2, §7, §8.1, §8.5, §8.6, §9, §12, §16; tasks **#232**, **#169**, **#261**,
 epic `pilot-rework` story S5)
-(rev 3.132) → this revision.
+(rev 3.132) → the SessionStart hook speaks plain text: the generated hook
+asked `selftracked prime --json`, and Claude Code parses a hook stdout that
+starts with `{` and ends with `}` as the hook-output protocol, dropping every
+key it does not recognize — so the hook fired, produced a valid payload and
+delivered **nothing** into the session, measured in a plugin run and in a
+plain `.claude/settings.json` control alike. The 2026-09-03 delivery
+experiment settled the replacement in both modes at `claude` 2.1.259:
+plain-text stdout at exit 0 is delivered headless and interactively, while
+exit 1, exit 2 and stderr-only each deliver nothing and a nonzero exit shows
+a TUI error line quoting stderr only. So all three branches now write plain
+text on stdout and exit 0 — the success branch and its `load` retry call
+`selftracked prime`, whose digest can never begin `{` (its first line opens
+with the twelve-hex `instance` token, or `active epics:` when that field is
+omitted), and the failure branch prints one line opening `selftracked:` that
+carries the replaced error object's repair hint verbatim. The digest is
+terser than the payload — the backlog lists render as counts — and that trade
+is not close, the payload having been delivered to nothing. `prime` itself is
+untouched: no flag, no field, no code path, and `prime --json`'s contract
+stands as the contract of the verb invoked directly. The guard clause added
+at rev 3.131 is kept byte for byte, and with it the hook's exit status,
+R11 and the schema
+(`the-hook-speaks-plain-text`, §11.1; task **#233**, epic `pilot-rework`
+story S5) (rev 3.133) → this revision.
 
 ## Markers and provenance
 
@@ -3948,7 +3970,7 @@ migration guide (a v0 deliverable, written generically per the charter):
 
 ```json
 {"hooks": {"SessionStart": [{"hooks": [{"type": "command",
-  "command": "sh -c 'h=$(git rev-parse --git-path hooks 2>/dev/null); if [ -z \"$h\" ] || [ ! -x \"$h/pre-commit\" ] || ! sed \"s/#.*//\" \"$h/pre-commit\" 2>/dev/null | grep -q selftracked; then echo \"selftracked: WARNING git hooks are NOT active in this clone — the pre-commit gate will not run, and the tracked dump and STATE.md will not be refreshed or staged. If this repository runs no git hooks of its own, activate with: git config core.hooksPath .selftracked/hooks — if it does run its own, chain .selftracked/hooks/pre-commit from them instead, because repointing core.hooksPath would disable them; selftracked init prints both recipes. (repo-tracked hooks execute on your machine — enable only on repos you trust.)\"; fi; selftracked prime --json 2>/dev/null || { selftracked load >/dev/null 2>&1 && selftracked prime --json; } || echo \"{\\\"error\\\":\\\"selftracked state unavailable\\\",\\\"hint\\\":\\\"run selftracked load (if load refuses a newer dump, upgrade selftracked); see .selftracked/dump.sql\\\"}\"'"}]}]}}
+  "command": "sh -c 'h=$(git rev-parse --git-path hooks 2>/dev/null); if [ -z \"$h\" ] || [ ! -x \"$h/pre-commit\" ] || ! sed \"s/#.*//\" \"$h/pre-commit\" 2>/dev/null | grep -q selftracked; then echo \"selftracked: WARNING git hooks are NOT active in this clone — the pre-commit gate will not run, and the tracked dump and STATE.md will not be refreshed or staged. If this repository runs no git hooks of its own, activate with: git config core.hooksPath .selftracked/hooks — if it does run its own, chain .selftracked/hooks/pre-commit from them instead, because repointing core.hooksPath would disable them; selftracked init prints both recipes. (repo-tracked hooks execute on your machine — enable only on repos you trust.)\"; fi; selftracked prime 2>/dev/null || { selftracked load >/dev/null 2>&1 && selftracked prime; } || echo \"selftracked: state unavailable — run selftracked load (if load refuses a newer dump, upgrade selftracked); see .selftracked/dump.sql\"'"}]}]}}
 ```
 
 **A guard clause runs ahead of the three branches and warns when the git
@@ -3972,23 +3994,44 @@ guard **prints and never refuses**, and it sits ahead of the chain so the
 command's exit status stays the chain's own. The check is advisory in
 exactly R11's sense and deliberately coarser than R11: it reads
 `pre-commit` only, and R11 under a full `verify` remains the authoritative
-rule. Three branches, each emitting exactly one JSON object — a warning
-line, when one is printed, precedes it, and its presence makes the harness
-read the whole stdout as plain text rather than as hook JSON: healthy
-`prime` —
-which itself reports `"dump_divergence": true` when the tracked dump moved
-under a readable DB (the common post-pull case: surfaced by the *flag*, not
-the error branch); `load` then `prime` (fresh clone / missing DB); the
-explicit error object (unreadable or truly irreconcilable state). `load` here
+rule. **Every branch writes plain text, and that is what makes the hook
+deliver** (amendment `the-hook-speaks-plain-text`; task **#233**). The
+harness classifies a hook's stdout by how it starts: a stream beginning `{`
+and ending `}` is parsed as the hook-output protocol and its unrecognized
+keys are dropped, anything else is added to the session as context. A flat
+`prime --json` object is exactly the first case, so the hook this section
+shipped through revision 3.132 fired, produced a valid payload, and delivered
+**nothing** — measured headless in a plugin run and in a plain
+`.claude/settings.json` control alike. So the success branch and its `load`
+retry call `selftracked prime`, whose human digest never begins `{` — its
+first line opens with the twelve-hex `instance` token, or with `active
+epics:` when that field is omitted — and the failure branch prints one line
+beginning `selftracked:` instead of a JSON object. Three branches, each
+writing plain text on **stdout** and each exiting **0**; a warning line, when
+the guard prints one, precedes them: healthy `prime` —
+which itself reports the divergence in the digest's own words when the
+tracked dump moved under a readable DB (the common post-pull case: surfaced
+by the *digest line*, not the failure branch); `load` then `prime` (fresh
+clone / missing DB); the explicit failure line (unreadable or truly
+irreconcilable state), which names the same repair the error object it
+replaced named. `load` here
 is the no-`--force` form: it builds the DB when none exists and refuses any
 existing one — a present-but-behind DB is `prime`'s case (the
-`dump_divergence` flag), never `load`'s — so a refusal in the fallback chain
-lands in the error branch by design. Stated limitation:
+divergence report), never `load`'s — so a refusal in the fallback chain
+lands in the failure branch by design. Stated limitation:
 on a fresh clone whose pulled dump needs a newer binary, `load` refuses
-inside the fallback chain and the static error JSON (whose hint names the
+inside the fallback chain and the static failure line (whose hint names the
 upgrade path) is all the session sees — the typed
-`dump_requires_newer_binary` field exists only when a readable DB lets
-`prime` run.
+`dump_requires_newer_binary` field, and the digest line rendering it, exist
+only when a readable DB lets `prime` run. **The exit code is not a channel**:
+a nonzero SessionStart exit discards stdout entirely and surfaces a TUI error
+line quoting stderr only, measured in both modes at `claude` 2.1.259, so no
+branch may signal by failing.
+
+`prime --json` is the contract of the **verb invoked directly**, not of what
+the SessionStart hook emits: since revision 3.133 the hook carries the human
+digest, and the enumeration below describes what a caller passing `--json`
+receives. Every field is unchanged by that separation.
 
 `prime` JSON (stable contract): `instance` (the tracker identity —
 **first field of the payload struct**, immediately before
@@ -4038,7 +4081,12 @@ rule below that `goal` and `title` are the contract's only prose-class
 payload holds unchanged. The condition is *stated*, not enforced — no verb
 requires the agent to act on it; the interactive protocol that puts the
 choice to the owner is deliberately v0.1. The human digest (explicitly
-outside this stable contract) renders each notice as a sentence before its
+outside this stable contract **for its fields**, but carrying one contracted
+property since revision 3.133: its first character is never `{`, because that
+is what makes the SessionStart hook's stdout classify as plain text and
+therefore deliver — the first line opens with the twelve-hex `instance` token
+or, when that field is omitted, with `active epics:`) renders each notice as
+a sentence before its
 counter line, which is the whole point: a bare `sprint goals: 0` reads the
 same for a healthy epic between two stories as for one nothing can be
 recorded against. That digest's per-epic line renders `next` as a

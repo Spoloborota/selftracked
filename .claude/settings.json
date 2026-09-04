@@ -12,7 +12,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh -c 'selftracked prime --json 2>/dev/null || { selftracked load >/dev/null 2>&1 && selftracked prime --json; } || echo \"{\\\"error\\\":\\\"selftracked state unavailable\\\",\\\"hint\\\":\\\"install selftracked (go install ./cmd/selftracked) and run selftracked load; see .selftracked/dump.sql\\\"}\"'"
+            "command": "sh -c 'selftracked prime 2>/dev/null || { selftracked load >/dev/null 2>&1 && selftracked prime; } || echo \"selftracked: state unavailable — install selftracked (go install ./cmd/selftracked) and run selftracked load; see .selftracked/dump.sql\"'"
           }
         ]
       }

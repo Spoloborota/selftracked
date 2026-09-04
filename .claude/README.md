@@ -6,10 +6,12 @@ belongs to a machine.
 ## Tracked (this directory, committed)
 
 - `settings.json` — a `SessionStart` hook that emits the tracker's session
-  context: `selftracked prime --json`, falling back to `load` + retry on a
-  fresh clone and to a static error JSON when the binary is absent (spec
-  §11.1 — the scaffold's chain; the bootstrap-era ledger print retired with
-  the ledger at S10). Its job is unchanged: make "read the state first" a
+  context: `selftracked prime`'s human digest, falling back to `load` + retry
+  on a fresh clone and to a one-line plain-text failure line on stdout when
+  the binary is absent (spec §11.1 — the scaffold's chain; every branch
+  writes plain text and exits 0, which is what makes the hook deliver, since
+  a stdout that starts `{` is parsed as the hook-output protocol and its keys
+  dropped; the bootstrap-era ledger print retired with the ledger at S10). Its job is unchanged: make "read the state first" a
   property of the environment rather than a rule an agent has to remember.
   To silence it locally, override the hook in `settings.local.json`.
 - `CLAUDE.md` — the project's working rules, read automatically at session

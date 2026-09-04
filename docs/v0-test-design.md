@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 79, 2026-09-04.
+Revision 80, 2026-09-04.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -3436,11 +3436,16 @@ one-byte difference, the comparison having no tolerance.
 | TC-SCAF-51 | `E-SCAFFOLD / present × init --json — the preserved field` | contract | cli | the same runs under `--json` → the document carries `preserved` listing the same relative paths the text arm names; an empty array when nothing was preserved, never null | spec:§9, `#222` |
 | TC-SCAF-52 | `E-SCAFFOLD / absent × init — the quiet run` | contract | cli | no generated document present → a proceeding `init` prints no preserved line; its output is byte-identical to the pre-amendment shape | spec:§9, `#222` |
 | TC-SCAF-53 | `E-SCAFFOLD / .claude/settings.json × SessionStart — the gate is live` | contract | cli | `core.hooksPath` at a `.selftracked/hooks` holding both generated hooks executable → the shipped SessionStart command → exit 0, the `prime` payload alone, **no warning line**: the first R11 clause satisfied is silence | spec:§9, spec:§11.1, `#231` |
-| TC-SCAF-54 | `E-SCAFFOLD / .claude/settings.json × SessionStart — unset and unchained` | contract | cli | `core.hooksPath` unset and the incumbent hook location holding no `pre-commit` → exit 0, one warning line **before** the payload, naming `git config core.hooksPath .selftracked/hooks` **and** the chaining alternative **and** the trust note; the payload bytes that follow it are unchanged (the case asserts bytes only; the resulting harness delivery mode is task `#233`'s subject) | spec:§9, spec:§11.1, `#231` |
+| TC-SCAF-54 | `E-SCAFFOLD / .claude/settings.json × SessionStart — unset and unchained` | contract | cli | `core.hooksPath` unset and the incumbent hook location holding no `pre-commit` → exit 0, one warning line **before** the payload, naming `git config core.hooksPath .selftracked/hooks` **and** the chaining alternative **and** the trust note; the payload bytes that follow it are unchanged (the case asserts bytes only; the delivery mode the whole stdout then takes is `TC-SCAF-61`'s subject) | spec:§9, spec:§11.1, `#231` |
 | TC-SCAF-55 | `E-SCAFFOLD / .claude/settings.json × SessionStart — a chained incumbent` | contract | cli | `core.hooksPath` unset and an executable incumbent `pre-commit` carrying the line `init` prints (`[ ! -x .selftracked/hooks/pre-commit ] \|\| .selftracked/hooks/pre-commit \|\| exit $?`) → exit 0, **no warning line**. The row exists for the false positive: a predicate reading `core.hooksPath` alone would warn every session at an adopter who chained exactly as §9 told them to | spec:§9, spec:§11.1, `#231` |
 | TC-SCAF-56 | `E-SCAFFOLD / .claude/settings.json × SessionStart — the must-warn incumbents` | contract | cli | three legs, each → exit 0 with the warning line: an incumbent `pre-commit` naming the counterpart only after a `#` (R11's own must-not-match case, `TC-HOOKS-53`/`-54`), a chaining wrapper at mode 0644 (R11's mode condition, `TC-HOOKS-49`), and a `core.hooksPath` naming a location that holds no `pre-commit` at all — an absent directory and an empty one, which R11 reports identically (`internal/verify/r11.go:96-99`; R11's existence condition, `TC-HOOKS-46`). The hook's verdict matches R11's on every leg | spec:§7 R11, spec:§11.1, `#231` |
 | TC-SCAF-57 | `E-SCAFFOLD / .claude/settings.json × SessionStart — no git to ask` | contract | cli | two legs → exit 0 in each: the tracker in a directory that is in no git repository, and the same tracker with no `git` on `PATH`. Each prints the warning and then runs the chain normally. R11 treats an undeterminable location as §6.1's environment class and aborts the run (`internal/verify/r11.go:37-42`); the hook may not, a SessionStart hook that fails delivers nothing | spec:§11.1, `#231` |
-| TC-SCAF-58 | `E-SCAFFOLD / .claude/settings.json × SessionStart — the warning rides every branch` | contract | cli | gate inactive, database removed and the tracked dump made unloadable so both `prime` and `load` fail → exit 0, the warning line **first** and the static error JSON after it; the same corpus with the gate active prints the error JSON alone. The guard is ahead of the chain, so no branch can lose it and none can change the exit status | spec:§11.1, `#231` |
+| TC-SCAF-58 | `E-SCAFFOLD / .claude/settings.json × SessionStart — the warning rides every branch` | contract | cli | gate inactive, database removed and the tracked dump made unloadable so both `prime` and `load` fail → exit 0, the warning line **first** and the plain-text failure line after it; the same corpus with the gate active prints the failure line alone. The guard is ahead of the chain, so no branch can lose it and none can change the exit status | spec:§11.1, `#231` |
+| TC-SCAF-59 | `E-SCAFFOLD / .claude/settings.json × SessionStart — the success branch writes plain text` | contract | cli | gate active, healthy tracker → the shipped SessionStart command → exit 0 and the digest: an `active epics:` line and the `sprint goals: … · parked: …` counter line, **no** `"epics_active"` and the stream does not start with `{`. The row is the delivery property, not a rendering preference: a stream starting `{` is parsed as the hook-output protocol and its keys dropped | spec:§11.1, `#233` |
+| TC-SCAF-60 | `E-SCAFFOLD / .claude/settings.json × SessionStart — the failure branch prints and exits 0` | contract | cli | gate active, database removed and the tracked dump made unloadable so both `prime` and `load` fail → exit 0 and exactly one line on stdout, opening `selftracked: state unavailable` and carrying the repair hint `run selftracked load (if load refuses a newer dump, upgrade selftracked); see .selftracked/dump.sql`. Exit 0 is the assertion, not an incidental: a nonzero SessionStart exit discards stdout and the session sees nothing | spec:§11.1, `#233` |
+| TC-SCAF-61 | `E-SCAFFOLD / .claude/settings.json × SessionStart — no state starts the stream with a brace` | contract | cli | the first byte of stdout across six states — gate active and gate inactive × healthy `prime`, missing DB, and irreconcilable — is never `{`. The one row that pins the delivery contract itself rather than a branch's wording, and the one that goes red if a future branch reintroduces a JSON object | spec:§11.1, `#233` |
+| TC-SCAF-62 | `E-SCAFFOLD / .claude/settings.json × SessionStart — a refusal never reaches stdout` | contract | cli | the tracker's database and dump both removed so `prime` refuses with its coded error object → that object appears on **stderr** and stdout carries no `{`; the hook's `2>/dev/null` is what keeps it there. Without this row the brace-free guarantee holds only for the digest and not for the refusal path that shares the same branch; driven by a direct `selftracked prime` in the fixture, not by `sessionstart`, whose `2>/dev/null` is the very redirection under test | spec:§6.1, spec:§11.1, `#233` |
+| TC-SCAF-63 | `E-SCAFFOLD / .claude/settings.json × SessionStart — divergence survives the channel change` | contract | cli | a present database whose tracked dump has moved under it → exit 0, the digest's `dump_divergence: stop and reconcile before working` line **and** its `recoveries:` and `selecting test:` lines, and no fall through to `load` or the failure branch (INV-455). The JSON flag was one boolean; the row exists because the digest states it in prose and a channel change must not lose §8.4's two-direction recipe | spec:§8.4, spec:§11.1, `#233` |
 
 ### 5.8 TC-PAIR — the derived pair (the reference §7.8)
 
@@ -4546,8 +4551,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 79: **1870 cases** across 28 section prefixes —
-`contract` 1644, `char` 176, `regression` 50, and no `pending` row left.
+As of revision 80: **1875 cases** across 28 section prefixes —
+`contract` 1649, `char` 176, `regression` 50, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4556,7 +4561,7 @@ As of revision 79: **1870 cases** across 28 section prefixes —
 | TC-STORY | 122 | TC-SIDE | 55 |
 | TC-WLOG | 54 | TC-SKIP | 23 |
 | TC-TASK | 203 | TC-HOOKS | 59 |
-| TC-TLINK | 46 | TC-SCAF | 58 |
+| TC-TLINK | 46 | TC-SCAF | 63 |
 | TC-ART | 49 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |

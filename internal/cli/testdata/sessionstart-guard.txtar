@@ -15,7 +15,7 @@ expectexit 0 selftracked init
 cp fixtures/chained .git/hooks/pre-commit
 chmod 0755 .git/hooks/pre-commit
 sessionstart
-stdout '"epics_active"'
+stdout 'active epics:'
 ! stdout 'selftracked: WARNING'
 
 # TC-SCAF-56 leg 1 — the incumbent names the counterpart only after a `#`.
@@ -25,7 +25,7 @@ cp fixtures/commented .git/hooks/pre-commit
 chmod 0755 .git/hooks/pre-commit
 sessionstart
 stdout 'selftracked: WARNING git hooks are NOT active in this clone'
-stdout '"epics_active"'
+stdout 'active epics:'
 
 # TC-SCAF-56 leg 2 — a chaining wrapper git would not run: mode 0644. R11's
 # executable-bit condition, and the guard's `[ ! -x … ]` test.
@@ -48,18 +48,18 @@ exec git config --unset core.hooksPath
 
 # TC-SCAF-58 — the warning rides every branch. With the gate inactive, no DB
 # and a dump the loader refuses, prime and load both fail: the warning line
-# comes FIRST and the static error JSON after it.
+# comes FIRST and the plain-text failure line after it.
 rm .git/hooks/pre-commit
 rm .selftracked/db.sqlite
 exec sh -c 'printf "not a valid dump\n" > .selftracked/dump.sql'
 sessionstart
-stdout '(?s)selftracked: WARNING git hooks are NOT active in this clone.*selftracked state unavailable'
+stdout '(?s)selftracked: WARNING git hooks are NOT active in this clone.*selftracked: state unavailable'
 
-# The same corpus with the gate active prints the error JSON alone — the
+# The same corpus with the gate active prints the failure line alone — the
 # guard is a clause ahead of the chain, not a change to any branch.
 exec git config core.hooksPath .selftracked/hooks
 sessionstart
-stdout 'selftracked state unavailable'
+stdout 'selftracked: state unavailable'
 ! stdout 'selftracked: WARNING'
 
 -- fixtures/chained --

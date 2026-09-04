@@ -1,17 +1,22 @@
 # S8c SessionStart: the §11.1 hook's three branches, driven through the exact
 # command the generated .claude/settings.json ships (INV-454–457). Each branch
-# emits exactly one JSON object; the guard clause that runs ahead of the three
-# may print one warning line before it, and the hook always exits 0.
+# writes plain text on stdout; the guard clause that runs ahead of the three
+# may print one warning line before it, and the hook always exits 0. No branch
+# may start the stream with `{`, which is what makes it deliver.
 
 exec git init
 expectexit 0 selftracked init
+
+# A pristine copy of the tracked dump, so the rows below can return to a
+# healthy tracker after the legs that make it unloadable.
+cp .selftracked/dump.sql saved-dump.sql
 
 # TC-SCAF-54 — the gate is not live: core.hooksPath is unset and the incumbent
 # hook location holds no pre-commit, so the guard clause prints one warning
 # line on stdout BEFORE the payload, naming the takeover command AND the
 # chaining alternative AND the trust note. The hook still exits 0.
 sessionstart
-stdout '(?s)selftracked: WARNING git hooks are NOT active in this clone.*"epics_active"'
+stdout '(?s)selftracked: WARNING git hooks are NOT active in this clone.*active epics:'
 stdout 'git config core\.hooksPath \.selftracked/hooks'
 stdout 'chain \.selftracked/hooks/pre-commit from them instead'
 stdout 'enable only on repos you trust'
@@ -21,38 +26,143 @@ stdout 'enable only on repos you trust'
 # The guard is silent and the payload is all the session sees.
 exec git config core.hooksPath .selftracked/hooks
 sessionstart
-stdout '"epics_active"'
+stdout 'active epics:'
 ! stdout 'selftracked: WARNING'
 
 # Back to the unset state the three branch cases below run in — every one of
-# them therefore prints the warning line ahead of its JSON object.
+# them therefore prints the warning line ahead of its digest.
 exec git config --unset core.hooksPath
 
-# Branch 1 — healthy: prime succeeds, one JSON object with the contract.
+# Branch 1 — healthy: prime succeeds, the digest alone.
 sessionstart
-stdout '"epics_active"'
-stdout '"dump_divergence":false'
+stdout 'active epics:'
+! stdout 'dump_divergence'
 
 # Branch 2 — missing DB (fresh clone): prime fails, load rebuilds from the
 # tracked dump, prime then succeeds. The DB is rebuilt as a side effect.
 rm .selftracked/db.sqlite
 sessionstart
-stdout '"epics_active"'
+stdout 'active epics:'
 exists .selftracked/db.sqlite
 
 # Branch 1b — a present DB whose tracked dump has moved under it (a pull): the
-# healthy prime branch reports dump_divergence via the FLAG and succeeds, so
-# the chain short-circuits there — it never falls to load or the error branch
-# (INV-455). This is why a divergent-but-readable DB is not "irreconcilable".
+# healthy prime branch reports dump_divergence in the digest's own words and
+# succeeds, so the chain short-circuits there — it never falls to load or the
+# failure branch (INV-455). This is why a divergent-but-readable DB is not
+# "irreconcilable".
 exec sh -c 'printf -- "-- pulled a newer dump\n" | cat - .selftracked/dump.sql > d && mv d .selftracked/dump.sql'
 sessionstart
-stdout '"dump_divergence":true'
-! stdout 'selftracked state unavailable'
+stdout 'dump_divergence: stop and reconcile before working'
+! stdout 'state unavailable'
 
 # Branch 3 — irreconcilable: no DB and a dump the loader refuses. Both prime
-# and load fail; the static error JSON is all the session sees (INV-457).
+# and load fail; the plain-text failure line is all the session sees (INV-457).
 rm .selftracked/db.sqlite
 exec sh -c 'printf "not a valid dump\n" > .selftracked/dump.sql'
 sessionstart
-stdout 'selftracked state unavailable'
+stdout 'selftracked: state unavailable'
 stdout 'see .selftracked/dump.sql'
+
+# TC-SCAF-62 — a refusal never reaches stdout. With the database and the
+# tracked dump both gone, `prime` refuses with its coded error object; §6.1
+# puts every coded error on stderr, so stdout carries no `{` at all and the
+# hook's `2>/dev/null` is what keeps it there. Driven by a direct `prime`
+# rather than by `sessionstart`, whose own `2>/dev/null` is the redirection
+# under test. Without this leg the brace-free guarantee would hold for the
+# digest only, and not for the refusal path that shares the same branch.
+rm .selftracked/dump.sql
+expectexit 1 selftracked prime
+stderr '"error"'
+! stdout '\A\{'
+
+# TC-SCAF-60 — the failure branch prints one plain-text line and still exits
+# 0. The gate is live, so no warning rides ahead of it and that line is the
+# whole stream: it opens `selftracked: state unavailable` and carries the
+# repair hint of the error object it replaced, verbatim. Exit 0 is the
+# assertion and not an incidental — a nonzero SessionStart exit discards
+# stdout and the session sees nothing.
+exec git config core.hooksPath .selftracked/hooks
+exec sh -c 'printf "not a valid dump\n" > .selftracked/dump.sql'
+sessionstart
+stdout '^selftracked: state unavailable — run selftracked load \(if load refuses a newer dump, upgrade selftracked\); see \.selftracked/dump\.sql$'
+! stdout 'active epics:'
+! stdout '\A\{'
+
+# TC-SCAF-59 — the success branch writes plain text. The gate is live and the
+# tracker healthy, so the digest is the whole stream: its `active epics:` line
+# and its counter line, with no payload key and no `{` as the FIRST byte. The
+# row contracts the first byte only (a brace elsewhere in the stream is not
+# its subject), so the corpus below deliberately puts one mid-line: an ACTIVE
+# epic whose goal contains a brace pair and a task titled with a leading
+# brace. The row is the delivery property, not a rendering preference — a
+# stream starting `{` is parsed as the hook-output protocol and its keys
+# dropped.
+cp saved-dump.sql .selftracked/dump.sql
+exec selftracked load
+expectexit 0 selftracked epic create bracey --goal '{ship the thing}'
+expectexit 0 selftracked epic activate bracey
+expectexit 0 selftracked create --title '{braced} task'
+sessionstart
+stdout 'active epics:'
+stdout 'sprint goals: .* · parked:'
+stdout '\{ship the thing\}'
+! stdout '"epics_active"'
+! stdout '\A\{'
+! stdout 'selftracked: WARNING'
+
+# TC-SCAF-63 — divergence survives the channel change. The JSON flag was one
+# boolean; the digest states it in prose, and §8.4's two-direction recipe must
+# survive the change with it. The chain still short-circuits on the healthy
+# branch: no load, no failure line (INV-455).
+exec sh -c 'printf -- "-- pulled a newer dump\n" | cat - .selftracked/dump.sql > d && mv d .selftracked/dump.sql'
+sessionstart
+stdout 'dump_divergence: stop and reconcile before working'
+stdout '  recoveries: '
+stdout '  selecting test: '
+! stdout 'state unavailable'
+exists .selftracked/db.sqlite
+
+# TC-SCAF-61 — no state starts the stream with a brace. Six states: the gate
+# live and the gate inactive, each against a healthy tracker, a missing
+# database, and an irreconcilable pair. This is the one leg that pins the
+# delivery contract itself rather than a branch's wording, and the one that
+# goes red if a future branch reintroduces a JSON object — the FIRST byte,
+# not a brace anywhere in the stream, so the two healthy sub-cases below
+# rebuild the same braced corpus TC-SCAF-59 uses (an ACTIVE epic whose goal
+# holds a brace pair, and a braced task title) to prove the contract on a
+# corpus that actually has a mid-line brace to not-start with.
+# (i) gate live + healthy
+cp saved-dump.sql .selftracked/dump.sql
+exec selftracked load --force
+expectexit 0 selftracked epic create bracey --goal '{ship the thing}'
+expectexit 0 selftracked epic activate bracey
+expectexit 0 selftracked create --title '{braced} task'
+sessionstart
+stdout '\{ship the thing\}'
+! stdout '\A\{'
+# (ii) gate live + missing database
+rm .selftracked/db.sqlite
+sessionstart
+! stdout '\A\{'
+# (iii) gate live + irreconcilable
+rm .selftracked/db.sqlite
+exec sh -c 'printf "not a valid dump\n" > .selftracked/dump.sql'
+sessionstart
+! stdout '\A\{'
+# (iv) gate inactive + irreconcilable
+exec git config --unset core.hooksPath
+sessionstart
+! stdout '\A\{'
+# (v) gate inactive + healthy
+cp saved-dump.sql .selftracked/dump.sql
+exec selftracked load
+expectexit 0 selftracked epic create bracey --goal '{ship the thing}'
+expectexit 0 selftracked epic activate bracey
+expectexit 0 selftracked create --title '{braced} task'
+sessionstart
+stdout '\{ship the thing\}'
+! stdout '\A\{'
+# (vi) gate inactive + missing database
+rm .selftracked/db.sqlite
+sessionstart
+! stdout '\A\{'

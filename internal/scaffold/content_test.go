@@ -595,6 +595,19 @@ func TestGeneratedContentAssertions(t *testing.T) {
 			t.Errorf(".claude/settings.json SessionStart guard missing %q", want)
 		}
 	}
+	// Every SessionStart branch writes plain text (§11.1, amendment
+	// `the-hook-speaks-plain-text`): a stdout that starts `{` and ends `}` is
+	// parsed as the hook-output protocol and its keys dropped, so the payload
+	// arm must call the digest and not `--json`. Pinned here, in the package
+	// that owns the template, so a reintroduced `--json` goes red where the
+	// string lives rather than only in the cli fixture.
+	if !strings.Contains(settings, "selftracked prime 2>/dev/null") {
+		t.Error(".claude/settings.json SessionStart must call `selftracked prime` (plain text), not `prime --json`")
+	}
+	if strings.Contains(settings, "prime --json") {
+		t.Error(".claude/settings.json SessionStart must not carry `prime --json`: " +
+			"its stdout would parse as hook JSON and deliver nothing")
+	}
 
 	// Each seeded class README documents its class contract (INV-403), not
 	// just its existence — asserted per file so a garbled one is caught
