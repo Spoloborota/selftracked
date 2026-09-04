@@ -1,14 +1,19 @@
 # §8.2 review-surface shapes, counted with a real dump diff.
 # status-flip-diffs-as-two-lines (INV-330): one task line replaced, one
-# events line appended -> removed=1 added=2.
+# events line appended -> removed=1 added=2, PLUS the header line, which
+# from schema v2 carries body_sha256 and therefore moves on every write
+# (§8.1 states that exception deliberately) -> removed=2 added=3.
 # create-bumps-seq-header-plus-entity-line (INV-331): header replaced,
-# task + events appended -> removed=1 added=3.
+# task + events appended -> removed=1 added=3, UNCHANGED — this row already
+# counted the header, which the tasks= high-water moved anyway.
+# The shape each row asserts is unchanged; the digest adds a header line
+# only to the counts that did not already carry one.
 
 seeddb
 expectexit 0 selftracked set-status 1 OPEN
 cp .selftracked/dump.sql before-flip.sql
 expectexit 0 selftracked set-status 1 IN-REVIEW
-dumpdiff before-flip.sql .selftracked/dump.sql 1 2
+dumpdiff before-flip.sql .selftracked/dump.sql 2 3
 
 cp .selftracked/dump.sql before-create.sql
 expectexit 0 selftracked create --title fresh

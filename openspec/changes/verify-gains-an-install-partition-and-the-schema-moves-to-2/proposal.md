@@ -1,7 +1,8 @@
 # Change: `verify` gains an `--install` partition and the schema moves to 2
 
 Target: `docs/v0-spec.md` — §5.1's `meta` comment block (`:1863-1876`), §6.1's
-exit-class paragraph (`:2354-2356`), §6.2's `config` row (`:2583`) and `verify`
+exit-class paragraph (`:2354-2357` — four lines, which is delta 4's Before
+block), §6.2's `config` row (`:2583`) and `verify`
 row (`:2587`), §7's partition prose (`:2741-2743`), R11's row (`:2759`), the
 Stage-1 table's tail (after `:2764`) and the red-fixture sentence (`:2766`),
 §8.1's header contract (`:2808-2811`), §8.5's step 1 (`:3047-3049`), step 3's
@@ -10,14 +11,25 @@ closed key set (`:3060-3064`, `:3086-3089`) and the accepted-residue paragraph
 (`:3209-3210`), §9's `init`-seeding sentence (`:3257-3262`), §12's salt
 sentence (`:3933-3936`), §16's CI bullet (`:4215-4216`), the §5 schema block's
 `tasks_inreview_exit_note` trigger (`:2222-2226`), the status line (`:13`,
-currently revision **3.130**) and the revision history's closing line
-(`:1522`). Revision bump: **3.131**. Riders: `docs/v0-test-design.md`
-(revision 77 at `:3` → **78**), `docs/migration-guide.md` §7 (`:298-311`) and
-§9 (`:418-425`), `docs/v0-entity-state-reference.md` (E-META `:2776`, E-DB
-`:3242`, §10.2 `:4152`), and the code — `internal/schema/ddl.sql`,
+reading revision **3.130** at drafting) and the revision history's closing line
+(`:1522`). **The sibling amendment `the-hook-warns-when-it-is-not-active` lands
+first — that order is decided, not open** — so it takes spec revision 3.131 and
+test-design 78, and this amendment's bump is **3.131 → 3.132**. Every Before
+block below that quotes `docs/v0-spec.md:13` or `:1522` is the **3.130** text as
+it stood at drafting; at application both will read **3.131**, and delta 19's
+Before block is re-derived against 3.131's closing line rather than trusted
+(drafter's note 5). Riders: `docs/v0-test-design.md`
+(revision **78** at `:3` once the sibling lands → **79**),
+`docs/migration-guide.md` §7 (`:298-311`) and
+§9 (`:418-425`), `docs/v0-entity-state-reference.md` (E-META `:2776` and its
+schema-v1 clause at `:2854`, E-DB `:3242`, §9's `verify` signature row `:4087`,
+§10.2 `:4152`, and R9's two mirrors at `:2812` and `:3067`), and the code —
+`internal/schema/ddl.sql`,
 `internal/schema/schema.go`, `internal/verify/*`, `internal/verb/dict.go`,
 `internal/configdomain/configdomain.go`, `internal/dump/serialize.go`,
-`internal/load/{parse,steps,meta}.go`, with their tests.
+`internal/load/{parse,steps,meta,build}.go`, `internal/rules/rules.go`,
+`PROMPT.md` and `internal/scaffold/templates/PROMPT.md`, with their tests —
+including the `test/e2e/` and `test/mutation/` trees.
 
 **This is a schema-version change: v1 → v2**, and it is the first one. It
 bundles four things the owner ruled on together (2026-09-03, epic
@@ -50,11 +62,11 @@ v1 at all: a v1-header dump carrying one is refused by every binary,
 including the one that wrote it.
 
 That is the basis-changing finding recorded on the task itself
-(`./bin/selftracked show 232`, run this session): "BASIS-CHANGING FINDING,
+(`selftracked show 232`, run this session): "BASIS-CHANGING FINDING,
 reported to the owner before drafting: new meta keys are admitted only with a
 schema version … so this amendment is a schema v1→v2 bump and activates §16's
 golden old-dump migration corpus obligation". Story **S5**'s DoD
-(`./bin/selftracked show epic:pilot-rework/S5`, run this session) carries the
+(`selftracked show epic:pilot-rework/S5`, run this session) carries the
 consequence as the contract: "because new meta keys are admitted only with a
 schema version, the amendment carries the schema v1→v2 bump with its §8.6
 transform and the §16 golden old-dump migration corpus, bundling the deferred
@@ -73,14 +85,14 @@ a verdict on.
 
 **Two items were parked against "the first §8.6 bump" and this is it.**
 
-- **#169** (`./bin/selftracked show 169`, run this session): "UNPARKED
+- **#169** (`selftracked show 169`, run this session): "UNPARKED
   2026-09-03 by owner ruling: section 8.6 opens with #232's schema v1→v2 bump
   … and the owner ruled the deferred schema items ride that same amendment as
   one bundle (pilot-rework S5)." The park itself is in the spec twice — the
   revision-history entry at `docs/v0-spec.md:404` ("the owner's 2026-08-11
   ruling leaving the hole open and parking a header row-count/checksum on the
   first §8.6 version bump") and §8.5's residue paragraph at `:3110-3113`.
-- **#261** (`./bin/selftracked show 261`, run this session): the `TRIM` edit
+- **#261** (`selftracked show 261`, run this session): the `TRIM` edit
   to `tasks_inreview_exit_note` (`internal/schema/ddl.sql:283`, re-read this
   session — the WHEN clause's third conjunct is `AND NEW.status_note = ''`)
   "is schema text that section 8.5 requires to byte-equal the compiled-in DDL,
@@ -132,8 +144,15 @@ build the subsystem.**
    never a claim about tracker integrity, and the summary line names the
    partition that ran. `--fast --install` together is refused: a **verb-body**
    refusal, exit **1**, code `usage` (§6.1's class rule at
-   `docs/v0-spec.md:2354-2356`), naming the two partitions. `--quiet` composes
-   unchanged.
+   `docs/v0-spec.md:2354-2357`), naming the two partitions. `--quiet` composes
+   unchanged. **The code's own usage string takes the flag too**:
+   `internal/verify/verb.go:28` reads `verify [--quiet] [--fast] [--json]`
+   (re-read this session) and becomes
+   `verify [--quiet] [--fast] [--install] [--json]`. The pre-existing
+   spec/code divergence over `--json` — the spec row carries no `--json`, the
+   code's string does — is left exactly as it stands: this amendment neither
+   widens nor closes it, and delta 6 adds `--install` to the spec row on the
+   same footing.
 3. **Six `adopt.*` keys, one closed vocabulary each.** The dot is a namespace
    separator this amendment introduces so `config ls` does not present adoption
    facts and tuning knobs as one undifferentiated list; the segment stays flat
@@ -155,8 +174,10 @@ build the subsystem.**
    machinery writes and no verb can.
 4. **The per-repository / per-clone distinction is named once, in §7, and
    cited by both R18 and R11.** `grep -c 'machine-local\|machine local'
-   docs/v0-spec.md` returns 0 (the design doc's own §2, re-run at application):
-   the spec has never had a word for it. R18's scope is per-repository
+   docs/v0-spec.md` returns 1 at application — a revision-history line — and
+   per-machine appears ten times, R11's own row included; what the spec has
+   never carried is a definition of the pair, which is what delta 7 adds.
+   R18's scope is per-repository
    evidence only; the per-clone half is R11's. Without the distinction,
    `adopt.hooks_mode` would put a machine-dependent red into full `verify` and
    into every colleague's fresh checkout.
@@ -192,15 +213,23 @@ build the subsystem.**
 ### B. Schema v1 → v2
 
 8. **`schema.Version` becomes 2** (`internal/schema/schema.go:28`, re-read
-   this session, currently `const Version = 1`), and `stampSQL` (`:38`) with
+   this session, currently `const Version = 1`), and `stampSQL` (`:40`) with
    it — its `PRAGMA user_version = 1` becomes `= 2`, the literal
    `TestStampMatchesTheConstants` already pins against the constants.
 9. **The v2 `meta` key set is eleven keys**: the five of v1
    (`internal/load/meta.go:24-30`) plus the six `adopt.*` keys.
    `internal/load/meta.go` gains `metaKeysV2` and the per-key closed-vocabulary
-   domains in `configValueDomains`; `metaKeyList` (`:35`) — the sorted clause
-   the refusal names — is regenerated for the eleven. The v1 set stays
-   compiled in, because `Steps[1]` needs it to validate an old dump.
+   domains in `configValueDomains`. **The set is selected by the dump's own
+   declared version, and that selector already exists**: `validateMeta` switches
+   on the parsed dump's own `Version` (`internal/load/build.go:153`,
+   `headerVersion := d.Version`, read this session); `metaKeysV1` and
+   `metaKeyList` (`internal/load/meta.go:37`, the sorted clause the refusal
+   names) **stay**, and `metaKeysV2` / `metaKeyListV2` join them. The refusal
+   names the set of the dump's **declared** version, so a v1 dump's message
+   still lists five keys and a v2 dump's lists eleven — a single regenerated
+   `metaKeyList` would make a v1 refusal name eleven keys it does not admit.
+   `Step` (`internal/load/steps.go:37-41`) carries `DDL`, `Tables` and
+   `Transform` and no meta-key field, so the registry is **not** the selector.
 10. **`T_1` — the transform `rows(1) → rows(2)`** — does exactly one thing:
     **append the six `adopt.*` rows to the `meta` table at the empty seed, and
     re-sort the table's rows by `key`.** The re-sort is not optional and is
@@ -304,7 +333,7 @@ build the subsystem.**
 
 - **The SessionStart hook script is not touched.** Task **#233**'s rewrite —
   plain text, the failure branch printing on stdout and exiting 0 — is named
-  in story S5's DoD (`./bin/selftracked show epic:pilot-rework/S5`, run this
+  in story S5's DoD (`selftracked show epic:pilot-rework/S5`, run this
   session) but is **a separate amendment**, to be drafted after
   `the-hook-warns-when-it-is-not-active` lands. Nothing in this proposal edits
   `internal/scaffold/templates/`'s hook script or the scaffold's session-start
@@ -347,8 +376,10 @@ build the subsystem.**
   no data between tables.
 - **`prime`, `STATE.md` and every other reader are unaffected by the new
   rows.** `grep -rn "FROM meta" internal/ --include='*.go' | grep -v _test`
-  (run this session) returns nine production reads and **every one of them is
-  key-specific** — `schema_version` ×2, `events_archived_through` ×3,
+  (run this session) returns **ten** production reads and **every one of them is
+  key-specific** — `schema_version` ×2, `events_archived_through` ×**4**
+  (`internal/dump/serialize.go:208`, `internal/load/build.go:166`, `:185`,
+  `internal/rules/rules.go:405`),
   `idle_days`, `prime_cap`, the `active_verb` delete, and `configLS`'s
   three-key `SELECT`. Nothing enumerates the table, so nothing but `config ls`
   changes shape when six rows arrive.
@@ -553,6 +584,41 @@ After:
 > checkout before activation and break the adoption sequence the migration
 > guide documents.
 
+### 7a. `docs/v0-spec.md` §7 — R9's schema-v1 clause
+
+Numbered `7a` rather than `8`, so the design document's §9 mapping onto deltas
+1–21 stays readable; positionally it belongs here, R9's row (`:2757`) sitting
+ahead of R11's (`:2759`). **This is a minimal re-scope and introduces no new
+semantics**: the archive boundary is still required to be exactly `0`, and D7
+still owns the question of opening it. What changes is that the clause and the
+message name the versions in which the requirement holds, instead of naming
+only v1 and thereby leaving a v2 database judged by a rule whose own text does
+not cover it — and printing the wrong version in the finding.
+
+Before (`docs/v0-spec.md:2757`, the clause inside the R9 row):
+
+> `meta.events_archived_through` present, a non-negative integer, and **= 0 in schema v1** — no verb can write it, so any other value is the raw-SQL tamper signature
+
+After:
+
+> `meta.events_archived_through` present, a non-negative integer, and **= 0 in schema v1 and v2** (the archive boundary stays unopened through the v2 bump — amendment `verify-gains-an-install-partition-and-the-schema-moves-to-2`; D7 still owns opening it) — no verb can write it, so any other value is the raw-SQL tamper signature
+
+The same wording change lands in the code and in the reference, all four sites
+read this session:
+
+- `internal/rules/rules.go:416` — the printed message
+  `` ; must be exactly "0" in schema v1 — any other value is the raw-SQL tamper signature ``
+  becomes `` ; must be exactly "0" in schema v1 and v2 — any other value is the raw-SQL tamper signature ``.
+- `internal/rules/rules.go:358` — the `r9` doc comment's "and exactly 0 in
+  schema v1" becomes "and exactly 0 in schema v1 and v2".
+- `internal/rules/rules.go:395` — `boundaryViolation`'s doc comment "R9's
+  second clause: in schema v1 the archive boundary must be present" becomes
+  "in schema v1 and v2 the archive boundary must be present".
+- `docs/v0-entity-state-reference.md:2812` — E-META invariant (b)'s "**= 0 in
+  schema v1**" becomes "**= 0 in schema v1 and v2**", and
+  `docs/v0-entity-state-reference.md:3067` — "stated and inactive at schema
+  v1" becomes "stated and inactive at schema v1 and v2".
+
 ### 8. `docs/v0-spec.md` §7 — R11's row
 
 Before (`docs/v0-spec.md:2759`, the row's closing sentence):
@@ -588,6 +654,12 @@ After:
 > fixture set gains two rows rather than a new fixture: the existing variant
 > table run under `--install` (where the same state is red) and one under
 > `adopt.hooks_mode = none` (where it is silent).
+
+**This is an insertion mid-paragraph, not an append.** `docs/v0-spec.md:2766`
+is followed at `:2767-2768` by "**R17's fixture is built the only way its state
+is reachable**: a crafted dump `load`ed into a scratch tracker …" (re-read this
+session), so the three sentences above are inserted **between `:2766` and
+`:2767`**, and the R17 sentence keeps its place immediately after them.
 
 ### 11. `docs/v0-spec.md` §8.1 — the header contract
 
@@ -688,6 +760,15 @@ Before (`docs/v0-spec.md:3086-3089`):
 >    keys arrive only with schema versions, which is what makes the set
 >    closed per version.
 
+**The last quoted line is quoted to its first sentence only, and this delta
+replaces that sentence — not the four lines.** On disk `:3117` reads
+`` closed per version. The build then stamps `PRAGMA `` (re-read this
+session), continuing into `:3118-3120` (`` user_version`/`application_id`
+from the `meta.schema_version` row (the dump carries no PRAGMAs, and a
+freshly built DB defaults to 0 — without this stamp the next verb would
+spuriously re-migrate a current DB) and ``). That clause and everything after
+it is **preserved verbatim** following the insertion.
+
 After:
 
 >    `schema_version` is checked against the header above,
@@ -700,6 +781,14 @@ After:
 >    to make the difference, since an older binary meeting a v1-header dump
 >    carrying them would hard-refuse with an unknown-key message while a
 >    v2 header produces the forward-only "upgrade selftracked" refusal below.
+
+**One further occurrence of the v1-scoped wording is deliberately excluded**:
+`docs/v0-spec.md:192` reads "load door validates `meta` against the closed
+schema-v1 key set" (re-read this session) and is a **revision-history** line
+recording what amendment `load-validates-meta-against-a-closed-key-set` did at
+its own revision. History states what was true then, not what is true now, so it
+is left byte-for-byte alone — as is every other schema-v1 mention inside the
+revision history.
 
 ### 14. `docs/v0-spec.md` §8.5 — the accepted-residue paragraph
 
@@ -778,6 +867,16 @@ Before (`docs/v0-spec.md:3257-3262`):
 > no reader needs a fallback (amendment
 > `init-seeds-the-configuration-defaults`).
 
+**Line 3262 is quoted to its first sentence only, and this delta replaces that
+sentence — not the six lines.** On disk `:3262` reads
+`` `init-seeds-the-configuration-defaults`). A database reaching a verb with ``
+(re-read this session), continuing into `:3263-3264` ("a key absent anyway (raw
+SQL, a legacy artifact — routes the integrity model already classes as
+tampering) meets three stated, deliberately …"). The clause
+`A database reaching a verb with …` and everything after it is **preserved
+verbatim** following the insertion; applied as a naive six-line block replace
+this delta would drop that clause and orphan the two lines below it.
+
 After:
 
 > entries, and seeds the `meta` system rows (`schema_version`,
@@ -846,14 +945,16 @@ After:
 
 ### 19. `docs/v0-spec.md` — status line and revision history
 
-`docs/v0-spec.md:13`: "revision 3.130" → "revision 3.131". The history's
-closing line (`docs/v0-spec.md:1522`):
+`docs/v0-spec.md:13`: "revision 3.131" → "revision 3.132" — the sibling
+`the-hook-warns-when-it-is-not-active` landed first and took 3.131 (drafter's
+note 5). The history's closing line, now `docs/v0-spec.md:1550`, reads:
 
-> (rev 3.130) → this revision.
+> first adoption round) (rev 3.131) → this revision.
 
-becomes:
+**Only the trailing `this revision.` is replaced; the prefix `first adoption
+round) (rev 3.131) → ` stays put.** It becomes:
 
-> (rev 3.130) → `verify` gains an `--install` partition and the schema moves to
+> (rev 3.131) → `verify` gains an `--install` partition and the schema moves to
 > 2 — one amendment for four things, because three of them could reach the
 > tree only through a schema version and the fourth is that version's reason.
 > **(1) `verify --install`** (task #232): `verify` exited 0 on a repository
@@ -911,7 +1012,7 @@ becomes:
 > (`verify-gains-an-install-partition-and-the-schema-moves-to-2`, §5.1, §6.1,
 > §6.2, §7, §8.1, §8.5, §8.6, §9, §12, §16; tasks **#232**, **#169**, **#261**,
 > epic `pilot-rework` story S5)
-> (rev 3.131) → this revision.
+> (rev 3.132) → this revision.
 
 ### 20. `docs/migration-guide.md` §7 — the live install
 
@@ -992,16 +1093,18 @@ After:
 
 ## Riders — checked rather than assumed
 
-- **`docs/v0-test-design.md`** (revision **77** at `:3`, re-read this session
-  → **78**). Every family's next free id was taken from
+- **`docs/v0-test-design.md`** (revision **77** at `:3` at drafting, re-read
+  this session; the sibling `the-hook-warns-when-it-is-not-active` takes **78**,
+  so this amendment is **78 → 79**). Every family's next free id was taken from
   `grep -n "^| TC-<F>-" docs/v0-test-design.md | cut -d'|' -f2 | sort -n | tail -1`,
   run this session: `TC-OBS-154`, `TC-META-55`, `TC-HOOKS-57`, `TC-MIG-11`,
   `TC-LOAD-35`, `TC-DB-75`. The `--fast` partition's own cases live under
   `TC-OBS` — a grep for the two `--fast` spellings over
-  `docs/v0-test-design.md` (run this session) returns 21 lines, and of the
-  case rows among them `TC-OBS` carries **seven**, more than any other
-  family — which is why `--install`'s
-  partition rows go there.
+  `docs/v0-test-design.md` (`grep -c -- '--fast' docs/v0-test-design.md`, run
+  this session) returns **38** lines, and of the case rows among them `TC-OBS`
+  carries **23** — against TC-SKIP 2, TC-PAIR 2, TC-IMP 2, TC-HOOKS 2, TC-SW 1
+  and TC-REG 1 — more than every other family put together, which is why
+  `--install`'s partition rows go there.
   - **`TC-OBS-155`..`-159`** — the partition: `--install` runs Stage 0's
     `quick_check` plus R11/R18/R19 and no data rule (a corrupt-row instance
     green under `--install`, red under full `verify`); the one-line-per-key
@@ -1055,21 +1158,51 @@ After:
     gap that closed, and the case stays here rather than being deleted, so the
     closure is as measured as the gap was." The row keeps its id, class,
     provenance and every other column.
-  - Header revision 77 → 78 with the landing date; §13's counts
-    (`docs/v0-test-design.md:4511-4512`, currently **1841 cases**, `contract`
-    1615, `char` 176, `regression` 50, and the per-prefix table at
-    `:4514-4529`) are recomputed by `scripts/check-test-design.py`, **never by
+  - **`TC-LOAD-19` (`docs/v0-test-design.md:4269`, re-read this session) is
+    re-keyed, not deleted.** Its case column currently reads, verbatim: "dump
+    seating a sixth `meta` key `active_verb` → hard refusal naming the key,
+    bounded". The v2 set is **eleven** keys — v1's five plus the six `adopt.*`
+    — so "a sixth key" is lawful at v2 and the premise moves to a **twelfth**:
+    the column becomes "dump seating a twelfth `meta` key `active_verb` → hard
+    refusal naming the key, bounded". `active_verb` is outside both closed sets
+    and is refused at v2 exactly as at v1; what goes stale is the ordinal, not
+    the verdict. The script
+    `test/e2e/testdata/TC-LOAD-19-step-4b-refuses-a-sixth-meta-key.txtar` is
+    **renamed** to `TC-LOAD-19-step-4b-refuses-a-twelfth-meta-key.txtar`, its
+    fixture seats the eleven lawful keys before the offending one, and its
+    assertion at `:14` moves to the v2 message text. The row keeps its id,
+    class, provenance and every other column.
+  - Header revision **78 → 79** with the landing date; §13's counts
+    (`docs/v0-test-design.md:4517-4518`, currently **1847 cases**, `contract`
+    1621, `char` 176, `regression` 50, and the per-prefix table at
+    `:4520-4535`) are recomputed by `scripts/check-test-design.py`, **never by
     hand**.
-- **`docs/v0-entity-state-reference.md` — three entries must be re-read at
-  application.** `grep -n '^## \|^### ' docs/v0-entity-state-reference.md`
+- **`docs/v0-entity-state-reference.md` — five entries must be re-read at
+  application** (R9's two further mirrors, `:2812` and `:3067`, are delta 7a's).
+  `grep -n '^## \|^### ' docs/v0-entity-state-reference.md`
   (run this session) locates them.
   - **`:2776` (E-META)** — field 3 states "*Configuration keys*, a closed list
     in schema v1 — `production_globs`, `idle_days`, `prime_cap`" (`:2783-2784`,
     read this session). This becomes **incomplete rather than false**: it must
     name the second population, its closed vocabularies, the empty seed and the
     fact that `config set` cannot write it. Precedent for editing this file in
-    place with a `rev 3.131` anchor and no document-revision bump: the two
+    place with a `rev 3.132` anchor and no document-revision bump: the two
     amendments of 2026-09-03 did exactly that.
+  - **`:2854` (E-META, outside field 3)** — reads "any key outside the closed
+    schema-v1 set, or any of the three" (re-read this session), the load door's
+    own clause restated. It takes the per-version phrasing of delta 13, and it
+    is called out separately because it sits outside the field the bullet above
+    covers and is easy to edit field 3 without noticing.
+  - **`:4087` (§9, the `verify` verb-signature row)** — the row is **keyed** on
+    the signature `verify [--quiet] [--fast]` (re-read this session), which
+    delta 6 widens to `verify [--quiet] [--fast] [--install]`. The key is not
+    decoration: `grep -c 'verify \[--quiet\] \[--fast\]' docs/v0-test-design.md`
+    (run this session) returns **15** case rows citing that exact string in
+    their source column, `TC-OBS-44`..`-46` among them
+    (`docs/v0-test-design.md:3927-3929`). Leaving the key stale would point
+    fifteen cases at a signature no document carries; the row's body must
+    additionally state the third partition's rule subset beside the `--fast`
+    one it already describes.
   - **`:3242` (E-DB)** — field 1 states the `user_version` stamp and its mirror
     in `meta` (`:3244-3246`, read this session). The version becomes 2, and
     this is the first entry in the document's life where a **historical**
@@ -1078,6 +1211,38 @@ After:
     header-digest check and the per-version key set are both this section's
     subject; it must be re-read against deltas 12 and 13 and, if it enumerates
     the door's checks, extended rather than left one check short.
+- **The load door's refusal message becomes per-version, and four e2e scripts
+  plus four unit-test sites assert its current text.** `internal/load/meta.go:73`
+  (re-read this session) emits
+
+  > `%w: meta key %s is outside the closed schema-v1 set (%s)`
+
+  Under v2 that sentence is false — the set named must be the dump's own
+  version's — so it becomes
+
+  > `%w: meta key %s is outside the closed schema-v%d set (%s)`
+
+  where `%d` is the dump's **declared** version (`d.Version`, the selector of
+  item 9) and the final `%s` is that version's key list: `metaKeyList` for v1
+  (the five), `metaKeyListV2` for v2 (the eleven). Everything else about the
+  message is unchanged — the dump-supplied key is still echoed through
+  `quoteClipped`, bounded, this door being §8.5's stated security boundary.
+  The assertions that must move with it, all located this session:
+  - `test/e2e/testdata/TC-META-37-load-refuses-a-key-outside-the-closed-set.txtar:2,16`
+  - `test/e2e/testdata/TC-META-39-the-refusal-bounds-the-dump-supplied-key.txtar:15`
+  - `test/e2e/testdata/TC-META-47-a-planted-active-verb-never-reaches-epic-close.txtar:34`
+  - `test/e2e/testdata/TC-LOAD-19-step-4b-refuses-a-sixth-meta-key.txtar:14` —
+    renamed and re-keyed to a twelfth key per the `TC-LOAD-19` sub-bullet above.
+  - `internal/load/meta_test.go:105-107` — three table rows whose `want` string
+    is `meta key "…" is outside the closed schema-v1 set`.
+  - `internal/load/fuzz_meta_test.go:11,156` — the fuzz target's doc comment
+    ("the closed schema-v1 key set") and `metaSeedFamily`'s "keys outside the
+    schema-v1 five", whose seed corpus needs a key outside the **eleven**.
+  - `internal/load/export_test.go:10-12` — `MetaKeysV1` and its comment; the
+    export gains a `MetaKeysV2` sibling, since the test that pins the closed set
+    against what `init` seeds must now pin the v2 set.
+  - `internal/load/build.go:150` — `requireMetaRows`'s doc comment, whose part
+    (b) reads "the closed schema-v1 key set" and takes the per-version phrasing.
 - **`internal/verify/declared_rules_test.go:216`
   (`TestDeclaredAdvisoryParserSeesTheLiteral`) and
   `internal/verify/verify_test.go:1348` (`TestRuleFixtureCoverage`) both walk
@@ -1091,11 +1256,26 @@ After:
   `internal/load/steps_test.go:27` (`Steps[1] = step`) and
   `internal/migrate/gate_test.go:68` (`load.Steps[1] = v1Step()`), both found
   by `grep -rn 'Steps\[' internal/ --include='*.go'`, run this session. Once
-  `Steps[1]` is **real**, a synthetic one installed over it either shadows
-  production behaviour or collides with it. Both tests must move their
-  synthetic entry to an unused key (`Steps[2]` with a synthetic v3, the same
-  seam at one version up) or be rewritten against the real entry; deciding
-  which is the applier's, but leaving them on key 1 is not an option.
+  `Steps[1]` is **real**, a synthetic one installed over it shadows production
+  behaviour — **and the damage outlives the test**: both helpers register
+  `t.Cleanup(func(){ … delete(Steps, 1) })` (`steps_test.go:28-31`,
+  `gate_test.go:69-73`, both re-read this session), so the cleanup does not
+  restore the shadowed entry, it **deletes the production one** for the whole
+  remainder of the test binary. Every later test in that package then runs
+  against a registry with no v1 step, and the failures land nowhere near the
+  cause. That consequence is what forces the move to an **unused key** —
+  `Steps[2]` with a synthetic v3, the same seam one version up — rather than a
+  rewrite in place that keeps installing on key 1: a helper that saves and
+  restores the real entry would work, but it is strictly more code for the same
+  seam. Leaving them on key 1 as they stand is not an option.
+  internal/migrate/gate_test.go moves with it in full, not only its key:
+  `syntheticBump`'s `currentVersion` and `verb.GateVersion` literals (`:66-67`)
+  become 3, the two fixture headers at `:213` and `:277` become
+  `schema_version=2`, the From/To and `user_version` assertions (`:222`,
+  `:237` and their siblings) become 2→3, and `v1Step()` (`:76`) becomes the
+  v2 step — it derives its DDL from `schema.DDL()`, which is `DDL(2)` after
+  this amendment, while the frozen v1 DDL lives only in the production
+  `Steps[1]` entry.
 - **Every test that pins `schema_version=1` or the five-key seed.**
   `grep -rn 'schema_version\|prime_cap' internal/ | grep _test` (run this
   session) returns, among others: `internal/schema/schema_test.go:241` (the
@@ -1108,12 +1288,24 @@ After:
   newer-than-binary path — **this one inverts**: v2 is now the binary's own
   version and the fixture must move to 3),
   `internal/load/steps_test.go:196-208,250`, `internal/load/fuzz_test.go:24,29`,
-  and `internal/derived/derived_test.go:187`. Two txtar scenarios grep the
-  literal header: `internal/cli/testdata/dump-verb.txtar:13`
-  (`grep 'selftracked dump schema_version=1' .selftracked/dump.sql`) and
+  and `internal/derived/derived_test.go:187`. **The pin also lives outside
+  `internal/`**: `test/mutation/mutation_test.go:155,163,171,417` each call
+  `replaceOnce(valid, "schema_version=1 ", …)` — the mutation harness's own
+  baseline for dropping, forging, corrupting and zero-padding the version field
+  (found by `grep -n 'schema_version=1 ' test/mutation/mutation_test.go`, run
+  this session). All four must move to `"schema_version=2 "`, or each mutant
+  stops mutating the real header and the four mutation cases silently pass on a
+  no-op. **Three** txtar scenarios grep the literal header:
+  `internal/cli/testdata/dump-verb.txtar:13`
+  (`grep 'selftracked dump schema_version=1' .selftracked/dump.sql`),
   `internal/cli/testdata/tasks-create.txtar:39`
-  (`grep 'selftracked dump schema_version=1 tasks=4' .selftracked/dump.sql`) —
-  both must move to `=2`, and the second's `tasks=4` still matches as a
+  (`grep 'selftracked dump schema_version=1 tasks=4' .selftracked/dump.sql`)
+  and `internal/cli/testdata/version-gate.txtar:2,14` — whose `:14` reads
+  `exec sed '1s/schema_version=1/schema_version=99/' v1.sql`, the forged
+  newer-version header the §8.6 dispatcher gate is driven with, and whose `:2`
+  comment reads "The binary compiles schema version 1" (both re-read this
+  session). All three must move to `=2`, and `tasks-create.txtar`'s `tasks=4`
+  still matches as a
   substring only because `body_sha256` is appended **after** the high-water
   fields, which is why delta 11 fixes that order.
   `internal/dump/header_test.go:20-24,46,57` exercises `headerVersion` with
@@ -1132,10 +1324,20 @@ After:
   ordering fact `T_1` must honour, here visible as a diff.
 - **`scripts/check-installed-copies.sh`** (`ls scripts/`, run this session)
   compares this repository's installed generated documents against the
-  templates they ship. `PROMPT.md` is generated and carries §9's conventions;
-  if it enumerates the configuration keys, it gains the `adopt.*` population
-  and both copies move together, or the gate fails. To be checked at
-  application, not assumed.
+  templates they ship. `PROMPT.md` is generated and carries §9's conventions,
+  and it **does** enumerate the configuration keys — checked, not assumed:
+  `PROMPT.md:249` and `internal/scaffold/templates/PROMPT.md:249` both read,
+  byte-identically (both re-read this session),
+
+  >   `` - `config ls` · `config set <production_globs|idle_days|prime_cap> VALUE` ``
+
+  and both become
+
+  >   `` - `config ls` · `config set <production_globs|idle_days|prime_cap|adopt.binary_channel|adopt.gitignore|adopt.instruction_host|adopt.sql_denial|adopt.session_delivery|adopt.hooks_mode> VALUE` ``
+
+  — the same widening delta 5 makes to §6.2's `config` row, in the same style
+  and the same key order. The two copies **move in one change or the gate
+  fails**, `check-installed-copies.sh` comparing them byte for byte.
 - **`scripts/check-doc-links.sh`** runs at landing; the deltas above add no
   relative links, and the golden-corpus paths named in delta 18 are described
   rather than linked.
@@ -1146,8 +1348,8 @@ After:
   completeness, the schema or migration, so **this amendment contradicts no
   accepted ADR** and proposes to supersede none.
 - **No reader enumerates `meta`.** `grep -rn "FROM meta" internal/
-  --include='*.go' | grep -v _test` (run this session) returns nine production
-  reads, every one key-specific; only `internal/verb/dict.go:684-686`'s
+  --include='*.go' | grep -v _test` (run this session) returns **ten** production
+  reads, every one key-specific; only `internal/verb/dict.go:684-685`'s
   three-key `SELECT` changes, and it changes because `config ls` must print
   the new population. `prime` (`internal/verb/prime.go:221`) and `STATE.md`
   therefore need no work, and no `--json` document but `verify`'s changes
@@ -1171,7 +1373,10 @@ plugin proposal's stage 8 and with today's scaffold), §8 (eight discarded
 alternatives, all discarded on an existing convention, an existing rule's own
 text, or the standing prefer-the-general-contract principle — the document's
 own §8 closes "No fork is left open"), and §9 (the touched sections, turned
-into deltas 1–21 above — 1–19 the spec's, 20–21 the guide's).
+into deltas 1–21 **plus 7a** above — 1–19 and 7a the spec's, 20–21 the
+guide's). Delta **7a** is not the design document's: R9's "= 0 in schema v1"
+clause is a v1-scoped rule text the design did not name, and independent
+verification found it.
 
 Its `file:line` citations were **re-derived in this session and not trusted**:
 `internal/verify/verify.go:35` (`advisoryRules`), `:45` (`route`), `:59`
@@ -1180,11 +1385,13 @@ Its `file:line` citations were **re-derived in this session and not trusted**:
 `verify [--quiet] [--fast] [--json]` in code against the spec row's
 `verify [--quiet] [--fast]`), `:31` (`--fast`'s only declaration), `:68`
 (`Status: 1`), `:142` (`mode`), `:170` (the JSON `"fast"` field);
-`internal/verb/dict.go:649-656` (`configKeys`), `:681-686` (`configLS`'s
+`internal/verb/dict.go:649-656` (`configKeys`), `:684-685` (`configLS`'s
 three-key `SELECT`); `internal/schema/schema.go:28` (`const Version = 1`),
-`:38` (`stampSQL`), `:162-168` (`seedRows`); `internal/load/meta.go:24-30`
-(`metaKeysV1`), `:35` (`metaKeyList`), `:48-54` (`configValueDomains`),
-`:66-81` (`validateMeta`).
+`:40` (`stampSQL`), `:162-168` (`seedRows`); `internal/load/meta.go:24-30`
+(`metaKeysV1`), `:37` (`metaKeyList`), `:48-54` (`configValueDomains`),
+`:66-81` (`validateMeta`, whose refusal text is at `:73`);
+`internal/load/build.go:153` (`headerVersion := d.Version`, the per-version
+selector), `:150` (the comment naming "the closed schema-v1 key set").
 
 The schema-version half is grounded in the machinery as it stands:
 `internal/load/steps.go:26-41` (`TableSpec`, `Step`), `:47` (the empty
@@ -1198,7 +1405,7 @@ refusal at `:102-105`), `:118-129` (`headerVersion`);
 (`classifyRefusal`, exit 2); `internal/migrate/gate.go:81-109` (the two
 comparisons and the tracked-dump forward-only refusal), `:113-127`
 (`gateDatabase`, the DB-ahead refusal); `internal/dump/serialize.go:44` (the
-`meta` table's `orderBy: "key"`), `:182-201` (`writeHeader`).
+`meta` table's `orderBy: "key"`), `:186-201` (`writeHeader`).
 `docs/v0-spec.md:3192-3203` states the forward-only contract this amendment
 relies on for "what happens to a v2 dump under a v1 binary": a hard exit-2
 refusal naming the required upgrade, with `prime` surfacing the same condition
@@ -1209,7 +1416,7 @@ tracked dump is schema_version=%d but this binary compiles v%d — upgrade
 selftracked (§8.6 forward-only)"), both read this session.
 
 The two parked items are grounded in the tracker and in the spec's own
-history: `./bin/selftracked show 169` and `show 261` (both run this session)
+history: `selftracked show 169` and `show 261` (both run this session)
 for the owner's 2026-09-03 unparking and bundling ruling;
 `docs/v0-spec.md:404` and `:3110-3113` for the 2026-08-11 row-count/checksum
 park; `docs/v0-spec.md:644-649` for the `TRIM` park;
@@ -1219,7 +1426,7 @@ flips.
 
 ## Status
 
-Status: **draft — not accepted**
+Status: **accepted — 2026-09-03** (batched mode: owner rulings of 2026-09-03 — #232 as the schema v1→v2 bump bundling #169 and #261; independent verifier round 1 ACCEPTABLE WITH EDITS, sixteen applied; round 2 after the sibling landed ACCEPTABLE WITH EDITS, six applied and read back) · applied 2026-09-04 (spec 3.132, test-design 79). Application follows as the S5 landing.
 
 Tasks **#232** ("`verify` is insensitive to install completeness —
 install-class rules are all advisory"), **#169** ("Piggyback candidate:
@@ -1236,10 +1443,10 @@ English by meaning:
    additive `verify --install` detection mode in which install-class checks
    are violations (exit 1), plain `verify` otherwise unchanged **except** that
    a recorded `adopt.*` choice contradicted on disk becomes a violation
-   (`./bin/selftracked show 232`).
+   (`selftracked show 232`).
 2. **2026-09-03** — the deferred schema items **ride the same amendment as one
    bundle**: #169 and #261 land with #232's v1→v2 bump, under story S5
-   (`./bin/selftracked show 169`, `show 261`).
+   (`selftracked show 169`, `show 261`).
 3. **2026-08-11** — the §8.5 dropped-row hole stays open and a dump-header
    row-count/checksum is parked on the first §8.6 version bump
    (`docs/v0-spec.md:404`, `:3110-3113`). This proposal is that bump and
@@ -1314,14 +1521,25 @@ English by meaning:
    already has. Delta 4 states it in §6.1 rather than only in §6.2, because
    §6.1 is where the class is defined and a rule stated only at its instance is
    one the next instance does not inherit.
-5. **Landing order is not fixed against any sibling, and every Before block is
-   anchored on the tree at drafting** (`git rev-parse HEAD` →
+5. **Landing order IS fixed — the sibling lands first — while every Before
+   block below is anchored on the tree at drafting** (`git rev-parse HEAD` →
    `30678787b7d7127c20096216e5e35c03ce7e9469`, run this session; spec revision
-   3.130 at `:13`, test-design revision 77 at `:3`). If any other amendment
-   lands first, the applier re-derives every Before block against the
-   then-current file rather than trusting the text above — in particular the
-   §7 Stage-1 table's tail, where a competing amendment adding a rule would
-   take R18 and push these two ids up.
+   3.130 at `docs/v0-spec.md:13`, test-design revision 77 at
+   `docs/v0-test-design.md:3`). `openspec/changes/the-hook-warns-when-it-is-not-active/proposal.md:5-6`
+   claims spec revision **3.131**, its `:11-12` claims test-design **78**, and
+   its own Before block at `docs/v0-spec.md:1522` is the same
+   `(rev 3.130) → this revision.` line delta 19 quotes (re-read this session).
+   The consequence is stated rather than left to be discovered: **this
+   amendment is spec revision 3.132 and test-design revision 79**, its `:13`
+   edit reads "revision 3.131" → "revision 3.132", and **delta 19's Before
+   block is re-derived at application against 3.131's closing line**, not
+   against the 3.130 text quoted there. The same re-derivation applies to every
+   other Before block: the applier reads the then-current file rather than
+   trusting the text above — in particular the §7 Stage-1 table's tail, where an
+   amendment adding a rule ahead of this one would take R18 and push these two
+   ids up. The sibling adds **no** §7 rule (`grep -n '§7'` over its proposal,
+   run this session, returns two citations of R11 and no rule row), so R18 and
+   R19 stand as drafted — a fact to re-check at application, not to assume.
 6. **What this proposal deliberately does not carry, so the applier does not
    improvise it.** The SessionStart hook script's rewrite (#233) is named in
    story S5's DoD but travels its own amendment after

@@ -177,7 +177,7 @@ func craftInto(h *harness, seed []string, old, replacement string) {
 	if !strings.Contains(string(text), old) {
 		h.t.Fatalf("the fixture anchor %q is not in the serialized dump", old)
 	}
-	crafted := strings.ReplaceAll(string(text), old, replacement)
+	crafted := restampedDump(strings.ReplaceAll(string(text), old, replacement))
 	if err := h.loadCrafted([]byte(crafted)); err != nil {
 		h.t.Fatalf("the crafted dump must LOAD (plain load, no --force): %v", err)
 	}
@@ -762,4 +762,26 @@ func TestR17GreenOnThisRepositorysOwnDump(t *testing.T) {
 	if len(vs) != 0 {
 		t.Fatalf("R17 fired on this repository's own dump: %v", vs)
 	}
+}
+
+// restampedDump rewrites a crafted dump's header body_sha256 over the body
+// that follows it. From schema v2 the digest is the load door's outermost
+// check (§8.5 step 1), so a fixture built by text surgery has to stamp it
+// the way the serializer would; without it every crafted dump is refused at
+// the digest and R17's state is never reached. This is the hostile author
+// the digest explicitly does not defend against — which is exactly the
+// actor R17's own fixtures have always played.
+func restampedDump(text string) string {
+	header, body, found := strings.Cut(text, "\n")
+	if !found {
+		return text
+	}
+	fields := strings.Fields(header)
+	for i, f := range fields {
+		if strings.HasPrefix(f, dump.BodyDigestField+"=") {
+			fields[i] = dump.BodyDigestField + "=" + dump.BodyDigest(body)
+		}
+	}
+
+	return strings.Join(fields, " ") + "\n" + body
 }

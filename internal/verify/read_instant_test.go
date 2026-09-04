@@ -112,7 +112,7 @@ func TestBatteryJudgesOneInstant(t *testing.T) {
 	}
 	t.Cleanup(func() { afterRule = nil })
 
-	rep, err := Run(t.Context(), dir, false)
+	rep, err := Run(t.Context(), dir, Full)
 	batteryEnded := time.Now()
 	if err != nil {
 		t.Fatalf("verify.Run: %v", err)

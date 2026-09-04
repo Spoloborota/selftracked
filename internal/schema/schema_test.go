@@ -238,10 +238,20 @@ func TestSeededMetaRowsArePresent(t *testing.T) {
 	db := fresh(t)
 
 	for key, want := range map[string]string{
-		"schema_version":          "1",
+		"schema_version":          "2",
 		"events_archived_through": "0",
 		"idle_days":               "14",
 		"prime_cap":               "20",
+		// The six adoption-record keys, seeded at the EMPTY string from
+		// schema v2 (§9). They are asserted here rather than left implicit
+		// because `config set` cannot create a row: a key init stops seeding
+		// is a key no verb can ever write.
+		"adopt.binary_channel":   "",
+		"adopt.gitignore":        "",
+		"adopt.instruction_host": "",
+		"adopt.sql_denial":       "",
+		"adopt.session_delivery": "",
+		"adopt.hooks_mode":       "",
 	} {
 		var got string
 		err := db.QueryRowContext(t.Context(),

@@ -1,10 +1,11 @@
 // This file is the §8.6 migration machinery: the per-version registry
 // (DDL, whitelist, transform), the rows-in-flight corpus, and the two
-// hydration sources — a live database and a parsed old dump. v0 compiles
-// schema version 1 and an empty registry: the machinery is the policy,
-// the first Step is written when version 2 exists. Tests exercise the
-// chain by installing synthetic Steps; nothing in a shipped binary's
-// normal flow can reach a transform that was never compiled in.
+// hydration sources — a live database and a parsed old dump. The machinery
+// was built at v0 against an empty registry — it was the policy, and the
+// first Step was to be written when version 2 existed. Version 2 exists:
+// steps_v1.go carries that entry. Tests exercise the chain by installing
+// synthetic Steps on an unused key; nothing in a shipped binary's normal
+// flow can reach a transform that was never compiled in.
 
 package load
 
@@ -41,10 +42,11 @@ type Step struct {
 }
 
 // Steps is the compiled-in registry of historical versions, keyed by k.
-// Empty at v0 — schema version 1 is the first there is. Every entry is
-// written by hand when its successor version is born (§8.6); tests may
-// install synthetic entries to drive the chain.
-var Steps = map[int]Step{}
+// Every entry is written by hand when its successor version is born (§8.6);
+// tests may install synthetic entries — on an UNUSED key — to drive the
+// chain. Steps[1] is the first entry ever written and lives in steps_v1.go,
+// with the frozen DDL(1) it byte-checks old dumps against.
+var Steps = map[int]Step{1: stepV1()}
 
 // current is the destination version everything in this package migrates
 // and refuses against. schema.Version always — a variable only as the
@@ -128,13 +130,24 @@ func hydrateTable(ctx context.Context, db querier, t TableSpec) ([][]Literal, er
 	width := strings.Count(t.Columns, ",") + 1
 	var out [][]Literal
 	for rows.Next() {
-		vals := make([]Literal, width)
+		// Scanned into `any` and converted, never straight into `*Literal`:
+		// database/sql's NULL fast path recognises `*any` and not a NAMED
+		// any-alias, so a `*Literal` destination fails with "unsupported
+		// Scan, storing driver.Value type <nil>" on every nullable column —
+		// dup_of, epic, worklog.corrects. The live-DB hydration source was
+		// unreachable for any tracker holding one until §16's golden corpus
+		// exercised it.
+		raw := make([]any, width)
 		ptrs := make([]any, width)
-		for i := range vals {
-			ptrs[i] = &vals[i]
+		for i := range raw {
+			ptrs[i] = &raw[i]
 		}
 		if err := rows.Scan(ptrs...); err != nil {
 			return nil, fmt.Errorf("hydrate %s: %w", t.Name, err)
+		}
+		vals := make([]Literal, width)
+		for i, v := range raw {
+			vals[i] = v
 		}
 		out = append(out, vals)
 	}
@@ -196,11 +209,11 @@ const metaSchemaVersionKey = "schema_version"
 // next verb (§8.5 stamps identity from that row).
 func pinSchemaVersion(c *Corpus, to int) {
 	want := strconv.Itoa(to)
-	for i, row := range c.Tables["meta"] {
-		if len(row) == 2 && row[0] == metaSchemaVersionKey {
-			c.Tables["meta"][i][1] = want
+	for i, row := range c.Tables[metaTable] {
+		if len(row) == metaRowWidth && row[0] == metaSchemaVersionKey {
+			c.Tables[metaTable][i][1] = want
 			return
 		}
 	}
-	c.Tables["meta"] = append(c.Tables["meta"], []Literal{metaSchemaVersionKey, want})
+	c.Tables[metaTable] = append(c.Tables[metaTable], []Literal{metaSchemaVersionKey, want})
 }

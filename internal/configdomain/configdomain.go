@@ -18,6 +18,7 @@ package configdomain
 
 import (
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -74,4 +75,76 @@ func ParseableGlobs(v string) bool {
 	_, bad := FirstUnparseableGlob(v)
 
 	return !bad
+}
+
+// AdoptKeys is §6.2's adoption-record key set — schema v2's second `meta`
+// population — in the ONE order the specification fixes: the order
+// `verify --install` prints its per-key report in and the order `config ls`
+// prints the block in. It is a slice and not a map because the order is part
+// of the contract; membership is asked through IsAdoptKey.
+//
+// The dot is a namespace separator, not decoration: adoption facts and
+// tuning knobs have different writers, readers and domains, and a flat list
+// would present them as one undifferentiated set.
+var AdoptKeys = []string{
+	"adopt.binary_channel",
+	"adopt.gitignore",
+	"adopt.instruction_host",
+	"adopt.sql_denial",
+	"adopt.session_delivery",
+	"adopt.hooks_mode",
+}
+
+// adoptValues is each adoption key's CLOSED value vocabulary (§6.2). The
+// empty string is deliberately absent from every one of them: `""` is the
+// seed `init` writes to mean "no choice recorded", the one value the
+// machinery writes and no verb can, and §7's R19 is its only reader.
+var adoptValues = map[string][]string{
+	"adopt.binary_channel":   {"go_install", "release_download", "plugin_carried", "path_incumbent"},
+	"adopt.gitignore":        {"merged", "declined"},
+	"adopt.instruction_host": {"claude_md", "agents_md", "claude_rule", "plugin_only"},
+	"adopt.sql_denial":       {"settings", "declined"},
+	"adopt.session_delivery": {"plugin", "settings_hook", "none"},
+	"adopt.hooks_mode":       {"hooks_path", "chained", "none"},
+}
+
+// IsAdoptKey reports whether key is one of the six adoption-record keys.
+func IsAdoptKey(key string) bool {
+	_, ok := adoptValues[key]
+
+	return ok
+}
+
+// AdoptVocabulary returns key's closed value vocabulary in its declared
+// order, and whether key is an adoption key at all. The returned slice is a
+// copy: a caller that sorted or truncated the package's own literal would
+// change every other door's idea of the domain.
+func AdoptVocabulary(key string) ([]string, bool) {
+	vals, ok := adoptValues[key]
+	if !ok {
+		return nil, false
+	}
+
+	return append([]string(nil), vals...), true
+}
+
+// InAdoptVocabulary reports whether v is one of key's admitted values. The
+// empty seed is NOT admitted here — every door that must additionally allow
+// it says so in its own words, so no caller can mistake the seed for a
+// recorded choice.
+func InAdoptVocabulary(key, v string) bool {
+	return slices.Contains(adoptValues[key], v)
+}
+
+// AdoptDomain renders key's vocabulary as the prose a refusal names, in the
+// declared order. It is the adoption keys' analogue of CanonicalDecimal and
+// Globs: one spelling of the domain, shared by `config set` and the load
+// door, so the two cannot describe the same domain differently.
+func AdoptDomain(key string) string {
+	vals, ok := adoptValues[key]
+	if !ok {
+		return ""
+	}
+
+	return "one of " + strings.Join(vals, ", ")
 }

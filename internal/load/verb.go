@@ -196,6 +196,15 @@ func parseAndMigrate(e *cli.Env, text []byte) (*Dump, error) {
 	if parsed.Version >= current {
 		return parsed, nil
 	}
+	// §8.5 step 4 (b)/(c) is keyed by the dump's OWN declared version, and
+	// the build below sees only the MIGRATED dump, whose version — and
+	// therefore whose closed key set — is the destination's. Checking here
+	// as well is what keeps an old dump judged by the set its own version
+	// admitted: a v1 dump carrying an `adopt.*` row is refused exactly as it
+	// was before v2 existed, instead of being laundered lawful by transit.
+	if err := validateMeta(parsed); err != nil {
+		return nil, classifyRefusal(err)
+	}
 	from := parsed.Version
 	parsed, err = MigrateCorpus(CorpusFromDump(parsed), from, current, dump.TableOrder())
 	if err != nil {

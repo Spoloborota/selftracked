@@ -7,6 +7,13 @@ package load
 // caller.
 var ValidateMeta = validateMeta
 
-// MetaKeysV1 exposes the closed schema-v1 key set so a test can pin it
-// against the keys `init` actually seeds.
+// MetaKeysV1 exposes the closed schema-v1 key set. It stays exported beside
+// its v2 sibling because the door is keyed by the DUMP'S OWN version: a v1
+// dump is still judged by the five, and a test that could only reach the
+// current version's set could not say so.
 var MetaKeysV1 = metaKeysV1
+
+// MetaKeysV2 exposes the closed schema-v2 key set — v1's five plus the six
+// `adopt.*` keys — which is the set a test that pins the door against what
+// `init` seeds must now use.
+var MetaKeysV2 = metaKeysV2

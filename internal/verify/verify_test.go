@@ -110,9 +110,21 @@ func (h *harness) regen() {
 	})
 }
 
+// verify runs the full or the --fast partition — the two this suite's
+// several dozen call sites ask for. The third takes verifyIn, so a partition
+// argument is spelled out where it matters and nowhere else.
 func (h *harness) verify(fast bool) verify.Report {
 	h.t.Helper()
-	rep, err := verify.Run(context.Background(), h.dir, fast)
+	p := verify.Full
+	if fast {
+		p = verify.Fast
+	}
+	return h.verifyIn(p)
+}
+
+func (h *harness) verifyIn(p verify.Partition) verify.Report {
+	h.t.Helper()
+	rep, err := verify.Run(context.Background(), h.dir, p)
 	if err != nil {
 		h.t.Fatalf("verify.Run: %v", err)
 	}
@@ -1012,7 +1024,7 @@ func TestR16NamesItsRepair(t *testing.T) {
 
 func TestNoTracker(t *testing.T) {
 	t.Parallel()
-	_, err := verify.Run(context.Background(), t.TempDir(), false)
+	_, err := verify.Run(context.Background(), t.TempDir(), verify.Full)
 	if err == nil {
 		t.Fatal("verify on a directory with no tracker must error")
 	}
@@ -1329,6 +1341,12 @@ func TestR16CleanClosedEpicIsSilent(t *testing.T) {
 type ruleFixture struct {
 	seed func(h *harness)
 	want []string
+	// partition is the §7 partition the fixture must be run under. Zero is
+	// verify.Full, which is every rule but R19: R19 is `--install`-only by
+	// design ("no adoption stage has run here" is the ordinary state of a
+	// repository that installed the tool the plain way), so a coverage gate
+	// that could only run one partition could not hold it.
+	partition verify.Partition
 }
 
 // TestRuleFixtureCoverage is the gate INV-495 asks for: a failing fixture
@@ -1349,7 +1367,7 @@ func TestRuleFixtureCoverage(t *testing.T) {
 	t.Parallel()
 	wantRules := []string{
 		"fk", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R15",
-		"R16", "R17",
+		"R16", "R17", "R18", "R19",
 	}
 	advisory := map[string]bool{"R10": true, "R11": true, "R13": true, "R15": true, "R16": true}
 	recent := time.Now().UTC().Format("2006-01-02T15:04:05Z")
@@ -1496,6 +1514,24 @@ func TestRuleFixtureCoverage(t *testing.T) {
 		}, want: []string{
 			`epic "zz-epic": goal holds a control character (0x01) at rune 8`,
 		}},
+		// R18 ships a fixture PER PREDICATE elsewhere (§7: four of the six
+		// keys carry one, and one fixture for the rule would leave three
+		// unproven). What this row adds is R18's membership in the §16
+		// battery, and it takes the predicate whose evidence is a tracked
+		// file every clone reproduces: a recorded `merged` against a working
+		// tree that carries none of the template's entries. Red in FULL
+		// verify — the premise is a row the repository itself wrote.
+		"R18": {seed: func(h *harness) {
+			h.exec(`UPDATE meta SET value = 'merged' WHERE key = 'adopt.gitignore'`)
+			h.regen()
+		}, want: []string{"adopt.gitignore: recorded merged but"}},
+		// R19 is the `--install` partition's primary verdict and does not run
+		// outside it, so its fixture is a fresh tracker read under that
+		// partition: six keys at the empty seed, six unrecorded choices.
+		"R19": {seed: func(_ *harness) {}, partition: verify.Install, want: []string{
+			"adopt.binary_channel: no choice recorded",
+			"adopt.hooks_mode: no choice recorded",
+		}},
 	}
 
 	// Completeness against the ENGINE: wantRules is hand-typed, so something
@@ -1573,7 +1609,7 @@ func TestRuleFixtureCoverage(t *testing.T) {
 			h := newHarness(t)
 			fx := fixtures[rule]
 			fx.seed(h)
-			rep := h.verify(false)
+			rep := h.verifyIn(fx.partition)
 			if advisory[rule] {
 				mustAdvisory(t, rep, rule)
 			} else {

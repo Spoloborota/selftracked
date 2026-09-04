@@ -65,7 +65,7 @@ func TestUnlinkStillRemovesAGlyphBearingLegacyRow(t *testing.T) {
 	if !strings.Contains(string(text), legacySeedRelpath) {
 		t.Fatalf("the fixture anchor %q is not in the serialized dump", legacySeedRelpath)
 	}
-	crafted := strings.ReplaceAll(string(text), legacySeedRelpath, legacyGlyphRelpath)
+	crafted := restampedDump(strings.ReplaceAll(string(text), legacySeedRelpath, legacyGlyphRelpath))
 
 	parsed, err := load.Parse([]byte(crafted))
 	if err != nil {

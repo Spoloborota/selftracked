@@ -7,9 +7,11 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
@@ -636,7 +638,9 @@ func configVerb() cli.Verb {
 		},
 		{
 			Name: subSet, Arity: pairArity,
-			Usage: "config set <production_globs|idle_days|prime_cap> VALUE [--json]",
+			Usage: "config set <production_globs|idle_days|prime_cap|adopt.binary_channel|" +
+				"adopt.gitignore|adopt.instruction_host|adopt.sql_denial|adopt.session_delivery|" +
+				"adopt.hooks_mode> VALUE [--json]",
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return configSet(e, pos)
 			},
@@ -644,15 +648,60 @@ func configVerb() cli.Verb {
 	}}
 }
 
-// configKeys is the closed schema-v1 list; new keys arrive only with
+// tuningKeys is the configuration population `config` was born with: the
+// three tuning knobs, closed since schema v1. New keys arrive only with
 // schema versions (§6.2). System meta keys are NOT here by design.
-var configKeys = map[string]func(string) error{
-	"idle_days": canonicalPositiveInt,
-	"prime_cap": canonicalPositiveInt,
+var tuningKeys = map[string]func(string) error{
+	keyIdleDays: canonicalPositiveInt,
+	keyPrimeCap: canonicalPositiveInt,
 	// production_globs is a WHITESPACE-SEPARATED glob list (the §5.1 seed
 	// format); a glob containing a space is unrepresentable — a stated
 	// limitation of the value grammar, not an escaping bug.
-	"production_globs": parseableGlobs,
+	keyProductionGlobs: parseableGlobs,
+}
+
+// The three tuning keys, named once. The adoption keys' names live in
+// internal/configdomain, which owns their vocabularies too.
+const (
+	keyIdleDays        = "idle_days"
+	keyPrimeCap        = "prime_cap"
+	keyProductionGlobs = "production_globs"
+)
+
+// configKeys is every key `config set` admits: the three tuning knobs plus,
+// from schema v2, the six adoption-record keys, each held to its own closed
+// vocabulary. It is BUILT from the two populations rather than typed out, so
+// the verb's list and internal/configdomain's cannot diverge — the exact
+// divergence class task #131 records.
+var configKeys = func() map[string]func(string) error {
+	m := make(map[string]func(string) error, len(tuningKeys)+len(configdomain.AdoptKeys))
+	maps.Copy(m, tuningKeys)
+	for _, key := range configdomain.AdoptKeys {
+		m[key] = adoptValue(key)
+	}
+	return m
+}()
+
+// configKeyList is the closed list a refusal names, in §6.2's order: the
+// tuning knobs sorted, then the adoption keys in their declared order.
+var configKeyList = func() string {
+	tuning := slices.Sorted(maps.Keys(tuningKeys))
+	return strings.Join(append(tuning, configdomain.AdoptKeys...), ", ")
+}()
+
+// adoptValue is one adoption key's validator: its §6.2 closed vocabulary,
+// and NOT the empty string. `""` is the seed `init` writes to mean "no
+// choice recorded" — the one value the machinery writes and no verb can —
+// and §7's R19 is its only reader, so a verb that could write it back would
+// let an operator un-record a choice and call it configuration.
+func adoptValue(key string) func(string) error {
+	return func(v string) error {
+		if !configdomain.InAdoptVocabulary(key, v) {
+			return refuse("invalid", "%q is not a value of %s (%s); the empty seed is not settable",
+				bounded(v), key, configdomain.AdoptDomain(key))
+		}
+		return nil
+	}
 }
 
 // canonicalPositiveInt is §6.2's stated spelling for `idle_days` and
@@ -680,9 +729,17 @@ func parseableGlobs(v string) error {
 
 func configLS(e *cli.Env) error {
 	return Read(context.Background(), func(ctx context.Context, db *sql.DB) error {
+		// The two populations, configuration keys first and `adopt.*`
+		// second, each block sorted by key (§6.2). They are ordered in SQL
+		// rather than in Go so `config ls` and its --json shape cannot drift:
+		// `adopt.` sorts BEFORE the tuning keys lexically, so a bare ORDER BY
+		// key would interleave nothing but would present the adoption record
+		// first, as if it were the primary configuration.
 		rows, err := db.QueryContext(ctx, `
 			SELECT key, value FROM meta
-			WHERE key IN ('production_globs', 'idle_days', 'prime_cap') ORDER BY key`)
+			WHERE key IN ('production_globs', 'idle_days', 'prime_cap')
+			   OR key LIKE 'adopt.%'
+			ORDER BY key LIKE 'adopt.%', key`)
 		if err != nil {
 			return fmt.Errorf("config ls: %w", err)
 		}
@@ -716,8 +773,8 @@ func configSet(e *cli.Env, pos []string) error {
 		// keys (schema_version, events_archived_through, active_verb) are
 		// equally unsettable here (§5.1, §6.2).
 		return refuse("unknown-key",
-			"%q is not a configuration key; the closed list: idle_days, prime_cap, production_globs",
-			bounded(key))
+			"%q is not a configuration key; the closed list: %s",
+			bounded(key), configKeyList)
 	}
 	if err := validateText("VALUE", value); err != nil {
 		return err

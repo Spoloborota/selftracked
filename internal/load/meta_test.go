@@ -34,11 +34,11 @@ func withMetaRow(text []byte, key, value string) []byte {
 		if strings.HasPrefix(l, head) {
 			lines[i] = line
 
-			return []byte(strings.Join(lines, "\n") + "\n")
+			return []byte(restamped(strings.Join(lines, "\n") + "\n"))
 		}
 	}
 
-	return []byte(strings.Join(append(lines, line), "\n") + "\n")
+	return []byte(restamped(strings.Join(append(lines, line), "\n") + "\n"))
 }
 
 func sqlQuote(s string) string {
@@ -76,20 +76,27 @@ func TestMetaDoorClosedSetMatchesTheSeed(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
+	// The set is schema v2's eleven: `init` compiles the current version, so
+	// the door this seed must satisfy is the current version's.
 	for k := range seeded {
-		if !load.MetaKeysV1[k] {
+		if !load.MetaKeysV2[k] {
 			t.Errorf("init seeds %q, which the load door refuses", k)
 		}
 	}
-	for k := range load.MetaKeysV1 {
+	for k := range load.MetaKeysV2 {
 		if !seeded[k] {
 			t.Errorf("the load door admits %q, which init does not seed", k)
 		}
 	}
 	// active_verb is the key the amendment exists for: transaction-internal,
-	// never seeded, never admitted.
-	if load.MetaKeysV1["active_verb"] {
+	// never seeded, never admitted — in either version's set.
+	if load.MetaKeysV2["active_verb"] || load.MetaKeysV1["active_verb"] {
 		t.Error("the load door admits active_verb; the amendment refuses it by name")
+	}
+	// The v1 set stays five and stays closed: a v1 dump carrying an
+	// `adopt.*` key is refused exactly as it was before schema v2 existed.
+	if load.MetaKeysV1["adopt.gitignore"] {
+		t.Error("the schema-v1 set admits an adopt.* key; v1 never had one")
 	}
 }
 
@@ -102,9 +109,9 @@ func TestMetaDoorRefusesKeysOutsideTheClosedSet(t *testing.T) {
 	for _, tc := range []struct {
 		name, key, value, want string
 	}{
-		{"active_verb", "active_verb", "epic-close", `meta key "active_verb" is outside the closed schema-v1 set`},
-		{"unknown", "salt", "deadbeef", `meta key "salt" is outside the closed schema-v1 set`},
-		{"empty", "", "x", `meta key "" is outside the closed schema-v1 set`},
+		{"active_verb", "active_verb", "epic-close", `meta key "active_verb" is outside the closed schema-v2 set`},
+		{"unknown", "salt", "deadbeef", `meta key "salt" is outside the closed schema-v2 set`},
+		{"empty", "", "x", `meta key "" is outside the closed schema-v2 set`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -222,7 +229,7 @@ func TestMetaDoorBoundsANonTextValue(t *testing.T) {
 	if numeric == string(dump) {
 		t.Fatal("the fixture did not replace the idle_days line")
 	}
-	d, err := load.Parse([]byte(numeric))
+	d, err := load.Parse([]byte(restamped(numeric)))
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}

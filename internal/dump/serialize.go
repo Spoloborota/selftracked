@@ -8,6 +8,8 @@ package dump
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -155,35 +157,54 @@ func TableOrder() []string {
 }
 
 // Serialize renders the whole database as canonical dump text.
+//
+// The BODY is built first and the header is prepended (§8.1): from schema
+// v2 on the header carries `body_sha256`, a digest over every byte after
+// the header line's terminating LF, so the header cannot be written before
+// the thing it describes exists. The order in which the database is READ is
+// unchanged — the header's own three reads simply happen after the table
+// reads instead of before, inside the same caller-provided instant.
 func Serialize(ctx context.Context, db schema.Queryer) ([]byte, error) {
-	var b strings.Builder
-
-	if err := writeHeader(ctx, db, &b); err != nil {
-		return nil, err
-	}
+	var body strings.Builder
 
 	// Full DDL verbatim from the single compiled-in source (§8.1). The
 	// embedded file ends with a newline; the byte-equal contract forbids
 	// reformatting it here.
-	b.WriteString(schema.DDL())
+	body.WriteString(schema.DDL())
 
 	boundary, err := archiveBoundary(ctx, db)
 	if err != nil {
 		return nil, err
 	}
 	for _, t := range tables {
-		if err := writeTable(ctx, db, &b, t, boundary); err != nil {
+		if err := writeTable(ctx, db, &body, t, boundary); err != nil {
 			return nil, err
 		}
 	}
+
+	var b strings.Builder
+	if err := writeHeader(ctx, db, &b, body.String()); err != nil {
+		return nil, err
+	}
+	b.WriteString(body.String())
 	return []byte(b.String()), nil
 }
 
 // writeHeader emits the single header comment line (§8.1): schema_version
 // and the tasks/artifacts id high-water for human readers — never the
 // events/worklog seq, which change on every verb and would put the header
-// into every diff.
-func writeHeader(ctx context.Context, db schema.Queryer, b *strings.Builder) error {
+// into every diff — and, from schema v2 on, `body_sha256` over the body
+// that follows this line.
+//
+// The field order is FIXED — schema_version, tasks, artifacts, body_sha256
+// — with the digest last: the two high-water fields keep their byte
+// positions, so a reader (or a test) that greps `schema_version=2 tasks=4`
+// still matches. The digest covers the DDL block and every data line, i.e.
+// everything the header does not itself carry; it cannot cover the header,
+// which contains it. It is a defence against ACCIDENTAL mutation — a lost
+// merge hunk, a truncated file, a hand-edited literal — and not against a
+// hostile author, who recomputes it alongside the dump.
+func writeHeader(ctx context.Context, db schema.Queryer, b *strings.Builder, body string) error {
 	var version string
 	err := db.QueryRowContext(ctx, `SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&version)
 	if err != nil {
@@ -196,8 +217,35 @@ func writeHeader(ctx context.Context, db schema.Queryer, b *strings.Builder) err
 	if err := db.QueryRowContext(ctx, `SELECT COALESCE(MAX(id), 0) FROM artifacts`).Scan(&artifacts); err != nil {
 		return fmt.Errorf("dump header: artifacts high-water: %w", err)
 	}
-	fmt.Fprintf(b, "-- selftracked dump schema_version=%s tasks=%d artifacts=%d\n", version, tasks, artifacts)
+	fmt.Fprintf(b, "-- selftracked dump schema_version=%s tasks=%d artifacts=%d", version, tasks, artifacts)
+	if n, err := strconv.Atoi(version); err == nil && n >= BodyDigestFromVersion {
+		fmt.Fprintf(b, " %s=%s", BodyDigestField, BodyDigest(body))
+	}
+	b.WriteString("\n")
 	return nil
+}
+
+// BodyDigestField is the v2 header's integrity field name, and
+// BodyDigestFromVersion the first schema version whose header grammar
+// carries it. A v1 dump carries none and is never asked for one — which is
+// precisely why the check could only arrive with a version (§8.1, §8.5).
+const (
+	BodyDigestField       = "body_sha256"
+	BodyDigestFromVersion = 2
+)
+
+// BodyDigestRecipe is the shell command the refusal names, so a dump
+// repaired by hand (the recovery §7's R17 describes) is repaired together
+// with its digest instead of being left permanently unloadable.
+const BodyDigestRecipe = "tail -n +2 <dump> | shasum -a 256"
+
+// BodyDigest is the §8.1 digest of a dump body: lowercase-hex SHA-256 over
+// every byte after the header line's terminating LF. One implementation for
+// the writer and the loader's door, so the two cannot disagree about what
+// was digested.
+func BodyDigest(body string) string {
+	sum := sha256.Sum256([]byte(body))
+	return hex.EncodeToString(sum[:])
 }
 
 // archiveBoundary reads meta.events_archived_through, treating an absent

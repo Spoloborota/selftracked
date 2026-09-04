@@ -57,23 +57,31 @@ func newInstance(t *testing.T) string {
 	return inst
 }
 
-// syntheticBump is the one way to exercise migration while a single real
-// schema version exists (§8.6: the first transform is written when v2
-// is): the binary's target becomes 2 and version 1 gains an identity
-// step whose specs mirror the v1 serializer.
+// syntheticBump exercises migration one version ABOVE the real registry:
+// the binary's target becomes 3 and version 2 gains an identity step whose
+// specs mirror the current serializer.
+//
+// The key is 2 and not 1 because Steps[1] is REAL from schema v2 on. A
+// synthetic entry installed over it would shadow production behaviour, and
+// the Cleanup below would then DELETE the production entry rather than
+// restore it — every later test in this binary would run against a registry
+// with no v1 step and fail nowhere near the cause.
 func syntheticBump(t *testing.T) {
 	t.Helper()
-	currentVersion = 2
-	verb.GateVersion = 2
-	load.Steps[1] = v1Step()
+	currentVersion = 3
+	verb.GateVersion = 3
+	load.Steps[2] = v2Step()
 	t.Cleanup(func() {
 		currentVersion = schema.Version
 		verb.GateVersion = schema.Version
-		delete(load.Steps, 1)
+		delete(load.Steps, 2)
 	})
 }
 
-func v1Step() load.Step {
+// v2Step derives its DDL from schema.DDL(), which IS DDL(2) after the bump.
+// The frozen DDL(1) lives only in the production Steps[1] entry, where §8.5
+// byte-compares an old dump against it.
+func v2Step() load.Step {
 	return load.Step{
 		DDL: schema.DDL(),
 		Tables: []load.TableSpec{
@@ -173,19 +181,19 @@ func TestGateMigratesABehindDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("gate: %v", err)
 	}
-	if !res.Migrated || res.From != 1 || res.To != 2 || res.Healed {
+	if !res.Migrated || res.From != 2 || res.To != 3 || res.Healed {
 		t.Fatalf("result = %+v, want Migrated From=1 To=2", res)
 	}
 	uv, err := readUserVersion(context.Background(), filepath.Join(inst, dbFile))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if uv != 2 {
-		t.Fatalf("user_version after migration = %d, want 2", uv)
+	if uv != 3 {
+		t.Fatalf("user_version after migration = %d, want 3", uv)
 	}
 	// The §8.6 tail ran (no external change): header and sidecar follow.
-	if got := firstLine(t, filepath.Join(inst, dumpFile)); !strings.Contains(got, "schema_version=2") {
-		t.Fatalf("dump header after re-dump: %q, want schema_version=2", got)
+	if got := firstLine(t, filepath.Join(inst, dumpFile)); !strings.Contains(got, "schema_version=3") {
+		t.Fatalf("dump header after re-dump: %q, want schema_version=3", got)
 	}
 	if !sidecarMatchesTracked(inst) {
 		t.Fatal("sidecar does not match the re-dumped tracked dump")
@@ -201,8 +209,8 @@ func TestGateMigratesABehindDatabase(t *testing.T) {
 	if err := db.QueryRow(`SELECT value FROM meta WHERE key = 'prime_cap'`).Scan(&v); err != nil || v != "20" {
 		t.Fatalf("prime_cap after migration = %q err=%v, want 20", v, err)
 	}
-	if err := db.QueryRow(`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&v); err != nil || v != "2" {
-		t.Fatalf("meta schema_version after migration = %q err=%v, want 2", v, err)
+	if err := db.QueryRow(`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&v); err != nil || v != "3" {
+		t.Fatalf("meta schema_version after migration = %q err=%v, want 3", v, err)
 	}
 }
 
@@ -210,7 +218,7 @@ func TestGateStaysDBSideWhenDiverged(t *testing.T) {
 	inst := newInstance(t)
 	syntheticBump(t)
 	// An external change: the tracked dump moved under this DB (§8.4).
-	tampered := []byte("-- selftracked dump schema_version=1 tasks=0 artifacts=0\n-- pulled change\n")
+	tampered := []byte("-- selftracked dump schema_version=2 tasks=0 artifacts=0\n-- pulled change\n")
 	if err := os.WriteFile(filepath.Join(inst, dumpFile), tampered, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -219,8 +227,8 @@ func TestGateStaysDBSideWhenDiverged(t *testing.T) {
 	if err != nil {
 		t.Fatalf("gate: %v", err)
 	}
-	if !res.Migrated || res.From != 1 || res.To != 2 {
-		t.Fatalf("result = %+v, want a v1→v2 migration", res)
+	if !res.Migrated || res.From != 2 || res.To != 3 {
+		t.Fatalf("result = %+v, want a v2→v3 migration", res)
 	}
 	// Branch (6): DB-side only — nothing may overwrite a pulled dump.
 	b, err := os.ReadFile(filepath.Join(inst, dumpFile))
@@ -234,8 +242,8 @@ func TestGateStaysDBSideWhenDiverged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if uv != 2 {
-		t.Fatalf("user_version = %d, want 2 (migration itself must land)", uv)
+	if uv != 3 {
+		t.Fatalf("user_version = %d, want 3 (migration itself must land)", uv)
 	}
 }
 
@@ -245,18 +253,18 @@ func TestGateHealsBranchFiveResidue(t *testing.T) {
 	// A migration that crashed between the DB swap and its re-dump: the
 	// database is current, the tracked dump and its sidecar still agree
 	// on the old version (§8.4 branch (5)).
-	execOnDB(t, inst, `UPDATE meta SET value = '2' WHERE key = 'schema_version'`)
-	execOnDB(t, inst, `PRAGMA user_version = 2`)
+	execOnDB(t, inst, `UPDATE meta SET value = '3' WHERE key = 'schema_version'`)
+	execOnDB(t, inst, `PRAGMA user_version = 3`)
 
 	res, err := Gate(context.Background(), inst, Mode{})
 	if err != nil {
 		t.Fatalf("gate: %v", err)
 	}
-	if !res.Healed || res.To != 2 || res.Migrated {
-		t.Fatalf("result = %+v, want Healed To=2", res)
+	if !res.Healed || res.To != 3 || res.Migrated {
+		t.Fatalf("result = %+v, want Healed To=3", res)
 	}
-	if got := firstLine(t, filepath.Join(inst, dumpFile)); !strings.Contains(got, "schema_version=2") {
-		t.Fatalf("dump header after heal: %q, want schema_version=2", got)
+	if got := firstLine(t, filepath.Join(inst, dumpFile)); !strings.Contains(got, "schema_version=3") {
+		t.Fatalf("dump header after heal: %q, want schema_version=3", got)
 	}
 	if !sidecarMatchesTracked(inst) {
 		t.Fatal("sidecar does not match the healed dump")
@@ -272,9 +280,9 @@ func TestGateHealsBranchFiveResidue(t *testing.T) {
 func TestGateLeavesBranchFiveAloneWhenDiverged(t *testing.T) {
 	inst := newInstance(t)
 	syntheticBump(t)
-	execOnDB(t, inst, `UPDATE meta SET value = '2' WHERE key = 'schema_version'`)
-	execOnDB(t, inst, `PRAGMA user_version = 2`)
-	before := []byte("-- selftracked dump schema_version=1 tasks=0 artifacts=0\n-- pulled change\n")
+	execOnDB(t, inst, `UPDATE meta SET value = '3' WHERE key = 'schema_version'`)
+	execOnDB(t, inst, `PRAGMA user_version = 3`)
+	before := []byte("-- selftracked dump schema_version=2 tasks=0 artifacts=0\n-- pulled change\n")
 	if err := os.WriteFile(filepath.Join(inst, dumpFile), before, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -387,7 +395,7 @@ func TestGateRaceOneWinner(t *testing.T) {
 	migrations := 0
 	for o := range results {
 		switch {
-		case o.err == nil && o.res.Migrated && o.res.From == 1 && o.res.To == 2:
+		case o.err == nil && o.res.Migrated && o.res.From == 2 && o.res.To == 3:
 			migrations++
 		case o.err == nil && o.res == (Result{}):
 			// the loser proceeded after the winner
@@ -406,11 +414,11 @@ func TestGateRaceOneWinner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if uv != 2 {
-		t.Fatalf("final user_version = %d, want 2", uv)
+	if uv != 3 {
+		t.Fatalf("final user_version = %d, want 3", uv)
 	}
-	if got := firstLine(t, filepath.Join(inst, dumpFile)); !strings.Contains(got, "schema_version=2") {
-		t.Fatalf("final dump header: %q, want schema_version=2", got)
+	if got := firstLine(t, filepath.Join(inst, dumpFile)); !strings.Contains(got, "schema_version=3") {
+		t.Fatalf("final dump header: %q, want schema_version=3", got)
 	}
 }
 
@@ -428,7 +436,7 @@ func TestLoserOutcomeInterpretsTheMark(t *testing.T) {
 	dbPath := filepath.Join(inst, dbFile)
 
 	// cur == currentVersion: the winner migrated while we waited.
-	if err := loserOutcome(ctx, dbPath, 2); err != nil {
+	if err := loserOutcome(ctx, dbPath, 3); err != nil {
 		t.Fatalf("cur=current: err=%v, want nil", err)
 	}
 	// cur is the sentinel and a fresh open still sees it: interrupted.
@@ -439,7 +447,7 @@ func TestLoserOutcomeInterpretsTheMark(t *testing.T) {
 		t.Fatalf("sentinel persisting: code=%s, want %s", code, codeInterrupted)
 	}
 	// cur is the sentinel but the path now shows the winner's file.
-	execOnDB(t, inst, `PRAGMA user_version = 2`)
+	execOnDB(t, inst, `PRAGMA user_version = 3`)
 	if err := loserOutcome(ctx, dbPath, -1); err != nil {
 		t.Fatalf("sentinel then renamed: err=%v, want nil", err)
 	}
@@ -467,10 +475,10 @@ func TestCLIGateReportsMigrationThroughPrime(t *testing.T) {
 	if code := cli.Run(reg, env, []string{primeVerbName, "--json"}); code != 0 {
 		t.Fatalf("prime exited %d, stderr: %s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), `"migrated":"v1→v2"`) {
-		t.Fatalf("prime JSON lacks migrated:v1→v2: %s", stdout.String())
+	if !strings.Contains(stdout.String(), `"migrated":"v2→v3"`) {
+		t.Fatalf("prime JSON lacks migrated:v2→v3: %s", stdout.String())
 	}
-	if !strings.Contains(stderr.String(), "schema migrated v1→v2") {
+	if !strings.Contains(stderr.String(), "schema migrated v2→v3") {
 		t.Fatalf("stderr lacks the §8.6 notice: %q", stderr.String())
 	}
 
@@ -498,8 +506,8 @@ func TestGateModeSkipsMigrationForLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if uv != 1 {
-		t.Fatalf("load mode migrated anyway: user_version = %d, want 1", uv)
+	if uv != 2 {
+		t.Fatalf("load mode migrated anyway: user_version = %d, want 2", uv)
 	}
 }
 
@@ -556,7 +564,7 @@ func TestMigrationCommutesAcrossSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := load.MigrateCorpus(load.CorpusFromDump(parsed), 1, 2, dump.TableOrder())
+	d, err := load.MigrateCorpus(load.CorpusFromDump(parsed), 2, 3, dump.TableOrder())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -592,8 +600,8 @@ func serializeDB(t *testing.T, dbPath string) string {
 func TestCLIGateHealsThroughPrime(t *testing.T) {
 	inst := newInstance(t)
 	syntheticBump(t)
-	execOnDB(t, inst, `UPDATE meta SET value = '2' WHERE key = 'schema_version'`)
-	execOnDB(t, inst, `PRAGMA user_version = 2`)
+	execOnDB(t, inst, `UPDATE meta SET value = '3' WHERE key = 'schema_version'`)
+	execOnDB(t, inst, `PRAGMA user_version = 3`)
 	t.Chdir(filepath.Dir(inst))
 
 	reg := &cli.Registry{}
@@ -615,8 +623,8 @@ func TestCLIGateHealsThroughPrime(t *testing.T) {
 	if strings.Contains(stdout.String(), `"migrated"`) {
 		t.Fatalf("a heal is not a migration; prime reported: %s", stdout.String())
 	}
-	if got := firstLine(t, filepath.Join(inst, dumpFile)); !strings.Contains(got, "schema_version=2") {
-		t.Fatalf("dump header after the heal: %q, want schema_version=2", got)
+	if got := firstLine(t, filepath.Join(inst, dumpFile)); !strings.Contains(got, "schema_version=3") {
+		t.Fatalf("dump header after the heal: %q, want schema_version=3", got)
 	}
 	if !sidecarMatchesTracked(inst) {
 		t.Fatal("sidecar does not match the healed dump")
@@ -649,7 +657,7 @@ func TestSwapFailureRestoresTheMark(t *testing.T) {
 	// A built file that vanished makes the rename fail while the old
 	// database stays intact at dbPath — the exact recovery scenario.
 	missingBuilt := filepath.Join(inst, "db.sqlite.load-gone")
-	err = swapAndRelease(ctx, conn, db, missingBuilt, dbPath, 1)
+	err = swapAndRelease(ctx, conn, db, missingBuilt, dbPath, 2)
 	if err == nil {
 		t.Fatal("swapAndRelease with a missing built file must fail")
 	}
@@ -660,8 +668,8 @@ func TestSwapFailureRestoresTheMark(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if uv != 1 {
-		t.Fatalf("user_version = %d, want 1 (the mark restored)", uv)
+	if uv != 2 {
+		t.Fatalf("user_version = %d, want 2 (the mark restored)", uv)
 	}
 	// And the instance is fully operational again: the gate simply
 	// migrates on the next invocation.

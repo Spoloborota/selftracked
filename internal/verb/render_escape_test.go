@@ -505,7 +505,7 @@ func TestRegressionControlBytesThroughACraftedDump(t *testing.T) {
 		t.Fatalf("the fixture anchor %q is not in the serialized dump", anchor)
 	}
 	hostile := "esc" + escControl + " del" + delControl + " end"
-	crafted := strings.ReplaceAll(string(text), anchor, hostile)
+	crafted := restampedDump(strings.ReplaceAll(string(text), anchor, hostile))
 
 	parsed, err := load.Parse([]byte(crafted))
 	if err != nil {
@@ -534,4 +534,24 @@ func TestRegressionControlBytesThroughACraftedDump(t *testing.T) {
 	if task.Note != hostile {
 		t.Errorf("show --json must carry the stored bytes unaltered: %+q", task.Note)
 	}
+}
+
+// restampedDump rewrites a crafted dump's header body_sha256 over the body
+// that follows it. From schema v2 the digest is the load door's outermost
+// check (§8.5 step 1), so a fixture assembled by text surgery has to stamp
+// it the way the serializer would — otherwise every crafted dump is refused
+// at the digest and no test below reaches the door it is about.
+func restampedDump(text string) string {
+	header, body, found := strings.Cut(text, "\n")
+	if !found {
+		return text
+	}
+	fields := strings.Fields(header)
+	for i, f := range fields {
+		if strings.HasPrefix(f, dump.BodyDigestField+"=") {
+			fields[i] = dump.BodyDigestField + "=" + dump.BodyDigest(body)
+		}
+	}
+
+	return strings.Join(fields, " ") + "\n" + body
 }

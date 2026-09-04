@@ -10,7 +10,7 @@ seeddb
 expectexit 0 selftracked dump
 exists .selftracked/dump.sql
 exists .selftracked/dump.hash
-grep 'selftracked dump schema_version=1' .selftracked/dump.sql
+grep 'selftracked dump schema_version=2' .selftracked/dump.sql
 
 # --stdout prints the same bytes the file got (golden cmp, INV-500).
 expectexit 0 selftracked dump --stdout

@@ -85,6 +85,14 @@ const (
 	declAdvisoryVar = "advisoryRules"
 )
 
+// declPartitions is this test's OWN statement of the three §7 partitions,
+// against which the severity literal's partition names are checked. It is
+// hand-typed for the reason wantRules is: a walker that read the partition
+// names out of the same file it is auditing would agree with anything.
+var declPartitions = map[string]bool{
+	"Full": true, "Fast": true, "Install": true,
+}
+
 // declaredAdvisoryRules is the set of rule ids internal/verify's own
 // advisoryRules literal marks advisory, sorted, with the repository-relative
 // file:line it was read at. TestRuleFixtureCoverage keeps its own advisory
@@ -158,11 +166,24 @@ func declaredAdvisoryRules(t *testing.T) ([]string, string) {
 			t.Fatalf("%s: advisoryRules holds an element the walker cannot read: %s — the walker "+
 				"refuses to guess which rule it names", p.pos(el), p.src(el))
 		}
-		val, ok := kv.Value.(*ast.Ident)
-		if !ok || val.Name != "true" {
-			t.Fatalf("%s: the advisoryRules entry %s does not map to the identifier true: %s — write it "+
-				"as true or delete it; route reads a false entry as red, which reads here as advisory",
+		// The value is the SET OF PARTITIONS in which the rule is advisory
+		// (§7: R11's severity is partition-dependent, and it is the only
+		// rule whose is). An empty list would read here as "advisory
+		// nowhere", which is what a deleted entry means, so the walker
+		// refuses it rather than treating it as advisory everywhere.
+		parts, ok := kv.Value.(*ast.CompositeLit)
+		if !ok || len(parts.Elts) == 0 {
+			t.Fatalf("%s: the advisoryRules entry %s does not map to a non-empty partition list: %s — "+
+				"list the partitions the rule is advisory in, or delete the entry; route reads a rule "+
+				"absent from a partition's list as red there",
 				p.pos(kv), id, p.src(kv.Value))
+		}
+		for _, el := range parts.Elts {
+			part, ok := el.(*ast.Ident)
+			if !ok || !declPartitions[part.Name] {
+				t.Fatalf("%s: the advisoryRules entry %s names %s, which is not a partition — the walker "+
+					"refuses to guess which partition it means", p.pos(kv), id, p.src(el))
+			}
 		}
 		set[id] = true
 	}
@@ -187,7 +208,7 @@ func TestDeclaredRulesParserSeesTheEngine(t *testing.T) {
 
 	declared := declaredRules(t)
 	if len(declared) < 15 {
-		t.Fatalf("declaredRules found %d rules; the engine declares far more (seventeen today, "+
+		t.Fatalf("declaredRules found %d rules; the engine declares far more (nineteen today, "+
 			"after the allow-list) — the parser is broken", len(declared))
 	}
 	// One known id per resolution shape, so a regression that dropped a

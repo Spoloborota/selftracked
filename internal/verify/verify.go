@@ -2,10 +2,15 @@
 // opens the tracker read-only and never heals or writes: verify observes,
 // the write pipeline heals. Stage 0 is the container check (integrity /
 // foreign keys); Stage 1 is the rule battery. Rules split two ways —
-// red (R1–R9, R12, R17: a violation fails the run) and advisory (R10, R11, R13,
-// R15, R16: reported, exit unaffected) — and the pre-commit `--fast` partition
-// runs the pure-SQL rules (R10 among them), R15 and R17, skipping
-// serialization/filesystem/git work (§7). R14 / R1 check 3 (STATE.md byte-equals its render) lands
+// red (R1–R9, R12, R17, R18, R19: a violation fails the run) and advisory
+// (R10, R13, R15, R16, and R11 outside the install partition: reported, exit
+// unaffected).
+//
+// There are three partitions and they are alternatives, never a hierarchy:
+// full `verify`; the pre-commit `--fast` partition, which runs the pure-SQL
+// rules (R10 among them), R15 and R17, skipping serialization/filesystem/git
+// work; and the `--install` partition, which runs Stage 0's quick_check plus
+// R11, R18 and R19 and no data rule at all (§7). R14 / R1 check 3 (STATE.md byte-equals its render) lands
 // here at S8c with the renderer (amendment r14-rides-its-renderer-at-s8c).
 package verify
 
@@ -15,6 +20,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/Spoloborota/selftracked/internal/rules"
 	"github.com/Spoloborota/selftracked/internal/schema"
@@ -30,21 +36,78 @@ const (
 	skipMarker  = "skip-pending"
 )
 
-// advisoryRules are the rule names §7 marks advisory: reported, never
-// fatal. Everything else in a Report's findings is red.
-var advisoryRules = map[string]bool{"R10": true, "R11": true, "R13": true, "R15": true, "R16": true}
+// Partition is the §7 rule subset a run selects. The three are alternatives,
+// never a hierarchy: `--install` is symmetric with `--fast` and is not a
+// superset of anything, so a green run of one says nothing about the other.
+type Partition int
+
+const (
+	// Full is plain `verify`: Stage 0's integrity_check plus every Stage-1
+	// rule except R19, whose subject is the installation alone.
+	Full Partition = iota
+	// Fast is the pre-commit partition: quick_check plus the pure-SQL rules,
+	// R15 and R17. Its membership is FIXED — the pre-commit hook runs it, so
+	// a rule joining it is a commit that can newly fail.
+	Fast
+	// Install is the adoption partition: quick_check plus R11, R18 and R19
+	// and no data rule at all, so a green `--install` is a claim about the
+	// installation and never about tracker integrity.
+	Install
+)
+
+// String names the partition the way the report and §7 do.
+func (p Partition) String() string {
+	switch p {
+	case Fast:
+		return "--fast"
+	case Install:
+		return "--install"
+	case Full:
+		return "full"
+	}
+	return "full"
+}
+
+// advisoryRules maps a rule name to the partitions in which §7 marks it
+// advisory — reported, never fatal. A rule absent from a partition's list is
+// RED there, and a rule absent from the map is red everywhere.
+//
+// The shape is partition-keyed rather than a bare bool because exactly one
+// rule's severity depends on who asked: R11 is advisory in full `verify`,
+// where its own detection is documented best-effort with a stated
+// false-negative ceiling and must not fail an ordinary run, and red in
+// `--install`, the partition whose entire question it answers. The reason
+// does not generalise — R10, R13, R15 and R16 are about tracker content, not
+// about the installation — which is why they list all three.
+var advisoryRules = map[string][]Partition{
+	"R10": {Full, Fast, Install},
+	"R11": {Full, Fast},
+	"R13": {Full, Fast, Install},
+	"R15": {Full, Fast, Install},
+	"R16": {Full, Fast, Install},
+}
+
+// isAdvisory reports whether §7 marks rule advisory in partition p.
+func isAdvisory(rule string, p Partition) bool {
+	return slices.Contains(advisoryRules[rule], p)
+}
 
 // Report is one verify run's outcome, findings already split by severity.
 type Report struct {
-	Red      []rules.Violation // R1–R9, R12, R17, Stage 0 — a non-empty Red fails the run
-	Advisory []rules.Violation // R10, R11, R13, R15, R16 — reported only
-	Fast     bool              // whether this was the --fast partition
+	Red      []rules.Violation // R1–R9, R12, R17, R18, R19, Stage 0 — a non-empty Red fails the run
+	Advisory []rules.Violation // R10, R13, R15, R16, and R11 outside --install — reported only
+	// Install is the --install partition's per-key report: exactly one entry
+	// per `adopt.*` key, in §6.2's order, whatever its verdict. It is empty
+	// in the other two partitions, which run neither R18 by key nor R19.
+	Install   []InstallVerdict
+	Partition Partition
 }
 
-// route files a batch of findings into Red or Advisory by rule name.
+// route files a batch of findings into Red or Advisory by rule name and the
+// partition that asked.
 func (r *Report) route(vs []rules.Violation) {
 	for _, v := range vs {
-		if advisoryRules[v.Rule] {
+		if isAdvisory(v.Rule, r.Partition) {
 			r.Advisory = append(r.Advisory, v)
 		} else {
 			r.Red = append(r.Red, v)
@@ -52,12 +115,12 @@ func (r *Report) route(vs []rules.Violation) {
 	}
 }
 
-// Run executes verify against the tracker rooted at dir. fast selects the
-// pre-commit partition. It returns an error only for infrastructure
-// failures (no database, a query that could not run); rule VIOLATIONS are
-// data in the Report, not errors — the caller decides their exit cost.
-func Run(ctx context.Context, dir string, fast bool) (Report, error) {
-	rep := Report{Fast: fast}
+// Run executes verify against the tracker rooted at dir under partition p.
+// It returns an error only for infrastructure failures (no database, a query
+// that could not run); rule VIOLATIONS are data in the Report, not errors —
+// the caller decides their exit cost.
+func Run(ctx context.Context, dir string, p Partition) (Report, error) {
+	rep := Report{Partition: p}
 	dbPath := filepath.Join(dir, dbFile)
 	if _, err := os.Stat(dbPath); err != nil {
 		return rep, &notFoundError{path: dbPath}
@@ -78,10 +141,10 @@ func Run(ctx context.Context, dir string, fast bool) (Report, error) {
 	}
 	defer func() { _ = tx.Rollback() }() // the error paths; the clean one closes below
 
-	if err := stage0(ctx, tx, &rep, fast); err != nil {
+	if err := stage0(ctx, tx, &rep, p); err != nil {
 		return rep, err
 	}
-	if err := stage1(ctx, tx, dir, &rep, fast); err != nil {
+	if err := stage1(ctx, tx, dir, &rep, p); err != nil {
 		return rep, err
 	}
 	// The verdict is fully computed in memory. Rendering it is output, not
@@ -90,12 +153,16 @@ func Run(ctx context.Context, dir string, fast bool) (Report, error) {
 	return rep, nil
 }
 
-// stage0 is the container check: quick_check (--fast) or integrity_check
-// (full) — neither covers foreign keys, so foreign_key_check runs in both
-// (§7; INV-010/288/544). A structural failure here is red.
-func stage0(ctx context.Context, db schema.Queryer, rep *Report, fast bool) error {
+// stage0 is the container check: quick_check (--fast and --install) or
+// integrity_check (full) — neither covers foreign keys, so foreign_key_check
+// runs in both (§7; INV-010/288/544). A structural failure here is red.
+//
+// `--install` takes the cheap pragma for the same reason `--fast` does, one
+// step removed: a corrupt container makes every `meta` read untrustworthy,
+// and the partition's whole subject is six `meta` rows.
+func stage0(ctx context.Context, db schema.Queryer, rep *Report, p Partition) error {
 	pragma, label := "integrity_check", "integrity_check"
-	if fast {
+	if p != Full {
 		pragma, label = "quick_check", "quick_check"
 	}
 	var verdict string
@@ -130,9 +197,15 @@ func stage0(ctx context.Context, db schema.Queryer, rep *Report, fast bool) erro
 // DBOnly's R6–R9/R12, plus the pure-SQL advisory R10), R15 and R17 — which
 // fetches by SQL and judges in Go, and joins the fast set on the same
 // grounds: cheap, serialization-free, no filesystem/git access; full verify
-// adds the serialization (R1), filesystem (R2, R3), git (R5) and the
-// remaining advisory (R11, R13, R16) rules.
-func stage1(ctx context.Context, db schema.Queryer, dir string, rep *Report, fast bool) error {
+// adds the serialization (R1), filesystem (R2, R3, R18), git (R5) and the
+// remaining advisory (R11, R13, R16) rules. --install leaves this path
+// entirely — see stage1Install — because its subset is not a prefix of
+// either of the other two.
+func stage1(ctx context.Context, db schema.Queryer, dir string, rep *Report, p Partition) error {
+	if p == Install {
+		return stage1Install(ctx, db, dir, rep)
+	}
+	fast := p == Fast
 	r4, err := rules.R4(ctx, db)
 	if err != nil {
 		return fmt.Errorf("verify: %w", err)
@@ -178,7 +251,8 @@ func stage1(ctx context.Context, db schema.Queryer, dir string, rep *Report, fas
 		{"R2", func() ([]rules.Violation, error) { return r2(ctx, db, dir) }},
 		{"R3", func() ([]rules.Violation, error) { return r3(ctx, db, dir) }},
 		{"R5", func() ([]rules.Violation, error) { return r5(ctx, db, dir) }},
-		{"R11", func() ([]rules.Violation, error) { return r11(ctx, dir) }},
+		{"R11", func() ([]rules.Violation, error) { return r11Gated(ctx, db, dir) }},
+		{"R18", func() ([]rules.Violation, error) { return r18(ctx, db, dir) }},
 		{"R13", func() ([]rules.Violation, error) { return r13(ctx, db) }},
 		{"R16", func() ([]rules.Violation, error) { return r16(ctx, db) }},
 	} {

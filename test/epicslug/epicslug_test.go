@@ -184,6 +184,20 @@ func runScript(t *testing.T, prefixed bool) ([]string, string) {
 // compares, and it reaches no timestamp.
 var stamp = regexp.MustCompile(`\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}Z)?`)
 
+// bodyDigest matches the v2 header's body_sha256 field, which is a licensed
+// difference for exactly the reason a timestamp is: the digest covers every
+// byte after the header line, timestamps included, so two runs made at two
+// instants digest differently even when they are otherwise identical.
+// Masking it keeps this test comparing the thing it is about — the spelling
+// of the epic reference — rather than re-asserting that SHA-256 is sensitive
+// to its input. It applies to the DUMP only; no verb prints the digest.
+var bodyDigest = regexp.MustCompile(`body_sha256=[0-9a-f]{64}`)
+
+// normalizeDump masks both licensed differences in one place.
+func normalizeDump(s string) string {
+	return bodyDigest.ReplaceAllString(stamp.ReplaceAllString(s, "<stamp>"), "body_sha256=<digest>")
+}
+
 func TestBothSpellingsAreOneInvocation(t *testing.T) {
 	bare, bareDump := runScript(t, false)
 	prefixed, prefixedDump := runScript(t, true)
@@ -193,7 +207,7 @@ func TestBothSpellingsAreOneInvocation(t *testing.T) {
 		assert.Equalf(t, stamp.ReplaceAllString(bare[i], "<stamp>"), stamp.ReplaceAllString(prefixed[i], "<stamp>"),
 			"step %d %v: stdout differs between the two spellings", i, steps[i].args)
 	}
-	assert.Equal(t, stamp.ReplaceAllString(bareDump, "<stamp>"), stamp.ReplaceAllString(prefixedDump, "<stamp>"),
+	assert.Equal(t, normalizeDump(bareDump), normalizeDump(prefixedDump),
 		"the two spellings left different tracked dumps")
 
 	// The prefix reaches no column. `epics.slug` and `stories.epic` hold the

@@ -47,6 +47,27 @@ func goodDump(t *testing.T) []byte {
 	return text
 }
 
+// restamped rewrites the header's body_sha256 over the body that follows
+// it. From schema v2 the digest is the door's OUTERMOST check (§8.5 step 1),
+// so a hand-edited dump is refused there before the door under test can
+// speak; re-stamping is what a test author's edit and a serializer's write
+// have in common, and it keeps every case below asserting the door it names.
+// The digest's OWN cases are the ones that deliberately skip it.
+func restamped(text string) string {
+	header, body, found := strings.Cut(text, "\n")
+	if !found {
+		return text
+	}
+	fields := strings.Fields(header)
+	for i, f := range fields {
+		if strings.HasPrefix(f, dump.BodyDigestField+"=") {
+			fields[i] = dump.BodyDigestField + "=" + dump.BodyDigest(body)
+		}
+	}
+
+	return strings.Join(fields, " ") + "\n" + body
+}
+
 // wantRefused parses (and, if parsing succeeds, builds) and demands the
 // ErrRefused family.
 func wantRefused(t *testing.T, text []byte, wantSub string) {
@@ -124,31 +145,33 @@ func TestLoad(t *testing.T) {
 			`INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, created_at, updated_at)` +
 				` VALUES (1, 0x41, 'OPEN', '', '', NULL, NULL, 'd', 'd');`,
 		} {
-			wantRefused(t, []byte(text+evil+"\n"), "refused")
+			wantRefused(t, []byte(restamped(text+evil+"\n")), "refused")
 		}
 	})
 
 	t.Run("header-version-selects-parser-before-meta", func(t *testing.T) {
 		t.Parallel()
-		// A header claiming v2 must refuse BEFORE any data parsing — the
-		// meta row deeper in the file never gets a say. The refusal message
-		// is the forward-only one, not a meta mismatch, which proves order.
+		// A header claiming a version NEWER than this binary must refuse
+		// BEFORE any data parsing — the meta row deeper in the file never
+		// gets a say. The refusal message is the forward-only one, not a meta
+		// mismatch, which proves order. The fixture moved from 2 to 3 when
+		// the binary itself became v2: it names one past the binary, always.
 		text := string(goodDump(t))
-		bumped := strings.Replace(text, "schema_version=1", "schema_version=2", 1)
+		bumped := strings.Replace(text, "schema_version=2", "schema_version=3", 1)
 		wantRefused(t, []byte(bumped), "requires a newer binary")
 	})
 
 	t.Run("header-meta-version-mismatch-refused", func(t *testing.T) {
 		t.Parallel()
-		// Header says v1; the meta ROW says v2. Grammar-valid, must refuse.
+		// Header says v2; the meta ROW says v3. Grammar-valid, must refuse.
 		text := string(goodDump(t))
 		mismatched := strings.Replace(text,
-			`INSERT INTO meta (key, value) VALUES ('schema_version', '1');`,
-			`INSERT INTO meta (key, value) VALUES ('schema_version', '2');`, 1)
+			`INSERT INTO meta (key, value) VALUES ('schema_version', '2');`,
+			`INSERT INTO meta (key, value) VALUES ('schema_version', '3');`, 1)
 		if mismatched == text {
 			t.Fatal("meta row not found to tamper")
 		}
-		wantRefused(t, []byte(mismatched), "meta row says 2")
+		wantRefused(t, []byte(restamped(mismatched)), "meta row says 3")
 	})
 
 	t.Run("missing-required-meta-row-refused", func(t *testing.T) {
@@ -159,7 +182,7 @@ func TestLoad(t *testing.T) {
 		if gone == text {
 			t.Fatal("boundary meta row not found to remove")
 		}
-		wantRefused(t, []byte(gone), "events_archived_through")
+		wantRefused(t, []byte(restamped(gone)), "events_archived_through")
 	})
 
 	t.Run("loaded-db-carries-stamped-version", func(t *testing.T) {
@@ -189,7 +212,7 @@ func TestLoad(t *testing.T) {
 		if gapped == text {
 			t.Fatal("events row not found")
 		}
-		db := buildFrom(t, []byte(gapped))
+		db := buildFrom(t, []byte(restamped(gapped)))
 		if _, err := db.ExecContext(t.Context(),
 			`INSERT INTO events (at, entity, event) VALUES ('d', '#1', 'create')`); err != nil {
 			t.Fatal(err)
@@ -211,7 +234,7 @@ func TestLoad(t *testing.T) {
 		forged := strings.Replace(text,
 			`INSERT INTO meta (key, value) VALUES ('events_archived_through', '0');`,
 			`INSERT INTO meta (key, value) VALUES ('events_archived_through', '5');`, 1)
-		wantRefused(t, []byte(forged), "R9")
+		wantRefused(t, []byte(restamped(forged)), "R9")
 	})
 
 	t.Run("trailless-terminal-aborts-before-rename", func(t *testing.T) {
@@ -225,7 +248,7 @@ func TestLoad(t *testing.T) {
 		if forged == text {
 			t.Fatal("task row not found to forge")
 		}
-		wantRefused(t, []byte(forged), "R12")
+		wantRefused(t, []byte(restamped(forged)), "R12")
 	})
 
 	t.Run("load-lands-by-rename", func(t *testing.T) {
@@ -237,7 +260,7 @@ func TestLoad(t *testing.T) {
 		forged := strings.Replace(text,
 			`INSERT INTO meta (key, value) VALUES ('events_archived_through', '0');`,
 			`INSERT INTO meta (key, value) VALUES ('events_archived_through', '5');`, 1)
-		d, err := load.Parse([]byte(forged))
+		d, err := load.Parse([]byte(restamped(forged)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -308,7 +331,7 @@ func TestLoad(t *testing.T) {
 			if string(bad) == text {
 				t.Fatalf("%s: mutation did not apply", name)
 			}
-			wantRefused(t, bad, "refused")
+			wantRefused(t, []byte(restamped(string(bad))), "refused")
 		}
 	})
 

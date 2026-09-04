@@ -573,18 +573,20 @@ func TestSetStatusScreensBlankGivenNote(t *testing.T) {
 	}
 }
 
-// TestInReviewExitTriggerStillAdmitsWhitespace asserts the residue this
-// amendment accepts as OPEN (task #172, Fork A). `tasks_inreview_exit_note`
-// tests NEW.status_note against the empty string — bare equality — so a whitespace-only
-// verdict written by a path that is NOT the verb still passes the schema
-// tooth. Changing the trigger to `TRIM(...)` is a schema-text change and
-// §8.5 requires the dump's DDL block to byte-equal the compiled-in canonical
-// DDL, so it is parked against the first §8.6 schema-version bump.
+// TestInReviewExitTriggerRefusesAWhitespaceOnlyVerdict asserts the residue
+// task #172 accepted as OPEN, now CLOSED at schema v2 (task #261).
+// `tasks_inreview_exit_note` tests `TRIM(NEW.status_note) = ”`, so a
+// whitespace-only verdict written by a path that is NOT the verb is refused
+// by the schema tooth exactly as an empty one is. The edit was schema text —
+// §8.5 requires a dump's DDL block to byte-equal the compiled-in canonical
+// DDL — so it could move only with the first §8.6 schema-version bump, which
+// is where it moved.
 //
-// This case exists so the residue is a MEASURED fact rather than a prose
-// claim: if the trigger is later tightened or loosened, the suite says so
-// instead of letting the accepted gap change size unnoticed.
-func TestInReviewExitTriggerStillAdmitsWhitespace(t *testing.T) {
+// The case keeps its place rather than being deleted: the gap it kept
+// measurable is the gap that closed, so the closure is now as measured as
+// the gap was. No verb's behaviour changes — the verb path has refused a
+// blank verdict since rev 3.93 — what rose is the raw-UPDATE floor.
+func TestInReviewExitTriggerRefusesAWhitespaceOnlyVerdict(t *testing.T) {
 	t.Parallel()
 
 	db := taskDB(t)
@@ -594,19 +596,19 @@ func TestInReviewExitTriggerStillAdmitsWhitespace(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := db.ExecContext(t.Context(),
-		`UPDATE tasks SET status = 'OPEN', status_note = '   ' WHERE id = 1`); err != nil {
-		t.Fatalf("the trigger's non-emptiness test is documented as bare equality; a raw "+
-			"whitespace-only verdict was expected to PASS it. If this now refuses, the "+
-			"parked TRIM edit landed and the accepted residue must be re-recorded: %v", err)
+		`UPDATE tasks SET status = 'OPEN', status_note = '   ' WHERE id = 1`); err == nil {
+		t.Fatal("a raw whitespace-only verdict must be refused by tasks_inreview_exit_note from schema v2 on")
 	}
-	// And the absent note is still refused, so the tooth itself is intact.
-	if _, err := db.ExecContext(t.Context(),
-		`UPDATE tasks SET status = 'IN-REVIEW', status_note = 'a verdict' WHERE id = 1`); err != nil {
-		t.Fatal(err)
-	}
+	// The absent note is still refused, so the tooth itself is intact.
 	if _, err := db.ExecContext(t.Context(),
 		`UPDATE tasks SET status = 'OPEN', status_note = '' WHERE id = 1`); err == nil {
 		t.Fatal("an EMPTY verdict must still be refused by tasks_inreview_exit_note")
+	}
+	// And a real verdict still passes: the tooth refuses blankness, not
+	// every exit.
+	if _, err := db.ExecContext(t.Context(),
+		`UPDATE tasks SET status = 'OPEN', status_note = 'the owner said so' WHERE id = 1`); err != nil {
+		t.Fatalf("a real verdict must still leave IN-REVIEW: %v", err)
 	}
 }
 

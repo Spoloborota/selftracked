@@ -29,6 +29,16 @@
 //     class is pinned here so that a future change which starts refusing
 //     it, or which widens the hole, is visible as a diff in this file.
 //
+// From schema v2 the header carries `body_sha256` over everything after the
+// header line, so the door's OUTERMOST check now catches every body mutation
+// before the specific door the class attacks can speak. A suite that let it
+// do so would collapse into one assertion repeated thirty times, so the
+// harness RE-STAMPS the header digest after each mutation and each class
+// still meets the door it names. The digest itself keeps its own classes,
+// marked probesDigest, which are the ones that skip the re-stamp — including
+// the two that pin what the digest closed: a one-byte body edit and the
+// dropped data line that used to be §8.5's accepted residue.
+//
 // The control case at the top of the table is the fixture itself,
 // unmutated: a suite whose harness could never succeed would report every
 // class as refused and look green.
@@ -54,7 +64,11 @@ import (
 // a serializer change that renames a column or reorders a table breaks the
 // anchor loudly instead of turning a class into a no-op.
 const (
-	firstInsertPrefix = "INSERT INTO meta (key, value) VALUES ('events_archived_through'"
+	// The first data line of any dump: `meta` is the first table and the
+	// serializer orders it by key, so from schema v2 the first row is
+	// adopt.binary_channel and not events_archived_through — the ordering
+	// fact T_1's re-sort exists for, visible here as an anchor that moved.
+	firstInsertPrefix = "INSERT INTO meta (key, value) VALUES ('adopt.binary_channel'"
 	linkPrefix        = "INSERT INTO task_links ("
 	tasksPrefix       = "INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, " +
 		"created_at, updated_at) "
@@ -91,6 +105,11 @@ type class struct {
 	// wantMsg is a substring the refusal must carry. It pins WHICH door
 	// refused, which is the half a bare "some error" assertion loses.
 	wantMsg string
+	// probesDigest opts the class OUT of the harness's header re-stamp: its
+	// subject IS the v2 header's body_sha256, so a mutation that re-stamped
+	// the digest would be testing nothing. Every other class re-stamps —
+	// see the harness note above mutationClasses.
+	probesDigest bool
 }
 
 func TestSerializerMutationsRefuseAtTheLoadDoor(t *testing.T) {
@@ -108,6 +127,9 @@ func TestSerializerMutationsRefuseAtTheLoadDoor(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			mutated := c.mutate(fixture{t: t}, valid)
 			require.NotEqual(t, valid, mutated, "the mutation changed nothing; the class is not testing anything")
+			if !c.probesDigest {
+				mutated = restampDigest(mutated)
+			}
 
 			got, err := loadAndRedump(t, mutated)
 			switch c.want {
@@ -152,7 +174,7 @@ func mutationClasses() []class {
 			name: "header-schema-version-field-removed",
 			why:  "§8.1: the header's version selects the parser before any data is read",
 			mutate: func(f fixture, valid string) string {
-				return f.replaceOnce(valid, "schema_version=1 ", "")
+				return f.replaceOnce(valid, "schema_version=2 ", "")
 			},
 			want: refused, wantMsg: "missing or malformed header line",
 		},
@@ -160,7 +182,7 @@ func mutationClasses() []class {
 			name: "header-schema-version-newer-than-this-binary",
 			why:  "§8.6 is forward-only: a newer dump is refused, never guessed at",
 			mutate: func(f fixture, valid string) string {
-				return f.replaceOnce(valid, "schema_version=1 ", "schema_version=99 ")
+				return f.replaceOnce(valid, "schema_version=2 ", "schema_version=99 ")
 			},
 			want: refused, wantMsg: "requires a newer binary",
 		},
@@ -168,7 +190,7 @@ func mutationClasses() []class {
 			name: "header-schema-version-unparseable",
 			why:  "§8.5: the version is an integer or the dump is refused",
 			mutate: func(f fixture, valid string) string {
-				return f.replaceOnce(valid, "schema_version=1 ", "schema_version=x ")
+				return f.replaceOnce(valid, "schema_version=2 ", "schema_version=x ")
 			},
 			want: refused, wantMsg: "unparseable schema_version",
 		},
@@ -377,9 +399,9 @@ func mutationClasses() []class {
 			why:  "§8.5 step 4a: the meta row must agree with the header that steered the parser",
 			mutate: func(f fixture, valid string) string {
 				return f.replaceOnce(valid,
-					"VALUES ('schema_version', '1')", "VALUES ('schema_version', '2')")
+					"VALUES ('schema_version', '2')", "VALUES ('schema_version', '3')")
 			},
-			want: refused, wantMsg: "meta row says 2",
+			want: refused, wantMsg: "meta row says 3",
 		},
 		{
 			name: "meta-config-value-outside-its-domain",
@@ -414,7 +436,7 @@ func mutationClasses() []class {
 			name: "header-version-with-a-leading-zero",
 			why:  "the header's version is read with Atoi and re-emitted from the meta row",
 			mutate: func(f fixture, valid string) string {
-				return f.replaceOnce(valid, "schema_version=1 ", "schema_version=01 ")
+				return f.replaceOnce(valid, "schema_version=2 ", "schema_version=02 ")
 			},
 			want: acceptedIdentical,
 		},
@@ -427,6 +449,11 @@ func mutationClasses() []class {
 			want: acceptedIdentical,
 		},
 		{
+			// The §8.5 residue as it now stands: the digest closes it against
+			// ACCIDENT, not against an author who recomputes the digest
+			// alongside the edit. This class IS that author — the re-stamp
+			// the harness applies is exactly the forgery step — so the hole
+			// stays measurable and its ceiling stays stated.
 			name: "data-line-dropped",
 			why:  "no rule reads a `relates` edge, and the door has no external truth to miss it against",
 			mutate: func(f fixture, valid string) string {
@@ -436,7 +463,76 @@ func mutationClasses() []class {
 			},
 			want: acceptedDifferent,
 		},
+
+		// ---- the v2 header digest (§8.1, §8.5 step 1) ----
+		{
+			name: "data-line-dropped-without-restamping",
+			why:  "§8.5 step 1: from v2 the header's body_sha256 closes the dropped-row residue against accident",
+			mutate: func(f fixture, valid string) string {
+				line := f.lineWithPrefix(valid, "INSERT INTO task_links (")
+
+				return f.replaceOnce(valid, line+"\n", "")
+			},
+			want: refused, wantMsg: "the dump body was modified after it was written",
+			probesDigest: true,
+		},
+		{
+			name: "body-literal-rewritten-without-restamping",
+			why:  "§8.5 step 1: the digest sees a rewritten literal, which no row count could",
+			mutate: func(f fixture, valid string) string {
+				return f.replaceOnce(valid, "'the fixture epic'", "'the FIXTURE epic'")
+			},
+			want: refused, wantMsg: "the dump body was modified after it was written",
+			probesDigest: true,
+		},
+		{
+			name: "header-body-digest-field-removed",
+			why:  "§8.1: body_sha256 is part of the v2 header GRAMMAR, not an optional annotation",
+			mutate: func(f fixture, valid string) string {
+				return f.replaceOnce(valid, " "+dump.BodyDigestField+"="+digestOf(f, valid), "")
+			},
+			want: refused, wantMsg: "header carries no body_sha256",
+			probesDigest: true,
+		},
 	}
+}
+
+// digestOf is the digest the fixture's own header carries, read back from
+// the body rather than from the header, so the removal class above cannot
+// silently delete a field that was not there.
+func digestOf(f fixture, text string) string {
+	f.t.Helper()
+	_, body, found := strings.Cut(text, "\n")
+	if !found {
+		f.t.Fatalf("%v: the fixture has no header line", errFixtureDrift)
+	}
+
+	return dump.BodyDigest(body)
+}
+
+// restampDigest recomputes the header's body_sha256 over the text that
+// follows it, leaving every other header field as the mutation left it. A
+// header that carries no digest field — the classes that mangle the header
+// itself — is returned unchanged: this helper repairs one field, it does not
+// re-synthesize a header.
+func restampDigest(text string) string {
+	header, body, found := strings.Cut(text, "\n")
+	if !found {
+		return text
+	}
+	fields := strings.Fields(header)
+	stamped := false
+	for i, f := range fields {
+		if strings.HasPrefix(f, dump.BodyDigestField+"=") {
+			fields[i] = dump.BodyDigestField + "=" + dump.BodyDigest(body)
+			stamped = true
+		}
+	}
+	if !stamped {
+		return text
+	}
+
+	return strings.Join(fields, " ") + "\n" + body
 }
 
 // ---- the harness ----

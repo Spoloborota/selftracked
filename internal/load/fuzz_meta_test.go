@@ -8,9 +8,10 @@ import (
 	"github.com/Spoloborota/selftracked/internal/load"
 )
 
-// FuzzLoadDoorMeta fuzzes §8.5's door over `meta` — the closed schema-v1
-// key set and the three configuration value domains (step 4 parts (b) and
-// (c)) — which §16's mandate covers along with the rest of the boundary:
+// FuzzLoadDoorMeta fuzzes §8.5's door over `meta` — the closed key set of
+// the dump's OWN schema version and the configuration value domains (step 4
+// parts (b) and (c)) — which §16's mandate covers along with the rest of the
+// boundary:
 // the key vocabulary is the half the grammar whitelist deliberately does
 // not constrain, so it gets its own generative pressure.
 //
@@ -25,8 +26,8 @@ import (
 //
 // The invariant is totality plus soundness in one direction that can be
 // re-derived independently of the door's own code: a dump whose `meta`
-// carries a key outside the five MUST be refused, and an accepted dump's
-// configuration integers MUST be canonical decimals.
+// carries a key outside its own version's closed set MUST be refused, and an
+// accepted dump's configuration integers MUST be canonical decimals.
 func FuzzLoadDoorMeta(f *testing.F) {
 	for _, seed := range metaDoorSeeds(string(seedDump(f))) {
 		f.Add(seed)
@@ -107,7 +108,7 @@ func metaDoorInvariant(t *testing.T, input string) {
 			continue
 		}
 		key, isText := ins.Values[0].(string)
-		if !isText || !load.MetaKeysV1[key] {
+		if !isText || !metaKeysFor(d.Version)[key] {
 			if verdict == nil {
 				t.Fatalf("the door admitted the meta key %q", ins.Values[0])
 			}
@@ -152,10 +153,11 @@ func metaDoorSeeds(valid string) []string {
 	return append(seeds, grammarSeedFamily(valid)...)
 }
 
-// metaSeedFamily is TC-LOAD-35: meta key/value mutations — keys outside
-// the schema-v1 five, duplicated and missing required keys, a header/row
-// version disagreement, and out-of-domain and pre-canonical values for the
-// three configuration keys.
+// metaSeedFamily is TC-LOAD-35: meta key/value mutations — keys outside the
+// dump's own closed set (the schema-v2 eleven for a current dump), duplicated
+// and missing required keys, a header/row version disagreement, and
+// out-of-domain and pre-canonical values for the configuration keys and for
+// the six adoption keys' closed vocabularies.
 func metaSeedFamily(valid string) []string {
 	text := []byte(valid)
 	mutations := [][2]string{
@@ -182,6 +184,13 @@ func metaSeedFamily(valid string) []string {
 		{"production_globs", ""},
 		{"production_globs", "   "},
 		{"production_globs", "internal/** cmd/**"},
+		// The adoption keys: an unknown one in the namespace, a value
+		// outside a closed vocabulary, a lawful value, and the empty seed
+		// the door must admit because `init` writes it.
+		{"adopt.nonesuch", "x"},
+		{"adopt.gitignore", "sideloaded"},
+		{"adopt.gitignore", "merged"},
+		{"adopt.gitignore", ""},
 	}
 	seeds := make([]string, 0, len(mutations)+5)
 	seeds = append(seeds, valid)
@@ -194,7 +203,7 @@ func metaSeedFamily(valid string) []string {
 		valid+metaLinePrefix+"'schema_version', '1');\n",
 		removeMetaLine(valid, "schema_version"),
 		removeMetaLine(valid, keyEventsBoundary),
-		string(withMetaRow(text, "schema_version", "2")),
+		string(withMetaRow(text, "schema_version", "3")),
 	)
 
 	return seeds
@@ -249,4 +258,16 @@ func removeMetaLine(valid, key string) string {
 	}
 
 	return strings.Join(kept, "\n")
+}
+
+// metaKeysFor is the invariant's OWN statement of which set a dump's
+// declared version is judged by, re-derived here rather than imported from
+// the door: a property that asked the door which keys it admits would be
+// asserting the door against itself.
+func metaKeysFor(version int) map[string]bool {
+	if version >= 2 {
+		return load.MetaKeysV2
+	}
+
+	return load.MetaKeysV1
 }

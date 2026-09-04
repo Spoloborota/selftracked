@@ -202,10 +202,16 @@ func TestPrimeDivergenceReportReadsOneInstant(t *testing.T) {
 // TestPrimeDivergencePoolControlTears is obligation 1's negative control,
 // driven deterministically rather than probabilistically: the same
 // serialization run against the POOL, with a writer landing between the
-// header and the tables, produces a dump whose tasks high-water disagrees
+// TABLES and the header, produces a dump whose tasks high-water disagrees
 // with the rows the same pass serialized — bytes that equal no committed
 // state — and which therefore differs from the tracked dump. That is the
 // true the generated pre-commit turns into a non-bypassable abort.
+//
+// The writer lands after the tasks table and before the header because from
+// schema v2 the serializer builds the BODY first and prepends the header:
+// the digest is taken over what follows the header line, so the header
+// cannot be written before it exists (§8.1). The tear is the same tear,
+// observed from the other side — the high-water is now the LATE read.
 func TestPrimeDivergencePoolControlTears(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
@@ -219,9 +225,12 @@ func TestPrimeDivergencePoolControlTears(t *testing.T) {
 	defer func() { _ = db.Close() }()
 
 	// The header's three statements and the archive boundary are
-	// QueryRowContext; every table read is QueryContext. Landing the write
-	// before the first table read puts it after the high-water was taken.
-	q := &writeAtQuery{inner: db, at: 1, dbPath: dbPath, t: t}
+	// QueryRowContext; every table read is QueryContext, in the serializer's
+	// table order (meta, path_dictionary, epics, epic_criteria, tasks, …).
+	// Landing the write before the SIXTH table read puts it after the tasks
+	// rows were read and before the header takes the high-water.
+	const afterTasks = 6
+	q := &writeAtQuery{inner: db, at: afterTasks, dbPath: dbPath, t: t}
 	regen, err := dump.Serialize(context.Background(), q)
 	if err != nil {
 		t.Fatalf("Serialize on the pool: %v", err)
@@ -230,11 +239,11 @@ func TestPrimeDivergencePoolControlTears(t *testing.T) {
 		t.Fatal("the control never landed its write")
 	}
 	header, _, _ := strings.Cut(string(regen), "\n")
-	if !strings.Contains(header, "tasks=1") {
+	if !strings.Contains(header, "tasks=2") {
 		t.Fatalf("the control did not tear at the header: %q", header)
 	}
-	if n := strings.Count(string(regen), "\nINSERT INTO tasks "); n != 2 {
-		t.Fatalf("the control serialized %d task rows against a high-water of 1", n)
+	if n := strings.Count(string(regen), "\nINSERT INTO tasks "); n != 1 {
+		t.Fatalf("the control serialized %d task rows against a high-water of 2", n)
 	}
 	if string(regen) == string(tracked) {
 		t.Fatal("the torn pass matched the tracked dump, so the control proves nothing")

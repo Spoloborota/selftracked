@@ -50,6 +50,9 @@ expectexit 0 selftracked verify
 expectexit 0 selftracked epic create longy --goal 'the unbounded column'
 exec sh craft.sh
 grep '^INSERT INTO epics .*Z{600}Z{600}.\);$' .selftracked/dump.sql
+# The v2 header carries body_sha256 over everything after it (§8.1), so a
+# dump crafted through the shell is re-stamped before the door reads it.
+restampdump
 expectexit 0 selftracked load --force
 
 # 1200 runes reach stdout whole, in both renderings and on both verbs, with

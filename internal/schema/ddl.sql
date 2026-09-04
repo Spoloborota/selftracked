@@ -1,4 +1,4 @@
--- selftracked schema, version 1.
+-- selftracked schema, version 2.
 --
 -- Verbatim from the specification's §5. This file is the single compiled-in
 -- source: the serializer emits it into every dump, and the loader refuses a
@@ -12,7 +12,13 @@
 -- active_verb) are written solely by their owning verbs/machinery.
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID;
 -- Configuration keys (production_globs 'internal/** cmd/**', idle_days '14',
--- prime_cap '20') are edited only via `config`. 'active_verb' is
+-- prime_cap '20') are edited only via `config`. A SECOND population arrives
+-- with schema v2: the six adoption-record keys adopt.binary_channel,
+-- adopt.gitignore, adopt.instruction_host, adopt.sql_denial,
+-- adopt.session_delivery and adopt.hooks_mode, each with a closed value
+-- vocabulary (§6.2) and each seeded by `init` at the EMPTY string, which
+-- means "no choice recorded", cannot be written back through `config set`,
+-- and is what §7's R19 reads. 'active_verb' is
 -- transaction-internal: written
 -- and deleted by `epic close` INSIDE its own transaction (crash ⇒ rollback
 -- removes it), and the serializer additionally excludes the key defensively,
@@ -280,7 +286,7 @@ CREATE TRIGGER tasks_transition BEFORE UPDATE OF status ON tasks
 CREATE TRIGGER tasks_inreview_exit_note BEFORE UPDATE OF status ON tasks
   WHEN OLD.status='IN-REVIEW'
    AND NEW.status IN ('OPEN','NEEDS-TRIAGE','DONE','WONT-DO','DUPLICATE')
-   AND NEW.status_note = ''
+   AND TRIM(NEW.status_note) = ''
   BEGIN SELECT RAISE(ABORT,'leaving IN-REVIEW requires the owner verdict in --note'); END;
 
 CREATE TRIGGER stories_transition BEFORE UPDATE OF status ON stories

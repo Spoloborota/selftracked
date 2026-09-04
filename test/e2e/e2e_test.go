@@ -28,6 +28,8 @@ import (
 	"github.com/rogpeppe/go-internal/testscript"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/Spoloborota/selftracked/internal/dump"
 )
 
 // binaryName is the §6.1 command name the scenarios call. The strk alias is
@@ -159,12 +161,13 @@ func TestScripts(t *testing.T) {
 			return nil
 		},
 		Cmds: map[string]func(ts *testscript.TestScript, neg bool, args []string){
-			"expectexit": expectExit,
-			"gitsha":     gitSHA,
-			"metaline":   metaLine,
-			"pathrow":    pathRow,
-			"repeat":     repeatVar,
-			"storyrow":   storyRow,
+			"expectexit":  expectExit,
+			"gitsha":      gitSHA,
+			"metaline":    metaLine,
+			"pathrow":     pathRow,
+			"repeat":      repeatVar,
+			"restampdump": restampDumpCmd,
+			"storyrow":    storyRow,
 		},
 	})
 }
@@ -273,7 +276,63 @@ func metaLine(ts *testscript.TestScript, neg bool, args []string) {
 	if !replaced {
 		lines = append(lines, line)
 	}
-	ts.Check(os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600))
+	writeCraftedDump(ts, path, strings.Join(lines, "\n")+"\n")
+}
+
+// writeCraftedDump writes a hand-crafted dump back, RE-STAMPING the v2
+// header's body_sha256 over the body it is about to write (§8.1). From
+// schema v2 the digest is the load door's outermost check, so a scenario
+// that mutated the serializer's output without re-stamping would be refused
+// at the digest and would never reach the door it is written about. That is
+// the digest's stated ceiling in action: it stops accidents, not an author
+// who recomputes it — and these scenarios ARE that author.
+func writeCraftedDump(ts *testscript.TestScript, path, text string) {
+	ts.Check(os.WriteFile(path, []byte(restampDump(text)), 0o600))
+}
+
+// restampDump recomputes the header's body_sha256 over everything after the
+// header line. A header with no such field — a v1 dump, or one a scenario
+// mangled on purpose — is returned unchanged: this repairs one field, it
+// does not synthesize a header.
+func restampDump(text string) string {
+	header, body, found := strings.Cut(text, "\n")
+	if !found {
+		return text
+	}
+	fields := strings.Fields(header)
+	stamped := false
+	for i, f := range fields {
+		if strings.HasPrefix(f, dump.BodyDigestField+"=") {
+			fields[i] = dump.BodyDigestField + "=" + dump.BodyDigest(body)
+			stamped = true
+		}
+	}
+	if !stamped {
+		return text
+	}
+
+	return strings.Join(fields, " ") + "\n" + body
+}
+
+// restampDumpCmd is the script command `restampdump [path]`, for a scenario
+// that crafts its dump through the shell (sed, a here-doc) rather than
+// through the commands above. It defaults to the tracked dump.
+func restampDumpCmd(ts *testscript.TestScript, neg bool, args []string) {
+	if neg || len(args) > 1 {
+		ts.Fatalf("usage: restampdump [path]")
+	}
+	rel := filepath.Join(".selftracked", "dump.sql")
+	if len(args) == 1 {
+		rel = args[0]
+	}
+	path := ts.MkAbs(rel)
+	text, err := os.ReadFile(path)
+	ts.Check(err)
+	stamped := restampDump(string(text))
+	if stamped == string(text) {
+		ts.Fatalf("restampdump: %s carries no %s field to re-stamp", rel, dump.BodyDigestField)
+	}
+	ts.Check(os.WriteFile(path, []byte(stamped), 0o600))
 }
 
 // metaDelete drops one `meta` row from the tracked dump.
@@ -297,7 +356,7 @@ func metaDelete(ts *testscript.TestScript, key string) {
 	if !dropped {
 		ts.Fatalf("metaline -delete: the dump carries no %q row", key)
 	}
-	ts.Check(os.WriteFile(path, []byte(strings.Join(kept, "\n")+"\n"), 0o600))
+	writeCraftedDump(ts, path, strings.Join(kept, "\n")+"\n")
 }
 
 // pathRow plants a `path_dictionary` row in the tracked dump, in the
@@ -346,7 +405,7 @@ func pathRow(ts *testscript.TestScript, neg bool, args []string) {
 		ts.Fatalf("pathrow: the dump holds no path_dictionary rows to sort against")
 	}
 	lines = slices.Insert(lines, at, line)
-	ts.Check(os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600))
+	writeCraftedDump(ts, path, strings.Join(lines, "\n")+"\n")
 }
 
 // storyRow crafts a dump: it REPLACES the `stories` row of (epic, id) in the
@@ -389,7 +448,7 @@ func storyRow(ts *testscript.TestScript, neg bool, args []string) {
 	if !replaced {
 		ts.Fatalf("storyrow: the dump carries no %s/%s row", args[0], args[1])
 	}
-	ts.Check(os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600))
+	writeCraftedDump(ts, path, strings.Join(lines, "\n")+"\n")
 }
 
 // repeatVar binds an environment variable to UNIT repeated COUNT times, so a

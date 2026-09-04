@@ -31,7 +31,7 @@ cp .selftracked/dump.sql $WORK/legitimate.sql
 metaline active_verb epic-close
 expectexit 2 selftracked load --force
 stderr '"code":"refused"'
-stderr 'meta key .*active_verb.* is outside the closed schema-v1 set'
+stderr 'meta key .*active_verb.* is outside the closed schema-v2 set'
 
 cp $WORK/legitimate.sql .selftracked/dump.sql
 

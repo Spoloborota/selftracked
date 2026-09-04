@@ -58,7 +58,7 @@ var wantObjects = []string{
 //
 // Updating this constant is how a schema change is declared deliberate. If
 // it moved and you did not mean to change the schema, the change is the bug.
-const wantDDLDigest = "2f292df0675264c9f64e59a36e02ba485cbda55739911df0eab0b7a70552779b"
+const wantDDLDigest = "7b6f6b2e7ba1ec55fa9a01a4a88e752fd2dc924c3341c94f383728f478668695"
 
 // wantColumns is every table's column list, in declaration order, written
 // out rather than derived — the same fixed-point discipline as wantObjects,

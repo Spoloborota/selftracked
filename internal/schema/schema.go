@@ -25,7 +25,7 @@ var ddl string
 
 // Version is the schema version this binary compiles in. A dump declaring a
 // higher version is refused rather than guessed at.
-const Version = 1
+const Version = 2
 
 // ApplicationID is the file-identity magic ("STRK"); §8.5's loader stamps
 // it onto a rebuilt database, since dumps carry no PRAGMAs.
@@ -37,7 +37,7 @@ const ApplicationID = 1398035019
 // rather than silently used. Both numbers are literal because PRAGMA takes no
 // placeholders and a constant string cannot carry injection;
 // TestStampMatchesTheConstants is what keeps the literal from going stale.
-const stampSQL = "PRAGMA application_id = 1398035019; PRAGMA user_version = 1;"
+const stampSQL = "PRAGMA application_id = 1398035019; PRAGMA user_version = 2;"
 
 // ErrNotEmpty is returned when Create is given a database that already
 // carries schema objects — overwriting one silently would destroy data.
@@ -158,13 +158,27 @@ func Create(ctx context.Context, db *sql.DB) error {
 }
 
 // seedRows are the meta rows a new database is born with: the system rows
-// the machinery owns, and the configuration keys with their defaults.
+// the machinery owns, the configuration keys with their defaults, and — from
+// schema v2 — the six adoption-record keys at the EMPTY seed (§9).
+//
+// The adoption keys are seeded rather than defaulted, and the seeding is not
+// optional: `config set` can only UPDATE a row, never create one, so a key
+// `init` does not seed is a key no verb can ever write. The empty value is
+// the honest one — `init` prints the activation recipe and cannot know
+// whether the operator followed it — and it is the one value `config set`
+// refuses, which is what makes it §7's R19 subject rather than a choice.
 var seedRows = [][2]string{
 	{"schema_version", strconv.Itoa(Version)},
 	{"events_archived_through", "0"},
 	{"production_globs", "internal/** cmd/**"},
 	{"idle_days", "14"},
 	{"prime_cap", "20"},
+	{"adopt.binary_channel", ""},
+	{"adopt.gitignore", ""},
+	{"adopt.instruction_host", ""},
+	{"adopt.sql_denial", ""},
+	{"adopt.session_delivery", ""},
+	{"adopt.hooks_mode", ""},
 }
 
 func seedMeta(ctx context.Context, db *sql.DB) error {

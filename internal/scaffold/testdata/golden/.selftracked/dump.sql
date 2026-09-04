@@ -1,5 +1,5 @@
--- selftracked dump schema_version=1 tasks=0 artifacts=0
--- selftracked schema, version 1.
+-- selftracked dump schema_version=2 tasks=0 artifacts=0 body_sha256=4ab78c9be9c99f2db484ce94372e04494008dfa374ec2d003d337b5576f3759a
+-- selftracked schema, version 2.
 --
 -- Verbatim from the specification's §5. This file is the single compiled-in
 -- source: the serializer emits it into every dump, and the loader refuses a
@@ -13,7 +13,13 @@
 -- active_verb) are written solely by their owning verbs/machinery.
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID;
 -- Configuration keys (production_globs 'internal/** cmd/**', idle_days '14',
--- prime_cap '20') are edited only via `config`. 'active_verb' is
+-- prime_cap '20') are edited only via `config`. A SECOND population arrives
+-- with schema v2: the six adoption-record keys adopt.binary_channel,
+-- adopt.gitignore, adopt.instruction_host, adopt.sql_denial,
+-- adopt.session_delivery and adopt.hooks_mode, each with a closed value
+-- vocabulary (§6.2) and each seeded by `init` at the EMPTY string, which
+-- means "no choice recorded", cannot be written back through `config set`,
+-- and is what §7's R19 reads. 'active_verb' is
 -- transaction-internal: written
 -- and deleted by `epic close` INSIDE its own transaction (crash ⇒ rollback
 -- removes it), and the serializer additionally excludes the key defensively,
@@ -281,7 +287,7 @@ CREATE TRIGGER tasks_transition BEFORE UPDATE OF status ON tasks
 CREATE TRIGGER tasks_inreview_exit_note BEFORE UPDATE OF status ON tasks
   WHEN OLD.status='IN-REVIEW'
    AND NEW.status IN ('OPEN','NEEDS-TRIAGE','DONE','WONT-DO','DUPLICATE')
-   AND NEW.status_note = ''
+   AND TRIM(NEW.status_note) = ''
   BEGIN SELECT RAISE(ABORT,'leaving IN-REVIEW requires the owner verdict in --note'); END;
 
 CREATE TRIGGER stories_transition BEFORE UPDATE OF status ON stories
@@ -321,11 +327,17 @@ CREATE VIEW v_ready AS
 CREATE VIEW v_backlog AS
   SELECT id, '#'||id AS ref, title, status, status_note, parked, epic
   FROM tasks WHERE status <> 'LABEL' ORDER BY id;
+INSERT INTO meta (key, value) VALUES ('adopt.binary_channel', '');
+INSERT INTO meta (key, value) VALUES ('adopt.gitignore', '');
+INSERT INTO meta (key, value) VALUES ('adopt.hooks_mode', '');
+INSERT INTO meta (key, value) VALUES ('adopt.instruction_host', '');
+INSERT INTO meta (key, value) VALUES ('adopt.session_delivery', '');
+INSERT INTO meta (key, value) VALUES ('adopt.sql_denial', '');
 INSERT INTO meta (key, value) VALUES ('events_archived_through', '0');
 INSERT INTO meta (key, value) VALUES ('idle_days', '14');
 INSERT INTO meta (key, value) VALUES ('prime_cap', '20');
 INSERT INTO meta (key, value) VALUES ('production_globs', 'internal/** cmd/**');
-INSERT INTO meta (key, value) VALUES ('schema_version', '1');
+INSERT INTO meta (key, value) VALUES ('schema_version', '2');
 INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('adr', '', 'docs/decisions', 0, '');
 INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('report', '', 'work/reports', 0, '');
 INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('research', '', 'docs/research', 0, '');

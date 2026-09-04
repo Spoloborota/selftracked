@@ -17,21 +17,23 @@ import (
 	"github.com/Spoloborota/selftracked/internal/rules"
 )
 
-// Verb returns the §6.2 `verify [--quiet] [--fast]` catalog entry. Its
-// contract is a stub cross-reference to §7 (INV-272); the rules live here.
+// Verb returns the §6.2 `verify [--quiet] [--fast] [--install]` catalog
+// entry. Its contract is a stub cross-reference to §7 (INV-272); the rules
+// live here.
 func Verb() cli.Verb {
-	var quiet, fast bool
+	var quiet, fast, install bool
 	return cli.Verb{
 		Name: "verify",
 		Subs: []cli.Sub{{
 			Arity: 0,
-			Usage: "verify [--quiet] [--fast] [--json]",
+			Usage: "verify [--quiet] [--fast] [--install] [--json]",
 			Flags: func(fs *flag.FlagSet) {
 				fs.BoolVar(&quiet, "quiet", false, "suppress the report; exit code only")
 				fs.BoolVar(&fast, "fast", false, "pre-commit partition: pure-SQL rules + R15 only")
+				fs.BoolVar(&install, "install", false, "install partition: R11, R18 and R19 only, no data rule")
 			},
 			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
-				return run(e, quiet, fast)
+				return run(e, quiet, fast, install)
 			},
 		}},
 	}
@@ -40,8 +42,21 @@ func Verb() cli.Verb {
 // run executes verify and maps its outcome to the §6.1 exit contract: a
 // non-empty red set is a refusal (exit 1); advisory findings never change
 // the exit; a missing tracker is a refusal; anything else is infrastructure.
-func run(e *cli.Env, quiet, fast bool) error {
-	rep, err := Run(context.Background(), instanceDir, fast)
+//
+// `--fast` and `--install` together is a VERB-BODY refusal at exit 1 carrying
+// `usage` (§6.1): both flags are registered BoolVars that parse cleanly, and
+// only the verb body knows they name two rule subsets where the run has one
+// — the dispatcher cannot see it, so this is not an argv guard's exit 2.
+func run(e *cli.Env, quiet, fast, install bool) error {
+	if fast && install {
+		return &cli.CodedError{
+			Code: "usage",
+			Message: "--fast and --install are two partitions and cannot be combined; " +
+				"--fast is the pre-commit partition, --install the install partition — run one",
+			Status: 1,
+		}
+	}
+	rep, err := Run(context.Background(), instanceDir, partitionOf(fast, install))
 	if err != nil {
 		var nf *notFoundError
 		if errors.As(err, &nf) {
@@ -139,21 +154,44 @@ func ruleNumber(name string) (int, bool) {
 	return n, true
 }
 
-func mode(fast bool) string {
-	if fast {
-		return "--fast"
+// partitionOf maps the two selector flags to the partition. The impossible
+// combination is refused above, so the three-valued result is total.
+func partitionOf(fast, install bool) Partition {
+	switch {
+	case install:
+		return Install
+	case fast:
+		return Fast
 	}
-	return "full"
+	return Full
 }
 
 func emitText(w io.Writer, rep Report) {
+	// The --install partition prints a line per `adopt.*` key first — what it
+	// FOUND, not only what failed — then R11's own per-hook lines, R11 being
+	// per-hook rather than per-key. The R18/R19 findings are already in these
+	// lines, so the red/advisory walk below skips them rather than saying the
+	// same thing twice.
+	for _, v := range rep.Install {
+		_, _ = fmt.Fprintf(w, "%s %s: %s\n", v.Verdict, v.Key, v.Detail)
+	}
 	for _, v := range rep.Red {
+		if perKeyRule(v.Rule) && len(rep.Install) > 0 {
+			continue
+		}
 		_, _ = fmt.Fprintf(w, "FAIL %s: %s\n", v.Rule, v.Message)
 	}
 	for _, v := range rep.Advisory {
 		_, _ = fmt.Fprintf(w, "warn %s: %s\n", v.Rule, v.Message)
 	}
-	_, _ = fmt.Fprintf(w, "verify %s: %d violation(s), %d advisory\n", mode(rep.Fast), len(rep.Red), len(rep.Advisory))
+	_, _ = fmt.Fprintf(w, "verify %s: %d violation(s), %d advisory\n",
+		rep.Partition, len(rep.Red), len(rep.Advisory))
+}
+
+// perKeyRule reports whether a finding is already carried by the per-key
+// install report.
+func perKeyRule(rule string) bool {
+	return rule == ruleR18 || rule == ruleR19
 }
 
 // jsonFinding is verify's stable machine shape — rules.Violation has no
@@ -165,18 +203,48 @@ type jsonFinding struct {
 	Severity string `json:"severity"`
 }
 
+// jsonOK is one non-failing install finding: the partition reports what it
+// found, so a key that passed or has no predicate is data too. It carries an
+// `element` rather than a message because its subject is always one key.
+type jsonOK struct {
+	Rule    string `json:"rule"`
+	Element string `json:"element"`
+	Detail  string `json:"detail"`
+}
+
 func emitJSON(w io.Writer, rep Report) {
 	out := struct {
 		Fast     bool          `json:"fast"`
+		Install  bool          `json:"install"`
 		Red      []jsonFinding `json:"red"`
 		Advisory []jsonFinding `json:"advisory"`
-	}{Fast: rep.Fast, Red: findings(rep.Red, "red"), Advisory: findings(rep.Advisory, "advisory")}
+		OK       []jsonOK      `json:"ok"`
+	}{
+		Fast:     rep.Partition == Fast,
+		Install:  rep.Partition == Install,
+		Red:      findings(rep.Red, "red"),
+		Advisory: findings(rep.Advisory, "advisory"),
+		OK:       okFindings(rep.Install),
+	}
 	b, err := json.Marshal(out)
 	if err != nil {
 		// Unreachable for this closed struct; the exit code still speaks.
 		return
 	}
 	_, _ = fmt.Fprintf(w, "%s\n", b)
+}
+
+// okFindings is the install report's non-failing half, empty as [] rather
+// than null so a caller can index it without a nil check.
+func okFindings(vs []InstallVerdict) []jsonOK {
+	out := make([]jsonOK, 0, len(vs))
+	for _, v := range vs {
+		if v.Failed() {
+			continue
+		}
+		out = append(out, jsonOK{Rule: v.Rule, Element: v.Key, Detail: v.Verdict + ": " + v.Detail})
+	}
+	return out
 }
 
 func findings(vs []rules.Violation, severity string) []jsonFinding {

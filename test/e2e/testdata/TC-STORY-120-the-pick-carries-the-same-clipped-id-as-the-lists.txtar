@@ -22,6 +22,9 @@ expectexit 0 selftracked story ready longid S1
 # 31-character id, then seat it. Every other row is the serializer's own.
 exec sh -c 'sed "s/S1\\([^0-9]\\)/S1234567890123456789012345678901\\1/g" .selftracked/dump.sql > dump.long && cp dump.long .selftracked/dump.sql'
 grep 'S1234567890123456789012345678901' .selftracked/dump.sql
+# The v2 header carries body_sha256 over everything after it (§8.1), so a
+# dump crafted through the shell is re-stamped before the door reads it.
+restampdump
 expectexit 0 selftracked load --force
 
 # One bound, one behaviour: ready[] and next.id carry the same clipped value.

@@ -116,16 +116,44 @@ func TestSerializer(t *testing.T) {
 		db := fresh(t)
 		seed(t, db)
 		before, _, _ := strings.Cut(serialize(t, db), "\n")
-		if !strings.Contains(before, "schema_version=1") ||
+		if !strings.Contains(before, "schema_version=2") ||
 			!strings.Contains(before, "tasks=2") || !strings.Contains(before, "artifacts=1") {
 			t.Fatalf("header %q lacks version or high-water fields", before)
 		}
-		// Bump ONLY events and worklog seq: the header must not move.
+		// Bump ONLY events and worklog seq: the HUMAN-READABLE fields must
+		// not move. body_sha256 is the one field that must, and §8.1 states
+		// that exception deliberately — the seq rule keeps a field out of the
+		// header when it buys nothing, and the digest buys the body's
+		// integrity.
 		exec1(t, db, `INSERT INTO events (at, entity, event) VALUES ('d', '#2', 'create')`)
 		exec1(t, db, `INSERT INTO worklog (epic, seq, story, date, state) VALUES ('e', 2, 'S1', 'd', 'DONE')`)
 		after, _, _ := strings.Cut(serialize(t, db), "\n")
-		if before != after {
+		if headerWithoutDigest(before) != headerWithoutDigest(after) {
 			t.Fatalf("header changed on a seq-only write:\n%q\n%q", before, after)
+		}
+		if before == after {
+			t.Fatalf("body_sha256 did not move on a write that changed the body: %q", after)
+		}
+	})
+
+	t.Run("header-body-digest-covers-everything-after-the-header-line", func(t *testing.T) {
+		t.Parallel()
+		db := fresh(t)
+		seed(t, db)
+		text := serialize(t, db)
+		header, body, found := strings.Cut(text, "\n")
+		if !found {
+			t.Fatalf("no header line in %q", text)
+		}
+		want := "body_sha256=" + dump.BodyDigest(body)
+		if !strings.Contains(header, want) {
+			t.Fatalf("header %q does not carry %s", header, want)
+		}
+		// The digest is the LAST field, so a reader that greps the two
+		// human-readable high-water fields still matches (§8.1 fixes the
+		// order for exactly that reason).
+		if !strings.HasSuffix(header, want) {
+			t.Fatalf("body_sha256 is not the last header field: %q", header)
 		}
 	})
 
@@ -359,4 +387,19 @@ func TestSerializer(t *testing.T) {
 			t.Fatal("two runs over one database differ")
 		}
 	})
+}
+
+// headerWithoutDigest is the header line with its body_sha256 field removed
+// — the part §8.1 requires to stay put across a write that touched only the
+// events and worklog sequences.
+func headerWithoutDigest(header string) string {
+	var kept []string
+	for f := range strings.FieldsSeq(header) {
+		if strings.HasPrefix(f, "body_sha256=") {
+			continue
+		}
+		kept = append(kept, f)
+	}
+
+	return strings.Join(kept, " ")
 }

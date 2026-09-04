@@ -246,7 +246,7 @@ The catalog, with signatures:
     directory exists — create it and put a tracked file in it, or a clone
     arrives without it.) ·
     `paths move CLASS[@SCOPE] NEWROOT [--with-files]`
-  - `config ls` · `config set <production_globs|idle_days|prime_cap> VALUE`
+  - `config ls` · `config set <production_globs|idle_days|prime_cap|adopt.binary_channel|adopt.gitignore|adopt.instruction_host|adopt.sql_denial|adopt.session_delivery|adopt.hooks_mode> VALUE`
 - **Maintenance & state:** `prime` (the session-start read) ·
   `verify [--fast] [--quiet]` · `log <ref> [--limit N]` ·
   `stale [--since REF]` · `dump [--stdout]` · `load [--force]` · `state` ·

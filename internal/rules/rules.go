@@ -356,7 +356,7 @@ func refExists(ctx context.Context, db schema.Queryer, r ref.Ref) (bool, error) 
 // r9: sqlite_sequence ≥ MAX(id) per AUTOINCREMENT table (only when the
 // table has rows; an absent sequence row counts as 0), and the archive
 // boundary is present, a non-negative integer, and exactly 0 in schema v1
-// — no verb can write it, so any other value is the raw-SQL tamper
+// and v2 — no verb can write it, so any other value is the raw-SQL tamper
 // signature (§8.2).
 func r9(ctx context.Context, db schema.Queryer) ([]Violation, error) {
 	var out []Violation
@@ -392,7 +392,7 @@ func r9(ctx context.Context, db schema.Queryer) ([]Violation, error) {
 	return append(out, boundary...), nil
 }
 
-// boundaryViolation is R9's second clause: in schema v1 the archive
+// boundaryViolation is R9's second clause: in schema v1 and v2 the archive
 // boundary must be present and the exact byte-string "0". §8.2's tamper
 // argument is TEXTUAL — the only value any verb writes is the canonical
 // "0" seed, so ANY other spelling is the raw-SQL signature. A numeric test
@@ -413,7 +413,7 @@ func boundaryViolation(ctx context.Context, db schema.Queryer) ([]Violation, err
 		return []Violation{{
 			Rule: "R9",
 			Message: "meta.events_archived_through = " + raw.String +
-				`; must be exactly "0" in schema v1 — any other value is the raw-SQL tamper signature`,
+				`; must be exactly "0" in schema v1 and v2 — any other value is the raw-SQL tamper signature`,
 		}}, nil
 	}
 	return nil, nil

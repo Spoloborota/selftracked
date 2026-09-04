@@ -1,5 +1,5 @@
--- selftracked dump schema_version=1 tasks=264 artifacts=35
--- selftracked schema, version 1.
+-- selftracked dump schema_version=2 tasks=267 artifacts=35 body_sha256=2bb5deb838f0b06252f2f37152e01f3ff5c8042b8e818d19ce3a988a80471fb5
+-- selftracked schema, version 2.
 --
 -- Verbatim from the specification's §5. This file is the single compiled-in
 -- source: the serializer emits it into every dump, and the loader refuses a
@@ -13,7 +13,13 @@
 -- active_verb) are written solely by their owning verbs/machinery.
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID;
 -- Configuration keys (production_globs 'internal/** cmd/**', idle_days '14',
--- prime_cap '20') are edited only via `config`. 'active_verb' is
+-- prime_cap '20') are edited only via `config`. A SECOND population arrives
+-- with schema v2: the six adoption-record keys adopt.binary_channel,
+-- adopt.gitignore, adopt.instruction_host, adopt.sql_denial,
+-- adopt.session_delivery and adopt.hooks_mode, each with a closed value
+-- vocabulary (§6.2) and each seeded by `init` at the EMPTY string, which
+-- means "no choice recorded", cannot be written back through `config set`,
+-- and is what §7's R19 reads. 'active_verb' is
 -- transaction-internal: written
 -- and deleted by `epic close` INSIDE its own transaction (crash ⇒ rollback
 -- removes it), and the serializer additionally excludes the key defensively,
@@ -281,7 +287,7 @@ CREATE TRIGGER tasks_transition BEFORE UPDATE OF status ON tasks
 CREATE TRIGGER tasks_inreview_exit_note BEFORE UPDATE OF status ON tasks
   WHEN OLD.status='IN-REVIEW'
    AND NEW.status IN ('OPEN','NEEDS-TRIAGE','DONE','WONT-DO','DUPLICATE')
-   AND NEW.status_note = ''
+   AND TRIM(NEW.status_note) = ''
   BEGIN SELECT RAISE(ABORT,'leaving IN-REVIEW requires the owner verdict in --note'); END;
 
 CREATE TRIGGER stories_transition BEFORE UPDATE OF status ON stories
@@ -321,11 +327,17 @@ CREATE VIEW v_ready AS
 CREATE VIEW v_backlog AS
   SELECT id, '#'||id AS ref, title, status, status_note, parked, epic
   FROM tasks WHERE status <> 'LABEL' ORDER BY id;
+INSERT INTO meta (key, value) VALUES ('adopt.binary_channel', '');
+INSERT INTO meta (key, value) VALUES ('adopt.gitignore', '');
+INSERT INTO meta (key, value) VALUES ('adopt.hooks_mode', '');
+INSERT INTO meta (key, value) VALUES ('adopt.instruction_host', '');
+INSERT INTO meta (key, value) VALUES ('adopt.session_delivery', '');
+INSERT INTO meta (key, value) VALUES ('adopt.sql_denial', '');
 INSERT INTO meta (key, value) VALUES ('events_archived_through', '0');
 INSERT INTO meta (key, value) VALUES ('idle_days', '14');
 INSERT INTO meta (key, value) VALUES ('prime_cap', '20');
 INSERT INTO meta (key, value) VALUES ('production_globs', 'internal/** cmd/**');
-INSERT INTO meta (key, value) VALUES ('schema_version', '1');
+INSERT INTO meta (key, value) VALUES ('schema_version', '2');
 INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('adr', '', 'docs/decisions', 0, '');
 INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('report', '', 'work/reports', 0, '');
 INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('research', '', 'docs/research', 0, '');
@@ -640,6 +652,9 @@ INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, created
 INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, created_at, updated_at) VALUES (262, 'No gate compares spec §11.1''s quoted SessionStart command with the scaffold template and its golden', 'OPEN', 'Surfaced 2026-09-03 by the drafter of openspec/changes/the-hook-warns-when-it-is-not-active: check-hook-fence.sh covers only §9''s pre-commit quote, and check-installed-copies.sh names .claude/settings.json as a pair it must NOT compare, so the three copies of the SessionStart command (spec §11.1, internal/scaffold/templates/claude_settings.json, its golden) drift unnoticed. Whether §11.1 joins the fence table is a §16 question; decide when that amendment is applied (the applier edits all three in one pass either way).', '', NULL, 'pilot-rework', '2026-09-03T22:19:17Z', '2026-09-03T22:19:17Z');
 INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, created_at, updated_at) VALUES (263, 'post-commit hook: unquoted $globs loop pathname-expands production_globs, so the untracked-production-commit warning never fires when the glob''s directory exists', 'NEEDS-TRIAGE', 'Found 2026-09-03 by a real end-to-end walkthrough in a scratch adopter repository (report kept locally, untracked). internal/scaffold/templates/hooks/post-commit:23 ''for g in $globs'' word-splits the config value and the shell then pathname-expands each word: a stored ''internal/**'' becomes ''internal/<existing subdir>'' before the case pattern sees it, so the warning is skipped whenever the directory exists. Reproduced twice with sh -x on macOS /bin/sh (bash 3.2 in sh mode). Fix candidate: ''set -f'' around the loop (or IFS-split without expansion). The spec quotes this script verbatim (section 9) and the golden at internal/scaffold/testdata/golden mirrors it - amendment flow; add a TC that exercises a glob whose directory exists.', '', NULL, NULL, '2026-09-03T22:27:17Z', '2026-09-03T22:27:17Z');
 INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, created_at, updated_at) VALUES (264, 'Adopter-experience observations from the 2026-09-03 end-to-end walkthrough (13 items) - triage into tasks or reject', 'NEEDS-TRIAGE', 'Source: a real run of init -> create -> link -> epic/story/worklog -> set-status DONE -> hook activation -> commit in a scratch adopter repository (Russian report kept locally, untracked; each item cites its step). Items as reported by the walkthrough agent, not yet re-verified: tasks have no in-work status; refusals print JSON even without --json and expose the SQLite extended code (1811); the file-not-found refusal truncates the path; ''worklog add 1'' reads 1 as an epic slug; STATE.md escapes && as \&\&; events rows do not store the target status of a transition; plus seven smaller notes. Triage each: a real defect gets its own task, a design choice gets a one-line rejection citing the spec.', '', NULL, NULL, '2026-09-03T22:27:17Z', '2026-09-03T22:27:17Z');
+INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, created_at, updated_at) VALUES (265, 'Record this repository''s own adopt.* choices so verify --install is green on the self-hosted tracker', 'NEEDS-TRIAGE', 'After the schema v2 landing verify --install reports six R19 findings here: the self-hosted tracker has never recorded its adoption choices. Establish each from disk (binary channel, gitignore merge, instruction host, SQL denial, session delivery, hooks mode) and config set them; the values must be facts about this repository, not guesses. Until then verify --install is red here by design and full verify stays green.', '', NULL, 'pilot-rework', '2026-09-04T00:33:20Z', '2026-09-04T00:33:20Z');
+INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, created_at, updated_at) VALUES (266, 'HydrateCorpus scanned NULL columns into a named any and failed on every tracker with a NULL dup_of/epic/corrects - live-DB hydration was unreachable', 'DONE', 'Fixed in the schema v2 landing commit (internal/load/steps.go HydrateCorpus scans through sql.NullString-equivalents; TC-MIG-14 drives it).', '', NULL, 'pilot-rework', '2026-09-04T00:33:27Z', '2026-09-04T00:45:21Z');
+INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, created_at, updated_at) VALUES (267, 'The meta-gate over verify''s rule severities is partition-blind after the --install partition (TC-OBS-146)', 'NEEDS-TRIAGE', 'Found by the fresh-context verifier of the schema v2 landing: internal/verify/verify.go keys advisory severities per partition (map[string][]Partition, R11 in Full and Fast) while the meta-gate''s hand-written counterpart in internal/verify/verify_test.go is a flat map[string]bool and declared_rules_test.go returns an id set only, so R11''s per-partition severity - the landing''s own novel behaviour - is invisible to the both-directions comparison TC-OBS-146 promises. Covered behaviourally by TC-HOOKS-58 (install_test.go). Fix: make the gate''s declared side partition-keyed and compare per partition; a test-design change to TC-OBS-146''s row rides it.', '', NULL, 'pilot-rework', '2026-09-04T00:45:21Z', '2026-09-04T00:45:21Z');
 INSERT INTO task_links (from_task, to_task, type, note) VALUES (27, 103, 'relates', 'fixed under');
 INSERT INTO task_links (from_task, to_task, type, note) VALUES (29, 108, 'relates', 'fixed under');
 INSERT INTO task_links (from_task, to_task, type, note) VALUES (34, 98, 'relates', 'fixed under');
@@ -2158,3 +2173,7 @@ INSERT INTO events (seq, at, entity, event, detail) VALUES (1224, '2026-09-03T23
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1225, '2026-09-03T23:20:55Z', 'epic:pilot-rework/S5', 'story', 'start');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1226, '2026-09-03T23:21:02Z', '#232', 'set-status', '');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1227, '2026-09-03T23:21:02Z', '#233', 'set-status', '');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (1228, '2026-09-04T00:33:20Z', '#265', 'create', 'Record this repository''s own adopt.* choices so verify --install is green on the self-hosted tracker; note: After the schema v2 landing verify --install reports six R19 findings here: the self-hosted tracker has never recorded its adoption choices. Establish each from disk (binary channel, gitignore merge, instruction host, SQL denial, session delivery, hooks mode) and config set them; the values must be facts about this repository, not guesses. Until then verify --install is red here by design and full verify stays green.');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (1229, '2026-09-04T00:33:27Z', '#266', 'create', 'HydrateCorpus scanned NULL columns into a named any and failed on every tracker with a NULL dup_of/epic/corrects - live-DB hydration was unreachable; note: Latent defect found and fixed while applying verify-gains-an-install-partition-and-the-schema-moves-to-2 (internal/load/steps.go HydrateCorpus): scanning into *Literal (a named any) fails on NULL, so the migration corpus''s commutativity leg (TC-MIG-14, live DB vs dump reaching the same bytes) could not run. Fixed in the same landing; recorded here because the amendment''s text did not call for it.');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (1230, '2026-09-04T00:45:21Z', '#267', 'create', 'The meta-gate over verify''s rule severities is partition-blind after the --install partition (TC-OBS-146); note: Found by the fresh-context verifier of the schema v2 landing: internal/verify/verify.go keys advisory severities per partition (map[string][]Partition, R11 in Full and Fast) while the meta-gate''s hand-written counterpart in internal/verify/verify_test.go is a flat map[string]bool and declared_rules_test.go returns an id set only, so R11''s per-partition severity - the landing''s own novel behaviour - is invisible to the both-directions comparison TC-OBS-146 promises. Covered behaviourally by TC-HOOKS-58 (install_test.go). Fix: make the gate''s declared side partition-keyed and compare per partition; a test-design change to TC-OBS-146''s row rides it.');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (1231, '2026-09-04T00:45:21Z', '#266', 'set-status', 'Fixed in the schema v2 landing commit (internal/load/steps.go HydrateCorpus scans through sql.NullString-equivalents; TC-MIG-14 drives it).');

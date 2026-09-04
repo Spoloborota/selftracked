@@ -14,13 +14,15 @@ expectexit 0 selftracked paths set workdir docs/research/tmp
 ! stderr 'overlaps'
 
 # Moving a root is a one-row update: the same ref resolves before and
-# after with no artifact-row churn.
+# after with no artifact-row churn. The second removed/added line is the
+# header, which carries body_sha256 from schema v2 and moves on every
+# write (§8.1).
 exec mkdir -p docs/research
 exec touch docs/research/note.md
 expectexit 0 selftracked link 1 research:note.md --role evidence
 cp .selftracked/dump.sql before-move.sql
 expectexit 0 selftracked paths move research docs/library
-dumpdiff before-move.sql .selftracked/dump.sql 1 2
+dumpdiff before-move.sql .selftracked/dump.sql 2 3
 
 # config: closed list, validated values, events-logged.
 expectexit 0 selftracked config ls

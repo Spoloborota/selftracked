@@ -319,7 +319,32 @@ selftracked verify
 
 Then chain the hooks per the printed recipe (subprocess calls added to
 your existing hooks — never `source`), and confirm your own gate still
-passes end to end. Everything `init` and the chaining touched is left
+passes end to end.
+
+Then record what you chose and check it:
+
+```sh
+selftracked config set adopt.hooks_mode chained     # or hooks_path, or none
+selftracked config set adopt.instruction_host claude_md
+selftracked config set adopt.binary_channel go_install
+selftracked config set adopt.gitignore merged
+selftracked config set adopt.sql_denial settings
+selftracked config set adopt.session_delivery settings_hook
+selftracked verify --install    # the install partition: 0 violations
+```
+
+`verify --install` is a **separate partition**, not part of the `verify` you
+ran above: it checks the installation and no tracker data, so a green
+`--install` says nothing about your rows and a green `verify` says nothing
+about your install. Run it **after** chaining, never before — the six
+`adopt.*` keys start empty on a fresh `init`, and an empty key means "no
+choice recorded", which the partition reports as a violation until you record
+one. Each key takes one value from a closed list the refusal prints; there is
+no free-text answer, and no way to write the empty value back. If a later
+refactor removes something you recorded — the settings file replaced, the
+instruction section deleted — plain `verify` goes red on it, because a
+recorded claim that disk contradicts is a defect and not a warning.
+Everything `init` and the chaining touched is left
 for your review as ordinary working-tree changes; commit them when
 satisfied. From here on, state changes go through verbs only — `prime`
 is the session-start read, and the generated `PROMPT.md` carries the
@@ -426,10 +451,16 @@ matches a count-level fidelity table. A round is done when the shape checks
 pass **and** the content has been audited by someone other than the person who
 derived it.
 
-**What enforces what, plainly.** One thing here is executable and the rest is
-not. Part 5 has you add a runnable criterion naming the audit document's path
-to the adoption epic, so `epic close` refuses while that document is missing —
-that is a command, and it checks **existence only**. Whether the audit was
+**What enforces what, plainly.** Two things here are executable and the rest
+is not. Part 5 has you add a runnable criterion naming the audit document's
+path to the adoption epic, so `epic close` refuses while that document is
+missing — that is a command, and it checks **existence only**. The second is
+`selftracked verify --install`, added as a runnable criterion on the same
+epic: it exits 0 only when every `adopt.*` choice is recorded and none is
+contradicted on disk, so an adoption that stopped halfway cannot close its
+own epic. It checks the **install**, not the import: it reads no tracker row,
+and a green `--install` beside a green `verify` are two independent
+statements. Whether the audit was
 honestly conducted, and whether its verdict was right, is a reviewer's
 judgement reading the document and the import story's `gate`/`review` fields.
 Nothing lints this guide, so the rest of this section is discipline you keep,

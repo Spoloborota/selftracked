@@ -409,6 +409,29 @@ func mergeGitignore(root string) error {
 	return nil
 }
 
+// GitignoreEntries returns the template's anchored entries — exactly the
+// non-comment lines mergeGitignore adds, in template order. §7's R18 reads
+// the set from here rather than restating it, so the installer and the rule
+// that judges `adopt.gitignore = merged` can never describe two different
+// sets: a line added to the template is a line R18 starts requiring, with no
+// second edit anywhere.
+func GitignoreEntries() []string {
+	want, err := templates.ReadFile("templates/gitignore")
+	if err != nil {
+		// Unreachable: the file is embedded at build time.
+		return nil
+	}
+	var out []string
+	for line := range strings.SplitSeq(string(want), "\n") {
+		t := strings.TrimSpace(line)
+		if t == "" || strings.HasPrefix(t, "#") {
+			continue
+		}
+		out = append(out, t)
+	}
+	return out
+}
+
 // gitignoreAdditions returns the non-comment lines of want not already
 // present in existing, each newline-terminated (empty if nothing to add).
 func gitignoreAdditions(existing, want []byte) string {

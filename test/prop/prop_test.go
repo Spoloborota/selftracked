@@ -262,7 +262,7 @@ func (w *world) scanPairs(db *sql.DB, query string, add func(k, v string)) {
 func (w *world) invariant(*rapid.T) {
 	w.t.Helper()
 
-	rep, err := verify.Run(context.Background(), instanceDir, true)
+	rep, err := verify.Run(context.Background(), instanceDir, verify.Fast)
 	if err != nil {
 		w.fatalf("verify --fast: %v", err)
 	}
@@ -1310,7 +1310,7 @@ func scenario(rt *rapid.T, base, root string) {
 
 	// The end-of-scenario obligation: the FULL verify — R1's serialization
 	// and loader round trip, R2/R3's filesystem rules, R5's git resolution.
-	rep, err := verify.Run(context.Background(), instanceDir, false)
+	rep, err := verify.Run(context.Background(), instanceDir, verify.Full)
 	if err != nil {
 		w.fatalf("verify (full): %v", err)
 	}
