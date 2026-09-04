@@ -29,8 +29,7 @@ each document states its own.
    proposal itself, no parallel tree), **status** (accepted / applied, and
    the review tier), **ratification** (the owner's ruling, quoted, dated).
    No `tasks.md`, no `design.md`; tracking lives in `.selftracked/`, never
-   in the change directory. (The convention is D-EP15 of the frozen
-   `docs/v0-execution-plan.md`; history only.)
+   in the change directory.
 2. **Every obligation is accounted for.** Added scope needs a tracker record
    (story, task or criteria row) and, if the spec did not ask for it, an
    amendment whose applier re-walks the affected obligations.
@@ -43,35 +42,22 @@ each document states its own.
    proposals; privacy, security and spec deviations are ratified by the
    owner. The installed `critic-ledger` plugin is the only critic procedure
    here (the owner's user-level CLAUDE.md names what it leaves to the
-   owner); every earlier or in-house scheme is retired. The lenses this
+   owner). The lenses this
    repository adds to every round are in `.claude/critic-lenses.md`.
 6. **Commit freely, never push.** Publishing is the owner's act alone: never
    run `git push`, never suggest a workflow whose next step is one.
 
-## Scope discipline
+## Decision forks
 
-The stage or story in progress is the session's goal. Anything outside it —
-the owner's request or your own discovery — is named out loud, then routed:
-under ~15 minutes and unblocking → do it now; otherwise → a tracker task
-(`selftracked create`, `park` if deferred; worth an epic → propose one),
-written immediately, not at the session's end. Switching is the owner's
-explicit choice; on silence, park it and return.
-
-## Decision forks — research first, ask only what survives
-
-A fork between designs, fixes or readings of the spec is never taken
-straight to the owner. First an options research is run, as a dated
-document under `docs/research/`: where the fork came from, what each reading
-costs or breaks, each claim cited `file:line`. Standing principles already
-given: prefer the most general contract over one shaped by a single pilot;
-facing an ambiguous corpus, refuse and ask the author rather than guess. A
-fork the research dissolves (one option left standing; the others
-contradicted by code, an accepted ADR or an earlier ruling) is reported and
-work continues; a fork that
-survives reaches the owner in the format of the owner's user-level
-CLAUDE.md ("Presenting decision forks to me"). In batched mode (the owner's
-choice per epic) the surviving forks are put to the owner in one sitting, and
-an amendment counts as accepted when an independent verifier returns
+The research-first rule is the owner's user-level CLAUDE.md ("Open questions
+and decision forks"). Here it adds: the options research is a dated document
+under `docs/research/`, each claim cited `file:line`; a fork dissolves when
+the other options are contradicted by code, an accepted ADR or an earlier
+ruling; two standing principles are already given — prefer the most general
+contract over one shaped by a single pilot, and facing an ambiguous corpus,
+refuse and ask the author rather than guess. In batched mode (the owner's
+choice per epic) the surviving forks are put to the owner in one sitting,
+and an amendment counts as accepted when an independent verifier returns
 ACCEPTABLE and the text follows the ruled option.
 
 ## Conventions
@@ -79,8 +65,10 @@ ACCEPTABLE and the text follows the ruled option.
 - Everything committed — documentation, code, comments, commit messages,
   quoted decisions — is in English. An owner's ruling given in another
   language is recorded in English by meaning, never pasted verbatim.
-- Research, review and analysis results are dated documents under
-  `docs/research/`, not conversation.
+- A file goes where the path dictionary says (`selftracked paths ls`);
+  anything private goes under `work/local/` (gitignored, see
+  `.claude/README.md`); results of research, review and analysis are dated
+  documents there, not conversation.
 - Durable documents never duplicate state a verb or `STATE.md` can print;
   numbers quoted from the database carry an `as of dump <sha12>` anchor;
   dates come from the clock or git, never from a session's narrative. The
