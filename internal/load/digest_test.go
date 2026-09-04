@@ -97,17 +97,38 @@ func TestBodyDigestRefusesAOneByteMutation(t *testing.T) {
 	if err == nil {
 		t.Fatal("a mutated body was accepted")
 	}
+	// Both HEX VALUES, not just the field name: the operator's next move is
+	// to compare the recomputed digest with the one the header claims, and a
+	// refusal that names neither leaves them nothing to compare. The declared
+	// digest is echoed through the door's own clip, so the assertion asks for
+	// exactly what the diagnostic prints.
+	declaredHeader, mutatedBody, cut := strings.Cut(mutated, "\n")
+	if !cut {
+		t.Fatal("the mutated fixture has no header line")
+	}
+	declared := headerDigestField(t, declaredHeader)
+	actual := dump.BodyDigest(mutatedBody)
+	if declared == actual {
+		t.Fatal("the fixture did not change the body's digest")
+	}
 	for _, want := range []string{
-		"body_sha256=", "the dump body was modified after it was written",
-		"tail -n +2 <dump> | shasum -a 256",
+		dump.BodyDigestField + "=" + clip(declared),
+		"but the body digests to",
+		actual,
+		"the dump body was modified after it was written",
+		dump.BodyDigestRecipe,
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the refusal does not carry %q: %v", want, err)
 		}
 	}
-	// The same text through the VERB, --force included: the destructive path
-	// is the one where an accidentally truncated dump costs everything, so it
-	// is the last place to relax the check.
+
+	// The same text through the VERB, plain and `--force`: the destructive
+	// path is the one where an accidentally truncated dump costs everything,
+	// so it is the last place to relax the check. Both spellings are driven
+	// here and their refusals compared at the EXIT-CODE level, because
+	// "`--force` governs the destination, never what this door accepts" is a
+	// claim about the two runs agreeing and not about either one alone.
 	dir := t.TempDir()
 	inst := filepath.Join(dir, instanceDir)
 	if err := os.MkdirAll(inst, 0o755); err != nil {
@@ -117,13 +138,47 @@ func TestBodyDigestRefusesAOneByteMutation(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(dir)
+	plain := codedRefusal(t, false)
+	forced := codedRefusal(t, true)
+	if plain.Status != forced.Status || plain.Code != forced.Code || plain.Message != forced.Message {
+		t.Fatalf("plain load refused %d/%s (%s), --force refused %d/%s (%s); --force governs the destination, "+
+			"never what this door accepts",
+			plain.Status, plain.Code, plain.Message, forced.Status, forced.Code, forced.Message)
+	}
+}
+
+// codedRefusal runs the load verb in the current working directory and
+// returns the coded refusal it must produce, failing the test on anything
+// else — an exit status other than 2 or a code other than `refused` included.
+func codedRefusal(t *testing.T, force bool) *cli.CodedError {
+	t.Helper()
+
 	var stdout, stderr strings.Builder
 	env := &cli.Env{Stdout: &stdout, Stderr: &stderr}
-	runErr := run(env, true)
+	err := run(env, force)
 	var coded *cli.CodedError
-	if !errors.As(runErr, &coded) || coded.Status != 2 || coded.Code != "refused" {
-		t.Fatalf("load --force on a mutated dump: %v", runErr)
+	if !errors.As(err, &coded) {
+		t.Fatalf("load (force=%v) on a mutated dump: %v", force, err)
 	}
+	if coded.Status != 2 || coded.Code != "refused" {
+		t.Fatalf("load (force=%v) refused %d/%s, want 2/refused", force, coded.Status, coded.Code)
+	}
+
+	return coded
+}
+
+// headerDigestField reads the `body_sha256` value out of a dump header line.
+func headerDigestField(t *testing.T, header string) string {
+	t.Helper()
+
+	for f := range strings.FieldsSeq(header) {
+		if raw, ok := strings.CutPrefix(f, dump.BodyDigestField+"="); ok {
+			return raw
+		}
+	}
+	t.Fatalf("the fixture header carries no %s: %q", dump.BodyDigestField, header)
+
+	return ""
 }
 
 // TC-LOAD-37: a v2 dump whose digest is correct loads, and the digest the

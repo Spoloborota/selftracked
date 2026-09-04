@@ -645,6 +645,27 @@ func gateCases() []gateCase {
 			wantSub: "requires the owner verdict",
 		},
 		{
+			// TC-DB-76: from schema v2 the trigger tests
+			// TRIM(NEW.status_note) = '', so a note made of blanks is the
+			// same absence as an empty one. The case lives in the DDL's own
+			// package because that is where the tooth is: the verb suite
+			// tests what the verb does, and the raw-UPDATE floor is this
+			// corpus's subject.
+			name:    "tasks-inreview-exit-with-a-whitespace-only-note-raises-abort",
+			setup:   func(t *testing.T, db *sql.DB) { t.Helper(); addTask(t, db, "IN-REVIEW", nil) },
+			stmt:    `UPDATE tasks SET status = 'OPEN', status_note = '   ' WHERE id = 1`,
+			wantSub: "requires the owner verdict",
+		},
+		{
+			// The green half of the same tooth: it refuses blankness, not
+			// every exit — without it the case above is satisfied by a
+			// trigger that refuses all IN-REVIEW exits.
+			name:  "tasks-inreview-exit-with-a-real-verdict-is-admitted",
+			setup: func(t *testing.T, db *sql.DB) { t.Helper(); addTask(t, db, "IN-REVIEW", nil) },
+			stmt:  `UPDATE tasks SET status = 'OPEN', status_note = 'the owner said so' WHERE id = 1`,
+			green: true,
+		},
+		{
 			name: "illegal-transition-from-inreview-reports-transition-error-not-note-error",
 			// INV-160: the note trigger's legal-target clause must stay
 			// silent on a matrix-illegal move, so the transition trigger

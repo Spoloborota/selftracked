@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -138,9 +139,20 @@ func TestMigrationCommutesAcrossTheCorpus(t *testing.T) {
 	require.NoError(t, err)
 	viaDump := buildAndSerialize(t, mustMigrate(t, load.CorpusFromDump(parsed)))
 
-	// Source B: the same state hydrated from a LIVE database built at the
-	// old version's grammar, which is the gate's own source.
-	oldDB := buildOldDatabase(t, parsed)
+	// Source B: the same state hydrated from a LIVE database standing at the
+	// OLD version — DDL(1) plus the frozen rows, no transform run — which is
+	// the gate's own source. The transform under test therefore runs once per
+	// source, on two independently materialized corpora, and a regression in
+	// it can separate them (see buildOldDatabase on why that is not free).
+	//
+	// The dump is parsed a SECOND time for this leg rather than reusing
+	// `parsed`: CorpusFromDump regroups the parsed dump's row slices without
+	// copying them, so the chain above — pinSchemaVersion writes into the
+	// `meta` row in place — has already edited `parsed`'s own rows. Sharing
+	// them would seed the live database from a half-migrated corpus.
+	reparsed, err := load.Parse([]byte(old))
+	require.NoError(t, err)
+	oldDB := buildOldDatabase(t, reparsed)
 	hydrated, err := load.HydrateCorpus(t.Context(), oldDB, load.Steps[1].Tables)
 	require.NoError(t, err)
 	viaDB := buildAndSerialize(t, mustMigrate(t, hydrated))
@@ -188,19 +200,75 @@ func buildAndSerialize(t *testing.T, d *load.Dump) string {
 }
 
 // buildOldDatabase materializes the frozen old dump as a database at ITS OWN
-// version, which is what the gate's live-DB source hydrates from. The build
-// runs at the old version's grammar by construction: the parsed dump carries
-// it, and Build replays exactly those rows.
+// version — §8.6's live-DB hydration source — WITHOUT running a transform
+// on the way there.
+//
+// The non-circularity is the whole construction, and it is stated because an
+// earlier version of this helper did not have it: it migrated the corpus
+// first and built the RESULT, so the "live database at its own version" was
+// already at the current version, the migration the caller then ran was a
+// no-op (transformV1 skips keys already present), and both sides of the
+// commutation assertion descended from one transformed corpus — a comparison
+// no transform regression could separate.
+//
+// Here the database is created from the FROZEN DDL(1)
+// (internal/load/ddl_v1.sql, reached as `load.Steps[1].DDL`) and the frozen
+// dump's own rows are inserted verbatim through schema v1's own column
+// lists. Nothing in this function knows what a transform does; the migration
+// under test runs exactly once, in the caller, on the corpus hydrated from
+// this database.
 func buildOldDatabase(t *testing.T, parsed *load.Dump) *sql.DB {
 	t.Helper()
-	migrated := mustMigrate(t, load.CorpusFromDump(parsed))
-	path, err := load.Build(context.Background(), t.TempDir(), migrated)
-	require.NoError(t, err)
-	db, err := schema.OpenRead(path)
+	oldest := corpusVersions[0]
+	step, registered := load.Steps[oldest]
+	require.True(t, registered, "schema v%d carries no registered Step", oldest)
+	columns := make(map[string]string, len(step.Tables))
+	for _, spec := range step.Tables {
+		columns[spec.Name] = spec.Columns
+	}
+
+	db, err := schema.OpenLoadBuild(filepath.Join(t.TempDir(), "old.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
+	_, err = db.ExecContext(t.Context(), step.DDL)
+	require.NoError(t, err, "DDL(%d) must apply as it stood", oldest)
+
+	// The parsed dump's inserts are already in the serializer's FK-safe
+	// table order, so replaying them in order needs no second opinion about
+	// parents and children.
+	for _, ins := range parsed.Inserts {
+		cols, known := columns[ins.Table]
+		require.True(t, known, "table %q is outside schema v%d's whitelist", ins.Table, oldest)
+		args := make([]any, len(ins.Values))
+		for i, v := range ins.Values {
+			args[i] = v
+		}
+		params := strings.TrimSuffix(strings.Repeat("?, ", len(args)), ", ")
+		q := "INSERT INTO " + ins.Table + " (" + cols + ") VALUES (" + params + ")"
+		_, err = db.ExecContext(t.Context(), q, args...)
+		require.NoError(t, err, "a frozen v%d row for %s must land in a v%d database", oldest, ins.Table, oldest)
+	}
+	requireDatabaseIsAtTheOldVersion(t, db, oldest)
 
 	return db
+}
+
+// requireDatabaseIsAtTheOldVersion keeps the live-DB leg honest against a
+// future edit: the database hydration reads must still be the OLD version —
+// its `schema_version` row unmoved and none of the `adopt.*` rows T_1
+// introduces present. Without this guard the leg could quietly go back to
+// hydrating an already-migrated database, and the commutation assertion
+// would go back to comparing a corpus with itself.
+func requireDatabaseIsAtTheOldVersion(t *testing.T, db *sql.DB, version int) {
+	t.Helper()
+	var stamped string
+	require.NoError(t, db.QueryRowContext(t.Context(),
+		`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&stamped))
+	require.Equal(t, strconv.Itoa(version), stamped, "the live-DB source is not at the old version")
+	var adopt int
+	require.NoError(t, db.QueryRowContext(t.Context(),
+		`SELECT count(*) FROM meta WHERE key LIKE 'adopt.%'`).Scan(&adopt))
+	require.Zero(t, adopt, "the live-DB source already carries the rows T_%d is supposed to add", version)
 }
 
 // corpusPair reads one version's two frozen files.

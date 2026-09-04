@@ -45,10 +45,11 @@ func sqlQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
 }
 
-// TestMetaDoorClosedSetMatchesTheSeed pins the door's vocabulary to the
-// keys a fresh instance is actually born with. The set is compiled in
-// literally — a security boundary must not move because a seed list moved
-// — and this is the check that says so out loud when either side changes.
+// TC-META-62. TestMetaDoorClosedSetMatchesTheSeed pins the door's
+// vocabulary to the keys a fresh instance is actually born with. The set is
+// compiled in literally — a security boundary must not move because a seed
+// list moved — and this is the check that says so out loud when either side
+// changes.
 func TestMetaDoorClosedSetMatchesTheSeed(t *testing.T) {
 	t.Parallel()
 

@@ -232,6 +232,10 @@ func TestStampMatchesTheConstants(t *testing.T) {
 	}
 }
 
+// TC-META-61. `init` seeds all six `adopt.*` rows at the empty string
+// alongside the system and configuration keys. The seeding is not optional:
+// `config set` can only UPDATE a row, so a key `init` did not seed is a key
+// no verb can ever write.
 func TestSeededMetaRowsArePresent(t *testing.T) {
 	t.Parallel()
 

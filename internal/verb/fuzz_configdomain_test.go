@@ -102,9 +102,13 @@ func configIntegerDomainInvariant(t *testing.T, value string) {
 	env := &cli.Env{Stdout: &nopWriter{}, Stderr: &nopWriter{}}
 
 	for _, key := range []string{"idle_days", "prime_cap"} {
-		before := storedMeta(t, key)
+		before, beforePresent := storedMeta(t, key)
 		err := configSet(env, []string{key, value})
-		stored := storedMeta(t, key)
+		stored, storedPresent := storedMeta(t, key)
+		if !beforePresent || !storedPresent {
+			t.Fatalf("the %s row must exist before and after config set; before=%v after=%v",
+				key, beforePresent, storedPresent)
+		}
 
 		// The domain, re-derived: a value is canonical decimal exactly when
 		// it survives a parse-and-re-render round trip and is at least 1.
@@ -177,17 +181,26 @@ func checkConfigRefusal(t *testing.T, key, value string, err error) {
 	}
 }
 
-// storedMeta reads back what the `meta` row holds for a key, or "" when the
-// row is absent.
-func storedMeta(t *testing.T, key string) string {
+// storedMeta reads back what the `meta` row holds for a key, and whether the
+// ROW IS THERE AT ALL. The two are reported separately on purpose: the empty
+// string is a value with a meaning of its own — `init`'s "no choice recorded"
+// seed — so folding a missing row into "" would make a refusal that DELETED
+// the row indistinguishable from one that left the seed alone, which is
+// exactly what the `config set` refusal cases assert did not happen.
+func storedMeta(t *testing.T, key string) (string, bool) {
 	t.Helper()
 
 	var value string
+	var present bool
 	err := Read(context.Background(), func(ctx context.Context, db *sql.DB) error {
 		row := db.QueryRowContext(ctx, `SELECT value FROM meta WHERE key = ?`, key)
-		if scanErr := row.Scan(&value); scanErr != nil && !errors.Is(scanErr, sql.ErrNoRows) {
+		switch scanErr := row.Scan(&value); {
+		case errors.Is(scanErr, sql.ErrNoRows):
+			return nil
+		case scanErr != nil:
 			return fmt.Errorf("read back %s: %w", key, scanErr)
 		}
+		present = true
 
 		return nil
 	})
@@ -195,5 +208,5 @@ func storedMeta(t *testing.T, key string) string {
 		t.Fatalf("reading back the %s row: %v", key, err)
 	}
 
-	return value
+	return value, present
 }

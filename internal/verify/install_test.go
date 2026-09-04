@@ -1,6 +1,7 @@
 package verify_test
 
 import (
+	"database/sql"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -10,6 +11,14 @@ import (
 	"github.com/Spoloborota/selftracked/internal/scaffold"
 	"github.com/Spoloborota/selftracked/internal/verify"
 )
+
+// wantAdoptOrder is §6.2's order for the six `adopt.*` keys — the order the
+// `--install` report prints one line per key in, written out once here so a
+// case asserting the order and a case asserting the count cannot drift apart.
+var wantAdoptOrder = []string{
+	"adopt.binary_channel", "adopt.gitignore", "adopt.instruction_host",
+	"adopt.sql_denial", "adopt.session_delivery", "adopt.hooks_mode",
+}
 
 // setAdopt records one adoption choice through raw SQL and refreshes the
 // derived files, the way every other seed in this suite does. The verb path
@@ -60,40 +69,144 @@ func TestInstallPartitionRunsNoDataRule(t *testing.T) {
 	}
 }
 
-// TC-OBS-156: the report prints one line per `adopt.*` key in §6.2's order,
-// whatever the verdict, and carries the strongest verdict that applies.
-func TestInstallReportsOneLinePerKeyInOrder(t *testing.T) {
+// TC-OBS-155 (the Stage 0 half): `--install` runs Stage 0's `quick_check`,
+// not nothing. The partition's whole subject is six `meta` rows, so a corrupt
+// container makes every one of its reads untrustworthy — a green `--install`
+// over a damaged file would be the one report this partition must never
+// print. The discriminator is a physically corrupted page: `--install` must
+// report it under `quick_check`, which is also how the case tells the cheap
+// pragma apart from full `verify`'s `integrity_check`.
+func TestInstallRunsStage0QuickCheck(t *testing.T) {
 	t.Parallel()
 
 	h := newHarness(t)
 	h.recordEverySane()
-	// One key back to the empty seed (R19), one recorded and contradicted
-	// (R18): the report must show all four verdict shapes at once.
-	h.setAdopt("adopt.binary_channel", "")
-	h.setAdopt("adopt.gitignore", "merged") // no .gitignore in this harness
+	// `events` is chosen deliberately: it is a table the `--install`
+	// partition never reads — its Stage 1 touches `meta` and the filesystem
+	// and nothing else — so the file is damaged where Stage 0 looks and
+	// intact where this partition's own six rows live. A green report here
+	// would mean Stage 0 was skipped, not that the file was fine.
+	corruptTablePage(h, "events")
 
 	rep := h.verifyIn(verify.Install)
-	wantKeys := []string{
-		"adopt.binary_channel", "adopt.gitignore", "adopt.instruction_host",
-		"adopt.sql_denial", "adopt.session_delivery", "adopt.hooks_mode",
+	msgs := ruleMessages(rep.Red, "integrity")
+	if len(msgs) == 0 {
+		t.Fatalf("--install must report the corrupt container; red = %v", rep.Red)
 	}
+	for _, msg := range msgs {
+		if !strings.HasPrefix(msg, "quick_check: ") {
+			t.Fatalf("--install must report Stage 0 under quick_check, got %q", msg)
+		}
+	}
+	// The partition's own work still ran on the same pass — Stage 0 files a
+	// finding, it does not abort the run.
+	if len(rep.Install) != len(wantAdoptOrder) {
+		t.Fatalf("--install reported %d per-key lines beside the Stage 0 finding", len(rep.Install))
+	}
+
+	// The same file under full `verify` is red under the EXPENSIVE pragma:
+	// the two partitions differ in WHICH check they run, not in whether
+	// Stage 0 runs at all. verify.Run is called directly here because full
+	// `verify`'s Stage 1 does read the damaged table, so the pass ends in
+	// the infrastructure branch — the Stage 0 verdict is already in the
+	// report by then, which is exactly what this half asserts.
+	full, _ := verify.Run(t.Context(), h.dir, verify.Full)
+	stage0 := ruleMessages(full.Red, "integrity")
+	if len(stage0) == 0 {
+		t.Fatal("full verify must report the corrupt container too")
+	}
+	for _, msg := range stage0 {
+		if !strings.HasPrefix(msg, "integrity_check: ") {
+			t.Fatalf("full verify must report Stage 0 under integrity_check, got %q", msg)
+		}
+	}
+}
+
+// corruptTablePage overwrites the b-tree root page of one table in the
+// tracker's database file. Page 1 — the file header and `sqlite_schema` —
+// is left intact so the file still OPENS and the failure lands where Stage 0
+// looks rather than in verify's infrastructure branch.
+func corruptTablePage(h *harness, table string) {
+	h.t.Helper()
+	var root int
+	h.withDB(func(db *sql.DB) {
+		if err := db.QueryRowContext(h.t.Context(),
+			`SELECT rootpage FROM sqlite_schema WHERE type = 'table' AND name = ?`, table).Scan(&root); err != nil {
+			h.t.Fatalf("read %s's root page: %v", table, err)
+		}
+	})
+	if root < 2 {
+		h.t.Fatalf("%s claims root page %d; page 1 is the file header and is off limits", table, root)
+	}
+	path := filepath.Join(h.dir, "db.sqlite")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	// The page size is the header's big-endian bytes 16..17, where the
+	// value 1 encodes 65536 (the SQLite file format, section 1.3).
+	pageSize := int(raw[16])<<8 | int(raw[17])
+	if pageSize == 1 {
+		pageSize = 65536
+	}
+	start := (root - 1) * pageSize
+	if start+pageSize > len(raw) {
+		h.t.Fatalf("page %d is past the end of a %d-byte file", root, len(raw))
+	}
+	for i := start; i < start+pageSize; i++ {
+		raw[i] = 0xFF
+	}
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+// TC-OBS-156: the report prints one line per `adopt.*` key in §6.2's order,
+// whatever the verdict, and carries the strongest verdict that applies. All
+// four shapes appear in ONE run — `ok` included, which is the shape a report
+// that only listed failures would never print, and the reason this partition
+// answers the detection question as well as the gate one.
+func TestInstallReportsOneLinePerKeyInOrder(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t)
+	writeGitignore(h) // the evidence `adopt.gitignore = merged` claims
+	h.recordEverySane()
+	// One key back to the empty seed (R19), one recorded and corroborated
+	// (ok), one recorded and contradicted (R18); recordEverySane leaves the
+	// remaining three on predicateless values (skip).
+	h.setAdopt("adopt.binary_channel", "")
+	h.setAdopt("adopt.gitignore", "merged")           // and the tree agrees
+	h.setAdopt("adopt.instruction_host", "agents_md") // no AGENTS.md here
+
+	rep := h.verifyIn(verify.Install)
 	gotKeys := make([]string, 0, len(rep.Install))
 	gotVerdicts := make([]string, 0, len(rep.Install))
 	for _, v := range rep.Install {
 		gotKeys = append(gotKeys, v.Key)
 		gotVerdicts = append(gotVerdicts, v.Verdict)
 	}
-	if strings.Join(gotKeys, ",") != strings.Join(wantKeys, ",") {
-		t.Fatalf("per-key lines %v, want §6.2's order %v", gotKeys, wantKeys)
+	if strings.Join(gotKeys, ",") != strings.Join(wantAdoptOrder, ",") {
+		t.Fatalf("per-key lines %v, want §6.2's order %v", gotKeys, wantAdoptOrder)
 	}
-	want := []string{"FAIL R19", "FAIL R18", "skip", "skip", "skip", "skip"}
+	want := []string{"FAIL R19", "ok", "FAIL R18", "skip", "skip", "skip"}
 	if strings.Join(gotVerdicts, ",") != strings.Join(want, ",") {
 		t.Fatalf("verdicts %v, want %v", gotVerdicts, want)
 	}
-	// R19 takes precedence over R18 on the same key: an unrecorded choice is
-	// reported as unrecorded, never as contradicted.
 	if !hasRule(rep.Red, "R19") || !hasRule(rep.Red, "R18") {
 		t.Fatalf("both rules must file findings; red = %v", rep.Red)
+	}
+	// An empty value is R19's alone; R18 never evaluates it. The unrecorded
+	// key must therefore appear in R19's findings and in NO R18 finding —
+	// which is the reachable half of what the two rules divide between them.
+	for _, msg := range ruleMessages(rep.Red, "R18") {
+		if strings.Contains(msg, "adopt.binary_channel") {
+			t.Fatalf("R18 evaluated the empty seed: %q", msg)
+		}
+	}
+	unrecorded := ruleMessages(rep.Red, "R19")
+	if len(unrecorded) != 1 || !strings.Contains(unrecorded[0], "adopt.binary_channel") {
+		t.Fatalf("R19 must file exactly the unrecorded key; got %v", unrecorded)
 	}
 }
 

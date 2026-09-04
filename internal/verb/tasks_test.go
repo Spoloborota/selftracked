@@ -573,14 +573,19 @@ func TestSetStatusScreensBlankGivenNote(t *testing.T) {
 	}
 }
 
-// TestInReviewExitTriggerRefusesAWhitespaceOnlyVerdict asserts the residue
-// task #172 accepted as OPEN, now CLOSED at schema v2 (task #261).
-// `tasks_inreview_exit_note` tests `TRIM(NEW.status_note) = ”`, so a
-// whitespace-only verdict written by a path that is NOT the verb is refused
-// by the schema tooth exactly as an empty one is. The edit was schema text —
-// §8.5 requires a dump's DDL block to byte-equal the compiled-in canonical
-// DDL — so it could move only with the first §8.6 schema-version bump, which
-// is where it moved.
+// inReviewExitAbort is the text `tasks_inreview_exit_note` RAISEs
+// (internal/schema/ddl.sql). Restated here so the case can name the tooth
+// that refused rather than settling for "some error was returned".
+const inReviewExitAbort = "leaving IN-REVIEW requires the owner verdict in --note"
+
+// TC-DB-76. TestInReviewExitTriggerRefusesAWhitespaceOnlyVerdict asserts the
+// residue task #172 accepted as OPEN, now CLOSED at schema v2 (task #261).
+// `tasks_inreview_exit_note` tests `TRIM(NEW.status_note)` against the
+// empty string, so a whitespace-only verdict written by a path that is NOT
+// the verb is refused by the schema tooth exactly as an empty one is. The
+// edit was schema text — §8.5 requires a dump's DDL block to byte-equal
+// the compiled-in canonical DDL — so it could move only with the first §8.6
+// schema-version bump, which is where it moved.
 //
 // The case keeps its place rather than being deleted: the gap it kept
 // measurable is the gap that closed, so the closure is now as measured as
@@ -595,14 +600,29 @@ func TestInReviewExitTriggerRefusesAWhitespaceOnlyVerdict(t *testing.T) {
 		`UPDATE tasks SET status = 'IN-REVIEW', status_note = 'awaiting a verdict' WHERE id = 1`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.ExecContext(t.Context(),
-		`UPDATE tasks SET status = 'OPEN', status_note = '   ' WHERE id = 1`); err == nil {
+	// The refusal is identified by the trigger's OWN message, not merely by
+	// "an error happened": every other tooth on this table raises too, and a
+	// bare err != nil would be satisfied by an illegal-transition abort, a
+	// CHECK, or a typo in the fixture's SQL.
+	_, err := db.ExecContext(t.Context(),
+		`UPDATE tasks SET status = 'OPEN', status_note = '   ' WHERE id = 1`)
+	if err == nil {
 		t.Fatal("a raw whitespace-only verdict must be refused by tasks_inreview_exit_note from schema v2 on")
 	}
-	// The absent note is still refused, so the tooth itself is intact.
-	if _, err := db.ExecContext(t.Context(),
-		`UPDATE tasks SET status = 'OPEN', status_note = '' WHERE id = 1`); err == nil {
+	if !strings.Contains(err.Error(), inReviewExitAbort) {
+		t.Fatalf("the whitespace-only verdict must be refused by tasks_inreview_exit_note (%q); got %v",
+			inReviewExitAbort, err)
+	}
+	// The absent note is still refused, by the same tooth, so the tooth
+	// itself is intact.
+	_, err = db.ExecContext(t.Context(),
+		`UPDATE tasks SET status = 'OPEN', status_note = '' WHERE id = 1`)
+	if err == nil {
 		t.Fatal("an EMPTY verdict must still be refused by tasks_inreview_exit_note")
+	}
+	if !strings.Contains(err.Error(), inReviewExitAbort) {
+		t.Fatalf("the empty verdict must be refused by tasks_inreview_exit_note (%q); got %v",
+			inReviewExitAbort, err)
 	}
 	// And a real verdict still passes: the tooth refuses blankness, not
 	// every exit.
