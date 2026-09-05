@@ -81,6 +81,25 @@ selftracked verify                      # the integrity engine
 
 Every verb takes `--json`; `selftracked <verb> --help` prints its signature.
 
+### One writer at a time
+
+The tracker is a single-writer store by thesis: one live database per
+machine, one deterministic dump tracked in git, and no merge driver for
+`dump.sql` ships or is planned (spec §16 non-goals). Two branches that both
+write the tracker and then merge surface loudly by construction — a textual
+conflict in `dump.sql`, or a duplicate-key refusal from `selftracked load`.
+
+That loudness has a sharp edge: git's own conflict tooling can bypass it.
+Resolving a merge with `git merge -X ours`, or by hand-deleting one side's
+block, produces a clean merge with no conflict at all — and `selftracked
+verify` then passes, because it only checks the dump's internal consistency
+and has nothing left to compare the discarded branch's rows against.
+
+So sequence tracker writes: one branch, one agent, one session at a time.
+Rebase or replay the second branch's verbs instead of merging two branches
+that both touched `.selftracked/`. See `PROMPT.md`'s Sync section (§8.4) for
+the recovery recipe when two branches diverge anyway.
+
 ### Production paths in a non-Go repository
 
 The scaffolded `post-commit` hook warns when a commit touches a production
@@ -100,6 +119,72 @@ or `<package>/**`; TypeScript/JavaScript `src/** lib/**`; Rust `src/**`;
 Java/Kotlin `src/main/**`; a docs-only repository `docs/**`. The hook is
 warn-only and best-effort (spec §9); `selftracked config ls` shows the
 value in force.
+
+## Uninstall
+
+v0 ships no `uninstall` verb, and the files `init` writes carry no
+generation marker (`STATE.md` is the one exception: it says "do not
+hand-edit"). Removing selftracked from a repository is a manual, ordered
+procedure, and the adopter decides file by file whether a generated
+document is still theirs to keep.
+
+1. Deactivate the hook. If `init` took over `core.hooksPath`:
+
+   ```sh
+   git config --unset core.hooksPath
+   ```
+
+   If instead you chained `.selftracked/hooks/pre-commit` (and
+   `post-commit`, if you added that too) from your own hooks, delete that
+   guarded line from your hook script by hand.
+
+2. Remove the tracker's own namespace:
+
+   ```sh
+   rm -rf .selftracked/
+   ```
+
+   `.selftracked/dump.sql` is tracked, so this removal still needs a commit
+   (step 6) before it takes effect in git.
+
+3. Remove the generated documents, each named exactly — keep any you have
+   since hand-edited, since nothing marks which ones changed:
+   `PROMPT.md`, `AGENTS.md`, `docs/decisions/_template.md`,
+   `docs/research/README.md`, `docs/decisions/README.md`, `work/README.md`,
+   `work/runs/README.md`, `work/reports/README.md`.
+
+4. Remove the scaffolded `.claude/` pieces:
+   - `.claude/settings.json` — if `init` wrote the whole file (nothing
+     existed there before), delete it; if you already had one, `init` never
+     touched it and only printed a recipe, so remove the `SessionStart`
+     entry you added by hand from that recipe.
+   - `.claude/rules/selftracked.md`
+   - `.claude/skills/selftracked/` (the whole directory)
+
+5. Remove the `# selftracked` block `init` appended to `.gitignore`. The
+   lines it adds are exactly:
+
+   ```
+   /.selftracked/db.sqlite*
+   /.selftracked/dump.hash
+   /.selftracked/skip-pending
+   /.selftracked/instance.salt*
+   /.selftracked/db.sqlite.load-*
+   /.selftracked/dump.sql.tmp-*
+   /.selftracked/instance.salt.tmp-*
+   /STATE.md.tmp-*
+   ```
+
+6. Stage and commit the tracked-file cleanup in one commit: whichever of the
+   files above were tracked (the generated docs, the `.claude/` pieces,
+   `.selftracked/dump.sql`) plus the edited `.gitignore`.
+
+7. Optional: remove the binary itself — `rm "$(command -v selftracked)"` or
+   `go clean -i`.
+
+The tracker's history stays recoverable from git as long as
+`.selftracked/dump.sql` remains somewhere in it: `selftracked load` on a
+checkout of an old commit rebuilds the database from that commit's dump.
 
 ## Design record
 
