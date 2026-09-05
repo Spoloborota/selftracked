@@ -188,8 +188,8 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		{"INV-404", "work/README.md", "opt-in class external", "`external`"},
 		{"INV-406", "work/README.md", "the cleanup/gc note", "manual for now"},
 		{"INV-404", "work/README.md", "opt-in classes are NOT pre-registered", "**not** pre-registered"},
-		{"INV-476", "SKILL.md", "the loop's divergence stop-first", "stop and reconcile first"},
-		{"#25", "SKILL.md", "reconcile names load --force", "`selftracked load --force` replaces the local"},
+		{"INV-476", "SKILL.md", "the loop's divergence stop-first", "`dump_divergence: true`, stop"},
+		{"#25", "SKILL.md", "the skill defers the recovery to the contract", `PROMPT.md's "Reconciling dump divergence"`},
 		{"#25", "PROMPT.md", "divergence reconcile names load --force", "`load --force` replaces the local database"},
 		{"#25", "PROMPT.md", "plain load refusal documented", "it refuses"},
 		// #45: the recovery is one of two opposite, irreversible moves, so
@@ -208,20 +208,33 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		{"#45", "PROMPT.md", "R1 red is part of the procedure", "part of this procedure, not\na new failure"},
 		{"#45", "PROMPT.md", "the recovery ends in a bookkeeping commit", "The commit is not optional"},
 		{"#45", "PROMPT.md", "the two-writer case stops the recipe", "Both sides hold unique work"},
-		{"#45", "SKILL.md", "divergence is a decision, not a command", "decision,\n   not a command"},
-		{"#45", "SKILL.md", "the wrong branch is total loss", "total loss\n     in exactly one of them"},
-		{"#45", "SKILL.md", "the git test that selects the branch", "git log -1 --stat -- .selftracked/dump.sql"},
-		{"#45", "SKILL.md", "the rule that selects a branch", "work that exists nowhere else"},
-		{"#45", "SKILL.md", "the database-is-good branch exists", "Local database is the good side"},
-		{"#45", "SKILL.md", "the database-side recovery", "`selftracked dump`, then `selftracked verify`"},
-		{"#45", "SKILL.md", "the expected R1 line is stated", "run\n     selftracked state"},
-		{"#45", "SKILL.md", "R1 red is part of the procedure", "part of the procedure, not a new failure"},
-		{"#45", "SKILL.md", "the recovery ends in a bookkeeping commit", "without which the divergence is unresolved"},
-		{"#45", "SKILL.md", "the two-writer case stops the loop", "Both sides hold unique work"},
+		// #45 on the skill is now a deferral, not a recipe: the ten rows
+		// that pinned the paraphrase moved nowhere — the two-direction
+		// recovery is pinned on PROMPT.md above, in its one home. What the
+		// skill still owes is asserted here, and the segment check below
+		// asserts that it owes nothing more.
+		{"#45", "SKILL.md", "the step stops before any write", "do not write over a diverged tracker"},
+		{
+			"#45", "SKILL.md", "the deferral names the section it defers to",
+			`PROMPT.md's "Reconciling dump divergence" (§8.4)`,
+		},
+		{"#45", "SKILL.md", "the deferral is stated, not left implicit", "defers to it rather than restating it"},
 		{"INV-477", "SKILL.md", "backlog refinement re-prime", "re-`prime` between passes"},
 		{"INV-478", "SKILL.md", "the drift rule", "`create` + park, one command"},
 		{"INV-479", "SKILL.md", "the bookkeeping-commit rule", "bookkeeping commit"},
 		{"#19", "SKILL.md", "explicit staging for the bookkeeping commit", "git add .selftracked/dump.sql STATE.md"},
+		// The Execute step's gate caution reached the installed copy ahead
+		// of the template (commit 0e62a46) and has no inventory row or task
+		// of its own; it is keyed here by the commit that authored it. The
+		// three parts are asserted separately because each is separately
+		// droppable: read the code, record it in a second command, and what
+		// the append-only worklog costs when the order is reversed.
+		{"0e62a46", "SKILL.md", "the gate's exit code is read first", "read its exit code, and only then"},
+		{"0e62a46", "SKILL.md", "recording it is a separate command", "in a separate command"},
+		{
+			"0e62a46", "SKILL.md", "an unread gate is a claim, repairable only by --corrects",
+			"a claim in an append-only worklog, repairable only by a `--corrects` row",
+		},
 		{"INV-480", "SKILL.md", "the PO-absent branch", "never answer the PO"},
 		// #54/#51/#56: the three operating sections. The heading of each is
 		// asserted here so a deleted section fails on its own row as well as
@@ -332,26 +345,6 @@ func TestGeneratedContentAssertions(t *testing.T) {
 			next: "**Both sides hold unique work**",
 			must: []string{
 				"Discard nothing", "selftracked dump", "selftracked verify",
-				"run selftracked state",
-				`git add .selftracked/dump.sql STATE.md && git commit`,
-			},
-			mustNot: []string{"load --force"},
-		},
-		{
-			doc: "SKILL.md", label: "**Tracked dump is the good side**",
-			next: "**Local database is the good side**",
-			must: []string{"selftracked load --force"},
-			mustNot: []string{
-				"selftracked dump", "selftracked verify",
-				"selftracked state", "git add .selftracked/dump.sql STATE.md",
-			},
-		},
-		{
-			doc: "SKILL.md", label: "**Local database is the good side**",
-			next: "**Both sides hold unique work**",
-			must: []string{
-				"discard nothing",
-				"`selftracked dump`, then `selftracked verify`",
 				"run selftracked state",
 				`git add .selftracked/dump.sql STATE.md && git commit`,
 			},
@@ -521,6 +514,26 @@ func TestGeneratedContentAssertions(t *testing.T) {
 			mustNot: []string{
 				"worklog add SLUG --story V-N", "--corrects N",
 				"edit --detach", "story dissolve",
+			},
+		},
+		{
+			name: "#45 the skill defers the divergence procedure",
+			doc:  "SKILL.md", label: "1. **`prime`.**",
+			next: "2. **Backlog refinement**",
+			must: []string{
+				"do not write over a diverged tracker",
+				`PROMPT.md's "Reconciling dump divergence"`,
+			},
+			// One statement, one place. The paraphrase this replaced was a
+			// second copy of PROMPT.md's recovery, and a second copy is
+			// what drifts: the branch labels, the two opposite commands and
+			// the R1 repair belong to the working contract. A `mustNot` on
+			// each of them is the assertion that matches the claim — the
+			// step may stop the loop and point, and may not instruct.
+			mustNot: []string{
+				"the good side", "load --force",
+				"selftracked dump", "selftracked verify",
+				"selftracked state", "git add .selftracked/dump.sql STATE.md",
 			},
 		},
 	} {
