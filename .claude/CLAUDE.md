@@ -29,7 +29,13 @@ each document states its own.
    proposal itself, no parallel tree), **status** (accepted / applied, and
    the review tier), **ratification** (the owner's ruling, quoted, dated).
    No `tasks.md`, no `design.md`; tracking lives in `.selftracked/`, never
-   in the change directory.
+   in the change directory. A proposal declares its size class before the
+   edit and names it in the applying commit's title: **light** — at most
+   4 KB, the before/after, a one-line rationale and the ratification
+   quote — for a wording change that alters no rule, threshold or
+   criterion; **full** — at most 16 KB — otherwise. Evidence lives under
+   `docs/research/` and is cited, never restated. A light proposal whose
+   applying commit touches code or tests was misclassed: redo it as full.
 2. **Every obligation is accounted for.** Added scope needs a tracker record
    (story, task or criteria row) and, if the spec did not ask for it, an
    amendment whose applier re-walks the affected obligations.
