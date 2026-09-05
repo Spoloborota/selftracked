@@ -9,6 +9,27 @@ owner before any critic is spawned. Earlier in-house schemes (the rule file
 `.claude/rules/critic-protocol.md`, retired 2026-08-13, and the hand-rolled
 two-critic "conveyor" of 2026-08) are retired; do not reproduce them.
 
+## 0. Review tiers — which round a change gets
+
+The tier follows the riskiest object class the change touches; when the
+class is uncertain, the tier goes up, never down.
+
+| Tier | Round | Object classes |
+|---|---|---|
+| FULL | the plugin's full panel plus the standing lenses below | code, scripts, hooks, `Makefile`, the database schema, anything on the security boundary, any document as a whole before publication, a story or epic close |
+| MEDIUM | two lenses: the domain lens and security-and-leak | normative contract text — a rule, a threshold, a refusal text, an acceptance criterion, a tier or procedure definition |
+| LIGHT | no round: the pre-commit checks plus the lead agent's own read | a wording clarification that changes no rule, threshold or criterion |
+
+Three rules make the grading real. (a) A sweeping FULL round over all
+changed tracked prose precedes any publication; it replaces the per-amendment
+rounds LIGHT and MEDIUM no longer hold, and it is where every leak-class
+finding in this repository's history was caught. (b) The tier is verifiable:
+a proposal's status names the round's ledger path, or states "LIGHT, no
+round, class = <object class>". (c) "Tier" is this repository's word for the
+pre-round choice; "profile" stays the `critic-ledger` plugin's word for how
+deep a running round verifies. Decided by ADR 0003; evidence in
+`docs/research/2026-09-05-review-depth-by-object-class.md`.
+
 ## 1. security-and-leak (every round)
 
 Rides every round, plan and implementation alike — as a dedicated critic

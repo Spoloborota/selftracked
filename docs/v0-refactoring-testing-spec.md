@@ -391,7 +391,9 @@ mechanical and the suite green throughout:
   LIGHT: a batch that gets a reviewer pass at all is MEDIUM by
   definition, and the third tier is stated for completeness. Stories
   S1 and S8 (infrastructure) take MEDIUM; S9 (epic-close audit) takes
-  FULL.
+  FULL. For work after 2026-09-05 the tier follows the riskiest object
+  class the change touches (ADR 0003, `.claude/critic-lenses.md` §0); the
+  phase-4 assignments above stand as recorded.
 - **Done means a command exited 0** (non-negotiable 3): every story's
   worklog cites `make gates` and the suite run; the reviewer re-runs
   both from a fresh context.

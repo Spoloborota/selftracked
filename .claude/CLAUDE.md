@@ -42,8 +42,9 @@ each document states its own.
    proposals; privacy, security and spec deviations are ratified by the
    owner. The installed `critic-ledger` plugin is the only critic procedure
    here (the owner's user-level CLAUDE.md names what it leaves to the
-   owner). The lenses this
-   repository adds to every round are in `.claude/critic-lenses.md`.
+   owner). Which round a change gets follows the riskiest object class it
+   touches, and the lenses this repository adds to every round are in
+   `.claude/critic-lenses.md` (§0 tiers, §1–2 lenses; ADR 0003).
 6. **Commit freely, never push.** Publishing is the owner's act alone: never
    run `git push`, never suggest a workflow whose next step is one.
 
