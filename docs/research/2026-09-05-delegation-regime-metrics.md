@@ -218,3 +218,23 @@ order of magnitude, not a verdict.
    the decision-rule section is a pre-registration, not a result.
 7. One of the seven sessions is this document's own, transcript still
    in-progress at measurement time.
+
+## Correction 2026-09-05
+
+An `Agent` spawn runs asynchronously: the immediate `tool_result` is a fixed ~1,125-character launch confirmation, and the subagent's real report arrives later as a string-content `user` record wrapping `<task-notification>`, which quotes the spawning block's `<tool-use-id>` and so joins to its spawn exactly.
+Metric 1 read the launch confirmation as the report, so its denominator was the wrong bytes; separately, the tariff lookup matched model strings exactly only, mispricing a dated model string and printing an unpriced session as a measured zero.
+Numbers below are re-derived over the same seven sessions, joining each spawn to its report by `<tool-use-id>`; the launch confirmation stays counted as the context it truly is, but out of the report denominator.
+
+| figure | published | corrected |
+|---|---|---|
+| metric 1, per session | 0.78, 2.40, 2.97, 3.79, 3.87, 5.24, 6.47 — **superseded** | 0.44, 0.77, 1.01, 1.33, 1.63, 3.05, 3.39 |
+| metric 1, median / pooled sum-then-ratio | ≈3.79 and **1.47** — **superseded** | **1.33** and **0.72** (0.60 if the launch confirmations are charged to the denominator as well) |
+| "reproducing S7's independently published 1.46 almost exactly" | **superseded, retracted** | both passes classified tool-result content the same way and shared the blind spot, so the agreement confirmed the defect, not the number; S7's own figure is corrected to 0.57 in the composition note, at a different scope, and the two must not be cross-checked against each other |
+| metric 4, an unpriced session | `orch_usd 0.00` — **superseded** | `n/a`, printed wherever no tariff row matched the model string |
+| metric 4, subagent USD per session | \$5.90, \$23.72, \$27.68, \$89.91, \$219.18, \$535.83, \$1,004.78 — **superseded** | \$5.90, \$23.99, \$27.83, \$90.88, \$219.38, \$539.49, \$1,004.78 — longest-prefix key matching now prices `claude-haiku-4-5-20251001` at the Haiku 4.5 row |
+
+**What changes.** The briefing-efficiency framing of the spawn-count fork inverts: briefing is no longer net context-negative on the pooled measure, and the pooled and per-session-median aggregations now straddle 1.0, so any rule keyed to metric 1 must name its aggregation.
+**Proposed, not pre-registered until the owner accepts:** name the aggregation as the pooled sum-then-ratio; set the revert bar at pooled ≥ 1.0 (briefing outweighs everything returned) in place of 1.2, and the loosen-further bar at pooled ≤ 0.6, roughly 20% below today's corrected 0.72, in place of 1.0.
+**What does not change.** Metrics 2, 3 and 4 are computed from the four usage counters and never used the Agent-result bytes, so the growth-per-turn split, the compaction-segment figures and the orchestrator/subagent USD split stand.
+Growth per turn still does not fall with delegation density. Metric 6's leverage — median 95,329 chars read inside a subagent against 3,998 returned, ≈22,300 tokens kept out, ≈23:1 — is measured inside subagent transcripts, is untouched by this defect, and still clears the 15:1 bar.
+Limitations 1–7 stand unchanged; this correction adds an eighth, that a few task-notifications carry a `<tool-use-id>` belonging to no spawn in the same transcript (0–4 per session, 8 of 656) and are excluded from the join rather than guessed at.

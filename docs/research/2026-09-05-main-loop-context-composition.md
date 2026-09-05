@@ -197,3 +197,44 @@ applied; and (1) is shown to target the smaller half of the delegation cost.
    inline-versus-delegated A/B exists. Subagent transcripts were not measured:
    this is the main-loop context only, and the delegation options' full cost
    includes subagent spend, outside theme A.
+
+## Correction 2026-09-05
+
+An `Agent` spawn in this environment runs **asynchronously**: the immediate
+`tool_result` for the spawning block is a fixed ~1,125-character launch
+confirmation, and the subagent's real report arrives later as a separate
+string-content `user` record wrapping `<task-notification>`, which quotes the
+spawning block's own `<tool-use-id>` and so joins to its spawn exactly. The
+classifier categorised a content-block list only, so every such record fell
+through to "user messages": most subagent output was counted as user input and
+the Agent-report share was understated. Re-running the **old** classifier
+over today's corpus (5,123 turns; session G has since grown from 245 to 311
+turns) reproduces the published shares to within 0.1 pp, so the shifts below are
+the defect, not corpus drift.
+
+| figure | published | corrected |
+|---|---|---|
+| Finding 2, user messages and inline reminder text | 20,822 tok/turn, 14.6% — **superseded** | 5,550 tok/turn, 3.9% |
+| Finding 2, tool results — Agent | 11,342 tok/turn, **8.0% — superseded** | 11,222 tok/turn, 7.9%, and it is launch confirmations plus a few synchronous results, not reports |
+| Finding 2, Agent reports (async) | absent — **superseded** | 15,054 tok/turn, 10.6% (new row; true Agent-report weight is 10.6% + 7.9% = 18.5%) |
+| Finding 2, reconstructed total | 142,428 tok/turn — superseded | 141,491 tok/turn |
+| lifetime, user messages | 16.2% — **superseded** | 4.6% |
+| lifetime, Agent reports | 8.4% — **superseded** | 8.4% immediate + 11.5% async = 19.9% (denominator 7,321,951 tok) |
+| Finding 4, "1.46 tokens spent briefing per token received back" | **superseded** | **0.57** — 831,574 spawn-prompt tokens against 1,454,418 of Agent-attributed return; 0.68 if the launch confirmations are excluded from the return side |
+| option 1's target, "8.4% (Agent reports)" | **superseded** | 19.9% |
+| option 7's target, **19.7%** | **superseded** | **31.2%** = spawn prompts 11.4% + immediate results 8.4% + async reports 11.5%; ≈236,000 tok (3.2% of admitted content) of that is pure launch confirmation, the async mechanism's own overhead |
+
+**Conclusions that change.** Finding 4's "the spawn prompt outweighs the report"
+is **reversed**: the report outweighs the spawn prompt, 1.75:1. Consequently
+option 1 (shorter return contracts) targets the **larger** half of the
+delegation cost, not the smaller one, and the closing sentence of "Settled by
+the data" no longer holds. Option 7's block is larger than reported, but its
+ranking as the single largest addressable block is unchanged.
+
+**Conclusions that do not change.** Finding 1 (prompt sizes, growth per turn,
+compaction tails) is computed from the four usage counters and never touched
+this classification. Finding 4's "growth per turn did not fall" and "inline
+reading has effectively stopped" stand. The 41,321-token baseline, the k=1.687
+calibration and Finding 3's compressible union stand — with one gap now visible:
+its never-referenced heuristic scans tool results only, so "6,208 of 364,490
+Agent tokens" covers the immediate results alone, never the async reports.
