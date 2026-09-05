@@ -1,4 +1,4 @@
--- selftracked dump schema_version=2 tasks=279 artifacts=41 body_sha256=ae1b8114ec681d0b557cd5e4ba49032b4f753875c190f743da3c4a37bbb11b33
+-- selftracked dump schema_version=2 tasks=279 artifacts=42 body_sha256=99b1377fe4800fa8b2bd80ae13b23cf1f1ee73fe9c2f3195dfe6d220cb3edb1a
 -- selftracked schema, version 2.
 --
 -- Verbatim from the specification's §5. This file is the single compiled-in
@@ -949,6 +949,7 @@ INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (38, 'r
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (39, 'research', '', '2026-09-05-schema-column-usage.md', 0, '');
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (40, 'research', '', '2026-09-05-production-globs-for-non-go-repositories.md', 0, '');
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (41, 'research', '', '2026-09-05-single-writer-and-uninstall.md', 0, '');
+INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (42, 'research', '', '2026-09-05-delegation-regime-metrics.md', 0, '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (18, 1, 'grounding', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (61, 6, 'origin-research', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (218, 5, 'origin-research', '');
@@ -983,6 +984,7 @@ INSERT INTO task_artifacts (task, artifact, role, note) VALUES (256, 21, 'origin
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (256, 22, 'grounding', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (257, 16, 'grounding', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (257, 34, 'evidence', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (278, 42, 'evidence', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('plugin-distribution', 8, 'evidence', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('plugin-distribution', 10, 'grounding', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('plugin-distribution', 11, 'evidence', '');
@@ -2353,3 +2355,4 @@ INSERT INTO events (seq, at, entity, event, detail) VALUES (1342, '2026-09-05T21
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1343, '2026-09-05T21:42:10Z', '#278', 'create', 'Owner rulings on the forks the 2026-09-05 research batch left open: working-contract delivery mechanism (S7 theme B), spawn count versus the delegation directive (S7 theme A), #223 scope, #225 uninstall verb; note: Sources: docs/research/2026-09-05-working-contract-delivery.md (ranking and the surviving fork), docs/research/2026-09-05-main-loop-context-composition.md (options table and forks), #223 and #225 notes. Theme A''s other two forks dissolved on the data: the always-loaded instruction surface is 2.4% of the median prompt (further trimming is below the noise), and no verified knob exists for the compaction threshold (recorded as residue, not a ruling). The schema-review trade-offs (7 of 10 candidate items) are not here: they go to the owner in one sitting when S2 drafts the amendment pack.');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1344, '2026-09-05T22:01:44Z', '#278', 'edit', 'note: Sources: docs/research/2026-09-05-workin…→Sources: docs/research/2026-09-05-workin…');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1345, '2026-09-05T22:01:44Z', '#279', 'create', 'Amendment (full): the session-start hook prints the verb catalog and the status vocabulary of the working contract; note: Owner ruling 2026-09-05 on the S7 theme-B fork (#278): the SessionStart hook delivers PROMPT.md''s Verbs and Status vocabulary sections into the context on every firing; prime stays unchanged; no read gate. Evidence: docs/research/2026-09-05-working-contract-delivery.md (0 of 7 sessions read the contract in full; 7 guessed-syntax errors the two sections document; spec precedent docs/v0-spec.md:1545 chose hook printing over contract prose). Design constraint: the printed text has one source that survives the plugin move (PROMPT.md leaves the adopter repository under the plugin design), so it comes from the binary''s embedded template, not from a sed over the installed file. Touches the settings template, scaffold tests and golden, spec section 9 (hook contract) and possibly section 6 (a read-only verb); code, so FULL tier. Proposal drafted first; code lands after the critic round, which waits for the next critic-ledger plugin release (#277).');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (1346, '2026-09-05T22:12:11Z', '#278', 'link', 'evidence research:2026-09-05-delegation-regime-metrics.md');
