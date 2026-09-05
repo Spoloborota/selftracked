@@ -81,6 +81,26 @@ selftracked verify                      # the integrity engine
 
 Every verb takes `--json`; `selftracked <verb> --help` prints its signature.
 
+### Production paths in a non-Go repository
+
+The scaffolded `post-commit` hook warns when a commit touches a production
+path and its message names neither a task (`#NN`) nor an epic slug. Which
+paths count is the `production_globs` config key, and its default is
+Go-shaped: `internal/** cmd/**`. In a repository without those directories
+the set matches nothing and the warning never fires — silently. Set it once
+after `init`, as a space-separated list of `case`-style patterns (`*` spans
+`/`, so `dir/**` matches everything beneath `dir`):
+
+```sh
+selftracked config set production_globs "src/** lib/**"
+```
+
+Starting points: Go `internal/** cmd/**` (the default); Python `src/**`
+or `<package>/**`; TypeScript/JavaScript `src/** lib/**`; Rust `src/**`;
+Java/Kotlin `src/main/**`; a docs-only repository `docs/**`. The hook is
+warn-only and best-effort (spec §9); `selftracked config ls` shows the
+value in force.
+
 ## Design record
 
 The decisions are documented, with evidence, in `docs/`:
