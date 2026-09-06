@@ -163,16 +163,35 @@ func TestScripts(t *testing.T) {
 			// script reaches that state — testscript installs the registered
 			// commands as real files on PATH (go-internal's exe.go), so
 			// clearing it outright would take `selftracked` with it.
+			// On a merged-/usr layout (Ubuntu) the directory that holds git
+			// also holds sh, which the sessionstart command and the stored
+			// hook both need; a shim directory keeps that one executable
+			// reachable through a symlink, git stays unreachable.
 			"nogitpath": func(ts *testscript.TestScript, neg bool, args []string) {
 				if neg || len(args) != 0 {
 					ts.Fatalf("usage: nogitpath")
 				}
 				var kept []string
+				var droppedSh string
 				for _, dir := range filepath.SplitList(ts.Getenv("PATH")) {
-					if dir == "" || holdsGit(dir) {
+					if dir == "" {
+						continue
+					}
+					if holdsGit(dir) {
+						if sh := filepath.Join(dir, "sh"); droppedSh == "" {
+							if _, err := os.Stat(sh); err == nil {
+								droppedSh = sh
+							}
+						}
 						continue
 					}
 					kept = append(kept, dir)
+				}
+				if droppedSh != "" {
+					shim := ts.MkAbs("nogit-bin")
+					ts.Check(os.MkdirAll(shim, 0o755))
+					ts.Check(os.Symlink(droppedSh, filepath.Join(shim, "sh")))
+					kept = append([]string{shim}, kept...)
 				}
 				ts.Setenv("PATH", strings.Join(kept, string(filepath.ListSeparator)))
 			},

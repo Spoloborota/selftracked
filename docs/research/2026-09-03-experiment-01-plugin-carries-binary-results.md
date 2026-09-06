@@ -100,7 +100,7 @@ $ claude plugin install selftracked-probe@selftracked-probe-mkt --scope local
 ✔ Successfully installed plugin: selftracked-probe@selftracked-probe-mkt (scope: local)
 
 $ find ~/.claude/plugins/cache -path '*selftracked-probe*' -name selftracked -exec ls -la {} \; -exec file {} \;
--rwxr-xr-x@ 1 mac staff 11945042 Sep 1 14:21 ~/.claude/plugins/cache/selftracked-probe-mkt/selftracked-probe/0.0.1/bin/selftracked
+-rwxr-xr-x@ 1 user staff 11945042 Sep 1 14:21 ~/.claude/plugins/cache/selftracked-probe-mkt/selftracked-probe/0.0.1/bin/selftracked
 .../bin/selftracked: Mach-O 64-bit executable arm64
 
 $ cmp <cached> bin/selftracked && echo IDENTICAL

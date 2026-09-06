@@ -84,7 +84,7 @@ This is a well-established pattern, not a novelty:
 - **Jujutsu → `jj`**: project is "Jujutsu," chose a 2-letter binary `jj` deliberately for fast typing.
 - **kubectl → `k`**: unlike the above, this is a *user-configured* shell alias, not a second binary shipped by the project — the project ships only `kubectl`.
 - **Terraform → `tf`**: also user-alias territory; HashiCorp ships only `terraform`.
-- **Beads → `bd`**: the issue tracker's own installed binary is named `bd`, distinct from the project name "Beads" (referenced in the owner's global CLAUDE.md as a direct precedent for this exact "short binary, long project name" shape).
+- **Beads → `bd`**: the issue tracker's own installed binary is named `bd`, distinct from the project name "Beads" (referenced in a user-level instruction file as a direct precedent for this exact "short binary, long project name" shape).
 - **git, gh, docker compose**: control examples where the CLI name equals (or is a direct compound of) the project name — included for contrast, not as counter-evidence; they show the pattern is a choice, not a law.
 
 Pattern: shipping a second, shorter, purpose-built binary name alongside (or
