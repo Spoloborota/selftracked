@@ -153,9 +153,9 @@ func TestAuthorDateOnlyEverSeesAShaShapedToken(t *testing.T) {
 	// even if a caller misclassifies it.
 	im := &importer{}
 	for _, kind := range []commitClass{ccEmpty, ccLegacy, ccPlaceholder} {
-		date, unresolved := im.gitDate(context.Background(), "--output=/dev/null", kind)
-		if date != "" || unresolved != nil {
-			t.Errorf("gitDate resolved a non-citation cell of class %v: %q %v", kind, date, unresolved)
+		date, unresolved, unreachable := im.gitDate(context.Background(), "--output=/dev/null", kind)
+		if date != "" || unresolved != nil || unreachable != nil {
+			t.Errorf("gitDate resolved a non-citation cell of class %v: %q %v %v", kind, date, unresolved, unreachable)
 		}
 	}
 
@@ -166,9 +166,9 @@ func TestAuthorDateOnlyEverSeesAShaShapedToken(t *testing.T) {
 	if got := classifyCommits(sha); got != ccCitation {
 		t.Fatalf("a bare sha must classify as a citation, got %v", got)
 	}
-	date, unresolved := im.gitDate(context.Background(), sha, ccCitation)
-	if date == "" || unresolved != nil {
-		t.Fatalf("the admitted shape must resolve: %q %v", date, unresolved)
+	date, unresolved, unreachable := im.gitDate(context.Background(), sha, ccCitation)
+	if date == "" || unresolved != nil || unreachable != nil {
+		t.Fatalf("the admitted shape must resolve: %q %v %v", date, unresolved, unreachable)
 	}
 }
 

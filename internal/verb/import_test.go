@@ -66,6 +66,34 @@ func commitAt(t *testing.T, dir, authorDate, committerDate string) string {
 	return runGit(t, dir, "rev-parse", "HEAD")
 }
 
+// orphanCommitAt builds a parentless commit with a forged author date and
+// points no ref at it: `git commit-tree` writes the object and returns its
+// name, and nothing updates a ref, so the object is in the store and absent
+// from `git rev-list --all` — the exact state R5 was blind to before #237
+// (amendment `r5-reachable-not-merely-resolvable`) and the one import's date
+// derivation was blind to until #247. The absence is ASSERTED, not assumed:
+// a fixture that quietly became reachable would make every leg below pass
+// for the wrong reason.
+func orphanCommitAt(t *testing.T, dir, authorDate string) string {
+	t.Helper()
+	tree := runGit(t, dir, "write-tree")
+	cmd := exec.Command("git", "commit-tree", tree, "-m", "orphan")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(),
+		"GIT_AUTHOR_DATE="+authorDate, "GIT_COMMITTER_DATE="+authorDate)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("commit-tree: %v\n%s", err, out)
+	}
+	sha := strings.TrimSpace(string(out))
+	for line := range strings.SplitSeq(runGit(t, dir, "rev-list", "--all"), "\n") {
+		if strings.TrimSpace(line) == sha {
+			t.Fatalf("fixture is not an orphan: %s is reachable", sha)
+		}
+	}
+	return sha
+}
+
 func newImporter(t *testing.T) *importer {
 	t.Helper()
 	return &importer{moment: farFuture, legacy: true}
@@ -187,6 +215,98 @@ func TestImportGitFirstPriority(t *testing.T) {
 		}
 		if got.date[:dayLen] != "2026-01-01" {
 			t.Fatalf("want author 2026-01-01, got %s (committer must not win)", got.date)
+		}
+	})
+}
+
+// TestImportDatesOnlyFromAReachableCommit pins #247: the date ladder's step 1
+// takes R5's predicate — resolution AND reachability — so an orphaned or
+// rewritten-away commit contributes no date even though `git show` resolves
+// it. Before the fix every leg below took the orphan's date at source "g",
+// which `verify` reports red as R5 the moment the row lands.
+func TestImportDatesOnlyFromAReachableCommit(t *testing.T) {
+	dir := gitRepo(t)
+	reachable := commitAt(t, dir, "2026-01-01T00:00:00+00:00", "2026-01-01T00:00:00+00:00")
+	orphan := orphanCommitAt(t, dir, "2026-05-05T00:00:00+00:00")
+
+	t.Run("orphan-alone-does-not-date-the-row", func(t *testing.T) {
+		im := newImporter(t)
+		ep := resolvedEpisode{
+			epic: "e", story: "S1", state: statusDone,
+			commits: orphan, date: "2026-03-03",
+		}
+		got, err := im.resolveEpisode(context.Background(), ep)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.source != srcExplicit || got.date[:dayLen] != "2026-03-03" {
+			t.Fatalf("an unreachable commit must not date the row: source=%s date=%s",
+				got.source, got.date)
+		}
+		if got.commits != orphan {
+			t.Fatalf("the token stays verbatim, got %q", got.commits)
+		}
+	})
+
+	t.Run("orphan-does-not-outrank-a-reachable-commit", func(t *testing.T) {
+		im := newImporter(t)
+		ep := resolvedEpisode{
+			epic: "e", story: "S1", state: statusDone,
+			commits: reachable + " " + orphan,
+		}
+		got, err := im.resolveEpisode(context.Background(), ep)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.source != srcGit || got.date[:dayLen] != "2026-01-01" {
+			t.Fatalf("the newest REACHABLE commit dates the row: source=%s date=%s",
+				got.source, got.date)
+		}
+	})
+
+	t.Run("range-endpoint-is-judged-too", func(t *testing.T) {
+		im := newImporter(t)
+		ep := resolvedEpisode{
+			epic: "e", story: "S1", state: statusDone,
+			commits: reachable + ".." + orphan,
+		}
+		got, err := im.resolveEpisode(context.Background(), ep)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.date[:dayLen] != "2026-01-01" {
+			t.Fatalf("a range's unreachable end must not date it, got %s", got.date)
+		}
+	})
+
+	t.Run("the-warning-is-the-reachability-one", func(t *testing.T) {
+		im := newImporter(t)
+		ep := resolvedEpisode{
+			epic: "e", story: "S1", state: statusDone,
+			commits: orphan, date: "2026-03-03",
+		}
+		if _, err := im.resolveEpisode(context.Background(), ep); err != nil {
+			t.Fatal(err)
+		}
+		joined := strings.Join(im.warnings, "\n")
+		if !strings.Contains(joined, "reachable from no ref") {
+			t.Fatalf("want the reachability message, got %q", joined)
+		}
+		if strings.Contains(joined, "resolves to no commit") {
+			t.Fatalf("an object that resolves must not be reported as a typo: %q", joined)
+		}
+	})
+
+	t.Run("no-other-source-refuses-without-legacy", func(t *testing.T) {
+		im := &importer{moment: farFuture}
+		ep := resolvedEpisode{epic: "e", story: "S1", state: statusDone, commits: orphan}
+		_, err := im.resolveEpisode(context.Background(), ep)
+		if err == nil {
+			t.Fatal("want legacy-required, got nil")
+		}
+		if !strings.Contains(err.Error(), "legacy-required") &&
+			!strings.Contains(err.Error(), "synthesized import-time date") {
+			t.Fatalf("want the legacy-required refusal, got %v", err)
 		}
 	})
 }

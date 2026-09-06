@@ -152,33 +152,42 @@ func checkCommitsShape(cell string) error {
 }
 
 // gitDate resolves a citation cell to its git author date (INV-260, INV-262):
-// the newest resolvable author date wins — a multi-commit or `a..b` citation
-// dates the increment by its finish. author date, never committer, so a
-// rebase does not rewrite worklog chronology. A legacy/placeholder/empty cell
-// resolves no date.
-// It also reports the sha-shaped endpoints that resolved to nothing. Those
-// are stored verbatim by design (§6.2: rewriting a typo to `legacy:` would
-// mask it), and R5 flags them in full verify — but a corpus of a hundred rows
-// makes "run verify afterwards" a weak promise, so the importer names them as
-// it goes.
-func (im *importer) gitDate(ctx context.Context, cell string, kind commitClass) (string, []string) {
+// the newest author date of a commit that both resolves and is REACHABLE
+// wins — a multi-commit or `a..b` citation dates the increment by its finish.
+// author date, never committer, so a rebase does not rewrite worklog
+// chronology. A legacy/placeholder/empty cell resolves no date.
+// It also reports the sha-shaped endpoints git could not back, in TWO
+// slices — the ones that resolve to no commit (a typo) and the ones that
+// resolve to an object no ref reaches (an orphaned or rewritten-away commit).
+// R5 splits its own two messages the same way, and after amendment
+// import-dates-only-from-a-reachable-commit the import door's predicate is
+// R5's, so the repairs must be told apart: a typo is retyped, an orphan is
+// restored or relaxed to `legacy:`. Both are stored verbatim by design (§6.2:
+// rewriting a typo to `legacy:` would mask it), and R5 flags them in full
+// verify — but a corpus of a hundred rows makes "run verify afterwards" a
+// weak promise, so the importer names them as it goes.
+func (im *importer) gitDate(
+	ctx context.Context, cell string, kind commitClass,
+) (string, []string, []string) {
 	if kind != ccCitation {
-		return "", nil
+		return "", nil, nil
 	}
 	var date string
-	var unresolved []string
+	var unresolved, unreachable []string
 	for _, tok := range commitTokens(cell) {
 		for _, endpoint := range citationEndpoints(tok) {
-			d, ok := im.authorDate(ctx, endpoint)
+			d, outcome := im.authorDate(ctx, endpoint)
 			switch {
-			case !ok:
+			case outcome == dateAbsent:
 				unresolved = append(unresolved, endpoint)
+			case outcome == dateUnreachable:
+				unreachable = append(unreachable, endpoint)
 			case d > date:
 				date = d
 			}
 		}
 	}
-	return date, unresolved
+	return date, unresolved, unreachable
 }
 
 // citationEndpoints is every sha-shaped object one citation token offers git:
@@ -215,21 +224,86 @@ func commitTokens(cell string) []string {
 	return fields
 }
 
-// authorDate runs `git show -s --format=%aI` for one object, read-only, from
-// the working directory. An object that does not resolve (a typo) returns
-// ok=false and contributes no date; the caller leaves it verbatim.
-func (im *importer) authorDate(ctx context.Context, sha string) (string, bool) {
+// dateOutcome is what git had to say about ONE cited endpoint. §6.2's date
+// ladder takes R5's own predicate after amendment
+// import-dates-only-from-a-reachable-commit, so "it resolved" is not enough:
+// an orphaned or rewritten-away object resolves in the store and is reachable
+// from no ref, and dating a row by it manufactures a row `verify` reports red
+// the moment it lands. The three outcomes are what the caller needs to pick
+// between the two repairs (retype the typo, restore or relax the orphan).
+type dateOutcome int
+
+const (
+	dateAbsent      dateOutcome = iota // resolves to no commit — a typo
+	dateUnreachable                    // resolves, but no ref reaches it
+	dateResolved                       // resolves and is reachable: a date
+)
+
+// authorDate runs `git show -s --format=%H%n%aI` for one object, read-only,
+// from the working directory, and judges the result against the run's
+// reachable set. The FULL objectname comes back beside the date in the same
+// process — that is what makes the membership test work for an abbreviated
+// citation, and it costs no extra subprocess per citation.
+//
+// An object that does not resolve (a typo) yields dateAbsent, one that
+// resolves but no ref reaches yields dateUnreachable; neither contributes a
+// date and the caller leaves the token verbatim, under its own warning.
+func (im *importer) authorDate(ctx context.Context, sha string) (string, dateOutcome) {
 	// sha is a matched hex token, never interpolated into a shell.
 	out, err := exec.CommandContext(ctx, //nolint:gosec // fixed argv, hex token
-		"git", "show", "-s", "--format=%aI", sha+"^{commit}").Output()
+		"git", "show", "-s", "--format=%H%n%aI", sha+"^{commit}").Output()
 	if err != nil {
-		return "", false
+		return "", dateAbsent
 	}
-	norm, err := normalizeGit(strings.TrimSpace(string(out)))
+	name, date, ok := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	if !ok {
+		return "", dateAbsent
+	}
+	norm, err := normalizeGit(strings.TrimSpace(date))
 	if err != nil {
-		return "", false
+		return "", dateAbsent
 	}
-	return norm, true
+	if _, ok := im.reachableSet(ctx)[strings.TrimSpace(name)]; !ok {
+		return "", dateUnreachable
+	}
+	return norm, dateResolved
+}
+
+// reachableSet is the commit objectnames `git rev-list --all` walks — R5's
+// predicate verbatim (internal/verify/rules_fs.go, gitReachableCommits: git
+// documents that walk as "all the refs in refs/, along with HEAD", so
+// refs/remotes is in and reflogs are out). ONE process per import run, cached
+// here; the walk is never per citation.
+//
+// It runs from the process working directory, WITHOUT `-C <base>`, exactly as
+// authorDate and firstCommitDate do — under a `cd` the two would otherwise
+// consult different repositories and disagree about the same token.
+//
+// It is computed LAZILY: a zero-valued `&importer{}` is a legitimate
+// construction (internal/verb/git_argv_test.go builds one) and must stay
+// usable, and a non-citation cell must reach no subprocess at all.
+//
+// A git failure — no repository, no git, no commits — yields an EMPTY set
+// rather than an error. That is behaviour-preserving: outside a repository
+// `git show` resolves nothing either, so the ladder falls through to the
+// explicit date or the `legacy-required` refusal exactly as it did before.
+func (im *importer) reachableSet(ctx context.Context) map[string]struct{} {
+	if im.reachableDone {
+		return im.reachable
+	}
+	im.reachableDone = true
+	im.reachable = make(map[string]struct{})
+	// Fixed argv: no data-derived argument reaches this command.
+	out, err := exec.CommandContext(ctx, "git", "rev-list", "--all").Output()
+	if err != nil {
+		return im.reachable
+	}
+	for line := range strings.SplitSeq(string(out), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			im.reachable[line] = struct{}{}
+		}
+	}
+	return im.reachable
 }
 
 // firstCommitDate is the earliest author date of a commit touching the
@@ -271,7 +345,7 @@ func firstCommitDate(ctx context.Context, file string) (string, bool) {
 // Its error carries NO §6.1 classification, unlike normalizeExplicit's below
 // (task #98). Both callers treat a value git handed back that does not parse
 // as "this object resolved no date" and carry on — `authorDate` returns
-// ok=false, `firstCommitDate` skips the line — which is the right reading:
+// dateAbsent, `firstCommitDate` skips the line — which is the right reading:
 // git's output is not the operator's input, and a shape this parser does not
 // know is not a request to refuse. Building the error with `refuse` therefore
 // declared a code and an exit-1 refusal that no path can produce, and the
@@ -285,7 +359,7 @@ func firstCommitDate(ctx context.Context, file string) (string, bool) {
 // columns §7's R17 judges against that form (amendment
 // the-timestamp-form-is-judged-in-every-column-that-holds-it). Out of range the
 // leg is DISQUALIFIED, not refused — the same existing error, so authorDate
-// returns ok=false and firstCommitDate skips the line exactly as they do for a
+// returns dateAbsent and firstCommitDate skips the line exactly as they do for a
 // garbled date, and the episode falls back to the explicit date or the import
 // moment. No refusal class is added: this error still carries none.
 func normalizeGit(s string) (string, error) {
@@ -457,23 +531,41 @@ func splitIncrements(r worklogRow) []resolvedEpisode {
 	return out
 }
 
+// warnUnbacked names, as the import goes, every cited endpoint git could not
+// back for this episode — the two failures under their OWN messages. The
+// second is not a variant of the first: an object that RESOLVES is not a
+// typo, and telling the operator it "resolves to no commit" sends them to
+// retype a sha that is spelled correctly, when the repair is to restore the
+// orphaned or rewritten-away commit or to relax the cell to `legacy:`. R5
+// draws the same line in its own two messages (§7 R5, §6.2).
+//
+// Every corpus-supplied identifier echoed here is BOUNDED (#112's discipline,
+// applied to the date engine by #155): the epic slug and the story id carry
+// no length rule at any door, and the operator rehearsing an import reads
+// these lines. The endpoint token needs no bound — `isCitationToken` admitted
+// it only as 7-40 hex digits.
+func (im *importer) warnUnbacked(ep resolvedEpisode, unresolved, unreachable []string) {
+	for _, tok := range unresolved {
+		im.warnf("warning: worklog %s/%s cites %s, which resolves to no commit; stored verbatim (verify reports it as R5)",
+			bounded(ep.epic), bounded(ep.story), tok)
+	}
+	for _, tok := range unreachable {
+		im.warnf("warning: worklog %s/%s cites %s, which is reachable from no ref; stored verbatim (verify reports it as R5)",
+			bounded(ep.epic), bounded(ep.story), tok)
+	}
+}
+
 // resolveEpisode runs the git-first date priority (INV-260), records a
 // calendar-day disagreement (INV-261), applies the two bounds (INV-548/549),
 // and settles the stored commits value (verbatim sha / legacy: / dropped
 // placeholder) under the legacy switch.
 func (im *importer) resolveEpisode(ctx context.Context, ep resolvedEpisode) (resolvedEpisode, error) {
 	kind := classifyCommits(ep.commits)
-	gitDate, unresolved := im.gitDate(ctx, ep.commits, kind)
-	// Every corpus-supplied identifier this function echoes is BOUNDED
-	// (#112's discipline, applied to the date engine by #155): the epic slug
-	// and the story id carry no length rule at any door, and the operator
-	// rehearsing an import reads these lines. The endpoint token needs no
-	// bound — `isCitationToken` admitted it only as 7-40 hex digits — and the
-	// dates are canonical ten-character days.
-	for _, tok := range unresolved {
-		im.warnf("warning: worklog %s/%s cites %s, which resolves to no commit; stored verbatim (verify reports it as R5)",
-			bounded(ep.epic), bounded(ep.story), tok)
-	}
+	gitDate, unresolved, unreachable := im.gitDate(ctx, ep.commits, kind)
+	// The bounding discipline the two unbacked-citation messages follow is
+	// stated on warnUnbacked; the dates this function echoes below are
+	// canonical ten-character days and need no bound.
+	im.warnUnbacked(ep, unresolved, unreachable)
 
 	commits, err := im.storedCommits(ep, kind)
 	if err != nil {

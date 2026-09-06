@@ -225,8 +225,8 @@ document's own convention.
 
 ## Status
 
-**DRAFT — awaiting the owner's ratification.** No edit above may be applied
-until it is given. Size class: **full** — the applying commit touches code
+**ACCEPTED 2026-09-06; applied — see the applying commit.** The FULL
+round is batched with the S5 sitting (task **#277**). Size class: **full** — the applying commit touches code
 and tests, which `.claude/CLAUDE.md` non-negotiable 1 states is a misclass
 for a light proposal.
 
@@ -257,4 +257,4 @@ is a red `verify`.
 
 ## Ratification
 
-Pending — the owner's ruling is recorded here, quoted and dated.
+Owner ruling, 2026-09-06, recorded by meaning: "Accepted as recommended — import dates a row only from a commit reachable from the branches; a row whose cited commits are all unreachable falls to the next step of the ladder." Tracker: task #247.

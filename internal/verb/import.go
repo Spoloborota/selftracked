@@ -238,6 +238,17 @@ type importer struct {
 	corpusFormat string
 	warnings     []string
 
+	// reachable is R5's reachability predicate for this run (§6.2, amendment
+	// import-dates-only-from-a-reachable-commit): the commit objectnames
+	// `git rev-list --all` walks. The date ladder's step 1 admits only a
+	// cited commit that both resolves AND is in this set, so an orphaned or
+	// rewritten-away object dates no row. It is filled by reachableSet at
+	// most once per import run — LAZILY, because a zero-valued `&importer{}`
+	// must stay usable — and reachableDone, not the map's nilness, is what
+	// says the walk has run.
+	reachable     map[string]struct{}
+	reachableDone bool
+
 	// storiesInserted counts the story rows this import actually wrote —
 	// the declared ones AND the materialized ones. The counts line reports
 	// rows inserted, and `len(corpus.Stories)` is not that number: a corpus

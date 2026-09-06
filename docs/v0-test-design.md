@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 88, 2026-09-06.
+Revision 89, 2026-09-06.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1350,6 +1350,23 @@ adjudicated defect. The ordering row's negative control is not duplicated: it
 is the deterministic pool control `TC-REG-49` already ships, over the same
 pass and the same fixture, and the row says so. Neither row is added to
 `test/expected-fail.txt` — both are green once the amendment lands. §13's
+counts are recomputed by the script, which also checks them.
+
+Revision 89 records the amendment
+`import-dates-only-from-a-reachable-commit` (task **#247**): §6.2's date
+ladder took its step-1 date from the newest **resolvable** cited commit,
+while R5 has judged the same citations by resolution **and** reachability
+since `r5-reachable-not-merely-resolvable` (task **#237**), so an orphaned or
+rewritten-away commit dated a worklog row at source `g` and `verify` reported
+that citation red the moment it landed. **One row is ADDED and none is
+edited, deleted or reclassified**: `TC-IMP-132` in §9.1, which pins the
+ladder's step 1 on R5's own predicate across five clauses — the orphan dates
+no row, it does not outrank a reachable commit, a range's unreachable end is
+judged too, the token is stored verbatim under the reachable-from-no-ref
+warning rather than the typo's, and a row with no other date source is
+refused `legacy-required`. It is `contract` because it pins normative §6.2
+text rather than an adjudicated defect, and it is not added to
+`test/expected-fail.txt` — it is green once the amendment lands. §13's
 counts are recomputed by the script, which also checks them.
 
 
@@ -4296,6 +4313,7 @@ counterpart.
 | TC-IMP-129 | this reference §10.1 / A task's links[] and artifacts[] | contract | cli | an equivalent md-table corpus has no `links`/`artifacts` columns to author at all — `knownColumns` accepts no such heading — so the case is a documentation leg, not a refusal leg: an md-table corpus importing the same task with no link/artifact fields still imports green, and the guide states the exclusion | spec:§6.2, §10; #242 |
 | TC-IMP-130 | this reference §10.1 / A task's links[] and artifacts[] | contract | cli | `links[].target` spelled `"#N"` where `#N` resolves to a task this same batch inserted (its id is among the batch's own assigned ids) → `import` → `{"code":"usage"}`, exit 1, nothing written, the message naming the `tasks[N]` spelling to use instead | spec:§6.2; #242 |
 | TC-IMP-131 | this reference §10.1 / A task's links[] and artifacts[] | contract | cli | one task's `artifacts[]` naming the **same** artifact twice — two entries at one path, under two different roles → `import` → `{"code":"constraint"}`, exit 1, nothing written, the message composed by the door and naming the row, both `artifacts[]` indices and the role the earlier entry claimed, never the driver's `UNIQUE constraint failed: task_artifacts.task, task_artifacts.artifact` (§6.1's composed constraint-refusal rule). `role` is not part of `task_artifacts`' `PRIMARY KEY (task, artifact)`, so the repeat collides under a different role exactly as under the same one; the control leg is what that key permits — one artifact named by **two** tasks, which imports green with both link rows written | spec:§6.1, §6.2; #251 |
+| TC-IMP-132 | this reference §10.1 / Git-first date priority takes R5's predicate | contract | unit | worklog episode citing a parentless commit built with `git commit-tree` and pointed at by no ref → `import` → the orphan contributes no date: the row falls to its explicit date (`srcExplicit`), a cell mixing the orphan with a reachable commit dates by the reachable one, a range whose end is the orphan dates by its reachable end, the token is stored verbatim under the **reachable-from-no-ref** warning rather than the "resolves to no commit" one, and a row with no other source is refused `legacy-required` | spec:§6.2, §7 R5; #247, #237 |
 
 ### 9.2 TC-LOAD — load (the reference §10.2)
 
@@ -4596,8 +4614,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 88: **1886 cases** across 28 section prefixes —
-`contract` 1657, `char` 176, `regression` 53, and no `pending` row left.
+As of revision 89: **1887 cases** across 28 section prefixes —
+`contract` 1658, `char` 176, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4611,7 +4629,7 @@ As of revision 88: **1886 cases** across 28 section prefixes —
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
 | TC-META | 63 | TC-OBS | 164 |
-| TC-EVENT | 50 | TC-IMP | 131 |
+| TC-EVENT | 50 | TC-IMP | 132 |
 | TC-SEQ | 14 | TC-LOAD | 38 |
 | TC-INST | 33 | TC-MIG | 15 |
 | TC-REG | 53 | TC-SW | 21 |
