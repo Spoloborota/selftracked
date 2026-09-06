@@ -15,17 +15,14 @@ This repository's work is tracked in `.selftracked/`. Obey these rules:
   row nor a tracked file are `list`, `show`, `log`, `prime`, `ready`,
   `stale`, `verify`, `rel tree`, `rel cycles`, `epic list`, `epic show`,
   `paths ls` and `config ls` — a read-only mandate means those.
-- **Never answer a product-owner decision yourself — but research it
-  first.** A fork between designs or readings goes through an options
-  research first; one that dissolves there (a single option left standing)
-  is reported, not asked. A fork that survives: move the question task to
-  `IN-REVIEW` and `story block --reason` the affected story; the owner
-  answers.
+- **Never answer a product-owner decision yourself.** The research-first
+  rule is the owner's user-level CLAUDE.md; here it adds: a fork that
+  survives moves the question task to `IN-REVIEW` and `story block
+  --reason` the affected story; the owner answers.
 - **End every session with a bookkeeping commit** so the dump refreshed by
   your last write reaches git. Stage it explicitly — `git add
-  .selftracked/dump.sql STATE.md && git commit` — because when the index
-  starts empty, git refuses the commit even though the pre-commit hook
-  stages the refreshed pair.
+  .selftracked/dump.sql STATE.md && git commit` — (the index starts empty;
+  git refuses an empty commit).
 
 Configuration lives in `meta` rows edited via the `config` verb — there is
 no config file.
