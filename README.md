@@ -37,17 +37,22 @@ that — small, offline, and honest about what it has and has not verified.
 
 - **A closed verb set, not a chat protocol.** `create`, `list`, `show`,
   `set-status`, `park`, `epic`/`story`/`worklog`/`criteria`, `verify`,
-  `prime`, `import` — an agent gets exactly the verbs the catalog declares,
-  every one with `--json`.
+  `prime`, `import` and the rest of the catalog (`paths`, `config`, `rel`,
+  `gate`, `state`, `dump`, `load` among them) — an agent gets exactly the
+  verbs the catalog declares, every one with `--json`.
 - **Your repo is the database.** State lives in `.selftracked/`: a local
   SQLite file (per-machine, gitignored) and a byte-deterministic `dump.sql`
   (tracked). Git is the sync channel; divergence is handled mechanically, not
   by hope.
-- **An integrity engine, not good intentions.** `verify` runs fifteen rules
-  (R1–R15) — dump/DB byte-agreement, commit citations that must resolve in
-  git, audit-trail completeness, schema-version gates — and the generated
-  pre-commit hook makes RED loud: the only bypass is explicit, one-shot, and
-  recorded in the audit trail.
+- **An integrity engine, not good intentions.** `verify` runs the rule set
+  of spec §7 — dump/DB byte-agreement, commit citations that must resolve
+  in git, audit-trail completeness, schema-version gates, and with
+  `--install` the adoption record an adopting repository keeps — and the
+  generated pre-commit hook makes RED loud: the only bypass is explicit,
+  one-shot, and recorded in the audit trail.
+- **Wired into Claude Code.** `init` also installs a SessionStart hook, a
+  project rule and a skill under `.claude/`, so a session starts by reading
+  `prime` output instead of prose (spec §11).
 - **Colocation posture.** On a repository with existing hooks, `init` detects
   them and chains rather than replaces; your gates stay authoritative.
   Adopting is a directory; abandoning is deleting it (plus dropping the one
@@ -69,7 +74,12 @@ Install (Go 1.25+):
 go install github.com/Spoloborota/selftracked/cmd/selftracked@latest
 ```
 
-Or build from a clone: `make binaries` → `bin/selftracked`.
+There is no tagged release yet, so `@latest` means the latest commit; to
+pin, replace it with a commit sha.
+
+Or build from a clone: `make binaries` → `bin/selftracked` and `bin/strk`,
+the same binary under its short name (`go install` builds only the long
+one).
 
 ```sh
 cd your-repo
@@ -193,6 +203,8 @@ The decisions are documented, with evidence, in `docs/`:
 - [`docs/v0-spec.md`](docs/v0-spec.md) — the authoritative specification
   (integrity model, verb catalog, dump contract, sync semantics, schema
   evolution).
+- [`docs/decisions/`](docs/decisions/) — accepted ADRs, including the ones
+  that record what is deliberately not done.
 - [`docs/research/2026-07-17-market-landscape.md`](docs/research/2026-07-17-market-landscape.md)
   — why not an existing tracker.
 - [`docs/research/2026-07-18-sqlite-advanced-features.md`](docs/research/2026-07-18-sqlite-advanced-features.md)
