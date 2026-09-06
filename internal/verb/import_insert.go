@@ -1171,6 +1171,16 @@ type resolvedTaskArtifact struct {
 	role     string
 }
 
+// seenTaskArtifact remembers where one task's `artifacts[]` first resolved a
+// given artifact id, so a repeat can name the entry it collides with. The
+// role is carried because `task_artifacts`' key does not include it: a repeat
+// under a DIFFERENT role collides exactly as a repeat under the same one, and
+// the incumbent role is the part the operator cannot see from the corpus.
+type seenTaskArtifact struct {
+	at   int
+	role string
+}
+
 // insertTaskLinksAndArtifacts validates and writes every JSON task row's
 // `links[]` and `artifacts[]`, running AFTER insertTasks so a same-batch
 // `tasks[N]` target has an id to resolve against.
@@ -1373,12 +1383,22 @@ func resolveLinkTarget(ctx context.Context, tx *sql.Tx, where string, j int,
 // called a second time there. A row it creates for an entry that clears the
 // stage is undone with the rest of the batch if a LATER entry fails, the
 // import transaction being what "nothing is written" means at this door.
+//
+// It also refuses a task whose `artifacts[]` names one artifact twice —
+// `constraint`, ahead of `task_artifacts`' own `PRIMARY KEY (task, artifact)`,
+// the relationship checkLinkRole holds to the role CHECK and refuseExistingLink
+// holds to this very key at the live `link` door (§6.1's composed
+// constraint-refusal rule, task #251). The map is keyed on the RESOLVED
+// artifact id and not on the corpus spelling, because two spellings of one
+// reference resolve to one row and collide on insert; it is per task, the key
+// being `(task, artifact)`, so two tasks may name the same artifact.
 func resolveTaskArtifacts(ctx context.Context, tx *sql.Tx,
 	rows []taskRowIn, taskIDs []int64,
 ) ([]resolvedTaskArtifact, error) {
 	var out []resolvedTaskArtifact
 	for i, t := range rows {
 		where := taskArrayLocator(i, t)
+		seen := make(map[int64]seenTaskArtifact, len(t.Artifacts))
 		for j, a := range t.Artifacts {
 			art, err := ref.Parse(a.Path)
 			// The §4 grammar reads a bare integer as a TASK, so the kind is
@@ -1393,6 +1413,12 @@ func resolveTaskArtifacts(ctx context.Context, tx *sql.Tx,
 			if err != nil {
 				return nil, err
 			}
+			if prev, repeat := seen[id]; repeat {
+				return nil, refuseConstraint(
+					"%s: artifacts[%d] path %q is already linked by artifacts[%d] with role %q; "+
+						"one task links an artifact once", where, j, bounded(a.Path), prev.at, prev.role)
+			}
+			seen[id] = seenTaskArtifact{at: j, role: a.Role}
 			out = append(out, resolvedTaskArtifact{task: taskIDs[i], artifact: id, role: a.Role})
 		}
 	}

@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 82, 2026-09-06.
+Revision 83, 2026-09-06.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -4258,6 +4258,7 @@ counterpart.
 | TC-IMP-128 | this reference §10.1 / A task's links[] and artifacts[] | contract | cli | `links[].target` spelled `"#N"` against an **already-present** task from a prior import → `import` → exit 0, the cross-batch pair resolved; the same spelling against a nonexistent id → `{"code":"not-found"}`, exit 1 | spec:§6.2; #242 |
 | TC-IMP-129 | this reference §10.1 / A task's links[] and artifacts[] | contract | cli | an equivalent md-table corpus has no `links`/`artifacts` columns to author at all — `knownColumns` accepts no such heading — so the case is a documentation leg, not a refusal leg: an md-table corpus importing the same task with no link/artifact fields still imports green, and the guide states the exclusion | spec:§6.2, §10; #242 |
 | TC-IMP-130 | this reference §10.1 / A task's links[] and artifacts[] | contract | cli | `links[].target` spelled `"#N"` where `#N` resolves to a task this same batch inserted (its id is among the batch's own assigned ids) → `import` → `{"code":"usage"}`, exit 1, nothing written, the message naming the `tasks[N]` spelling to use instead | spec:§6.2; #242 |
+| TC-IMP-131 | this reference §10.1 / A task's links[] and artifacts[] | contract | cli | one task's `artifacts[]` naming the **same** artifact twice — two entries at one path, under two different roles → `import` → `{"code":"constraint"}`, exit 1, nothing written, the message composed by the door and naming the row, both `artifacts[]` indices and the role the earlier entry claimed, never the driver's `UNIQUE constraint failed: task_artifacts.task, task_artifacts.artifact` (§6.1's composed constraint-refusal rule). `role` is not part of `task_artifacts`' `PRIMARY KEY (task, artifact)`, so the repeat collides under a different role exactly as under the same one; the control leg is what that key permits — one artifact named by **two** tasks, which imports green with both link rows written | spec:§6.1, §6.2; #251 |
 
 ### 9.2 TC-LOAD — load (the reference §10.2)
 
@@ -4556,8 +4557,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 82: **1880 cases** across 28 section prefixes —
-`contract` 1653, `char` 176, `regression` 51, and no `pending` row left.
+As of revision 83: **1881 cases** across 28 section prefixes —
+`contract` 1654, `char` 176, `regression` 51, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4571,7 +4572,7 @@ As of revision 82: **1880 cases** across 28 section prefixes —
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
 | TC-META | 63 | TC-OBS | 163 |
-| TC-EVENT | 50 | TC-IMP | 130 |
+| TC-EVENT | 50 | TC-IMP | 131 |
 | TC-SEQ | 14 | TC-LOAD | 38 |
 | TC-INST | 33 | TC-MIG | 15 |
 | TC-REG | 51 | TC-SW | 21 |

@@ -149,6 +149,56 @@ func TestImportTaskArtifactExistence(t *testing.T) {
 	})
 }
 
+// TC-IMP-131: two `artifacts[]` entries on ONE task that resolve to the same
+// artifact are refused `constraint` BEFORE the INSERT, with the composed
+// message §6.1 obliges — the row, both indices and the role the earlier entry
+// claimed — where `task_artifacts`' `PRIMARY KEY (task, artifact)` used to
+// abort with the driver's raw UNIQUE text (task #251). `role` is not part of
+// that key, so the repeat is refused under a DIFFERENT role exactly as under
+// the same one; the second leg is the control the key permits — one artifact
+// named by two tasks, which must still import.
+func TestImportTaskArtifactRepeatedOnOneTask(t *testing.T) {
+	t.Run("one-task-naming-one-artifact-twice", func(t *testing.T) {
+		dir := gitRepo(t)
+		registeredFile(t, dir)
+		err := importFile(t, dir, `{
+			"paths":[{"class":"research","scope":"","root":"docs"}],
+			"tasks":[{"title":"t","status":"OPEN",
+			          "artifacts":[{"path":"research:home.md","role":"home"},
+			                       {"path":"research:home.md","role":"evidence"}]}]}`, true)
+		msg := wantRefusalCode(t, err, "constraint")
+		if strings.Contains(msg, "UNIQUE constraint failed") {
+			t.Fatalf("the driver's raw text must not reach the operator, got %q", msg)
+		}
+		for _, want := range []string{
+			"tasks[] row 1", "artifacts[1]", "artifacts[0]", `role "home"`,
+		} {
+			if !strings.Contains(msg, want) {
+				t.Fatalf("the message must name %s, got %q", want, msg)
+			}
+		}
+		wantNothingWritten(t, dir)
+	})
+
+	t.Run("two-tasks-naming-one-artifact", func(t *testing.T) {
+		dir := gitRepo(t)
+		registeredFile(t, dir)
+		if err := importFile(t, dir, `{
+			"paths":[{"class":"research","scope":"","root":"docs"}],
+			"tasks":[{"title":"a","status":"OPEN",
+			          "artifacts":[{"path":"research:home.md","role":"home"}]},
+			         {"title":"b","status":"OPEN",
+			          "artifacts":[{"path":"research:home.md","role":"home"}]}]}`, true); err != nil {
+			t.Fatalf("the key is (task, artifact); two tasks may share one artifact: %v", err)
+		}
+		db := openInstance(t, dir)
+		if n := queryString(t, db, `SELECT COUNT(*) FROM task_artifacts`); n != "2" {
+			t.Fatalf("want both links written, got %s", n)
+		}
+		assertDBGreen(t, db)
+	})
+}
+
 // TC-IMP-126: the two mistakes that look alike and answer differently — a role
 // outside §5.8's vocabulary is `constraint` (checkLinkRole's own token, reused
 // unchanged), while `duplicates` in `links[].type` is `usage`, mirroring
