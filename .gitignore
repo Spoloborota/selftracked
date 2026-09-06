@@ -5,7 +5,6 @@
 /work/local/
 /.history/
 /.claude/hooks/local/
-/.selftracked/hooks/commit-msg
 
 # Build artifacts
 /bin/
