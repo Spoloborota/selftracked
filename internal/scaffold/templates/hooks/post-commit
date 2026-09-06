@@ -19,6 +19,13 @@ files=$(git diff-tree --no-commit-id --name-only -r --root HEAD 2>/dev/null)
 globs=$(selftracked config ls 2>/dev/null | sed -n 's/^production_globs = //p')
 touched_prod=0
 if [ -n "$globs" ] && [ -n "$files" ]; then
+  # Both values are split into words on purpose, but NOT expanded: with
+  # pathname expansion left on, a stored `dir/**` is replaced by the files it
+  # matches whenever that directory exists, so the `case` below compares a
+  # path against a path and the warning goes silent exactly where it is
+  # needed (#263). `set -f` suppresses the expansion of the loop words only —
+  # a `case` pattern is matched, never expanded, so line 26 is unaffected.
+  set -f
   for f in $files; do
     for g in $globs; do
       # A case pattern matches without FNM_PATHNAME, so `*` spans `/` and a
@@ -27,6 +34,7 @@ if [ -n "$globs" ] && [ -n "$files" ]; then
     done
     [ "$touched_prod" = 1 ] && break
   done
+  set +f
 fi
 if [ "$touched_prod" = 1 ]; then
   traced=0

@@ -347,6 +347,37 @@ func TestGeneratedPostCommitWarnings(t *testing.T) {
 		}
 	})
 
+	// #263: the loop that matches committed paths against
+	// `meta.production_globs` must not pathname-expand the stored globs.
+	// With expansion on, `internal/**` becomes the entries of internal/
+	// whenever that directory exists, so `case` compares a path against a
+	// path. A NESTED path is what separates the two behaviours and is why
+	// the sibling case above passed against the defect: the expansion of
+	// `internal/**` is `internal/sub`, which does not equal
+	// `internal/sub/y.go`, while the unexpanded pattern matches it.
+	t.Run("a nested production path still warns", func(t *testing.T) { // #263
+		work := newRepo(t)
+		commitFile(t, work, "internal/sub/y.go", "package sub\n", "tidy up the internals")
+		_, stderr, code := runScript(t, writeHookFile(t, work, "post-commit"), work, nil, withStub(t, true))
+		if code != 0 {
+			t.Fatalf("post-commit must exit 0, got %d", code)
+		}
+		if !strings.Contains(stderr, "untraced") {
+			t.Errorf("a file nested under a production glob must warn; got: %s", stderr)
+		}
+	})
+
+	// The other side of the same predicate: suppressing the expansion must
+	// not turn the warning on for a commit the configuration does not cover.
+	t.Run("a non-production path stays silent", func(t *testing.T) { // #263
+		work := newRepo(t)
+		commitFile(t, work, "docs/note.md", "hi\n", "tidy up the docs")
+		_, stderr, _ := runScript(t, writeHookFile(t, work, "post-commit"), work, nil, withStub(t, true))
+		if strings.Contains(stderr, "untraced") {
+			t.Errorf("a commit touching no production path must stay silent; got: %s", stderr)
+		}
+	})
+
 	t.Run("task ref suppresses the warning", func(t *testing.T) { // INV-434 compliant
 		work := newRepo(t)
 		commitFile(t, work, "internal/x.go", "package x\n", "fix the parser #12")
