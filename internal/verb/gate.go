@@ -15,7 +15,7 @@ import (
 )
 
 // skipFile is the gitignored, per-machine gate-skip marker (§6.2, §9). It
-// is written mid-commit by the pre-commit hook's SELFTRACKED_SKIP=1 path
+// is written mid-commit by the pre-commit hook's STRK_SKIP=1 path
 // (via `gate skip-mark`, which performs no DB write) and converted into a
 // gate-skip events row by the next write verb or by `load`.
 const skipFile = "skip-pending"
@@ -125,9 +125,9 @@ func clearSkipMarker() error {
 
 // gateSkipEvent builds the events row a pending marker converts into.
 func gateSkipEvent(moment string) Event {
-	detail := "pre-commit gate skipped (SELFTRACKED_SKIP=1)"
+	detail := "pre-commit gate skipped (STRK_SKIP=1)"
 	if moment != "" {
-		detail = "pre-commit gate skipped at " + moment + " (SELFTRACKED_SKIP=1)"
+		detail = "pre-commit gate skipped at " + moment + " (STRK_SKIP=1)"
 	}
 	return Event{Entity: gateSkipEntity, Event: "gate-skip", Detail: detail}
 }

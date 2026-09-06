@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.137 — for owner review.**
+Status: **DRAFT, revision 3.138 — for owner review.**
 
 ## Revision history
 
@@ -1664,7 +1664,19 @@ matching branch every ordinary write takes still takes no lock. Gated on a
 measurement of the `busy_timeout` interaction, which found the pass costs
 2.5–9 ms against the 5000 ms budget
 (`the-pre-write-divergence-check-reads-from-one-instant`, §3.1; task
-**#217**) (rev 3.137) → this revision.
+**#217**) (rev 3.137) → the environment variables follow the binary
+rename: the CLI's per-invocation flags were still named after the project
+after the binary became `strk` (owner ruling Q2, 2026-09-03, which left the
+prefix clause open). `SELFTRACKED_SKIP` becomes **`STRK_SKIP`** — §9's
+verbatim block, its three hook copies, the gate verb and the hook-script
+test — and the not-yet-shipped `SELFTRACKED_CALLER` becomes `STRK_CALLER`
+wherever a tracked file names it. There is **no alias and no deprecation
+window**: the ruling that renamed the binary declined one on the same
+ground, zero external adopters. No rule changes partition, no gate is
+widened, no schema change, no schema-version bump, no new verb, no new
+flag, no `--json` document change
+(`the-env-vars-follow-the-binary-rename`, §9; task **#259**, folded into
+the **#255** rename) (rev 3.138) → this revision.
 
 ## Markers and provenance
 
@@ -3707,7 +3719,7 @@ recipe mandates
 **subprocess execution, never `source`** — the generated scripts contain
 internal `exit` statements that would otherwise terminate the incumbent hook
 and skip its remaining gates (the exact hazard chaining exists to prevent).
-`SELFTRACKED_SKIP=1` bypasses only selftracked's own gate (and still writes
+`STRK_SKIP=1` bypasses only selftracked's own gate (and still writes
 the R15 marker); the incumbent's own skip conventions are untouched. Blindly
 repointing hooksPath would silently disable the host project's existing
 gates — a real hazard, observed in a pilot rehearsal against a host repo
@@ -3749,14 +3761,14 @@ Generated `pre-commit`:
 #!/bin/sh
 command -v selftracked >/dev/null 2>&1 || {
   echo "selftracked: binary not installed — gate skipped (install to enable)" >&2; exit 0; }
-if [ "$SELFTRACKED_SKIP" = "1" ]; then
+if [ "$STRK_SKIP" = "1" ]; then
   selftracked gate skip-mark >/dev/null 2>&1 \
     || echo "selftracked: WARNING could not record skip marker" >&2
   exit 0
 fi
 selftracked verify --fast --quiet; rc=$?
 if [ "$rc" = 1 ]; then
-  echo "selftracked: verify RED in the --fast partition — 'selftracked verify' for details and for the rules this gate skips (serialization; filesystem/git); SELFTRACKED_SKIP=1 bypasses ONCE (recorded)" >&2; exit 1
+  echo "selftracked: verify RED in the --fast partition — 'selftracked verify' for details and for the rules this gate skips (serialization; filesystem/git); STRK_SKIP=1 bypasses ONCE (recorded)" >&2; exit 1
 elif [ "$rc" != 0 ]; then
   echo "selftracked: verify did not complete (rc=$rc — interrupted or environment failure) — re-run; not bypassable as RED" >&2; exit 1
 fi

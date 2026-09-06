@@ -154,10 +154,10 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 	}{
 		// One row per pre-commit branch; INV refs in the function doc above.
 		{"binary missing (INV-426)", nil, false, false, 0, []string{"binary not installed"}},
-		{"skip (INV-427)", map[string]string{"SELFTRACKED_SKIP": "1"}, true, false, 0, nil},
+		{"skip (INV-427)", map[string]string{"STRK_SKIP": "1"}, true, false, 0, nil},
 		{
 			"skip marker write fails (INV-427)",
-			map[string]string{"SELFTRACKED_SKIP": "1", "STUB_SKIP_FAIL": "1"},
+			map[string]string{"STRK_SKIP": "1", "STUB_SKIP_FAIL": "1"},
 			true, false, 0,
 			[]string{"could not record skip marker"},
 		},
@@ -457,20 +457,20 @@ func TestChainingRecipeHazards(t *testing.T) {
 		}
 	})
 
-	t.Run("SELFTRACKED_SKIP bypasses only our gate; the incumbent's runs (INV-425)", func(t *testing.T) {
+	t.Run("STRK_SKIP bypasses only our gate; the incumbent's runs (INV-425)", func(t *testing.T) {
 		work := newRepo(t)
 		installGeneratedHook(t, work, "pre-commit")
 		// The incumbent chains ours, then runs its OWN gate afterwards.
 		incumbent := filepath.Join(work, "incumbent-pre-commit")
 		must(t, os.WriteFile(incumbent, []byte(
 			"#!/bin/sh\n.selftracked/hooks/pre-commit || exit $?\necho INCUMBENT_GATE_RAN\n"), 0o755))
-		out, _, code := runScript(t, incumbent, work, map[string]string{"SELFTRACKED_SKIP": "1"}, withStub(t, true))
+		out, _, code := runScript(t, incumbent, work, map[string]string{"STRK_SKIP": "1"}, withStub(t, true))
 		if code != 0 {
-			t.Fatalf("SELFTRACKED_SKIP must let the chained commit proceed (exit 0), got %d", code)
+			t.Fatalf("STRK_SKIP must let the chained commit proceed (exit 0), got %d", code)
 		}
 		// Our gate is bypassed but still records the skip marker...
 		if _, err := os.Stat(filepath.Join(work, instanceDir, "skip-pending")); err != nil {
-			t.Errorf("INV-425: SELFTRACKED_SKIP must still record the skip marker: %v", err)
+			t.Errorf("INV-425: STRK_SKIP must still record the skip marker: %v", err)
 		}
 		// ...and the incumbent's own gate is untouched — it still runs.
 		if !strings.Contains(out, "INCUMBENT_GATE_RAN") {
@@ -481,7 +481,7 @@ func TestChainingRecipeHazards(t *testing.T) {
 	t.Run("source instead of subprocess skips the incumbent tail (INV-424)", func(t *testing.T) {
 		work := newRepo(t)
 		installGeneratedHook(t, work, "pre-commit")
-		skip := map[string]string{"SELFTRACKED_SKIP": "1"} // an exit-0 branch that still `exit`s
+		skip := map[string]string{"STRK_SKIP": "1"} // an exit-0 branch that still `exit`s
 
 		// Subprocess (correct): our hook exits in its own process; the tail runs.
 		sub := filepath.Join(work, "incumbent-subprocess")

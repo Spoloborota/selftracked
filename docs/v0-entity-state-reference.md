@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 44, 2026-09-06.
+Revision 45, 2026-09-06.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -3572,7 +3572,7 @@ commit carried a stale dump — the signature of a bypassed pre-commit, and
    carries a fixed instance token and records its moment in detail"
    `spec:§5.9`.
 4. **Invariants** — the bypass set has **three** members, not two.
-   (a) `SELFTRACKED_SKIP=1` bypasses **only** selftracked's own gate and
+   (a) `STRK_SKIP=1` bypasses **only** selftracked's own gate and
    still writes the marker; the incumbent hook's own skip conventions are
    untouched `spec:§9`; (b) `git commit -n` skips
    the whole hook chain and writes **no** marker — the post-commit
@@ -4089,7 +4089,7 @@ and not all of them are columns on the entity named.
 | `commits = 'legacy: …'` | E-WORKLOG (a value regime of one column) | the `legacy: <why>` form, alongside `'<sha>'` and `'<sha>..<sha>'` — the three-form domain §5.7 declares in the column's own schema comment | records done work whose commit range is unrecoverable — what `import --legacy` writes where a historical record cites no resolvable sha | it never blocks closure: close condition (5) accepts it **visibly** ("`legacy:` passes, visibly"), and R5 skips it by name, checking only non-`legacy:` commits through `git cat-file`. The stated design intent is that such rows are "visible and accepted by R6/close rather than blocking closure forever" | spec:§5.7, §6.4, §7, §10 |
 | `tasks.epic` (homing) | E-TASK | a nullable FK to `epics(slug)`; **absence is the meaning** — one of the three columns §5 permits to store NULL | which epic's gates a task passes through, and whether it counts against them at all | six stated consequences, all keyed on the epic rather than on the task's own status: it gates `epic close` condition (4) — no task in OPEN / IN-REVIEW / NEEDS-TRIAGE homed to the epic — and `epic dissolve`'s matching precondition; a **terminal** epic refuses `create --epic`, `edit --epic` and `reopen` of a task homed there, `{"code":"terminal"}`, exit 1, while `edit --detach` stays open as the named repair; R16 reports a homed non-terminal task on a verb-closed epic, with `edit --detach` **or** setting the task terminal as its two repairs; and `list --epic SLUG` / `ready --epic SLUG` filter on it | spec:§5, §5.5, §6.2, §6.4, §7 R16 |
 | `role = 'home'` | E-ALINK | one value of the closed `role` vocabulary | marks a work item's narrative home; several are legal for one item. Two behaviours key off it: `link archive` **warns and requires `--force`** when the artifact is a live home, and R13 (advisory) reports OPEN tasks with no live home | no section states an interaction with a work item's status machine, so none is claimed. The stated interaction is with `archived`: "an archived home is history, not a home", and R13 counts live homes only. A future `gc` excludes artifacts whose **role** marks them durable — that list being `report`/`output`/`evidence`/`decision-package`/`adr`, **not** `home` — which §17 states as role and class being independent axes | spec:§5.8, §6.2, §7, §17 |
-| `SELFTRACKED_SKIP=1` | the environment of a commit (E-SKIP, E-HOOKS) | set or unset | bypasses **only** selftracked's own gate in the generated pre-commit; the incumbent hook's own skip conventions are untouched | it does not suppress the record: the skip path **still writes the R15 marker**, which the next write verb or `load` converts into a `gate-skip` events row. It is one of a **three-member** bypass set, and the only member that leaves a marker: `git commit -n` skips the whole chain and writes none, and a commit made while the **binary is absent** exits 0 at the generated pre-commit's first branch, writing none either (this reference §7.5) | spec:§6.2, §7 R15, §9 |
+| `STRK_SKIP=1` | the environment of a commit (E-SKIP, E-HOOKS) | set or unset | bypasses **only** selftracked's own gate in the generated pre-commit; the incumbent hook's own skip conventions are untouched | it does not suppress the record: the skip path **still writes the R15 marker**, which the next write verb or `load` converts into a `gate-skip` events row. It is one of a **three-member** bypass set, and the only member that leaves a marker: `git commit -n` skips the whole chain and writes none, and a commit made while the **binary is absent** exits 0 at the generated pre-commit's first branch, writing none either (this reference §7.5) | spec:§6.2, §7 R15, §9 |
 
 > **Not to be confused.** A status column can carry a non-status. `LABEL`
 > sits in `tasks.status`'s vocabulary and has "no lifecycle"; `parked` is a

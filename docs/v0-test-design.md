@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 86, 2026-09-06.
+Revision 87, 2026-09-06.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -3258,7 +3258,7 @@ reference §2. E-SKIP is **fileborne**, so the entry edge
 `absent × gate skip-mark → pending` arrives as a cell.
 
 **P3 partition — the bypass set** (invariant 4, three members):
-`SELFTRACKED_SKIP=1`, which bypasses only selftracked's own gate and still
+`STRK_SKIP=1`, which bypasses only selftracked's own gate and still
 writes the marker; `git commit -n`, which skips the whole chain and writes
 none; and an absent binary, where the generated pre-commit's first branch
 exits 0 before any gate.
@@ -3279,8 +3279,8 @@ exits 0 before any gate.
 | TC-SKIP-12 | E-SKIP / pending × a commit with `-n` | contract | cli | marker present → `git commit -n` → the marker is still present; nothing in the skipped chain converts it | spec:§9 |
 | TC-SKIP-13 | E-SKIP / pending × a commit with the binary absent | contract | cli | marker present, binary off `PATH` → commit → the marker is still present; the first branch converts and removes nothing | spec:§9 |
 | TC-SKIP-14 | E-SKIP / Creation | contract | cli | pre-commit skip path where `gate skip-mark` fails → the hook prints `selftracked: WARNING could not record skip marker` and still exits 0, so the commit proceeds | spec:§6.2, spec:§9 |
-| TC-SKIP-15 | E-SKIP / Invariants (a) | contract | cli | `SELFTRACKED_SKIP=1 git commit` → selftracked's own gate does not run, and the marker **is** written | spec:§9 |
-| TC-SKIP-16 | E-SKIP / Invariants (a) | contract | cli | incumbent pre-commit hook present alongside the generated one, `SELFTRACKED_SKIP=1` → the incumbent's own skip conventions are untouched and it still runs | spec:§9 |
+| TC-SKIP-15 | E-SKIP / Invariants (a) | contract | cli | `STRK_SKIP=1 git commit` → selftracked's own gate does not run, and the marker **is** written | spec:§9 |
+| TC-SKIP-16 | E-SKIP / Invariants (a) | contract | cli | incumbent pre-commit hook present alongside the generated one, `STRK_SKIP=1` → the incumbent's own skip conventions are untouched and it still runs | spec:§9 |
 | TC-SKIP-17 | E-SKIP / Invariants (b) | contract | cli | `git commit -n` landing a stale `dump.sql` → no marker exists afterwards, and the post-commit warn-only comparison is the only in-repo trace of the bypass | spec:§9 |
 | TC-SKIP-18 | E-SKIP / Invariants (c) | contract | cli | `selftracked` not on `PATH` → commit → exactly one stderr line, "binary not installed — gate skipped (install to enable)", exit 0, no gate run and no marker written | spec:§9 |
 | TC-SKIP-19 | E-SKIP / Invariants (d) | contract | cli | marker written on one machine, repository committed and cloned → the clone has no marker, the file being gitignored; a skip followed by nothing is visible only where it happened | spec:§6.2, spec:§9 |
@@ -3386,7 +3386,7 @@ defect verdict.
 | TC-HOOKS-53 | `E-HOOKS / §7.6.1 (R11 must-not-match: whole-line comment)` | contract | unit | same layout, wrappers naming the counterpart only on a `#` line and running something else → R11 → warns per hook, `does not chain .selftracked/hooks/<name>`. §16 names this must-not-match case; silence here is the fail-open direction, a disabled chain reading as a live one | spec:§7 R11, spec:§16 |
 | TC-HOOKS-54 | `E-HOOKS / §7.6.1 (R11 must-not-match: trailing inline comment)` | contract | unit | same layout, wrappers whose only reference sits after an inline `#` on a LIVE line → R11 → warns per hook. The case a line-starts-with-`#` filter plus a substring search gets wrong | spec:§7 R11, spec:§16 |
 | TC-HOOKS-55 | `E-HOOKS / §7.6.1 (R11 unrelated hook)` | contract | unit | same layout, wrappers running an unrelated tool and naming no counterpart → R11 → warns per hook. §7's variant table names the unrelated hook as a must-warn row | spec:§7 R11, spec:§16 |
-| TC-HOOKS-56 | `E-HOOKS / field 3 (rc triage) — what the RED refusal says` | contract | unit | hooks activated, `rc = 1` → the refusal message names the partition the gate ran (`RED in the --fast partition`) **and** the rule classes it skipped (`serialization; filesystem/git`), **and** still carries the bypass hint (`SELFTRACKED_SKIP=1 bypasses ONCE`): a green gate is a weaker statement than a green `verify`, and an assertion pinning only one of the three would go green against a message that dropped the others. Topic and those phrases; TC-HOOKS-32 keeps the exit contract, so wording and refusal fail separately | spec:§7, spec:§9, `#46` |
+| TC-HOOKS-56 | `E-HOOKS / field 3 (rc triage) — what the RED refusal says` | contract | unit | hooks activated, `rc = 1` → the refusal message names the partition the gate ran (`RED in the --fast partition`) **and** the rule classes it skipped (`serialization; filesystem/git`), **and** still carries the bypass hint (`STRK_SKIP=1 bypasses ONCE`): a green gate is a weaker statement than a green `verify`, and an assertion pinning only one of the three would go green against a message that dropped the others. Topic and those phrases; TC-HOOKS-32 keeps the exit contract, so wording and refusal fail separately | spec:§7, spec:§9, `#46` |
 | TC-HOOKS-57 | `E-HOOKS / §8.4 divergence check — what the refusal says` | contract | unit | hooks activated, `prime --json` reporting `"dump_divergence":true` → the refusal message states that the tracked dump changed under this database, names `selftracked load --force` **with its discard** ("discarding every unsynced local write"), names `selftracked dump` with "discards nothing", and says the hook **chose neither** recovery: §8.4 reserves the direction for the operator, and a message naming one recovery would make the choice by omission. Topic and those phrases only; `TC-PAIR-30` keeps the exit and non-overwrite contract, so wording and refusal fail separately | spec:§8.4, spec:§9, `#185` |
 | TC-HOOKS-58 | `E-HOOKS / §7 R11 — partition-dependent severity` | contract | unit | ON THE SAME STATE (a fresh repository with no chained hooks) R11 is **advisory** under full `verify`, **red** under `--install`, and absent from `--fast`. It is the only rule whose severity depends on who asked: its own detection is documented best-effort with a stated false-negative ceiling and must not fail an ordinary run, while `--install` is the partition whose entire question it answers | spec:§7 R11; #232 |
 | TC-HOOKS-59 | `E-HOOKS / §7 R11 — the recorded silence` | contract | unit | a RECORDED `adopt.hooks_mode = none` silences R11 in both partitions that run it — a warning about an absence the operator chose and recorded is noise, not a finding — while any other recorded value leaves it speaking, and the EMPTY seed silences nothing: only a recorded decision can | spec:§7 R11, spec:§6.2; #232 |
@@ -3714,7 +3714,7 @@ order: D1 `parked`, D2 `blocked` (the reason text), D3 `archived`, D4
 `ephemeral`, D5 runnable vs owner-attested, D6 `corrects`, D7 `V-<n>` in
 `worklog.story`, D8 close provenance, D9 `LABEL`, D10 key family, D11
 `--legacy`, D12 ephemeral-class link exemption, D13 `commits = 'legacy: …'`,
-D14 `tasks.epic` (homing), D15 `role = 'home'`, D16 `SELFTRACKED_SKIP=1`.
+D14 `tasks.epic` (homing), D15 `role = 'home'`, D16 `STRK_SKIP=1`.
 
 **Factor B — the state of the coupled machine**, collapsed into equivalence
 classes by P3: task `non-terminal` {OPEN, NEEDS-TRIAGE, IN-REVIEW} /
@@ -3850,8 +3850,8 @@ in the column's own schema comment: `'<sha>'`, `'<sha>..<sha>'`,
 ### 7.4 TC-DIM — instance and producer dimensions (the reference §8)
 
 D8 close provenance, D10 key family, D11 `--legacy`, D16
-`SELFTRACKED_SKIP=1`. Escalation (C) sits here. D16's P3 partition is the
-**three-member bypass set** the reference names: `SELFTRACKED_SKIP=1` (the
+`STRK_SKIP=1`. Escalation (C) sits here. D16's P3 partition is the
+**three-member bypass set** the reference names: `STRK_SKIP=1` (the
 only member that leaves a marker), `git commit -n` (whole chain skipped, no
 marker), and a commit made while the **binary is absent** (exit 0 at the
 generated pre-commit's first branch, no marker). The marker's
@@ -3873,10 +3873,10 @@ sequence suite; only the write half is asserted here.
 | TC-DIM-68 | this reference §8 / `--legacy` × terminal insertion × events marking | contract | cli | 3-wise (C): **plain** `import` inserting a DONE task → succeeds, the matrices gating the UPDATE path only; its events row carries no `--legacy` mark | spec:§5, §10 |
 | TC-DIM-69 | this reference §8 / `--legacy` × terminal insertion × events marking | contract | cli | 3-wise (C): `import --legacy` inserting a DONE task with a synthesized timestamp → succeeds and the row is events-marked | spec:§5, §6.2, §10 |
 | TC-DIM-70 | this reference §8 / `--legacy` × terminal insertion × events marking | char | cli | 3-wise (C): §6.2 lists terminal insertion among `--legacy`'s relaxations while §5 and §10 make it open on **any** import — pin which reading the binary implements | T-13 |
-| TC-DIM-71 | this reference §8 / `SELFTRACKED_SKIP=1` | contract | cli | commit with `SELFTRACKED_SKIP=1` → selftracked's own gate in the generated pre-commit is bypassed; an incumbent hook chained behind it still runs by its own conventions | spec:§6.2, §9 |
-| TC-DIM-72 | this reference §8 / `SELFTRACKED_SKIP=1` | contract | cli | the same commit → the **R15 marker is still written**: the bypass does not suppress the record | spec:§7 R15, §9 |
-| TC-DIM-73 | this reference §8 / `SELFTRACKED_SKIP=1` | contract | cli | bypass-set member 2: `git commit -n` → the whole chain is skipped and **no** marker is written | spec:§9 |
-| TC-DIM-74 | this reference §8 / `SELFTRACKED_SKIP=1` | contract | cli | bypass-set member 3: commit made while the **binary is absent** → the generated pre-commit exits 0 at its first branch, no marker written | spec:§9 |
+| TC-DIM-71 | this reference §8 / `STRK_SKIP=1` | contract | cli | commit with `STRK_SKIP=1` → selftracked's own gate in the generated pre-commit is bypassed; an incumbent hook chained behind it still runs by its own conventions | spec:§6.2, §9 |
+| TC-DIM-72 | this reference §8 / `STRK_SKIP=1` | contract | cli | the same commit → the **R15 marker is still written**: the bypass does not suppress the record | spec:§7 R15, §9 |
+| TC-DIM-73 | this reference §8 / `STRK_SKIP=1` | contract | cli | bypass-set member 2: `git commit -n` → the whole chain is skipped and **no** marker is written | spec:§9 |
+| TC-DIM-74 | this reference §8 / `STRK_SKIP=1` | contract | cli | bypass-set member 3: commit made while the **binary is absent** → the generated pre-commit exits 0 at its first branch, no marker written | spec:§9 |
 
 ## 8. The observation surfaces
 
@@ -4534,7 +4534,7 @@ cell-address form for the `target` column, and no other row may take it.
 | TC-SW-08 | E-DB / the gate's (ii) comparison against the mark | char | unit | a `-K` mark is arithmetically older than N: pin that the gate refuses rather than migrating — the step §8.6 implies and never writes | T-15 |
 | TC-SW-09 | E-DB / two read verbs race the migration | contract | prop | two same-machine read verbs on a behind database → the loser blocks on the lock, re-checks `user_version` on its own handle, proceeds read-only without a second migration | spec:§8.6 |
 | TC-SW-10 | E-DB / a write verb loses the same race | char | prop | two same-machine verbs, one a write verb, contending on the gate lock with no migration pending — the one interleaving reachable in this build → pin that the loser blocks, re-checks `user_version` on its own handle and proceeds into its own body; the migration-race interleaving itself is unreachable in a shipped binary (one compiled schema version, empty transform registry) and its loser outcomes are pinned at the gate function by TC-DB-31 | SS-55, `audit:second-pass §3` |
-| TC-SW-11 | E-SKIP / pending × next write verb | contract | cli | `SELFTRACKED_SKIP=1 git commit` writes the marker → the next write verb converts it into a `gate-skip` events row and removes the file → `verify` reports nothing pending | spec:§7 R15, §9 |
+| TC-SW-11 | E-SKIP / pending × next write verb | contract | cli | `STRK_SKIP=1 git commit` writes the marker → the next write verb converts it into a `gate-skip` events row and removes the file → `verify` reports nothing pending | spec:§7 R15, §9 |
 | TC-SW-12 | E-SKIP / the two traceless bypasses | contract | cli | `git commit -n` (whole chain skipped) and a commit with the binary absent (first-branch exit 0) → no marker, no `gate-skip` event — the absence asserted by events count before/after | spec:§9; the reference §7.5 |
 | TC-SW-13 | E-STORY / WIP slot across two stories | contract | cli | `story start` S1 → `story start` S2 refuses `wip` naming S1 → `story done` S1 → `story start` S2 succeeds | spec:§5.7, §6.2 |
 | TC-SW-14 | E-STORY / the WIP self-block | char | cli | `story start` S1 → `story start` S1 again → the pre-query does not exclude the target story, so S1 "blocks" its own restart — pinned as observed | audit:first-pass §2.3 (B-2), SS-57 |
@@ -4594,7 +4594,7 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 86: **1884 cases** across 28 section prefixes —
+As of revision 87: **1884 cases** across 28 section prefixes —
 `contract` 1655, `char` 176, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |

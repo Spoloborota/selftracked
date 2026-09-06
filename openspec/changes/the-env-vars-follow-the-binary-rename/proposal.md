@@ -249,8 +249,9 @@ installed copy, Go code and a test file, so the light class (a wording
 change touching no code or test) is unavailable by
 `openspec/README.md:19-21`.
 
-**ACCEPTED 2026-09-06; not yet applied.** The owner has ruled (below); no
-edit has been made to any file named above.
+**ACCEPTED 2026-09-06; applied — see the applying commit.** The owner has
+ruled (below); the edits above have been made, at spec revision 3.138
+(entity-state reference 45, test design 87).
 
 **Review tier: FULL**, by `.claude/critic-lenses.md` §0 — the riskiest
 object class the change touches is code, scripts and hooks, all three of
