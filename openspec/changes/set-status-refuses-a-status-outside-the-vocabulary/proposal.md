@@ -270,14 +270,14 @@ This one touches `internal/verb/tasks.go`, two test files, the spec, the test
 design and the entity-state reference. Review tier **FULL** —
 `.claude/critic-lenses.md` §0: the tier follows the riskiest object class
 touched, here **code**, which §0's table places at FULL; the round's ledger
-path is recorded here when the round runs.
+path is recorded here when the round runs; the round is batched with the
+S5 sitting (task **#277**), the way every FULL-tier landing since ADR 0003
+has been.
 
 Task **#285** ("`set-status` leaks a raw SQLite extended code for an
-out-of-vocabulary target status"). Status: **DRAFT — proposed, awaiting the
-owner's ratification.** Nothing under "Inline delta" is applied before that
-ruling; what is asked for is the `usage` → `constraint` move under
-"Rationale".
+out-of-vocabulary target status"). Status: **ACCEPTED 2026-09-06; applied — see the
+applying commit.**
 
 ## Ratification
 
-Pending — the owner's ruling is recorded here, quoted and dated.
+Owner ruling, 2026-09-06, recorded by meaning: "Accepted as recommended — the vocabulary screen stands first; the `usage` → `constraint` move on the blank-note combination is accepted." Tracker: task #285.

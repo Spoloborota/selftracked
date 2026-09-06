@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.135 — for owner review.**
+Status: **DRAFT, revision 3.136 — for owner review.**
 
 ## Revision history
 
@@ -1640,7 +1640,20 @@ generated file changes
 `pilot-rework`) (rev 3.134) → the story-DoD line drops its unproven
 PROMPT.md claim: the parenthetical over-claimed what the generated
 onboarding document teaches (`story-dod-drops-the-prompt-md-claim`;
-task **#250**) (rev 3.135) → this revision.
+task **#250**) (rev 3.135) → `set-status` screens its target against the
+task-status vocabulary: a positional the closed set does not contain used
+to ride into the UPDATE, where `tasks_transition` aborted and the driver's
+own text reached the caller — a trigger's string naming a status that is
+not one, no task, and an extended result code. The verb now composes the
+refusal §6.1's constraint-class bullet requires, naming the task, the
+token and the closed set; the matrix stays the backstop for every other
+writer and for every matrix-illegal edge between two real statuses. No
+normative sentence changes, §6.1 being the authority. One JSON `code`
+token moves with it, outside that bullet's message-only scoping and
+ratified by the owner: `set-status <id> <not-a-status> --note '   '`,
+`usage` today, is `constraint` under the screen that now stands first
+(`set-status-refuses-a-status-outside-the-vocabulary`, §6.1; task **#285**)
+(rev 3.136) → this revision.
 
 ## Markers and provenance
 

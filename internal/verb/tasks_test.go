@@ -666,3 +666,50 @@ func TestParkableStatusesMatchTheSchema(t *testing.T) {
 		t.Errorf("ddl.sql's parked CHECK allows %v, parkableStatuses has %v", got, parkableStatuses)
 	}
 }
+
+// TestSetStatusScreensAnOutOfVocabularyTarget is the unit half of task #285:
+// the screen that keeps `tasks_transition`'s string — and the driver's
+// extended result code with it — off a caller who typed a status that is not
+// one. It asserts the class, the composed sentence, and that the printed set
+// IS `statusVocabulary` rather than a second spelling of it, which is the
+// drift a §5 edit would otherwise not be caught by.
+//
+// It is a pure-function test: the screen reads neither the row nor the
+// database, which is the property that lets it stand before every other
+// screen without a second read.
+func TestSetStatusScreensAnOutOfVocabularyTarget(t *testing.T) {
+	t.Parallel()
+
+	for _, target := range []string{"BOGUS", "open", "IN-PROGRESS", "", "OPEN "} {
+		err := screenStatusTarget(7, target)
+		if err == nil {
+			t.Fatalf("screenStatusTarget(7, %q) = nil, want a refusal", target)
+		}
+
+		if got := refusalCode(err); got != codeConstraint {
+			t.Errorf("screenStatusTarget(7, %q) refused with %q, want %q", target, got, codeConstraint)
+		}
+
+		msg := err.Error()
+		if !strings.Contains(msg, "#7 cannot become") {
+			t.Errorf("screenStatusTarget(7, %q) names no task: %q", target, msg)
+		}
+		if !strings.Contains(msg, "that is not a task status") {
+			t.Errorf("screenStatusTarget(7, %q) does not say what is wrong: %q", target, msg)
+		}
+		if !strings.Contains(msg, strings.Join(statusVocabulary, ", ")) {
+			t.Errorf("screenStatusTarget(7, %q) does not print the vocabulary: %q", target, msg)
+		}
+		if strings.Contains(msg, "illegal status transition") ||
+			strings.Contains(msg, "constraint failed:") {
+			t.Errorf("screenStatusTarget(7, %q) surfaced the driver's text: %q", target, msg)
+		}
+	}
+
+	for _, target := range statusVocabulary {
+		if err := screenStatusTarget(7, target); err != nil {
+			t.Errorf("screenStatusTarget(7, %q) = %v, want nil: every vocabulary member "+
+				"passes this screen and is judged by the edge screens below it", target, err)
+		}
+	}
+}

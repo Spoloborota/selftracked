@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 84, 2026-09-06.
+Revision 85, 2026-09-06.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -4480,6 +4480,7 @@ one task #31's ruling routed out of its own scope).
 | TC-REG-49 | `#214` — `spec:§3.1` / `prime`; the divergence verdict's serialization pass | regression | unit | the same shape as `TC-REG-46` one verb over, driven at a SEAM inside `prime` rather than probabilistically. Fixture: §8.4's crash-residue state — the tracked dump byte-equals the database's serialization and only the sidecar is stale — which is the ONE state that reaches the serialization and whose correct verdict is `dump_divergence` **false**; the tracked dump and the sidecar are held static throughout, only the database changes. At the open seam the test reads THROUGH the transaction to take the SHARED lock the pass's first statement would take, launches a second `OpenWrite` connection committing a task row and its event, and asserts the writer has neither landed nor been refused yet; the writer then either waits and lands only after the pass's last statement or ends BUSY — never in between — and the verdict is `false`. NEGATIVE CONTROL, deterministic rather than probabilistic: the same pass over the POOL with the write landing between the header and the first table produces a header high-water of `tasks=1` against two serialized task rows — bytes equalling no committed state — which differ from the tracked dump and would report the divergence the generated pre-commit turns into a non-bypassable abort | `#214`, `spec:§3.1`, `spec:§8.1`, `spec:§8.4` |
 | TC-REG-50 | `#214` — `spec:§3.1` / `state`; the `STATE.md` render | regression | unit | the same shape over the render, whose tear is CROSS-SECTION and not count-versus-list: the concurrent write inserts a task row and an event row together, so it moves two of the render's three sections at once — the task queue and the recent-activity window — because a single-section write could not expose a mixture. At the open seam the test primes the lock, snapshots `state.Render` through the transaction, launches the writer and asserts it is still blocked; afterwards the `STATE.md` the verb wrote byte-equals that snapshot and the writer waited or ended BUSY. NEGATIVE CONTROL, deterministic: the same render over the POOL with the write landing before the third section produces bytes matching NEITHER the pre-write render nor the post-write one — the cross-section tear task #2 measured and left unfixed, and the file R1 requires to byte-equal a render `verify` has composed from one instant since #180 | `#214`, `spec:§3.1`, `spec:§6.2`, `spec:§7 R1` |
 | TC-REG-51 | `#263` — `spec:§9` / the generated `post-commit`; the untraced-production warning's glob loop | regression | unit | a commit touching a path NESTED under a `meta.production_globs` glob (`internal/sub/y.go` against `internal/**`), message carrying neither `#NN` nor an epic slug → the hook warns. The nesting is the assertion: with pathname expansion left on the loop words, the stored glob is replaced by the entries of a directory that exists, so `case` compares a path against a path and matches only at the depth the expansion happens to reach — which is why `TC-HOOKS-35`'s one-level fixture went green against the defect. NEGATIVE CONTROL in the same case: a commit touching no `production_globs` path stays silent, so suppressing the expansion cannot be mistaken for warning unconditionally. The hook still exits 0 in both legs | `#263`, `spec:§9` |
+| TC-REG-52 | `#285` — `spec:§6.1` / `set-status`; a target outside the task-status vocabulary | regression | cli | a positional the closed set does not contain (`BOGUS`, the case typo `open`, the plausible-but-absent `IN-PROGRESS`) → exit 1, code `constraint`, and a message the tool composed: the task by `#NN`, the token given, and the seven statuses — with NONE of `illegal status transition`, `constraint failed:` or `1811`, where the trigger's own text used to ride to the caller verbatim. ORDERING: a LABEL row given `BOGUS` takes this refusal and not `screenLabelEdge`'s, which would otherwise call the row unable to "become BOGUS" as though BOGUS were a status — vocabulary first, combination second. NEGATIVE CONTROL in the same fixture: a matrix-illegal edge between two REAL statuses (DONE → WONT-DO) still prints `illegal status transition DONE -> WONT-DO`, separating "composed a message" from "moved an edge" | `#285`, `spec:§6.1`, `SS-26` |
 
 
 ## 11. The sequence suite — the 1-switch escalations
@@ -4573,8 +4574,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 84: **1881 cases** across 28 section prefixes —
-`contract` 1654, `char` 176, `regression` 51, and no `pending` row left.
+As of revision 85: **1882 cases** across 28 section prefixes —
+`contract` 1654, `char` 176, `regression` 52, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4591,7 +4592,7 @@ As of revision 84: **1881 cases** across 28 section prefixes —
 | TC-EVENT | 50 | TC-IMP | 131 |
 | TC-SEQ | 14 | TC-LOAD | 38 |
 | TC-INST | 33 | TC-MIG | 15 |
-| TC-REG | 51 | TC-SW | 21 |
+| TC-REG | 52 | TC-SW | 21 |
 
 The `pending` class is EMPTY as of revision 16: every routed amendment task
 it traced to has landed (#132 landed, its five rows now `contract`; #133

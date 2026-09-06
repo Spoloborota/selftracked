@@ -988,15 +988,7 @@ func setStatus(tx *sql.Tx, id int64, target, note string, dupOf int64, from *str
 		return nil, err
 	}
 	*from = cur.Status
-	if err := screenReopenEdge(id, cur.Status, target); err != nil {
-		return nil, err
-	}
-
-	if err := screenLabelEdge(id, cur.Status, target); err != nil {
-		return nil, err
-	}
-
-	if err := screenTransitionNote(id, target, note); err != nil {
+	if err := screenSetStatus(id, cur.Status, target, note); err != nil {
 		return nil, err
 	}
 
@@ -1022,6 +1014,61 @@ func setStatus(tx *sql.Tx, id int64, target, note string, dupOf int64, from *str
 		}
 	}
 	return events, nil
+}
+
+// screenSetStatus runs every pre-write screen `set-status` owes, in the order
+// that decides which one answers. The order is the whole content of this
+// helper: the vocabulary screen stands first, because a token that is not a
+// status at all is the least contingent fact about the invocation, and the
+// note screens stand last, because they speak about a target the three above
+// have already accepted.
+//
+// It exists as one function so `setStatus` reads as scan → screen → write
+// rather than as a run of four identical error checks.
+func screenSetStatus(id int64, cur, target, note string) error {
+	if err := screenStatusTarget(id, target); err != nil {
+		return err
+	}
+
+	if err := screenReopenEdge(id, cur, target); err != nil {
+		return err
+	}
+
+	if err := screenLabelEdge(id, cur, target); err != nil {
+		return err
+	}
+
+	return screenTransitionNote(id, target, note)
+}
+
+// screenStatusTarget refuses a `set-status` target the task vocabulary does
+// not contain (task #285, the residue #28's batch left at this door). The
+// positional used to ride straight into the UPDATE, where `tasks_transition`
+// (internal/schema/ddl.sql:270-276) aborted on a NEW.status no task can
+// carry and the driver's own text rode out verbatim — `illegal status
+// transition NEEDS-TRIAGE -> BOGUS (1811)`, a trigger's string naming a
+// status that is not one, no task, and an extended result code. The trigger
+// stays the backstop for every other writer and for every matrix-illegal
+// edge BETWEEN real statuses, which it still reports in its own voice.
+//
+// It stands FIRST among this verb's screens: a token that is not a status at
+// all is the least contingent fact about the invocation, so it outranks the
+// LABEL edge, the reopen edge and the note screens — the same order
+// `checkStatusFilter` takes ahead of `checkLabelFilter` (:783-786,
+// "vocabulary first, combination second"). It runs AFTER `scanTask`, so the
+// missing-row door keeps its `not-found`, exactly as `park`'s did when its
+// own pre-check landed.
+//
+// The message prints the vocabulary rather than the legal TARGETS: LABEL is
+// a member the schema holds and the self-edge admits, and narrowing the
+// printed set here would restate `screenLabelEdge`'s rule in a second place.
+func screenStatusTarget(id int64, target string) error {
+	if slices.Contains(statusVocabulary, target) {
+		return nil
+	}
+
+	return refuseConstraint("%s cannot become %q: that is not a task status; the vocabulary is %s",
+		ref.TaskRef(id), bounded(target), strings.Join(statusVocabulary, ", "))
 }
 
 // screenTransitionNote runs the two `--note` screens `set-status` owes, in
