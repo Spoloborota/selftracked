@@ -26,7 +26,7 @@ Riders: `README.md:69-72`, `Makefile:14,30-32,167`,
 `:3196`, `TC-INST` at `:2879`), and `docs/migration-guide.md:17-20,220,264,271,
 306,317,327`.
 
-Status: **ACCEPTED 2026-09-06; not yet applied.** Size class **full**. Epic
+Status: **ACCEPTED 2026-09-06; not yet applied (written before the 16 KB size cap of 2026-09-05; kept whole by the owner's ruling of 2026-09-06).** Size class **full**. Epic
 `plugin-distribution`, story S2 ("Decision record"), whose criterion 2 requires
 an ADR under `docs/decisions/` or a proposal under `openspec/changes/` ratified
 by the owner. Review tier FULL (plan §5, D-EP7 — mandatory for anything touching
