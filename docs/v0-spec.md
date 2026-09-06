@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.134 — for owner review.**
+Status: **DRAFT, revision 3.135 — for owner review.**
 
 ## Revision history
 
@@ -1637,7 +1637,10 @@ member, §11.1 quoting a fragment at its own indentation and there being no
 byte comparison to make. No specification text outside §16 changes and no
 generated file changes
 (`the-fence-covers-the-sessionstart-command`, §16; task **#262**, epic
-`pilot-rework`) (rev 3.134) → this revision.
+`pilot-rework`) (rev 3.134) → the story-DoD line drops its unproven
+PROMPT.md claim: the parenthetical over-claimed what the generated
+onboarding document teaches (`story-dod-drops-the-prompt-md-claim`;
+task **#250**) (rev 3.135) → this revision.
 
 ## Markers and provenance
 
@@ -1726,7 +1729,7 @@ prose documents.
 |---|---|
 | **Task** | Atomic tracked unit, id `#NN`; lives in the backlog (single status home). |
 | **Epic** | A goal decomposing into ≥2 stories; carries goal, machine-checkable acceptance criteria, stories, worklog, retro/close. |
-| **Story** | One increment of an epic (`S1`…); DoD is a command/invariant, never prose — an authoring discipline (PROMPT.md-enforced), not a schema/verb gate, since no check distinguishes a command from prose. |
+| **Story** | One increment of an epic (`S1`…); DoD is a command/invariant, never prose — an authoring discipline, not a schema/verb gate, since no check distinguishes a command from prose. |
 | **Worklog** | Append-only ledger of execution episodes; done is proven by a commit range a fresh agent can `git show`. The worklog is *history*; `stories.status` is the one current-state surface. |
 | **Retro/close** | Atomic close-out: executable criteria check + status sweep + dated stamp, one transaction. |
 | **Artifact** | A file/directory referenced as `class[@scope]:relpath`. |

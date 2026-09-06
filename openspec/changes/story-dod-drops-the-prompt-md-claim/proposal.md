@@ -62,11 +62,11 @@ After:
 ## Status
 
 Size class: **light** (at most 4 KB; wording only; no code, template or
-test change). Status: **DRAFT, awaiting ratification.**
+test change). Status: **ACCEPTED 2026-09-06; applied — see the applying commit.**
 Review tier per `.claude/critic-lenses.md` §0: **LIGHT — no round: the
 pre-commit checks plus the lead agent's own read**, object class "a
 wording clarification that changes no rule, threshold or criterion."
 
 ## Ratification
 
-Pending — the owner's ruling is recorded here, quoted and dated.
+Owner ruling, 2026-09-06, recorded by meaning: "Accepted as recommended — drop the parenthetical; nothing is added to PROMPT.md." Tracker: task #250.
