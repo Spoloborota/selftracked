@@ -317,25 +317,30 @@ func Read(ctx context.Context, body func(ctx context.Context, db *sql.DB) error)
 	return body(ctx, db)
 }
 
-// The two §3.1 read-transaction sites in this package: prime's divergence
-// serialization and the standalone state verb's STATE.md render. Both open a
-// transaction with schema.BeginRead and close it before their first output
-// byte, so the SHARED lock's cost is bounded by the reading.
+// The three §3.1 read-transaction sites in this package: prime's divergence
+// serialization, the standalone state verb's STATE.md render, and the write
+// pipeline's own pre-write divergence check. Each opens a transaction with
+// schema.BeginRead and closes it as soon as its read pass returns — before
+// the first output byte, and before the exclusive lock is asked for — so the
+// SHARED lock's cost is bounded by the reading.
 const (
-	seamPrimeOpen   = "prime:open"
-	seamPrimeClosed = "prime:closed"
-	seamStateOpen   = "state:open"
-	seamStateClosed = "state:closed"
+	seamPrimeOpen        = "prime:open"
+	seamPrimeClosed      = "prime:closed"
+	seamStateOpen        = "state:open"
+	seamStateClosed      = "state:closed"
+	seamDivergenceOpen   = "divergence:open"
+	seamDivergenceClosed = "divergence:closed"
 )
 
-// readInstantSeam is a test-only seam at those four points: nil in
-// production, so the cost is two nil checks per standalone state run and two
-// per prime run on the divergence-mismatch branch alone. An in-package test
-// sets it to drive a concurrent writer against the open transaction and to
-// prove the close happened before the output, exactly as internal/dump's
-// afterReadClose and internal/verify's afterRule do for their own passes.
-// One variable serves both sites: they are in one package, both hand out a
-// *sql.Tx, and the point label is what a test switches on.
+// readInstantSeam is a test-only seam at those six points: nil in
+// production, so the cost is two nil checks per standalone state run, two per
+// prime run on the divergence-mismatch branch alone, and two per write verb
+// on that same mismatch branch. An in-package test sets it to drive a
+// concurrent writer against the open transaction and to prove the close
+// happened before the output, exactly as internal/dump's afterReadClose and
+// internal/verify's afterRule do for their own passes. One variable serves
+// all three sites: they are in one package, all hand out a *sql.Tx, and the
+// point label is what a test switches on.
 var readInstantSeam func(point string, tx *sql.Tx)
 
 func atSeam(point string, tx *sql.Tx) {
@@ -416,15 +421,31 @@ func divergenceCore(ctx context.Context, dbPath string) error {
 	if hex.EncodeToString(sum[:]) == strings.TrimSpace(string(sidecar)) {
 		return nil // match: no external change (§8.4)
 	}
-	// Mismatch: regenerate from the DB in memory FIRST (§8.4).
+	// Mismatch: regenerate from the DB in memory FIRST (§8.4). The
+	// regeneration is a verdict composed from the database, so it reads one
+	// instant (§3.1): the whole serialization pass runs inside one deferred
+	// read transaction, opened HERE and not at the top of the function — the
+	// two file reads and the hash comparison above touch no database, so the
+	// matching branch every ordinary write takes stays lock-free.
 	db, err := schema.OpenRead(dbPath)
 	if err != nil {
 		return fmt.Errorf("divergence check: %w", err)
 	}
 	defer func() { _ = db.Close() }()
-	regen, err := dump.Serialize(ctx, db)
+	tx, err := schema.BeginRead(ctx, db)
 	if err != nil {
 		return fmt.Errorf("divergence check: %w", err)
+	}
+	atSeam(seamDivergenceOpen, tx)
+	regen, serr := dump.Serialize(ctx, tx)
+	// The read pass is over, so the SHARED lock goes back NOW — before the
+	// comparison below, which needs no database, before the sidecar heal
+	// touches the filesystem, and before this verb asks OpenWrite for the
+	// exclusive lock.
+	_ = tx.Rollback()
+	atSeam(seamDivergenceClosed, tx)
+	if serr != nil {
+		return fmt.Errorf("divergence check: %w", serr)
 	}
 	if string(regen) == string(tracked) {
 		// Crash residue between dump write and sidecar update: heal the

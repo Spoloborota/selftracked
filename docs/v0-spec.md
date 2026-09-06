@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.136 — for owner review.**
+Status: **DRAFT, revision 3.137 — for owner review.**
 
 ## Revision history
 
@@ -1653,7 +1653,18 @@ token moves with it, outside that bullet's message-only scoping and
 ratified by the owner: `set-status <id> <not-a-status> --note '   '`,
 `usage` today, is `constraint` under the screen that now stands first
 (`set-status-refuses-a-status-outside-the-vocabulary`, §6.1; task **#285**)
-(rev 3.136) → this revision.
+(rev 3.136) → the pre-write divergence check reads from one instant: §3.1's
+read-side rule enumerated the write pipeline's own pre-write check as task
+**#217** rather than as one of its members, and the code serialized the
+database on a plain `OpenRead` pool, so the regeneration behind the
+`diverged` refusal could span two committed states and refuse a legitimate
+write. The check now runs inside one deferred read transaction, opened on the
+sidecar-disagrees branch alone and released before the comparison, so the
+matching branch every ordinary write takes still takes no lock. Gated on a
+measurement of the `busy_timeout` interaction, which found the pass costs
+2.5–9 ms against the 5000 ms budget
+(`the-pre-write-divergence-check-reads-from-one-instant`, §3.1; task
+**#217**) (rev 3.137) → this revision.
 
 ## Markers and provenance
 
@@ -1810,8 +1821,10 @@ prose documents.
   `verify`'s whole battery — stage 0 and stage 1, both partitions — each run
   inside a single `BEGIN` taken on the read connection, and so do `prime`'s
   divergence report (the serialization it regenerates to compare against the
-  tracked dump, reached only on the branch where the sidecar disagrees) and
-  the standalone `state` verb's whole `STATE.md` render; every statement of
+  tracked dump, reached only on the branch where the sidecar disagrees), the
+  standalone `state` verb's whole `STATE.md` render, and the write pipeline's
+  own pre-write divergence check (the same regeneration, on the same
+  sidecar-disagrees branch, ahead of the verb's first write); every statement of
   such a pass sees the same committed state. The transaction is deferred,
   never immediate: the connection is opened `query_only(1)`, so announcing a
   write intent would contend with writers for nothing. It is released as
@@ -1828,9 +1841,12 @@ prose documents.
   from its first write (amendments
   `a-durable-artifact-is-read-from-one-instant`, task **#180**, and
   `the-verdict-and-the-state-are-read-from-one-instant`, task **#214**, which
-  added `prime`'s divergence report and the standalone `state` verb's render.
-  The write pipeline's own pre-write divergence check runs on its own
-  `OpenRead` pool and is task **#217**, not this amendment).
+  added `prime`'s divergence report and the standalone `state` verb's render,
+  and `the-pre-write-divergence-check-reads-from-one-instant`, task **#217**,
+  which added the write pipeline's own pre-write check — gated on a
+  measurement of the `busy_timeout` interaction first, which found the pass
+  costs 2.5–9 ms against the 5000 ms budget at this tracker's scale
+  (`docs/research/2026-09-06-pre-write-divergence-check-busy-budget.md`)).
 - Journal: default rollback journal + FULL sync; **WAL explicitly not used**
   (persistent mode flag, `-wal`/`-shm` litter, no network-FS support). Crash
   recovery = SQLite hot-journal rollback + §8.3/§8.4.

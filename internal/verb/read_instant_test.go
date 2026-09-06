@@ -207,6 +207,12 @@ func TestPrimeDivergenceReportReadsOneInstant(t *testing.T) {
 // state — and which therefore differs from the tracked dump. That is the
 // true the generated pre-commit turns into a non-bypassable abort.
 //
+// It is the negative control of the write pipeline's own divergence check
+// too (task #217): that check runs the SAME pass over the SAME residue
+// fixture, so a second copy of this test would prove nothing the first does
+// not. What differs is only the consequence — there, torn bytes make
+// divergenceCore refuse a legitimate write with `diverged`.
+//
 // The writer lands after the tasks table and before the header because from
 // schema v2 the serializer builds the BODY first and prepends the header:
 // the digest is taken over what follows the header line, so the header
@@ -504,4 +510,103 @@ func (w *writeAtQuery) land(ctx context.Context) {
 		return
 	}
 	w.fired = true
+}
+
+// TestWriteDivergenceCheckReadsOneInstant is the same obligation on the write
+// pipeline's own pre-write divergence check (task #217): a writer that
+// arrives inside `divergenceCore`'s regeneration either waits until the pass
+// is over or ends BUSY, so the verdict that decides whether this write is
+// allowed at all describes one committed state. The close half is asserted at
+// the same run: when the pass ends the transaction is already unusable, so
+// the SHARED lock is back before the sidecar heal touches the filesystem and
+// before the verb asks OpenWrite for the exclusive lock.
+func TestWriteDivergenceCheckReadsOneInstant(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	residueTracker(t, dir)
+	dbPath := filepath.Join(dir, instanceDir, dbFile)
+
+	attempting := make(chan struct{})
+	written := make(chan writeResult, 1)
+	var passEnded time.Time
+	var closed bool
+	var points []string
+	var once sync.Once
+	readInstantSeam = func(point string, tx *sql.Tx) {
+		points = append(points, point)
+		switch point {
+		case seamDivergenceOpen:
+			once.Do(func() {
+				// Prime the SHARED lock with a read THROUGH the transaction —
+				// the same lock the pass's first statement takes a moment
+				// later. Without it the writer would meet a deferred
+				// transaction that has read nothing and commit legally.
+				var n int64
+				if err := tx.QueryRowContext(context.Background(),
+					`SELECT COUNT(*) FROM tasks`).Scan(&n); err != nil {
+					t.Errorf("priming read through the transaction: %v", err)
+					return
+				}
+				concurrentWrite(t, dbPath, attempting, written)
+				<-attempting
+				// A grace so the writer reaches the lock; nothing below
+				// depends on its length, only on the ordering it makes
+				// observable.
+				time.Sleep(50 * time.Millisecond)
+				stillBlocked(t, written)
+			})
+		case seamDivergenceClosed:
+			passEnded = time.Now()
+			// An attempted use of a closed transaction fails; a live one
+			// answers.
+			var n int64
+			closed = tx.QueryRowContext(context.Background(), `SELECT 1`).Scan(&n) != nil
+		}
+	}
+	t.Cleanup(func() { readInstantSeam = nil })
+
+	if err := divergenceCore(context.Background(), dbPath); err != nil {
+		t.Fatalf("crash residue refused the write: the pass read more than one instant: %v", err)
+	}
+	if want := []string{seamDivergenceOpen, seamDivergenceClosed}; strings.Join(points, ",") != strings.Join(want, ",") {
+		t.Fatalf("seam points %v, want %v", points, want)
+	}
+	if !closed {
+		t.Fatal("the read transaction was still usable when the pass ended")
+	}
+	landedInside(t, <-written, passEnded, "the write pipeline's divergence check")
+}
+
+// TestWriteTakesNoReadTransactionWhenTheSidecarMatches is the cost bound in
+// the other direction, and the row that keeps the fix off every ordinary
+// write's hot path: with a sidecar that matches the tracked dump — the common
+// case of every write verb — `divergenceCore` returns after two file reads
+// and a hash compare, touching no database, so the seam never fires and a
+// concurrent OpenWrite commit runs to completion without waiting and without
+// BUSY. The test exists so a later refactor cannot hoist the transaction out
+// of the mismatch branch and put a SHARED lock on every write.
+func TestWriteTakesNoReadTransactionWhenTheSidecarMatches(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	seedInstance(t, dir) // dump and sidecar agree: the matching branch
+	dbPath := filepath.Join(dir, instanceDir, dbFile)
+
+	var points []string
+	readInstantSeam = func(point string, _ *sql.Tx) { points = append(points, point) }
+	t.Cleanup(func() { readInstantSeam = nil })
+
+	attempting := make(chan struct{})
+	written := make(chan writeResult, 1)
+	concurrentWrite(t, dbPath, attempting, written)
+	<-attempting
+
+	if err := divergenceCore(context.Background(), dbPath); err != nil {
+		t.Fatalf("divergenceCore on the matching branch: %v", err)
+	}
+	if len(points) != 0 {
+		t.Fatalf("the divergence check opened a read transaction on the matching-sidecar branch: %v", points)
+	}
+	if got := <-written; got.err != nil {
+		t.Fatalf("the concurrent write was made to wait or refused during a lock-free divergence check: %v", got.err)
+	}
 }

@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 85, 2026-09-06.
+Revision 86, 2026-09-06.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1333,6 +1333,24 @@ reclassified**: `TC-OBS-146` and `TC-OBS-147` are REWORDED to describe the
 partition-aware shape, and §13's counts are unchanged, the script checking
 them as always. No production code changes — `advisoryRules` was already
 right; the gate protecting it was not.
+
+Revision 86 records the amendment
+`the-pre-write-divergence-check-reads-from-one-instant` (task **#217**):
+§3.1's read-side rule already required a verb composing a durable artifact or
+a verdict to read it inside one deferred transaction, and its enumeration now
+names the last member the code did not yet meet — the write pipeline's own
+pre-write divergence check, the regeneration behind the `diverged` refusal
+that decides whether a write may run at all. **Two rows are ADDED and none is
+edited, deleted or reclassified**: `TC-REG-53` in §10 for the seam-driven
+ordering row, `TC-REG-49`'s shape one caller over, and `TC-OBS-164` in §8.4
+for the matching-sidecar cost bound, `TC-OBS-153`'s shape. The `regression`
+row is the amendment's own, on the derivation §13 states for that class; the
+`TC-OBS` row is `contract` because it pins a cost bound rather than an
+adjudicated defect. The ordering row's negative control is not duplicated: it
+is the deterministic pool control `TC-REG-49` already ships, over the same
+pass and the same fixture, and the row says so. Neither row is added to
+`test/expected-fail.txt` — both are green once the amendment lands. §13's
+counts are recomputed by the script, which also checks them.
 
 
 ## 1. How to read this document
@@ -4063,6 +4081,7 @@ cases assert determinism and diff shape.
 | TC-OBS-161 | this reference §16 / `make gates` — the settings-fence step | contract | cli | the comparison is over the **decoded member**, and both halves of that are asserted: a copy re-indented, re-ordered at the object level, or with the fragment's `permissions` presence changed is **green** — none of that reaches the member — while the same three plants applied *inside* the command string are **red**. The naive design, `cmp` against the template file, is red on the untouched tree, §11.1 quoting a fragment at its own indentation | spec:§16, `#262` |
 | TC-OBS-162 | this reference §16 / `make gates` — the settings-fence step | contract | cli | the step **fails closed**: an absent marker, a marker occurring more than once, a marker not followed by a fence, a fence never closed, a body that is not valid JSON, a template or golden that is not valid JSON, the member absent from any of the three copies, an absent file and an **empty table** are each a separate named failure at exit 1 — never a skip and never a silent match | spec:§16, `#262` |
 | TC-OBS-163 | this reference §16 / `make gates` — the settings-fence step | contract | cli | the step **names what it does not compare**: this repository's own `.claude/settings.json`, which the installed-copy step names as the pair that must stay unguarded, and the `permissions` object, whose contract is §7's R18 — the note printed on every run, green or red; the step is **one step inside** `make gates`, so the target's exit code is not a fence verdict | spec:§16, `#262` |
+| TC-OBS-164 | this reference §9 / a write verb — the pre-write divergence check's read transaction, amendment `the-pre-write-divergence-check-reads-from-one-instant` | contract | unit | the cost bound that keeps the amendment off every ordinary write's hot path: with a sidecar that MATCHES the tracked dump's hash — the common case of every write verb — `divergenceCore` returns after two file reads and a hash compare, touching no database at all, so no `BEGIN` is taken and a second process's `OpenWrite` commit runs to completion during the whole check without waiting and without BUSY. The row exists so a later refactor cannot hoist the transaction out of the mismatch branch and put a SHARED lock ahead of every write, which is the one place §3.1's read-side rule would cost something at this repository's scale | spec:§3.1, spec:§8.4; #217 |
 
 ### 8.5 TC-OBS — the reading rules (the reference §9.1)
 
@@ -4481,6 +4500,7 @@ one task #31's ruling routed out of its own scope).
 | TC-REG-50 | `#214` — `spec:§3.1` / `state`; the `STATE.md` render | regression | unit | the same shape over the render, whose tear is CROSS-SECTION and not count-versus-list: the concurrent write inserts a task row and an event row together, so it moves two of the render's three sections at once — the task queue and the recent-activity window — because a single-section write could not expose a mixture. At the open seam the test primes the lock, snapshots `state.Render` through the transaction, launches the writer and asserts it is still blocked; afterwards the `STATE.md` the verb wrote byte-equals that snapshot and the writer waited or ended BUSY. NEGATIVE CONTROL, deterministic: the same render over the POOL with the write landing before the third section produces bytes matching NEITHER the pre-write render nor the post-write one — the cross-section tear task #2 measured and left unfixed, and the file R1 requires to byte-equal a render `verify` has composed from one instant since #180 | `#214`, `spec:§3.1`, `spec:§6.2`, `spec:§7 R1` |
 | TC-REG-51 | `#263` — `spec:§9` / the generated `post-commit`; the untraced-production warning's glob loop | regression | unit | a commit touching a path NESTED under a `meta.production_globs` glob (`internal/sub/y.go` against `internal/**`), message carrying neither `#NN` nor an epic slug → the hook warns. The nesting is the assertion: with pathname expansion left on the loop words, the stored glob is replaced by the entries of a directory that exists, so `case` compares a path against a path and matches only at the depth the expansion happens to reach — which is why `TC-HOOKS-35`'s one-level fixture went green against the defect. NEGATIVE CONTROL in the same case: a commit touching no `production_globs` path stays silent, so suppressing the expansion cannot be mistaken for warning unconditionally. The hook still exits 0 in both legs | `#263`, `spec:§9` |
 | TC-REG-52 | `#285` — `spec:§6.1` / `set-status`; a target outside the task-status vocabulary | regression | cli | a positional the closed set does not contain (`BOGUS`, the case typo `open`, the plausible-but-absent `IN-PROGRESS`) → exit 1, code `constraint`, and a message the tool composed: the task by `#NN`, the token given, and the seven statuses — with NONE of `illegal status transition`, `constraint failed:` or `1811`, where the trigger's own text used to ride to the caller verbatim. ORDERING: a LABEL row given `BOGUS` takes this refusal and not `screenLabelEdge`'s, which would otherwise call the row unable to "become BOGUS" as though BOGUS were a status — vocabulary first, combination second. NEGATIVE CONTROL in the same fixture: a matrix-illegal edge between two REAL statuses (DONE → WONT-DO) still prints `illegal status transition DONE -> WONT-DO`, separating "composed a message" from "moved an edge" | `#285`, `spec:§6.1`, `SS-26` |
+| TC-REG-53 | `#217` — `spec:§3.1` / a write verb; the pre-write divergence check's regeneration | regression | unit | the same shape as `TC-REG-49` on the write pipeline's own check, driven at a SEAM inside `divergenceCore` rather than probabilistically. Fixture: §8.4's crash-residue state — the tracked dump byte-equals the database's serialization and only the sidecar is stale — which is the ONE state that reaches the regeneration and whose correct verdict is "proceed"; the tracked dump and the sidecar are held static, only the database changes. At the open seam the test reads THROUGH the transaction to take the SHARED lock the pass's first statement would take, launches a second `OpenWrite` connection committing a task row and its event, and asserts that writer has neither landed nor been refused yet; it then either waits and lands only after the pass's last statement or ends BUSY — never in between — and the check returns no refusal. The close is asserted at the same run: when the pass ends the transaction is already unusable, so the SHARED lock is back before the sidecar heal touches the filesystem and before the verb asks `OpenWrite` for the exclusive lock. NEGATIVE CONTROL, deterministic rather than probabilistic and SHARED with `TC-REG-49`: the identical serialization pass over the POOL, on the identical crash-residue fixture, with the write landing between the tasks table and the header produces a header high-water of `tasks=2` against one serialized task row — bytes equalling no committed state — which differ from the tracked dump; only the consequence differs between the two rows, and here it is a `diverged` refusal of a legitimate write rather than a false report | `#217`, `spec:§3.1`, `spec:§8.1`, `spec:§8.4` |
 
 
 ## 11. The sequence suite — the 1-switch escalations
@@ -4574,8 +4594,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 85: **1882 cases** across 28 section prefixes —
-`contract` 1654, `char` 176, `regression` 52, and no `pending` row left.
+As of revision 86: **1884 cases** across 28 section prefixes —
+`contract` 1655, `char` 176, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4588,11 +4608,11 @@ As of revision 85: **1882 cases** across 28 section prefixes —
 | TC-ART | 49 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
-| TC-META | 63 | TC-OBS | 163 |
+| TC-META | 63 | TC-OBS | 164 |
 | TC-EVENT | 50 | TC-IMP | 131 |
 | TC-SEQ | 14 | TC-LOAD | 38 |
 | TC-INST | 33 | TC-MIG | 15 |
-| TC-REG | 52 | TC-SW | 21 |
+| TC-REG | 53 | TC-SW | 21 |
 
 The `pending` class is EMPTY as of revision 16: every routed amendment task
 it traced to has landed (#132 landed, its five rows now `contract`; #133

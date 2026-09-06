@@ -302,24 +302,23 @@ test green.
 
 ## Status
 
-Draft — awaiting the owner's ruling. Size class: **full** — the applying
+**ACCEPTED 2026-09-06; applied — see the applying commit.** Size class: **full** — the applying
 commit touches code and tests, which disqualifies `light`
 (`.claude/CLAUDE.md`, non-negotiable 1).
 
 Review tier under `.claude/critic-lenses.md` §0: **FULL** — the riskiest class
 touched is code (`internal/verb/pipeline.go`), above the MEDIUM of the
-normative §3.1 text; the ledger path is recorded here when the round runs.
+normative §3.1 text; the ledger path is recorded here when the round runs; the round is
+batched with the S5 sitting (task **#277**).
 
-**Files beyond the spec text**: `docs/v0-test-design.md` (Edits 4–8),
+Files beyond the spec text: `docs/v0-test-design.md` (Edits 4–8),
 `internal/verb/pipeline.go` (Edit 9), `internal/verb/read_instant_test.go`
-(Edit 10). No generated file, scaffold template or tracked dump changes.
+(Edit 10); no generated file or template changes.
 
-**Recommendation: ratify.** The gating measurement answers its own question in
-the negative — the wrapped check costs nothing distinguishable from today's
-untransacted read (2.5–2.8 ms vs. 2.5–9 ms), ~1000× below the hold at which a
-waiting writer flips to BUSY — and the change makes the last §3.1 caller
-consistent with the two the same rule already governs.
+**Recommendation: ratify** — the wrapped check costs nothing measurable
+(2.5–2.8 ms vs. 2.8–9 ms untransacted, ~1000× below the BUSY hold) and the
+last §3.1 caller joins the two the rule already governs.
 
 ## Ratification
 
-Pending — the owner's ruling is recorded here, quoted and dated.
+Owner ruling, 2026-09-06, recorded by meaning: "Accepted as recommended — wrap the mismatch branch in the read transaction, for consistency with the two sibling sites." Tracker: task #217.
