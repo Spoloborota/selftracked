@@ -1,0 +1,55 @@
+# TC-TASK-205 (#272; amendment `edit-gains-append-note`; E-TASK / `edit` —
+# the task branch's note doors): the refusals `--append-note` carries.
+#
+# The two note flags are mutually exclusive — a verb-body `usage` refusal at
+# exit 1, beside `--epic`/`--detach`'s — and the new flag takes the same §8.1
+# text screens and the same given-but-blank screen `--note` takes. It is a
+# TASK flag: a story or an epic reference refuses it in the whole
+# foreign-set message those branches already give (amendment
+# `each-edit-branch-refuses-the-flags-it-does-not-read`).
+#
+# Every refusal lands BEFORE the write, which is why each is followed by a
+# read of the untouched column rather than by the exit code alone.
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 0 selftracked create --title 'a task'
+expectexit 0 selftracked edit 1 --note 'stored'
+
+expectexit 0 selftracked epic create demo --goal 'a demo epic'
+expectexit 0 selftracked story add demo --title 'the first story'
+
+# (1) The two flags together are a usage refusal naming both.
+expectexit 1 selftracked edit 1 --note 'x' --append-note 'y'
+stderr '"code":"usage"'
+stderr '\-\-note and \-\-append-note are mutually exclusive'
+
+# (2) Given but blank takes the blank-overwrite message, the one `--note`
+# takes: a field is left unchanged by omitting its flag, not by blanking it.
+expectexit 1 selftracked edit 1 --append-note '   '
+stderr '"code":"usage"'
+stderr '\-\-append-note carries no text'
+
+# (3) A control character takes §8.1's own code, the one `--note` takes. The
+# invalid-UTF-8 leg of this case is the unit test's: no script line can carry
+# an ill-formed byte, and the suite's rune variables are all valid UTF-8.
+expectexit 1 selftracked edit 1 --append-note a${CTRL_LF}b
+stderr '"code":"control-chars"'
+stderr '\-\-append-note contains a control character'
+
+# (4) A story and (5) an epic reference refuse it, each naming its own whole
+# foreign set — which now carries `--append-note` beside `--note`.
+expectexit 1 selftracked edit epic:demo/S1 --append-note 'x'
+stderr '"code":"usage"'
+stderr '\-\-append-note'
+stderr 'do not apply to a story'
+expectexit 1 selftracked edit epic:demo --append-note 'x'
+stderr '"code":"usage"'
+stderr '\-\-append-note'
+stderr 'do not apply to an epic'
+
+# Nothing was written by any of the six: the column still carries what
+# `--note` put there.
+expectexit 0 selftracked show 1 --json
+stdout '"note":"stored"'

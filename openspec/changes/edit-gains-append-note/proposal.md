@@ -218,7 +218,7 @@ by hand, and the revision line takes the next free revision at application.
 
 ## Status
 
-**ACCEPTED 2026-09-06; not yet applied.**
+**ACCEPTED 2026-09-06; applied — see the applying commit.**
 
 Size class: **full** (at most 16 KB) — it is new grammar on §6.2's `edit`
 row and it touches code and tests, which a light proposal may not.

@@ -1,0 +1,52 @@
+# TC-TASK-204 (#272; amendment `edit-gains-append-note`; E-TASK / `edit` —
+# the task branch's note doors): `--append-note` grows `status_note` instead
+# of replacing it, and the separator it inserts is the single inline token
+# ` --- ` and no other.
+#
+# The separator is forced, not chosen: §8.1 refuses every C0 control
+# character at every text door — "dump rows are one line each" — so `git
+# notes append`'s blank-line convention is unrepresentable in this column.
+# No date is inserted either: the moment is already in `updated_at` and in
+# the `edit` event's `at`.
+#
+# The chain is asserted end to end against `show --json`, which is the door
+# that prints the stored value; the events trail is no substitute, its
+# operands being clipped at 40 runes by design (§5.9).
+
+exec git init
+expectexit 0 selftracked init
+
+expectexit 0 selftracked create --title 'a task'
+
+# (1) The create-if-absent shape: an empty column takes the text alone, with
+# no leading separator.
+expectexit 0 selftracked edit 1 --append-note 'first'
+expectexit 0 selftracked show 1 --json
+stdout '"note":"first"'
+
+# (2) A non-empty column takes the separator, and (3) a second append chains
+# a second one — the stored value grows, nothing is overwritten.
+expectexit 0 selftracked edit 1 --append-note 'second'
+expectexit 0 selftracked edit 1 --append-note 'third'
+expectexit 0 selftracked show 1 --json
+stdout '"note":"first --- second --- third"'
+
+# (4) `--note` is unchanged: it still REPLACES the whole column, which is
+# the half of the pair the amendment deliberately left alone.
+expectexit 0 selftracked edit 1 --note 'replaced'
+expectexit 0 selftracked show 1 --json
+stdout '"note":"replaced"'
+
+# (5) No `no-change` refusal is reachable through this flag: appending
+# non-empty text to any stored value yields a different value, even when the
+# text repeats what the note already carries.
+expectexit 0 selftracked edit 1 --append-note 'replaced'
+expectexit 0 selftracked show 1 --json
+stdout '"note":"replaced --- replaced"'
+
+# The grown value is one dump row, and the dump still rebuilds — the reason
+# the separator may not be a newline.
+grep -count=1 'INSERT INTO tasks .*''replaced --- replaced''' .selftracked/dump.sql
+expectexit 0 selftracked load --force
+expectexit 0 selftracked verify
+stdout '0 violation'

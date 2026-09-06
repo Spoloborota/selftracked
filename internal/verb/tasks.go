@@ -71,7 +71,12 @@ const (
 	nameState   = "state"
 	flagNote    = "note"
 	flagNoteArg = "--note"
-	flagEpicArg = "--epic"
+	// flagAppendNote / flagAppendNoteArg are `--note`'s sibling on the task
+	// branch (amendment `edit-gains-append-note`, task #272): `--note`
+	// replaces the stored note in full, this one appends to it.
+	flagAppendNote    = "append-note"
+	flagAppendNoteArg = "--append-note"
+	flagEpicArg       = "--epic"
 	// flagEpic is that same flag under the spelling the FlagSet and the
 	// registry's strip marker use — the name, without the dashes.
 	flagEpic = "epic"
@@ -1493,11 +1498,13 @@ func editVerb() cli.Verb {
 	var f editFields
 	return cli.Verb{Name: "edit", Subs: []cli.Sub{{
 		Arity: 1, EpicFlags: []string{flagEpic},
-		Usage: "edit <ref> [--title T] [--note N] [--goal G] [--dod D] [--consumes C] [--produces P]" +
-			" [--epic SLUG|--detach] [--json]",
+		Usage: "edit <ref> [--title T] [--note N] [--append-note N] [--goal G] [--dod D] [--consumes C]" +
+			" [--produces P] [--epic SLUG|--detach] [--json]",
 		Flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&f.title, "title", "", "new title (tasks)")
-			fs.StringVar(&f.note, flagNote, "", "new status note (tasks)")
+			fs.StringVar(&f.note, flagNote, "", "new status note — REPLACES the stored note (tasks)")
+			fs.StringVar(&f.appendNote, flagAppendNote, "",
+				"append to the status note after a ` --- ` separator (tasks)")
 			fs.StringVar(&f.epic, "epic", "", "re-home to this epic (tasks)")
 			fs.BoolVar(&f.detach, "detach", false, "detach from its epic (tasks)")
 			fs.StringVar(&f.goal, "goal", "", "new goal (epics)")
@@ -1520,6 +1527,7 @@ func editVerb() cli.Verb {
 // statuses).
 type editFields struct {
 	title, note, epic             string
+	appendNote                    string
 	detach                        bool
 	goal, dod, consumes, produces string
 }
@@ -1627,16 +1635,19 @@ func (f editFields) crossDomainForTask() crossDomain {
 func (f editFields) crossDomainForStory() crossDomain {
 	return crossDomain{
 		kind:  "a story",
-		flags: []string{flagGoalArg, flagNoteArg, flagEpicArg, flagDetachArg},
-		given: f.goal != "" || f.note != "" || f.epic != "" || f.detach,
+		flags: []string{flagGoalArg, flagNoteArg, flagAppendNoteArg, flagEpicArg, flagDetachArg},
+		given: f.goal != "" || f.note != "" || f.appendNote != "" || f.epic != "" || f.detach,
 	}
 }
 
 func (f editFields) crossDomainForEpic() crossDomain {
 	return crossDomain{
-		kind:  "an epic",
-		flags: []string{flagTitleArg, flagNoteArg, flagDodArg, flagConsumesArg, flagProducesArg, flagEpicArg, flagDetachArg},
-		given: f.title != "" || f.note != "" || f.dod != "" || f.consumes != "" ||
+		kind: "an epic",
+		flags: []string{
+			flagTitleArg, flagNoteArg, flagAppendNoteArg, flagDodArg,
+			flagConsumesArg, flagProducesArg, flagEpicArg, flagDetachArg,
+		},
+		given: f.title != "" || f.note != "" || f.appendNote != "" || f.dod != "" || f.consumes != "" ||
 			f.produces != "" || f.epic != "" || f.detach,
 	}
 }
@@ -1645,11 +1656,11 @@ func editTaskBranch(e *cli.Env, r ref.Ref, f editFields) error {
 	if err := refuseCrossDomain(f.crossDomainForTask()); err != nil {
 		return err
 	}
-	if err := validateEdit(r, f.title, f.note, f.epic, f.detach); err != nil {
+	if err := validateEdit(r, f.title, f.note, f.appendNote, f.epic, f.detach); err != nil {
 		return err
 	}
 	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
-		return editTask(tx, r.Task, f.title, f.note, f.epic, f.detach)
+		return editTask(tx, r.Task, f.title, f.note, f.appendNote, f.epic, f.detach)
 	})
 	if err != nil {
 		return err
@@ -1780,30 +1791,52 @@ func editStory(ctx context.Context, tx *sql.Tx, r ref.Ref, f editFields) ([]Even
 
 // validateEdit gates the task half's flag combinations. `--title`'s text is
 // screened by editFields.validate, which runs ahead of every branch.
-func validateEdit(r ref.Ref, title, note, epic string, detach bool) error {
-	_ = r
-	for _, f := range [][2]string{{flagNoteArg, note}, {flagEpicArg, epic}} {
+// screenEditNotes screens the task branch's TWO note doors — the amendment
+// `edit-gains-append-note` (task #272) made `--note` a pair — and refuses
+// the pair supplied together.
+//
+// Both take §8.1's control-character and UTF-8 gates, and both take the
+// blank-overwrite screen editFields.validate runs on the other five field
+// flags (task #163): they write the same column, so a whitespace-only value
+// erases a recorded value at either door. `--epic` takes neither: it is a
+// slug, whose domain the epic lookup and the foreign key answer for.
+//
+// The mutual exclusion is last, so a value that is malformed at §8.1's gate
+// is named as malformed rather than as the second half of a bad pair.
+func screenEditNotes(note, appendNote string) error {
+	for _, f := range [][2]string{{flagNoteArg, note}, {flagAppendNoteArg, appendNote}} {
 		if err := validateText(f[0], f[1]); err != nil {
 			return err
 		}
+		if err := refuseBlankOverwrite(f[0], f[1]); err != nil {
+			return err
+		}
 	}
-	// `--note` is the task branch's own free-text field and takes the
-	// blank-overwrite screen editFields.validate runs on the other five
-	// (task #163). `--epic` does not: it is a slug, whose domain the epic
-	// lookup and the foreign key answer for.
-	if err := refuseBlankOverwrite(flagNoteArg, note); err != nil {
+	if note != "" && appendNote != "" {
+		return refuse("usage", "%s and %s are mutually exclusive", flagNoteArg, flagAppendNoteArg)
+	}
+
+	return nil
+}
+
+func validateEdit(r ref.Ref, title, note, appendNote, epic string, detach bool) error {
+	_ = r
+	if err := screenEditNotes(note, appendNote); err != nil {
+		return err
+	}
+	if err := validateText(flagEpicArg, epic); err != nil {
 		return err
 	}
 	if epic != "" && detach {
 		return refuse("usage", "--epic and --detach are mutually exclusive")
 	}
-	if title == "" && note == "" && epic == "" && !detach {
+	if title == "" && note == "" && appendNote == "" && epic == "" && !detach {
 		return refuse("usage", "edit needs at least one field flag")
 	}
 	return nil
 }
 
-func editTask(tx *sql.Tx, id int64, title, note, epic string, detach bool) ([]Event, error) {
+func editTask(tx *sql.Tx, id int64, title, note, appendNote, epic string, detach bool) ([]Event, error) {
 	ctx := context.Background()
 	cur, err := scanTask(ctx, tx, id)
 	if err != nil {
@@ -1816,7 +1849,7 @@ func editTask(tx *sql.Tx, id int64, title, note, epic string, detach bool) ([]Ev
 			return nil, err
 		}
 	}
-	set, args, changes := editSet(cur, title, note, epic, detach)
+	set, args, changes := editSet(cur, title, note, appendNote, epic, detach)
 	if len(set) == 0 {
 		return nil, refuse("no-change", "nothing to edit on %s", ref.TaskRef(id))
 	}
@@ -1829,12 +1862,33 @@ func editTask(tx *sql.Tx, id int64, title, note, epic string, detach bool) ([]Ev
 	return []Event{{Entity: ref.TaskRef(id), Event: evEdit, Detail: strings.Join(changes, "; ")}}, nil
 }
 
+// noteSeparator joins a stored note and the text `--append-note` adds
+// (amendment `edit-gains-append-note`, task #272). It is one INLINE token
+// and no other: §8.1 refuses every C0 control character at every text door
+// — "dump rows are one line each" — so `git notes append`'s blank-line
+// convention is unrepresentable in this column. It carries no date either:
+// the moment is already in `updated_at` and in the `edit` event's `at`, and
+// a dated prefix inside the note is the author's to write.
+const noteSeparator = " --- "
+
 // editSet builds the changed-field SET fragments and their bounded
 // old→new change records (§5.9).
-func editSet(cur taskRow, title, note, epic string, detach bool) ([]string, []any, []string) {
+//
+// `--append-note` is sugar over this same write path: it resolves to the
+// value `--note` would have carried — the stored note, the separator and
+// the new text, or the new text alone when the column is empty — before the
+// note branch below runs, so the events row's `note: old→new` shape and its
+// 40-rune LOG bound are untouched by a growing column.
+func editSet(cur taskRow, title, note, appendNote, epic string, detach bool) ([]string, []any, []string) {
 	var set []string
 	var args []any
 	var changes []string
+	if appendNote != "" {
+		note = appendNote
+		if cur.Note != "" {
+			note = cur.Note + noteSeparator + appendNote
+		}
+	}
 	if title != "" && title != cur.Title {
 		set, args = append(set, "title = ?"), append(args, title)
 		changes = append(changes, fmt.Sprintf("title: %s→%s", bounded(cur.Title), bounded(title)))

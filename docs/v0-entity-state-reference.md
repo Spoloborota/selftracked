@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 45, 2026-09-06.
+Revision 46, 2026-09-06.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -777,6 +777,20 @@ own voice, that amendment moving no edge. **No `SS-n`/`T-n` id is added,
 removed, withdrawn or renumbered**, no §12 entry opens or closes, no card,
 state or invariant moves, and no state machine changes; the specification this
 document is read against is now **revision 3.136**.
+
+**Revision 46** applies one amendment (`edit-gains-append-note`, spec rev
+3.139, task **#272**) to **two** places this document already owns, as
+riders and nothing more. The generic `edit` verb's flag set, quoted where
+the criteria family's correction door is distinguished from it, gains
+`--append-note` beside `--note`; and the story table's closing note, which
+records that `--goal` and `--note` name no `stories` column, names the new
+flag with them — it is a **task** flag, and the story branch refuses it in
+the same whole-foreign-set message it already gives. The column itself is
+untouched: `status_note` stays one overwritten column, `--append-note`
+being sugar over the same write path. **No `SS-n`/`T-n` id is added,
+removed, withdrawn or renumbered**, no §12 entry opens or closes, no card,
+state or invariant moves, and no state machine changes; the specification
+this document is read against is now **revision 3.139**.
 
 ## Provenance grammar, section references, and contents
 
@@ -1677,7 +1691,8 @@ prints and no commit ever fails on `spec:§7 R16`.
    `criteria add` carries plus a `no-change` refusal, and refused on a
    terminal epic `spec:§5`, `spec:§6.2`, `spec:§6.4`. The generic `edit`
    verb is still not that door — its flag set is `--title`, `--goal`,
-   `--note`, `--dod`, `--consumes`, `--produces`, `--epic|--detach`
+   `--note`, `--append-note`, `--dod`, `--consumes`, `--produces`,
+   `--epic|--detach`
    `spec:§6.2` — and the correction lives on the `criteria` family, where
    the epic slug and the `seq` already are. That answers `T-7` and the
    second half of `SS-12`.
@@ -1925,8 +1940,8 @@ not on the story.
 
 `--epic`/`--detach` are absent from this table on purpose: they re-home a
 **task**, and a story's epic is half its primary key `spec:§5.7`,
-`spec:§6.2`. `--goal` and `--note` name no `stories` column either
-`spec:§5.7`.
+`spec:§6.2`. `--goal`, `--note` and `--append-note` name no `stories`
+column either `spec:§5.7`.
 
 #### 5.3.3 Observation
 

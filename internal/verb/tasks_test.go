@@ -713,3 +713,205 @@ func TestSetStatusScreensAnOutOfVocabularyTarget(t *testing.T) {
 		}
 	}
 }
+
+// noteTaskDB is a fresh schema holding one OPEN task whose `status_note`
+// carries `note` — the stored value `--append-note` reads before it writes.
+func noteTaskDB(t *testing.T, note string) *sql.DB {
+	t.Helper()
+
+	db := taskDB(t)
+	if _, err := db.ExecContext(t.Context(),
+		`INSERT INTO tasks (id, title, status, status_note, created_at, updated_at)
+		 VALUES (1, 'a task', 'OPEN', ?, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`,
+		note); err != nil {
+		t.Fatal(err)
+	}
+
+	return db
+}
+
+// storedNote reads task 1's `status_note` through the same transaction the
+// edit ran in: inTx rolls back, so the value has to be observed before the
+// rollback, and an append chain has to see its predecessor's write.
+func storedNote(t *testing.T, tx *sql.Tx) string {
+	t.Helper()
+
+	var note string
+	if err := tx.QueryRowContext(t.Context(),
+		`SELECT status_note FROM tasks WHERE id = 1`).Scan(&note); err != nil {
+		t.Fatalf("read status_note: %v", err)
+	}
+
+	return note
+}
+
+// TC-TASK-204 (#272; amendment `edit-gains-append-note`): `--append-note`
+// grows the stored `status_note` instead of replacing it. The four legs are
+// the ones the column's two states and the events contract make distinct:
+// the create-if-absent shape on an empty column, the separator on a
+// non-empty one, a second append chaining a second separator, and the
+// events `detail` staying at §5.9's 40-rune bound while the column grows —
+// the bound is a LOG bound, not a column bound. The fifth leg is the
+// `no-change` refusal `--note` can reach and this flag cannot: appending
+// non-empty text to any stored value yields a different value, even when
+// the text repeats what the note already ends with.
+func TestEditAppendNoteGrowsTheStoredNote(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, stored, appended, want string
+	}{
+		{"empty column takes the text alone", "", "first", "first"},
+		{"non-empty column takes the separator", "first", "second", "first --- second"},
+		{"repeating the stored text still writes", "first", "first", "first --- first"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			db := noteTaskDB(t, tc.stored)
+			var got string
+			err := inTx(t, db, func(tx *sql.Tx) error {
+				if _, editErr := editTask(tx, 1, "", "", tc.appended, "", false); editErr != nil {
+					return editErr
+				}
+				got = storedNote(t, tx)
+
+				return nil
+			})
+			if err != nil {
+				t.Fatalf("edit: %v", err)
+			}
+			if got != tc.want {
+				t.Errorf("status_note is %q, want %q", got, tc.want)
+			}
+		})
+	}
+
+	t.Run("a second append chains a second separator", func(t *testing.T) {
+		t.Parallel()
+
+		db := noteTaskDB(t, "first")
+		var got string
+		err := inTx(t, db, func(tx *sql.Tx) error {
+			for _, text := range []string{"second", "third"} {
+				if _, editErr := editTask(tx, 1, "", "", text, "", false); editErr != nil {
+					return editErr
+				}
+			}
+			got = storedNote(t, tx)
+
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("edit: %v", err)
+		}
+		if want := "first --- second --- third"; got != want {
+			t.Errorf("status_note is %q, want %q", got, want)
+		}
+	})
+
+	t.Run("the event detail keeps both operands bounded", func(t *testing.T) {
+		t.Parallel()
+
+		old := strings.Repeat("x", editPrefix+5)
+		db := noteTaskDB(t, old)
+		var events []Event
+		var got string
+		err := inTx(t, db, func(tx *sql.Tx) error {
+			var editErr error
+			events, editErr = editTask(tx, 1, "", "", strings.Repeat("y", editPrefix+5), "", false)
+			if editErr != nil {
+				return editErr
+			}
+			got = storedNote(t, tx)
+
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("edit: %v", err)
+		}
+		// The column carries the whole thing; the log carries pointers.
+		if want := old + " --- " + strings.Repeat("y", editPrefix+5); got != want {
+			t.Errorf("status_note is %q, want %q", got, want)
+		}
+		if len(events) != 1 {
+			t.Fatalf("edit returned %d rows, want 1", len(events))
+		}
+		want := "note: " + strings.Repeat("x", editPrefix) + "…→" + strings.Repeat("x", editPrefix) + "…"
+		if events[0].Detail != want {
+			t.Errorf("detail is\n %q\nwant\n %q", events[0].Detail, want)
+		}
+	})
+}
+
+// TC-TASK-205 (#272; amendment `edit-gains-append-note`): the flag's
+// refusals. `--note` and `--append-note` are mutually exclusive, the new
+// flag takes the same text screens `--note` takes, and it belongs to the
+// TASK flag domain — a story or an epic reference refuses it in the whole
+// foreign-set message those branches already give.
+func TestEditAppendNoteRefusals(t *testing.T) {
+	t.Parallel()
+
+	r := ref.Ref{Kind: ref.Task, Task: 1}
+	for _, tc := range []struct {
+		name, note, appendNote, code, wantIn string
+	}{
+		{
+			name: "mutually exclusive with --note", note: "a", appendNote: "b",
+			code: "usage", wantIn: "--note and --append-note are mutually exclusive",
+		},
+		{
+			name: "given but blank", appendNote: "   ",
+			code: "usage", wantIn: "--append-note carries no text",
+		},
+		{
+			name: "a control character", appendNote: "a\x01b",
+			code: codeControlChars, wantIn: "--append-note contains a control character (0x01)",
+		},
+		{
+			name: "an invalid UTF-8 byte", appendNote: "a\xffb",
+			code: codeInvalidUTF8, wantIn: "--append-note is not valid UTF-8",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := validateEdit(r, "", tc.note, tc.appendNote, "", false)
+			if err == nil {
+				t.Fatalf("validateEdit accepted %q/%q, want a refusal", tc.note, tc.appendNote)
+			}
+			if got := refusalCode(err); got != tc.code {
+				t.Errorf("refused with %q, want %q", got, tc.code)
+			}
+			if !strings.Contains(err.Error(), tc.wantIn) {
+				t.Errorf("message is %q, want it to contain %q", err.Error(), tc.wantIn)
+			}
+		})
+	}
+
+	// No write is reachable behind the mutual-exclusion refusal: it is
+	// validateEdit's, and editTaskBranch runs it ahead of Write.
+	t.Run("the foreign branches refuse it", func(t *testing.T) {
+		t.Parallel()
+
+		for _, tc := range []struct {
+			name, wantIn string
+			c            crossDomain
+		}{
+			{"a story", "--append-note", editFields{appendNote: "x"}.crossDomainForStory()},
+			{"an epic", "--append-note", editFields{appendNote: "x"}.crossDomainForEpic()},
+		} {
+			err := refuseCrossDomain(tc.c)
+			if err == nil {
+				t.Fatalf("%s accepted --append-note, want a refusal", tc.name)
+			}
+			if got := refusalCode(err); got != "usage" {
+				t.Errorf("%s refused with %q, want %q", tc.name, got, "usage")
+			}
+			msg := err.Error()
+			if !strings.Contains(msg, tc.wantIn) || !strings.Contains(msg, "do not apply to "+tc.name) {
+				t.Errorf("%s message is %q, want the whole foreign set and the kind", tc.name, msg)
+			}
+		}
+	})
+}

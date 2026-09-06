@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 87, 2026-09-06.
+Revision 88, 2026-09-06.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -2410,6 +2410,8 @@ bulk creation defers to the reference §10 by a single row (P1).
 | TC-TASK-201 | `#152` — E-TASK / `--dup-of` domain — a LATER task | contract | cli | tasks 1 and 2 → `set-status 1 DUPLICATE --dup-of 2` → the verb refuses the forward reference (exit 1) naming both ids and the repair, no row and no edge written; the same pair the other way round is accepted and its dump rebuilds (`load --force`, `verify` green) — the bound `docs/migration-guide.md` §3 documents for the import door, now at the verb door too | `#152`, `spec:§6.2` (rev 3.73), `spec:§5.5` |
 | TC-TASK-202 | E-TASK / `show <task>` — sites 1 and 2 | contract | cli | a `title` carrying `U+202E` beside real text and a `status_note` carrying `U+001B` each render escaped, on their own lines, the rest of each line byte-identical, and no member of the set survives anywhere in the render. AND THE LINE-SEPARATOR LEG: a title planted through an ordinary `create --title` carrying `U+2028`, which no write door refuses, is admitted at exit 0, stored verbatim, and renders `\u{2028}` on ONE line — the assertion that the single-line invariant is enforced at the sink and not assumed | `#183`, `#198`, `spec:§11.1` |
 | TC-TASK-203 | E-TASK / `list` and `ready` — site 8 | contract | cli | the same bidi-bearing title renders escaped on one line under both verbs, and a lawful title carrying `>` renders byte-identically to today — nothing outside the set is escaped, which is the half that distinguishes this rule from one that escapes everything non-ASCII | `#183`, `spec:§11.1` |
+| TC-TASK-204 | `#272` — E-TASK / `edit` — the task branch's note doors | contract | unit | task whose `status_note` is empty → `edit <id> --append-note N` → the column carries `N` alone, no leading separator; on a non-empty column the same call writes `old --- N`, a second append chains a second ` --- `, and appending text the note already ends with still writes (no `no-change` refusal is reachable through this flag); the stored value grows while the `edit` event's `detail` stays `note: <40-rune prefix>…→<40-rune prefix>…` — §5.9's bound is a LOG bound, not a column bound. The separator is that one inline token because §8.1 refuses every C0 control character at every text door | `#272`, `spec:§6.2`, `spec:§8.1` |
+| TC-TASK-205 | `#272` — E-TASK / `edit` — the note flags' refusals | contract | cli | `edit <id> --note X --append-note Y` → `usage`, exit 1, `--note and --append-note are mutually exclusive`, nothing written; a given-but-blank `--append-note` takes the blank-overwrite message, a control character and an invalid UTF-8 byte their own §8.1 codes; a **story** and an **epic** reference carrying `--append-note` refuse `usage` with the whole-foreign-set message, now widened by the flag | `#272`, `spec:§6.2`, `spec:§8.1` |
 | TC-TASK-167 | E-TASK / invariant (c) — exit-note trigger message | contract | cli | IN-REVIEW task → `set-status <id> OPEN` with no `--note` → exit 1 with the trigger's own text, `leaving IN-REVIEW requires the owner verdict in --note` (the schema gives this trigger its message, so it is not §6.3-illustrative) | `spec:§5` |
 | TC-TASK-168 | E-TASK / §2 `X:check` token as it lands on a task | contract | cli | DONE task → `park <id> --why r` → the composed message, `#NN is DONE and cannot be parked: a task carries a parked reason only while it is OPEN or NEEDS-TRIAGE`, JSON code `constraint`, exit 1 — no driver text, no predicate source, no extended code. The row was `char` while no section stated a shape and the reference merely recorded the driver's; §6.1's constraint-class rule now states one for this door, so the class is `contract` (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, #28). The `parked` CHECK stays the backstop for every other writer | `spec:§6.1`, `SS-26`, `audit:second-pass §3` |
 
@@ -4594,8 +4596,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 87: **1884 cases** across 28 section prefixes —
-`contract` 1655, `char` 176, `regression` 53, and no `pending` row left.
+As of revision 88: **1886 cases** across 28 section prefixes —
+`contract` 1657, `char` 176, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4603,7 +4605,7 @@ As of revision 87: **1884 cases** across 28 section prefixes —
 | TC-CRIT | 89 | TC-DB | 76 |
 | TC-STORY | 122 | TC-SIDE | 55 |
 | TC-WLOG | 54 | TC-SKIP | 23 |
-| TC-TASK | 203 | TC-HOOKS | 59 |
+| TC-TASK | 205 | TC-HOOKS | 59 |
 | TC-TLINK | 46 | TC-SCAF | 63 |
 | TC-ART | 49 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |

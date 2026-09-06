@@ -205,8 +205,10 @@ The catalog, with signatures:
 - **Tasks:**
   - `create --title T [--status OPEN|IN-REVIEW|NEEDS-TRIAGE (default
     NEEDS-TRIAGE)] [--note N] [--epic SLUG] [--label]`
-  - `edit <ref> [--title T] [--note N] [--goal G] [--dod D] [--consumes C]
-    [--produces P] [--epic SLUG|--detach]`
+  - `edit <ref> [--title T] [--note N] [--append-note N] [--goal G]
+    [--dod D] [--consumes C] [--produces P] [--epic SLUG|--detach]` —
+    `--note` REPLACES the stored note; `--append-note` appends to it after
+    a ` --- ` separator. The two are mutually exclusive.
   - `set-status <id> <STATUS> [--note N] [--dup-of <id>]` — targets are the
     task statuses below; every `set-status` call REWRITES the status
     note, so pass `--note` (superseded notes survive in the events
