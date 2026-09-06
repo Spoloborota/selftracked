@@ -1,4 +1,4 @@
--- selftracked dump schema_version=2 tasks=286 artifacts=50 body_sha256=fb8e0f112d91973e700f0ee1e7476e0d75ca5b6c18d6ca085997fe708190d2f2
+-- selftracked dump schema_version=2 tasks=286 artifacts=50 body_sha256=f88129371f1b6cab664496597f96abb463263313d3fe47bbe74e5738ccbe9242
 -- selftracked schema, version 2.
 --
 -- Verbatim from the specification's §5. This file is the single compiled-in
@@ -992,6 +992,7 @@ INSERT INTO task_artifacts (task, artifact, role, note) VALUES (232, 33, 'eviden
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (233, 34, 'evidence', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (235, 35, 'evidence', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (247, 50, 'evidence', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (249, 50, 'evidence', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (250, 50, 'evidence', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (251, 50, 'evidence', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (252, 31, 'grounding', '');
@@ -1016,6 +1017,8 @@ INSERT INTO task_artifacts (task, artifact, role, note) VALUES (282, 44, 'eviden
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (282, 45, 'evidence', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (282, 46, 'evidence', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (282, 47, 'evidence', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (285, 48, 'evidence', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (286, 48, 'evidence', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('plugin-distribution', 8, 'evidence', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('plugin-distribution', 10, 'grounding', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('plugin-distribution', 11, 'evidence', '');
@@ -2441,3 +2444,6 @@ INSERT INTO events (seq, at, entity, event, detail) VALUES (1397, '2026-09-06T03
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1398, '2026-09-06T03:16:26Z', '#271', 'edit', 'note: OWNER-RAISED 2026-09-04. Walk several cu…→OWNER-RAISED 2026-09-04. Walk several cu…');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1399, '2026-09-06T03:16:26Z', '#274', 'edit', 'note: Plan recorded 2026-09-05 from two resear…→Plan recorded 2026-09-05 from two resear…');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1400, '2026-09-06T03:21:27Z', '#252', 'edit', 'note: Inputs: research 2026-09-03-journal-sche…→Inputs: research 2026-09-03-journal-sche…');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (1401, '2026-09-06T03:27:55Z', '#285', 'link', 'evidence research:2026-09-06-adopter-observations-triage.md');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (1402, '2026-09-06T03:27:55Z', '#286', 'link', 'evidence research:2026-09-06-adopter-observations-triage.md');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (1403, '2026-09-06T03:27:55Z', '#249', 'link', 'evidence research:2026-09-06-defect-triage-batch.md');
