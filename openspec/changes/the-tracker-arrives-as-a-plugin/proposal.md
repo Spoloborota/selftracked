@@ -26,10 +26,11 @@ Riders: `README.md:69-72`, `Makefile:14,30-32,167`,
 `:3196`, `TC-INST` at `:2879`), and `docs/migration-guide.md:17-20,220,264,271,
 306,317,327`.
 
-Status: **draft — not accepted.** Epic `plugin-distribution`, story S2
-("Decision record"), whose criterion 2 requires an ADR under `docs/decisions/`
-or a proposal under `openspec/changes/` ratified by the owner. Review tier FULL
-(plan §5, D-EP7 — mandatory for anything touching the spec).
+Status: **ACCEPTED 2026-09-06; not yet applied.** Size class **full**. Epic
+`plugin-distribution`, story S2 ("Decision record"), whose criterion 2 requires
+an ADR under `docs/decisions/` or a proposal under `openspec/changes/` ratified
+by the owner. Review tier FULL (plan §5, D-EP7 — mandatory for anything touching
+the spec); the FULL round is batched with the S5 sitting (task **#277**).
 
 ## Why the spec is incomplete as written
 
@@ -101,7 +102,9 @@ Recorded here, in English by meaning, with the date the owner gave them
 
 - **No bundled binary.** The plugin does not carry the compiled binary. It
   carries a fail-open shim only; the binary is obtained at the adoption stage
-  (`go install` by tag, verified release download, Homebrew tap, or manual).
+  (`go install` by tag, verified release download, or manual). **No Homebrew
+  channel at v0.1.0** (owner ruling 2026-09-06, fork R-D2: the brew channel is
+  deferred; no tap is created or named).
 - **One binary, named `strk`; no backward compatibility.** `cmd/selftracked`
   is renamed `cmd/strk`; the Makefile builds one binary; usage and version
   strings print `strk`; hooks probe `command -v strk`. `selftracked` survives as
@@ -113,6 +116,31 @@ Recorded here, in English by meaning, with the date the owner gave them
   copies or only scripts what the agent already does is not wanted). No TUI
   framework, no terminal prompt loop, no new dependency.
 - **Telemetry is a separate task** and is not part of this proposal.
+
+The rulings of 2026-09-06 that this proposal also encodes, in English by meaning
+(evidence: `docs/research/2026-09-03-plugin-install-stages-and-rulings.md` and
+`docs/research/2026-09-06-cli-conventions-for-256.md`):
+
+- **No brew channel at v0.1.0** (fork R-D2): deferred, so no channel list in
+  this proposal or in the spec text it writes names Homebrew.
+- **The session hook is silent in an untracked repository** (fork P-D1): it
+  prints nothing at all when `.selftracked/` is absent.
+- **In a tracked repository the hook prints the rule text plus the state, every
+  session** (fork P-D2), not the state alone and not only at startup.
+- **The error JSON gains a bounded `hint` field** (fork H-D1): optional,
+  `omitempty`, at most 120 bytes, a command or a filename and never free
+  narration — ruled on **agent-ergonomics** grounds, explicitly not as a
+  ratification of precedent, since no surveyed error shape does this. The rule
+  belongs to §6.1 and travels with the CLI-conventions amendment (task **#256**),
+  not with this delta; it is recorded here so the applier of either does not
+  strand it.
+- **A bare `strk` with no verb refuses at exit 2 while still printing the full
+  help text** (fork H-D2), superseding the earlier help-and-exit-0
+  recommendation; `--help`/`-h` still exit 0. This too lands in the
+  CLI-conventions amendment (**#256**), not in this delta.
+- **The plugin is shaped like the plugin already published through the owner's
+  marketplace** — the same manifest layout, directory shape and naming
+  conventions, so an adopter meets one plugin shape and not two.
 
 ## The delta
 
@@ -319,7 +347,8 @@ unchanged. A new sentence follows the listing:
 > the binary is therefore obtained at §9's binary stage from a channel with its
 > own provenance — `go install` at a tag, a verified release archive checked
 > against its published checksums and, where the tooling exists, its build
-> attestation, a Homebrew tap, or a manual install of a named artifact. A
+> attestation, or a manual install of a named artifact; there is no Homebrew
+> channel at v0.1.0 (owner ruling 2026-09-06, fork R-D2 deferred). A
 > plugin-carried binary is a possible later opt-in and is deliberately not the
 > default (owner ruling, 2026-09-03). The research measured that carrying is
 > *feasible* (`docs/research/2026-09-01-plugin-distribution-feasibility.md` §4);
@@ -341,11 +370,22 @@ command emits **plain text**:
 
 > ```sh
 > if [ -d .selftracked ]; then
+>   cat "${CLAUDE_PLUGIN_ROOT}/hooks/rule.txt"
 >   strk prime 2>/dev/null || { strk load >/dev/null 2>&1 && strk prime; }
-> else
->   echo "selftracked is installed but this repository is not tracked; run the adoption skill to adopt it."
 > fi
 > ```
+>
+> **In a repository that is not tracked the hook prints nothing** (owner ruling
+> 2026-09-06, fork P-D1: silent, not "always" and not "startup-only"). A session
+> in an unadopted repository is the common case for an installed plugin, and a
+> line printed there is noise in every one of them; adoption is reached through
+> the adoption skill, which the agent invokes on request.
+>
+> **In a tracked repository the hook prints the rule text and the state, every
+> session** (owner ruling 2026-09-06, fork P-D2), not the state alone: the rule
+> of §11.2 is no longer scaffolded into the adopter's files, so the hook is the
+> only surface that restates it, and a rule stated once per session is the
+> replacement for a rule stated once in a file the agent may not read.
 >
 > **The output is plain text and never a JSON document** (amendment
 > `the-tracker-arrives-as-a-plugin`; task **#233**). The reason is measured, not
@@ -371,7 +411,9 @@ reader infers a payload change from a channel change.
 
 §11.2 (`docs/v0-spec.md:3904`) keeps its content and gains its new home in one
 sentence: the rule is no longer scaffolded as `.claude/rules/selftracked.md`; it
-is stated by the plugin's session hook every session and, when the adopter
+is stated by the plugin's session hook every session — rule text plus state, in
+a tracked repository only (owner ruling 2026-09-06, forks P-D1 and P-D2) — and,
+when the adopter
 chooses an instruction host at §9's stage 5, recorded there in the adopter's own
 file. §11.3 (`docs/v0-spec.md:3928`) keeps the working loop verbatim and gains:
 the loop ships as the plugin's working-loop skill; a second, separate skill
@@ -459,7 +501,9 @@ a cached install is never refreshed otherwise.
   proposal names the dependency and specifies none of the pipeline.
 - **CLI `--help` conventions.** The audit of the help surface — undescribed verb
   names, an unaccepted `help` word, an absent `--version`, four spellings of one
-  free-text flag — touches §6.1 and travels as its own amendment.
+  free-text flag — touches §6.1 and travels as its own amendment (task **#256**),
+  carrying the H-D1 `hint` field and the H-D2 bare-invocation refusal recorded
+  above.
 - **Environment-variable naming.** Whether `SELFTRACKED_*` follows the binary to
   `STRK_*` is left open; this proposal keeps the project-name spelling.
 - **The path-class taxonomy** that stage 4 offers: **#235**'s research, below.
@@ -536,3 +580,21 @@ An acceptance is recorded here as a quoted ruling with its date; the delta is
 then applied by hand to `docs/v0-spec.md` with the revision bump and history
 line, the riders follow in the same story, and a FULL-tier critic pass diffs the
 applied text against this proposal (plan §2.1).
+
+## Ratification
+
+Owner ruling, 2026-09-06, recorded by meaning:
+
+- The proposal is accepted as written, together with its five open forks.
+- R-D2: the brew channel is deferred — no Homebrew tap at v0.1.0.
+- P-D1: the session hook is silent in a repository that is not tracked.
+- P-D2: in a tracked repository the hook prints the rule text plus the state,
+  every session.
+- H-D1: the error JSON gains a bounded `hint` field (at most 120 bytes,
+  `omitempty`), on agent-ergonomics grounds.
+- H-D2: a bare `strk` with no verb refuses at exit 2 while still printing the
+  full help text, superseding the earlier help-and-exit-0 recommendation.
+- The plugin is shaped like the plugin already published through the owner's
+  marketplace.
+
+Tracker: epic `plugin-distribution`, story S2; tasks #229, #255, #256.
