@@ -22,8 +22,8 @@ class is uncertain, the tier goes up, never down.
 
 Three rules make the grading real. (a) A sweeping FULL round over all
 changed tracked prose precedes any publication; it replaces the per-amendment
-rounds LIGHT and MEDIUM no longer hold, and it is where every leak-class
-finding in this repository's history was caught. (b) The tier is verifiable:
+rounds LIGHT and MEDIUM no longer hold, and it is where leak-class findings
+are caught. (b) The tier is verifiable:
 a proposal's status names the round's ledger path, or states "LIGHT, no
 round, class = <object class>". (c) "Tier" is this repository's word for the
 pre-round choice; "profile" stays the `critic-ledger` plugin's word for how
@@ -45,6 +45,9 @@ symlinks, or alters the published surface. Two facets, both in scope:
   machine-identifying data, author de-anonymisation signals, the identity of
   any private project this tool is adapted to, references to gitignored
   paths from tracked files, and non-English text in a tracked file.
+- (c) reputational prose — a named third party, or the author's own work, is
+  described by measurement only: no evaluative adjective, and no defect
+  narrative without a citation.
 
 Why standing: this repository is public and largely agent-authored, and these
 are the classes a first-pass author most reliably misses. A refutation of a
