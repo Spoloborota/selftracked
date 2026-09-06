@@ -737,6 +737,81 @@ exit-0 results of 1–3 above and whose `review` field records the
 fresh-context re-run; and `docs/v0-execution-plan.md:3` reading
 `revision 18` with the matching history entry.
 
-## Application addendum
+## Application addendum (2026-08-29)
 
-Reserved — filled at application time.
+Recorded at application time, when the proposal's wording met the live
+documents. Proposal commit `6155a3c`; applying commit `8491aaa`, whose
+file list is `docs/v0-execution-plan.md` — one file, 91 insertions, 49
+deletions (`git show --stat 8491aaa`). Every choice this proposal left
+unpinned landed as recommended; the line citations below are the
+**landed** ones, re-derived from the committed file rather than trusted
+from drafting.
+
+1. **Revision 17 → 18**, the status line (`docs/v0-execution-plan.md:3`)
+   and the history entry (`:30-35`) both, landed byte-identical to the
+   drafted text.
+2. **§2.1 landed as drafted**, retitled "The amendment flow — bare files
+   under `openspec/changes/`" (`docs/v0-execution-plan.md:74`) — unpinned
+   choice 3, taken as recommended. The one-sentence tool-provenance
+   mention (`Fission-AI/OpenSpec`, MIT, 2026-07-18) is in the opening
+   paragraph (`:76-82`) — unpinned choice 4, also taken as recommended.
+   The convention paragraph naming D-EP15 is at `:84-103`; the two
+   boundaries that predate the convention (self-review-as-smoke-only, the
+   `specs/` delta-merge exclusion) are at `:105-113`; the flow paragraph
+   (proposal-first, hand-applied delta, the two verification duties) is
+   at `:115-127`; the maintenance-risk paragraph is at `:129-133`.
+3. **§7's amendment-flow row landed at `docs/v0-execution-plan.md:371`**,
+   naming the Bare-files convention as carrier and dropping the
+   "fallback, retained as exit path" framing — `sed -n '371p'` shows 0
+   hits for that phrase and 1 for "Bare-files convention".
+4. **§7's tracking row landed at `docs/v0-execution-plan.md:375`**, its
+   justification rewritten from an exemption to the absence of a need for
+   one, byte-identical to the drafted "After" text.
+5. **D-EP1 landed tagged in place at `docs/v0-execution-plan.md:436`**,
+   `[SUPERSEDED by D-EP15 — install clause]` — byte-identical to the
+   drafted tag (unpinned choice 1, taken as recommended); its two
+   continuation lines are unmoved.
+6. **D-EP15 landed appended at `docs/v0-execution-plan.md:516-536`**,
+   after D-EP13 (`:508-515`) and D-EP14 (`:502-507`) — unpinned choice 2,
+   taken as recommended: §10 keeps its non-monotonic append habit (D-EP14
+   still precedes D-EP13).
+7. **The layer table row at `docs/v0-execution-plan.md:69`** ("Spec
+   *change management* … — OpenSpec") **landed untouched**, per unpinned
+   choice 5 — the proposal's own fork 2, left unresolved by this landing.
+8. **§7's `/opsx:verify` row survives at `docs/v0-execution-plan.md:376`**,
+   unedited — the inconsistency the proposal named as an accepted
+   consequence (fork 3): §2.1 no longer names the command, §7 still does.
+9. **No schema change, no schema-version bump, no dump migrates, no new
+   verb, no new flag, no `--json` document change.** The applying
+   commit's file list is exactly `docs/v0-execution-plan.md`
+   (`git show --stat 8491aaa`: one file, 91 insertions, 49 deletions),
+   matching the proposal's own scoping; `internal/`, `cmd/`, `test/`,
+   `Makefile`, `.github/` and `scripts/` are untouched.
+
+**Verification status.** Checks 3, 5 and 7-10 of "Verification" above
+(the §7 row wording, the D-EP1 tag, the D-EP15 count and numbering, the
+revision markers, and the file-list check) were re-derived against the
+committed file for this addendum and pass as literally specified. Checks
+4 and 6 are false positives of their own drafting: both grep for the
+literal absence of the string `tasks.md` in and around §2.1, but the
+landed text itself now states "There is no `tasks.md`" as the
+*substance* of what changed — check 4's own scope
+(`### 2.1` to `### 2.2`) catches this once, at `docs/v0-execution-plan.md:98`;
+check 6's whole-file sweep catches it four times, at `:33` (the revision
+history entry), `:98` (§2.1 itself), and `:526`/`:530` (inside D-EP15,
+quoting the ruling's own measurements of the tool's `tasks.md`/`design.md`
+gate). Re-run literally, both commands now find a match where the
+proposal predicted none; what they actually tested for — no per-change
+tracker, no npm/generated-commands claim, no `opsx` command name
+surviving as a live instruction — holds, and is what a check reading for
+the surviving *normative* use (as opposed to the negating one) would
+show. Checks 1-2 (`make gates`, `./scripts/check-doc-links.sh`) and check
+9 (`git diff --check` on the applying commit) are recorded as exit 0 in
+the applying commit `8491aaa`'s own message and in task #4's
+`status_note` ("Independently verified 2026-08-29; make gates exit 0",
+`.selftracked/dump.sql:400`); this addendum did not re-run them. Task
+**#4** moved to DONE via the bookkeeping commit `caeab0b`, its
+`status_note` and event row (`.selftracked/dump.sql:400`, `:1927`) naming
+both shas and the critic round's finding ids — `A-1, B-2 MAJOR + A-2
+MINOR fixed, leak lens clean`, matching proposal commit `6155a3c`'s own
+message.
