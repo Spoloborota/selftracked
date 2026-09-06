@@ -193,7 +193,7 @@ After:
 
 ```
 #!/bin/sh
-SELFTRACKED_CALLER=hook; export SELFTRACKED_CALLER
+STRK_CALLER=hook; export STRK_CALLER
 command -v selftracked >/dev/null 2>&1 || {
 ```
 
@@ -215,7 +215,7 @@ After:
 ```
 run under Git-for-Windows' sh; the *dump determinism* CI matrix includes
 Windows, the hook scripts are exercised on POSIX runners — stated limitation).
-Both generated hooks export `SELFTRACKED_CALLER=hook` before their first
+Both generated hooks export `STRK_CALLER=hook` before their first
 call, so §6.1's journal can tell the gate's own invocations from a
 session's (amendment `the-binary-keeps-a-journal-of-every-invocation`,
 task **#254**): the pre-commit alone runs five verbs per commit,
@@ -340,7 +340,7 @@ output because the journal could not be written. A `telemetry` family
 and `DO_NOT_TRACK` govern it; the writer reads the §11.1 identity
 through a read-without-create accessor, so salt creation stays `prime`'s
 exception alone; and both generated hooks export
-`SELFTRACKED_CALLER=hook`, without which the gate's five verbs per
+`STRK_CALLER=hook`, without which the gate's five verbs per
 commit are indistinguishable from a session's. The anonymised export,
 the signature report, the loader and any debug tier are deferred
 (`the-binary-keeps-a-journal-of-every-invocation`, §6.1, §6.2, §9,
@@ -357,7 +357,7 @@ the golden and the installed copy).
 
 ## Status
 
-Draft — awaiting the owner's ruling. Size class: **full**.
+**ACCEPTED 2026-09-06; not yet applied.** Size class: **full**.
 
 Review tier under `.claude/critic-lenses.md` §0: **FULL** — the change
 touches hooks and scaffold templates (that row's "code, scripts, hooks")
@@ -387,8 +387,7 @@ recovery, the `telemetry` verbs, the fail-open test — is story S2's.
 
 ## Ratification
 
-**Not yet given.** No edit above may be applied until it is. The rulings
-in **Rationale** are the 2026-09-03 telemetry rulings that authorised
-the *epic* and fixed the logger, the storage and the levels; they are
-not a ruling on this text. The ruling is recorded here when given — by
-meaning, dated, with its tracker references.
+Owner ruling, 2026-09-06, recorded by meaning: "Accepted as a whole,
+as recommended; the hooks self-mark with one exported assignment at
+their head; the variable names follow the binary rename (#259)."
+Tracker: epic telemetry, story S1; tasks #252, #253, #254.
