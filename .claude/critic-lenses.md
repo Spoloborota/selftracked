@@ -47,8 +47,9 @@ symlinks, or alters the published surface. Two facets, both in scope:
   paths from tracked files, and non-English text in a tracked file.
 
 Why standing: this repository is public and largely agent-authored, and these
-are the classes a first-pass author most reliably misses. A refutation of a finding under
-this lens is re-verified by an actor other than the one who refuted it before
+are the classes a first-pass author most reliably misses. A refutation of a
+finding under this lens is re-verified by an actor other than the one who
+refuted it before
 it reaches the owner (the owner's user-level rule).
 
 ## 2. pilot-confidentiality (when a pilot adaptation is in scope)
@@ -56,6 +57,7 @@ it reaches the owner (the owner's user-level rule).
 Applies to any round whose object touches a pilot adaptation: nothing that
 could identify or describe the pilot project may reach a tracked file, a
 commit message or the tracker. The lens text and the identifying vocabulary
-are kept outside the tracked tree; the orchestrator hands that text to the plugin's critic as the lens brief. Outside
+are kept outside the tracked tree; the orchestrator hands that text to the
+plugin's critic as the lens brief. Outside
 a round the same agent may be used as a pre-check on a single text; a
 pre-check is not a review round and records nothing.

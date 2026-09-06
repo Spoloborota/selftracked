@@ -1,30 +1,36 @@
+# Local, never committed
 /HANDOFF.md
 /.claude/settings.local.json
 /.claude/agents/
 /work/local/
 /.history/
-
 /.claude/hooks/local/
+/.selftracked/hooks/commit-msg
 
+# Build artifacts
 /bin/
 /dist/
 *.test
 __pycache__/
 *.py[cod]
 
+# Local working files
 *.sqlite
 *.sqlite-journal
 .DS_Store
 
+# Test-suite replay artifacts (anchored on purpose)
 /test/prop/testdata/rapid/
 
+# Editor state
 /.vscode/
 
+# Per-machine tracker artifacts (anchored on purpose; kept in step with
+# internal/scaffold/templates/gitignore)
 /.selftracked/db.sqlite*
 /.selftracked/dump.hash
 /.selftracked/skip-pending
 /.selftracked/instance.salt*
-
 /.selftracked/db.sqlite.load-*
 /.selftracked/dump.sql.tmp-*
 /.selftracked/instance.salt.tmp-*

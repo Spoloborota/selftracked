@@ -76,6 +76,11 @@ ACCEPTABLE and the text follows the ruled option.
   anything private goes under `work/local/` (gitignored). Results of
   research, review and analysis are dated documents under `docs/research/`,
   not conversation.
+- Tracked text never describes what is kept local or what was removed for
+  privacy: an ignore-file comment names only the class of the ignored path,
+  a commit message or document that removes something does not say what it
+  removed, and a commit message carries no session link and no co-author
+  trailer.
 - Tracker verbs run before the substantive commit they belong to, so the
   pre-commit hook folds the refreshed dump into that commit; a
   bookkeeping-only commit is for what remains at session end.
