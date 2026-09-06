@@ -320,10 +320,10 @@ flags:
 
 examples:
   $ strk story done plugin-distribution S1 \
-      --commits e9e6020..46c4230 --gate "make gates" --review "#249 fresh-context re-run"
+      --commits cfae103..46e3d9e --gate "make gates" --review "#249 fresh-context re-run"
     → story S1 DONE
-  $ strk story done plugin-distribution S1 --commits e9e6020 --gate "make test" --json
-    → {"epic":"plugin-distribution","story":"S1","state":"DONE","commits":"e9e6020"}
+  $ strk story done plugin-distribution S1 --commits cfae103 --gate "make test" --json
+    → {"epic":"plugin-distribution","story":"S1","state":"DONE","commits":"cfae103"}
 
 exit: 0 ok · 1 refused (wrong-state — the story is not IN-PROGRESS; usage — a
       blank flag; git — an unresolvable or unreachable commit; not-found)

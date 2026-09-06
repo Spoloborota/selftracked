@@ -1,6 +1,6 @@
 # Import contract gaps (#238, #242) — options and decision
 
-Date: 2026-09-03 (`date -u`). Repository HEAD at writing: `d06ae6595eaa`. Tasks
+Date: 2026-09-03 (`date -u`). Repository HEAD at writing: `df6423c7d633`. Tasks
 **#238, #242**; target story `pilot-rework` S3. Every `file:line` citation
 below was produced by a `grep -n` or `Read` run in this session; every number
 either comes from a command run in this session or is quoted verbatim from

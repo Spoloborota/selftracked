@@ -1,6 +1,6 @@
 # Install recipe and activation options (#230, #231) — options and decision
 
-Date: 2026-09-03 (`date -u`). Repository HEAD at writing: `6487bf434d34`.
+Date: 2026-09-03 (`date -u`). Repository HEAD at writing: `c042a40392c4`.
 Tasks **#230, #231**; target story `pilot-rework` S4. Every `file:line`
 citation below was produced by a `grep -n`/`Read` run in this session; every
 number comes from a command run in this session. This session ran read-only:

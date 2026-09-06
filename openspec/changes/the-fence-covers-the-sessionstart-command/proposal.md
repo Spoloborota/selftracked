@@ -457,6 +457,6 @@ Status: **accepted — 2026-09-04** (batched mode: the owner ruled #262 done now
    template's. Including the golden costs one decode and closes that case, so
    there is nothing to ask.
 4. **The line numbers in every Before block are as of this drafting session**,
-   at spec revision 3.133 and test-design revision 80 (HEAD `49ec44f`). An
+   at spec revision 3.133 and test-design revision 80 (HEAD `6148ecc`). An
    applier re-derives them; §16's bullet list in particular shifts whenever a
    sibling amendment lands ahead of this one.

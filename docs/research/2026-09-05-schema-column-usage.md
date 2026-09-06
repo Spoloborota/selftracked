@@ -3,7 +3,7 @@
 Date: 2026-09-05. Epic `schema-review`, story S1. Evidence base for a later
 schema-version bump; this document decides nothing.
 
-All counts are `as of dump f4da97351145` and every table below inherits that
+All counts are `as of dump 7d352f916623` and every table below inherits that
 anchor. Scope: 12 tables, 67 columns — the whole DDL of
 `internal/schema/ddl.sql` (`meta`, `path_dictionary`, `epics`,
 `epic_criteria`, `tasks`, `task_links`, `stories`, `worklog`, `artifacts`,
@@ -282,7 +282,7 @@ Items 2, 7 and 10 need no schema change and could land before a bump; items
   throwaway SQLite file there; the live database was never opened and no
   write verb was run. Only `verify` (read-only) ran against the instance.
   The four scripts live in that private working folder and are not tracked.
-  Anchor: `as of dump f4da97351145`.
+  Anchor: `as of dump 7d352f916623`.
 - "Unread" means: no `SELECT`, scan or predicate naming the column outside
   `internal/dump/`, `internal/load/`, `internal/schema/` and
   `internal/rules/r17.go`. Grep-based over `*.go` excluding tests; a reader

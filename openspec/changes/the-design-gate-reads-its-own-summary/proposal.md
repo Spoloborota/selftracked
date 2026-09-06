@@ -50,16 +50,16 @@ tier FULL (plan §5, D-EP7 — mandatory for anything touching the spec).
 is filled at landing. That no owner ruling exists yet is fork 1.
 
 Every line citation in this document is a **drafting-time** one. Drafting
-began against commit `46d505c`, which carried an uncommitted rider in the
+began against commit `b1536e6`, which carried an uncommitted rider in the
 working tree — `docs/v0-test-design.md` (+80 lines) and
 `docs/v0-entity-state-reference.md` (+52 lines), both additions only, no
-deletions — and that rider landed **mid-drafting** as commit `90c1285`
-("the missing 'Revision N' paragraphs … (#207)"), with `7bb68d6` its
+deletions — and that rider landed **mid-drafting** as commit `8a90365`
+("the missing 'Revision N' paragraphs … (#207)"), with `1a73c41` its
 bookkeeping commit. Every citation below was taken against the working
-tree that rider produced and re-checked against `7bb68d6` after it landed,
+tree that rider produced and re-checked against `1a73c41` after it landed,
 so the working-tree and committed line numbers now agree; §13 moved 80
 lines in the process (`As of revision` at
-`docs/v0-test-design.md:3512` in `46d505c`, at `:3592` from `90c1285` on).
+`docs/v0-test-design.md:3512` in `b1536e6`, at `:3592` from `8a90365` on).
 The landing this proposal describes will move some of them again, and the
 landed locations belong in the application addendum.
 
@@ -440,7 +440,7 @@ different properties. Proposed row:
 
 **The revision paragraph.** The document's unbroken convention is a
 "Revision N records …" paragraph per landing, currently ending at
-`docs/v0-test-design.md:540-547` with revision 41; commit `90c1285`
+`docs/v0-test-design.md:540-547` with revision 41; commit `8a90365`
 backfilled revisions 34–40 into that same block during this drafting
 (task #207), which is what makes the convention unbroken rather than
 merely usual. Revision 41 → 42, and the paragraph is
@@ -684,11 +684,11 @@ Neither the task's triage note nor any prior ruling settles these.
 ## Evidence anchor
 
 Measured 2026-08-29 (`date +%F`). Drafting opened against commit
-`46d505c` with two files modified in the working tree
+`b1536e6` with two files modified in the working tree
 (`git status --porcelain`: `docs/v0-entity-state-reference.md` and
 `docs/v0-test-design.md`; `git diff --stat`: 132 insertions, 0 deletions)
-and closed against `7bb68d6`, that rider having landed mid-drafting as
-`90c1285`; `git status --porcelain` at close reports only this proposal's
+and closed against `1a73c41`, that rider having landed mid-drafting as
+`8a90365`; `git status --porcelain` at close reports only this proposal's
 own untracked directory. The figures below were re-checked after the
 rider landed and are unchanged.
 Every command below is read-only; none wrote to this repository's
@@ -745,9 +745,9 @@ The mid-drafting rider's effect on line numbers — §13 moved by 80 lines,
 and the citations in this document are the post-rider ones:
 
     $ grep -n '^## 13\. Traceability' docs/v0-test-design.md     → 3585
-    $ git show 46d505c:docs/v0-test-design.md | grep -n 'As of revision'
+    $ git show b1536e6:docs/v0-test-design.md | grep -n 'As of revision'
       3512:As of revision 41: **1707 cases** across 28 section prefixes —
-    $ git show 7bb68d6:docs/v0-test-design.md | grep -n 'As of revision'
+    $ git show 1a73c41:docs/v0-test-design.md | grep -n 'As of revision'
       3592:As of revision 41: **1707 cases** across 28 section prefixes —
     $ grep -n 'As of revision' docs/v0-test-design.md
       3592:As of revision 41: **1707 cases** across 28 section prefixes —
@@ -854,8 +854,8 @@ this landing, is a thing the gate itself asserts.
 
 ## Application addendum (2026-08-29)
 
-Proposal `71f3b69`; applying commit `1de75a8` — five files, 451 insertions,
-10 deletions, one new (`git show --stat 1de75a8`). Citations below are the
+Proposal `6622d00`; applying commit `272cbfc` — five files, 451 insertions,
+10 deletions, one new (`git show --stat 272cbfc`). Citations below are the
 **landed** ones, re-derived from the committed files.
 
 1. **The comparison landed as two functions in `scripts/check-test-design.py`.**
@@ -897,7 +897,7 @@ Proposal `71f3b69`; applying commit `1de75a8` — five files, 451 insertions,
    comparison and the four-plant fixture. §13: **1708 cases** (`:3603`),
    `TC-OBS` row now **127** (`:3617`).
 6. **`docs/v0-entity-state-reference.md` is untouched** — absent from
-   `1de75a8`'s changed-file list (`git show --stat 1de75a8`).
+   `272cbfc`'s changed-file list (`git show --stat 272cbfc`).
 
 **Judgement calls, disclosed:** the proposal's draft spoke of "three
 plants" in places; the landed fixture, TC-OBS-127 and the revision-42/§16
@@ -919,5 +919,5 @@ exit 0 against the pre-change script (proving the check is new behaviour,
 not a pre-existing side effect). Fixture passes `shellcheck` and a `dash`
 syntax check. `make gates` exits 0. Independently verified; task **#202**
 moved to DONE and `.selftracked/dump.sql`/`STATE.md` refreshed via
-bookkeeping commit `c8ee0a1` ("#202 DONE — the-design-gate-reads-its-own-
-summary landed end to end (1de75a8, independently verified)").
+bookkeeping commit `c7e15e5` ("#202 DONE — the-design-gate-reads-its-own-
+summary landed end to end (272cbfc, independently verified)").

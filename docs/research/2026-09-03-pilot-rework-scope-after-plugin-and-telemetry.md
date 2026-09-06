@@ -1,7 +1,7 @@
 # pilot-rework S4–S7 after plugin-distribution and telemetry
 
 Date: 2026-09-03 (`date -u` → `Thu Sep  3 11:07:45 UTC 2026`). Repository HEAD
-at writing: `b70885f79082e56f17366a78e083ed1a0ab6eeb7`. Spec status at writing:
+at writing: `87c16c01142c849c89e453f4a53830cfa1ab6bbf`. Spec status at writing:
 `docs/v0-spec.md:13`, "DRAFT, revision 3.130 — for owner review."
 
 Method: read-only session. Every task fact below came from `./bin/selftracked

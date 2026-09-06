@@ -1,7 +1,7 @@
 # Import fidelity gate — options, evidence, decision
 
 Date: 2026-09-01 (clock, UTC). Read-only design research for epic
-`pilot-rework` story S1, task **#236**; working tree at `c619b47`. Nothing here
+`pilot-rework` story S1, task **#236**; working tree at `c5e0636`. Nothing here
 is accepted; the amendment flow and the owner decide.
 
 ## 1. The gap, as the record states it

@@ -116,7 +116,7 @@ a drafting brief, and it is item 9 of "What changes" below. Its
 resolution is recorded under "Choices this ruling does not pin" (7).
 
 Every line citation in this document is a **drafting-time** one, true
-against commit `5b0fc87`, and every repro below was run against a binary
+against commit `dcf5957`, and every repro below was run against a binary
 built from that commit into a throwaway instance. The landing will move
 some of these citations, and the landed locations belong in the
 application addendum at the end.
@@ -151,7 +151,7 @@ flag-presence bullet (`docs/v0-spec.md:1353-1359`), which fixes what
 
 ### Every symptom the ruling names still reproduces, byte for byte
 
-Measured 2026-08-29 against a binary built from `5b0fc87`, in a throwaway
+Measured 2026-08-29 against a binary built from `dcf5957`, in a throwaway
 git repository under `$TMPDIR` (full transcript in "Evidence anchor"):
 
 - `create --title "t one" --note "   "` → exit **0**; `show '#1' --json`
@@ -901,8 +901,8 @@ change does NOT do" (1) and under "Residue" below.
 ## Evidence anchor
 
 Measured 2026-08-29 (`date -u` → `2026-08-29T06:59:56Z`) against a binary
-built from commit `5b0fc87` (`git rev-parse --short=12 HEAD` →
-`5b0fc873822b`; `git status --porcelain` showed only untracked sibling
+built from commit `dcf5957` (`git rev-parse --short=12 HEAD` →
+`dcf5957a69c1`; `git status --porcelain` showed only untracked sibling
 `openspec/changes/` directories from concurrent drafting). The instance
 was a throwaway `git init` tree outside the repository; the repository's
 own tracker was read with `show` and `log` only and was not written.
@@ -1033,8 +1033,8 @@ At application time, in this order:
 
 ## Application addendum (2026-08-29)
 
-Proposal commit `8ff5936`; applying commit `812d5ed` — 14 files, 592
-insertions, 24 deletions (`git show --stat 812d5ed`). Citations below are
+Proposal commit `b4974be`; applying commit `dd4b832` — 14 files, 592
+insertions, 24 deletions (`git show --stat dd4b832`). Citations below are
 the **landed** ones, re-derived from the committed files.
 
 1. **The predicate landed as drafted**: `refuseBlankGiven(door, flagName,
@@ -1112,6 +1112,6 @@ matching "Evidence anchor"; `selftracked verify` 0 violations;
 `scripts/check-test-design.py` recomputing §13 to item 6's figures.
 Independently verified — NOT VERIFIED once on the curly-quote comment
 (item 11), fixed and re-verified, `gofmt` clean, `make gates` exit 0.
-Task **#172** moved to DONE via bookkeeping commit `8ea1df1` ("#172 DONE
-— a-given-flag-carries-text landed end to end (812d5ed, independently
+Task **#172** moved to DONE via bookkeeping commit `fe59338` ("#172 DONE
+— a-given-flag-carries-text landed end to end (dd4b832, independently
 verified)").

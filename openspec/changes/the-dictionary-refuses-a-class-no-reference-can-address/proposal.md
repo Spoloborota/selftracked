@@ -75,7 +75,7 @@ unopposed.
 
 ### Both doors accept both spellings today, and the rows are permanent
 
-Measured on a throwaway tracker built from `HEAD` (`8036a1d`), initialised
+Measured on a throwaway tracker built from `HEAD` (`d39f4a7`), initialised
 under a scratch directory and removed afterwards — never against this
 repository's own `.selftracked/`:
 
@@ -286,7 +286,7 @@ the reservation being two different questions about the same token; and
 that §13's counts are recomputed by the script, which also checks them.
 At drafting §13 reads "**1721 cases** across 28 section prefixes"
 with `TC-PATH` at **55** (`docs/v0-test-design.md:3669`, `:3682`, cited
-at `HEAD` = `8036a1d`, this file being under concurrent edit — see
+at `HEAD` = `d39f4a7`, this file being under concurrent edit — see
 "Choices this ruling does not pin", 4); after four added rows the
 script's numbers are what stands, not this sentence.
 
@@ -485,7 +485,7 @@ specification this document is read against is now **revision 3.102**.
 
 Every probe below was run on **2026-08-29** against a **throwaway
 tracker** — `selftracked init` in a scratch directory outside this
-repository, driven by a binary built from `HEAD` (`8036a1d`), removed
+repository, driven by a binary built from `HEAD` (`d39f4a7`), removed
 afterwards. It was never run against this repository's own
 `.selftracked/`.
 
@@ -518,11 +518,11 @@ Documents, read at drafting: `docs/v0-spec.md:13`, `:805-815`,
 `:1061-1094`, `:1131-1170`, `:1817`;
 `docs/v0-test-design.md:3`, `:1976-1991`, `:3662-3684` — **every
 `docs/v0-test-design.md` line number in this proposal is cited at
-`HEAD` (`8036a1d`)**, that file being edited concurrently by the `#197`
+`HEAD` (`d39f4a7`)**, that file being edited concurrently by the `#197`
 change, which shifts its later lines by six;
 `docs/v0-entity-state-reference.md:3`, `:437-452`, `:2261-2300`.
 
-Repository state: `HEAD` = `8036a1d`; dump `58e155445752`
+Repository state: `HEAD` = `d39f4a7`; dump `58e155445752`
 (`git hash-object .selftracked/dump.sql`); `path_dictionary` rows
 `.selftracked/dump.sql:329-333`; task **#36** OPEN
 (`selftracked show '#36' --json`). The working tree at drafting carries
@@ -580,11 +580,11 @@ began, with the matching history entries.
 ## Application addendum (2026-08-29)
 
 Recorded at application time, when the proposal's wording met the live
-documents. Proposal commit `a4a0428`; applying commit `f102dc4`, whose
+documents. Proposal commit `995a1d5`; applying commit `35cd35b`, whose
 file list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
 `docs/v0-test-design.md`, `internal/verb/dict.go` and
 `internal/verb/dict_token_test.go` — five files, 169 insertions, 10
-deletions (`git show --stat f102dc4`). The line citations below are the
+deletions (`git show --stat 35cd35b`). The line citations below are the
 **landed** ones, re-derived from the committed files rather than trusted
 from drafting.
 
@@ -714,5 +714,5 @@ exits 1 with the `#`-prefix message, and the negative control `paths set
 12 num/root --json` exits 0 and writes the row. `go tool golangci-lint
 run ./internal/verb/...` reports **0 issues** against the landed tree.
 Independently verified. Task **#36** moved to DONE via the bookkeeping
-commit `13e12a7` ("#36 DONE — the dictionary refuses a class no reference
-can address (f102dc4, independently verified)").
+commit `eb6c223` ("#36 DONE — the dictionary refuses a class no reference
+can address (35cd35b, independently verified)").

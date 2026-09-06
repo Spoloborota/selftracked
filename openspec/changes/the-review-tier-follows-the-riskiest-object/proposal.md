@@ -9,7 +9,7 @@ makes the grading inert: FULL is "mandatory … for anything touching the
 spec" (`docs/v0-execution-plan.md:304`), and every amendment touches the
 spec by definition. Measured over the whole history
 (`docs/research/2026-09-05-review-depth-by-object-class.md`, as of dump
-d9e577f69e00): 98 proposals declare FULL, 1 MEDIUM, 0 LIGHT; 21 rounds
+6a33193453b0): 98 proposals declare FULL, 1 MEDIUM, 0 LIGHT; 21 rounds
 were held on 144 amendments; no proposal cites the round it declares.
 
 The same document measures where serious findings come from, per item

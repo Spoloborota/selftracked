@@ -42,7 +42,7 @@ owner-directed 2026-08-29 (residue batch, task #204's triage route). Task **#204
 ("epic show prints no created_at, so R10(b)'s new anchor is invisible to
 the reader"), raised 2026-08-29, status OPEN, whose creation event
 (`events` row 870, read through `log '#204'`) records the route verbatim:
-"Residue of the-idle-clock-starts-when-the-epic-does (#69, 505d73a),
+"Residue of the-idle-clock-starts-when-the-epic-does (#69, 6d1b7cc),
 drafter fork 2: R10's idle silence now depends on a date no read verb
 surfaces. Route: epic show (text and --json) prints created_at;
 entity-ref section 9 row updated." That is a routing decision recorded at
@@ -53,11 +53,11 @@ addendum at the end is reserved and is filled at landing.
 
 Every line citation in this document is a **drafting-time** one, measured
 2026-08-29. `docs/v0-spec.md` and every file under `internal/` were read
-at commit `46d505c` with those paths clean. `docs/v0-entity-state-reference.md`
+at commit `b1536e6` with those paths clean. `docs/v0-entity-state-reference.md`
 and `docs/v0-test-design.md` carried uncommitted modifications from a
 concurrent application while this proposal was being written
 (`git status --porcelain` showed exactly those two as ` M`); that work
-landed as commit `7bb68d6`, and every citation this document makes into
+landed as commit `1a73c41`, and every citation this document makes into
 those two files was re-derived against it after the landing — revisions
 25 and 41, and the line numbers below, are unchanged by it. Concurrent
 amendments are still in flight, so the applier re-derives all three
@@ -636,7 +636,7 @@ currently have, and that is a §11.1 edit rather than a §6.2 one.
 
 ## Evidence anchor
 
-Measured 2026-08-29 against commit `46d505c`. `git status --porcelain`
+Measured 2026-08-29 against commit `b1536e6`. `git status --porcelain`
 reported exactly two modified paths — `docs/v0-entity-state-reference.md`
 and `docs/v0-test-design.md` — from a concurrent application; every other
 cited file was clean at the commit. Every command below is read-only
@@ -681,7 +681,7 @@ was invoked):
     $ selftracked log '#204'
     870 2026-08-29T07:41:45Z create epic show prints no created_at, so R10(b)'s
         new anchor is invisible to the reader; note: Residue of
-        the-idle-clock-starts-when-the-epic-does (#69, 505d73a), drafter fork 2:
+        the-idle-clock-starts-when-the-epic-does (#69, 6d1b7cc), drafter fork 2:
         R10's idle silence now depends on a date no read verb surfaces. Route:
         epic show (text and --json) prints created_at; entity-ref section 9 row
         updated.
@@ -785,8 +785,8 @@ revision bumps and their required "**Revision N** applies …" /
 
 ## Application addendum (2026-08-29)
 
-Proposal `9cd2ae5`; applying commit `dedf728` — nine files, 273 insertions,
-30 deletions, one new file (`git show --stat dedf728`). Citations below are
+Proposal `b38608e`; applying commit `dc4e86c` — nine files, 273 insertions,
+30 deletions, one new file (`git show --stat dc4e86c`). Citations below are
 the **landed** ones, re-derived from the committed files.
 
 1. **`epicHeader` returns `createdAt` as a third value**
@@ -846,5 +846,5 @@ class-wide task **#198** — nothing new filed. Fork 1 (`prime`'s
 `make gates` exit 0, including `check-test-design` against the corrected
 §13 figures. TC-EPIC-176's 1200-rune `load`-seated value confirmed to
 render whole, no clip marker, on all four surfaces. Bookkeeping commit
-`cc79905` moved task **#204** to DONE and refreshed
+`391a090` moved task **#204** to DONE and refreshed
 `.selftracked/dump.sql`/`STATE.md`.

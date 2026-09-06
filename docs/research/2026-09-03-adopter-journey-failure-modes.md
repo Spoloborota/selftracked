@@ -1,6 +1,6 @@
 # Adopter-journey failure-mode pass (bounded)
 
-Date: 2026-09-03. HEAD: `306baf6a9eeeeb231ca7291605606e70c94d8c67`. Task: #246.
+Date: 2026-09-03. HEAD: `2a07bce4fb280c931081082db89ba2f70ace6140`. Task: #246.
 
 ## 0. Method (the bound, stated up front)
 

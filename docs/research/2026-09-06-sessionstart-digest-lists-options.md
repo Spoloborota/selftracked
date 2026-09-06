@@ -5,7 +5,7 @@ no hand-edited tracked files, no tracker write verb was run to produce this
 document (`selftracked prime`, `ready`, `stale`, `show`, `config ls` were
 read only, per task #268's own constraint).
 
-Tracker numbers below are anchored `as of dump 32c968ba91ab`.
+Tracker numbers below are anchored `as of dump 4e3d13203eed`.
 
 ## Question
 

@@ -98,7 +98,7 @@ which measured `close_sweep` as the one column of the six holding a
 family", and that landing's own residue note (`:938-943`).
 
 Every line citation in this document is a **drafting-time** one, true
-against commit `4cced6b`, the working tree clean but for this proposal's
+against commit `f1e386e`, the working tree clean but for this proposal's
 own directory; the landing will move some of them, and the landed
 locations belong in the application addendum at the end.
 
@@ -811,7 +811,7 @@ test/expected-fail.txt`, **never by hand**
 
 ## Evidence anchor
 
-All measured at drafting against commit `4cced6b`, the repository's tree
+All measured at drafting against commit `f1e386e`, the repository's tree
 unmodified (this proposal's own directory is the only thing it adds).
 The tracker's database was never queried with `sqlite3`; the dump was
 read as text.
@@ -932,8 +932,8 @@ with its "**Revision N** applies …" paragraph.
 
 ## Application addendum (2026-08-29)
 
-Proposal `05f3ce2`; applying commit `a44c2bd` — nine files, 616 insertions,
-56 deletions (`git show --stat a44c2bd`). Bookkeeping `d2cb6d7` (#210 DONE).
+Proposal `070a3f9`; applying commit `fc5a265` — nine files, 616 insertions,
+56 deletions (`git show --stat fc5a265`). Bookkeeping `2c3eb24` (#210 DONE).
 Citations below are the **landed** ones, re-derived from the committed files
 at that commit.
 

@@ -67,7 +67,7 @@ gate, where C0 plus DEL stays ratified as deliberate. It fires only when
 inside a real word stay untouched.
 
 Every line citation in this document is a **drafting-time** one, true
-against commit `5b0fc87`, whose tracked tree is clean (`git status
+against commit `dcf5957`, whose tracked tree is clean (`git status
 --porcelain` lists only untracked `openspec/changes/` directories belonging
 to other, concurrent waves of this conveyor). The landing will move some of
 them, and the landed locations belong in the application addendum.
@@ -535,7 +535,7 @@ Each carries this proposal's recommendation.
 
 ## Evidence anchor
 
-Measured 2026-08-29 against commit `5b0fc87`; the tracked tree is clean
+Measured 2026-08-29 against commit `dcf5957`; the tracked tree is clean
 and `git status --porcelain` lists only untracked `openspec/changes/`
 directories belonging to other, concurrent waves. Every command below is
 read-only against this repository; **no command wrote to this
@@ -726,8 +726,8 @@ the owner does not want to decide.
 
 ## Application addendum (2026-08-29)
 
-Proposal commit `cf5babb`; applying commit `7640442` — five files, 272
-insertions, 10 deletions (`git show --stat 7640442`). Citations below are
+Proposal commit `4fb9ee3`; applying commit `bef7657` — five files, 272
+insertions, 10 deletions (`git show --stat bef7657`). Citations below are
 the **landed** ones, re-derived from the committed files.
 
 1. **`blankText` and `invisibleRune` landed as one pair**
@@ -767,7 +767,7 @@ the **landed** ones, re-derived from the committed files.
    (`:997`) and `TC-REG-35` (`:3373`). §13 recomputed: **1697 cases** —
    `contract` 1484, `char` 178, `regression` 35, no `pending` row.
 5. **`docs/v0-entity-state-reference.md` untouched** — no diff against
-   the state it landed at under `a-given-flag-carries-text` (`812d5ed`).
+   the state it landed at under `a-given-flag-carries-text` (`dd4b832`).
 6. **Measurements re-derived from the committed body** (go1.26.6, per
    `go.mod`'s toolchain directive): the enumerated set has **463**
    members, **0** in ASCII, **1** overlapping `unicode.IsSpace` (U+0085
@@ -783,5 +783,5 @@ a stored invisible-only value is not flagged by `verify`; `import`'s
 copy (`TestInvisibleRuneEnumeratesTheSpecSet`,
 `TestCreateRefusesAnInvisibleOnlyTitle`); independently verified;
 `make gates` exit 0. Task **#173** moved to DONE via bookkeeping commit
-`f5688be` ("#173 DONE — blank-text-names-its-invisible-set landed end to
-end (7640442, independently verified)").
+`f615b8a` ("#173 DONE — blank-text-names-its-invisible-set landed end to
+end (bef7657, independently verified)").

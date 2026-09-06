@@ -130,13 +130,13 @@ open fork remains for the owner.
 
 ## Evidence anchor
 
-Measured this session, working tree clean at HEAD `82df090ed9aa`; dump sha12
+Measured this session, working tree clean at HEAD `fa21563ebde4`; dump sha12
 `a8ab270d20a6` (`git hash-object .selftracked/dump.sql | cut -c1-12`);
 `selftracked prime --json | wc -c` → 379 bytes; `selftracked epic list
 --active` → no output, zero ACTIVE epics on this tracker today (all six are
 CLOSED). The linear-growth concern is real for the design but not
 observable on this instance right now. This anchor names the commit it
-measured (`82df090`); concurrent bookkeeping commits are in flight, and the
+measured (`fa21563`); concurrent bookkeeping commits are in flight, and the
 applier re-derives every citation and number here at application time
 regardless.
 
@@ -150,8 +150,8 @@ regardless.
 
 ## Application addendum
 
-Proposal commit `cdca203`; applying commit `3f834e8` — 1 file, 23
-insertions, 3 deletions (`git show --stat 3f834e8`); bookkeeping `7947d7e`
+Proposal commit `557a11b`; applying commit `20b5261` — 1 file, 23
+insertions, 3 deletions (`git show --stat 20b5261`); bookkeeping `f477435`
 (#191 DONE). Spec revision 3.116 → 3.117 (`docs/v0-spec.md:13`).
 
 **Landed shape.** The replacement sentence lands byte-exact at its
@@ -176,7 +176,7 @@ scripts/check-test-design.py --manifest test/expected-fail.txt` (re-run
 now) → "OK: 1788 cases, 28 prefixes", case count unchanged from drafting.
 `make gates` exit 0 is the independent verifier's result, not re-run in
 this addendum pass. No code, cap or create-time limit was added — `git
-show --stat 3f834e8` touches only `docs/v0-spec.md`.
+show --stat 20b5261` touches only `docs/v0-spec.md`.
 
 **Evidence anchor.** Dump sha12 at application `c943839bd61a`
 (`git hash-object .selftracked/dump.sql | cut -c1-12`); date `2026-08-30`

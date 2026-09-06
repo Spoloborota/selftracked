@@ -591,7 +591,7 @@ The commands whose exit 0 closes the story, in order:
 1. `make gates` — exit 0. This is the gate of record; it is **not** run at
    drafting, this proposal being read-only outside its own directory. The
    applier runs it, and the standing caveat from the last landing applies:
-   commit `66fa0c6`'s message records `make gates` red only at `vuln`, on a
+   commit `2b0ea75`'s message records `make gates` red only at `vuln`, on a
    pre-existing Go stdlib advisory unrelated to any documentation diff. If
    that advisory still stands, the applier records the exact leg and the
    advisory id rather than reporting a green run.
@@ -628,11 +628,11 @@ and 33 respectively, with the matching history entries.
 
 ## Application addendum (2026-08-29)
 
-Proposal `f10a15a`; applying commit `b14cac6` — three docs, zero code
-(`git show --stat b14cac6`: `docs/v0-entity-state-reference.md`,
-`docs/v0-spec.md`, `docs/v0-test-design.md`). Bookkeeping `b210f7e` (#170
+Proposal `c3139b4`; applying commit `9809e6d` — three docs, zero code
+(`git show --stat 9809e6d`: `docs/v0-entity-state-reference.md`,
+`docs/v0-spec.md`, `docs/v0-test-design.md`). Bookkeeping `caa7c85` (#170
 and #179 DONE). Citations below are the **landed** ones, re-derived from
-the committed files at `b14cac6`.
+the committed files at `9809e6d`.
 
 1. **Spec: status and history.** `docs/v0-spec.md:13` reads "DRAFT,
    revision 3.97"; history entry `:711-731`, ending "(rev 3.97) → this

@@ -184,7 +184,7 @@ The design is the one adopted in
 
 Status: **drafted 2026-09-02; design ruled by the owner 2026-09-02 (option A of the
 options research); accepted 2026-09-02; applied 2026-09-02 — spec revision 3.128,
-test-design revision 75, applied in commit `9411f08`** · task **#241** ("Importer:
+test-design revision 75, applied in commit `cfd54ee`** · task **#241** ("Importer:
 duplicate JSON keys in a corpus are last-wins and pass DisallowUnknownFields"), homed to
 epic `pilot-rework` (story S2) · review tier **FULL** (plan §5, D-EP7)
 

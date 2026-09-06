@@ -57,13 +57,13 @@ concurrent waves of the same pile landing throughout: a modified test design;
 an untracked sibling proposal; seven modified paths carrying `PROMPT.md` and
 its two copies; four carrying all three specification documents; then
 `internal/verb/prime.go` and `internal/verb/prime_test.go` under task
-**#181**. Three commits landed during the drafting — `1367a72` (#184),
-`2880dbd` (#189) and `5a8b4d8` (#181).
+**#181**. Three commits landed during the drafting — `b2d7611` (#184),
+`52677e8` (#189) and `ee470fe` (#181).
 
 **Every citation in this document was re-derived after the last of those**,
 and many had moved: `docs/v0-spec.md` by twenty lines throughout, the test
 design twice, `printPrimeDigest` by fifteen. The final reading — `HEAD`
-`5a8b4d8`, working tree clean but for this proposal's own untracked
+`ee470fe`, working tree clean but for this proposal's own untracked
 directory — is what every line number here is measured against, with
 `docs/v0-spec.md` at revision **3.115** (`:13`), `docs/v0-test-design.md` at
 **62** (`:3`) and `docs/v0-entity-state-reference.md` at **39** (`:3`).
@@ -721,8 +721,8 @@ before the code lands.
 ## Evidence anchor
 
 Measured 2026-08-29. The premise transcript below was captured against
-commit `1cf12d3`; every line number in this document was re-derived against
-commit `5a8b4d8` after three concurrent landings, as the header records.
+commit `681e623`; every line number in this document was re-derived against
+commit `ee470fe` after three concurrent landings, as the header records.
 Every command against this repository was
 read-only. **No write verb ran against this repository's own
 `.selftracked/`**; every write in the transcript below happened in a scratch
@@ -907,15 +907,15 @@ matching history entry; and `docs/v0-test-design.md`'s and
 
 ## Application addendum (2026-08-30)
 
-Proposal `1238047`; preceding (B) commit `0fb073c` (#87 (B), STATE.md's
-tally gains `planned`, implementation-only); applying commit `6aeaf6c` — 10
-files, 416 insertions, 30 deletions (`git show 6aeaf6c --stat`), incl.
+Proposal `49adac7`; preceding (B) commit `fdfee36` (#87 (B), STATE.md's
+tally gains `planned`, implementation-only); applying commit `c53200d` — 10
+files, 416 insertions, 30 deletions (`git show c53200d --stat`), incl.
 `docs/v0-spec.md`, `docs/v0-test-design.md`,
 `docs/v0-entity-state-reference.md`, `internal/verb/prime.go`,
 `internal/verb/prime_test.go`, `internal/cli/testdata/prime.txtar`, the
 three skill-copy files, and the new
 `TC-STORY-120-the-pick-carries-the-same-clipped-id-as-the-lists.txtar`.
-Bookkeeping `4e69486` (#87 DONE, "independently verified").
+Bookkeeping `6609b38` (#87 DONE, "independently verified").
 
 **Landed shape.** Spec revision 3.116 (`docs/v0-spec.md:13`). §11.3 reads:
 "the pick is each active epic's `stories.next` … and only with **no**
@@ -933,7 +933,7 @@ inlined form; same one call per epic, same field position. (b) Obligation
 7 (`TC-STORY-120`) took vehicle `cli` with its own scenario file under
 `test/e2e/testdata/`, since `scripts/check-test-design.py` rejects `e2e` as
 a declared vehicle (`docs/v0-test-design.md:1016`). No other deviation
-found: `git show 6aeaf6c --stat`'s file set matches "What changes" §§1–5.
+found: `git show c53200d --stat`'s file set matches "What changes" §§1–5.
 
 **Verification evidence.** `go test ./internal/verb/... -count=1` (re-run
 now) → `ok github.com/Spoloborota/selftracked/internal/verb 8.178s`. `python3

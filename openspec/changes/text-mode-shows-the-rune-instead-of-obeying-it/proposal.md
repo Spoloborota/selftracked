@@ -84,7 +84,7 @@ notes, verbatim, from `selftracked show '#183' --json` and
 > paths in tasks.go.
 
 Every line citation in this document is a **drafting-time** one, true against
-commit `7e4f818` (`internal/verb/tasks.go` is being edited by a concurrent
+commit `5e6569f` (`internal/verb/tasks.go` is being edited by a concurrent
 amendment in the working tree, so every citation into it and into the three
 governed documents was taken through `git show HEAD:<path>`). The landing
 will move some of them, and the landed locations belong in the application
@@ -289,7 +289,7 @@ set in two sections and widening one.
 ### 3. The render sites — the full inventory
 
 Every text-mode `Fprintf` of a stored prose value in `internal/verb`, plus
-the three `STATE.md` spans. All line numbers are at commit `7e4f818` via
+the three `STATE.md` spans. All line numbers are at commit `5e6569f` via
 `git show HEAD:<path>`.
 
 | # | Site | Verb / arm | Stored value(s) |
@@ -815,7 +815,7 @@ faithful surface at all.
 
 ## Evidence anchor
 
-Measured 2026-08-29 against commit `7e4f818`. The working tree is **not**
+Measured 2026-08-29 against commit `5e6569f`. The working tree is **not**
 clean — `git status --porcelain` reports ` M internal/verb/tasks.go` plus two
 untracked `openspec/changes/` directories, a concurrent amendment's work —
 so every citation into `internal/verb/tasks.go`, `docs/v0-spec.md`,
@@ -979,7 +979,7 @@ with their own ids.
 ## Application addendum (2026-08-29)
 
 Recorded at application time, when the proposal's wording met the live
-documents. Proposal commit `7e4b387`; applying commit `2361894`, whose file
+documents. Proposal commit `85ec146`; applying commit `31283c2`, whose file
 list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
 `docs/v0-test-design.md`, `internal/state/render_bounds_test.go`,
 `internal/state/state.go`, `internal/textrules/escape_invisible_test.go`,
@@ -988,7 +988,7 @@ list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
 `internal/verb/pipeline_test.go`, `internal/verb/prime.go`,
 `internal/verb/relations.go`, `internal/verb/render_escape_test.go` and
 `internal/verb/tasks.go` — sixteen files, 1094 insertions, 99 deletions
-(`git show --stat 2361894`, re-run this reply). Bookkeeping commit `1901cd3`
+(`git show --stat 31283c2`, re-run this reply). Bookkeeping commit `277643d`
 moves tasks #183 and #198 to DONE and files #213. The line citations below
 are the **landed** ones, re-derived from the committed files rather than
 trusted from drafting.
@@ -1189,10 +1189,10 @@ trusted from drafting.
     `internal/schema/`.
 
 Tasks **#183** and **#198** moved to DONE via the bookkeeping commit
-`1901cd3`, each carrying the identical landing note (`selftracked show
+`277643d`, each carrying the identical landing note (`selftracked show
 '#183'`, `selftracked show '#198'`): "Landed via
-text-mode-shows-the-rune-instead-of-obeying-it (proposal 7e4b387, applied
-2361894; spec 3.108, test-design rev 53, entity-ref rev 34). Every
+text-mode-shows-the-rune-instead-of-obeying-it (proposal 85ec146, applied
+31283c2; spec 3.108, test-design rev 53, entity-ref rev 34). Every
 text-mode render of stored prose — list, show, epic show/list, story show,
 prime's digest, rel list/tree notes, log detail, paths ls note, criteria
 check and epic close's condition report, and the three STATE.md spans

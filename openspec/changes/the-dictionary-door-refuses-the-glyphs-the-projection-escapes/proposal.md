@@ -33,7 +33,7 @@ state reference is **40** (`docs/v0-entity-state-reference.md:3`, "Revision
 
 This is the **dictionary half** of the door pair whose **artifact half**
 landed as `the-link-door-refuses-the-glyphs-the-projection-escapes` (task
-#208, proposal commit `7e4f818`, applying commit `6905f75`) and whose **sink**
+#208, proposal commit `5e6569f`, applying commit `87c8072`) and whose **sink**
 landed before that as `the-projection-escapes-the-reference-it-prints` (task
 #201). #208's own "Fork 1" is this task, filed rather than folded
 (`openspec/changes/the-link-door-refuses-the-glyphs-the-projection-escapes/proposal.md:619-653`):
@@ -43,7 +43,7 @@ landed before that as `the-projection-escapes-the-reference-it-prints` (task
 > artifact door, and they refuse neither glyph.
 
 #36 (`the-dictionary-refuses-a-class-no-reference-can-address`, proposal
-`a4a0428`, applied `f102dc4`) has since landed on the same function for a
+`995a1d5`, applied `35cd35b`) has since landed on the same function for a
 different defect class, so the sequencing #212's note states — "lands after
 #36" — is satisfied, and the folding option #208 floated is moot.
 
@@ -876,20 +876,20 @@ adds a refusal, which is irreversible for the user it refuses.
 ## Evidence anchor
 
 Measured **2026-08-30** (`date -u` → `2026-08-30T03:44:32Z`) at commit
-**`82df090`** with a working tree carrying two bookkeeping-only tracker
+**`fa21563`** with a working tree carrying two bookkeeping-only tracker
 modifications (`git status --porcelain` → ` M .selftracked/dump.sql`, ` M
 STATE.md`) and one untracked sibling proposal directory
 (`the-payload-grows-with-the-active-epics-by-design`). **The repository moved
 under this drafting pass and every citation was re-checked, not carried
 forward**: at `2026-08-30T03:54:31Z` a concurrent bookkeeping commit
-(`6f476ef`, "pile 8 opened") took HEAD past `82df090` and committed exactly
+(`33284d9`, "pile 8 opened") took HEAD past `fa21563` and committed exactly
 those two tracker files, and two further sibling proposal directories appeared
 untracked (`an-html-comment-is-data-to-the-reader`,
-`the-hook-copies-are-gated`). Re-derived at `6f476ef`: the dump is
+`the-hook-copies-are-gated`). Re-derived at `33284d9`: the dump is
 **byte-identical** (`git hash-object .selftracked/dump.sql` → the same
 `8564c1114213`), all four tracker counts below are unchanged, and the three
 documents' revision lines and every line anchor cited in this proposal still
-read what they read at `82df090`. Every command below is
+read what they read at `fa21563`. Every command below is
 read-only against this repository. **No `selftracked` write verb was run
 against this repository's tracker; no `sqlite3` was run against its database;
 no `git` mutation was made; nothing outside this proposal's own directory was
@@ -1004,8 +1004,8 @@ precedent, whose own text states the Attributes-not-Invariants reason — is at
 `:483-493`. Revision 40's paragraph is at `:686`.
 
 Tracker measurements, anchor `git hash-object .selftracked/dump.sql` →
-**`8564c1114213`** — the working-tree dump at `82df090`, and, byte-identical,
-the tracked dump at `6f476ef` once the bookkeeping commit landed it:
+**`8564c1114213`** — the working-tree dump at `fa21563`, and, byte-identical,
+the tracked dump at `33284d9` once the bookkeeping commit landed it:
 
     $ grep -c '^INSERT INTO path_dictionary' .selftracked/dump.sql
     5
@@ -1133,11 +1133,11 @@ entries present.
 
 ## Application addendum (2026-08-30)
 
-Proposal commit `4837d34`; applying commit `7293a7d` — 6 files, 222
-insertions, 26 deletions (`git show --stat 7293a7d`): `docs/v0-spec.md`,
+Proposal commit `4373ca6`; applying commit `ae22ac2` — 6 files, 222
+insertions, 26 deletions (`git show --stat ae22ac2`): `docs/v0-spec.md`,
 `docs/v0-test-design.md`, `docs/v0-entity-state-reference.md`,
 `internal/verb/dict.go`, `internal/verb/artifacts.go`,
-`internal/verb/dict_token_test.go`. Bookkeeping `64affde` (#212 DONE).
+`internal/verb/dict_token_test.go`. Bookkeeping `2395e8e` (#212 DONE).
 
 **Landed shape.** Spec revision 3.119 → **3.120** (`docs/v0-spec.md:13`,
 history entry at `:1223`). Test-design revision 67 → **68**
@@ -1148,7 +1148,7 @@ at `:2296`; §11.1's cross-reference at `:3461`; E-PATH's sentence at
 `docs/v0-entity-state-reference.md:2679`. `refusedClassScope` lands at
 `internal/verb/dict.go:123`; the shared `refusedGlyphs` constant at
 `internal/verb/artifacts.go:165`, read from `dict.go:134` and
-`artifacts.go:192`. `reservedClass` is byte-identical: `git show 7293a7d --
+`artifacts.go:192`. `reservedClass` is byte-identical: `git show ae22ac2 --
 internal/verb/dict.go | grep -c reservedClass` → 3 (one removed call site,
 one identical call site now inside `refusedClassScope`, one unchanged
 doc-comment context line) — the function's own body carries no diff hunk.

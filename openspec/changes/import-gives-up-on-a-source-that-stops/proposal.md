@@ -79,7 +79,7 @@ and again in the size amendment's "What this change does NOT do"
 "a limit bounds bytes, not time."
 
 Every line citation in this document is a **drafting-time** one, taken
-against commit `cdca203` with two caveats stated rather than hidden: the
+against commit `557a11b` with two caveats stated rather than hidden: the
 working tree carried an uncommitted `docs/v0-spec.md` (a sibling amendment of
 the same pile mid-application) when the spec lines were read, and four
 sibling proposal directories were untracked beside this one. The tree moved
@@ -838,8 +838,8 @@ evidence behind it so that reversing one is a decision and not a rewrite.
 
 ## Evidence anchor
 
-Read and measured **2026-08-30** against commit `cdca203`
-(`git rev-parse HEAD` → `cdca203f469346a0f1706635a8b7c0e1bc0846dc`), with the
+Read and measured **2026-08-30** against commit `557a11b`
+(`git rev-parse HEAD` → `557a11bdcdeb4b2e1d6d30b52ac3a705bb3d688e`), with the
 working tree carrying an uncommitted `docs/v0-spec.md` and four untracked
 sibling proposal directories, all from other amendments of the same pile.
 The tracked dump at that moment: `git hash-object .selftracked/dump.sql` →
@@ -1080,7 +1080,7 @@ unless the applier's own re-check says otherwise.
 
 ## Application addendum
 
-Proposal commit `d65238d`, applied at `2c02ec0`, bookkept at `7e0a24d`.
+Proposal commit `6cf54a0`, applied at `a731813`, bookkept at `b90569a`.
 Revisions: `docs/v0-spec.md` 3.121 → 3.122 (`:13`); `docs/v0-test-design.md`
 69 → 70 (`:3`); `docs/v0-entity-state-reference.md` unchanged at 43 (`:3`,
 checked, not assumed). The tentative ids `TC-IMP-102`–`104` were already
@@ -1146,5 +1146,5 @@ file imports at exit 0. `go test ./internal/... ./test/... -race` exit 0;
 in `readcorpus.go` or the two new test files. `GOOS=windows GOARCH=amd64 go
 build ./...` exit 0; `make gates` exit 0.
 
-Dump `git rev-parse 7e0a24d:.selftracked/dump.sql | cut -c1-12` →
+Dump `git rev-parse b90569a:.selftracked/dump.sql | cut -c1-12` →
 `60ac4e0d8460`. Date: 2026-08-30.

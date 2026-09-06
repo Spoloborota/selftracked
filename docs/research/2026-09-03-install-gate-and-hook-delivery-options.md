@@ -1,7 +1,7 @@
 # Install gate and SessionStart hook delivery: options (#232, #233)
 
 Date: 2026-09-03 (`date -u` → `Thu Sep  3 10:45:39 UTC 2026`). Repository HEAD
-at writing: `6487bf434d3447efdbe5a31ed75f85cfdfa0d9b0`. Tasks **#232, #233**;
+at writing: `c042a40392c404d00a3dd7dcb786c0c2f525dc88`. Tasks **#232, #233**;
 both homed to story `pilot-rework/S5`, "Install gate and SessionStart hook
 semantics (#232, #233)" (`.selftracked/dump.sql:667`). Every `file:line`
 citation and command output below was produced by a `grep -n`, `sed -n` or

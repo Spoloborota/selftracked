@@ -91,7 +91,7 @@ accepted" bullet named this span and left it open on purpose
 > application time.
 
 Every line citation in this document is a **drafting-time** one, measured
-2026-08-29 and re-confirmed at commit `7bb68d6` (see the evidence anchor for
+2026-08-29 and re-confirmed at commit `1a73c41` (see the evidence anchor for
 the tree's movement during drafting); the landing will move some of them, and
 the landed locations belong in the application addendum.
 
@@ -672,15 +672,15 @@ cannot recur".
 
 Measured 2026-08-29. **The repository moved under this drafting pass and
 every affected citation was re-derived, not carried forward.** Measurement
-began at commit `46d505c`, where `git status --porcelain` reported two lines
+began at commit `b1536e6`, where `git status --porcelain` reported two lines
 — `M docs/v0-entity-state-reference.md` and `M docs/v0-test-design.md`, both
 carrying revision-history backfill from concurrent work in the same batch
 (`git diff --stat`: 52 and 80 insertions, 0 deletions, additions only, both
 inside the two documents' revision-paragraph runs). That work has since
-landed: HEAD is now `7bb68d6` and `git status --porcelain` reports only
+landed: HEAD is now `1a73c41` and `git status --porcelain` reports only
 untracked `openspec/changes/` directories, this proposal's among them. The
 line numbers in this document are the **post-landing** ones, re-run at
-`7bb68d6`: `TC-OBS-108`–`TC-OBS-110` at `docs/v0-test-design.md:3151-3153`,
+`1a73c41`: `TC-OBS-108`–`TC-OBS-110` at `docs/v0-test-design.md:3151-3153`,
 `TC-OBS-123`–`TC-OBS-126` at `:3154-3157`, §13's totals at `:3592-3593` and
 the `TC-OBS` prefix row at `:3606`; both riders' revision lines are
 unchanged (`docs/v0-test-design.md:3` "Revision 41",
@@ -688,7 +688,7 @@ unchanged (`docs/v0-test-design.md:3` "Revision 41",
 context in this batch quoted the pre-landing numbers for the same rows
 (`:3074-3077`), the numbers here supersede them. No citation into
 `docs/v0-spec.md` or `internal/` is affected: `docs/v0-spec.md:13`, `:731`,
-`:2785`, `:2792` and `:2811` were re-read at `7bb68d6` and still say what
+`:2785`, `:2792` and `:2811` were re-read at `1a73c41` and still say what
 this document quotes.
 
 Every command below is read-only. No `selftracked` **write** verb was run
@@ -821,8 +821,8 @@ one revision higher with its revision paragraph present.
 
 ## Application addendum (2026-08-29)
 
-Proposal `f34cdbd`; applying commit `eaa47ff` — five files, 118 insertions,
-20 deletions (`git show --stat eaa47ff`). Citations below are the **landed**
+Proposal `97912c8`; applying commit `84b42e0` — five files, 118 insertions,
+20 deletions (`git show --stat 84b42e0`). Citations below are the **landed**
 ones, re-derived from the committed files.
 
 1. **`internal/state/state.go`, one render site.** `renderRecentActivity`'s
@@ -855,9 +855,9 @@ ones, re-derived from the committed files.
    `TC-OBS-128` added, contract/unit, citing `#201` (`:3208`). §13: **1716
    cases** (`:3643`), `TC-OBS` row **128** (`:3657`).
 5. **Entity-ref untouched**; not among the five changed files.
-6. **`STATE.md` — zero-byte diff from `eaa47ff` itself** (`git show
-   --stat eaa47ff -- STATE.md` empty): no windowed entity carried `<`/`&`
-   at landing. The later bookkeeping commit `d912004` added its own
+6. **`STATE.md` — zero-byte diff from `84b42e0` itself** (`git show
+   --stat 84b42e0 -- STATE.md` empty): no windowed entity carried `<`/`&`
+   at landing. The later bookkeeping commit `3b1342b` added its own
    `set-status` row, unrelated to the render fix.
 
 **Choices, disclosed:** "altered" → "clipped" wording landed as drafted
@@ -873,4 +873,4 @@ residue is unchanged.
 
 **Verification status.** Independently verified: red before / green after
 in a scratch copy, then discarded. `make gates` exit 0. Bookkeeping
-`d912004` moved task **#201** to DONE and refreshed the dump/`STATE.md`.
+`3b1342b` moved task **#201** to DONE and refreshed the dump/`STATE.md`.

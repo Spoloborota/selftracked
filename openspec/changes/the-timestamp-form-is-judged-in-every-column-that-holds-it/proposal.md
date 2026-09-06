@@ -116,7 +116,7 @@ figures are 213/213/90/912, still 0 non-canonical (Evidence anchor item
 3).
 
 Every line citation in this document is a **drafting-time** one, true
-against commit `4cced6b`, the working tree clean but for the #210
+against commit `f1e386e`, the working tree clean but for the #210
 amendment's own uncommitted directory; the landing will move some of
 them, and the landed locations belong in the application addendum at the
 end.
@@ -750,7 +750,7 @@ test/expected-fail.txt`, **never by hand** (today
 
 ## Evidence anchor
 
-All measured at drafting against commit `4cced6b`, the repository's tree
+All measured at drafting against commit `f1e386e`, the repository's tree
 unmodified but for the #210 amendment's own uncommitted directory (`git
 status --porcelain` at drafting: one `??` line, that directory). The
 tracker's database was never queried with `sqlite3`; the dump was read as
@@ -898,8 +898,8 @@ its "**Revision N** applies …" paragraph.
 
 ## Application addendum (2026-08-29)
 
-Proposal `19c45cf`; applying commit `4b509de` — ten files, 415 insertions,
-42 deletions (`git show --stat 4b509de`). Bookkeeping `5e17e0f` (#209 DONE).
+Proposal `20aa306`; applying commit `1f5d54c` — ten files, 415 insertions,
+42 deletions (`git show --stat 1f5d54c`). Bookkeeping `feccdcb` (#209 DONE).
 Citations below are the **landed** ones, re-derived from the committed files
 at that commit.
 

@@ -36,7 +36,7 @@ false positives caused by unrelated shell-quoting artifacts inside chained
 commands were identified and excluded (3 of 14 flagged cases — see
 Limitations).
 
-Numbers from the tracker database are anchored `as of dump f4da97351145`.
+Numbers from the tracker database are anchored `as of dump 7d352f916623`.
 
 ## Delivery table
 

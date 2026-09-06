@@ -70,7 +70,7 @@ The ruling, quoted as the ground of everything below:
 > (all seed old created_at).
 
 Every line citation in this document is a **drafting-time** one, true
-against commit `5b0fc87`; the landing will move some of them, and the
+against commit `dcf5957`; the landing will move some of them, and the
 landed locations belong in the application addendum at the end.
 
 ## Why
@@ -410,7 +410,7 @@ change, no new verb, no new flag, no `--json` document changes.
 
 ## Evidence anchor
 
-All measured at drafting against commit `5b0fc87`, with the amendment
+All measured at drafting against commit `dcf5957`, with the amendment
 applied to a **copy** of `internal/` and `cmd/` outside the repository
 (the repository's own tree was not modified):
 
@@ -479,11 +479,11 @@ matching history entry.
 ## Application addendum (2026-08-29)
 
 Recorded at application time, when the proposal's wording met the live
-documents. Proposal commit `4682cb9`; applying commit `505d73a`, whose file
+documents. Proposal commit `7efcf7d`; applying commit `6d1b7cc`, whose file
 list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
 `docs/v0-test-design.md`, `internal/verify/rules_fs.go` and
 `internal/verify/verify_test.go` — five files, 74 insertions, 15 deletions
-(`git show --stat 505d73a`). The line citations below are the **landed**
+(`git show --stat 6d1b7cc`). The line citations below are the **landed**
 ones, re-derived from the committed files rather than trusted from drafting.
 
 1. **The query landed as the scalar `MAX` over the retained `COALESCE`**
@@ -545,11 +545,11 @@ ones, re-derived from the committed files rather than trusted from drafting.
    row in the totals table reads **169** (up from 168).
 7. **This repository's own tracker is unaffected, and the drafting-time
    prediction of 33 advisories drifted to 32 by application time** —
-   independently re-measured, not assumed. `git show --stat 505d73a`
+   independently re-measured, not assumed. `git show --stat 6d1b7cc`
    confirms all six epics were already `CLOSED` at landing (`epic list`,
    above), so R10's `WHERE e.status = 'ACTIVE'` clause selects no row here,
    matching "What this change does NOT do". Re-derivation: a scratch clone
-   of this repository checked out at `505d73a`, with `core.hooksPath` set
+   of this repository checked out at `6d1b7cc`, with `core.hooksPath` set
    to `.selftracked/hooks` (matching this repository's own config) and its
    dump loaded via `selftracked init && selftracked load --force`, gives
    `selftracked verify` → **0 violation(s), 32 advisory**, every advisory
@@ -560,7 +560,7 @@ ones, re-derived from the committed files rather than trusted from drafting.
    lines from the fresh clone's unconfigured `.git/hooks`, an artifact of
    the scratch environment, not of the tracker; setting `core.hooksPath` to
    match this repository's actual configuration removed them and yielded
-   32. The same reproduction re-run at the drafting commit `5b0fc87`
+   32. The same reproduction re-run at the drafting commit `dcf5957`
    (Evidence anchor item 4's basis) gives **1 violation(s), 33 advisory**,
    its highest-numbered `R13` task `#198` — the 1 violation is an artifact
    of the scratch clone's `R5` commit-hash resolution against a shallow
@@ -603,6 +603,6 @@ clause; and `selftracked verify` on this repository's own tracker, exit 0,
 output unchanged in substance from before the amendment (point 7 above,
 re-measured rather than merely predicted). Independently verified. Task
 **#69** — parked at drafting — was unparked and moved to DONE via the
-bookkeeping commit `60ae905` ("Bookkeeping: #69 DONE —
-the-idle-clock-starts-when-the-epic-does landed end to end (505d73a,
+bookkeeping commit `822cab0` ("Bookkeeping: #69 DONE —
+the-idle-clock-starts-when-the-epic-does landed end to end (6d1b7cc,
 independently verified); residue tasks filed").

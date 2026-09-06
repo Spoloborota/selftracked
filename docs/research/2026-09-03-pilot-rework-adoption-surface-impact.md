@@ -4,16 +4,16 @@
 Salvaged verbatim from a sonnet subagent's final message (2026-09-02; its Write was refused by the harness). Main-loop note: not yet re-verified line by line.
 
 - Date (UTC): 2026-09-02 20:39:42 (`date -u`)
-- Dump anchor: `54260fb` (`git log -1 --format=%h -- .selftracked/dump.sql`)
+- Dump anchor: `4eae796` (`git log -1 --format=%h -- .selftracked/dump.sql`)
 - Method: read-only — `bin/selftracked epic show pilot-rework`, `bin/selftracked list --epic pilot-rework`, `bin/selftracked show <id>` for every task; `git log --oneline -30` / `git show --stat <sha>`; `ls openspec/changes/`; grep of `docs/v0-spec.md` and `internal/scaffold/*.go` / `internal/scaffold/templates/`. No write verb, no git mutation.
 
 ## Bottom line
 
-As of `54260fb`, the only pilot-rework work actually **landed** in git is story S1 (#236, #237), and neither applied amendment touches `init`, the scaffold templates, the SessionStart hook, or `prime`'s output shape — commit `80de8b0`'s own message states "no code, schema, verb or verify-rule change." **Every task that touches the adoption/installation surface (S4's #230/#231, S5's #232/#233, S6's #234/#235) is still NEEDS-TRIAGE / PLANNED, with no draft amendment proposal in `openspec/changes/` yet** — confirmed via `ls openspec/changes/`, which contains only two pilot-rework-authored proposals (`r5-reachable-not-merely-resolvable`, `import-fidelity-is-audited-not-assumed`), both already applied. No proposal directory matches preserve-path, hooksPath, staged-init, or hook-exit-semantics topics.
+As of `4eae796`, the only pilot-rework work actually **landed** in git is story S1 (#236, #237), and neither applied amendment touches `init`, the scaffold templates, the SessionStart hook, or `prime`'s output shape — commit `fbff33b`'s own message states "no code, schema, verb or verify-rule change." **Every task that touches the adoption/installation surface (S4's #230/#231, S5's #232/#233, S6's #234/#235) is still NEEDS-TRIAGE / PLANNED, with no draft amendment proposal in `openspec/changes/` yet** — confirmed via `ls openspec/changes/`, which contains only two pilot-rework-authored proposals (`r5-reachable-not-merely-resolvable`, `import-fidelity-is-audited-not-assumed`), both already applied. No proposal directory matches preserve-path, hooksPath, staged-init, or hook-exit-semantics topics.
 
 ## Table 1 — stories/tasks with adoption-surface impact
 
-- S1 DONE (#236, #237): applied in `80de8b0`/`e9e6020`, docs/verify-rule only, **no adoption-surface impact**.
+- S1 DONE (#236, #237): applied in `fbff33b`/`cfae103`, docs/verify-rule only, **no adoption-surface impact**.
 - S2 IN-PROGRESS (#239, #240, #241, all OPEN): importer internals, **no adoption-surface impact**.
 - S3 PLANNED (#238, #242, both NEEDS-TRIAGE, plus #247 parked): import contract/events, **no init/scaffold impact**, relevant only if a plugin offers an import path.
 - **S4 PLANNED — directly hits adoption surface:**
@@ -42,7 +42,7 @@ As of `54260fb`, the only pilot-rework work actually **landed** in git is story 
 | Tracked git hooks `.selftracked/hooks/` | Spec `docs/v0-spec.md:4197` cites `internal/scaffold/templates/hooks/pre-commit` | Not directly named; #232 could raise R11 from advisory to hard gate — no design yet | No |
 | `prime` output shape | Spec §11.1, `docs/v0-spec.md:3518-3552` | #233 — headless delivery unproven, research not started, no shape change proposed | No |
 | Binary lookup | Not touched by any pilot-rework task read | Out of scope — belongs to sibling epic `plugin-distribution` (#229), which pilot-rework's own epic description defers ("the repeat pilot itself is a separate future epic") | N/A |
-| Import/adoption flow | Spec §10, `docs/v0-spec.md:2433`; migration guide `docs/migration-guide.md` §9 (added by `80de8b0`) | S1 landed (docs/verify-rule prose only); #238/#239-242/#247 still open, importer-internal | S1 partial |
+| Import/adoption flow | Spec §10, `docs/v0-spec.md:2433`; migration guide `docs/migration-guide.md` §9 (added by `fbff33b`) | S1 landed (docs/verify-rule prose only); #238/#239-242/#247 still open, importer-internal | S1 partial |
 
 ## Section 3 — open decisions a plugin design must not pre-empt
 

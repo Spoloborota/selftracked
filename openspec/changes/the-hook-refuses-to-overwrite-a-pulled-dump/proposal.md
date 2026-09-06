@@ -49,7 +49,7 @@ placement relative to the skip branch) is settled by #46's recorded ruling
 and is recorded under "What this change does NOT do".
 
 Every line citation in this document is a **drafting-time** one, true
-against commit `f35e794` with `.selftracked/dump.sql` and `STATE.md`
+against commit `a1fe202` with `.selftracked/dump.sql` and `STATE.md`
 carrying pre-existing modifications this drafting did not make and did not
 touch.
 
@@ -518,7 +518,7 @@ Each carries this proposal's recommendation.
 ## Evidence anchor
 
 Measured 2026-08-29 against a binary built from this working tree by
-`make binaries`, at commit `f35e794`. Every tracker command ran either in a throwaway
+`make binaries`, at commit `a1fe202`. Every tracker command ran either in a throwaway
 tracker created under `$TMPDIR` or in a **clone** of this repository under
 that same directory; the directory was asserted before every write and
 removed afterwards. **No command in this transcript wrote to this
@@ -720,10 +720,10 @@ Code and documents read this pass:
 
 ## Application addendum (2026-08-29)
 
-Proposal `87154e9`; applying commit `3aade5a` — 7 files, 223 insertions, 15
-deletions (`git show --stat 3aade5a`). Bookkeeping `7b03d14` (#185 DONE).
+Proposal `5d1aec5`; applying commit `d2b1f63` — 7 files, 223 insertions, 15
+deletions (`git show --stat d2b1f63`). Bookkeeping `8418c33` (#185 DONE).
 `selftracked show '#185' --json` at closing: `"status":"DONE"`, note
-recording proposal `87154e9`, applied `3aade5a`, spec 3.114, test-design rev
+recording proposal `5d1aec5`, applied `d2b1f63`, spec 3.114, test-design rev
 59, entity-ref rev 38, T-21 resolved, SS-49 open, critic round's A-1
 (`instance.salt` on first `prime`) and B-1 (check-then-write window)
 recorded, independently verified including a live divergent-tree refusal,
@@ -763,7 +763,7 @@ recomputed now.
 3. **The stub `prime)` arm steered by `STUB_DIVERGENT`/`STUB_PRIME_RC`,
    real-tracker chain kept as `TC-PAIR-30`'s cli row.**
    `internal/scaffold/hookscript_test.go:32-43` (verified via `git show
-   3aade5a`): the stub's default answer is non-divergent
+   d2b1f63`): the stub's default answer is non-divergent
    (`{"ref":"","dump_divergence":false,"totals":{}}`) so every
    pre-existing branch row keeps testing what it named; `STUB_PRIME_RC`
    selects the did-not-complete class, `STUB_DIVERGENT=1` the divergent
@@ -774,7 +774,7 @@ recomputed now.
    exactly the `divergence=` assignment line and the `if …grep -q…` block
    (4 physical lines forming 2 logical statements: the `prime --json`
    call-and-triage, and the divergence check-and-refusal), matching the
-   diff's `+4` for this file (`git show 3aade5a -- …/pre-commit`).
+   diff's `+4` for this file (`git show d2b1f63 -- …/pre-commit`).
 5. **`SS-49` gains one clause and stays open; its stale "invokes it there
    unconditionally" made past tense.**
    `docs/v0-entity-state-reference.md:4133`: "the generated pre-commit used
@@ -784,7 +784,7 @@ recomputed now.
    longer reachable through the hook; it stays reachable through a bare
    `selftracked state`, which is what this entry asks about, and the entry
    stays **open**."
-6. **`TC-PAIR-29` untouched** — confirmed by `git show 3aade5a --
+6. **`TC-PAIR-29` untouched** — confirmed by `git show d2b1f63 --
    docs/v0-test-design.md`: the diff touches only the rev-59 history
    paragraph (`:914-930`), `TC-HOOKS-57` (added, `:2941`) and `TC-PAIR-30`
    (retyped, `:3066`); no hunk names `TC-PAIR-29`.
@@ -839,7 +839,7 @@ pre-amendment code by this addendum's author.
    successfully, matching `TestPreCommitDivergenceLeavesThePairAlone`'s
    second sub-test.
 4. The installed hook (`.selftracked/hooks/pre-commit`, sha256 above) ran
-   live on this repository's own commits `ae10067`, `3aade5a` and `7b03d14`
+   live on this repository's own commits `4872880`, `d2b1f63` and `8418c33`
    — all three non-divergent at commit time, all three passed the
    `prime --json` check and committed successfully, confirmed by
    `git log --oneline` showing all three landed with no gap or amendment

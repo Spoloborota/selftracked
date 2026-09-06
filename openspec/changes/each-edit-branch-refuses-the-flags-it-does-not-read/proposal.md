@@ -34,7 +34,7 @@ eventual ratification states the per-form domains" (`selftracked show '#140'
 mandatory for anything touching the spec).
 
 Every line citation in this document is a **drafting-time** one, measured
-2026-08-29 against commit `1cf12d3`. One caveat the applier must carry:
+2026-08-29 against commit `681e623`. One caveat the applier must carry:
 `docs/v0-test-design.md` carried an **uncommitted modification** throughout
 this drafting (`git status --porcelain docs/` → ` M docs/v0-test-design.md`;
 the diff is task #178's revision-59→60 landing, `TC-TLINK-01` retyped, no id
@@ -357,7 +357,7 @@ carries this proposal's recommendation.
 
 ## Evidence anchor
 
-Measured 2026-08-29 against commit `1cf12d3` (`git rev-parse --short HEAD`),
+Measured 2026-08-29 against commit `681e623` (`git rev-parse --short HEAD`),
 `docs/v0-test-design.md` carrying an uncommitted #178 modification this
 drafting neither made nor touched (`git status --porcelain docs/` → ` M
 docs/v0-test-design.md`).
@@ -399,7 +399,7 @@ docs/v0-test-design.md`).
    --manifest test/expected-fail.txt` → exit 0. Both files present (`ls -1
    scripts/check-test-design.py test/expected-fail.txt`).
 8. **The test design.** `docs/v0-test-design.md:3` → `Revision 60,
-   2026-08-29.` in the working tree (revision 59 at `1cf12d3`); §3.1 header
+   2026-08-29.` in the working tree (revision 59 at `681e623`); §3.1 header
    `:1131`; `TC-EPIC-105` `:1286`, `TC-EPIC-110` `:1291`, `TC-EPIC-177`
    `:1337` (highest in the family); `TC-STORY-83`/`84` `:1631-1632`; §10's
    derivation rule `:3876-3896`; §13 header `:4061`. `grep -c 'TC-EDIT'` →
@@ -442,10 +442,10 @@ not three.
 
 ## Application addendum (2026-08-29)
 
-Proposal `94e846f`; applying commit `616737f` — 4 files, 119 insertions, 14
-deletions (`git show 616737f --stat`): `docs/v0-spec.md`,
+Proposal `ac3e97c`; applying commit `7f77ac8` — 4 files, 119 insertions, 14
+deletions (`git show 7f77ac8 --stat`): `docs/v0-spec.md`,
 `docs/v0-test-design.md`, `docs/v0-entity-state-reference.md`,
-`test/surface/surface_test.go`. Bookkeeping `5686b5f` (#189 DONE,
+`test/surface/surface_test.go`. Bookkeeping `82bf972` (#189 DONE,
 "independently verified").
 
 **Landed shape.** Spec revision 3.115 (`docs/v0-spec.md:13`), §6.2's `edit`
@@ -471,7 +471,7 @@ github.com/Spoloborota/selftracked/test/surface 0.497s`, exit 0.
 `python3 scripts/check-test-design.py --manifest test/expected-fail.txt`
 (re-run now) → `OK: 1776 cases, 28 prefixes`, exit 0. `make gates` exit 0
 is the independent verifier's result, recorded in bookkeeping commit
-`5686b5f` ("independently verified"); not re-run in this addendum pass.
+`82bf972` ("independently verified"); not re-run in this addendum pass.
 
 **Residue.** The proposal's own "not checked" surfaces — `PROMPT.md`, the
 README, and the generated CLI help for the same per-kind flag statement —

@@ -87,8 +87,8 @@ writer-less FIFO landing in the existing empty-corpus refusal — is left
 exactly as it landed.
 
 Every line citation in this document is a **drafting-time** one, true
-against commit `f35e794` (`git rev-parse HEAD` →
-`f35e7942282e0d85a2256b51ec761d3c20694cb8`, run this pass), every cited file
+against commit `a1fe202` (`git rev-parse HEAD` →
+`a1fe202ff2acafd5d24930a59e0b0ad787e249fa`, run this pass), every cited file
 opened at the cited range in the same pass. Each is re-derived at application
 time and the landed locations belong in the application addendum at the end.
 Nothing outside this proposal's own directory was written by the drafting
@@ -627,8 +627,8 @@ Each carries this proposal's recommendation.
 
 ## Evidence anchor
 
-Read and measured 2026-08-29 against commit `f35e794`
-(`git rev-parse HEAD` → `f35e7942282e0d85a2256b51ec761d3c20694cb8`). Every
+Read and measured 2026-08-29 against commit `a1fe202`
+(`git rev-parse HEAD` → `a1fe202ff2acafd5d24930a59e0b0ad787e249fa`). Every
 command below is **read-only** with respect to this repository: no binary
 was built against it, no `selftracked` write verb ran, no `sqlite3` ran at
 all, no git state-changing command ran, and both the task row and the
@@ -772,10 +772,10 @@ one revision above 55, and `docs/v0-entity-state-reference.md` unchanged at
 
 ## Application addendum (2026-08-29)
 
-Proposal `d41f7e0`; applying commit `6050ffc` — 6 files, 283 insertions, 19
-deletions (`git show --stat 6050ffc`). Bookkeeping `94debf7` (#187 DONE).
+Proposal `64b7287`; applying commit `c2ee48b` — 6 files, 283 insertions, 19
+deletions (`git show --stat c2ee48b`). Bookkeeping `deb9e8f` (#187 DONE).
 `selftracked show '#187' --json` at closing: `"status":"DONE"`, note
-recording proposal `d41f7e0`, applied `6050ffc`, spec 3.113, test-design rev
+recording proposal `64b7287`, applied `c2ee48b`, spec 3.113, test-design rev
 58, `io.LimitReader(cap+1)` in both `readCorpusFile` variants, cap
 `67108864` bytes stated in §6.2, new §6.1 token `too-large`,
 `TC-IMP-100..101`, critic round's B-1 (peak allocation ~2x transient) and
@@ -848,7 +848,7 @@ code by the verifier.
    — `OK: 1774 cases, 28 prefixes`.
 
 **Anchor note (not this amendment's doing):** during drafting the working
-tree's `.selftracked/dump.sql` differed from the proposal's `f35e794`
+tree's `.selftracked/dump.sql` differed from the proposal's `a1fe202`
 evidence anchor because task #214 had been filed in the interim (critic
 finding A-1 on this pile) — a bookkeeping commit unrelated to this
 amendment's own scope.

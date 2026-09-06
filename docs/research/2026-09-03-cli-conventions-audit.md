@@ -2,7 +2,7 @@
 # CLI conventions audit — selftracked help surface for an agent caller
 
 Generated: 2026-09-03T07:56:59Z (`date -u`)
-Binary: built from working tree, git HEAD `d06ae65`; `internal/version.Version` = `"0.0.0-dev"` (`internal/version/version.go:6`), and `version.String()` is **never called anywhere outside its own test** (`grep -rn 'version.String' --include='*.go' .` → only `internal/version/version_test.go`) — no `--version`/`version` surface exists to print it.
+Binary: built from working tree, git HEAD `df6423c`; `internal/version.Version` = `"0.0.0-dev"` (`internal/version/version.go:6`), and `version.String()` is **never called anywhere outside its own test** (`grep -rn 'version.String' --include='*.go' .` → only `internal/version/version_test.go`) — no `--version`/`version` surface exists to print it.
 Dispatcher citation: `cmd/selftracked/main.go:20` (`os.Exit(run())`, the repo's one `os.Exit` call — confirmed by `grep -rn 'os.Exit(' --include='*.go' .`) → `internal/cli/dispatch.go:64` `dispatch()` is the verb switch (`resolveVerb` at `internal/cli/dispatch.go:249`, `resolveSub` at `internal/cli/dispatch.go:266`); usage strings live as a `Usage` field per `cli.Sub` (`internal/cli/cli.go:41`) and are printed by `printTopUsage`/`printVerbUsage`/`printSubUsage` (`internal/cli/dispatch.go:327-339`). `-h`/`--help` are recognized only as the literal tokens `-h` and `--help` (`isHelpToken`, `internal/cli/dispatch.go:58-62`); the word `help` is **not** special-cased anywhere and is treated as an ordinary (unknown) verb token.
 
 All probes below were run read-only: no verb that writes was invoked without `--help`/`-h`/`help <verb>`, and `criteria check` was never run. Commands, exit codes and stdout/stderr routing are quoted verbatim from the shell.

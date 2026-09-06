@@ -94,4 +94,4 @@ Formally this revises D-EP15 and, for the "anything touching the spec" trigger, 
 6. **The ceiling percentiles are all-history**, so they mix July's small proposals with August's large ones. A ceiling chosen from them will exclude a larger share of *recent* proposals than the table's percentage suggests.
 7. **Not measured:** whether a shorter proposal is a worse proposal. No case is known where a defect was caught by prose that a 4 KB form would have removed — but no case is known where one was caught by the proposal document at all (§2), which is a weaker statement than it looks.
 
-Numbers taken from the tracker carry the anchor `as of dump d9e577f69e00`; the size figures are measured from the tracked files at that commit: 144 proposals, 2 967 564 bytes, 98/1/0 declared tiers.
+Numbers taken from the tracker carry the anchor `as of dump 6a33193453b0`; the size figures are measured from the tracked files at that commit: 144 proposals, 2 967 564 bytes, 98/1/0 declared tiers.

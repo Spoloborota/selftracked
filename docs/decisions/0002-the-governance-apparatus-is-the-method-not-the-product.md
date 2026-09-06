@@ -14,7 +14,7 @@ ADR/research/work READMEs, the ADR template, `.claude/rules/selftracked.md`,
 `hookFiles` table (`internal/scaffold/scaffold.go:138-141`) writes the
 tracked `pre-commit`/`post-commit` hooks. `scripts/check-installed-copies.sh`
 gates three of those pairs byte-for-byte against this repository's own live
-copies — as of commit 30ddaef it reports "3 guarded pairs identical to their
+copies — as of commit 74c1bfe it reports "3 guarded pairs identical to their
 templates" and exits 0 — so this repository's PROMPT.md, skill, and rule are
 provably the same thing an adopting repository would receive, not a drifted
 descendant of it.

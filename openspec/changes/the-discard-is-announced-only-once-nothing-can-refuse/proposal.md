@@ -44,7 +44,7 @@ security boundary, so the security-and-leak lens applies · review tier FULL,
 the spec being edited.
 
 Every line citation in this document is a **drafting-time** one, true
-against commit `f35e7942282e`; the landed locations are named in the
+against commit `a1fe202ff2ac`; the landed locations are named in the
 application addendum at the end.
 
 ## Why
@@ -377,7 +377,7 @@ Listed so the applier does not read a drafting decision as a ruled one.
 ## Evidence anchor
 
 Measured 2026-08-29 against a binary built from this working tree with
-`go build -trimpath ./cmd/selftracked`, commit `f35e7942282e`. Every tracker
+`go build -trimpath ./cmd/selftracked`, commit `a1fe202ff2ac`. Every tracker
 command below ran in a **throwaway instance** created under the session's
 temporary directory, asserted non-empty before any write and removed
 afterwards. **No command in this transcript wrote to this repository's own
@@ -457,11 +457,11 @@ At the applying commit, in this order:
 
 ## Application addendum (2026-08-29)
 
-Proposal `d41f7e0`; applying commit `852d0a0` — 5 files, 271 insertions, 33
-deletions (`git show --stat 852d0a0`). Bookkeeping `62505dc` (#186 DONE).
+Proposal `64b7287`; applying commit `f03e81f` — 5 files, 271 insertions, 33
+deletions (`git show --stat f03e81f`). Bookkeeping `7d905ae` (#186 DONE).
 Citations below are the **landed** ones, re-derived from the committed files
 at that commit. `selftracked show '#186' --json` at closing: `"status":"DONE"`,
-note recording proposal `d41f7e0`, applied `852d0a0`, spec 3.112, test-design
+note recording proposal `64b7287`, applied `f03e81f`, spec 3.112, test-design
 rev 57, entity-ref rev 37, and the critic round's A-1 (§7.8 pair-table cell),
 A-2 and B-1 (rename-failure residual named) as applied.
 
@@ -514,7 +514,7 @@ landed as its recommended outcome:**
 implementer and independently confirmed:** no `test/expected-fail.txt`
 manifest entry was added — the fix (`internal/load/verb.go`) and the
 regression test (`test/surface/surface_test.go`) landed in the one
-commit `852d0a0`, so the case was never in a red-and-unmerged state the
+commit `f03e81f`, so the case was never in a red-and-unmerged state the
 manifest exists to track.
 
 **Red-against-old-code, §"Verification" step 2:** the implementer's report
@@ -526,7 +526,7 @@ announcement was present on stderr before the build-stage CHECK refusal —
 this run is recorded as the implementer's report and was not independently
 re-executed against pre-amendment code. What the verifier independently
 re-derived instead is non-vacuousness from HEAD's `run()`/`land()` ordering
-itself: reading `internal/load/verb.go:58-151` at commit `852d0a0` shows
+itself: reading `internal/load/verb.go:58-151` at commit `f03e81f` shows
 `parseAndMigrate` (`:82`) runs before `land` (`:86`), and inside `land`,
 `Build` (`:111`) runs and returns before the `if exists { printDiscardSummary
 ... }` block (`:117-123`), which itself precedes `os.Rename` (`:126`) — so a

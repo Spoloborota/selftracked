@@ -90,7 +90,7 @@ tracker with `selftracked show '#195' --json` at drafting time):
 > (WONT-DO, migration-guide warning) rejected.
 
 Every line citation in this document is a **drafting-time** one, true
-against commit `6f476ef`, every cited file read while the working tree
+against commit `33284d9`, every cited file read while the working tree
 still matched it — except the four headline `docs/v0-spec.md` anchors
 above (the `import` row, §10's clause, the revision line and the history
 tail), which were **re-derived against the working tree on 2026-08-30**
@@ -912,7 +912,7 @@ a drafting decision as a ruled one.
 
 ## Evidence anchor
 
-Every command below was run **2026-08-30** against commit `6f476ef`, with
+Every command below was run **2026-08-30** against commit `33284d9`, with
 `go version go1.26.6 darwin/arm64` (matching the toolchain `Makefile:9`
 pins). The binary under test was built with `go build` from this working
 tree into a scratch directory outside the repository; every tracker
@@ -1082,11 +1082,11 @@ the owner rules otherwise.
 
 ## Application addendum (2026-08-30)
 
-Proposal commit `75e67b1`; applying commit `df2a119` — 6 files, 325
-insertions, 55 deletions (`git show --stat df2a119`): `docs/migration-guide.md`,
+Proposal commit `c5f7699`; applying commit `dd5d2db` — 6 files, 325
+insertions, 55 deletions (`git show --stat dd5d2db`): `docs/migration-guide.md`,
 `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
 `docs/v0-test-design.md`, `internal/verb/import_codeblocks_test.go`,
-`internal/verb/import_mdtable.go`. Bookkeeping `cb49c52` (#195 DONE).
+`internal/verb/import_mdtable.go`. Bookkeeping `28abb79` (#195 DONE).
 
 **Landed shape.** Spec revision 3.118 → **3.119** (`docs/v0-spec.md:13`
 status line; history entry `:1196`). Test-design revision 66 → **67**
@@ -1127,7 +1127,7 @@ test ./internal/verb/ -run HiddenRecord` and `-run Import`; `go test
 `make gates` — all exit 0.
 
 **Re-run at addendum time**, against the applying commit in isolation (a
-`git archive` extraction of df2a119, removed after use — the working tree
+`git archive` extraction of dd5d2db, removed after use — the working tree
 then carried the next wave's uncommitted changes, left untouched): `go
 build ./...` exit 0; `go
 test ./internal/verb/ -run 'HiddenRecord|Import' -v` — every subtest

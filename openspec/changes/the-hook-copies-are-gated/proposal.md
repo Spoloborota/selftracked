@@ -79,7 +79,7 @@ join. **Not yet applied**; the application addendum at the end is reserved
 and is filled at landing.
 
 Every line citation in this document is a **drafting-time** one, measured
-against commit `82df090` with no tracked file modified (`git status
+against commit `fa21563` with no tracked file modified (`git status
 --porcelain` reports only untracked proposal directories, this one among
 them, and no tracked path at all). The
 landing will move some of them, and the landed locations belong in the
@@ -820,7 +820,7 @@ carries this proposal's recommendation.
 
 ## Evidence anchor
 
-Measured 2026-08-30 (`date +%F`), against commit `82df090` (`git log -1`)
+Measured 2026-08-30 (`date +%F`), against commit `fa21563` (`git log -1`)
 with a clean working tree (`git status --porcelain`, empty). Dump anchor:
 `git hash-object .selftracked/dump.sql` → `a8ab270d20a6`. Every command
 below is read-only; none wrote to this repository's `.selftracked/`, none
@@ -1085,12 +1085,12 @@ own output.
 
 ## Application addendum (2026-08-30)
 
-Proposal commit `610224f`; applying commit `6de03ef` — 7 files, 754
-insertions, 29 deletions (`git show --stat 6de03ef`): `Makefile`,
+Proposal commit `e851d04`; applying commit `72f1c1b` — 7 files, 754
+insertions, 29 deletions (`git show --stat 72f1c1b`): `Makefile`,
 `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
 `docs/v0-test-design.md`, the two new `scripts/check-hook-fence.sh` and
 `scripts/check-hook-fence-fixture.sh`, and `scripts/check-installed-copies.sh`.
-Bookkeeping `4787cdb` (#199 DONE).
+Bookkeeping `a0c4aff` (#199 DONE).
 
 **Landed shape.** Spec revision 3.117 → **3.118** (`docs/v0-spec.md:13`,
 history entry `:1171`). Test-design revision 65 → **66**

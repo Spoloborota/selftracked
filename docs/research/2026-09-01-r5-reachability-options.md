@@ -1,6 +1,6 @@
 # R5 reachability — options and decision
 
-Date: 2026-09-01 (`date -u`). Repository HEAD at writing: `c619b4713059`.
+Date: 2026-09-01 (`date -u`). Repository HEAD at writing: `c5e0636e54b7`.
 Task **#237**; draft amendment `r5-reachable-not-merely-resolvable`.
 Every measurement below was produced in this session by the command shown,
 against this repository or a throwaway one; git version **2.54.0**.
@@ -36,7 +36,7 @@ structurally blind to the defect it is meant to rehearse.
 ## 2. Measurements
 
 Citations R5 scans, parsed read-only from `.selftracked/dump.sql` into an
-in-memory SQLite (dump at `c619b4713059`): **102** worklog rows, 42 with an
+in-memory SQLite (dump at `c5e0636e54b7`): **102** worklog rows, 42 with an
 empty `commits`, **0** `legacy:` rows, **60** rows in R5's scan, expanding to
 **93** citation tokens (84 distinct). Refs here: **3**
 (`git for-each-ref | wc -l`) — 1 `refs/heads`, 2 `refs/remotes`. Commits:
@@ -111,15 +111,15 @@ checked out in a **linked worktree** with `--detach`, branch deleted.
    fail with `remote: fatal: bad tree object 13af535b…` /
    `git upload-pack: aborting due to possible repository corruption`, while
    `git clone --no-hardlinks` succeeds. `git fsck` reports `broken link from
-   commit 4cc4fba2377677a3f99288cae0c8eb2980e634f4 to tree 13af535b…` and a
+   commit 541ff4e7ac2264361b40e25619b63f04296ca11e to tree 13af535b…` and a
    second broken link to a missing blob. That commit **is** reachable —
-   `git for-each-ref --contains 4cc4fba…` prints `refs/heads/main`, and
-   `merge-base --is-ancestor 4cc4fba… HEAD` exits 0 — so every predicate in §3
+   `git for-each-ref --contains 541ff4e…` prints `refs/heads/main`, and
+   `merge-base --is-ancestor 541ff4e… HEAD` exits 0 — so every predicate in §3
    calls it green. The damage is confined to the unpushed range:
    `git rev-list --objects origin/main` exits 0 while
    `git rev-list --objects HEAD` exits 128 (`origin/main` = `b24bcc07`,
-   `HEAD` = `c619b471`, 16 commits apart). No worklog citation names it
-   (`grep -c 4cc4fba .selftracked/dump.sql` → 0). Consequences: the rule must
+   `HEAD` = `c5e0636e`, 16 commits apart). No worklog citation names it
+   (`grep -c 541ff4e .selftracked/dump.sql` → 0). Consequences: the rule must
    **state** that it checks reachability, not object-graph completeness; the
    `--no-local` rehearsal rider must say what a "possible repository
    corruption" message means, or the first operator to follow the new recipe

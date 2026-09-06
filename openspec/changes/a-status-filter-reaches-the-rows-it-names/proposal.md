@@ -69,7 +69,7 @@ Scoped to LABEL alone; the DONE---parked silent-empty sibling is #188."
 Review tier FULL (plan §5, D-EP7 — mandatory for anything touching the spec).
 
 Every line citation in this body is a **drafting-time** one, true against
-commit `5b0fc873822b` (`git rev-parse --short=12 HEAD`, 2026-08-29).
+commit `dcf5957a69c1` (`git rev-parse --short=12 HEAD`, 2026-08-29).
 
 ## Why
 
@@ -473,11 +473,11 @@ when this lands, with the matching history entry.
 ## Application addendum (2026-08-29)
 
 Recorded at application time, when the proposal's wording met the live
-documents. Proposal commit `c701abf`; applying commit `675a957`, whose
+documents. Proposal commit `2bb2480`; applying commit `2ad242b`, whose
 file list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
 `docs/v0-test-design.md`, `internal/cli/testdata/tasks-read.txtar`,
 `internal/verb/tasks.go` and `test/surface/surface_test.go` — six files,
-175 insertions, 19 deletions (`git show --stat 675a957`). The line
+175 insertions, 19 deletions (`git show --stat 2ad242b`). The line
 citations below are the **landed** ones, re-derived from the committed
 files rather than trusted from drafting.
 
@@ -583,7 +583,7 @@ LABEL` exit 1 with the message, `selftracked list --status LABEL
 --labels` exit 0 with the marker rows, `selftracked list --labels` exit 0
 unchanged, `selftracked list --status LABEL --json` empty stdout and
 stderr carrying §6.1's error document). Independently verified. Task
-**#31** moved to DONE via the bookkeeping commit `cd91664` ("#31 DONE —
-a-status-filter-reaches-the-rows-it-names landed end to end (675a957,
+**#31** moved to DONE via the bookkeeping commit `6597fb1` ("#31 DONE —
+a-status-filter-reaches-the-rows-it-names landed end to end (2ad242b,
 independently verified)"); task **#188** stays untouched and OPEN, per
 the proposal's own scoping.

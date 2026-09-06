@@ -16,7 +16,7 @@ land first, so the applier assigns the number rather than trusting 3.102.
 
 This is the **door half** of the pair whose **sink half** landed as
 `the-projection-escapes-the-reference-it-prints` (task #201, applying commit
-`eaa47ff`). That amendment's own "What this change does NOT do" states the
+`84b42e0`). That amendment's own "What this change does NOT do" states the
 split verbatim
 (`openspec/changes/the-projection-escapes-the-reference-it-prints/proposal.md:449-458`):
 
@@ -86,7 +86,7 @@ irreversible for the user it refuses, so the owner ratifies before it lands
 is filled at landing.
 
 Every line citation in this document is a **drafting-time** one, measured
-2026-08-29 and re-derived at commit `03afd4e` after the tree moved mid-pass
+2026-08-29 and re-derived at commit `5437f44` after the tree moved mid-pass
 (see the evidence anchor); the landing will move some of them, and the
 landed locations belong in the application addendum.
 
@@ -475,7 +475,7 @@ Rows land in `docs/v0-test-design.md`; §13's counts are recomputed by
   unaddressable (`epic`, `#`-prefixed) — and is being drafted separately in
   the same batch, as
   `openspec/changes/the-dictionary-refuses-a-class-no-reference-can-address/`
-  (present as an untracked directory at `03afd4e`; its content was not read
+  (present as an untracked directory at `5437f44`; its content was not read
   by this pass and nothing here depends on it). The two overlap on the
   class/scope columns and on nothing
   else; neither is a subset of the other. **Measured consequence, stated
@@ -644,7 +644,7 @@ dictionary door; lands after #36." So the asymmetry is recorded work, not an
 undecided branch, and it lands as its own amendment on the `paths` doors
 after #36 — deliberately **not** folded into #36's own draft
 (`openspec/changes/the-dictionary-refuses-a-class-no-reference-can-address/`,
-present at `03afd4e`), which was written without this glyph in scope and
+present at `5437f44`), which was written without this glyph in scope and
 whose research never weighed the refusal. What remains genuinely the
 owner's is only the sequencing: folding the two refusals into one landing is
 cheaper if #36's draft is not yet ratified, since both land in the same
@@ -684,19 +684,19 @@ stated.
 
 ## Evidence anchor
 
-Measured 2026-08-29 at commit **`03afd4e`**, with `git status --porcelain`
+Measured 2026-08-29 at commit **`5437f44`**, with `git status --porcelain`
 reporting only two untracked `openspec/changes/` directories (this
 proposal's and the #36 sibling's). **The repository moved under this
 drafting pass and every affected citation was re-derived, not carried
-forward.** Measurement began at commit `8036a1d`
+forward.** Measurement began at commit `d39f4a7`
 (`date` → `Sat Aug 29 15:39:22 UTC 2026`); a concurrent landing then took
-HEAD to `03afd4e`, bumping `docs/v0-test-design.md` from revision 45 to
+HEAD to `5437f44`, bumping `docs/v0-test-design.md` from revision 45 to
 **46** and shifting its line numbers by six, and adding one `events` row to
 the tracked dump (896 → **897**, anchor `58e1554` → **`0c820437`**). Every
 `docs/v0-test-design.md` citation and every tracker number in this document
-is the **post-move** one, re-run at `03afd4e` (`date` →
+is the **post-move** one, re-run at `5437f44` (`date` →
 `2026-08-29T15:46:13Z`); `docs/v0-spec.md` and
-`docs/v0-entity-state-reference.md` were re-read at `03afd4e` and their
+`docs/v0-entity-state-reference.md` were re-read at `5437f44` and their
 revisions and line numbers are unchanged. Every command below is read-only
 against this repository. **No `selftracked`
 write verb was run against this repository's tracker; no `sqlite3` was run
@@ -912,13 +912,13 @@ revision paragraphs present.
 ## Application addendum (2026-08-29)
 
 Recorded at application time, when the proposal's wording met the live
-documents. Proposal commit `7e4f818`; applying commit `6905f75`, whose file
+documents. Proposal commit `5e6569f`; applying commit `87c8072`, whose file
 list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
 `docs/v0-test-design.md`, `internal/verb/artifacts.go`,
 `internal/verb/artifacts_glyph_test.go`,
 `internal/verb/artifacts_legacy_glyph_test.go` and
 `internal/verb/import_insert.go` — seven files, 493 insertions, 15
-deletions (`git show --stat 6905f75`). The line citations below are the
+deletions (`git show --stat 87c8072`). The line citations below are the
 **landed** ones, re-derived from the committed files rather than trusted
 from drafting.
 
@@ -1049,7 +1049,7 @@ links.sh` exit 0; `git diff --check` exit 0. All re-run by a fresh-context
 reviewer, not carried forward from drafting.
 
 The tracked dump anchors at `6d529f87b4eec410ce89da2aeeaabd2181811c22`
-(`git show 6905f75:.selftracked/dump.sql | git hash-object --stdin`): **4**
+(`git show 87c8072:.selftracked/dump.sql | git hash-object --stdin`): **4**
 `INSERT INTO artifacts` rows, **0** carrying `<` or `&`; **903**
 `INSERT INTO events` rows, parsed with a SQL-string-aware splitter
 (respecting `''`-doubled quoting, since `detail` is free prose that can
@@ -1059,9 +1059,9 @@ over whole `INSERT` lines is not used and over-counts: it hits **28** lines
 whose free-text `detail` column carries `<` or `&`, none of them in
 `entity`. Independently verified.
 
-Task **#208** moved to DONE via the bookkeeping commit `6384f00`; its note
+Task **#208** moved to DONE via the bookkeeping commit `7e3f695`; its note
 (`selftracked show '#208' --json`) reads: "Landed via
-the-link-door-refuses-the-glyphs-the-projection-escapes (proposal 7e4f818,
+the-link-door-refuses-the-glyphs-the-projection-escapes (proposal 5e6569f,
 applied; spec 3.104, test-design rev 49, entity-ref rev 30). link refuses
 `<` and `&` in an artifact class, scope or relpath with usage at the
 creating door only; unlink, link archive and link unarchive keep resolving
@@ -1080,7 +1080,7 @@ drafted here, and sequenced after #36 as the proposal states.
 
 **Fork 3** — whether the door/sink split is the general answer for prose
 columns — was answered by the committed proposal
-`text-mode-shows-the-rune-instead-of-obeying-it` (`7e4b387`), which took
+`text-mode-shows-the-rune-instead-of-obeying-it` (`85ec146`), which took
 option (ii): each column decided on its own evidence, #183 and #198
 resolved directly by an escape at the sink (17 text-mode render sites)
 rather than a door refusal, without freezing a policy paragraph into the

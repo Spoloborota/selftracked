@@ -130,7 +130,7 @@ filed as a task at application", and that landing's residue-filing point
 half of this amendment, item 5 the detection half.
 
 Every line citation in this document is a **drafting-time** one, true
-against commit `7bb68d6`, working tree clean but for other drafters'
+against commit `1a73c41`, working tree clean but for other drafters'
 concurrent directories under `openspec/changes/`; the landing will move
 some of them, and the landed locations belong in the application addendum
 at the end.
@@ -776,7 +776,7 @@ first.
 
 ## Evidence anchor
 
-All measured at drafting against commit `7bb68d6`, the repository's tree
+All measured at drafting against commit `1a73c41`, the repository's tree
 unmodified (this proposal's own directory is the only thing it adds).
 
 1. **The import door takes a future explicit `created_at`** — throwaway
@@ -882,8 +882,8 @@ with its "**Revision N** applies …" paragraph.
 
 ## Application addendum (2026-08-29)
 
-Proposal `ee67a96`; applying commit `5ea3cb8` — nine files, 382 insertions,
-40 deletions (`git show --stat 5ea3cb8`). Citations below are the **landed**
+Proposal `0f0bd35`; applying commit `3d2c7a9` — nine files, 382 insertions,
+40 deletions (`git show --stat 3d2c7a9`). Citations below are the **landed**
 ones, re-derived from the committed files at that commit.
 
 1. **`internal/verb/import_insert.go`, both branches bounded.**

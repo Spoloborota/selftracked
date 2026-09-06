@@ -57,7 +57,7 @@ dump as text:
 > that names a re-run moveSource refuses is a separate small item."
 
 Every line citation in this document is a **drafting-time** one, true
-against commit `5b0fc87`; the landing will move some of them, and the landed
+against commit `dcf5957`; the landing will move some of them, and the landed
 locations belong in the application addendum at the end.
 
 ## Why
@@ -337,7 +337,7 @@ sits on the tracked arm), not a reclassification: the row stays `contract`.
 `docs/v0-test-design.md:1809`); the regression row is left as
 `TC-REG-<next>` on purpose, because **`TC-REG-33` was already claimed while
 this was being drafted** by another amendment landing in the same window
-(the maximum is `TC-REG-32` at commit `5b0fc87`, and `TC-REG-33` was present
+(the maximum is `TC-REG-32` at commit `dcf5957`, and `TC-REG-33` was present
 in the working tree hours later). The applier therefore re-derives **every**
 id at application time — for the `TC-PATH` rows too — rather than trusting
 the numbers printed here, and lets `scripts/check-test-design.py` recount:
@@ -632,9 +632,9 @@ and the owner can overturn any of them cheaply before the code lands.
 
 ## Evidence anchor
 
-Measured 2026-08-29 against commit `5b0fc87`, and every document citation in
+Measured 2026-08-29 against commit `dcf5957`, and every document citation in
 this proposal was re-derived from that commit's blobs (`git show
-5b0fc87:<path>`) rather than from the working tree, which other work was
+dcf5957:<path>`) rather than from the working tree, which other work was
 changing concurrently. Every
 command against **this** repository was read-only; the transcripts below ran
 in throwaway trackers in scratch directories created under the system
@@ -642,8 +642,8 @@ temporary directory by `mktemp -d` and removed afterwards, and no command in
 this transcript touched this repository's own `.selftracked/`. Scratch paths
 are written `$T` throughout. The binary was built from this working tree
 with `go build ./cmd/selftracked`. Re-checked after drafting: every file
-cited above is **byte-identical between `5b0fc87` and the two commits that
-landed while this was written** (`git diff --stat 5b0fc87 <head> -- <files>`
+cited above is **byte-identical between `dcf5957` and the two commits that
+landed while this was written** (`git diff --stat dcf5957 <head> -- <files>`
 empty), and `.selftracked/dump.sql`'s line 406 — the only cited line in a
 file that did change — is identical too, so every citation here reads the
 same at either anchor.
@@ -772,8 +772,8 @@ revision higher than 3.89 with the matching history entry.
 
 ## Application addendum (2026-08-29)
 
-Proposal `bace6d5`; applying commit `7f88881` — seven files, 450 insertions,
-25 deletions, two new (`git show --stat 7f88881`). Citations below are the
+Proposal `4a6677e`; applying commit `eeac6c9` — seven files, 450 insertions,
+25 deletions, two new (`git show --stat eeac6c9`). Citations below are the
 **landed** ones, re-derived from the committed files.
 
 1. **`hasTrackedFiles` and the `moveFiles` conjunct landed as specified**
@@ -837,6 +837,6 @@ untracked- and gitignored-root rows, per obligation 1); independently
 verified; `make gates` exit 0. Behaviour check (e) — the `-force` root —
 is exercised at the unit level (`TestHasTrackedFilesTerminatesOptionsBeforeTheRoot`),
 not through `paths set`, which refuses a bare `-force` positional earlier.
-Task **#38** moved to DONE via bookkeeping commit `6d37d09` ("#38 DONE —
-git-mv-needs-a-tracked-file landed end to end (7f88881, independently
+Task **#38** moved to DONE via bookkeeping commit `5df9888` ("#38 DONE —
+git-mv-needs-a-tracked-file landed end to end (eeac6c9, independently
 verified)").

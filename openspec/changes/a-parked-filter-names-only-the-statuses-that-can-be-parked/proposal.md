@@ -69,7 +69,7 @@ per #31's scoping. Found by #31's triage." Review tier FULL (plan §5, D-EP7 —
 mandatory for anything touching the spec).
 
 Every line citation in this body is a **drafting-time** one, true against the
-working tree at commit `8036a1d5c757` (`git rev-parse --short=12 HEAD`,
+working tree at commit `d39f4a7e8b5b` (`git rev-parse --short=12 HEAD`,
 2026-08-29). `docs/v0-test-design.md` carries uncommitted edits from a
 concurrent task at drafting time, so its citations are the ones most likely
 to have moved by application time and must be re-derived, not trusted.
@@ -566,12 +566,12 @@ two riders' revision lines and revision-history paragraphs moved in step.
 ## Application addendum (2026-08-29)
 
 Recorded at application time, when the proposal's wording met the live
-documents. Proposal commit `40c6f56`; applying commit `289f7e7`, whose file
+documents. Proposal commit `aff6b0c`; applying commit `d8443fd`, whose file
 list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
 `docs/v0-test-design.md`, `internal/cli/testdata/tasks-read.txtar`,
 `internal/verb/tasks.go`, `internal/verb/tasks_test.go` and
 `test/surface/surface_test.go` — seven files, 332 insertions, 14 deletions
-(`git show --stat 289f7e7`). The line citations below are the **landed**
+(`git show --stat d8443fd`). The line citations below are the **landed**
 ones, re-derived from the committed files rather than trusted from
 drafting.
 
@@ -676,14 +676,14 @@ message naming `OPEN` and `NEEDS-TRIAGE`, `selftracked list --status OPEN
 --parked` exit 0 unchanged). All re-run by a fresh-context reviewer, not
 carried forward from drafting. The tracked dump anchors at
 `55f7d3c7713dfa47c8ffdbfb448b5ed5a2e3e898`
-(`git show 289f7e7:.selftracked/dump.sql | git hash-object --stdin`); of its
+(`git show d8443fd:.selftracked/dump.sql | git hash-object --stdin`); of its
 212 `tasks` rows, 4 carry a non-empty `parked` value (parsed with a
 SQL-string-aware splitter that respects `''`-doubled quoting inside each
 `INSERT`'s value list, not a plain `grep`, since `status_note` text can
 itself contain commas and quoted apostrophes). Independently verified. Task
-**#188** moved to DONE via the bookkeeping commit `0ec6a18` ("#188 DONE —
+**#188** moved to DONE via the bookkeeping commit `aa69664` ("#188 DONE —
 a-parked-filter-names-only-the-statuses-that-can-be-parked landed end to
-end (289f7e7, independently verified)"); its note names all four owner
+end (d8443fd, independently verified)"); its note names all four owner
 forks as resolved on the conservative branch: LABEL/parked ordering kept
 (Fork 1), the message names the domain and not the CHECK mechanism (Fork
 2), `SS-58`'s `--parked` membership facet stays open (Fork 3), and #188

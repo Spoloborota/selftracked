@@ -93,7 +93,7 @@ SQL-unescaped (doubled single quotes collapsed to one):
 > tags vanish, known tags corrupt list structure).
 
 Every line citation in this document is a **drafting-time** one, true
-against commit `5b0fc87`, working tree clean; the landing will move some
+against commit `dcf5957`, working tree clean; the landing will move some
 of them, and the landed locations belong in the application addendum at
 the end.
 
@@ -510,7 +510,7 @@ Each carries this proposal's recommendation.
 
 ## Evidence anchor
 
-Measured 2026-08-29 against commit `5b0fc87`, working tree clean
+Measured 2026-08-29 against commit `dcf5957`, working tree clean
 (`git status --porcelain` empty — 0 lines). Every command below is
 read-only; no command in this transcript wrote to this repository's
 `.selftracked/`, and no `selftracked` write verb was run.
@@ -631,12 +631,12 @@ matching history entry.
 ## Application addendum (2026-08-29)
 
 Recorded at application time, when the proposal's wording met the live
-documents. Proposal commit `82a5323`; applying commit `0e66c1b`, whose
+documents. Proposal commit `21b970d`; applying commit `12eabf4`, whose
 file list is `STATE.md`, `docs/v0-spec.md`, `docs/v0-test-design.md`,
 `internal/state/render_bounds_test.go`, `internal/state/state.go`,
 `internal/state/state_test.go`, `internal/textrules/textrules.go` and
 `internal/textrules/textrules_test.go` — eight files, 212 insertions, 11
-deletions (`git show --stat 0e66c1b`). The line citations below are the
+deletions (`git show --stat 12eabf4`). The line citations below are the
 **landed** ones, re-derived from the committed files rather than trusted
 from drafting.
 
@@ -700,7 +700,7 @@ from drafting.
    row in the totals table reads 126 (`docs/v0-test-design.md:3459-3460`,
    `:3483`).
 7. **`STATE.md` was regenerated in the applying commit**, a two-line diff
-   (`git show 0e66c1b -- STATE.md`). Both changed lines were the tracked
+   (`git show 12eabf4 -- STATE.md`). Both changed lines were the tracked
    `events` rows for task #201's own creation note, which itself stores
    `<` and `&` — the regenerated line now reads (quoted verbatim from the
    tracked file, current `STATE.md:20`):
@@ -709,7 +709,7 @@ from drafting.
    > unescaped: an artifact token written by link/archive can carry \< or
    > \& into the projection, and R17 has no shape check on entity;
    > note: Residue of the-projection-escapes-the-text-it-embeds (#176,
-   > 82a5323), found by its critic round 2026-08-29: link epic:x
+   > 21b970d), found by its critic round 2026-08-29: link epic:x
    > 'research:\<b>evil.md' --role home + link archive ... --force places
    > a raw tag in the entity span; verify stays green (r17.go lists entity
    > with no ident check). The ruling scoped the escape to the goal and
@@ -726,7 +726,7 @@ from drafting.
 9. **Consequences accepted, tracked.** The `events.entity` route named in
    "Consequences accepted" and Fork 3 was filed as task **#201** at
    critic-round time, 2026-08-29 (`STATE.md:19-20`, quoted above),
-   crediting the commit `82a5323` and the same reproduction the proposal's
+   crediting the commit `21b970d` and the same reproduction the proposal's
    text describes; the applying commit's status-note names it as the
    residue routed there (`STATE.md:15`). It is untouched by this landing.
 10. **A second, unrelated residue surfaced during application and was
@@ -752,5 +752,5 @@ after regeneration, every hit preceded by a backslash; `make gates`, exit
 0; `python3 scripts/check-test-design.py --manifest test/expected-fail.txt`,
 exit 0, the recomputed §13 counts above; `git diff --check`, exit 0.
 Independently verified. Task **#176** moved to DONE via the bookkeeping
-commit `5e2e5e7` ("#176 DONE — the-projection-escapes-the-text-it-embeds
-landed end to end (0e66c1b, independently verified)").
+commit `6362cf6` ("#176 DONE — the-projection-escapes-the-text-it-embeds
+landed end to end (12eabf4, independently verified)").

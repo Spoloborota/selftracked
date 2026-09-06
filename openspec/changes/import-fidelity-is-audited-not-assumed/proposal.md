@@ -262,7 +262,7 @@ Status: **accepted by the owner, 2026-09-01; applied 2026-09-02** · task
 **#236** ("Import has no fidelity gate: structural checks pass while the
 imported rows misstate the prose"), homed to epic `pilot-rework` (story S1) ·
 review tier **FULL** (plan §5, D-EP7 — mandatory for anything touching the
-spec) · **applied in commit `80de8b0`**; the application addendum is at the
+spec) · **applied in commit `fbff33b`**; the application addendum is at the
 end of this document.
 
 The owner's ruling of 2026-09-01, recorded here in English by meaning:

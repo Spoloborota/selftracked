@@ -1,7 +1,7 @@
 # `verify --install`: the concrete design (#232)
 
 Date: 2026-09-03 (`date -u` → `Thu Sep  3 13:05:33 UTC 2026`). Repository HEAD
-at writing: `28ce6339ec8d8a685d377b98343966e5f4b76f4a`. Task **#232**, epic
+at writing: `14f2a60ad9a84e6a29719ef455dc89ba6a98f820`. Task **#232**, epic
 `pilot-rework`. Every `file:line` citation below was produced by a `grep -n`,
 `sed -n` or `cat -n` run in the session that wrote this document. The session
 ran read-only: no `git` mutation, no `sqlite3` against `.selftracked/db.sqlite`,

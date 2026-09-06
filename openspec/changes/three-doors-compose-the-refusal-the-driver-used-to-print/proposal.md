@@ -75,9 +75,9 @@ tier FULL (plan §5, D-EP7 — mandatory for anything touching the spec).
 
 **Citation provenance, and a warning to the applier.** Every line citation
 in this body is a **drafting-time** one, true against commit
-`0863e57f428d` (`git rev-parse --short=12 HEAD`, 2026-08-29). HEAD moved
-**during** this drafting (`40c6f56` → `0863e57`, four commits including
-`f102dc4`, which bumped all three documents), and the working tree at
+`f196eab518ae` (`git rev-parse --short=12 HEAD`, 2026-08-29). HEAD moved
+**during** this drafting (`aff6b0c` → `f196eab`, four commits including
+`35cd35b`, which bumped all three documents), and the working tree at
 drafting carried an in-progress application of a sibling amendment. So
 every citation into `docs/v0-spec.md`, `docs/v0-test-design.md` and
 `docs/v0-entity-state-reference.md` was taken from `git show HEAD:<path>`,
@@ -205,7 +205,7 @@ before the write, using the same `scanTask` `set-status` uses
 
 `parkableStatuses` is **not introduced here**. It is the constant the
 amendment `a-parked-filter-names-only-the-statuses-that-can-be-parked`
-(task #188, proposal committed `40c6f56`) introduces as
+(task #188, proposal committed `aff6b0c`) introduces as
 `var parkableStatuses = []string{statusOpen, statusTriage}`, doc-commented
 against `internal/schema/ddl.sql:83`. **This amendment therefore applies
 after #188's** (see Verification and Fork 5): one constant, read by #188's
@@ -632,7 +632,7 @@ LABEL→LABEL self-edge is outside "into and out of" and is `TC-TASK-55`'s
   rather than counted as coverage.
 - **This change is sequenced behind two others.** It cannot apply before
   #188's amendment (which introduces `parkableStatuses`) or before #36's
-  (`f102dc4`, already landed at HEAD). A sequencing dependency makes this
+  (`35cd35b`, already landed at HEAD). A sequencing dependency makes this
   proposal unlandable on its own; it is accepted rather than worked around,
   because a second copy of the parkable domain is exactly the drift #188's
   constant exists to prevent.
@@ -745,8 +745,8 @@ on that class of question before (`#178`).
 
 **Fork 4 — the spec gets a history entry but no normative sentence, which
 departs from the other 2026-08-29 landings.** The precedents
-`epics-created-at-is-bounded-and-shaped` (`5ea3cb8`) and
-`the-dictionary-refuses-a-class-no-reference-can-address` (`f102dc4`, spec
+`epics-created-at-is-bounded-and-shaped` (`3d2c7a9`) and
+`the-dictionary-refuses-a-class-no-reference-can-address` (`35cd35b`, spec
 3.102 + test-design 47 + entity-ref 28) each bumped all three documents
 with a normative sentence, and this repository's non-negotiable 1 routes
 any deviation through an amendment. Against that: §6.1 already states the
@@ -755,7 +755,7 @@ rule at the class and says these sites land "as their batches touch them";
 pending; and commit `5ef9cbf` landed #96's `requireClosingNote` and
 `refuseExistingEdge` with **no** spec revision bump at all, its test-design
 rows re-pinned later in a different amendment (`a-given-flag-carries-text`,
-`812d5ed`). The conservative branch, drafted per the orchestrator's ruling,
+`dd4b832`). The conservative branch, drafted per the orchestrator's ruling,
 is the middle one: a history entry, no normative sentence, riders carrying
 the substance. The two alternatives are a normative §6.1 sentence
 enumerating the three sites by name — which would make the class rule read
@@ -766,12 +766,12 @@ precedent. Named because it is a governance choice, not a technical one.
 
 **Fork 5 — sequencing behind #188, satisfied.** Ruling 3 directs reuse of
 `parkableStatuses`, which the #188 amendment introduces. At drafting (HEAD
-`0863e57f428d`) it did **not** yet exist in git — the amendment was
+`f196eab518ae`) it did **not** yet exist in git — the amendment was
 proposal-only, mid-application in the working tree by a concurrent agent —
 so the dependency was expected to be satisfied before this amendment
 applies but was not satisfied in git at drafting. **It has since landed:**
 `a-parked-filter-names-only-the-statuses-that-can-be-parked` applied end to
-end at `289f7e7` (`git log --oneline -5`), `parkableStatuses` is defined at
+end at `d8443fd` (`git log --oneline -5`), `parkableStatuses` is defined at
 `internal/verb/tasks.go:743`, and `TC-REG-37` exists in
 `docs/v0-test-design.md:3623`. The Verification section's greps
 (`grep -n 'parkableStatuses' internal/verb/tasks.go` and `grep -c
@@ -842,11 +842,11 @@ re-check at application time rather than trust in this note.
 - The precedents: `constraint-refusals-compose-their-messages` (the
   governing convention), `landed-code-clears-its-riders` (the rider
   cleared, convention standing), `epics-created-at-is-bounded-and-shaped`
-  (`5ea3cb8`) and `the-dictionary-refuses-a-class-no-reference-can-address`
-  (`f102dc4`) for the all-three-documents shape,
-  `a-parked-filter-names-only-the-statuses-that-can-be-parked` (`40c6f56`,
+  (`3d2c7a9`) and `the-dictionary-refuses-a-class-no-reference-can-address`
+  (`35cd35b`) for the all-three-documents shape,
+  `a-parked-filter-names-only-the-statuses-that-can-be-parked` (`aff6b0c`,
   `parkableStatuses`), commit `5ef9cbf` (code landed on the standing
-  convention with no spec bump) and `a-given-flag-carries-text` (`812d5ed`,
+  convention with no spec bump) and `a-given-flag-carries-text` (`dd4b832`,
   the later re-pin of that code's rows).
 - The three live repros are reproduced in "Why" above, from a **throwaway**
   tracker under a temporary directory, cleaned up after; nothing was
@@ -857,9 +857,9 @@ re-check at application time rather than trust in this note.
 **Sequencing, checked before anything is edited.** This amendment applies
 **after** the amendment
 `a-parked-filter-names-only-the-statuses-that-can-be-parked` (task #188,
-proposal committed `40c6f56`), which introduces `parkableStatuses`, and
-**after** #36's amendment (`f102dc4`, already landed at HEAD
-`0863e57f428d`). The applier confirms the first with `grep -n
+proposal committed `aff6b0c`), which introduces `parkableStatuses`, and
+**after** #36's amendment (`35cd35b`, already landed at HEAD
+`f196eab518ae`). The applier confirms the first with `grep -n
 'parkableStatuses' internal/verb/tasks.go` returning the constant's
 definition **and** `grep -c 'TC-REG-37' docs/v0-test-design.md` returning
 a non-zero count — the code alone is not enough, since at drafting the
@@ -902,14 +902,14 @@ paragraphs moved in step.
 ## Application addendum (2026-08-29)
 
 Recorded at application time, when the proposal's wording met the live
-documents. Proposal commit `d5dce38`; applying commit `8886549`, whose file
+documents. Proposal commit `bc34bd2`; applying commit `3e16495`, whose file
 list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
 `docs/v0-test-design.md`, `internal/rules/stories.go`,
 `internal/verb/epics.go`, `internal/verb/import_insert.go`,
 `internal/verb/status_vocabularies_test.go`, `internal/verb/tasks.go` and
 three new `TC-REG-41`/`-42`/`-43` txtars under `test/e2e/testdata/` — eleven
-files, 807 insertions, 62 deletions (`git show --stat 8886549`); bookkeeping
-commit `7630cb3` moves task #28 to DONE (`git show --stat 7630cb3`). The
+files, 807 insertions, 62 deletions (`git show --stat 3e16495`); bookkeeping
+commit `3eadf03` moves task #28 to DONE (`git show --stat 3eadf03`). The
 line citations below are the **landed** ones, re-derived from the committed
 files rather than trusted from drafting.
 
@@ -971,7 +971,7 @@ files rather than trusted from drafting.
    locator threaded in as a new parameter so the refusal names the epic
    coordinate together with the criterion's.
 5. **`docs/v0-spec.md` revision 3.106 → 3.107, history entry only, no
-   normative sentence** (Fork 4's conservative branch): `git show 8886549
+   normative sentence** (Fork 4's conservative branch): `git show 3e16495
    -- docs/v0-spec.md` touches only the status line (`:13`) and the
    revision-history block (`:919-940`); no other line in the file moves.
    The entry states the premise — three raw pass-through sites, #28's own
@@ -1046,11 +1046,11 @@ files rather than trusted from drafting.
     rewritten to name the exception.
 11. **Fork 4 resolved on the conservative middle branch**: a spec history
     entry with no normative sentence, riders carrying the substance —
-    confirmed by the `git show 8886549 -- docs/v0-spec.md` diff scope
+    confirmed by the `git show 3e16495 -- docs/v0-spec.md` diff scope
     above.
 12. **Fork 5 satisfied**: `parkableStatuses` was landed by
     `a-parked-filter-names-only-the-statuses-that-can-be-parked`
-    (`289f7e7`) before this amendment applied, confirmed at application by
+    (`d8443fd`) before this amendment applied, confirmed at application by
     a fresh `grep -n 'parkableStatuses' internal/verb/tasks.go` and `grep
     -c 'TC-REG-37' docs/v0-test-design.md` rather than trusted from the
     proposal's own note.
@@ -1078,9 +1078,9 @@ was unchanged, and an all-valid corpus imported at exit 0. Independently
 verified.
 
 Tracker evidence: task **#28** moved to DONE via the bookkeeping commit
-`7630cb3` ("Bookkeeping: #28 DONE — three doors compose the refusal the
+`3eadf03` ("Bookkeeping: #28 DONE — three doors compose the refusal the
 driver used to print (independently verified)"); its `status_note` names
-the proposal (`d5dce38`) and the applying commit (`8886549`), states spec
+the proposal (`bc34bd2`) and the applying commit (`3e16495`), states spec
 3.107 as a history-entry-only revision under §6.1's existing
 constraint-refusal rule, test-design rev 52 and entity-ref rev 33, and
 records all five owner forks as resolved on their conservative branches:

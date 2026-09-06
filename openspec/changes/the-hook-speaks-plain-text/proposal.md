@@ -4,7 +4,7 @@
 lands.** It is therefore spec **3.132 → 3.133** and test-design **79 → 80**,
 and every Before block below is **re-derived from the file at application**.
 The blocks are quoted here from `git show HEAD:<path>` at
-`4755887` (spec revision **3.131** at `:13`, test-design **78** at `:3`), and
+`31058b1` (spec revision **3.131** at `:13`, test-design **78** at `:3`), and
 the §11.1 text this amendment edits is **not touched by the schema-v2
 sibling**: `grep -n '11\.1'` over
 `openspec/changes/verify-gains-an-install-partition-and-the-schema-moves-to-2/proposal.md`

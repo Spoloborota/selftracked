@@ -66,7 +66,7 @@ durable-artifact surfaces), then prime/state - #2 carries the narrow prime
 fix."
 
 Every line citation in this document is a **drafting-time** one, true
-against commit `f35e7942282e` (`git rev-parse HEAD`, run at drafting). A
+against commit `a1fe202ff2ac` (`git rev-parse HEAD`, run at drafting). A
 landing will move some of them; the landed locations belong in the
 application addendum.
 
@@ -564,7 +564,7 @@ direction.
 
 ## Evidence anchor
 
-Measured 2026-08-29 against this working tree at commit `f35e7942282e`
+Measured 2026-08-29 against this working tree at commit `a1fe202ff2ac`
 (`git rev-parse HEAD`). The concurrency probes ran in a throwaway scratch
 directory **outside this repository**, on throwaway SQLite files built for
 the probe, using the same driver version this project pins
@@ -733,11 +733,11 @@ Run at application time; every one must exit 0.
 
 ## Application addendum (2026-08-29)
 
-Proposal `d41f7e0`; applying commit `bb4b3c3` — 13 files, 624 insertions, 61
-deletions (`git show --stat bb4b3c3`). Bookkeeping `9dd3c70` (#180 DONE).
+Proposal `64b7287`; applying commit `6ae1b1d` — 13 files, 624 insertions, 61
+deletions (`git show --stat 6ae1b1d`). Bookkeeping `dc5a8eb` (#180 DONE).
 Citations below are the **landed** ones, re-derived from the committed files
 at that commit. `selftracked show '#180' --json` at closing: `"status":"DONE"`,
-note recording proposal `d41f7e0`, applied `bb4b3c3`, spec 3.111, test-design
+note recording proposal `64b7287`, applied `6ae1b1d`, spec 3.111, test-design
 rev 56, and the critic-round findings A-1 (rules' own `Querier`/`RowsQuerier`,
 count 34) and B-1 (the transaction must close before the stdout write) as
 applied.
@@ -776,7 +776,7 @@ applied.
    `R4`, `r6`, `r7`, `r8`, `refExists`, `r9`, `boundaryViolation`, `r12`) was
    retyped onto `schema.Queryer` directly.
 6. **No rider on `docs/v0-entity-state-reference.md`.** Not edited — the
-   working tree at `bb4b3c3` carries no change to that file; rev 36 stands
+   working tree at `6ae1b1d` carries no change to that file; rev 36 stands
    from the `the-timestamp-form-is-judged-in-every-column-that-holds-it`
    landing.
 7. **§3.1's addition is its own bullet**, not a sentence folded into the
@@ -833,8 +833,8 @@ applied.
    writer.
 
 One procedural note: during drafting, the working-tree dump briefly
-disagreed with the `f35e7942282e` evidence-anchor commit because the
-sibling proposal round (`d41f7e0`) had already filed task **#214** against
+disagreed with the `a1fe202ff2ac` evidence-anchor commit because the
+sibling proposal round (`64b7287`) had already filed task **#214** against
 the tracker before this amendment applied — noted by the sibling critic
 round's finding A-1 — and is not an effect of this amendment's own
 application.

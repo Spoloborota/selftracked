@@ -1,6 +1,6 @@
 # v0 state and direction — what is built, what it cost, what comes next
 
-Date: 2026-08-30. Commit `30ddaef`; tracker state as of dump `34962c5b042d`;
+Date: 2026-08-30. Commit `74c1bfe`; tracker state as of dump `34962c5b042d`;
 specification `docs/v0-spec.md` at revision 3.117. Every measurement below is
 of that commit, not of a working tree that was moving while it was written.
 
@@ -30,8 +30,8 @@ stories, not a phase and not an epic — §4's first ruling.
 
 ## 2. Evidence
 
-Every command shown below is run against a checkout of commit `30ddaef`
-(`git archive 30ddaef` or `git checkout 30ddaef` in a scratch clone) — the
+Every command shown below is run against a checkout of commit `74c1bfe`
+(`git archive 74c1bfe` or `git checkout 74c1bfe` in a scratch clone) — the
 tree it anchors, not a later working tree, so a later reader reproduces
 these exact numbers rather than the tree's own.
 

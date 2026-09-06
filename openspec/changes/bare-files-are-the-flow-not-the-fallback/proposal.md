@@ -52,7 +52,7 @@ work. What this proposal measures itself is the state of this repository,
 in the Evidence anchor below.
 
 Every line citation in this document is a **drafting-time** one, true
-against commit `5b0fc87`, working tree clean (`git status --porcelain`
+against commit `dcf5957`, working tree clean (`git status --porcelain`
 empty); the landing will move some of them, and the landed locations
 belong in the application addendum at the end.
 
@@ -550,7 +550,7 @@ reviewer can see they were choices.
 
 ## Evidence anchor
 
-Measured 2026-08-29 against commit `5b0fc87`, working tree clean
+Measured 2026-08-29 against commit `dcf5957`, working tree clean
 (`git status --porcelain` empty). Every command below is read-only. No
 `selftracked` write verb ran; task #4 was read with `selftracked show`,
 which writes no tracker row and no tracked file, and the same ruling text

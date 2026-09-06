@@ -83,7 +83,7 @@ written):
 Review tier FULL (plan §5, D-EP7 — mandatory for anything touching the spec).
 
 Every line citation in this body is a **drafting-time** one, true against commit
-`a4a042810ef8` (`git rev-parse --short=12 HEAD`, 2026-08-29). Because sibling
+`995a1d5788e3` (`git rev-parse --short=12 HEAD`, 2026-08-29). Because sibling
 amendments are mid-application against `internal/verb/dict.go`, `docs/v0-spec.md`,
 `docs/v0-test-design.md` and `docs/v0-entity-state-reference.md`, every citation
 above was re-derived from the **committed** files (`git show HEAD:<path>`) and
@@ -588,13 +588,13 @@ matching history and "Revision N records / applies" paragraphs.
 ## Application addendum (2026-08-29)
 
 Recorded at application time, when the proposal's wording met the live
-documents. Proposal commit `0863e57`; applying commit `a024936`, whose file
+documents. Proposal commit `f196eab`; applying commit `f65ee8c`, whose file
 list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
 `docs/v0-test-design.md`, `internal/verb/relations.go`,
 `internal/verb/tasks.go`, and the two new txtars
 `test/e2e/testdata/TC-REG-38-log-refuses-a-reference-that-names-nothing.txtar`
 and `test/e2e/testdata/TC-REG-39-rel-tree-refuses-an-id-no-task-carries.txtar`
-— seven files, 355 insertions, 14 deletions (`git show --stat a024936`). The
+— seven files, 355 insertions, 14 deletions (`git show --stat f65ee8c`). The
 line citations below are the **landed** ones, re-derived from the committed
 files rather than trusted from drafting.
 
@@ -716,11 +716,11 @@ existing edge-less task both stay exit 0 unchanged; and the constructed
 zero-events imported epic's `log epic:ghosttown` still exits 0 with
 `{"entity":"epic:ghosttown","events":[]}`. All re-run by a fresh-context
 reviewer, not carried forward from drafting. Independently verified. Tasks
-**#182** and **#211** moved to DONE via the bookkeeping commit `079b051`
+**#182** and **#211** moved to DONE via the bookkeeping commit `7c3cee1`
 ("Bookkeeping: #182 and #211 DONE — a trail reader refuses a reference that
 names nothing (independently verified)"); both tasks' notes are
 byte-identical and read: "Landed via
-a-trail-reader-refuses-a-reference-that-names-nothing (proposal 0863e57,
+a-trail-reader-refuses-a-reference-that-names-nothing (proposal f196eab,
 applied; spec 3.105, test-design rev 50, entity-ref rev 31). log and rel
 tree now refuse not-found exit 1 on a reference the owning table does not
 hold, through one helper switching on kind like show (existence-only reads,

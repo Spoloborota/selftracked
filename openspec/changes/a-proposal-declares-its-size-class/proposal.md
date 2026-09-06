@@ -8,7 +8,7 @@ grew fourteen-fold while the work they carried did not: the median
 proposal went from 2.9 KB in July to 39.7 KB in August, the median spec
 edit stayed at 48 and 45.5 lines
 (`docs/research/2026-09-05-proposal-size-and-light-form.md`, as of dump
-d9e577f69e00). Over the whole history of 144 proposals the median is
+6a33193453b0). Over the whole history of 144 proposals the median is
 5.3 KB and the largest 102 KB; 64 exceed 8 KB, 56 exceed 16 KB, 53 exceed
 24 KB — the count barely moves between 12 KB and 24 KB, so the ceiling's
 exact value inside that band separates the same set of proposals: the

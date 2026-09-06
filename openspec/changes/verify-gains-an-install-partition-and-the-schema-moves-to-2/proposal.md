@@ -1523,7 +1523,7 @@ English by meaning:
    one the next instance does not inherit.
 5. **Landing order IS fixed — the sibling lands first — while every Before
    block below is anchored on the tree at drafting** (`git rev-parse HEAD` →
-   `30678787b7d7127c20096216e5e35c03ce7e9469`, run this session; spec revision
+   `22bedfb950189c318418e01f4bc00ed8a0a0fae7`, run this session; spec revision
    3.130 at `docs/v0-spec.md:13`, test-design revision 77 at
    `docs/v0-test-design.md:3`). `openspec/changes/the-hook-warns-when-it-is-not-active/proposal.md:5-6`
    claims spec revision **3.131**, its `:11-12` claims test-design **78**, and

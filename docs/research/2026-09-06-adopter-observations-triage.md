@@ -1,6 +1,6 @@
 # Triage of the 13 adopter-experience observations (task #264)
 
-Date: 2026-09-06. HEAD (this repo, at drafting): `32c968ba91ab`. Task: #264.
+Date: 2026-09-06. HEAD (this repo, at drafting): `4e3d13203eed`. Task: #264.
 Numbers quoted from the tracker are `as of dump 217132b94dc7`.
 
 ## 0. Source and method

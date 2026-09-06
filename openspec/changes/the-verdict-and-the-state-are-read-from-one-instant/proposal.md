@@ -61,7 +61,7 @@ into #180 by the owner's stated order." (`selftracked log '#214' --json`,
 seq 915, 2026-08-29T20:16:17Z.)
 
 Every line citation in this document is a **drafting-time** one, true against
-commit `6f476ef1dd8a` (`git rev-parse HEAD`, run at drafting) for every file
+commit `33284d9e8af0` (`git rev-parse HEAD`, run at drafting) for every file
 except `docs/v0-spec.md`, whose citations are true against the **working tree**
 at drafting close: a sibling amendment of the same pile
 (`the-payload-grows-with-the-active-epics-by-design`, task #191) landed in the
@@ -652,7 +652,7 @@ more verbs can now end BUSY, and the generated pre-commit can abort on it.
 
 ## Evidence anchor
 
-Measured 2026-08-30 against this working tree at commit `6f476ef1dd8a`
+Measured 2026-08-30 against this working tree at commit `33284d9e8af0`
 (`git rev-parse HEAD`). Tracker anchor: `.selftracked/dump.sql` sha256
 `e749ab9b78c0` (sha12; `shasum -a 256 .selftracked/dump.sql`), **1686** lines
 (`wc -l`). The working tree carries no modified tracked file at drafting (`git
@@ -793,14 +793,14 @@ Run at application time; every one must exit 0.
 
 ## Application addendum (2026-08-30)
 
-Applied against `ea416609850e` (`git rev-parse HEAD` at application) — six
+Applied against `a3dbe2b4b5cc` (`git rev-parse HEAD` at application) — six
 files changed, one added: `docs/v0-spec.md`, `docs/v0-test-design.md`,
 `internal/derived/derived.go`, `internal/verb/pipeline.go`,
 `internal/verb/prime.go`, `internal/verb/state_verb.go`, and the new
 `internal/verb/read_instant_test.go` (`git diff --stat`: 188 insertions, 23
 deletions across the six, plus the test file). Every drafting-time anchor was
 re-derived before editing; the numbers below are the LANDED ones. Proposal
-commit `cf9c5be`; applying commit `d25d597`; bookkeeping commit `013c110`.
+commit `3ffb993`; applying commit `2693465`; bookkeeping commit `092bdcc`.
 
 **Anchors as landed** (all re-derived this pass, not carried from drafting):
 

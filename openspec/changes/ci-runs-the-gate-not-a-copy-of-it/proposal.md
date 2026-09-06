@@ -757,12 +757,12 @@ matching history entry.
 ## Application addendum (2026-08-29)
 
 Recorded at application time, when the proposal's wording met the live
-documents. Proposal commit `b7ad03c`; applying commit `66fa0c6`, whose
+documents. Proposal commit `a39a3a0`; applying commit `2b0ea75`, whose
 file list is `.github/workflows/ci.yml`, `Makefile`,
 `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
 `docs/v0-test-design.md`, `scripts/check-doc-links-fixture.sh`,
 `scripts/check-doc-links.sh` and `scripts/check-pins.sh` — eight files,
-326 insertions, 57 deletions (`git show --stat 66fa0c6`). Every judgment
+326 insertions, 57 deletions (`git show --stat 2b0ea75`). Every judgment
 call the two rulings and this proposal did not pin is declared here, and
 the line citations are the **landed** ones, re-derived from the committed
 files rather than trusted from drafting.
@@ -866,5 +866,5 @@ run of the applying commit) is **still pending**: it is CI's own report
 to make, not something a local re-run can substitute for. Both rulings'
 tracker rows (`#81`, `#79`) therefore stay open past this addendum: their
 close is recorded once `make gates` is green (the vuln fork resolved) and
-the CI run against `66fa0c6` (or its successor) has reported green, not
+the CI run against `2b0ea75` (or its successor) has reported green, not
 before.

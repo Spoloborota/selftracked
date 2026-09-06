@@ -1,6 +1,6 @@
 # NEEDS-TRIAGE defect batch: root cause, fix locus, fix class
 
-Date: 2026-09-06. As of dump `32c968ba91ab`. Tasks: **#247, #249, #250,
+Date: 2026-09-06. As of dump `4e3d13203eed`. Tasks: **#247, #249, #250,
 #251, #260, #263, #267, #272**.
 
 ## 0. Method
@@ -236,7 +236,7 @@ the real defect rate near **15%**, not at zero (29 rows would bound it at
 10%, 59 at 5%). Raise it if you want a tighter bound."
 
 **History.** `git log` on `docs/migration-guide.md` shows this exact
-section — including these numbers — landed in `80de8b0` ("Apply amendment
+section — including these numbers — landed in `fbff33b` ("Apply amendment
 import-fidelity-is-audited-not-assumed... migration guide gains section 9"),
 dated 2026-09-01, i.e. **before** the research document
 (`docs/research/2026-09-03-adopter-journey-failure-modes.md:165-189`, dated

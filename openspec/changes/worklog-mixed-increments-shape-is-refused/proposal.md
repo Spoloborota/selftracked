@@ -225,7 +225,7 @@ The design is the one adopted in
 
 Status: **drafted 2026-09-02; design ruled by the owner 2026-09-02 (option A of the
 options research); accepted 2026-09-02; applied 2026-09-02 — spec revision 3.127,
-test-design revision 74, applied in commit `1f0edd5`** · task **#240** ("Importer: a
+test-design revision 74, applied in commit `88c2c45`** · task **#240** ("Importer: a
 worklog row bundling increments[] silently discards its own top-level commits/gate"),
 homed to epic `pilot-rework` (story S2) · review tier **FULL** (plan §5, D-EP7)
 

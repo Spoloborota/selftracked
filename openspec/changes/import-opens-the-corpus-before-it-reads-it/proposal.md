@@ -74,12 +74,12 @@ drafting, exactly as #187 says, and it still returns none after this
 change.
 
 Every line citation in this document is a **drafting-time** one, true
-against commit `5b0fc87`, every cited file read while the working tree
+against commit `dcf5957`, every cited file read while the working tree
 still matched it. This proposal was drafted alongside others in the same
 wave, and by the time it was written those siblings had begun modifying
 tracked documents — `docs/v0-spec.md`, `docs/v0-test-design.md` and
 `docs/v0-entity-state-reference.md` among them — so the citations here are
-true against `5b0fc87` and are **not** re-derived against whatever tree
+true against `dcf5957` and are **not** re-derived against whatever tree
 the applier finds. Every one of them is re-derived at application time and
 the landed locations belong in the application addendum at the end.
 Nothing outside this proposal's own directory was written by the drafting
@@ -519,7 +519,7 @@ which is the one the applier takes on silence.
 
 ## Evidence anchor
 
-Measured 2026-08-29 against commit `5b0fc87`. Every command below is
+Measured 2026-08-29 against commit `dcf5957`. Every command below is
 read-only with respect to this repository: the binary was built with `go
 build` into the system temporary directory, every tracker instance used
 was a throwaway `init` under that same directory, no `selftracked` write
@@ -694,8 +694,8 @@ matching history entry.
 
 ## Application addendum (2026-08-29)
 
-Proposal `ad5df1c`; applying commit `8998c78` — six files, 321 insertions,
-9 deletions, three new (`git show --stat 8998c78`). Citations below are the
+Proposal `6e444f4`; applying commit `db18600` — six files, 321 insertions,
+9 deletions, three new (`git show --stat db18600`). Citations below are the
 **landed** ones, re-derived from the committed files.
 
 1. **The call site landed as specified.** `readCorpus` in
@@ -731,8 +731,8 @@ Proposal `ad5df1c`; applying commit `8998c78` — six files, 321 insertions,
    legs, and the after-open-writer pin, each citing `spec:§6.2 (rev 3.96),
    #84`. §13: **1707 cases**, `TC-IMP` row now **87** (`:3503`, `:3518`).
 6. **`docs/v0-entity-state-reference.md` is untouched** — absent from
-   `8998c78`'s changed-file list, confirmed against `git show --stat
-   8998c78`; nothing in this amendment touches a card, state or invariant
+   `db18600`'s changed-file list, confirmed against `git show --stat
+   db18600`; nothing in this amendment touches a card, state or invariant
    the reference describes.
 
 **Judgement calls, disclosed:** the three `//nolint:gosec`/`//nolint:wrapcheck`
@@ -759,6 +759,6 @@ hangs, `perl -e 'alarm 5; …'` exits 142 after the 5 s bound with nothing on
 either stream and the child still running; applied binary returns the
 existing `{"code":"format"}` empty-corpus refusal in roughly 15 ms.
 Independently verified; `make gates` exit 0. Task **#84** moved to DONE and
-task **#206** filed IN-REVIEW via bookkeeping commit `ee03336` ("#84 DONE —
-import-opens-the-corpus-before-it-reads-it landed end to end (8998c78,
+task **#206** filed IN-REVIEW via bookkeeping commit `16bf8a9` ("#84 DONE —
+import-opens-the-corpus-before-it-reads-it landed end to end (db18600,
 independently verified); read-deadline residue filed IN-REVIEW (#206)").

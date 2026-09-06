@@ -117,7 +117,7 @@ narrow note about the JSON decoder choice, unrelated to TUI) and
 stack, BSD-3 vs Apache-2.0). None of these is a spec clause banning new Go
 dependencies generally. The "no new dependency" phrase recurs as a
 **project convention signalled in recent amendment commit messages**, not a
-spec rule: `git log` shows it in commit `9411f08` ("Apply amendment
+spec rule: `git log` shows it in commit `cfd54ee` ("Apply amendment
 corpus-json-refuses-duplicate-keys... no new dependency..."), describing
 that specific amendment's design choice, not a standing constraint on all
 future work. So: no spec-level blocker exists today, but the project's

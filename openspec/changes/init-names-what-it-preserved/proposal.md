@@ -91,7 +91,7 @@ the same rule on both paths.
 Status: **accepted by the owner, 2026-08-31; applied 2026-08-31** · task **#222** ("init silently skips an
 existing .claude/settings.json: merge or warn"), homed to epic
 `first-adoption` (story S1) · review tier FULL (plan §5, D-EP7 — mandatory
-for anything touching the spec) · **applied in commit `21b5a55`**; the
+for anything touching the spec) · **applied in commit `0e4a0ac`**; the
 application addendum is at the end of this document.
 
 The owner's ruling of 2026-08-31, recorded here as the ground: **warn, not
@@ -212,8 +212,8 @@ established shape; §13's counts are recomputed by
 
 ## Application addendum (2026-08-31)
 
-Applying commit `21b5a55`
-(`21b5a55a3eaf8a741f06c19b7e20a5f27466ac14`) — 10 files, 455 insertions,
+Applying commit `0e4a0ac`
+(`0e4a0acf53db81b65b48e04107f9e0b2ca2e2cae`) — 10 files, 455 insertions,
 47 deletions: `docs/v0-spec.md`, `docs/v0-test-design.md`, the
 `internal/scaffold` code and its tests, and the derived tracker pair
 riding along. The citations below are the **landed** ones, re-derived
@@ -254,17 +254,17 @@ the printed recipe cannot drift from the installation",
 `docs/v0-spec.md:3217-3219`) is the accurate one and stands.
 
 **Review-round correction — which member is printed (commit
-`7d75ee7`).** As commit `21b5a55` landed it, `settingsRecipe` printed the
+`e021213`).** As commit `0e4a0ac` landed it, `settingsRecipe` printed the
 whole hooks-keyed object and told the adopter to merge that object into
 the incumbent file — the shape the delta section above records for that
 epoch. The round's S-1 security finding showed the hazard: a literal
 paste of a second top-level `"hooks"` key is resolved by most JSON
 tooling in favour of the last occurrence, silently discarding the hooks
-the adopter already had. Commit `7d75ee7` narrowed the printed unit to
+the adopter already had. Commit `e021213` narrowed the printed unit to
 the `SessionStart` entry of the template's `hooks` object and aligned the
 instruction to `Add this entry to the "hooks" object of
 .claude/settings.json (create "hooks" if it is absent):`. The delta
-section above is left untouched as the record of what `21b5a55` did;
+section above is left untouched as the record of what `0e4a0ac` did;
 this addendum describes what is in the tree.
 
 **Gates at landing.** `make gates` exit 0; `go test ./...` exit 0;

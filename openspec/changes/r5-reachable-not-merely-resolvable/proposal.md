@@ -286,7 +286,7 @@ Status: **accepted by the owner, 2026-09-01; applied 2026-09-01** · task
 **#237** ("R5 accepts store-resolvable but ref-unreachable commits; guide's
 local-clone rehearsal cannot catch it"), homed to epic `pilot-rework`
 (story S1) · review tier **FULL** (plan §5, D-EP7 — mandatory for anything
-touching the spec) · **applied in commit `e9e6020`**; the application addendum is at the end of this document.
+touching the spec) · **applied in commit `cfae103`**; the application addendum is at the end of this document.
 
 The owner's ruling of 2026-09-01, recorded here in English by meaning:
 **accept as revised, with no changes** — the revision this document carries

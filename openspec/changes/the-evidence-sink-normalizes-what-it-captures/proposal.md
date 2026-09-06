@@ -56,7 +56,7 @@ rune the **write-time gate's own predicates** reject is replaced by
 the gate over the assembled value.
 
 Every line citation in this document is a **drafting-time** one, measured
-against commit `5860bd9`. The working tree at drafting carries another
+against commit `fd72823`. The working tree at drafting carries another
 agent's in-progress amendment (`internal/verb/dict.go` and
 `internal/verb/dict_token_test.go` modified, two untracked
 `openspec/changes/` directories belonging to other waves), so every
@@ -543,7 +543,7 @@ the owner does not want to decide.
 
 ## Evidence anchor
 
-Measured 2026-08-29 against commit `5860bd9`. The working tree carries
+Measured 2026-08-29 against commit `fd72823`. The working tree carries
 another agent's in-progress amendment, so the three normative documents
 were read through `git show HEAD:<path>` and never from the working copy;
 the code citations are from the working tree, whose only modified files are
@@ -699,12 +699,12 @@ with the matching history entry.
 ## Application addendum (2026-08-29)
 
 Recorded at application time, when the proposal's wording met the live
-documents. Proposal commit `80b0778`; applying commit `3b1eb7b`, whose file
+documents. Proposal commit `19e8721`; applying commit `29f1aee`, whose file
 list is `docs/v0-entity-state-reference.md`, `docs/v0-spec.md`,
 `docs/v0-test-design.md`, `internal/textrules/textrules.go`,
 `internal/textrules/textrules_test.go`, `internal/verb/close_conditions.go`,
 `internal/verb/criteria.go` and `internal/verb/criteria_test.go` — eight
-files, 415 insertions, 17 deletions (`git show --stat 3b1eb7b`). The line
+files, 415 insertions, 17 deletions (`git show --stat 29f1aee`). The line
 citations below are the **landed** ones, re-derived from the committed
 files rather than trusted from drafting.
 
@@ -788,7 +788,7 @@ files rather than trusted from drafting.
    moves, no card, state or invariant changes.
 10. **The red-before proof landed, and re-runs the same today.** Rebuilding
     the new `criteria_test.go` subtests against the pre-amendment production
-    code (commit `1896501`, `firstLine`'s old raw byte cut, `runOne` with no
+    code (commit `e645f32`, `firstLine`'s old raw byte cut, `runOne` with no
     `validateText` call) fails **4 of the 6** new subtests: the two
     `TestCriteriaCheckNormalizesTheCapturedLine` cases that carry a control
     byte or an invalid sequence, and both
@@ -811,7 +811,7 @@ condition (3)'s engine with `persist=true`, returning the stored
 extracts the captured line the case compares against.
 
 **Verification status.** Re-run at application time against the committed
-tree (`3b1eb7b`), separately from the working copy, since this repository
+tree (`29f1aee`), separately from the working copy, since this repository
 carried an unrelated uncommitted change at verification time that this
 change does not touch: `go build ./...` and `go vet ./...`, clean; `go test
 ./...`, all packages `ok`; `python3 scripts/check-test-design.py --manifest
@@ -827,9 +827,9 @@ reports 0 issues under it (re-run by the orchestrator after the landing).
 A lint run on a `git archive` extraction of the same commit outside the
 checkout reported findings in files this change does not touch; the
 checkout run is the gate, and it is green. Independently verified. Task **#193** moved to
-DONE via the bookkeeping commit `2a0a543` ("Bookkeeping: #193 DONE — the
+DONE via the bookkeeping commit `c80ee94` ("Bookkeeping: #193 DONE — the
 evidence sink normalizes what it captures (independently verified)"); its
-note names the same anchors (proposal `80b0778`, spec 3.106, test-design rev
+note names the same anchors (proposal `19e8721`, spec 3.106, test-design rev
 51, entity-ref rev 32) and records the fresh-context re-run of `go test`,
 `check-test-design.py`, `check-doc-links.sh`, `make gates` and `verify`, all
 exit 0, plus the throwaway repro. The two owner forks are left as drafted,
@@ -842,6 +842,6 @@ the sink enforce a stricter rule than the gate it mirrors, which is the
 drift the amendment's own consequences section rules out; `TC-CRIT-88` pins
 the conservative branch). Bidi and format runes stay pass-through by the
 same ruling and are the committed, not-yet-applied proposal
-`text-mode-shows-the-rune-instead-of-obeying-it` (commit `7e4b387`, tasks
+`text-mode-shows-the-rune-instead-of-obeying-it` (commit `85ec146`, tasks
 #183 and #198) — the rendering half of the pass-through this amendment
 declares but does not itself close.

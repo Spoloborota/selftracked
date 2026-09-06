@@ -14,7 +14,7 @@ Every amendment touches the spec, so the grading never operated: over the
 whole history 98 proposals declare FULL, 1 MEDIUM, 0 LIGHT, while 21 rounds
 were actually held on 144 amendments and no proposal cites the round it
 declares (`docs/research/2026-09-05-review-depth-by-object-class.md`, as
-of dump d9e577f69e00).
+of dump 6a33193453b0).
 
 Serious findings are not evenly distributed over what is reviewed. Per
 item, hooks and scripts yield 5.00 serious findings, normative contract

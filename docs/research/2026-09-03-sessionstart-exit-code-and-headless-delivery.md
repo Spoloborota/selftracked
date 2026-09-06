@@ -1,7 +1,7 @@
 # SessionStart hook exit-code blocking and headless marker delivery
 
 Date: 2026-09-03 (`date -u` → `Thu Sep  3 13:05:19 UTC 2026`). Repository HEAD
-at writing: `28ce6339ec8d8a685d377b98343966e5f4b76f4a`. `claude --version` →
+at writing: `14f2a60ad9a84e6a29719ef455dc89ba6a98f820`. `claude --version` →
 `2.1.259 (Claude Code)`. This session ran read-only against the repository:
 the only file it wrote inside the checkout is this one. All `claude`
 invocations ran against a scratch project outside the checkout, never
