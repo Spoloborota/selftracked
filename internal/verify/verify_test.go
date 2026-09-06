@@ -1369,7 +1369,18 @@ func TestRuleFixtureCoverage(t *testing.T) {
 		"fk", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R15",
 		"R16", "R17", "R18", "R19",
 	}
-	advisory := map[string]bool{"R10": true, "R11": true, "R13": true, "R15": true, "R16": true}
+	// Per §7 the advisory claim is a rule AND the partitions it is advisory
+	// in: R11 alone is advisory in full verify and --fast and RED in
+	// --install, and a rule absent from a partition's list is red there.
+	// Keyed by partition rather than by a bare bool because a bool cannot
+	// state that (#267).
+	advisory := map[string][]verify.Partition{
+		"R10": {verify.Full, verify.Fast, verify.Install},
+		"R11": {verify.Full, verify.Fast},
+		"R13": {verify.Full, verify.Fast, verify.Install},
+		"R15": {verify.Full, verify.Fast, verify.Install},
+		"R16": {verify.Full, verify.Fast, verify.Install},
+	}
 	recent := time.Now().UTC().Format("2006-01-02T15:04:05Z")
 	fixtures := map[string]ruleFixture{
 		"fk": {seed: func(h *harness) {
@@ -1565,28 +1576,46 @@ func TestRuleFixtureCoverage(t *testing.T) {
 	// flipped in the engine alone surfaced only as this map disagreeing with
 	// what verify had just done, whose signposted repair is to edit the map
 	// to match — never as a claim to be checked against §7.
+	// The comparison is PER PARTITION, not per rule id: R11's severity depends
+	// on who asked, and an id-only comparison agreed with an engine that had
+	// moved R11 into --install or out of --fast (#267).
 	declaredAdvisory, declaredAdvisoryAt := declaredAdvisoryRules(t)
+	declaredIDs := make([]string, 0, len(declaredAdvisory))
+	for r := range declaredAdvisory {
+		declaredIDs = append(declaredIDs, r)
+	}
+	slices.Sort(declaredIDs)
 	testAdvisory := make([]string, 0, len(advisory))
 	for r := range advisory {
 		testAdvisory = append(testAdvisory, r)
 	}
 	slices.Sort(testAdvisory)
-	if len(declaredAdvisory) != len(testAdvisory) {
+	if len(declaredAdvisory) != len(advisory) {
 		t.Errorf("the engine marks %d rules advisory and this test's advisory map carries %d; "+
 			"engine %v (%s, advisoryRules), test %v (the advisory map in TestRuleFixtureCoverage)",
-			len(declaredAdvisory), len(testAdvisory), declaredAdvisory, declaredAdvisoryAt, testAdvisory)
+			len(declaredAdvisory), len(advisory), declaredIDs, declaredAdvisoryAt, testAdvisory)
 	}
-	for _, r := range declaredAdvisory {
-		if !advisory[r] {
+	for _, r := range declaredIDs {
+		want, ok := advisory[r]
+		if !ok {
 			t.Errorf("%s marks %s advisory, but this test's advisory map treats it as red — verify "+
 				"files it into Report.Advisory while this test asserts Report.Red. One of the two "+
 				"disagrees with §7's Stage-1 table, which names each advisory rule with the word "+
 				"Advisory; fix the one that is wrong there, not merely the one that is easier to edit",
 				declaredAdvisoryAt, r)
+			continue
+		}
+		canon := declCanonicalPartitions(t, "the advisory map in TestRuleFixtureCoverage", r, want)
+		if got := declaredAdvisory[r]; !slices.Equal(got, canon) {
+			t.Errorf("%s marks %s advisory in %s and this test's advisory map in %s — §7 states one "+
+				"severity per rule PER PARTITION (R11 alone differs between them), and a rule absent "+
+				"from a partition's list is RED there. One of the two disagrees with §7's Stage-1 "+
+				"table; fix the one that is wrong there, not merely the one that is easier to edit",
+				declaredAdvisoryAt, r, declPartitionList(got), declPartitionList(canon))
 		}
 	}
 	for _, r := range testAdvisory {
-		if !slices.Contains(declaredAdvisory, r) {
+		if _, ok := declaredAdvisory[r]; !ok {
 			t.Errorf("this test's advisory map marks %s advisory, but %s does not — verify files it "+
 				"into Report.Red", r, declaredAdvisoryAt)
 		}
@@ -1610,7 +1639,11 @@ func TestRuleFixtureCoverage(t *testing.T) {
 			fx := fixtures[rule]
 			fx.seed(h)
 			rep := h.verifyIn(fx.partition)
-			if advisory[rule] {
+			// Advisory-ness is read AT THE PARTITION the fixture runs
+			// under: R11 is advisory in Full and red in Install, so a flat
+			// lookup would assert the wrong channel for whichever fixture
+			// moved partitions.
+			if slices.Contains(advisory[rule], fx.partition) {
 				mustAdvisory(t, rep, rule)
 			} else {
 				mustRed(t, rep, rule)

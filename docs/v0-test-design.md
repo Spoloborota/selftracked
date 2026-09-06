@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 83, 2026-09-06.
+Revision 84, 2026-09-06.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1317,6 +1317,22 @@ nothing else. All seven new rows are `contract` and not `regression`: §13
 fixes that class to the audit tasks, one row per task. None is added to
 `test/expected-fail.txt` — they are green once the amendment lands. §13's
 counts are recomputed by the script, which also checks them.
+
+Revision 84 records the fix for task **#267**, a mechanization defect and
+not an amendment: revision 65's severity gate compared the engine's
+`advisoryRules` literal with `TestRuleFixtureCoverage`'s own `advisory` map
+over RULE IDS only, and the `--install` partition later made exactly one
+rule's severity depend on who asked (R11: advisory in full `verify` and
+`--fast`, red in `--install`, §7). The extractor parsed each entry's
+partition list, validated it, and discarded it before the comparison, so R11
+gaining `--install` or losing `--fast` in the engine alone left the gate
+green. The extractor now returns the partitions, the test's map states them,
+the comparison runs per partition, and the fixture run reads advisory-ness
+at the partition its fixture runs under. **No row is added, deleted or
+reclassified**: `TC-OBS-146` and `TC-OBS-147` are REWORDED to describe the
+partition-aware shape, and §13's counts are unchanged, the script checking
+them as always. No production code changes — `advisoryRules` was already
+right; the gate protecting it was not.
 
 
 ## 1. How to read this document
@@ -3999,8 +4015,8 @@ tracker and then verified — rather than by driving a verb.
 | TC-OBS-142 | this reference §9 / `verify` — R1 check 2's nested pass, amendment `a-durable-artifact-is-read-from-one-instant` | contract | unit | the battery reads one instant inside a single transaction, and R1's check-2 pass is the ONE read that stays outside it: `reloadRedump` rebuilds the tracked dump into a **private temp** database and re-serializes it on that database's own `OpenRead` pool, which has no concurrent writer and is not the live tracker. Driven with the live read transaction open: the nested pass completes, reports no round-trip defect on a clean tracker, and the live transaction is still usable afterwards. The row exists so a later refactor cannot fold the private rebuild into the live pass — which would make the battery wait on a lock it holds itself | spec:§3.1, §7 R1, §8.5; #180 |
 | TC-OBS-144 | this reference §9 / `verify [--quiet] [--fast] [--install]` — the §7 rule battery's fixture coverage | contract | unit | the non-test sources of `internal/verify` and `internal/rules` parsed for every `Violation` composite and the rule id each names — a string literal, a package-level `const`, or a drain helper's rule parameter resolved at that helper's call sites, anything else fatal rather than skipped → the declared set must equal the fixture gate's rule list in **both directions and on the count**, `integrity` excluded by an allow-list carrying the gate's own stated reason (its red state is not constructible hermetically without risking an unopenable DB) → a planted extra rule, a rule dropped from the list and a declared rule with no red fixture each fail. The list was hand-kept until this row, which is how R17 shipped outside the battery | spec:§7, spec:§16 |
 | TC-OBS-145 | this reference §9 / `verify [--quiet] [--fast] [--install]` — the fixture-coverage parser itself | contract | unit | the same parser driven directly → it finds at least fifteen rule ids and names three known ones, one per resolution shape (a literal, a package `const`, a helper parameter); the completeness gate above is only evidence while the parser reads the engine, and an empty parse would report perfect agreement with an empty list | spec:§7, spec:§16 |
-| TC-OBS-146 | this reference §9 / `verify [--quiet] [--fast] [--install]` — the §7 red/advisory partition against the engine's own literal | contract | unit | `internal/verify`'s non-test sources parsed for the package-level `advisoryRules` map and the rule id each of its keys names — a declaration count other than one, a non-string key, an entry whose value is not the identifier `true`, and an empty literal each fatal rather than skipped → the engine's advisory set must equal the fixture gate's own `advisory` map in **both directions and on the count**, every failure naming the id, the engine's live `file:line` and the test's map. That map STAYS a hand-written statement of what §7's Stage-1 table marks Advisory, exactly as the gate's rule list stays a hand-written statement of membership; what is mechanized is the agreement between the two, so a severity flipped in the engine alone can no longer be repaired by editing the test to match | spec:§7, spec:§16 |
-| TC-OBS-147 | this reference §9 / `verify [--quiet] [--fast] [--install]` — the severity extractor itself | contract | unit | the same extraction driven directly → a non-empty advisory set, a `file:line` inside `internal/verify`, and every id it returns is one the rule walker independently finds the engine declaring; a literal renamed, moved out of the package or reduced to nothing fails here rather than reporting perfect agreement with an empty set. The row exists for `TC-OBS-145`'s reason one level down: the comparison above is only evidence while the extractor reads the engine | spec:§7, spec:§16 |
+| TC-OBS-146 | this reference §9 / `verify [--quiet] [--fast] [--install]` — the §7 red/advisory partition against the engine's own literal | contract | unit | `internal/verify`'s non-test sources parsed for the package-level `advisoryRules` map, the rule id each of its keys names and the **partition list** each value carries — a declaration count other than one, a non-string key, a value that is not a non-empty composite literal of partition identifiers, an identifier naming none of the three §7 partitions, a partition repeated inside one list, and an empty literal each fatal rather than skipped → the engine's advisory claim must equal the fixture gate's own `advisory` map in **both directions, on the count, and PER PARTITION**, every failure naming the id, the engine's live `file:line` and both partition lists. Per partition is the substance: §7 makes exactly one rule's severity partition-dependent (R11 — advisory in full `verify` and `--fast`, red in `--install`), so a comparison over rule ids alone reports agreement while that severity regresses in either direction (`#267`), and the fixture run reads advisory-ness at the partition its own fixture runs under rather than flatly. That map STAYS a hand-written statement of what §7's Stage-1 table marks Advisory and in which partition, exactly as the gate's rule list stays a hand-written statement of membership; what is mechanized is the agreement between the two, so a severity flipped in the engine alone can no longer be repaired by editing the test to match | spec:§7, spec:§16, `#267` |
+| TC-OBS-147 | this reference §9 / `verify [--quiet] [--fast] [--install]` — the severity extractor itself | contract | unit | the same extraction driven directly → a non-empty advisory set, a `file:line` inside `internal/verify`, every id it returns one the rule walker independently finds the engine declaring, every id carrying a non-empty partition list, and NOT every rule advisory in all three partitions — §7 makes one rule's severity partition-dependent, so an extractor that collapsed the dimension would compare equal with a test map that had lost the same distinction (`#267`); a literal renamed, moved out of the package or reduced to nothing fails here rather than reporting perfect agreement with an empty set. The row exists for `TC-OBS-145`'s reason one level down: the comparison above is only evidence while the extractor reads the engine | spec:§7, spec:§16, `#267` |
 
 ### 8.4 TC-OBS — the file, dump and history surfaces (the reference §9)
 
@@ -4557,7 +4573,7 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 83: **1881 cases** across 28 section prefixes —
+As of revision 84: **1881 cases** across 28 section prefixes —
 `contract` 1654, `char` 176, `regression` 51, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |

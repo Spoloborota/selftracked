@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/Spoloborota/selftracked/internal/verify"
 )
 
 // declaredRules reads the rule ids the §7 engine can emit out of the engine's
@@ -85,27 +87,65 @@ const (
 	declAdvisoryVar = "advisoryRules"
 )
 
-// declPartitions is this test's OWN statement of the three §7 partitions,
-// against which the severity literal's partition names are checked. It is
+// declPartitions is this test's OWN statement of the three §7 partitions and
+// of the Partition value each identifier names, against which the severity
+// literal's partition names are checked and by which they are resolved. It is
 // hand-typed for the reason wantRules is: a walker that read the partition
 // names out of the same file it is auditing would agree with anything.
-var declPartitions = map[string]bool{
-	"Full": true, "Fast": true, "Install": true,
+var declPartitions = map[string]verify.Partition{
+	"Full": verify.Full, "Fast": verify.Fast, "Install": verify.Install,
 }
 
-// declaredAdvisoryRules is the set of rule ids internal/verify's own
-// advisoryRules literal marks advisory, sorted, with the repository-relative
-// file:line it was read at. TestRuleFixtureCoverage keeps its own advisory
-// map as an independent statement of what §7's Stage-1 table marks Advisory;
-// this reads the engine's claim so the two can be compared.
+// declPartitionList renders a partition list the way §7 and the report name
+// the partitions, for the failure messages of the severity comparison.
+func declPartitionList(ps []verify.Partition) string {
+	out := make([]string, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, p.String())
+	}
+	return "[" + strings.Join(out, " ") + "]"
+}
+
+// declCanonicalPartitions puts a partition list into the one order the
+// severity comparison compares in, and refuses an empty list or a repeated
+// partition: an empty list says "advisory nowhere", which is stated by
+// deleting the entry, and a repeat would let two lists of different length
+// state the same set, which is how a partition silently goes missing.
+func declCanonicalPartitions(t *testing.T, where, id string, ps []verify.Partition) []verify.Partition {
+	t.Helper()
+	if len(ps) == 0 {
+		t.Fatalf("%s: %s lists no partition; a rule advisory nowhere is red everywhere, which is "+
+			"stated by deleting the entry, never by an empty list", where, id)
+	}
+	out := slices.Clone(ps)
+	slices.Sort(out)
+	if len(slices.Compact(slices.Clone(out))) != len(out) {
+		t.Fatalf("%s: %s names a partition twice (%s); the severity claim is a SET of partitions, and a "+
+			"repeat lets a shorter set pass for a longer one", where, id, declPartitionList(out))
+	}
+	return out
+}
+
+// declaredAdvisoryRules is what internal/verify's own advisoryRules literal
+// claims: for each rule id it marks advisory, the PARTITIONS it marks it
+// advisory in, canonically ordered, with the repository-relative file:line the
+// literal was read at. TestRuleFixtureCoverage keeps its own advisory map as
+// an independent statement of what §7's Stage-1 table marks Advisory in which
+// partition; this reads the engine's claim so the two can be compared.
+//
+// The partitions are carried through rather than flattened to a rule-id set
+// because §7 makes exactly one rule's severity partition-dependent — R11 is
+// advisory in full verify and RED in --install — and a comparison over ids
+// alone reports perfect agreement while that dimension regresses (#267).
 //
 // It fails closed exactly as the rule walker does. A declaration count other
 // than one, a value that is not a map composite literal, an element the
-// walker cannot read, an entry whose value is not the identifier true, and
-// an empty literal are each fatal, never skipped: a walker that skipped what
-// it could not read would report perfect agreement while missing a severity,
-// which is the drift this extractor exists to catch.
-func declaredAdvisoryRules(t *testing.T) ([]string, string) {
+// walker cannot read, an entry whose value is not a non-empty composite
+// literal of partition identifiers, a repeated partition, and an empty
+// literal are each fatal, never skipped: a walker that skipped what it could
+// not read would report perfect agreement while missing a severity, which is
+// the drift this extractor exists to catch.
+func declaredAdvisoryRules(t *testing.T) (map[string][]verify.Partition, string) {
 	t.Helper()
 	p := declParsePackage(t, declRepoRoot(t), declAdvisoryDir)
 
@@ -149,7 +189,7 @@ func declaredAdvisoryRules(t *testing.T) ([]string, string) {
 			p.pos(hits[0].spec), p.src(hits[0].spec))
 	}
 
-	set := map[string]bool{}
+	set := map[string][]verify.Partition{}
 	for _, el := range cl.Elts {
 		kv, ok := el.(*ast.KeyValueExpr)
 		if !ok {
@@ -178,25 +218,26 @@ func declaredAdvisoryRules(t *testing.T) ([]string, string) {
 				"absent from a partition's list as red there",
 				p.pos(kv), id, p.src(kv.Value))
 		}
+		var in []verify.Partition
 		for _, el := range parts.Elts {
 			part, ok := el.(*ast.Ident)
-			if !ok || !declPartitions[part.Name] {
+			if !ok {
 				t.Fatalf("%s: the advisoryRules entry %s names %s, which is not a partition — the walker "+
 					"refuses to guess which partition it means", p.pos(kv), id, p.src(el))
 			}
+			known, ok := declPartitions[part.Name]
+			if !ok {
+				t.Fatalf("%s: the advisoryRules entry %s names %s, which is not a partition — the walker "+
+					"refuses to guess which partition it means", p.pos(kv), id, p.src(el))
+			}
+			in = append(in, known)
 		}
-		set[id] = true
+		set[id] = declCanonicalPartitions(t, p.pos(kv), id, in)
 	}
 	if len(set) == 0 {
 		t.Fatalf("%s: advisoryRules is empty; the walker read no advisory key from advisoryRules", p.pos(cl))
 	}
-
-	out := make([]string, 0, len(set))
-	for id := range set {
-		out = append(out, id)
-	}
-	slices.Sort(out)
-	return out, p.pos(cl)
+	return set, p.pos(cl)
 }
 
 // TestDeclaredRulesParserSeesTheEngine guards the parser itself: the
@@ -237,20 +278,40 @@ func TestDeclaredRulesParserSeesTheEngine(t *testing.T) {
 func TestDeclaredAdvisoryParserSeesTheLiteral(t *testing.T) {
 	t.Parallel()
 
-	ids, at := declaredAdvisoryRules(t)
-	if len(ids) == 0 {
+	byRule, at := declaredAdvisoryRules(t)
+	if len(byRule) == 0 {
 		t.Fatalf("declaredAdvisoryRules found no advisory rule id at %s; the extractor is not reading "+
 			"the engine's literal", at)
 	}
 	if !strings.HasPrefix(at, declAdvisoryDir+"/") {
 		t.Errorf("declaredAdvisoryRules read %s; the literal it must read lives in %s", at, declAdvisoryDir)
 	}
+	ids := make([]string, 0, len(byRule))
+	for id := range byRule {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
 	declared := declaredRules(t)
 	for _, id := range ids {
 		if !slices.Contains(declared, id) {
 			t.Errorf("declaredAdvisoryRules returned %q, which the engine declares no rule for; "+
 				"got %v against declared %v", id, ids, declared)
 		}
+		if len(byRule[id]) == 0 {
+			t.Errorf("declaredAdvisoryRules returned %q with no partition; the per-partition severity is "+
+				"the thing the comparison in TestRuleFixtureCoverage rests on", id)
+		}
+	}
+	// The extractor must not COLLAPSE the partition dimension either. §7 makes
+	// exactly one rule's severity partition-dependent (R11: advisory in full
+	// verify, red in --install), so at least one returned list is shorter than
+	// the three partitions. An extractor that answered "all three" for every
+	// rule would compare equal with a test map that had lost the same
+	// distinction, which is the agreement-without-substance of #267.
+	if !slices.ContainsFunc(ids, func(id string) bool { return len(byRule[id]) < len(declPartitions) }) {
+		t.Errorf("declaredAdvisoryRules marks every rule advisory in all %d partitions; §7 makes exactly "+
+			"one rule's severity partition-dependent, so the extractor is collapsing the dimension it "+
+			"was given to carry (read at %s)", len(declPartitions), at)
 	}
 }
 
