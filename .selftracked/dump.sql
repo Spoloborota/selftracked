@@ -1,4 +1,4 @@
--- selftracked dump schema_version=2 tasks=281 artifacts=42 body_sha256=884506a0c97995c815a004186faaeadf37e01eabef7f85cedc8434ad6136a2a4
+-- selftracked dump schema_version=2 tasks=281 artifacts=43 body_sha256=b25c9ab391ba2992ad2fb258eee4a8530d863172bc73dadc25b136bc58de4344
 -- selftracked schema, version 2.
 --
 -- Verbatim from the specification's §5. This file is the single compiled-in
@@ -952,6 +952,7 @@ INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (39, 'r
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (40, 'research', '', '2026-09-05-production-globs-for-non-go-repositories.md', 0, '');
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (41, 'research', '', '2026-09-05-single-writer-and-uninstall.md', 0, '');
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (42, 'research', '', '2026-09-05-delegation-regime-metrics.md', 0, '');
+INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (43, 'research', '', '2026-09-06-read-back-brief-form.md', 0, '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (18, 1, 'grounding', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (61, 6, 'origin-research', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (218, 5, 'origin-research', '');
@@ -987,6 +988,7 @@ INSERT INTO task_artifacts (task, artifact, role, note) VALUES (256, 22, 'ground
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (257, 16, 'grounding', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (257, 34, 'evidence', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (278, 42, 'evidence', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (281, 43, 'evidence', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('plugin-distribution', 8, 'evidence', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('plugin-distribution', 10, 'grounding', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('plugin-distribution', 11, 'evidence', '');
@@ -2369,3 +2371,4 @@ INSERT INTO events (seq, at, entity, event, detail) VALUES (1354, '2026-09-05T22
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1355, '2026-09-06T00:41:14Z', '#280', 'create', 'Delegation-regime metrics: weekly collection with the user-level session-metrics script, decision at 10 sessions per regime under the pre-registered rule; note: Owner ruling 2026-09-05 (#278, ruling 2): the spawn-count fork is decided by data, not now. Instrument installed 2026-09-06 in the user-level scripts directory (session-metrics.py plus README): one row per session and one row per spawn, four-counter usage deduped by message.id, async reports joined to spawns by tool-use id (85% joined on this project), tariff by longest prefix with n/a for unpriced, spawn class from a first-line marker (class: <name>, ten names) or a heuristic; private CSV output outside the repository, other projects by opaque index and lengths only. First backfill 2026-09-06: 7 sessions, 1,032 spawns; per-class medians of leverage 11-48:1, read-back the weakest class (19% below 3:1). Cadence: manual weekly run; a Stop hook only after its cost is measured (largest transcript 1.4 s, full rescan 10 s). Decision rule and metric-1 thresholds (proposed, not yet pre-registered): docs/research/2026-09-05-delegation-regime-metrics.md, Correction section. Still not computed: work-unit denominator (metric 5), redo rate (metric 7). Subsumes the method of #276.');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1356, '2026-09-06T00:41:14Z', '#281', 'create', 'Read-back brief and return form: research over the read-back spawns of this project''s sessions, then a leaner template and a no-spawn rule for single-command checks; note: Raised 2026-09-06 from the first per-spawn metrics run: read-back is the weakest spawn class by leverage (median 12:1, 19% below 3:1) though the cheapest in USD (median 0.07). Research in progress: corpus of read-back briefs and reports from the transcripts, task taxonomy, brief and report form, the low-leverage fifth, a proposed template (class marker, file and region, one-line post-condition, exact commands, output contract), a one-line-per-check return contract, and the rule for when the orchestrator runs the check itself. Output: docs/research/2026-09-06-read-back-brief-form.md; the resulting rule change is to the user-level instruction file (owner applies).');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1357, '2026-09-06T00:41:14Z', '#276', 'edit', 'note: Kill switch for the card-2 ruling of 202…→Kill switch for the card-2 ruling of 202…');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (1358, '2026-09-06T00:50:56Z', '#281', 'link', 'evidence research:2026-09-06-read-back-brief-form.md');
