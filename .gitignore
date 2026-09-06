@@ -30,6 +30,7 @@ __pycache__/
 /.selftracked/dump.hash
 /.selftracked/skip-pending
 /.selftracked/instance.salt*
+/.selftracked/journal/
 /.selftracked/db.sqlite.load-*
 /.selftracked/dump.sql.tmp-*
 /.selftracked/instance.salt.tmp-*

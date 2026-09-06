@@ -1,4 +1,5 @@
 #!/bin/sh
+STRK_CALLER=hook; export STRK_CALLER
 # selftracked post-commit (warn-only, §9). A post-commit cannot fail a
 # commit — the commit already exists — so every path exits 0; it only
 # warns. Safe to run first in a chained incumbent post-commit.

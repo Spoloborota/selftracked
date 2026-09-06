@@ -622,6 +622,52 @@ func TestGeneratedContentAssertions(t *testing.T) {
 			"its stdout would parse as hook JSON and deliver nothing")
 	}
 
+	// #254 (amendment `the-binary-keeps-a-journal-of-every-invocation`,
+	// §6.1/§9): both generated hooks mark themselves as the caller before
+	// their first call to the binary, and the generated `.gitignore`
+	// carries the journal directory. The hooks and the ignore file are
+	// outside the `docs` map above — neither is a generated markdown
+	// document — so they are read here directly.
+	//
+	// The marker is asserted as ONE exported assignment on the line right
+	// after the shebang, not merely present somewhere: a per-call prefix
+	// list is what a later edit falls off, and a marker placed after the
+	// first `selftracked` call leaves that call unmarked. The journal
+	// pattern is asserted anchored and directory-shaped, because a
+	// coverage that holds by prefix accident is one a rename drops.
+	for _, rel := range []string{
+		".selftracked/hooks/pre-commit",
+		".selftracked/hooks/post-commit",
+	} {
+		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		if err != nil {
+			t.Fatalf("read %s: %v", rel, err)
+		}
+		lines := strings.Split(string(b), "\n")
+		if len(lines) < 2 || lines[0] != "#!/bin/sh" || lines[1] != "STRK_CALLER=hook; export STRK_CALLER" {
+			t.Errorf("#254: %s must export STRK_CALLER=hook on the line after the shebang, "+
+				"before any call to the binary; got %q", rel, strings.Join(lines[:min(2, len(lines))], "\n"))
+		}
+		if n := strings.Count(string(b), "STRK_CALLER"); n != 2 {
+			t.Errorf("#254: %s names STRK_CALLER %d times, want exactly 2 "+
+				"(the assignment and its export) — one head, never a per-call prefix list", rel, n)
+		}
+	}
+	ignore, err := os.ReadFile(filepath.Join(root, ".gitignore"))
+	if err != nil {
+		t.Fatalf("read .gitignore: %v", err)
+	}
+	journalIgnored := false
+	for line := range strings.SplitSeq(string(ignore), "\n") {
+		if strings.TrimSpace(line) == "/.selftracked/journal/" {
+			journalIgnored = true
+		}
+	}
+	if !journalIgnored {
+		t.Error("#254: the generated .gitignore must carry the anchored directory pattern " +
+			"`/.selftracked/journal/` (§6.1's journal, §9's ignore requirement)")
+	}
+
 	// Each seeded class README documents its class contract (INV-403), not
 	// just its existence — asserted per file so a garbled one is caught
 	// beyond the tautological golden.

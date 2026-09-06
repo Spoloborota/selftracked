@@ -1,4 +1,5 @@
 #!/bin/sh
+STRK_CALLER=hook; export STRK_CALLER
 command -v selftracked >/dev/null 2>&1 || {
   echo "selftracked: binary not installed — gate skipped (install to enable)" >&2; exit 0; }
 if [ "$STRK_SKIP" = "1" ]; then

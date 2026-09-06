@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.139 — for owner review.**
+Status: **DRAFT, revision 3.140 — for owner review.**
 
 ## Revision history
 
@@ -1690,8 +1690,23 @@ inserts no date. The two flags are mutually exclusive at exit 1, the new one
 belongs to the task flag domain, and nothing else moves: no schema change,
 no schema-version bump, no `--json` document change, and the `edit` events
 row keeps its bounded `note: old→new` detail — a *log* bound, not a column
-bound (`edit-gains-append-note`, §6.2; task **#272**) (rev 3.139) → this
-revision.
+bound (`edit-gains-append-note`, §6.2; task **#272**) (rev 3.139) → the
+binary keeps a journal of every
+invocation: one wide `log/slog` JSON record, seven attribute groups,
+levels derived from the exit and refusal codes rather than authored, a
+session key from the harness when it offers one, storage in the
+gitignored `.selftracked/journal/` with daily files and gzip, and
+fail-open in the strongest sense — no verb changes its exit code or its
+output because the journal could not be written. A `telemetry` family
+and `DO_NOT_TRACK` govern it; the writer reads the §11.1 identity
+through a read-without-create accessor, so salt creation stays `prime`'s
+exception alone; and both generated hooks export
+`STRK_CALLER=hook`, without which the gate's five verbs per
+commit are indistinguishable from a session's. The anonymised export,
+the signature report, the loader and any debug tier are deferred
+(`the-binary-keeps-a-journal-of-every-invocation`, §6.1, §6.2, §9,
+§11.1, §14, §17; tasks **#252**–**#254**, epic `telemetry`) (rev 3.140)
+→ this revision.
 
 ## Markers and provenance
 
@@ -2638,6 +2653,45 @@ CREATE VIEW v_backlog AS
   at `init` instead was rejected: every tracker created before the
   change would then permanently lack one, and the field would be absent
   on exactly the installed base that most needs it.
+- **Every invocation is journalled** (amendment
+  `the-binary-keeps-a-journal-of-every-invocation`). The binary writes
+  **one wide `log/slog` JSON record per invocation** at the single
+  dispatcher, at the process's own close — never a stream of lines
+  inside a verb. Seven groups, nested exactly two levels: `inv` (id,
+  start, duration, pid/ppid, instance digest, repository basename,
+  build, os/arch — never an absolute path), `sess` (session key and its
+  source), `caller` (hook · claude · tty · other), `cmd` (verb, subverb,
+  positionals, flag names **with their values**, and `argv` **only** when
+  the code is `usage` or the verb is unknown), `result` (exit, code,
+  message, row count, touched entity ids), `state` (frontier counts,
+  active epic slugs, schema version, database size — from a connection
+  the verb already holds, **absent** otherwise, and never the divergence
+  check or the git-shelling staleness scan, which `prime` alone records),
+  and `env` (a closed allowlist of variable **names** with a boolean
+  presence, never a value). Every field is bounded by the schema, never
+  by the data: the journal records the *shape* of an output — a count, a
+  set of ids, a boolean — never the output, and never the instance salt.
+  **The level is derived, never authoritative**: `INFO` on exit 0,
+  `WARN` on exit 1 and on the caller-authored half of exit 2 (`usage`),
+  `ERROR` on the environment or unclassified half; the exit and refusal
+  codes are the authority whenever the two disagree, and nothing below
+  `INFO` is ever emitted (no debug tier — §17). **The session key** is
+  `CLAUDE_CODE_SESSION_ID` when present, else the parent pid and the
+  date, else empty, its source recorded beside it; that variable is
+  undocumented and never required, gap-based sessionization being the
+  backstop. **Storage** is
+  `.selftracked/journal/`, gitignored (§9), one file per UTC day,
+  gzipped once the day closes, capped per file, pruned by age, never
+  `fsync`ed. **Fail-open is absolute**: any journal failure — read-only
+  filesystem, full disk, permissions, a marshalling error — is
+  swallowed, and no verb changes its exit code or its output because of
+  it; health is what `telemetry status` probes for. **Off
+  switches**: `DO_NOT_TRACK` (any non-empty value), `STRK_NO_JOURNAL`
+  and `telemetry off`. The journal is **not** a tracker row and **not**
+  a tracked file, so the read-only verbs named above stay read-only in
+  the sense that rule uses; and the writer reads the §11.1 identity
+  through the read-without-create accessor that section names, never
+  creating the salt.
 - **Where `.selftracked/` is resolved** (amendment
   `resolution-names-the-root-it-found`): against the **process's working
   directory**, as a bare relative path. A verb operates on the tracker
@@ -2781,6 +2835,7 @@ predicate's own definition already draws.
 | `dump` / `load` | `dump [--stdout]` · `load [--force]` | §8. |
 | `verify` | `verify [--quiet] [--fast] [--install]` | §7. `--fast` and `--install` are two **partition selectors** and are alternatives: given together they are a verb-body refusal at exit 1, code `usage` (§6.1), naming the two partitions. |
 | `prime` | `prime` | §11.1 contract. |
+| `telemetry` | `telemetry status` · `on` · `off` · `path` · `clear` · `tail [--since REF] [--verb V] [--limit N]` | The journal's verb family (§6.1; amendment `the-binary-keeps-a-journal-of-every-invocation`; task **#252**). `status` reports whether the writer is enabled, what disabled it (`DO_NOT_TRACK`, `STRK_NO_JOURNAL`, `off`) and whether the directory is writable — probed by a zero-length append at the moment of asking, since a broken writer cannot report its own breakage; `on`/`off` set the persisted switch; `path` prints the journal directory; `clear` deletes the journal files after naming them; `tail` prints recent records, filtered — the journal is never read whole. Analysis happens in a **separate** SQLite database, never the tracker's own. None writes a tracker row; `on`, `off` and `clear` write per-machine gitignored state only. **Not** §17's deferred `stats`: that reports over tracker rows, this over invocations. |
 | `state` | `state` | Regenerates `STATE.md` (deterministic rendering: fixed sections, fixed ordering, last 10 events; R14 checks it matches the DB). |
 | `log` | `log <ref> [--limit N]` | Events for one entity. **An unknown reference is refused** (amendment `a-trail-reader-refuses-a-reference-that-names-nothing`): the verb resolves the reference against its own owning table — `tasks`, `epics`, `stories`, `artifacts` — before it reads the trail, and refuses the already-shipped `not-found` at exit 1 with nothing on stdout, the message `show` prints for that kind. An **empty trail at exit 0 is reserved for an entity that exists and has no events**, which is a real state: an imported epic that is not terminal, took no worklog rows and took no terminal story rows carries no per-epic events row at all (the `import` row above). The check is **existence, never a count** — an events-count test would refuse exactly that epic. Syntax is still checked first, so a malformed reference keeps its `usage` refusal and never opens the database. |
 | `gate` | `gate skip-mark` | Writes the gitignored `.selftracked/skip-pending` marker (called by the pre-commit skip path; no DB write mid-commit). The next write verb — or `load`, which is what runs after a divergence — converts the marker into a `gate-skip` events row; `verify` (incl. `--fast`, R15) reports a pending marker meanwhile. Honest limit: the marker is per-machine; a skip followed by *nothing* is visible only on the machine that skipped. |
@@ -3538,6 +3593,7 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
 │   ├── dump.hash       # gitignored — divergence sidecar (§8.4)
 │   ├── skip-pending    # gitignored — gate-skip marker (transient)
 │   ├── instance.salt   # gitignored — per-tracker identity salt (§11.1)
+│   ├── journal/        # gitignored — invocation journal (§6.1; daily JSONL, gzipped when closed)
 │   └── hooks/          # tracked — generated git hooks
 ├── docs/decisions/  docs/research/  work/  work/runs/  work/reports/
 ├── STATE.md            # GENERATED (deterministic; R14)
@@ -3558,6 +3614,18 @@ gitignored, read by nothing, swept by no verb — and its removal is
 manual until `gc` ships (§17); what makes it safe to ignore is that every
 producer opens a fresh `CreateTemp` name and none ever re-reads a
 staging path.
+
+The **journal directory is covered by one anchored directory pattern**,
+`/.selftracked/journal/`, carried by the generated `.gitignore` for the
+reason the staging patterns are listed one by one: a coverage that holds
+by prefix accident is one a later rename silently drops. It covers the
+daily files, their gzipped predecessors, the prune stamp and any
+analysis database placed there. **The repair route for an existing
+tracker is stated rather than discovered**: the merge appends only
+absent lines and the hooks are rewritten unconditionally on any `init`
+that proceeds, so a repository initialised before this amendment gains
+both by running `init --force` — until it does, its journal shows as
+untracked work. This repository is the first affected.
 
 The tree's `<repo>/` is the **process's working directory** — the
 precondition the diagram has always implied and never stated (amendment
@@ -3774,6 +3842,7 @@ Generated `pre-commit`:
 
 ```sh
 #!/bin/sh
+STRK_CALLER=hook; export STRK_CALLER
 command -v selftracked >/dev/null 2>&1 || {
   echo "selftracked: binary not installed — gate skipped (install to enable)" >&2; exit 0; }
 if [ "$STRK_SKIP" = "1" ]; then
@@ -3808,6 +3877,12 @@ the whole hook chain and writes **no** R15 skip marker; this warn-only
 backstop is the only in-repo trace such a bypass leaves). Hooks are POSIX sh; v0 targets POSIX environments (on Windows they
 run under Git-for-Windows' sh; the *dump determinism* CI matrix includes
 Windows, the hook scripts are exercised on POSIX runners — stated limitation).
+Both generated hooks export `STRK_CALLER=hook` before their first
+call, so §6.1's journal can tell the gate's own invocations from a
+session's (amendment `the-binary-keeps-a-journal-of-every-invocation`,
+task **#254**): the pre-commit alone runs five verbs per commit,
+including a `prime`, and without the marker every measurement of how a
+session begins is wrong by that traffic.
 
 ---
 
@@ -4310,7 +4385,15 @@ identity is a **12-hex digest**, the leading 48 bits of the SHA-256 of
   `.selftracked/instance.salt` — gitignored, generated on first use
   (§6.1's one read-verb exception) **from a cryptographic random
   source**, since the whole argument below is that the salt is not
-  guessable, and a predictable one restores the oracle it removes.
+  guessable, and a predictable one restores the oracle it removes. That
+  exception stays **scoped to `prime`** now a second consumer exists: the
+  §6.1 journal writer resolves the identity through a
+  **read-without-create** accessor, which reports "no identity" rather
+  than creating an absent salt, so its records carry an empty identity
+  until the tracker's first `prime` — an accessor that created
+  the salt would make every verb a salt-creating verb and this sentence
+  false (amendment `the-binary-keeps-a-journal-of-every-invocation`,
+  task **#253**).
   Per-tracker rather than per-machine because the file lives inside the
   tracker: two trackers on one machine hold two independent salts, which
   costs nothing here — the path half already separates them — and is
@@ -4564,6 +4647,15 @@ apostrophe).
 - Repo-tracked hooks execute on the committer's machine once activated —
   informed per-machine step (§9).
 - `load` treats all dump content as untrusted (§8.5).
+- The §6.1 **journal is local, untracked and project-touching**: it
+  records flag values, positionals, refusal messages and the repository
+  directory's basename, so it holds whatever was typed. It never enters
+  `dump.sql`, `STATE.md` or any tracked file, and never
+  records an absolute path, an environment variable's value, the
+  instance salt or a verb's output — so the bullet above stays true of
+  it. It is the owner's to read, to delete (`telemetry clear`) and to
+  export whole; a redaction door is deferred (§17), so an export is
+  reviewed by hand as a public dump is.
 
 ## 15. Decision log
 
@@ -4935,3 +5027,15 @@ ASC) · epic reopen (never — post-close work is V-rows; a revived goal is a
 new epic) · a curated human roadmap/changelog view beyond STATE.md ·
 first-class references to external trackers or suffixed id schemes (they live
 in notes) · multi-writer anything (never, by thesis).
+
+Deferred by `the-binary-keeps-a-journal-of-every-invocation` (§6.1), so
+the boundary is read rather than inferred: the **anonymised aggregate
+layer** — a closed-vocabulary `telemetry export --redact` with a
+redaction test, and `telemetry report` computing the signature catalogue
+— until adopters other than the author exist; a **built-in journal
+loader**, until the record shape has stopped moving (`sqlite-utils`
+serves meanwhile); and a **debug or trace tier**, which would break the
+journal's size budget — a verb's internals go to a separate file behind
+a separate flag, never into the journal. `stats` above reports over
+tracker rows and `telemetry` over invocations, so that deferral is not
+violated here.

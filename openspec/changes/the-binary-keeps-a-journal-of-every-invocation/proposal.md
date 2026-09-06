@@ -357,7 +357,8 @@ the golden and the installed copy).
 
 ## Status
 
-**ACCEPTED 2026-09-06; not yet applied.** Size class: **full**.
+**ACCEPTED 2026-09-06; applied — see the applying commit.** Size class:
+**full**.
 
 Review tier under `.claude/critic-lenses.md` §0: **FULL** — the change
 touches hooks and scaffold templates (that row's "code, scripts, hooks")
