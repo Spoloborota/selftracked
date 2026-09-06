@@ -1,0 +1,20 @@
+# Change proposals
+
+A deviation from `docs/v0-spec.md` travels as one directory under
+`changes/<name>/` holding exactly one `proposal.md`; the four parts it
+carries and the flow around it are non-negotiable 1 of `.claude/CLAUDE.md`.
+This file holds the one rule that is read only while a proposal is being
+drafted.
+
+## Size class
+
+A proposal declares its size class before the edit and names it in the
+applying commit's title:
+
+- **light** — at most 4 KB: the before/after, a one-line rationale and the
+  ratification quote — for a wording change that alters no rule, threshold
+  or criterion.
+- **full** — at most 16 KB — otherwise.
+
+A light proposal whose applying commit touches code or tests was
+misclassed: redo it as full.
