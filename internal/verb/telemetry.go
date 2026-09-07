@@ -1,0 +1,301 @@
+package verb
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/instance"
+	"github.com/Spoloborota/selftracked/internal/telemetry"
+)
+
+// defaultTailLimit is how many records `telemetry tail` prints unasked. It
+// is a screenful, and it is what bounds the read: the journal is never read
+// whole, so the limit is what decides how many day files are opened at all.
+const defaultTailLimit = 20
+
+// TelemetryVerb returns §6.2's `telemetry` family: the reader's and the
+// owner's door onto §6.1's invocation journal. None of its subs writes a
+// tracker row or opens the database — `on`, `off` and `clear` write
+// per-machine gitignored state and nothing else — so the family stays
+// read-only in the sense §6.1's rule uses.
+//
+// Every sub refuses outside a tracker exactly as `gate skip-mark` does: the
+// journal lives inside `.selftracked/`, so a directory without one has no
+// journal to report on, and answering with an empty status would describe a
+// tracker that is not there.
+func TelemetryVerb() cli.Verb {
+	var since, verbFilter string
+	var limit int
+
+	return cli.Verb{Name: nameTelemetry, Subs: []cli.Sub{
+		{
+			Name: "status", Arity: 0, Usage: "telemetry status [--json]",
+			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error { return telemetryStatus(e) },
+		},
+		{
+			Name: "on", Arity: 0, Usage: "telemetry on [--json]",
+			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error { return telemetrySwitch(e, true) },
+		},
+		{
+			Name: "off", Arity: 0, Usage: "telemetry off [--json]",
+			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error { return telemetrySwitch(e, false) },
+		},
+		{
+			Name: subPath, Arity: 0, Usage: "telemetry path [--json]",
+			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error { return telemetryPath(e) },
+		},
+		{
+			Name: "clear", Arity: 0, Usage: "telemetry clear [--json]",
+			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error { return telemetryClear(e) },
+		},
+		{
+			Name: "tail", Arity: 0,
+			Usage: "telemetry tail [--since REF] [--verb V] [--limit N] [--json]",
+			Flags: func(fs *flag.FlagSet) {
+				fs.StringVar(&since, "since", "", "only days at or after this RFC3339 timestamp or YYYY-MM-DD date")
+				fs.StringVar(&verbFilter, "verb", "", "only records of this verb")
+				fs.IntVar(&limit, "limit", defaultTailLimit, "how many records to print")
+			},
+			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
+				return telemetryTail(e, since, verbFilter, limit)
+			},
+		},
+	}}
+}
+
+// nameTelemetry is the family's one spelling, named by the registration and
+// by every refusal below. subPath is the same for the `path` sub, whose
+// name is also the key its --json document answers under.
+const (
+	nameTelemetry = "telemetry"
+	subPath       = "path"
+)
+
+// requireJournalHome is the family's shared refusal, `gate skip-mark`'s
+// verbatim: the instance directory must exist, and the advice half walks
+// like every other §6.1 resolution site rather than proposing an `init`
+// that would create a nested tracker.
+func requireJournalHome() error {
+	if _, err := os.Stat(instanceDir); err != nil {
+		return &cli.CodedError{
+			Code:    codeNotFound,
+			Message: instance.NotFoundMessage(instanceDir),
+			Status:  refusal,
+		}
+	}
+
+	return nil
+}
+
+// telemetryStatus reports the writer's state, including the one thing a
+// broken writer cannot report about itself: whether the append it would
+// make can be made. The probe is performed at the moment of asking (§6.2) —
+// a cached or inferred answer is exactly the answer that is wrong when it
+// matters.
+func telemetryStatus(e *cli.Env) error {
+	if err := requireJournalHome(); err != nil {
+		return err
+	}
+	reason := telemetry.Disabled()
+	enabled := reason == telemetry.ReasonNone
+	writable := telemetry.Probe()
+	if e.JSON {
+		return printJSON(e, map[string]any{
+			"enabled": enabled, "disabled_by": reason, "writable": writable, subPath: telemetry.Dir(),
+		})
+	}
+	_, _ = fmt.Fprintf(e.Stdout, "enabled: %t\ndisabled_by: %s\nwritable: %t\npath: %s\n",
+		enabled, reason, writable, telemetry.Dir())
+
+	return nil
+}
+
+// telemetrySwitch sets the persisted switch. It states the state it leaves
+// behind rather than what it changed: `telemetry off` twice is not an
+// error, and a caller reading the second line wants the state, not the
+// diff.
+func telemetrySwitch(e *cli.Env, on bool) error {
+	if err := requireJournalHome(); err != nil {
+		return err
+	}
+	state, turn := telemetry.ReasonMarker, telemetry.TurnOff
+	if on {
+		state, turn = "on", telemetry.TurnOn
+	}
+	if err := turn(); err != nil {
+		// Unclassified, so §6.1's mapper gives it the environment exit: a
+		// switch that could not be written is a filesystem fact, never a
+		// caller's mistake.
+		return fmt.Errorf("telemetry %s: %w", state, err)
+	}
+	if e.JSON {
+		return printJSON(e, map[string]any{jsonActionKey: state, "enabled": on})
+	}
+	_, _ = fmt.Fprintf(e.Stdout, "telemetry: %s\n", state)
+
+	return nil
+}
+
+// telemetryPath prints the journal directory, relative — §14 keeps an
+// absolute path off this surface as firmly as it keeps one out of a record.
+func telemetryPath(e *cli.Env) error {
+	if err := requireJournalHome(); err != nil {
+		return err
+	}
+	if e.JSON {
+		return printJSON(e, map[string]string{subPath: telemetry.Dir()})
+	}
+	_, _ = fmt.Fprintln(e.Stdout, telemetry.Dir())
+
+	return nil
+}
+
+// telemetryClear deletes the journal's data AFTER naming it (§6.2): the
+// owner's own records are being destroyed, and a delete that printed only a
+// count would leave nobody able to say what was lost. The off marker and
+// the directory itself stay — a clear that silently re-enabled the writer
+// would be the worst kind of surprise.
+func telemetryClear(e *cli.Env) error {
+	if err := requireJournalHome(); err != nil {
+		return err
+	}
+	files, err := telemetry.DataFiles()
+	if err != nil {
+		return fmt.Errorf("telemetry clear: %w", err)
+	}
+	deleted := make([]string, 0, len(files))
+	for _, f := range files {
+		if !e.JSON {
+			_, _ = fmt.Fprintln(e.Stdout, f)
+		}
+		if err := telemetry.Remove(f); err != nil {
+			return fmt.Errorf("telemetry clear: %w", err)
+		}
+		deleted = append(deleted, f)
+	}
+	if e.JSON {
+		return printJSON(e, map[string]any{jsonActionKey: "clear", "deleted": deleted})
+	}
+
+	return nil
+}
+
+// telemetryTail prints recent records as the raw JSON lines they are
+// stored as, oldest first. Re-rendering them would put a second contract on
+// a shape §6.1 already fixes, and the reader of this output is a program.
+func telemetryTail(e *cli.Env, since, verbFilter string, limit int) error {
+	if err := requireJournalHome(); err != nil {
+		return err
+	}
+	if limit < 1 {
+		return cli.Usage("telemetry tail: --limit takes a positive count, got %d", limit)
+	}
+	lines, err := telemetry.Tail(telemetry.TailOptions{Since: since, Verb: verbFilter, Limit: limit})
+	if err != nil {
+		if errors.Is(err, telemetry.ErrSinceFormat) {
+			return cli.Usage("telemetry tail: %v", err)
+		}
+
+		return fmt.Errorf("telemetry tail: %w", err)
+	}
+	if e.JSON {
+		return printJSON(e, map[string]any{"records": rawRecords(lines)})
+	}
+	for _, line := range lines {
+		_, _ = fmt.Fprintln(e.Stdout, line)
+	}
+
+	return nil
+}
+
+// rawRecords hands the stored lines to the one §6.1 encoder unchanged. A
+// line that is not valid JSON — a torn append, a hand-edited file — is
+// dropped rather than sinking the whole document: the reader asked for the
+// records that are there.
+func rawRecords(lines []string) []json.RawMessage {
+	out := make([]json.RawMessage, 0, len(lines))
+	for _, line := range lines {
+		if json.Valid([]byte(line)) {
+			out = append(out, json.RawMessage(line))
+		}
+	}
+
+	return out
+}
+
+// publishSnapshot fills §6.1's `state` group from the connection the verb
+// already holds — never a second connection, and never the divergence check
+// or the git-shelling staleness scan, which `prime` alone records. Every
+// failure is swallowed: the snapshot is a description of the invocation,
+// and a description that cannot be taken must not change what the
+// invocation did.
+func publishSnapshot(ctx context.Context, db *sql.DB) {
+	var s telemetry.StateSnapshot
+	err := db.QueryRowContext(ctx, `SELECT
+		(SELECT COUNT(*) FROM v_ready),
+		(SELECT COUNT(*) FROM tasks WHERE status = ? AND parked = ''),
+		(SELECT COUNT(*) FROM tasks WHERE status = ?),
+		(SELECT COUNT(*) FROM tasks WHERE parked <> '')`,
+		statusTriage, statusInReview).Scan(&s.Ready, &s.Triage, &s.InReview, &s.Parked)
+	if err != nil {
+		return
+	}
+	if err := db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&s.SchemaVersion); err != nil {
+		return
+	}
+	s.ActiveEpics = activeEpicSlugs(ctx, db)
+	if st, err := os.Stat(filepath.Join(instanceDir, dbFile)); err == nil {
+		s.DBSize = st.Size()
+	}
+	telemetry.PublishState(&s)
+}
+
+// activeEpicSlugs is the snapshot's one list: which epics were live when
+// this invocation ran. Empty on any failure, for the reason above.
+func activeEpicSlugs(ctx context.Context, db *sql.DB) []string {
+	rows, err := db.QueryContext(ctx, `SELECT slug FROM epics WHERE status = ? ORDER BY slug`, epicActive)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var slug string
+		if err := rows.Scan(&slug); err != nil {
+			return nil
+		}
+		out = append(out, slug)
+	}
+	if err := rows.Err(); err != nil {
+		return nil
+	}
+
+	return out
+}
+
+// publishTouched names the entities this invocation wrote, from the events
+// rows it committed — the ids are already in §4 spelling there, so the
+// journal gains the entity join without a second vocabulary for it.
+// Duplicates are collapsed: a verb writing two events about one task
+// touched one task.
+func publishTouched(events []Event) {
+	seen := map[string]bool{}
+	ids := make([]string, 0, len(events))
+	for _, ev := range events {
+		if ev.Entity == "" || seen[ev.Entity] {
+			continue
+		}
+		seen[ev.Entity] = true
+		ids = append(ids, ev.Entity)
+	}
+	if len(ids) > 0 {
+		telemetry.PublishTouched(ids)
+	}
+}

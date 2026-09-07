@@ -1,0 +1,288 @@
+// Package telemetry is §6.1's invocation journal: ONE wide log/slog JSON
+// record per invocation, written at the single dispatcher at the process's
+// own close, never a stream of lines inside a verb. The record carries the
+// SHAPE of what happened — a count, a set of ids, a boolean — never a
+// verb's output, never an absolute path, never an environment variable's
+// value and never the instance salt (§14). Its level is derived from the
+// exit and the refusal code, never authored (§6.1). Every failure anywhere
+// in this package is swallowed: a journal that cannot be written changes no
+// verb's exit code and no verb's output, and `telemetry status` is where
+// that breakage is visible (§6.2).
+package telemetry
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"runtime"
+	"time"
+
+	"github.com/Spoloborota/selftracked/internal/instance"
+	"github.com/Spoloborota/selftracked/internal/version"
+)
+
+const (
+	// RowsAbsent is `result.rows` when the invocation reported no count.
+	// The field is then OMITTED rather than written as zero: a verb that
+	// reported nothing and a verb that returned an empty list are different
+	// facts, and a journal that spells them the same way fabricates one.
+	RowsAbsent = -1
+
+	// UnknownVerb is `cmd.verb` when the caller named a verb that does not
+	// exist. The mistyped token itself is deliberately NOT recorded: the
+	// journal says that a wrong token was typed, never which one, because a
+	// caller-authored token is unbounded text.
+	UnknownVerb = "<unknown>"
+
+	// NoVerb is `cmd.verb` when the caller named no verb at all.
+	NoVerb = "<none>"
+
+	// HelpVerb is `cmd.verb` when the invocation was served usage rather
+	// than a verb.
+	HelpVerb = "<help>"
+
+	// CodeUsage is the refusal code that makes an invocation caller-authored:
+	// it decides both the WARN half of exit 2 and whether argv is recorded.
+	CodeUsage = "usage"
+
+	// recordMessage is the slog message every record carries. slog's shape
+	// requires one; the payload lives in the seven groups beside it.
+	recordMessage = "invocation"
+
+	// idBytes of crypto/rand, hex-encoded: the record id, unique per
+	// invocation, so mid-run records could later join on it.
+	idBytes = 8
+
+	millisecond = int64(time.Millisecond)
+)
+
+// StateSnapshot is the §6.1 `state` group: the frontier as the verb's own
+// connection saw it. It is ABSENT — the group omitted entirely — on every
+// invocation that opened no database, and it never carries the divergence
+// check or the git-shelling staleness scan, which `prime` alone records.
+type StateSnapshot struct {
+	Ready         int
+	Triage        int
+	InReview      int
+	Stale         int
+	Parked        int
+	ActiveEpics   []string
+	SchemaVersion int
+	DBSize        int64
+}
+
+// Record is one invocation as the journal describes it. The dispatcher
+// fills it as the invocation resolves; nothing here is authored by a verb.
+type Record struct {
+	ID          string
+	Start       time.Time
+	Duration    time.Duration
+	Verb        string
+	Sub         string
+	Positionals []string
+	Flags       map[string]string
+	// Argv is the invocation's own argv. It reaches the record only when
+	// the code is `usage` or the verb is unknown (owner ruling J-2): on a
+	// shape violation the tokens ARE the finding, and on every other
+	// invocation they are already covered by verb, sub, positionals and
+	// flags.
+	Argv    []string
+	Exit    int
+	Code    string
+	Message string
+	Rows    int
+	Touched []string
+	State   *StateSnapshot
+}
+
+// Begin captures what only the START of an invocation knows and hands back
+// the record the dispatcher fills in. It opens no file and reads no
+// tracker: a disabled journal costs one time stamp and eight random bytes.
+func Begin() *Record {
+	return &Record{
+		ID:          newID(),
+		Start:       time.Now().UTC(),
+		Duration:    0,
+		Verb:        "",
+		Sub:         "",
+		Positionals: nil,
+		Flags:       nil,
+		Argv:        nil,
+		Exit:        0,
+		Code:        "",
+		Message:     "",
+		Rows:        RowsAbsent,
+		Touched:     nil,
+		State:       nil,
+	}
+}
+
+// Close stamps the outcome and appends the record. It returns nothing and
+// cannot fail in any way the caller could observe — §6.1's fail-open rule
+// is absolute, so the whole write sits behind this package's own recover.
+func (r *Record) Close(exit int, code, message string) {
+	r.Duration = time.Since(r.Start)
+	r.Exit, r.Code, r.Message = exit, code, message
+	write(r)
+}
+
+// newID is the record's join key: 16 hex characters of cryptographic
+// randomness. A failure of the random source yields an empty id rather
+// than a predictable one — the journal records that it had none.
+func newID() string {
+	raw := make([]byte, idBytes)
+	if _, err := rand.Read(raw); err != nil {
+		return ""
+	}
+
+	return hex.EncodeToString(raw)
+}
+
+// level derives the record's severity from the exit and the refusal code,
+// which §6.1 makes the authority whenever a verb's own prose disagrees:
+// exit 0 is INFO, exit 1 and the caller-authored half of exit 2 (`usage`)
+// are WARN, and the environment/unclassified half is ERROR. Nothing below
+// INFO is ever emitted — there is no debug tier (§17).
+func (r *Record) level() slog.Level {
+	switch {
+	case r.Exit == 0:
+		return slog.LevelInfo
+	case r.Exit == exitRefusal:
+		return slog.LevelWarn
+	case r.Code == CodeUsage:
+		return slog.LevelWarn
+	default:
+		return slog.LevelError
+	}
+}
+
+// exitRefusal is §6.1's exit 1. The mapper that produces it lives in
+// internal/cli, which imports THIS package, so the number is restated here
+// rather than imported — inverting the arrow to share one constant would
+// put the dispatcher below the journal that describes it.
+const exitRefusal = 1
+
+// attrs is the record's seven groups, in the order §6.1 lists them. The
+// `state` group is omitted when the invocation opened no database; every
+// other group is always present, so a reader never has to distinguish
+// "absent" from "empty" for the fixed ones.
+func (r *Record) attrs() []slog.Attr {
+	out := []slog.Attr{
+		r.invGroup(),
+		sessionGroup(),
+		slog.Group("caller", slog.String("kind", callerKind())),
+		r.cmdGroup(),
+		r.resultGroup(),
+	}
+	if r.State != nil {
+		out = append(out, r.State.group())
+	}
+
+	return append(out, envGroup())
+}
+
+// invGroup is the invocation's own identity: who ran, where, on what build.
+// `repo` is the working directory's BASENAME and never a path (§14), and
+// `inst` comes from the read-without-create accessor, so a tracker whose
+// first `prime` has not run yet is journalled with an empty identity rather
+// than having its salt created by a write it never asked for.
+func (r *Record) invGroup() slog.Attr {
+	inst, _ := instance.DigestIfSalted(instanceDirName)
+
+	return slog.Group("inv",
+		slog.String("id", r.ID),
+		slog.String("start", r.Start.UTC().Format(time.RFC3339)),
+		slog.Int64("duration_ms", r.Duration.Nanoseconds()/millisecond),
+		slog.Int("pid", os.Getpid()),
+		slog.Int("ppid", os.Getppid()),
+		slog.String("inst", inst),
+		slog.String("repo", repoBase()),
+		slog.String("build", version.Version),
+		slog.String("os", runtime.GOOS),
+		slog.String("arch", runtime.GOARCH),
+	)
+}
+
+// repoBase is the one project-naming field the journal carries (owner
+// ruling J-1): the last element of the working directory's path, never the
+// path itself. An unresolvable working directory yields an empty string.
+func repoBase() string {
+	wd, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+
+	return filepath.Base(wd)
+}
+
+// cmdGroup is what was asked for: the resolved verb and subverb, the
+// positionals, the flags that were actually SET with their values, and —
+// only on a shape violation — the argv that produced them.
+func (r *Record) cmdGroup() slog.Attr {
+	parts := []any{
+		slog.String("verb", r.Verb),
+		slog.String("sub", r.Sub),
+		slog.Any("positionals", nonNil(r.Positionals)),
+		slog.Any("flags", nonNilMap(r.Flags)),
+	}
+	if r.Code == CodeUsage || r.Verb == UnknownVerb {
+		parts = append(parts, slog.Any("argv", nonNil(r.Argv)))
+	}
+
+	return slog.Group("cmd", parts...)
+}
+
+// resultGroup is the outcome: the exit, the refusal code and the refusal
+// message exactly as it was printed. `rows` and `touched` are OMITTED when
+// the invocation reported neither — an absent count is recorded as absent,
+// never invented as zero.
+func (r *Record) resultGroup() slog.Attr {
+	parts := []any{
+		slog.Int("exit", r.Exit),
+		slog.String("code", r.Code),
+		slog.String("message", r.Message),
+	}
+	if r.Rows >= 0 {
+		parts = append(parts, slog.Int("rows", r.Rows))
+	}
+	if len(r.Touched) > 0 {
+		parts = append(parts, slog.Any("touched", r.Touched))
+	}
+
+	return slog.Group("result", parts...)
+}
+
+// group renders the frontier the verb's connection reported.
+func (s *StateSnapshot) group() slog.Attr {
+	return slog.Group("state",
+		slog.Int("ready", s.Ready),
+		slog.Int("triage", s.Triage),
+		slog.Int("in_review", s.InReview),
+		slog.Int("stale", s.Stale),
+		slog.Int("parked", s.Parked),
+		slog.Any("epics_active", nonNil(s.ActiveEpics)),
+		slog.Int("schema_version", s.SchemaVersion),
+		slog.Int64("db_bytes", s.DBSize),
+	)
+}
+
+// nonNil keeps an absent list rendering as [] rather than null, the same
+// posture §6.1's JSON surfaces already take for their empty sections.
+func nonNil(in []string) []string {
+	if in == nil {
+		return []string{}
+	}
+
+	return in
+}
+
+// nonNilMap is the same posture for the one object-valued field.
+func nonNilMap(in map[string]string) map[string]string {
+	if in == nil {
+		return map[string]string{}
+	}
+
+	return in
+}

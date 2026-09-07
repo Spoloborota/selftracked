@@ -253,7 +253,8 @@ The catalog, with signatures:
   `verify [--fast] [--quiet]` · `log <ref> [--limit N]` ·
   `stale [--since REF]` · `dump [--stdout]` · `load [--force]` · `state` ·
   `gate skip-mark` · `import --file F [--format md-table|json] [--legacy]`
-  · `init`.
+  · `telemetry status|on|off|path|clear` ·
+  `telemetry tail [--since REF] [--verb V] [--limit N]` · `init`.
 
 Configuration lives in `meta` rows edited only through `config`; there is
 no config file.

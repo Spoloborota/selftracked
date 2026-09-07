@@ -68,14 +68,47 @@ func Digest(dir string) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	// The preimage is built in a fresh buffer: append into salt's own
-	// backing array would be byte-correct today, but any later reader that
-	// retains the salt slice would be silently corrupted by it.
+	return digestOf(salt, path), true
+}
+
+// DigestIfSalted is Digest's READ-WITHOUT-CREATE variant (§11.1, amendment
+// `the-binary-keeps-a-journal-of-every-invocation`): the same 12 hex
+// characters when this tracker's salt already exists, and ok=false — with
+// nothing written — when it does not. It never calls ensureSalt.
+//
+// It exists for the §6.1 journal writer, which runs on EVERY invocation.
+// Calling Digest there would make every verb a salt-creating verb and
+// contradict §6.1's "one read-verb exception, scoped to prime alone", so
+// the writer asks this question instead and records an empty identity until
+// the tracker's first prime has created the salt.
+//
+// ok is false, exactly as it is for Digest, when the path cannot be
+// resolved or the salt cannot be read; the caller then omits the field
+// rather than downgrading to an unsalted form.
+func DigestIfSalted(dir string) (string, bool) {
+	path, ok := physicalWD()
+	if !ok {
+		return "", false
+	}
+	salt, ok, _ := readSalt(filepath.Join(dir, saltFile))
+	if !ok {
+		return "", false
+	}
+
+	return digestOf(salt, path), true
+}
+
+// digestOf is the preimage rule both accessors share, spelled once: the
+// leading 48 bits of SHA-256(salt || path), hex. The buffer is fresh — an
+// append into salt's own backing array would silently corrupt any later
+// reader that retained the slice.
+func digestOf(salt []byte, path string) string {
 	in := make([]byte, 0, len(salt)+len(path))
 	in = append(in, salt...)
 	in = append(in, path...)
 	sum := sha256.Sum256(in)
-	return hex.EncodeToString(sum[:])[:12], true
+
+	return hex.EncodeToString(sum[:])[:12]
 }
 
 // physicalWD is the digest's path half and the walk's base: the working

@@ -4,8 +4,11 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"runtime/debug"
 	"strconv"
 	"strings"
+
+	"github.com/Spoloborota/selftracked/internal/telemetry"
 )
 
 // tokenClip bounds an argv token a dispatcher refusal quotes back. It is the
@@ -37,21 +40,84 @@ func clip(s string) string {
 //	(b) flag parse errors become the JSON error object, exit 2;
 //	(c) -h/--help prints the usage line to stdout and exits 0;
 //	and the leading-dash rule: a -token is never accepted as a positional.
-func Run(r *Registry, e *Env, args []string) int {
-	err := dispatch(r, e, args)
+//
+// It is also §6.1's journal frame: this is "the single dispatcher, at the
+// process's own close" — the one place that sees the resolved verb, the
+// flags as set, the exit and the refusal message together — so the record
+// is built here and written by the deferred close below, whatever the
+// invocation did.
+//
+// That same defer RECOVERS. A panic is an unclassified failure, so it takes
+// the §6.1 environment/infrastructure exit and the mapper's own code, the
+// message is the panic value behind a `panic:` marker, and it leaves
+// through the ordinary error envelope FIRST: the caller that must parse a
+// failure is an agent, and it parses the first line. The recovered stack
+// follows on stderr AFTER that line, because a crash whose trace was
+// swallowed costs the operator the only evidence of where it happened; a
+// reader that parses the envelope has already stopped at the newline. The
+// trace stays out of the record — `result.message` keeps the panic value
+// alone, since a stack carries absolute paths §14 forbids in the journal.
+// The record is written after the outcome is known, so a panicked
+// invocation is journalled at ERROR like any other exit-2 run.
+func Run(r *Registry, e *Env, args []string) (status int) { //nolint:nonamedreturns // the recover frame rewrites it
+	telemetry.ResetPublished()
+	rec := telemetry.Begin()
+	rec.Argv = args
+	// The dispatcher installs the absent sentinel before any verb runs, so
+	// a verb that reports no row count is recorded as having reported none
+	// rather than as having produced zero rows.
+	e.Rows = RowsAbsent
+	code, message := "", ""
+	defer func() {
+		if p := recover(); p != nil {
+			status, code, message = exitInfra, codeUnclassified, fmt.Sprintf("panic: %v", p)
+			emitError(e.Stderr, code, message)
+			_, _ = e.Stderr.Write(debug.Stack())
+		}
+		closeRecord(e, rec, status, code, message)
+	}()
+	status, code, message = runOnce(r, e, args, rec)
+
+	return status
+}
+
+// runOnce is Run's body: one dispatch, and the §6.1 outcome triple the
+// envelope and the journal both read. It is split out so the recover frame
+// above wraps a single call rather than the parsing itself.
+func runOnce(r *Registry, e *Env, args []string, rec *telemetry.Record) (int, string, string) {
+	err := dispatch(r, e, args, rec)
 	if err == nil {
-		return 0
+		return 0, "", ""
 	}
 	var coded *CodedError
 	if errors.As(err, &coded) {
 		emitError(e.Stderr, coded.Code, coded.Message)
-		return coded.Status
+
+		return coded.Status, coded.Code, coded.Message
 	}
 	// A verb error without classification goes through the §6.1 mapper:
 	// constraint-family refusals exit 1, infrastructure exits 2.
 	status, errCode := classify(err)
 	emitError(e.Stderr, errCode, err.Error())
-	return status
+
+	return status, errCode, err.Error()
+}
+
+// closeRecord finishes the record with what the invocation reported. The
+// verb layer publishes the `state` snapshot and the touched ids from the
+// connection it held; a verb that filled Env directly overrides that, which
+// is how a door with a natural row count or a naturally named entity
+// reports one.
+func closeRecord(e *Env, rec *telemetry.Record, status int, code, message string) {
+	state, touched := telemetry.Published()
+	if e.State != nil {
+		state = e.State
+	}
+	if len(e.Touched) > 0 {
+		touched = e.Touched
+	}
+	rec.State, rec.Touched, rec.Rows = state, touched, e.Rows
+	rec.Close(status, code, message)
 }
 
 const (
@@ -61,24 +127,41 @@ const (
 
 func isHelpToken(tok string) bool { return tok == helpShort || tok == helpLong }
 
-func dispatch(r *Registry, e *Env, args []string) error {
+// dispatch resolves the invocation and runs it, filling the journal record
+// as each part of it becomes known: the verb once resolved, the subverb,
+// the positionals, and the flags that were actually SET. A token that
+// names no verb is recorded as `<unknown>` and never quoted into the
+// record — the journal states that a wrong token was typed, never which,
+// because a caller-authored token is unbounded text (§14).
+func dispatch(r *Registry, e *Env, args []string, rec *telemetry.Record) error {
 	verb, rest, done, err := resolveVerb(r, e, args)
-	if done || err != nil {
+	if done {
+		rec.Verb = telemetry.HelpVerb
+
+		return nil
+	}
+	if err != nil {
+		rec.Verb = unresolved(args)
+
 		return err
 	}
+	rec.Verb = verb.Name
 	sub, rest, done, err := resolveSub(e, verb, rest)
 	if done || err != nil {
 		return err
 	}
+	rec.Sub = sub.Name
 	pos, remainder, done, err := splitPositionals(e, verb, sub, rest)
 	if done || err != nil {
 		return err
 	}
+	rec.Positionals = pos
 
 	fs, done, err := parseFlags(e, verb, sub, remainder)
 	if done || err != nil {
 		return err
 	}
+	rec.Flags = flagsAsSet(fs)
 
 	// §6.1: every verb begins with the version gate — refusal, migration
 	// escalation, or pass — before any verb code and before the §8.4
@@ -88,6 +171,29 @@ func dispatch(r *Registry, e *Env, args []string) error {
 	}
 
 	return runSub(e, verb, sub, pos, fs)
+}
+
+// unresolved names the verb of an invocation that resolved none: an empty
+// argv asked for nothing, anything else asked for a verb that does not
+// exist.
+func unresolved(args []string) string {
+	if len(args) == 0 {
+		return telemetry.NoVerb
+	}
+
+	return telemetry.UnknownVerb
+}
+
+// flagsAsSet is the `cmd.flags` group: the flags the caller EXPLICITLY set,
+// with their values, which is what fs.Visit walks (fs.VisitAll would report
+// every registered flag's default and say nothing about the invocation).
+// The values are the owner's own words — `--gate 'make gates'` is the half
+// of a record a prompt fix is written from (owner ruling J-1).
+func flagsAsSet(fs *flag.FlagSet) map[string]string {
+	set := map[string]string{}
+	fs.Visit(func(f *flag.Flag) { set[f.Name] = f.Value.String() })
+
+	return set
 }
 
 // runSub is the last two steps, kept together because they are one rule read

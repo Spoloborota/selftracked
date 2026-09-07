@@ -140,6 +140,18 @@ func scriptSteps() []step {
 		{covers: "import", args: []string{"import", "--file", "corpus.json"}},
 		{covers: "load", args: []string{"load", "--force"}},
 
+		// The journal family. It writes no tracker row, so it sits after
+		// the derived-file surfaces without disturbing them; `off` and
+		// `on` are driven in that order so the sweep leaves the writer as
+		// it found it, and `clear` runs before `tail`, which then reports
+		// on whatever the sweep's own invocations have appended since.
+		{covers: "telemetry status", args: []string{"telemetry", "status"}},
+		{covers: "telemetry path", args: []string{"telemetry", "path"}},
+		{covers: "telemetry off", args: []string{"telemetry", "off"}},
+		{covers: "telemetry on", args: []string{"telemetry", "on"}},
+		{covers: "telemetry clear", args: []string{"telemetry", "clear"}},
+		{covers: "telemetry tail", args: []string{"telemetry", "tail", "--limit", "5"}},
+
 		// The marker verb runs last: it leaves a pending skip for the next
 		// write to convert, and there is no next write.
 		{covers: "gate skip-mark", args: []string{"gate", "skip-mark"}},

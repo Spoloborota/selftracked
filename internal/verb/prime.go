@@ -20,6 +20,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/ref"
 	"github.com/Spoloborota/selftracked/internal/rules"
 	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/telemetry"
 	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
@@ -187,6 +188,13 @@ func primeRun(e *cli.Env) error {
 	// computation omits the field (§11.1); it never sinks prime.
 	if id, ok := instance.Digest(instanceDir); ok {
 		out.Instance = id
+	}
+	// The one field §6.1's `state` group cannot take from a connection: the
+	// staleness scan shells out to git, and only prime is licensed to run
+	// it. prime has already paid for it here, so the snapshot the pipeline
+	// published is completed from the payload rather than re-derived.
+	if snap, _ := telemetry.Published(); snap != nil {
+		snap.Stale = out.Totals.Stale
 	}
 	if e.JSON {
 		return printJSON(e, out)

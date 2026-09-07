@@ -204,6 +204,12 @@ func Write(ctx context.Context, mutate func(tx *sql.Tx) ([]Event, error)) error 
 			return err
 		}
 	}
+	// §6.1's journal reads the frontier from the connection the verb
+	// already holds. It runs after the commit, so the snapshot describes
+	// what this invocation left behind, and it changes nothing: a failure
+	// inside it is swallowed there.
+	publishSnapshot(ctx, db)
+
 	return regenerateDerived(ctx, db)
 }
 
@@ -253,6 +259,10 @@ func mutateInTx(ctx context.Context, db *sql.DB, mutate func(tx *sql.Tx) ([]Even
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
+	// The committed events name what this invocation touched; §6.1's
+	// journal records those ids and nothing else about the mutation.
+	publishTouched(events)
+
 	return nil
 }
 
@@ -314,7 +324,14 @@ func Read(ctx context.Context, body func(ctx context.Context, db *sql.DB) error)
 		return fmt.Errorf("open read-only: %w", err)
 	}
 	defer func() { _ = db.Close() }()
-	return body(ctx, db)
+	err = body(ctx, db)
+	// The same §6.1 snapshot the write pipeline publishes, from the
+	// read-only connection this verb already holds — taken whether the body
+	// succeeded or refused, because a refusal's frontier is exactly the
+	// context that explains it.
+	publishSnapshot(ctx, db)
+
+	return err
 }
 
 // The three §3.1 read-transaction sites in this package: prime's divergence

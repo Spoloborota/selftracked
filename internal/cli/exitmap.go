@@ -18,6 +18,13 @@ const (
 	exitRefusal = 1
 	exitInfra   = 2
 
+	// codeUnclassified is the token this mapper gives a failure nobody
+	// classified — and, with it, the token the dispatcher's panic frame
+	// carries: a panic is precisely an unexplained failure, and giving it a
+	// code of its own would let a caller script around the one class §6.1
+	// says must never masquerade as anything narrower.
+	codeUnclassified = "error"
+
 	// SQLite primary codes (rescode.html). The extended code's low byte is
 	// its primary family.
 	sqlitePrimaryMask = 0xff
@@ -46,5 +53,5 @@ func classify(err error) (int, string) {
 		}
 		return exitInfra, "sqlite"
 	}
-	return exitInfra, "error"
+	return exitInfra, codeUnclassified
 }

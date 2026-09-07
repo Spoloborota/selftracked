@@ -13,6 +13,8 @@ import (
 	"io"
 	"sort"
 	"strings"
+
+	"github.com/Spoloborota/selftracked/internal/telemetry"
 )
 
 // Env is where a verb's output goes and where it runs. Tests substitute
@@ -28,7 +30,30 @@ type Env struct {
 	// one verb that reports it in JSON — prime (§11.1). Empty on every
 	// invocation that did not migrate.
 	Migrated string
+
+	// The three carriers §6.1's journal reads at the close of an
+	// invocation. They are the verb's to fill and nothing else's: no verb
+	// reads them, no output depends on them, and a verb that fills none is
+	// recorded as having reported none.
+	//
+	// Rows is the row count of the verb's primary output; RowsAbsent — the
+	// value the dispatcher installs before every verb — means "not
+	// reported", which is a different fact from zero rows.
+	Rows int
+	// Touched names the entity ids this invocation wrote, in §4 spelling.
+	Touched []string
+	// State is the frontier as the verb's own connection saw it. Nil on
+	// every invocation that opened no database, and the group is then
+	// omitted from the record rather than written as zeros.
+	State *StateSnapshot
 }
+
+// StateSnapshot is §6.1's `state` group, spelled once in internal/telemetry
+// and named here so a verb filling Env never imports the journal to do it.
+type StateSnapshot = telemetry.StateSnapshot
+
+// RowsAbsent is Env.Rows for an invocation that reported no count.
+const RowsAbsent = telemetry.RowsAbsent
 
 // Sub is one runnable (verb, subverb) pair. A verb without subverbs
 // registers exactly one Sub with an empty Name.
