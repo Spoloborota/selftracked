@@ -268,9 +268,9 @@ scratch each round:
 ```sh
 git clone --no-local /path/to/project work/local/pilot-client
 cd work/local/pilot-client
-selftracked init
-selftracked import --file ../corpus.json --format json --legacy
-selftracked verify        # the round's gate: 0 violations
+strk init
+strk import --file ../corpus.json --format json --legacy
+strk verify        # the round's gate: 0 violations
 ```
 
 A local `git clone` sets the new repository's `origin` to the **source
@@ -312,9 +312,9 @@ Only after the importer round-trips the full corpus with `verify` green:
 
 ```sh
 cd /path/to/project
-selftracked init          # detects incumbent hooks, prints the recipe
-selftracked import --file corpus.json --format json --legacy
-selftracked verify
+strk init          # detects incumbent hooks, prints the recipe
+strk import --file corpus.json --format json --legacy
+strk verify
 ```
 
 Then chain the hooks per the printed recipe (subprocess calls added to
@@ -324,13 +324,13 @@ passes end to end.
 Then record what you chose and check it:
 
 ```sh
-selftracked config set adopt.hooks_mode chained     # or hooks_path, or none
-selftracked config set adopt.instruction_host claude_md
-selftracked config set adopt.binary_channel go_install
-selftracked config set adopt.gitignore merged
-selftracked config set adopt.sql_denial settings
-selftracked config set adopt.session_delivery settings_hook
-selftracked verify --install    # the install partition: 0 violations
+strk config set adopt.hooks_mode chained     # or hooks_path, or none
+strk config set adopt.instruction_host claude_md
+strk config set adopt.binary_channel go_install
+strk config set adopt.gitignore merged
+strk config set adopt.sql_denial settings
+strk config set adopt.session_delivery settings_hook
+strk verify --install    # the install partition: 0 violations
 ```
 
 `verify --install` is a **separate partition**, not part of the `verify` you
@@ -455,7 +455,7 @@ derived it.
 is not. Part 5 has you add a runnable criterion naming the audit document's
 path to the adoption epic, so `epic close` refuses while that document is
 missing — that is a command, and it checks **existence only**. The second is
-`selftracked verify --install`, added as a runnable criterion on the same
+`strk verify --install`, added as a runnable criterion on the same
 epic: it exits 0 only when every `adopt.*` choice is recorded and none is
 contradicted on disk, so an adoption that stopped halfway cannot close its
 own epic. It checks the **install**, not the import: it reads no tracker row,
@@ -514,7 +514,7 @@ Then make that document a close condition. On the adoption epic, **before the
 import story closes**:
 
 ```sh
-selftracked criteria add <slug> --text '$ test -f docs/research/<date>-import-fidelity-audit.md'
+strk criteria add <slug> --text '$ test -f docs/research/<date>-import-fidelity-audit.md'
 ```
 
 `criteria check` executes every criterion whose text starts with `$ `, and

@@ -22,7 +22,7 @@ cd commitmsg
 exec git init
 cp $WORK/incumbent.sh .git/hooks/commit-msg
 chmod 755 .git/hooks/commit-msg
-expectexit 0 selftracked init
+expectexit 0 strk init
 ! stdout 'git config core\.hooksPath \.selftracked/hooks'
 stdout 'already runs git hooks; repointing core\.hooksPath would disable them'
 stdout '\[ ! -x \.selftracked/hooks/pre-commit \] \|\| \.selftracked/hooks/pre-commit \|\| exit \$\?'
@@ -39,7 +39,7 @@ cd preparecommitmsg
 exec git init
 cp $WORK/incumbent.sh .git/hooks/prepare-commit-msg
 chmod 755 .git/hooks/prepare-commit-msg
-expectexit 0 selftracked init
+expectexit 0 strk init
 ! stdout 'git config core\.hooksPath \.selftracked/hooks'
 stdout 'already runs git hooks; repointing core\.hooksPath would disable them'
 stdout '\[ ! -x \.selftracked/hooks/pre-commit \] \|\| \.selftracked/hooks/pre-commit \|\| exit \$\?'
@@ -55,7 +55,7 @@ cd prepush
 exec git init
 cp $WORK/incumbent.sh .git/hooks/pre-push
 chmod 755 .git/hooks/pre-push
-expectexit 0 selftracked init
+expectexit 0 strk init
 ! stdout 'git config core\.hooksPath \.selftracked/hooks'
 stdout 'already runs git hooks; repointing core\.hooksPath would disable them'
 stdout '\[ ! -x \.selftracked/hooks/pre-commit \] \|\| \.selftracked/hooks/pre-commit \|\| exit \$\?'
@@ -74,7 +74,7 @@ exec git init
 cp $WORK/incumbent.sh .git/hooks/commit-msg.sample
 cp $WORK/incumbent.sh .git/hooks/pre-push.sample
 cp $WORK/incumbent.sh .git/hooks/README
-expectexit 0 selftracked init
+expectexit 0 strk init
 stdout 'git config core\.hooksPath \.selftracked/hooks'
 ! stdout 'already runs git hooks'
 cd ..

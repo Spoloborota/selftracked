@@ -16,14 +16,14 @@
 exec git init
 exec git config user.email importer@test.invalid
 exec git config user.name importer
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # Two real commits with forged author dates, oldest first.
 exec sh -c 'echo one > f1 && git add f1 && GIT_AUTHOR_DATE=2026-01-01T00:00:00+00:00 GIT_COMMITTER_DATE=2026-01-01T00:00:00+00:00 git commit -q -m c1'
 exec sh -c 'echo two > f2 && git add f2 && GIT_AUTHOR_DATE=2026-01-03T00:00:00+00:00 GIT_COMMITTER_DATE=2026-01-03T00:00:00+00:00 git commit -q -m c2'
 exec sh -c 'sed "s/SHA2/$(git rev-parse HEAD)/; s/SHA1/$(git rev-parse HEAD~1)/" corpus.tmpl > corpus.json'
 
-expectexit 0 selftracked import --file corpus.json
+expectexit 0 strk import --file corpus.json
 
 # Row 1 — `<resolvable>..deadbee`. The left end resolves, so git dates the row
 # and outranks the explicit field, which is a different calendar day: the
@@ -45,7 +45,7 @@ grep 'INSERT INTO worklog .*VALUES \(.rb., 1, .S1., .2026-01-03T00:00:00Z.' .sel
 
 # The typo endpoint keeps its own consequence: full verify is red on R5, which
 # is the point of storing it verbatim instead of rewriting it to `legacy:`.
-expectexit 1 selftracked verify
+expectexit 1 strk verify
 stdout 'FAIL R5'
 
 -- corpus.tmpl --

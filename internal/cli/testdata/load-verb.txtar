@@ -2,26 +2,26 @@
 # load rebuilds the database from dump text through the whitelist parser.
 
 # Nothing to load yet.
-expectexit 1 selftracked load
+expectexit 1 strk load
 stderr '"code":"not-found"'
 
 seeddb
-expectexit 0 selftracked dump
+expectexit 0 strk dump
 
 # The database exists: plain load refuses; --force replaces after the
 # discard summary (stderr), and the result serializes byte-identically.
-expectexit 1 selftracked load
+expectexit 1 strk load
 stderr '"code":"exists"'
-expectexit 0 selftracked load --force
+expectexit 0 strk load --force
 stderr 'discarding local database:'
 stdout 'loaded'
-expectexit 0 selftracked dump --stdout
+expectexit 0 strk dump --stdout
 cp stdout after.out
 cmp after.out .selftracked/dump.sql
 
 # A fresh clone: dump.sql present, no database — plain load works.
 rm .selftracked/db.sqlite
-expectexit 0 selftracked load
+expectexit 0 strk load
 stdout 'loaded'
 exists .selftracked/db.sqlite
 
@@ -30,6 +30,6 @@ rm .selftracked/db.sqlite
 cp .selftracked/dump.sql good.sql
 exec sed s/append-only/append-onlY/ good.sql
 cp stdout .selftracked/dump.sql
-expectexit 2 selftracked load
+expectexit 2 strk load
 stderr '"code":"refused"'
 ! exists .selftracked/db.sqlite

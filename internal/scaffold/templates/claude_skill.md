@@ -5,7 +5,7 @@ description: The selftracked working loop — how to prime, refine the backlog, 
 
 # The selftracked working loop
 
-1. **`prime`.** Run `selftracked prime --json`. If it reports
+1. **`prime`.** Run `strk prime --json`. If it reports
    `dump_divergence: true`, stop — do not write over a diverged
    tracker. PROMPT.md's "Reconciling dump divergence" (§8.4) is the
    full procedure; this step defers to it rather than restating it.

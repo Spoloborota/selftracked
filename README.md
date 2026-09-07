@@ -71,25 +71,24 @@ there — a stated limitation (spec §9).
 Install (Go 1.25+):
 
 ```sh
-go install github.com/Spoloborota/selftracked/cmd/selftracked@latest
+go install github.com/Spoloborota/selftracked/cmd/strk@latest
 ```
 
 There is no tagged release yet, so `@latest` means the latest commit; to
 pin, replace it with a commit sha.
 
-Or build from a clone: `make binaries` → `bin/selftracked` and `bin/strk`,
-the same binary under its short name (`go install` builds only the long
-one).
+Or build from a clone: `make binaries` → `bin/strk`. There is one binary and
+one name: no alias is built, installed or accepted.
 
 ```sh
 cd your-repo
-selftracked init                        # scaffold + hook activation advice
-selftracked create --title "first task"
-selftracked prime                       # what a session reads at start
-selftracked verify                      # the integrity engine
+strk init                        # scaffold + hook activation advice
+strk create --title "first task"
+strk prime                       # what a session reads at start
+strk verify                      # the integrity engine
 ```
 
-Every verb takes `--json`; `selftracked <verb> --help` prints its signature.
+Every verb takes `--json`; `strk <verb> --help` prints its signature.
 
 ### One writer at a time
 
@@ -97,11 +96,11 @@ The tracker is a single-writer store by thesis: one live database per
 machine, one deterministic dump tracked in git, and no merge driver for
 `dump.sql` ships or is planned (spec §16 non-goals). Two branches that both
 write the tracker and then merge surface loudly by construction — a textual
-conflict in `dump.sql`, or a duplicate-key refusal from `selftracked load`.
+conflict in `dump.sql`, or a duplicate-key refusal from `strk load`.
 
 That loudness has a sharp edge: git's own conflict tooling can bypass it.
 Resolving a merge with `git merge -X ours`, or by hand-deleting one side's
-block, produces a clean merge with no conflict at all — and `selftracked
+block, produces a clean merge with no conflict at all — and `strk
 verify` then passes, because it only checks the dump's internal consistency
 and has nothing left to compare the discarded branch's rows against.
 
@@ -121,13 +120,13 @@ after `init`, as a space-separated list of `case`-style patterns (`*` spans
 `/`, so `dir/**` matches everything beneath `dir`):
 
 ```sh
-selftracked config set production_globs "src/** lib/**"
+strk config set production_globs "src/** lib/**"
 ```
 
 Starting points: Go `internal/** cmd/**` (the default); Python `src/**`
 or `<package>/**`; TypeScript/JavaScript `src/** lib/**`; Rust `src/**`;
 Java/Kotlin `src/main/**`; a docs-only repository `docs/**`. The hook is
-warn-only and best-effort (spec §9); `selftracked config ls` shows the
+warn-only and best-effort (spec §9); `strk config ls` shows the
 value in force.
 
 ### Repositories with several subprojects
@@ -144,18 +143,18 @@ class you never scope keeps the default (unscoped) root for everything
 else:
 
 ```sh
-selftracked paths set research@billing docs/billing/research
-selftracked paths set research@auth docs/auth/research
+strk paths set research@billing docs/billing/research
+strk paths set research@auth docs/auth/research
 ```
 
-`selftracked paths ls` prints both rows alongside any unscoped ones.
+`strk paths ls` prints both rows alongside any unscoped ones.
 
 References into a scoped root use the scoped form `class@scope:relpath`
 (spec §4) wherever an artifact reference is accepted, for example when
 linking a task to its home document:
 
 ```sh
-selftracked link 42 research@billing:2026-09-07-refund-window.md --role home
+strk link 42 research@billing:2026-09-07-refund-window.md --role home
 ```
 
 The other side of a multi-subproject setup — importing an existing
@@ -222,7 +221,7 @@ document is still theirs to keep.
    files above were tracked (the generated docs, the `.claude/` pieces,
    `.selftracked/dump.sql`) plus the edited `.gitignore`.
 
-7. Optional: remove the binary itself — `rm "$(command -v selftracked)"` or
+7. Optional: remove the binary itself — `rm "$(command -v strk)"` or
    `go clean -i`.
 
 The tracker's history stays recoverable from git as long as

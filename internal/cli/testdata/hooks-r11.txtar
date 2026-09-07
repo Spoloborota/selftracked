@@ -5,14 +5,14 @@
 # ours and R11 goes silent.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # Generated, not activated: R11 fires (advisory — verify still exits 0).
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout 'warn R11'
 
 # Activate the gate on this machine: the effective hook location becomes
 # .selftracked/hooks, which R11 recognizes as chained.
 exec git config core.hooksPath .selftracked/hooks
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 ! stdout 'R11'

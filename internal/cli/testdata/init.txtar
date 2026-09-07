@@ -7,10 +7,10 @@ exec git init
 # A fresh init succeeds and immediately verifies green (INV-402/493). On a
 # clean repo init prints the takeover command (INV-419); the hooks are now
 # generated but inactive until the owner activates them, so verify stays 0.
-expectexit 0 selftracked init
+expectexit 0 strk init
 stdout 'initialized selftracked'
 stdout 'git config core.hooksPath \.selftracked/hooks'
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 
 # Layout (§9): the tracked surface, the generated docs, and the tracked
 # hooks exist (INV-396/399/400/401).
@@ -41,18 +41,18 @@ exists docs/research
 
 # Re-init without --force refuses (INV-188); with --force it refreshes
 # (the database is preserved — see the Go test).
-expectexit 1 selftracked init
+expectexit 1 strk init
 stderr 'already exists'
-expectexit 0 selftracked init --force
+expectexit 0 strk init --force
 
 # A clone — tracked dump.sql, no local db.sqlite — must refuse and point at
 # load rather than overwrite the tracked state, even with --force.
 mkdir clone/.selftracked
 cp clonedump.txt clone/.selftracked/dump.sql
 cd clone
-expectexit 1 selftracked init
-stderr 'run selftracked load'
-expectexit 1 selftracked init --force
+expectexit 1 strk init
+stderr 'run strk load'
+expectexit 1 strk init --force
 grep 'tracked state to keep' .selftracked/dump.sql
 cd ..
 

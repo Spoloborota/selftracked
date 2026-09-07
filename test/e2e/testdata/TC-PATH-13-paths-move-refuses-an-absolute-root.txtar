@@ -4,17 +4,17 @@
 # control-character gate.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 1 selftracked paths move research /var/tmp/x
+expectexit 1 strk paths move research /var/tmp/x
 stderr '"code":"containment"'
 stderr 'ROOT .*/var/tmp/x.* is absolute'
 
 # Root unchanged, and no move note on stderr: the refusal precedes the
 # transaction, so nothing was moved and nothing was said about files.
-expectexit 0 selftracked paths ls
+expectexit 0 strk paths ls
 stdout 'research -> docs/research'
 ! stderr 'files stayed at'
 
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'

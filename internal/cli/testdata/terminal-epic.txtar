@@ -22,66 +22,66 @@ exec git commit -qm seed
 # Build a closeable epic: two stories, one runnable criterion that passes,
 # and a task homed to it that reaches a terminal status before the close
 # (condition 4 would block otherwise).
-expectexit 0 selftracked epic create term --goal g
-expectexit 0 selftracked criteria add term --text '$ test -f marker.flag'
-expectexit 0 selftracked epic activate term
-expectexit 0 selftracked create --title homed --status OPEN --epic term
-expectexit 0 selftracked set-status 2 DONE --note 'shipped before the close'
-expectexit 0 selftracked story add term --title s1
-expectexit 0 selftracked story add term --title s2
-expectexit 0 selftracked story ready term S1
-expectexit 0 selftracked story start term S1
+expectexit 0 strk epic create term --goal g
+expectexit 0 strk criteria add term --text '$ test -f marker.flag'
+expectexit 0 strk epic activate term
+expectexit 0 strk create --title homed --status OPEN --epic term
+expectexit 0 strk set-status 2 DONE --note 'shipped before the close'
+expectexit 0 strk story add term --title s1
+expectexit 0 strk story add term --title s2
+expectexit 0 strk story ready term S1
+expectexit 0 strk story start term S1
 # The `legacy: <why>` form, not a placeholder token: `--commits` is
 # shape-gated (amendment `worklog-commits-shape-is-gated`), and this
 # scenario's closing `verify` must stay green — R5 skips a `legacy:`
 # cell by name, where an unresolvable sha-shape would go red.
-expectexit 0 selftracked story done term S1 --commits 'legacy: manual run, no range recorded' --gate 'manual'
-expectexit 0 selftracked story dissolve term S2 --why 'not needed'
-expectexit 0 selftracked epic close term
+expectexit 0 strk story done term S1 --commits 'legacy: manual run, no range recorded' --gate 'manual'
+expectexit 0 strk story dissolve term S2 --why 'not needed'
+expectexit 0 strk epic close term
 stdout 'CLOSED'
 
 # Every write that would re-open a close condition now refuses with the
 # domain code, exit 1 (a domain refusal, not a usage error).
-expectexit 1 selftracked criteria add term --text 'late obligation'
+expectexit 1 strk criteria add term --text 'late obligation'
 stderr 'terminal'
-expectexit 1 selftracked story add term --title s3
+expectexit 1 strk story add term --title s3
 stderr 'terminal'
-expectexit 1 selftracked create --title late --status OPEN --epic term
+expectexit 1 strk create --title late --status OPEN --epic term
 stderr 'terminal'
-expectexit 1 selftracked edit epic:term --goal 'rewritten after the close'
+expectexit 1 strk edit epic:term --goal 'rewritten after the close'
 stderr 'terminal'
-expectexit 1 selftracked edit epic:term/S1 --dod 'rewritten after the close'
+expectexit 1 strk edit epic:term/S1 --dod 'rewritten after the close'
 stderr 'terminal'
 
 # The whole story lifecycle is covered by one guard, not just `add`. Five
 # transitions route through `moveStory` and `start` carries its own call;
 # `dissolve` alone is exempt, so the other four are asserted one by one —
 # a mis-scoped carve-out would unguard them silently.
-expectexit 1 selftracked story ready term S1
+expectexit 1 strk story ready term S1
 stderr 'terminal'
-expectexit 1 selftracked story start term S1
+expectexit 1 strk story start term S1
 stderr 'terminal'
-expectexit 1 selftracked story block term S1 --reason 'late block'
+expectexit 1 strk story block term S1 --reason 'late block'
 stderr 'terminal'
-expectexit 1 selftracked story unblock term S1 --resolution 'late unblock'
+expectexit 1 strk story unblock term S1 --resolution 'late unblock'
 stderr 'terminal'
-expectexit 1 selftracked story done term S1 --commits 'legacy: manual run, no range recorded' --gate manual
+expectexit 1 strk story done term S1 --commits 'legacy: manual run, no range recorded' --gate manual
 stderr 'terminal'
 
 # The carve-out does not widen the SOURCE set: dissolving an already
 # terminal story still refuses, now on the story's own state.
-expectexit 1 selftracked story dissolve term S1 --why 'S1 is already DONE'
+expectexit 1 strk story dissolve term S1 --why 'S1 is already DONE'
 stderr 'wrong-state'
 
 # criteria met refuses; the record it would rewrite is the ratified one.
-expectexit 1 selftracked criteria met term 1 --evidence 'attested late'
+expectexit 1 strk criteria met term 1 --evidence 'attested late'
 stderr 'terminal'
 
 # criteria edit refuses at the same guard and does NOT take
 # refuseTerminalEpicExcept's carve-out (amendment
 # `a-criterion-can-be-corrected`): a misworded criterion an epic already
 # closed on stays misworded, the stored row byte-identical after.
-expectexit 1 selftracked criteria edit term 1 --text '$ test -f rewritten.flag'
+expectexit 1 strk criteria edit term 1 --text '$ test -f rewritten.flag'
 stderr 'terminal'
 grep '..term., 1, .\$ test -f marker.flag., 1,' .selftracked/dump.sql
 
@@ -89,23 +89,23 @@ grep '..term., 1, .\$ test -f marker.flag., 1,' .selftracked/dump.sql
 # is legitimate - but records nothing: the close-time PASS survives even
 # when the condition now fails.
 exec rm marker.flag
-expectexit 1 selftracked criteria check term
+expectexit 1 strk criteria check term
 stdout 'criterion 1: FAIL'
 stdout 'results reported, not recorded'
 grep 'PASS test -f marker.flag' .selftracked/dump.sql
 ! grep 'FAIL test -f marker.flag' .selftracked/dump.sql
 
 # The sanctioned post-close surfaces stay open: V-rows and corrections.
-expectexit 0 selftracked worklog add term --story V-1 --state DONE --note 'post-close validation'
-expectexit 0 selftracked worklog add term --story S1 --state DONE --corrects 2 --note 'correcting the DONE row'
+expectexit 0 strk worklog add term --story V-1 --state DONE --note 'post-close validation'
+expectexit 0 strk worklog add term --story S1 --state DONE --corrects 2 --note 'correcting the DONE row'
 
 # reopen refuses while the task is homed to a terminal epic, and names
 # detach as the repair; detach itself stays open, and reopen then works.
-expectexit 1 selftracked reopen 2 --why 'needs more work'
+expectexit 1 strk reopen 2 --why 'needs more work'
 stderr 'terminal'
 stderr 'detach'
-expectexit 0 selftracked edit 2 --detach
-expectexit 0 selftracked reopen 2 --why 'needs more work'
+expectexit 0 strk edit 2 --detach
+expectexit 0 strk reopen 2 --why 'needs more work'
 stdout 'reopened'
 
 # --- the `story dissolve` carve-out (§6.4; amendment
@@ -114,8 +114,8 @@ stdout 'reopened'
 # A non-terminal story on a CLOSED epic cannot be produced by a verb — the
 # close gate forbids it. It arrives the way R16 exists to catch: a
 # children-only corpus naming an epic that is already closed (task #53).
-expectexit 0 selftracked import --legacy --file late-story.json
-expectexit 0 selftracked verify
+expectexit 0 strk import --legacy --file late-story.json
+expectexit 0 strk verify
 stdout 'closed epic term: story S3 is not terminal'
 stdout 'story dissolve term S3 --why'
 
@@ -125,29 +125,29 @@ stdout 'story dissolve term S3 --why'
 # guard wrongly exempting non-terminal stories would have passed. S3 is
 # PLANNED, a legal source for both `ready` and `block`, so nothing but the
 # terminal guard can refuse them.
-expectexit 1 selftracked story ready term S3
+expectexit 1 strk story ready term S3
 stderr 'terminal'
-expectexit 1 selftracked story block term S3 --reason 'late block'
+expectexit 1 strk story block term S3 --reason 'late block'
 stderr 'terminal'
 
 # The repair R16 names actually runs, on a CLOSED epic, and clears the
 # finding — the point of the carve-out.
-expectexit 0 selftracked story dissolve term S3 --why 'imported after the close; never worked'
+expectexit 0 strk story dissolve term S3 --why 'imported after the close; never worked'
 stdout 'DISSOLVED'
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 ! stdout 'story S3 is not terminal'
 
 # The carve-out follows PROVENANCE, not status. A DISSOLVED epic never
 # passed a close gate, so it holds no claim to restore.
-expectexit 0 selftracked epic create gone --goal g
-expectexit 0 selftracked story add gone --title s1
-expectexit 0 selftracked criteria add gone --text 'a criterion the abandonment strands'
-expectexit 0 selftracked epic dissolve gone --why 'abandoned'
-expectexit 1 selftracked story dissolve gone S1 --why 'tidy up'
+expectexit 0 strk epic create gone --goal g
+expectexit 0 strk story add gone --title s1
+expectexit 0 strk criteria add gone --text 'a criterion the abandonment strands'
+expectexit 0 strk epic dissolve gone --why 'abandoned'
+expectexit 1 strk story dissolve gone S1 --why 'tidy up'
 stderr 'terminal'
-expectexit 1 selftracked story add gone --title s2
+expectexit 1 strk story add gone --title s2
 stderr 'terminal'
-expectexit 1 selftracked criteria edit gone 1 --text 'a late correction'
+expectexit 1 strk criteria edit gone 1 --text 'a late correction'
 stderr 'terminal'
 grep '..gone., 1, .a criterion the abandonment strands., 0,' .selftracked/dump.sql
 
@@ -157,15 +157,15 @@ grep '..gone., 1, .a criterion the abandonment strands., 0,' .selftracked/dump.s
 # The two facts are asserted together because their AGREEMENT is the
 # property: a guard keyed on status rather than provenance would open a
 # write here that no finding ever names.
-expectexit 0 selftracked import --legacy --file foreign-closed.json
-expectexit 0 selftracked verify
+expectexit 0 strk import --legacy --file foreign-closed.json
+expectexit 0 strk verify
 ! stdout 'closed epic foreign'
-expectexit 1 selftracked story dissolve foreign S1 --why 'tidy up'
+expectexit 1 strk story dissolve foreign S1 --why 'tidy up'
 stderr 'terminal'
 # The correction door reads the same way: status alone closes it, so an
 # epic the corpus declared CLOSED refuses exactly as the verb-closed one
 # does, and its criterion survives the refusal unchanged.
-expectexit 1 selftracked criteria edit foreign 1 --text 'a late correction'
+expectexit 1 strk criteria edit foreign 1 --text 'a late correction'
 stderr 'terminal'
 grep '..foreign., 1, .declared by the corpus., 0,' .selftracked/dump.sql
 

@@ -12,34 +12,34 @@
 # a row the verb refuses can never be one R4 goes red on.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # A verb-closed epic — the only population V-rows are legal on.
-expectexit 0 selftracked epic create term --goal 'the closed record'
-expectexit 0 selftracked epic activate term
-expectexit 0 selftracked story add term --title s1
-expectexit 0 selftracked story add term --title s2
-expectexit 0 selftracked story dissolve term S1 --why 'not needed'
-expectexit 0 selftracked story dissolve term S2 --why 'not needed'
-expectexit 0 selftracked epic close term
+expectexit 0 strk epic create term --goal 'the closed record'
+expectexit 0 strk epic activate term
+expectexit 0 strk story add term --title s1
+expectexit 0 strk story add term --title s2
+expectexit 0 strk story dissolve term S1 --why 'not needed'
+expectexit 0 strk story dissolve term S2 --why 'not needed'
+expectexit 0 strk epic close term
 stdout 'CLOSED'
 cp .selftracked/dump.sql before.sql
 
 # The malformed shapes: refused, exit 1, nothing appended.
-expectexit 1 selftracked worklog add term --story V-abc --state DONE
+expectexit 1 strk worklog add term --story V-abc --state DONE
 stderr '^\{"error":\{"code":"usage",'
-expectexit 1 selftracked worklog add term --story V- --state DONE
+expectexit 1 strk worklog add term --story V- --state DONE
 stderr '^\{"error":\{"code":"usage",'
-expectexit 1 selftracked worklog add term --story V-1x --state DONE
+expectexit 1 strk worklog add term --story V-1x --state DONE
 stderr '^\{"error":\{"code":"usage",'
 cmp .selftracked/dump.sql before.sql
 ! grep 'V-abc' .selftracked/dump.sql
 
 # The sanctioned shape still lands, and the table stays R4-clean: verify
 # (which the commit gate runs as --fast) reports zero violations.
-expectexit 0 selftracked worklog add term --story V-1 --state DONE
+expectexit 0 strk worklog add term --story V-1 --state DONE
 stdout 'worklog row appended to term'
-expectexit 0 selftracked verify --fast
+expectexit 0 strk verify --fast
 stdout '0 violation'
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'

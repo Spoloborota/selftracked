@@ -2,12 +2,12 @@
 # and corrections of original rows.
 
 seeddb
-expectexit 0 selftracked epic create wl --goal g
-expectexit 0 selftracked epic activate wl
-expectexit 0 selftracked story add wl --title a
-expectexit 0 selftracked story add wl --title b
-expectexit 0 selftracked edit epic:wl/S1 --dod '$ true'
-expectexit 0 selftracked edit epic:wl/S2 --dod '$ true'
+expectexit 0 strk epic create wl --goal g
+expectexit 0 strk epic activate wl
+expectexit 0 strk story add wl --title a
+expectexit 0 strk story add wl --title b
+expectexit 0 strk edit epic:wl/S1 --dod '$ true'
+expectexit 0 strk edit epic:wl/S2 --dod '$ true'
 
 # An episode row is the story verbs' job, nothing else's. Both refusals
 # name the routes that apply in the epic's CURRENT state (amendment
@@ -20,61 +20,61 @@ expectexit 0 selftracked edit epic:wl/S2 --dod '$ true'
 # beside the slug, which a mutant dropping the quoting would satisfy.
 # Each is one contiguous literal spanning the head AND the route, so a
 # reordering or an interpolation between them fails the match.
-expectexit 1 selftracked worklog add wl --story S1 --state IN-PROGRESS
+expectexit 1 strk worklog add wl --story S1 --state IN-PROGRESS
 stderr 'episode rows belong to the story verbs; story \\"S1\\" of epic \\"wl\\" is PLANNED — story ready \\"wl\\" \\"S1\\", then story start \\"wl\\" \\"S1\\"'
 
 # V-rows demand a CLOSED epic — and the same state clause.
-expectexit 1 selftracked worklog add wl --story V-1 --state DONE
+expectexit 1 strk worklog add wl --story V-1 --state DONE
 stderr 'V-rows are post-close validation; epic \\"wl\\" is ACTIVE; story \\"S1\\" of epic \\"wl\\" is PLANNED — story ready \\"wl\\" \\"S1\\", then story start \\"wl\\" \\"S1\\"'
 
 # Corrections: target must exist, be original, same story, same state.
-expectexit 0 selftracked story ready wl S1
-expectexit 0 selftracked story start wl S1
-expectexit 0 selftracked story done wl S1 --commits abc1234 --gate g
-expectexit 1 selftracked worklog add wl --story S1 --state DONE --corrects 99
+expectexit 0 strk story ready wl S1
+expectexit 0 strk story start wl S1
+expectexit 0 strk story done wl S1 --commits abc1234 --gate g
+expectexit 1 strk worklog add wl --story S1 --state DONE --corrects 99
 stderr 'no worklog row 99'
-expectexit 1 selftracked worklog add wl --story S1 --state IN-PROGRESS --corrects 2
+expectexit 1 strk worklog add wl --story S1 --state IN-PROGRESS --corrects 2
 stderr 'mirrors the corrected row'
-expectexit 0 selftracked worklog add wl --story S1 --state DONE --corrects 2 --commits abc1234 --gate g --note 'true date: 2026-07-01 (git author date of abc1234)'
+expectexit 0 strk worklog add wl --story S1 --state DONE --corrects 2 --commits abc1234 --gate g --note 'true date: 2026-07-01 (git author date of abc1234)'
 grep 'true date: 2026-07-01' .selftracked/dump.sql
 
 # A correction targeting a DIFFERENT story is refused (cross-story).
-expectexit 1 selftracked worklog add wl --story S2 --state DONE --corrects 2
+expectexit 1 strk worklog add wl --story S2 --state DONE --corrects 2
 stderr 'belongs to story S1, not S2'
 
 # Correcting a correction: refused, chains cannot form.
-expectexit 1 selftracked worklog add wl --story S1 --state DONE --corrects 3
+expectexit 1 strk worklog add wl --story S1 --state DONE --corrects 3
 stderr 'itself a correction'
 
 # There is no --date flag at all (exit 2, the parser's refusal).
-expectexit 2 selftracked worklog add wl --story S1 --state DONE --date 2020-01-01
+expectexit 2 strk worklog add wl --story S1 --state DONE --date 2020-01-01
 stderr 'usage'
 
 # After the epic closes, V-rows flow.
-expectexit 0 selftracked story ready wl S2
-expectexit 0 selftracked story start wl S2
-expectexit 0 selftracked story done wl S2 --commits def4567 --gate g
-expectexit 0 selftracked epic close wl
-expectexit 0 selftracked worklog add wl --story V-1 --state DONE --note 'post-close validation run'
+expectexit 0 strk story ready wl S2
+expectexit 0 strk story start wl S2
+expectexit 0 strk story done wl S2 --commits def4567 --gate g
+expectexit 0 strk epic close wl
+expectexit 0 strk worklog add wl --story V-1 --state DONE --note 'post-close validation run'
 grep 'V-1' .selftracked/dump.sql
 
 # --- The route clause is derived from state, not appended unconditionally.
 # One epic walked through every state both refusals distinguish. Each
 # assertion is a single contiguous literal: the head and the route must be
 # adjacent, in that order, with nothing between them.
-expectexit 0 selftracked epic create rt --goal g
-expectexit 0 selftracked epic activate rt
-expectexit 0 selftracked story add rt --title one
+expectexit 0 strk epic create rt --goal g
+expectexit 0 strk epic activate rt
+expectexit 0 strk story add rt --title one
 
 # READY: story start is the whole route.
-expectexit 0 selftracked story ready rt S1
-expectexit 1 selftracked worklog add rt --story S1 --state IN-PROGRESS
+expectexit 0 strk story ready rt S1
+expectexit 1 strk worklog add rt --story S1 --state IN-PROGRESS
 stderr 'episode rows belong to the story verbs; story \\"S1\\" of epic \\"rt\\" is READY — story start \\"rt\\" \\"S1\\"'
 
 # IN-PROGRESS: the story already holds the WIP slot, so story done writes
 # the episode and the clause must NOT name another story start.
-expectexit 0 selftracked story start rt S1
-expectexit 1 selftracked worklog add rt --story S1 --state IN-PROGRESS
+expectexit 0 strk story start rt S1
+expectexit 1 strk worklog add rt --story S1 --state IN-PROGRESS
 stderr 'story \\"S1\\" of epic \\"rt\\" is IN-PROGRESS and already holds the WIP slot — story done \\"rt\\" \\"S1\\" --commits RANGE --gate G writes the episode'
 ! stderr 'story start'
 
@@ -82,13 +82,13 @@ stderr 'story \\"S1\\" of epic \\"rt\\" is IN-PROGRESS and already holds the WIP
 # S1 is PLANNED and the higher-id S2 holds the WIP slot: offering the
 # lower id would send the agent through a story ready that mutates S1 for
 # nothing and then into the wip refusal S2 owns. The clause must name S2.
-expectexit 0 selftracked epic create wip --goal g
-expectexit 0 selftracked epic activate wip
-expectexit 0 selftracked story add wip --title lower
-expectexit 0 selftracked story add wip --title higher
-expectexit 0 selftracked story ready wip S2
-expectexit 0 selftracked story start wip S2
-expectexit 1 selftracked worklog add wip --story S1 --state IN-PROGRESS
+expectexit 0 strk epic create wip --goal g
+expectexit 0 strk epic activate wip
+expectexit 0 strk story add wip --title lower
+expectexit 0 strk story add wip --title higher
+expectexit 0 strk story ready wip S2
+expectexit 0 strk story start wip S2
+expectexit 1 strk worklog add wip --story S1 --state IN-PROGRESS
 stderr 'story \\"S2\\" of epic \\"wip\\" is IN-PROGRESS and already holds the WIP slot — story done \\"wip\\" \\"S2\\" --commits RANGE --gate G writes the episode'
 ! stderr 'is PLANNED'
 ! stderr 'story ready'
@@ -96,33 +96,33 @@ stderr 'story \\"S2\\" of epic \\"wip\\" is IN-PROGRESS and already holds the WI
 
 # BLOCKED: the state where an unconditional dead-zone sentence would have
 # been wrong — story unblock is the agent's own remedy, no owner needed.
-expectexit 0 selftracked story block rt S1 --reason waiting
-expectexit 1 selftracked worklog add rt --story S1 --state IN-PROGRESS
+expectexit 0 strk story block rt S1 --reason waiting
+expectexit 1 strk worklog add rt --story S1 --state IN-PROGRESS
 stderr 'episode rows belong to the story verbs; story \\"S1\\" of epic \\"rt\\" is BLOCKED — story unblock \\"rt\\" \\"S1\\" --resolution TEXT, then story start \\"rt\\" \\"S1\\"'
 ! stderr 'non-terminal status'
-expectexit 1 selftracked worklog add rt --story V-1 --state DONE
+expectexit 1 strk worklog add rt --story V-1 --state DONE
 stderr 'V-rows are post-close validation; epic \\"rt\\" is ACTIVE; story \\"S1\\" of epic \\"rt\\" is BLOCKED — story unblock \\"rt\\" \\"S1\\" --resolution TEXT, then story start \\"rt\\" \\"S1\\"'
 ! stderr 'non-terminal status'
 
 # The dead zone: every story terminal, so no story route exists. Both
 # sanctioned routes are named, and the story one is marked the owner's.
-expectexit 0 selftracked story dissolve rt S1 --why 'not needed'
-expectexit 1 selftracked worklog add rt --story S1 --state IN-PROGRESS
+expectexit 0 strk story dissolve rt S1 --why 'not needed'
+expectexit 1 strk worklog add rt --story S1 --state IN-PROGRESS
 stderr 'episode rows belong to the story verbs; epic \\"rt\\" has no story in a non-terminal status — a new story \(story add \\"rt\\" --title T, then story ready and story start\) is a scope change and the owner''s call; work that does not advance this epic''s goal is a standalone task \(create --title T\)'
 ! stderr 'story unblock'
-expectexit 1 selftracked worklog add rt --story V-1 --state DONE
+expectexit 1 strk worklog add rt --story V-1 --state DONE
 stderr 'V-rows are post-close validation; epic \\"rt\\" is ACTIVE; epic \\"rt\\" has no story in a non-terminal status — a new story \(story add \\"rt\\" --title T, then story ready and story start\) is a scope change and the owner''s call; work that does not advance this epic''s goal is a standalone task \(create --title T\)'
 ! stderr 'story unblock'
 
 # An epic that does not exist has no state to derive a route from: the
 # usage refusal stays exactly what it was, and the V-form still refuses
 # not-found rather than inventing a route the agent could not take.
-expectexit 1 selftracked worklog add ghost --story S1 --state IN-PROGRESS
+expectexit 1 strk worklog add ghost --story S1 --state IN-PROGRESS
 stderr 'episode rows belong to the story verbs"}}'
 ! stderr 'non-terminal status'
 ! stderr 'story ready'
 ! stderr 'owner'
-expectexit 1 selftracked worklog add ghost --story V-1 --state DONE
+expectexit 1 strk worklog add ghost --story V-1 --state DONE
 stderr '"code":"not-found"'
 stderr 'no epic \\"ghost\\"'
 ! stderr 'non-terminal status'
@@ -140,7 +140,7 @@ stderr 'no epic \\"ghost\\"'
 # matrix, this pins only that the pipeline refusal fires before the verb's).
 mkdir bare
 cd bare
-expectexit 1 selftracked worklog add wl --story S1 --state IN-PROGRESS
+expectexit 1 strk worklog add wl --story S1 --state IN-PROGRESS
 stderr '"code":"not-found"'
 stderr 'no \.selftracked/db\.sqlite here; a tracker exists at \.\.'
 ! stderr 'belong to the story verbs'
@@ -151,7 +151,7 @@ cd ..
 exec cp .selftracked/dump.sql good.sql
 exec sed 's/post-close validation run/tampered-from-outside/' good.sql
 cp stdout .selftracked/dump.sql
-expectexit 1 selftracked worklog add wl --story S1 --state IN-PROGRESS
+expectexit 1 strk worklog add wl --story S1 --state IN-PROGRESS
 stderr '"code":"diverged"'
-stderr 'selftracked load --force'
+stderr 'strk load --force'
 ! stderr 'belong to the story verbs'

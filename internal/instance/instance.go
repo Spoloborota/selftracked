@@ -290,7 +290,7 @@ func trackerAt(dir string) (bool, bool) {
 func NotFoundMessage(missing string) string {
 	if root := AncestorTracker(); root != "" {
 		return "no " + missing + " here; a tracker exists at " + root +
-			" — run selftracked from that directory" + PhysicalHint
+			" — run strk from that directory" + PhysicalHint
 	}
-	return "no " + missing + " here; run selftracked init first"
+	return "no " + missing + " here; run strk init first"
 }

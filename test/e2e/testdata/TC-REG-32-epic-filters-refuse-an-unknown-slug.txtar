@@ -12,45 +12,45 @@
 # same refusal — no second shape gate is added at these two doors.
 
 exec git init
-expectexit 0 selftracked init
-expectexit 0 selftracked epic create demo --goal 'a demo epic'
-expectexit 0 selftracked epic activate demo
-expectexit 0 selftracked create --title 'a homed task' --status OPEN --note n --epic demo
-expectexit 0 selftracked create --title 'an unhomed task' --status OPEN --note n
+expectexit 0 strk init
+expectexit 0 strk epic create demo --goal 'a demo epic'
+expectexit 0 strk epic activate demo
+expectexit 0 strk create --title 'a homed task' --status OPEN --note n --epic demo
+expectexit 0 strk create --title 'an unhomed task' --status OPEN --note n
 
 # (1) An unknown slug refuses, exit 1, with nothing on stdout.
-expectexit 1 selftracked list --epic no-such-epic
+expectexit 1 strk list --epic no-such-epic
 stderr '"code":"not-found"'
 stderr 'no epic \\"no-such-epic\\"'
 ! stdout '#'
-expectexit 1 selftracked ready --epic no-such-epic
+expectexit 1 strk ready --epic no-such-epic
 stderr '"code":"not-found"'
 ! stdout '#'
 
 # (2) A malformed slug takes the SAME refusal, not a second class.
-expectexit 1 selftracked list --epic 'NOT A SLUG!!'
+expectexit 1 strk list --epic 'NOT A SLUG!!'
 stderr '"code":"not-found"'
-expectexit 1 selftracked ready --epic 'NOT A SLUG!!'
+expectexit 1 strk ready --epic 'NOT A SLUG!!'
 stderr '"code":"not-found"'
 
 # (3) The prefixed spelling is a correct query and returns exactly what the
 # bare one returns — the half that makes shipping the refusal alone wrong.
-expectexit 0 selftracked list --epic demo
+expectexit 0 strk list --epic demo
 stdout '#1 a homed task'
 ! stdout '#2'
-expectexit 0 selftracked list --epic 'epic:demo'
+expectexit 0 strk list --epic 'epic:demo'
 stdout '#1 a homed task'
 ! stdout '#2'
-expectexit 0 selftracked ready --epic 'epic:demo'
+expectexit 0 strk ready --epic 'epic:demo'
 stdout '#1 a homed task'
 ! stdout '#2'
 
 # (4) The absent-flag sentinel is untouched: an empty value is "no filter",
 # and both tasks come back at exit 0. This is the negative control for (5).
-expectexit 0 selftracked list --epic ''
+expectexit 0 strk list --epic ''
 stdout '#1 a homed task'
 stdout '#2 an unhomed task'
-expectexit 0 selftracked ready --epic ''
+expectexit 0 strk ready --epic ''
 stdout '#2 an unhomed task'
 
 # (5) The literal token `epic:` strips to the empty string, and a value that
@@ -58,16 +58,16 @@ stdout '#2 an unhomed task'
 # sentinel. This is the case whose regression is silent: an unrefused `epic:`
 # prints the whole backlog at exit 0 and reads as "this epic has no tasks",
 # the exact answer this row exists to remove.
-expectexit 1 selftracked list --epic 'epic:'
+expectexit 1 strk list --epic 'epic:'
 stderr '"code":"usage"'
 stderr 'carries no slug'
 ! stdout '#'
-expectexit 1 selftracked ready --epic 'epic:'
+expectexit 1 strk ready --epic 'epic:'
 stderr '"code":"usage"'
 ! stdout '#'
 
 # (6) Under --json the refusal is still the error object on stderr and
 # nothing on stdout: a scripted caller reads a refusal, never an empty list.
-expectexit 1 selftracked list --epic no-such-epic --json
+expectexit 1 strk list --epic no-such-epic --json
 stderr '"code":"not-found"'
 ! stdout '\['

@@ -25,15 +25,15 @@
 # gets a `create` event immediately, so no live instance exhibits the case.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 0 selftracked create --title 'a task with a trail'
-expectexit 0 selftracked epic create demo --goal 'a demo epic'
-expectexit 0 selftracked story add demo --title 'a story'
-expectexit 0 selftracked link '#1' 'adr:real.md' --role evidence
+expectexit 0 strk create --title 'a task with a trail'
+expectexit 0 strk epic create demo --goal 'a demo epic'
+expectexit 0 strk story add demo --title 'a story'
+expectexit 0 strk link '#1' 'adr:real.md' --role evidence
 
 # The zero-events epic: one BACKLOG epic, no stories, no worklog rows.
-expectexit 0 selftracked import --file ghost.json --format json
+expectexit 0 strk import --file ghost.json --format json
 stdout '1 epic'
 
 # (1) The four kinds `log` accepts, each named by a reference that resolves
@@ -42,45 +42,45 @@ stdout '1 epic'
 cp .selftracked/dump.sql $WORK/before.sql
 cp STATE.md $WORK/before-state.md
 
-expectexit 1 selftracked log '#9999' --json
+expectexit 1 strk log '#9999' --json
 stderr '"code":"not-found"'
 stderr 'no task #9999'
 ! stdout .
-expectexit 1 selftracked show '#9999' --json
+expectexit 1 strk show '#9999' --json
 stderr 'no task #9999'
 
-expectexit 1 selftracked log epic:ghost --json
+expectexit 1 strk log epic:ghost --json
 stderr '"code":"not-found"'
 stderr 'no epic \\"ghost\\"'
 ! stdout .
-expectexit 1 selftracked show epic:ghost --json
+expectexit 1 strk show epic:ghost --json
 stderr 'no epic \\"ghost\\"'
 
-expectexit 1 selftracked log 'epic:demo/S99' --json
+expectexit 1 strk log 'epic:demo/S99' --json
 stderr '"code":"not-found"'
 stderr 'no story S99 in epic \\"demo\\"'
 ! stdout .
-expectexit 1 selftracked show 'epic:demo/S99' --json
+expectexit 1 strk show 'epic:demo/S99' --json
 stderr 'no story S99 in epic \\"demo\\"'
 
-expectexit 1 selftracked log 'adr:no-such.md' --json
+expectexit 1 strk log 'adr:no-such.md' --json
 stderr '"code":"not-found"'
 stderr 'no artifact adr:no-such.md'
 ! stdout .
-expectexit 1 selftracked show 'adr:no-such.md' --json
+expectexit 1 strk show 'adr:no-such.md' --json
 stderr 'no artifact adr:no-such.md'
 
 # (2) The same refusal without --json: the message on stderr, stdout empty.
-expectexit 1 selftracked log '#9999'
+expectexit 1 strk log '#9999'
 stderr 'no task #9999'
 ! stdout .
-expectexit 1 selftracked log epic:ghost
+expectexit 1 strk log epic:ghost
 stderr 'no epic \\"ghost\\"'
 ! stdout .
 
 # (3) `--limit` is unaffected — the check precedes the query the flag
 # reshapes.
-expectexit 1 selftracked log '#9999' --limit 1 --json
+expectexit 1 strk log '#9999' --limit 1 --json
 stderr 'no task #9999'
 ! stdout .
 
@@ -91,7 +91,7 @@ cmp STATE.md $WORK/before-state.md
 
 # (5) Syntax still precedes existence. A malformed reference keeps the
 # parser's own `usage` refusal and never opens the database.
-expectexit 1 selftracked log 'stab/S1' --json
+expectexit 1 strk log 'stab/S1' --json
 stderr '"code":"usage"'
 stderr 'invalid reference'
 ! stderr 'not-found'
@@ -101,35 +101,35 @@ stderr 'invalid reference'
 # become the one place such a token reaches a message unbounded. The story
 # id needs no leg here — an over-long one is not a valid story id and takes
 # the parser's `usage` refusal first, which is (5)'s rule.
-expectexit 1 selftracked log 'epic:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz' --json
+expectexit 1 strk log 'epic:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz' --json
 stderr 'no epic \\"z{40}…\\"'
 ! stderr 'z{41}'
-expectexit 1 selftracked log 'adr:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.md' --json
+expectexit 1 strk log 'adr:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.md' --json
 stderr 'no artifact adr:z{36}…'
 ! stderr 'z{41}'
 
 # (7) The positive controls. An entity that EXISTS answers exactly as it
 # does today — including the imported epic whose trail is legitimately
 # empty, which is the answer a count-based check would have destroyed.
-expectexit 0 selftracked log '#1' --json
+expectexit 0 strk log '#1' --json
 stdout '"events":\['
 ! stdout '"events":\[\]'
-expectexit 0 selftracked log 'epic:demo' --json
+expectexit 0 strk log 'epic:demo' --json
 stdout '"entity":"epic:demo"'
-expectexit 0 selftracked log 'epic:demo/S1' --json
+expectexit 0 strk log 'epic:demo/S1' --json
 stdout '"entity":"epic:demo/S1"'
-expectexit 0 selftracked log 'adr:real.md' --json
+expectexit 0 strk log 'adr:real.md' --json
 stdout '"entity":"adr:real.md"'
-expectexit 0 selftracked log '#1' --limit 1 --json
+expectexit 0 strk log '#1' --limit 1 --json
 stdout '"events":\['
 
-expectexit 0 selftracked show 'epic:ghosttown' --json
+expectexit 0 strk show 'epic:ghosttown' --json
 stdout '"status":"BACKLOG"'
-expectexit 0 selftracked log 'epic:ghosttown' --json
+expectexit 0 strk log 'epic:ghosttown' --json
 stdout '^\{"entity":"epic:ghosttown","events":\[\]\}$'
 ! stdout 'null'
 
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'
 
 -- docs/decisions/real.md --

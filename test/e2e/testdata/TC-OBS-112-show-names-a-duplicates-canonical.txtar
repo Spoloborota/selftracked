@@ -14,51 +14,51 @@
 # duplicates pointing at it, that shape being the one the ruling did not take.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 0 selftracked create --title 'canonical one'
-expectexit 0 selftracked create --title 'the duplicate'
+expectexit 0 strk create --title 'canonical one'
+expectexit 0 strk create --title 'the duplicate'
 
 # (1) TC-OBS-113, the negative control, measured FIRST on a task that has never
 # been a duplicate. Without it the suite cannot tell a correct conditional from
 # an unconditional one.
-expectexit 0 selftracked show '#2'
+expectexit 0 strk show '#2'
 stdout '^#2 the duplicate \[NEEDS-TRIAGE\]$'
 ! stdout 'dup-of'
-expectexit 0 selftracked show '#2' --json
+expectexit 0 strk show '#2' --json
 ! stdout '"dup_of"'
 
-expectexit 0 selftracked set-status 2 DUPLICATE --note 'dup of #1' --dup-of 1
+expectexit 0 strk set-status 2 DUPLICATE --note 'dup of #1' --dup-of 1
 
 # (2) TC-OBS-112: one inline token in the headline, in the slot the two
 # existing qualifier tokens occupy, and a JSON value that is the `#NN` STRING
 # §4 fixes for output — never the integer the import corpus takes as input.
-expectexit 0 selftracked show '#2'
+expectexit 0 strk show '#2'
 stdout '^#2 the duplicate \[DUPLICATE\] dup-of:#1$'
 stdout '^  note: dup of #1$'
-expectexit 0 selftracked show '#2' --json
+expectexit 0 strk show '#2' --json
 stdout '"dup_of":"#1"'
 ! stdout '"dup_of":1'
 
 # The canonical carries neither token nor key: no reverse direction was added.
-expectexit 0 selftracked show '#1'
+expectexit 0 strk show '#1'
 ! stdout 'dup-of'
-expectexit 0 selftracked show '#1' --json
+expectexit 0 strk show '#1' --json
 ! stdout '"dup_of"'
 
 # The other reader of the same fact is untouched, and reads the link table.
-expectexit 0 selftracked rel tree '#2'
+expectexit 0 strk rel tree '#2'
 stdout '#2 duplicates #1'
 
 # (3) TC-OBS-114: `reopen` clears `dup_of`, so the following `show` loses the
 # token and the key. Its absence is as contractual as its presence, and this is
 # the only path that produces it.
-expectexit 0 selftracked reopen 2 --why 'not a duplicate after all'
-expectexit 0 selftracked show '#2'
+expectexit 0 strk reopen 2 --why 'not a duplicate after all'
+expectexit 0 strk show '#2'
 stdout '^#2 the duplicate \[OPEN\]$'
 ! stdout 'dup-of'
-expectexit 0 selftracked show '#2' --json
+expectexit 0 strk show '#2' --json
 ! stdout '"dup_of"'
 
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'

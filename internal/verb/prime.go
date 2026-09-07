@@ -720,7 +720,7 @@ func printPrimeDigest(e *cli.Env, out *primeOutput) {
 		_, _ = fmt.Fprintln(e.Stdout, "  selecting test: "+divergenceSelectingTest)
 	}
 	if out.DumpRequiresNewerBinary {
-		_, _ = fmt.Fprintln(e.Stdout, "dump_requires_newer_binary: upgrade selftracked")
+		_, _ = fmt.Fprintln(e.Stdout, "dump_requires_newer_binary: upgrade strk")
 	}
 }
 

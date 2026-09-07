@@ -6,7 +6,7 @@
 # status: every sessionstart call below asserts exit 0 by running at all.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # TC-SCAF-55 — core.hooksPath unset, but the incumbent pre-commit carries the
 # chaining line `init` prints, executable. R11's second clause is satisfied,
@@ -16,7 +16,7 @@ cp fixtures/chained .git/hooks/pre-commit
 chmod 0755 .git/hooks/pre-commit
 sessionstart
 stdout 'active epics:'
-! stdout 'selftracked: WARNING'
+! stdout 'strk: WARNING'
 
 # TC-SCAF-56 leg 1 — the incumbent names the counterpart only after a `#`.
 # The guard strips comments the way R11 does, so a commented-out chain does
@@ -24,7 +24,7 @@ stdout 'active epics:'
 cp fixtures/commented .git/hooks/pre-commit
 chmod 0755 .git/hooks/pre-commit
 sessionstart
-stdout 'selftracked: WARNING git hooks are NOT active in this clone'
+stdout 'strk: WARNING git hooks are NOT active in this clone'
 stdout 'active epics:'
 
 # TC-SCAF-56 leg 2 — a chaining wrapper git would not run: mode 0644. R11's
@@ -32,18 +32,18 @@ stdout 'active epics:'
 cp fixtures/chained .git/hooks/pre-commit
 chmod 0644 .git/hooks/pre-commit
 sessionstart
-stdout 'selftracked: WARNING git hooks are NOT active in this clone'
+stdout 'strk: WARNING git hooks are NOT active in this clone'
 
 # TC-SCAF-56 leg 3 — core.hooksPath naming a location that holds no
 # pre-commit at all: an absent directory, then an empty one. R11 reports the
 # two identically and so does the guard.
 exec git config core.hooksPath no-such-hooks
 sessionstart
-stdout 'selftracked: WARNING git hooks are NOT active in this clone'
+stdout 'strk: WARNING git hooks are NOT active in this clone'
 mkdir empty-hooks
 exec git config core.hooksPath empty-hooks
 sessionstart
-stdout 'selftracked: WARNING git hooks are NOT active in this clone'
+stdout 'strk: WARNING git hooks are NOT active in this clone'
 exec git config --unset core.hooksPath
 
 # TC-SCAF-58 — the warning rides every branch. With the gate inactive, no DB
@@ -53,14 +53,14 @@ rm .git/hooks/pre-commit
 rm .selftracked/db.sqlite
 exec sh -c 'printf "not a valid dump\n" > .selftracked/dump.sql'
 sessionstart
-stdout '(?s)selftracked: WARNING git hooks are NOT active in this clone.*selftracked: state unavailable'
+stdout '(?s)strk: WARNING git hooks are NOT active in this clone.*strk: state unavailable'
 
 # The same corpus with the gate active prints the failure line alone — the
 # guard is a clause ahead of the chain, not a change to any branch.
 exec git config core.hooksPath .selftracked/hooks
 sessionstart
-stdout 'selftracked: state unavailable'
-! stdout 'selftracked: WARNING'
+stdout 'strk: state unavailable'
+! stdout 'strk: WARNING'
 
 -- fixtures/chained --
 #!/bin/sh

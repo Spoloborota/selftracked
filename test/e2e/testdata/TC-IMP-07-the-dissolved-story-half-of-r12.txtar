@@ -23,37 +23,37 @@
 #     rule named, and the incumbent instance still answering.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # --- (i) the lawful legacy corpus ---
 # A non-terminal epic, no worklog rows, and a DISSOLVED story declared
 # outright: the shape that would have gone red without the widened obligation.
-expectexit 0 selftracked import --file legacy.json --format json --legacy
+expectexit 0 strk import --file legacy.json --format json --legacy
 stdout '1 story\(ies\)'
 stdout '0 worklog row\(s\)'
 
 # The obligation the story matches on: one `import` row for the epic, and the
 # epic is neither terminal nor worklogged — it is here for the story alone.
 grep 'INSERT INTO events .*''epic:legacy'', ''import''' .selftracked/dump.sql
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'
 
 # --- (ii) the forgery the rule exists to catch ---
 # A story a verb made, flipped to DISSOLVED in the tracked dump by a writer
 # who went around the verbs. The `story add` events row is a creation, not a
 # dissolution, and neither discriminator is present.
-expectexit 0 selftracked epic create forged --goal 'an epic a verb made'
-expectexit 0 selftracked story add forged --title 'a story a verb made'
+expectexit 0 strk epic create forged --goal 'an epic a verb made'
+expectexit 0 strk story add forged --title 'a story a verb made'
 storyrow forged S1 'a story a verb made' DISSOLVED
 grep 'INSERT INTO stories .*''forged'', ''S1'', ''a story a verb made'', ''DISSOLVED''' .selftracked/dump.sql
 
-expectexit 2 selftracked load --force
+expectexit 2 strk load --force
 stderr '"code":"refused"'
 stderr 'R12: DISSOLVED story forged/S1 has no dissolution trail'
 
 # Nothing was built from the crafted dump: the incumbent database is the one
 # the verbs wrote, and its story is still PLANNED.
-expectexit 0 selftracked epic show forged
+expectexit 0 strk epic show forged
 stdout 'stories: S1 \[PLANNED\] a story a verb made'
 
 -- legacy.json --

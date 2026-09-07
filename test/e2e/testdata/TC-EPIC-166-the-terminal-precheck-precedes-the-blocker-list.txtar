@@ -17,24 +17,24 @@
 # cannot — every repair verb the message would suggest is itself refused.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 0 selftracked epic create term --goal 'the closed record'
-expectexit 0 selftracked epic activate term
-expectexit 0 selftracked story add term --title s1
-expectexit 0 selftracked story add term --title s2
-expectexit 0 selftracked story dissolve term S1 --why 'not needed'
-expectexit 0 selftracked story dissolve term S2 --why 'not needed'
-expectexit 0 selftracked epic close term
+expectexit 0 strk epic create term --goal 'the closed record'
+expectexit 0 strk epic activate term
+expectexit 0 strk story add term --title s1
+expectexit 0 strk story add term --title s2
+expectexit 0 strk story dissolve term S1 --why 'not needed'
+expectexit 0 strk story dissolve term S2 --why 'not needed'
+expectexit 0 strk epic close term
 stdout 'CLOSED'
 
 # An IN-PROGRESS story under a CLOSED epic is a blocking child that no verb
 # can produce there — the close gate requires every story terminal — so it
 # arrives through `import`'s open-INSERT seam (§1.1).
-expectexit 0 selftracked import --legacy --file in-flight.json
+expectexit 0 strk import --legacy --file in-flight.json
 cp .selftracked/dump.sql before.sql
 
-expectexit 1 selftracked epic dissolve term --why 'dissolve with a blocking child'
+expectexit 1 strk epic dissolve term --why 'dissolve with a blocking child'
 stderr '^\{"error":\{"code":"terminal",'
 stderr 'epic:term is CLOSED'
 ! stderr 'IN-PROGRESS'

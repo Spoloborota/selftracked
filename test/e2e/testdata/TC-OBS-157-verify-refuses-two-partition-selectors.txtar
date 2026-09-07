@@ -9,45 +9,45 @@
 # unchanged: stdout stays byte-empty and the exit code is the whole answer.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # Each selector alone is a legal run. `--install` on a fresh tracker exits 1
 # because six choices are unrecorded — true, not a false alarm: no staged
 # adoption ran here.
-expectexit 0 selftracked verify --fast
-expectexit 1 selftracked verify --install
+expectexit 0 strk verify --fast
+expectexit 1 strk verify --install
 stdout 'FAIL R19 adopt.binary_channel'
 stdout 'verify --install: '
 
 # Together: refused before any rule runs, with nothing on stdout.
-expectexit 1 selftracked verify --fast --install
+expectexit 1 strk verify --fast --install
 stderr '"code":"usage"'
 stderr 'two partitions'
 ! stdout .
 
 # The order of the flags does not change the verdict.
-expectexit 1 selftracked verify --install --fast
+expectexit 1 strk verify --install --fast
 stderr '"code":"usage"'
 
 # --quiet composes with the partition: stdout byte-empty, exit code carries
 # the answer.
-expectexit 1 selftracked verify --install --quiet
+expectexit 1 strk verify --install --quiet
 ! stdout .
 
 # And once every choice is recorded and corroborated, the same quiet run
 # exits 0 — still with nothing on stdout.
-expectexit 0 selftracked config set adopt.binary_channel go_install
-expectexit 0 selftracked config set adopt.gitignore merged
-expectexit 0 selftracked config set adopt.instruction_host agents_md
-expectexit 0 selftracked config set adopt.sql_denial settings
-expectexit 0 selftracked config set adopt.session_delivery settings_hook
-expectexit 0 selftracked config set adopt.hooks_mode none
-expectexit 0 selftracked verify --install --quiet
+expectexit 0 strk config set adopt.binary_channel go_install
+expectexit 0 strk config set adopt.gitignore merged
+expectexit 0 strk config set adopt.instruction_host agents_md
+expectexit 0 strk config set adopt.sql_denial settings
+expectexit 0 strk config set adopt.session_delivery settings_hook
+expectexit 0 strk config set adopt.hooks_mode none
+expectexit 0 strk verify --install --quiet
 ! stdout .
 
 # The non-quiet run prints a line per key, in section 6.2's order, for what it
 # FOUND and not only for what failed.
-expectexit 0 selftracked verify --install
+expectexit 0 strk verify --install
 stdout 'skip adopt.binary_channel: recorded go_install'
 stdout 'ok adopt.gitignore: recorded merged'
 stdout 'ok adopt.instruction_host: recorded agents_md'
@@ -58,4 +58,4 @@ stdout 'verify --install: 0 violation\(s\), 0 advisory'
 
 # A green --install is a claim about the INSTALL and never about the rows:
 # plain verify is a separate statement, and it is green here too.
-expectexit 0 selftracked verify
+expectexit 0 strk verify

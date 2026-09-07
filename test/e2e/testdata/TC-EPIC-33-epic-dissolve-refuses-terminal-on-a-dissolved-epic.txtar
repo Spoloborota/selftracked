@@ -12,20 +12,20 @@
 # tracked dump and then again row by row.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 0 selftracked epic create gone --goal 'abandoned before it ran'
-expectexit 0 selftracked story add gone --title s1
-expectexit 0 selftracked epic dissolve gone --why 'first dissolve'
+expectexit 0 strk epic create gone --goal 'abandoned before it ran'
+expectexit 0 strk story add gone --title s1
+expectexit 0 strk epic dissolve gone --why 'first dissolve'
 stdout 'DISSOLVED'
 
 # A PLANNED story under a DISSOLVED epic arrives the only way it can, through
 # `import`'s open-INSERT seam (§1.1) — and it is what the re-cascade would
 # have re-dissolved.
-expectexit 0 selftracked import --legacy --file late-story.json
+expectexit 0 strk import --legacy --file late-story.json
 cp .selftracked/dump.sql before.sql
 
-expectexit 1 selftracked epic dissolve gone --why 'second dissolve'
+expectexit 1 strk epic dissolve gone --why 'second dissolve'
 stderr '^\{"error":\{"code":"terminal",'
 stderr 'epic:gone is DISSOLVED'
 ! stdout .
@@ -37,7 +37,7 @@ cmp .selftracked/dump.sql before.sql
 # each named so a failure says which one came back.
 ! grep 'second dissolve' .selftracked/dump.sql
 grep -count=1 'auto-dissolved with the epic' .selftracked/dump.sql
-expectexit 0 selftracked epic show gone
+expectexit 0 strk epic show gone
 stdout 'S2 \[PLANNED\]'
 stdout 'S1 \[DISSOLVED\]'
 

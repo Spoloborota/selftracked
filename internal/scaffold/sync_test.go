@@ -32,7 +32,7 @@ func TestSidecarHashesLastDump(t *testing.T) {
 
 // TestTwoWriterDumpConflictsLoudly is INV-003 and INV-362: two writers
 // editing dump.sql on divergent branches produce a textual merge conflict,
-// not a silent auto-merge — selftracked ships no merge driver, so git's
+// not a silent auto-merge — strk ships no merge driver, so git's
 // default conflict surfacing is exactly the loud failure the single-writer
 // axiom's violation must produce.
 func TestTwoWriterDumpConflictsLoudly(t *testing.T) {

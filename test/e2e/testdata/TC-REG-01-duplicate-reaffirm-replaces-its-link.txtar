@@ -23,48 +23,48 @@
 # shape rather than making that separate question its subject.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 0 selftracked create --title 'canonical B'
-expectexit 0 selftracked create --title 'canonical C'
-expectexit 0 selftracked create --title 'the duplicate'
+expectexit 0 strk create --title 'canonical B'
+expectexit 0 strk create --title 'canonical C'
+expectexit 0 strk create --title 'the duplicate'
 
 # The first affirmation: #3 duplicates #1.
-expectexit 0 selftracked set-status '#3' DUPLICATE --dup-of 1
+expectexit 0 strk set-status '#3' DUPLICATE --dup-of 1
 stdout '#3 NEEDS-TRIAGE -> DUPLICATE'
 grep -count=1 'INSERT INTO task_links \(from_task, to_task, type, note\) VALUES \(3, 1, ''duplicates'', ''''\);' .selftracked/dump.sql
 grep -count=1 'INSERT INTO task_links' .selftracked/dump.sql
 
 # The re-affirmation against a DIFFERENT canonical: the old edge goes, the
 # new one lands, and the count stays one.
-expectexit 0 selftracked set-status '#3' DUPLICATE --dup-of 2
+expectexit 0 strk set-status '#3' DUPLICATE --dup-of 2
 stdout '#3 DUPLICATE -> DUPLICATE'
 grep -count=1 'INSERT INTO task_links \(from_task, to_task, type, note\) VALUES \(3, 2, ''duplicates'', ''''\);' .selftracked/dump.sql
 grep -count=1 'INSERT INTO task_links' .selftracked/dump.sql
 ! grep 'VALUES \(3, 1, ''duplicates''' .selftracked/dump.sql
 
 # `dup_of` and the edge agree, which is what R7 asserts in both directions.
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'
 
 # And the dump a verb produced loads back: the superseded edge was a
 # violation the load door refuses.
-expectexit 0 selftracked load --force
-expectexit 0 selftracked verify
+expectexit 0 strk load --force
+expectexit 0 strk verify
 stdout '0 violation'
 
 # Re-affirming the SAME target is a clean self-edge, not a raw UNIQUE abort.
-expectexit 0 selftracked set-status '#3' DUPLICATE --dup-of 2
+expectexit 0 strk set-status '#3' DUPLICATE --dup-of 2
 stdout '#3 DUPLICATE -> DUPLICATE'
 ! stderr 'UNIQUE constraint failed'
 ! stderr 'constraint'
 grep -count=1 'INSERT INTO task_links' .selftracked/dump.sql
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'
 
 # `reopen` is still the sole remover of the fact: the edge and `dup_of` go
 # together, so the replacement above did not widen §5.6's writer set.
-expectexit 0 selftracked reopen '#3' --why 'not a duplicate after all'
+expectexit 0 strk reopen '#3' --why 'not a duplicate after all'
 ! grep 'INSERT INTO task_links' .selftracked/dump.sql
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'

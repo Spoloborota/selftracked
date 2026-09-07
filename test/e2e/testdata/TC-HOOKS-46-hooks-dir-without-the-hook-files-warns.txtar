@@ -8,7 +8,7 @@
 # commit boundary exactly as ungated as a deleted one.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 exec git config core.hooksPath .selftracked/hooks
 
 # Both generated hooks removed, the directory left in place.
@@ -16,7 +16,7 @@ rm .selftracked/hooks/pre-commit
 rm .selftracked/hooks/post-commit
 exists .selftracked/hooks
 
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout 'warn R11: pre-commit hook is missing from the effective hook location'
 stdout 'warn R11: post-commit hook is missing from the effective hook location'
 stdout '0 violation\(s\), 2 advisory'
@@ -25,7 +25,7 @@ stdout '0 violation\(s\), 2 advisory'
 # hook, so a half-populated location is reported for the half that is gone.
 cp spare/pre-commit .selftracked/hooks/pre-commit
 chmod 755 .selftracked/hooks/pre-commit
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 ! stdout 'pre-commit hook is missing'
 stdout 'warn R11: post-commit hook is missing'
 stdout '0 violation\(s\), 1 advisory'

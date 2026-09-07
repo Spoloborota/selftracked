@@ -32,6 +32,8 @@ an ADR under `docs/decisions/` or a proposal under `openspec/changes/` ratified
 by the owner. Review tier FULL (plan §5, D-EP7 — mandatory for anything touching
 the spec); the FULL round is batched with the S5 sitting (task **#277**).
 
+Applied in part 2026-09-07 (#255, epic plugin-implementation S1): Edit 1, Edit 6 and the rename riders (README, Makefile, ci.yml, hook templates, goldens, test transcripts); Edits 2-5, 7-11 and the staged-adoption riders remain unapplied.
+
 ## Why the spec is incomplete as written
 
 **The spec knows exactly one delivery channel, and it is `init` writing into

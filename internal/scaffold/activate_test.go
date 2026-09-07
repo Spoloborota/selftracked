@@ -211,7 +211,7 @@ func TestActivationNonHookFilesAreNotIncumbents(t *testing.T) {
 // Empirical confirmation route for the live behaviour this pins (run outside
 // the test, on a case-insensitive volume — confirm with
 // `diskutil info / | grep -i "Case-sensitive"`): in a scratch repo write
-// `.git/hooks/Pre-Commit` mode 0755, run `selftracked init`, and observe that
+// `.git/hooks/Pre-Commit` mode 0755, run `strk init`, and observe that
 // the chaining recipe prints rather than the takeover command; committing in
 // that repo shows git executing the cased file, which is what makes the
 // takeover unsafe there.

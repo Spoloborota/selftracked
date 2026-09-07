@@ -2,21 +2,21 @@
 # that is the bare `.` — including the empty string, which cleans to it.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 1 selftracked import --file dot.json --format json
+expectexit 1 strk import --file dot.json --format json
 stderr '"code":"containment"'
 stderr 'is the repository itself'
 
-expectexit 0 selftracked paths ls
+expectexit 0 strk paths ls
 ! stdout 'whole'
 
-expectexit 1 selftracked import --file empty.json --format json
+expectexit 1 strk import --file empty.json --format json
 stderr 'is the repository itself'
-expectexit 0 selftracked paths ls
+expectexit 0 strk paths ls
 ! stdout 'blank'
 
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'
 
 -- dot.json --

@@ -4,28 +4,28 @@
 # `state` heals.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # A fresh init already carries a consistent STATE.md: verify is green.
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout 'verify full: 0 violation'
 
 # A write verb refreshes STATE.md through the pipeline; the new task's ref
 # shows up in the projection, and verify stays green.
-expectexit 0 selftracked create --title 'do a thing'
+expectexit 0 strk create --title 'do a thing'
 grep '#1' STATE.md
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout 'verify full: 0 violation'
 
 # A hand-edited STATE.md drifts from its render: R1 check 3 goes red.
 cp STATE.md STATE.saved
 exec sh -c 'printf "# tampered\n" > STATE.md'
-expectexit 1 selftracked verify
+expectexit 1 strk verify
 stdout 'FAIL R1'
 
 # `state` regenerates STATE.md from the DB, healing the drift: verify green.
-expectexit 0 selftracked state
-expectexit 0 selftracked verify
+expectexit 0 strk state
+expectexit 0 strk verify
 stdout 'verify full: 0 violation'
 cmp STATE.md STATE.saved
 
@@ -35,10 +35,10 @@ cmp STATE.md STATE.saved
 # drop the DB (a fresh-clone load), load, and confirm verify still catches it.
 exec sh -c 'printf "# committed drift\n" > STATE.md'
 rm .selftracked/db.sqlite
-expectexit 0 selftracked load
-expectexit 1 selftracked verify
+expectexit 0 strk load
+expectexit 1 strk verify
 stdout 'FAIL R1'
 # `state` is what heals it — load faithfully mirrored the dump, nothing more.
-expectexit 0 selftracked state
-expectexit 0 selftracked verify
+expectexit 0 strk state
+expectexit 0 strk verify
 stdout 'verify full: 0 violation'

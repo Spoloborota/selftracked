@@ -103,7 +103,7 @@ func emitQuietAdvisory(w io.Writer, rep Report) {
 	if w == nil || len(rep.Red) > 0 || len(rep.Advisory) == 0 {
 		return
 	}
-	_, _ = fmt.Fprintf(w, "verify: advisory %s (run 'selftracked verify' for detail)\n",
+	_, _ = fmt.Fprintf(w, "verify: advisory %s (run 'strk verify' for detail)\n",
 		strings.Join(advisoryRuleNames(rep.Advisory), ", "))
 }
 

@@ -1,60 +1,60 @@
 # S6 epic lifecycle: create through the atomic six-condition close.
 
 seeddb
-expectexit 0 selftracked epic create demo-run --goal 'prove the machinery'
+expectexit 0 strk epic create demo-run --goal 'prove the machinery'
 stdout 'BACKLOG'
-expectexit 1 selftracked epic create BadSlug --goal g
+expectexit 1 strk epic create BadSlug --goal g
 stderr 'kebab-case'
-expectexit 1 selftracked epic create no-goal
+expectexit 1 strk epic create no-goal
 stderr 'requires --goal'
 
 # BACKLOG cannot close - it never ran; dissolve is its exit.
-expectexit 1 selftracked epic close demo-run
+expectexit 1 strk epic close demo-run
 stderr 'never ran'
 
-expectexit 0 selftracked epic activate demo-run
-expectexit 0 selftracked epic pause demo-run --why 'waiting on budget'
-expectexit 0 selftracked epic activate demo-run
-expectexit 1 selftracked epic pause demo-run
+expectexit 0 strk epic activate demo-run
+expectexit 0 strk epic pause demo-run --why 'waiting on budget'
+expectexit 0 strk epic activate demo-run
+expectexit 1 strk epic pause demo-run
 stderr 'requires --why'
 
 # The complete blocker list: a close attempt on an unready epic names
 # EVERY blocker at once (cardinality, open stories, criteria, tasks).
-expectexit 0 selftracked story add demo-run --title 'first increment'
-expectexit 0 selftracked criteria add demo-run --text '$ true'
-expectexit 0 selftracked create --title homed --status OPEN --epic demo-run
-expectexit 1 selftracked epic close demo-run
+expectexit 0 strk story add demo-run --title 'first increment'
+expectexit 0 strk criteria add demo-run --text '$ true'
+expectexit 0 strk create --title homed --status OPEN --epic demo-run
+expectexit 1 strk epic close demo-run
 stderr '\(6\)'
 stderr '\(1\) story S1 is not terminal'
 stderr '\(4\)'
 
 # edit's S6 half: the epic goal, with the bounded old-new event.
-expectexit 0 selftracked edit epic:demo-run --goal 'prove it end to end'
+expectexit 0 strk edit epic:demo-run --goal 'prove it end to end'
 grep 'goal: prove the machinery' .selftracked/dump.sql
-expectexit 1 selftracked edit epic:demo-run
+expectexit 1 strk edit epic:demo-run
 stderr 'takes --goal'
 # A flag belonging to another ref kind is REFUSED, not accepted and dropped
 # (task #162): the epic branch reads --goal and nothing else, and it names
 # the whole foreign set the way the task branch does.
-expectexit 1 selftracked edit epic:demo-run --title nope
+expectexit 1 strk edit epic:demo-run --title nope
 stderr 'do not apply to an epic'
 
 # Ready the epic: two DONE stories, met criteria, task detached.
-expectexit 0 selftracked story add demo-run --title 'second increment'
-expectexit 0 selftracked edit epic:demo-run/S1 --dod '$ true'
-expectexit 0 selftracked edit epic:demo-run/S2 --dod '$ true'
-expectexit 0 selftracked story ready demo-run S1
-expectexit 0 selftracked story start demo-run S1
-expectexit 0 selftracked story done demo-run S1 --commits abc1234 --gate 'go test'
-expectexit 0 selftracked story ready demo-run S2
-expectexit 0 selftracked story start demo-run S2
-expectexit 0 selftracked story done demo-run S2 --commits def4567 --gate 'go test'
-expectexit 0 selftracked edit 2 --detach
-expectexit 0 selftracked epic close demo-run
+expectexit 0 strk story add demo-run --title 'second increment'
+expectexit 0 strk edit epic:demo-run/S1 --dod '$ true'
+expectexit 0 strk edit epic:demo-run/S2 --dod '$ true'
+expectexit 0 strk story ready demo-run S1
+expectexit 0 strk story start demo-run S1
+expectexit 0 strk story done demo-run S1 --commits abc1234 --gate 'go test'
+expectexit 0 strk story ready demo-run S2
+expectexit 0 strk story start demo-run S2
+expectexit 0 strk story done demo-run S2 --commits def4567 --gate 'go test'
+expectexit 0 strk edit 2 --detach
+expectexit 0 strk epic close demo-run
 stdout 'CLOSED'
 
 # Closed is terminal: no reopen path exists for epics.
-expectexit 1 selftracked epic activate demo-run
+expectexit 1 strk epic activate demo-run
 stderr 'illegal epic transition'
 
 # active_verb never leaks into the dump (the close wrote and deleted it
@@ -63,34 +63,34 @@ stderr 'illegal epic transition'
 
 # epic dissolve: preconditions, then the auto-DISSOLVE cascade with a
 # worklog row per story, all in one transaction.
-expectexit 0 selftracked epic create doomed --goal g
-expectexit 0 selftracked epic activate doomed
-expectexit 0 selftracked story add doomed --title a
-expectexit 0 selftracked story add doomed --title b
-expectexit 0 selftracked edit epic:doomed/S1 --dod '$ true'
-expectexit 0 selftracked story ready doomed S1
-expectexit 0 selftracked story start doomed S1
-expectexit 0 selftracked create --title clinger --status OPEN --epic doomed
+expectexit 0 strk epic create doomed --goal g
+expectexit 0 strk epic activate doomed
+expectexit 0 strk story add doomed --title a
+expectexit 0 strk story add doomed --title b
+expectexit 0 strk edit epic:doomed/S1 --dod '$ true'
+expectexit 0 strk story ready doomed S1
+expectexit 0 strk story start doomed S1
+expectexit 0 strk create --title clinger --status OPEN --epic doomed
 
 # refuses while a story is IN-PROGRESS and a task is homed; a PARKED
 # homed task gets the unpark/detach remedy in its blocker line.
-expectexit 0 selftracked park 3 --why 'later'
-expectexit 1 selftracked epic dissolve doomed --why 'pivoted'
+expectexit 0 strk park 3 --why 'later'
+expectexit 1 strk epic dissolve doomed --why 'pivoted'
 stderr 'S1 is IN-PROGRESS'
 stderr '#3'
 stderr 'unpark it or edit --detach'
 
 # clear the blockers; the cascade auto-DISSOLVES PLANNED/READY/BLOCKED
 # stories, each with its own worklog row.
-expectexit 0 selftracked story block doomed S1 --reason 'giving up'
-expectexit 0 selftracked edit 3 --detach
-expectexit 0 selftracked epic dissolve doomed --why 'pivoted'
+expectexit 0 strk story block doomed S1 --reason 'giving up'
+expectexit 0 strk edit 3 --detach
+expectexit 0 strk epic dissolve doomed --why 'pivoted'
 stdout 'DISSOLVED'
 grep 'DISSOLVED., .., .., .., NULL, .auto-dissolved with the epic: pivoted' .selftracked/dump.sql
 
 # epic show --json is ONE JSON document (task #6): the sections ride
 # inside the object, never as plain-text lines after a JSON header.
-expectexit 0 selftracked epic show demo-run --json
+expectexit 0 strk epic show demo-run --json
 stdout '"stories":\['
 stdout '"criteria":\['
 stdout '"worklog":\['
@@ -101,7 +101,7 @@ stdout '"worklog":\['
 # `the-idle-anchor-has-a-reader` no reader printed at all: the reader could
 # see the rule's verdict and not the value it was computed from. The line is
 # the canonical stored string, unaltered.
-expectexit 0 selftracked epic show demo-run
+expectexit 0 strk epic show demo-run
 stdout '^  created_at: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$'
 # The value is the one the tracked dump holds for this row: the same instant
 # reaches both readers, and the epics INSERT is the only place it is written.
@@ -116,27 +116,27 @@ grep 'INSERT INTO epics \(slug, goal, status, status_note, close_sweep, created_
 stdout '(?s)epic:demo-run \[CLOSED\].*  created_at: .*  stories: .*  worklog: '
 ! stdout '(?s)  stories: .*  created_at: '
 
-expectexit 0 selftracked epic show demo-run --json
+expectexit 0 strk epic show demo-run --json
 stdout '"created_at":"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z"'
 
 # TC-EPIC-173: `epic list` does NOT gain it — the negative control that pins
 # the scoping. The field rides epicHeader's SELECT, which the listing does
 # not use; a token added to printEpicHeadline instead would appear here by
 # construction, because epicList renders its rows through that same function.
-expectexit 0 selftracked epic list
+expectexit 0 strk epic list
 ! stdout 'created_at'
-expectexit 0 selftracked epic list --json
+expectexit 0 strk epic list --json
 ! stdout 'created_at'
 
 # TC-EPIC-174: `prime` does not gain it either. epics_active[] keeps its four
 # fields; §11.1's payload is unchanged by this amendment. An ACTIVE epic is
 # needed for the list to be non-empty, and its own `epic show` proves the
 # field is present on the show verb at the same moment prime omits it.
-expectexit 0 selftracked epic create anchored --goal 'an active epic for the prime control'
-expectexit 0 selftracked epic activate anchored
-expectexit 0 selftracked epic show anchored
+expectexit 0 strk epic create anchored --goal 'an active epic for the prime control'
+expectexit 0 strk epic activate anchored
+expectexit 0 strk epic show anchored
 stdout '^  created_at: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$'
-expectexit 0 selftracked prime --json
+expectexit 0 strk prime --json
 stdout '"epics_active":\['
 stdout '"anchored"'
 ! stdout 'created_at'

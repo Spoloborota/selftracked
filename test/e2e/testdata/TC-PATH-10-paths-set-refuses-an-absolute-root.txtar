@@ -5,17 +5,17 @@
 # gated, and stored, so an absolute root was accepted and functional.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 1 selftracked paths set notes /var/tmp/notes
+expectexit 1 strk paths set notes /var/tmp/notes
 stderr '"code":"containment"'
 stderr 'ROOT .*/var/tmp/notes.* is absolute'
 
 # No row written: the refusal precedes the transaction.
-expectexit 0 selftracked paths ls
+expectexit 0 strk paths ls
 ! stdout 'notes'
 ! grep 'path_dictionary .* VALUES ..notes' .selftracked/dump.sql
 
 # The instance is untouched by the refusal.
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'

@@ -11,48 +11,48 @@ seeddb
 # One runnable criterion carrying a typo, both stories DONE with commits and
 # gates, nothing else in the way. The close is blocked by the criterion
 # alone, the criterion is corrected, and the same close then passes.
-expectexit 0 selftracked epic create demo --goal 'the goal was achieved'
-expectexit 0 selftracked epic activate demo
-expectexit 0 selftracked criteria add demo --text '$ tset -f marker.flag'
-expectexit 0 selftracked story add demo --title s1
-expectexit 0 selftracked story add demo --title s2
-expectexit 0 selftracked story ready demo S1
-expectexit 0 selftracked story start demo S1
-expectexit 0 selftracked story done demo S1 --commits 'legacy: no range recorded' --gate manual
-expectexit 0 selftracked story ready demo S2
-expectexit 0 selftracked story start demo S2
-expectexit 0 selftracked story done demo S2 --commits 'legacy: no range recorded' --gate manual
+expectexit 0 strk epic create demo --goal 'the goal was achieved'
+expectexit 0 strk epic activate demo
+expectexit 0 strk criteria add demo --text '$ tset -f marker.flag'
+expectexit 0 strk story add demo --title s1
+expectexit 0 strk story add demo --title s2
+expectexit 0 strk story ready demo S1
+expectexit 0 strk story start demo S1
+expectexit 0 strk story done demo S1 --commits 'legacy: no range recorded' --gate manual
+expectexit 0 strk story ready demo S2
+expectexit 0 strk story start demo S2
+expectexit 0 strk story done demo S2 --commits 'legacy: no range recorded' --gate manual
 
-expectexit 1 selftracked epic close demo
+expectexit 1 strk epic close demo
 stderr 'criterion 1 failed'
 exec touch marker.flag
-expectexit 0 selftracked criteria edit demo 1 --text '$ test -f marker.flag'
+expectexit 0 strk criteria edit demo 1 --text '$ test -f marker.flag'
 stdout 'criterion 1 edited; met and evidence cleared'
-expectexit 0 selftracked epic close demo
+expectexit 0 strk epic close demo
 stdout 'CLOSED'
 
 # The door is shut again the moment the epic is terminal: correcting the
 # record of a closed acceptance is the rewrite §6.4 forbids.
-expectexit 1 selftracked criteria edit demo 1 --text '$ true'
+expectexit 1 strk criteria edit demo 1 --text '$ true'
 stderr '"code":"terminal"'
 grep 'test -f marker.flag' .selftracked/dump.sql
 
 # --- the three event shapes ---
 # The parenthesis is the only trace a destroyed attestation leaves, so each
 # of the three pre-write states is driven and read back out of the dump.
-expectexit 0 selftracked epic create ev --goal g
-expectexit 0 selftracked epic activate ev
-expectexit 0 selftracked criteria add ev --text 'neither met nor evidenced'
-expectexit 0 selftracked criteria add ev --text 'the owner attests this'
-expectexit 0 selftracked criteria add ev --text '$ false'
-expectexit 0 selftracked criteria met ev 2 --evidence 'confirmed in review'
+expectexit 0 strk epic create ev --goal g
+expectexit 0 strk epic activate ev
+expectexit 0 strk criteria add ev --text 'neither met nor evidenced'
+expectexit 0 strk criteria add ev --text 'the owner attests this'
+expectexit 0 strk criteria add ev --text '$ false'
+expectexit 0 strk criteria met ev 2 --evidence 'confirmed in review'
 # The failing run records a FAIL line on criterion 3 and leaves it unmet:
 # evidence without met, the third state.
-expectexit 1 selftracked criteria check ev
+expectexit 1 strk criteria check ev
 
-expectexit 0 selftracked criteria edit ev 1 --text 'corrected a'
-expectexit 0 selftracked criteria edit ev 2 --criterion 'corrected b'
-expectexit 0 selftracked criteria edit ev 3 --text '$ true'
+expectexit 0 strk criteria edit ev 1 --text 'corrected a'
+expectexit 0 strk criteria edit ev 2 --criterion 'corrected b'
+expectexit 0 strk criteria edit ev 3 --text '$ true'
 grep 'edit 1: neither met nor evidenced→corrected a' .selftracked/dump.sql
 grep 'edit 2 \(was met; evidence cleared\): the owner attests this→corrected b' .selftracked/dump.sql
 grep 'edit 3 \(evidence cleared\): \$ false→\$ true' .selftracked/dump.sql
@@ -64,57 +64,57 @@ grep '\(.ev., 3, .\$ true., 0, ..\)' .selftracked/dump.sql
 # --- the kind flip, both directions ---
 # Kind is carried in the text and no column holds it, so each direction is
 # asserted through the behaviour of the OTHER verb.
-expectexit 0 selftracked criteria edit ev 1 --text '$ true'
-expectexit 1 selftracked criteria met ev 1 --evidence 'attested by hand'
+expectexit 0 strk criteria edit ev 1 --text '$ true'
+expectexit 1 strk criteria met ev 1 --evidence 'attested by hand'
 stderr 'only judge'
-expectexit 0 selftracked criteria check ev
+expectexit 0 strk criteria check ev
 stdout 'criterion 1: PASS'
 
-expectexit 0 selftracked criteria edit ev 1 --text 'the owner has read the report'
-expectexit 0 selftracked criteria met ev 1 --evidence 'read on the day'
-expectexit 0 selftracked criteria check ev
+expectexit 0 strk criteria edit ev 1 --text 'the owner has read the report'
+expectexit 0 strk criteria met ev 1 --evidence 'read on the day'
+expectexit 0 strk criteria check ev
 ! stdout 'criterion 1:'
 stdout '2 owner-attested criterion\(s\) counted, not judged'
 
 # --- --json success is one document and nothing beside it ---
-expectexit 0 selftracked criteria edit ev 1 --text 'a further correction' --json
+expectexit 0 strk criteria edit ev 1 --text 'a further correction' --json
 stdout '^\{"action":"edit","epic":"ev","met":false,"seq":1\}$'
 ! stdout 'edited'
 
 # --- the refusals ---
 # no-change protects the reset: an edit that changes nothing would still
 # blank a valid attestation.
-expectexit 0 selftracked criteria met ev 1 --evidence 'attested after the correction'
-expectexit 1 selftracked criteria edit ev 1 --text 'a further correction'
+expectexit 0 strk criteria met ev 1 --evidence 'attested after the correction'
+expectexit 1 strk criteria edit ev 1 --text 'a further correction'
 stderr '"code":"no-change"'
 grep '\(.ev., 1, .a further correction., 1, .attested after the correction.\)' .selftracked/dump.sql
 
-expectexit 1 selftracked criteria edit ev 9 --text x
+expectexit 1 strk criteria edit ev 9 --text x
 stderr '"code":"not-found"'
-expectexit 1 selftracked criteria edit nosuch 1 --text x
+expectexit 1 strk criteria edit nosuch 1 --text x
 stderr '"code":"not-found"'
-expectexit 1 selftracked criteria edit ev one --text x
+expectexit 1 strk criteria edit ev one --text x
 stderr '"code":"usage"'
 stderr 'is not a criterion seq'
 
 # The two spellings are ONE flag here as they are at `criteria add`:
 # different values contradict, equal values do not.
-expectexit 1 selftracked criteria edit ev 1 --text A --criterion B
+expectexit 1 strk criteria edit ev 1 --text A --criterion B
 stderr 'criteria edit: --text and --criterion are one flag under two names'
-expectexit 0 selftracked criteria edit ev 1 --text 'same value' --criterion 'same value'
+expectexit 0 strk criteria edit ev 1 --text 'same value' --criterion 'same value'
 
 # The text gates at this door, so the correction door is not a bypass of a
 # gate the creation door holds. The bare `$ ` case is that bypass test.
-expectexit 1 selftracked criteria edit ev 1
+expectexit 1 strk criteria edit ev 1
 stderr 'criteria edit requires --text carrying text'
 stderr '--criterion'
-expectexit 1 selftracked criteria edit ev 1 --text '$ '
+expectexit 1 strk criteria edit ev 1 --text '$ '
 stderr 'runnable but names no command'
-expectexit 1 selftracked criteria edit ev 1 --text '$    '
+expectexit 1 strk criteria edit ev 1 --text '$    '
 stderr 'runnable but names no command'
 grep '\(.ev., 1, .same value., 0, ..\)' .selftracked/dump.sql
 
 # The arity is the dispatcher's, not the verb's: a missing positional is
 # exit 2 and never reaches the body (§6.1).
-expectexit 2 selftracked criteria edit ev
+expectexit 2 strk criteria edit ev
 stderr 'expects 2 positional'

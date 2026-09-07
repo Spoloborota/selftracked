@@ -431,7 +431,7 @@ func subNames(v *Verb) string {
 }
 
 func printTopUsage(e *Env, r *Registry) {
-	_, _ = fmt.Fprintf(e.Stdout, "usage: selftracked <verb> [args]\nverbs: %s\n", strings.Join(r.Names(), " "))
+	_, _ = fmt.Fprintf(e.Stdout, "usage: strk <verb> [args]\nverbs: %s\n", strings.Join(r.Names(), " "))
 }
 
 func printVerbUsage(e *Env, v *Verb) {

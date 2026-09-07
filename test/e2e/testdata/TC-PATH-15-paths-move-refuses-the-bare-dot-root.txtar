@@ -2,16 +2,16 @@
 # bare `.` as a NEWROOT, root unchanged.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 1 selftracked paths move research .
+expectexit 1 strk paths move research .
 stderr '"code":"containment"'
 stderr 'is the repository itself'
 
-expectexit 1 selftracked paths move research docs/..
+expectexit 1 strk paths move research docs/..
 stderr 'is the repository itself'
 
-expectexit 0 selftracked paths ls
+expectexit 0 strk paths ls
 stdout 'research -> docs/research'
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'

@@ -5,20 +5,20 @@
 # (amendment `path-roots-are-bounded-to-the-repository`).
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 1 selftracked import --file absolute.json --format json
+expectexit 1 strk import --file absolute.json --format json
 stderr '"code":"containment"'
 stderr 'ROOT .*/var/tmp/notes.* is absolute'
 
 # No path row, and the corpus's other rows did not land either: the whole
 # batch is one transaction.
-expectexit 0 selftracked paths ls
+expectexit 0 strk paths ls
 ! stdout 'notes'
-expectexit 0 selftracked list
+expectexit 0 strk list
 ! stdout 'imported task'
 
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'
 
 -- absolute.json --

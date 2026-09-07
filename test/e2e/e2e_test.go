@@ -1,9 +1,9 @@
-// Package e2e drives the built selftracked binary through txtar scenarios.
+// Package e2e drives the built strk binary through txtar scenarios.
 //
 // It is the outermost test vehicle, and deliberately not a second copy of
 // internal/cli's script suite: that one installs the dispatcher in process
 // with a fixture registry, so it proves the dispatcher's contract. This one
-// builds cmd/selftracked and executes THAT file, so every scenario meets the
+// builds cmd/strk and executes THAT file, so every scenario meets the
 // binary's own wiring — the version gate, the catalog registration, the exit
 // codes a caller actually observes — in a fresh work dir with real git
 // objects, as §16 mandates.
@@ -32,10 +32,9 @@ import (
 	"github.com/Spoloborota/selftracked/internal/dump"
 )
 
-// binaryName is the §6.1 command name the scenarios call. The strk alias is
-// the same main under a second name and is exercised by the dispatcher
-// suite; repeating it here would buy a second copy of the same binary.
-const binaryName = "selftracked"
+// binaryName is the §6.1 command name the scenarios call: strk is the single
+// executable, so there is no second name to exercise.
+const binaryName = "strk"
 
 // runeVars carries the §8.1 boundary runes into the scripts. A script line
 // cannot hold a raw control byte — the parser splits unquoted arguments on
@@ -87,7 +86,7 @@ func runSuite(m *testing.M) int {
 		return 1
 	}
 	// Prepending is what testscript.Main does for its own commands: the
-	// scripts resolve `selftracked` the way a shell would, off PATH.
+	// scripts resolve `strk` the way a shell would, off PATH.
 	if err := os.Setenv("PATH", dir+string(filepath.ListSeparator)+os.Getenv("PATH")); err != nil {
 		fmt.Fprintln(os.Stderr, "e2e: PATH:", err)
 
@@ -97,7 +96,7 @@ func runSuite(m *testing.M) int {
 	return m.Run()
 }
 
-// buildBinary compiles cmd/selftracked into dir. It runs from the module
+// buildBinary compiles cmd/strk into dir. It runs from the module
 // root, which is two levels up from this package's own directory — computed
 // from the source path rather than from the process's cwd, which `go test`
 // sets to the package directory but nothing promises will stay that way.
@@ -126,7 +125,7 @@ func buildArgs(out, coverDir string) []string {
 		args = append(args, "-cover")
 	}
 
-	return append(args, "-o", out, "./cmd/selftracked")
+	return append(args, "-o", out, "./cmd/strk")
 }
 
 // moduleRoot is this file's directory, two levels up: test/e2e → repo root.
@@ -491,11 +490,11 @@ func sqlQuote(s string) string {
 func TestBuildArgsInstrumentsOnlyWhenAskedTo(t *testing.T) {
 	t.Parallel()
 
-	plain := buildArgs("/out/selftracked", "")
-	require.Equal(t, []string{"build", "-trimpath", "-o", "/out/selftracked", "./cmd/selftracked"}, plain)
+	plain := buildArgs("/out/strk", "")
+	require.Equal(t, []string{"build", "-trimpath", "-o", "/out/strk", "./cmd/strk"}, plain)
 	assert.NotContains(t, plain, "-cover")
 
-	instrumented := buildArgs("/out/selftracked", "/cov")
+	instrumented := buildArgs("/out/strk", "/cov")
 	assert.Contains(t, instrumented, "-cover")
-	require.Equal(t, []string{"build", "-trimpath", "-cover", "-o", "/out/selftracked", "./cmd/selftracked"}, instrumented)
+	require.Equal(t, []string{"build", "-trimpath", "-cover", "-o", "/out/strk", "./cmd/strk"}, instrumented)
 }

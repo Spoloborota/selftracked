@@ -11,23 +11,23 @@
 # out-of-bound report the single account of such a row.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 pathrow legacy '' /var/tmp/e2e-legacy-root
-expectexit 0 selftracked load --force
-expectexit 0 selftracked create --title 'holds the link'
+expectexit 0 strk load --force
+expectexit 0 strk create --title 'holds the link'
 
 # The file that exists INSIDE the repository at the demoted path is the one
 # `link` finds.
 mkdir var/tmp/e2e-legacy-root
 cp inside.md var/tmp/e2e-legacy-root/inside.md
-expectexit 0 selftracked link 1 legacy:inside.md --role evidence
+expectexit 0 strk link 1 legacy:inside.md --role evidence
 stdout 'linked #?1 legacy:inside.md'
 
 # A name that exists only at the ABSOLUTE location is not found: the root
 # was never resolved there. The diagnostic names the repo-relative path it
 # did try, so the reader can see which base was used.
-expectexit 1 selftracked link 1 legacy:absent.md --role evidence
+expectexit 1 strk link 1 legacy:absent.md --role evidence
 stderr '"code":"not-found"'
 stderr 'file not found: var/tmp/e2e-legacy-root/absent.md'
 ! stderr 'file not found: /var'
@@ -37,7 +37,7 @@ stderr 'file not found: var/tmp/e2e-legacy-root/absent.md'
 # under it the same way. What `link` accepted is never reported as MISSING —
 # that would send the reader to create a file that is already there; the
 # defect both rules name is the root.
-expectexit 1 selftracked verify
+expectexit 1 strk verify
 stdout 'R2: path root .* is out-of-bound'
 stdout 'R3: artifact legacy:inside.md is under out-of-bound root .* it is absolute'
 stdout '2 violation'

@@ -8,12 +8,12 @@
 exec git init
 exec git config user.email importer@test.invalid
 exec git config user.name importer
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # One real commit so the repo has history; the cited token is deliberately not it.
 exec sh -c 'echo x > f && git add f && git commit -q -m c'
 
-expectexit 0 selftracked import --legacy --file corpus.json
+expectexit 0 strk import --legacy --file corpus.json
 # The typo is named as it is imported, not only later by verify.
 stderr 'abcdef1, which resolves to no commit'
 
@@ -22,7 +22,7 @@ stderr 'abcdef1, which resolves to no commit'
 exec grep abcdef1 .selftracked/dump.sql
 
 # verify flags it: the citation does not resolve via git cat-file -> red R5.
-expectexit 1 selftracked verify
+expectexit 1 strk verify
 stdout 'FAIL R5'
 
 -- corpus.json --

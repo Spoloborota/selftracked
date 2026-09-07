@@ -11,28 +11,28 @@
 # send the reader to create a directory, when the row itself is the defect.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 pathrow legacy '' /var/tmp/legacy
-expectexit 0 selftracked load --force
+expectexit 0 strk load --force
 
-expectexit 1 selftracked verify
+expectexit 1 strk verify
 stdout 'R2: path root .*/var/tmp/legacy.* \(legacy\) is out-of-bound: it is absolute'
 ! stdout 'does not exist'
 
 # Creating the demoted path does NOT clear the finding: the row is judged
 # on the bound, not on what happens to be on disk.
 mkdir var/tmp/legacy
-expectexit 1 selftracked verify
+expectexit 1 strk verify
 stdout 'is out-of-bound'
 
 # The other two shapes report their own reason, so the message names what
 # is wrong with the row rather than that something is.
-expectexit 0 selftracked load --force
+expectexit 0 strk load --force
 pathrow escaper '' ../outside
 pathrow whole '' .
-expectexit 0 selftracked load --force
-expectexit 1 selftracked verify
+expectexit 0 strk load --force
+expectexit 1 strk verify
 stdout 'R2: path root .*\.\./outside.* \(escaper\) is out-of-bound: it escapes the repository'
 stdout 'R2: path root .*\..* \(whole\) is out-of-bound: it is the repository itself'
 
@@ -50,10 +50,10 @@ stdout '3 violation'
 # nothing at all about an artifact filed under a root R2 is calling a
 # violation. R3 judges the row on its bound instead, exactly as R2 does.
 cp note.md var/tmp/legacy/note.md
-expectexit 0 selftracked create --title 'holds the link'
-expectexit 0 selftracked link 1 legacy:note.md --role evidence
+expectexit 0 strk create --title 'holds the link'
+expectexit 0 strk link 1 legacy:note.md --role evidence
 
-expectexit 1 selftracked verify
+expectexit 1 strk verify
 stdout 'R3: artifact legacy:note.md is under out-of-bound root .*/var/tmp/legacy.*: it is absolute'
 ! stdout 'artifact legacy:note.md does not resolve'
 stdout 'R2: path root .*/var/tmp/legacy.* \(legacy\) is out-of-bound: it is absolute'

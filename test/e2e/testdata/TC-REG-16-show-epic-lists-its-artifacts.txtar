@@ -14,12 +14,12 @@
 # `run` is an ephemeral class, so the relpaths need no file on disk.
 
 exec git init
-expectexit 0 selftracked init
-expectexit 0 selftracked epic create ep --goal 'g'
+expectexit 0 strk init
+expectexit 0 strk epic create ep --goal 'g'
 
 # (1) No links yet: the JSON key EXISTS and is the empty slice, never null —
 # the §6.1 posture `epic show`'s sections already keep.
-expectexit 0 selftracked show 'epic:ep' --json
+expectexit 0 strk show 'epic:ep' --json
 stdout '"artifacts":\[\]'
 ! stdout '"artifacts":null'
 
@@ -30,13 +30,13 @@ stdout '"artifacts":\[\]'
 # directory itself must exist all the same — R2 checks registered roots
 # whether or not their class is ephemeral.
 mkdir work/runs-scoped
-expectexit 0 selftracked paths set 'run@scoped' work/runs-scoped --ephemeral
-expectexit 0 selftracked link 'epic:ep' 'run:zulu.txt' --role report
-expectexit 0 selftracked link 'epic:ep' 'run:alpha.txt' --role evidence
-expectexit 0 selftracked link 'epic:ep' 'run@scoped:mike.txt' --role output
-expectexit 0 selftracked link archive 'run:zulu.txt'
+expectexit 0 strk paths set 'run@scoped' work/runs-scoped --ephemeral
+expectexit 0 strk link 'epic:ep' 'run:zulu.txt' --role report
+expectexit 0 strk link 'epic:ep' 'run:alpha.txt' --role evidence
+expectexit 0 strk link 'epic:ep' 'run@scoped:mike.txt' --role output
+expectexit 0 strk link archive 'run:zulu.txt'
 
-expectexit 0 selftracked show 'epic:ep'
+expectexit 0 strk show 'epic:ep'
 stdout 'epic:ep \[BACKLOG\] g'
 stdout '  artifacts: run:alpha\.txt \(evidence\)'
 stdout '  artifacts: run:zulu\.txt \(report, archived\)'
@@ -45,7 +45,7 @@ stdout '  artifacts: run@scoped:mike\.txt \(output\)'
 # among themselves by relpath, and the scoped one after them.
 stdout '(?s)alpha\.txt.*zulu\.txt.*run@scoped:mike\.txt'
 
-expectexit 0 selftracked show 'epic:ep' --json
+expectexit 0 strk show 'epic:ep' --json
 stdout '"artifacts":\["run:alpha.txt \(evidence\)","run:zulu.txt \(report, archived\)","run@scoped:mike.txt \(output\)"\]'
 stdout '"epic":"ep"'
 stdout '"goal":"g"'
@@ -56,12 +56,12 @@ stdout '"status":"BACKLOG"'
 # verbs share. This is a case of its own and not a restatement of the `epic
 # show` one: the two verbs share epicHeader but have SEPARATE render bodies,
 # so one arm can carry the field while the other does not.
-expectexit 0 selftracked show 'epic:ep'
+expectexit 0 strk show 'epic:ep'
 stdout '^  created_at: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$'
 # Position: above the artifact lines, which grow without bound.
 stdout '(?s)epic:ep \[BACKLOG\] g.*  created_at: .*  artifacts: run:alpha'
 ! stdout '(?s)  artifacts: .*  created_at: '
-expectexit 0 selftracked show 'epic:ep' --json
+expectexit 0 strk show 'epic:ep' --json
 stdout '"created_at":"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z"'
 # The value is the one the tracked dump holds for this row.
 # (`.` stands in for the SQL quote: testscript patterns are single-quoted.)
@@ -69,19 +69,19 @@ grep 'INSERT INTO epics \(slug, goal, status, status_note, close_sweep, created_
 
 # (3) The same lines `epic show SLUG` already printed — one artifact fact,
 # two readers.
-expectexit 0 selftracked epic show ep
+expectexit 0 strk epic show ep
 stdout '  artifacts: run:alpha\.txt \(evidence\)'
 stdout '  artifacts: run:zulu\.txt \(report, archived\)'
 
 # (4) The listing is FORWARD from this epic: a link on another epic is not
 # borrowed, and the task arm is unaffected.
-expectexit 0 selftracked epic create other --goal 'g'
-expectexit 0 selftracked link 'epic:other' 'run:foreign.txt' --role evidence
-expectexit 0 selftracked show 'epic:ep'
+expectexit 0 strk epic create other --goal 'g'
+expectexit 0 strk link 'epic:other' 'run:foreign.txt' --role evidence
+expectexit 0 strk show 'epic:ep'
 ! stdout 'foreign\.txt'
-expectexit 0 selftracked create --title 't'
-expectexit 0 selftracked show 1 --json
+expectexit 0 strk create --title 't'
+expectexit 0 strk show 1 --json
 stdout '"artifacts":\[\]'
 
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'

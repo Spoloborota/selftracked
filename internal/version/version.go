@@ -1,4 +1,4 @@
-// Package version carries the build identity of the selftracked binary.
+// Package version carries the build identity of the strk binary.
 package version
 
 // Version is the semantic version of this build. It is overridden at release
@@ -6,4 +6,4 @@ package version
 var Version = "0.0.0-dev"
 
 // String returns the version as it should appear in output.
-func String() string { return "selftracked " + Version }
+func String() string { return "strk " + Version }

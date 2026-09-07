@@ -4,23 +4,23 @@
 # and let the root itself be filed as an artifact.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 1 selftracked paths set notes .
+expectexit 1 strk paths set notes .
 stderr '"code":"containment"'
 stderr 'ROOT .*\..* is the repository itself'
 
 # Every spelling that cleans to `.` is the same refusal, the empty string
 # included — an empty ROOT is not a missing argument, it is the whole
 # repository written another way.
-expectexit 1 selftracked paths set notes ./
+expectexit 1 strk paths set notes ./
 stderr 'is the repository itself'
-expectexit 1 selftracked paths set notes docs/..
+expectexit 1 strk paths set notes docs/..
 stderr 'is the repository itself'
-expectexit 1 selftracked paths set notes ''
+expectexit 1 strk paths set notes ''
 stderr 'is the repository itself'
 
-expectexit 0 selftracked paths ls
+expectexit 0 strk paths ls
 ! stdout 'notes'
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'

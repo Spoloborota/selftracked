@@ -106,7 +106,7 @@ func versionGate(ctx context.Context) error {
 		return &cli.CodedError{
 			Code: "migration-interrupted",
 			Message: "a schema migration here was interrupted or is completing in another process — " +
-				"re-run; if this persists, selftracked load --force rebuilds from the tracked dump",
+				"re-run; if this persists, strk load --force rebuilds from the tracked dump",
 			Status: infra,
 		}
 	}
@@ -115,7 +115,7 @@ func versionGate(ctx context.Context) error {
 			Code: "version-gate",
 			Message: fmt.Sprintf(
 				"the database is schema v%d and this binary compiles v%d — "+
-					"run selftracked through its CLI, whose gate migrates or refuses (§8.6)",
+					"run strk through its CLI, whose gate migrates or refuses (§8.6)",
 				v, GateVersion),
 			Status: infra,
 		}
@@ -383,7 +383,7 @@ type Event struct {
 // and the recipe stops there instead of presenting a branch as free.
 const divergenceSelectingTest = "the good side is the one holding work that exists nowhere else, and " +
 	"git log -1 --stat -- .selftracked/dump.sql and git status --short .selftracked/dump.sql say whether the tracked " +
-	"dump moved because another commit arrived or because this working tree changed it, while selftracked prime says " +
+	"dump moved because another commit arrived or because this working tree changed it, while strk prime says " +
 	"what this database holds; when both sides hold work the other lacks, neither recovery is safe and the choice " +
 	"stops there"
 
@@ -392,9 +392,9 @@ const divergenceSelectingTest = "the good side is the one holding work that exis
 // `load --force` on a good database destroys every unsynced local write, so
 // a message naming one of them decides the operator's call for them
 // (amendment `divergence-refusals-state-both-directions`).
-const divergenceRecoveries = "if the tracked dump is the good side, run selftracked load --force " +
+const divergenceRecoveries = "if the tracked dump is the good side, run strk load --force " +
 	"(it replaces the local database, discarding every unsynced local write), then re-apply those writes through verbs; " +
-	"if the local database is the good side, run selftracked dump (it discards nothing), then selftracked verify and " +
+	"if the local database is the good side, run strk dump (it discards nothing), then strk verify and " +
 	"the bookkeeping commit that stages the tracked pair"
 
 // divergenceCore is §8.4's decision procedure, the S5a core only:
@@ -410,7 +410,7 @@ func divergenceCore(ctx context.Context, dbPath string) error {
 		// A missing sidecar is divergent by safe default (§8.4): fresh
 		// clones run `load` once. The recovery is the SAME two-direction
 		// choice the external-change refusal names, never a bare "run
-		// selftracked load first" — a verb reaches this arm only when a
+		// strk load first" — a verb reaches this arm only when a
 		// database exists, and plain `load` refuses in exactly that state
 		// (§11.1), so the old advice named a door that was already shut.
 		return &cli.CodedError{
@@ -427,9 +427,9 @@ func divergenceCore(ctx context.Context, dbPath string) error {
 		// same selecting test.
 		return &cli.CodedError{
 			Code: codeDiverged,
-			Message: "the tracked dump is missing; if this database is the good side, run selftracked dump to re-derive it " +
-				"(it discards nothing), then selftracked verify and the bookkeeping commit that stages the tracked pair; " +
-				"if the tracked dump was the good side, restore that file from git first, then run selftracked load --force " +
+			Message: "the tracked dump is missing; if this database is the good side, run strk dump to re-derive it " +
+				"(it discards nothing), then strk verify and the bookkeeping commit that stages the tracked pair; " +
+				"if the tracked dump was the good side, restore that file from git first, then run strk load --force " +
 				"(it replaces the local database, discarding every unsynced local write); " + divergenceSelectingTest,
 			Status: refusal,
 		}

@@ -3,13 +3,13 @@
 seeddb
 
 # match -> the write proceeds.
-expectexit 0 selftracked create --title fine
+expectexit 0 strk create --title fine
 
 # crash residue: dump regenerated but sidecar stale -> heal and proceed.
 exec cp .selftracked/dump.hash stale.hash
-expectexit 0 selftracked create --title again
+expectexit 0 strk create --title again
 exec cp stale.hash .selftracked/dump.hash
-expectexit 0 selftracked create --title healed
+expectexit 0 strk create --title healed
 
 # external change: tracked dump edited under us -> refuse naming BOTH
 # recovery directions and the test that selects between them (§8.4,
@@ -19,10 +19,10 @@ expectexit 0 selftracked create --title healed
 exec cp .selftracked/dump.sql good.sql
 exec sed 's/fine/tampered-from-outside/' good.sql
 cp stdout .selftracked/dump.sql
-expectexit 1 selftracked create --title blocked
+expectexit 1 strk create --title blocked
 stderr '"code":"diverged"'
-stderr 'if the tracked dump is the good side, run selftracked load --force'
-stderr 'if the local database is the good side, run selftracked dump'
+stderr 'if the tracked dump is the good side, run strk load --force'
+stderr 'if the local database is the good side, run strk dump'
 stderr 'git log -1 --stat -- \.selftracked/dump\.sql'
 stderr 'git status --short \.selftracked/dump\.sql'
 stderr 'work that exists nowhere else'
@@ -32,28 +32,28 @@ stderr 'neither recovery is safe'
 # refusal, whose recovery re-derives the dump from this database — and which
 # names the other direction and the selecting test all the same (TC-SIDE-39).
 rm .selftracked/dump.sql
-expectexit 1 selftracked create --title nodump
+expectexit 1 strk create --title nodump
 stderr '"code":"diverged"'
 stderr 'the tracked dump is missing'
-stderr 'run selftracked dump to re-derive it'
+stderr 'run strk dump to re-derive it'
 stderr 'restore that file from git first'
 stderr 'git status --short \.selftracked/dump\.sql'
 
 # missing sidecar: divergent by safe default. The recovery is the same
-# two-direction choice, never the bare `run selftracked load first` a
+# two-direction choice, never the bare `run strk load first` a
 # database-bearing tracker can never take (§11.1; TC-SIDE-28).
 exec cp good.sql .selftracked/dump.sql
 rm .selftracked/dump.hash
-expectexit 1 selftracked create --title stillblocked
+expectexit 1 strk create --title stillblocked
 stderr 'no dump sidecar'
 ! stderr 'load first'
-stderr 'if the tracked dump is the good side, run selftracked load --force'
-stderr 'if the local database is the good side, run selftracked dump'
+stderr 'if the tracked dump is the good side, run strk load --force'
+stderr 'if the local database is the good side, run strk dump'
 stderr 'git log -1 --stat -- \.selftracked/dump\.sql'
 
 # a read verb is not gated by divergence AND leaves no side effects:
 # the missing sidecar stays missing, the tracked dump stays byte-equal.
 cp .selftracked/dump.sql before-read.sql
-expectexit 0 selftracked list
+expectexit 0 strk list
 ! exists .selftracked/dump.hash
 cmp before-read.sql .selftracked/dump.sql

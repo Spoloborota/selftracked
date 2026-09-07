@@ -17,12 +17,12 @@
 # immediately before the import and compared byte for byte immediately after.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # (1) A mis-cased heading — the shape a corpus author actually produces. The
 # message names the stranger, the reader that ran, and all five headings.
 cp .selftracked/dump.sql $WORK/before-1.sql
-expectexit 1 selftracked import --file cased.md --format md-table
+expectexit 1 strk import --file cased.md --format md-table
 stderr '"code":"format"'
 stderr 'unknown section \\"Tasks\\"'
 stderr 'md-table reads the lowercase headings'
@@ -41,7 +41,7 @@ cmp .selftracked/dump.sql $WORK/before-1.sql
 # (2) An oversized heading: the echo is cut at 40 runes and marked, the tail
 # never reaches the message, and the vocabulary is still named.
 cp .selftracked/dump.sql $WORK/before-2.sql
-expectexit 1 selftracked import --file oversized.md --format md-table
+expectexit 1 strk import --file oversized.md --format md-table
 stderr '"code":"format"'
 stderr 'unknown section \\"z{40}…\\"'
 ! stderr 'z{41}'
@@ -51,9 +51,9 @@ stderr '## worklog'
 cmp .selftracked/dump.sql $WORK/before-2.sql
 
 # The instance is still the one `init` made, and still verifies.
-expectexit 0 selftracked list
+expectexit 0 strk list
 ! stdout 'nobody imported'
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'
 
 -- cased.md --

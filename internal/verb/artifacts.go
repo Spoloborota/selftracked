@@ -382,7 +382,7 @@ func ensureArtifact(ctx context.Context, tx *sql.Tx, art ref.Ref) (int64, error)
 		// Both halves bounded, the quoting unchanged (task #160): a class and
 		// a scope nobody registered are exactly the values an arbitrary
 		// payload arrives on.
-		return 0, refuse("not-found", "no registered root for class %q scope %q; run selftracked paths set",
+		return 0, refuse("not-found", "no registered root for class %q scope %q; run strk paths set",
 			bounded(art.Class), bounded(art.Scope))
 	}
 	if err != nil {

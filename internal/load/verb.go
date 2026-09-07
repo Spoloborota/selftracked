@@ -50,7 +50,7 @@ func noDumpMessage(dumpPath string) string {
 	msg := "no " + dumpPath + " to load"
 	if root := instance.AncestorTracker(); root != "" {
 		msg += "; a tracker exists at " + root +
-			" — run selftracked from that directory" + instance.PhysicalHint
+			" — run strk from that directory" + instance.PhysicalHint
 	}
 	return msg
 }
@@ -210,7 +210,7 @@ func parseAndMigrate(e *cli.Env, text []byte) (*Dump, error) {
 	if err != nil {
 		return nil, classifyRefusal(err)
 	}
-	_, _ = fmt.Fprintf(e.Stderr, "selftracked: schema migrated v%d→v%d\n", from, current)
+	_, _ = fmt.Fprintf(e.Stderr, "strk: schema migrated v%d→v%d\n", from, current)
 	return parsed, nil
 }
 

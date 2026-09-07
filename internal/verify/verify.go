@@ -283,5 +283,5 @@ var afterRule func(rule string)
 type notFoundError struct{ path string }
 
 func (e *notFoundError) Error() string {
-	return "no " + e.path + " here; run selftracked init first"
+	return "no " + e.path + " here; run strk init first"
 }

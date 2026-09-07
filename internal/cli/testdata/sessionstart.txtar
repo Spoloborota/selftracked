@@ -5,7 +5,7 @@
 # may start the stream with `{`, which is what makes it deliver.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # A pristine copy of the tracked dump, so the rows below can return to a
 # healthy tracker after the legs that make it unloadable.
@@ -16,7 +16,7 @@ cp .selftracked/dump.sql saved-dump.sql
 # line on stdout BEFORE the payload, naming the takeover command AND the
 # chaining alternative AND the trust note. The hook still exits 0.
 sessionstart
-stdout '(?s)selftracked: WARNING git hooks are NOT active in this clone.*active epics:'
+stdout '(?s)strk: WARNING git hooks are NOT active in this clone.*active epics:'
 stdout 'git config core\.hooksPath \.selftracked/hooks'
 stdout 'chain \.selftracked/hooks/pre-commit from them instead'
 stdout 'enable only on repos you trust'
@@ -27,7 +27,7 @@ stdout 'enable only on repos you trust'
 exec git config core.hooksPath .selftracked/hooks
 sessionstart
 stdout 'active epics:'
-! stdout 'selftracked: WARNING'
+! stdout 'strk: WARNING'
 
 # Back to the unset state the three branch cases below run in — every one of
 # them therefore prints the warning line ahead of its digest.
@@ -60,7 +60,7 @@ stdout 'dump_divergence: stop and reconcile before working'
 rm .selftracked/db.sqlite
 exec sh -c 'printf "not a valid dump\n" > .selftracked/dump.sql'
 sessionstart
-stdout 'selftracked: state unavailable'
+stdout 'strk: state unavailable'
 stdout 'see .selftracked/dump.sql'
 
 # TC-SCAF-62 — a refusal never reaches stdout. With the database and the
@@ -71,20 +71,20 @@ stdout 'see .selftracked/dump.sql'
 # under test. Without this leg the brace-free guarantee would hold for the
 # digest only, and not for the refusal path that shares the same branch.
 rm .selftracked/dump.sql
-expectexit 1 selftracked prime
+expectexit 1 strk prime
 stderr '"error"'
 ! stdout '\A\{'
 
 # TC-SCAF-60 — the failure branch prints one plain-text line and still exits
 # 0. The gate is live, so no warning rides ahead of it and that line is the
-# whole stream: it opens `selftracked: state unavailable` and carries the
+# whole stream: it opens `strk: state unavailable` and carries the
 # repair hint of the error object it replaced, verbatim. Exit 0 is the
 # assertion and not an incidental — a nonzero SessionStart exit discards
 # stdout and the session sees nothing.
 exec git config core.hooksPath .selftracked/hooks
 exec sh -c 'printf "not a valid dump\n" > .selftracked/dump.sql'
 sessionstart
-stdout '^selftracked: state unavailable — run selftracked load \(if load refuses a newer dump, upgrade selftracked\); see \.selftracked/dump\.sql$'
+stdout '^strk: state unavailable — run strk load \(if load refuses a newer dump, upgrade strk\); see \.selftracked/dump\.sql$'
 ! stdout 'active epics:'
 ! stdout '\A\{'
 
@@ -98,17 +98,17 @@ stdout '^selftracked: state unavailable — run selftracked load \(if load refus
 # stream starting `{` is parsed as the hook-output protocol and its keys
 # dropped.
 cp saved-dump.sql .selftracked/dump.sql
-exec selftracked load
-expectexit 0 selftracked epic create bracey --goal '{ship the thing}'
-expectexit 0 selftracked epic activate bracey
-expectexit 0 selftracked create --title '{braced} task'
+exec strk load
+expectexit 0 strk epic create bracey --goal '{ship the thing}'
+expectexit 0 strk epic activate bracey
+expectexit 0 strk create --title '{braced} task'
 sessionstart
 stdout 'active epics:'
 stdout 'sprint goals: .* · parked:'
 stdout '\{ship the thing\}'
 ! stdout '"epics_active"'
 ! stdout '\A\{'
-! stdout 'selftracked: WARNING'
+! stdout 'strk: WARNING'
 
 # TC-SCAF-63 — divergence survives the channel change. The JSON flag was one
 # boolean; the digest states it in prose, and §8.4's two-direction recipe must
@@ -133,10 +133,10 @@ exists .selftracked/db.sqlite
 # corpus that actually has a mid-line brace to not-start with.
 # (i) gate live + healthy
 cp saved-dump.sql .selftracked/dump.sql
-exec selftracked load --force
-expectexit 0 selftracked epic create bracey --goal '{ship the thing}'
-expectexit 0 selftracked epic activate bracey
-expectexit 0 selftracked create --title '{braced} task'
+exec strk load --force
+expectexit 0 strk epic create bracey --goal '{ship the thing}'
+expectexit 0 strk epic activate bracey
+expectexit 0 strk create --title '{braced} task'
 sessionstart
 stdout '\{ship the thing\}'
 ! stdout '\A\{'
@@ -155,10 +155,10 @@ sessionstart
 ! stdout '\A\{'
 # (v) gate inactive + healthy
 cp saved-dump.sql .selftracked/dump.sql
-exec selftracked load
-expectexit 0 selftracked epic create bracey --goal '{ship the thing}'
-expectexit 0 selftracked epic activate bracey
-expectexit 0 selftracked create --title '{braced} task'
+exec strk load
+expectexit 0 strk epic create bracey --goal '{ship the thing}'
+expectexit 0 strk epic activate bracey
+expectexit 0 strk create --title '{braced} task'
 sessionstart
 stdout '\{ship the thing\}'
 ! stdout '\A\{'

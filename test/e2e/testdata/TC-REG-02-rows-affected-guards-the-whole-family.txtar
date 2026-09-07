@@ -19,11 +19,11 @@
 # violation, which is the symptom rather than the write.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # (1) epic activate on a slug no epic carries.
 cp .selftracked/dump.sql $WORK/before-1.sql
-expectexit 1 selftracked epic activate ghost
+expectexit 1 strk epic activate ghost
 stderr '"code":"not-found"'
 stderr 'no epic .*ghost'
 cmp .selftracked/dump.sql $WORK/before-1.sql
@@ -31,46 +31,46 @@ cmp .selftracked/dump.sql $WORK/before-1.sql
 # (2) epic pause on the same slug — the second half of epicTransition's
 # one call site, and the one that also carries a --why into status_note.
 cp .selftracked/dump.sql $WORK/before-2.sql
-expectexit 1 selftracked epic pause ghost --why 'r'
+expectexit 1 strk epic pause ghost --why 'r'
 stderr '"code":"not-found"'
 stderr 'no epic .*ghost'
 cmp .selftracked/dump.sql $WORK/before-2.sql
 
 # (3) epic dissolve — closed by #127's precheck, verified here.
 cp .selftracked/dump.sql $WORK/before-3.sql
-expectexit 1 selftracked epic dissolve ghost --why 'r'
+expectexit 1 strk epic dissolve ghost --why 'r'
 stderr '"code":"not-found"'
 stderr 'no epic .*ghost'
 cmp .selftracked/dump.sql $WORK/before-3.sql
 
 # (4) park on an id no task carries.
 cp .selftracked/dump.sql $WORK/before-4.sql
-expectexit 1 selftracked park '#9999' --why 'r'
+expectexit 1 strk park '#9999' --why 'r'
 stderr '"code":"not-found"'
 stderr 'no task #9999'
 cmp .selftracked/dump.sql $WORK/before-4.sql
 
 # (5) unpark on the same id.
 cp .selftracked/dump.sql $WORK/before-5.sql
-expectexit 1 selftracked unpark '#9999'
+expectexit 1 strk unpark '#9999'
 stderr '"code":"not-found"'
 stderr 'no task #9999'
 cmp .selftracked/dump.sql $WORK/before-5.sql
 
 # The five refusals wrote nothing, so the events trail names no entity that
 # does not exist and R8 is green — which is the invariant the family broke.
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'
 
 # A real epic and a real task still transition, so the guard refuses the
 # missing row and nothing else.
-expectexit 0 selftracked epic create e --goal 'g'
-expectexit 0 selftracked epic activate e
+expectexit 0 strk epic create e --goal 'g'
+expectexit 0 strk epic activate e
 stdout 'epic:e -> ACTIVE'
-expectexit 0 selftracked create --title 't'
-expectexit 0 selftracked park '#1' --why 'r'
-expectexit 0 selftracked unpark '#1'
-expectexit 0 selftracked verify
+expectexit 0 strk create --title 't'
+expectexit 0 strk park '#1' --why 'r'
+expectexit 0 strk unpark '#1'
+expectexit 0 strk verify
 stdout '0 violation'
 
 # (6) `config set`, the family's sixth site and the one whose UPDATE could
@@ -81,16 +81,16 @@ stdout '0 violation'
 # a missing row, which is why this leg runs last: the instance it needs is
 # one `verify` itself cannot survive.
 metaline -delete idle_days
-expectexit 0 selftracked load --force
+expectexit 0 strk load --force
 
 cp .selftracked/dump.sql $WORK/before-6.sql
-expectexit 1 selftracked config set idle_days 7
+expectexit 1 strk config set idle_days 7
 stderr '"code":"not-found"'
 stderr 'no idle_days row to set'
 cmp .selftracked/dump.sql $WORK/before-6.sql
 
 # The refusal did not conjure the row either: `config ls` still lists the
 # two keys the dump kept, and not the one it dropped.
-expectexit 0 selftracked config ls
+expectexit 0 strk config ls
 stdout 'prime_cap = 20'
 ! stdout 'idle_days'

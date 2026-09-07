@@ -4,14 +4,14 @@
 # grammar's integer literal would accept the spelling.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 metaline prime_cap -5
 
-expectexit 2 selftracked load --force
+expectexit 2 strk load --force
 stderr '"code":"refused"'
 stderr 'meta prime_cap value .*-5.* is outside the domain config set enforces'
 stderr 'canonical decimal positive integer'
 
-expectexit 0 selftracked config ls
+expectexit 0 strk config ls
 stdout 'prime_cap = 20'

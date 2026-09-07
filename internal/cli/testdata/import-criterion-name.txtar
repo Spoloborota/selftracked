@@ -11,26 +11,26 @@
 exec git init
 exec git config user.email importer@test.invalid
 exec git config user.name importer
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # The tool-wide name imports.
-expectexit 0 selftracked import --legacy --file by-text.json
+expectexit 0 strk import --legacy --file by-text.json
 grep 'VALUES \(.by-text., 1, .the criterion text., 1, .owner noted.\);' .selftracked/dump.sql
 
 # So does the corpus's historical spelling, into the same column, with the
 # same row shape — the alias is not a second field that lands elsewhere.
-expectexit 0 selftracked import --legacy --file by-criterion.json
+expectexit 0 strk import --legacy --file by-criterion.json
 grep 'VALUES \(.by-criterion., 1, .the criterion text., 1, .owner noted.\);' .selftracked/dump.sql
 
 # Both keys carrying the SAME value: redundant, not contradictory. It lands,
 # once, under the one column both spellings name.
-expectexit 0 selftracked import --legacy --file both-same.json
+expectexit 0 strk import --legacy --file both-same.json
 grep 'VALUES \(.both-same., 1, .the criterion text., 1, .owner noted.\);' .selftracked/dump.sql
 
 # Both keys with DIFFERENT values: a `usage` refusal (§6.2). This is the case
 # that obliges the decoded fields to tell absent from present — see
 # empty-vs-absent below, which is where a plain string would fail.
-expectexit 1 selftracked import --legacy --file both-differ.json
+expectexit 1 strk import --legacy --file both-differ.json
 stderr '"code":"usage"'
 stderr 'one field under two names'
 stderr 'both-differ'
@@ -42,7 +42,7 @@ stderr 'both-differ'
 # strings render these two corpora identically, so a decoder that could not
 # tell them apart would have to either import the first silently or refuse
 # the second — and both files here pin which way each must go.
-expectexit 1 selftracked import --legacy --file empty-vs-absent.json
+expectexit 1 strk import --legacy --file empty-vs-absent.json
 stderr 'one field under two names'
 ! grep 'a value the empty key contradicts' .selftracked/dump.sql
 
@@ -50,7 +50,7 @@ stderr 'one field under two names'
 # reader who guessed is redirected rather than left to guess again. The
 # stdlib's own message names only the key it rejected, which is the one
 # thing the author already knows.
-expectexit 1 selftracked import --legacy --file third-name.json
+expectexit 1 strk import --legacy --file third-name.json
 stderr 'unknown criteria field ..criterion_text..'
 stderr 'the criterion text is ..text..'
 stderr 'criteria add --text'
@@ -59,7 +59,7 @@ stderr '..criterion.., the corpus.s historical spelling, is still accepted'
 # The redirect is SCOPED to criteria rows: an unknown key anywhere else is
 # still the plain unknown-field refusal, because the criterion's two
 # spellings have nothing to say about a mistyped task column.
-expectexit 1 selftracked import --legacy --file elsewhere.json
+expectexit 1 strk import --legacy --file elsewhere.json
 stderr 'unknown field ..titel..'
 ! stderr 'criteria field'
 ! stderr 'historical spelling'

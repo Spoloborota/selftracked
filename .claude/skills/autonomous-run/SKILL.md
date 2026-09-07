@@ -12,9 +12,9 @@ skill only fixes the order and the stop rules.
 
 ## 1. Entry
 
-1. `selftracked prime`. A diverged dump stops the run (PROMPT.md §8.4).
-2. `selftracked show <work-plan task>` when the owner named one, else
-   `selftracked list --status OPEN` for the tasks the run may take.
+1. `strk prime`. A diverged dump stops the run (PROMPT.md §8.4).
+2. `strk show <work-plan task>` when the owner named one, else
+   `strk list --status OPEN` for the tasks the run may take.
    The owner's orders recorded in that task are followed literally,
    including any ordering between streams and any epic marked
    "untouched".

@@ -99,7 +99,7 @@ func installVerdict(root, key, value string) InstallVerdict {
 	if value == "" {
 		return InstallVerdict{
 			Key: key, Verdict: verdictUnrecorded, Rule: ruleR19,
-			Detail: "no choice recorded (the empty seed); repair: selftracked config set " +
+			Detail: "no choice recorded (the empty seed); repair: strk config set " +
 				key + " <" + strings.Join(mustVocabulary(key), "|") + ">",
 		}
 	}
@@ -117,7 +117,7 @@ func installVerdict(root, key, value string) InstallVerdict {
 		return InstallVerdict{
 			Key: key, Verdict: verdictContradicts, Rule: ruleR18,
 			Detail: "recorded " + value + " but " + detail +
-				"; repair: re-run the adoption stage, or record the choice actually made (selftracked config set " +
+				"; repair: re-run the adoption stage, or record the choice actually made (strk config set " +
 				key + " …)",
 		}
 	}

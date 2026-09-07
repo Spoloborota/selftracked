@@ -22,51 +22,51 @@
 #   seat one — the write doors cannot.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # (1) TC-EPIC-175: the corpus states created_at explicitly, in the date-only
 # form. epicCreatedAt normalizes it to the canonical instant; the reader
 # prints that stored instant, not the corpus text and not the import moment.
-expectexit 0 selftracked import --file corpus.md --format md-table
+expectexit 0 strk import --file corpus.md --format md-table
 grep 'INSERT INTO epics \(slug, goal, status, status_note, close_sweep, created_at\) VALUES \(.imported., .g., .BACKLOG., .., .., .2024-03-05T00:00:00Z.\);' .selftracked/dump.sql
 
-expectexit 0 selftracked epic show imported
+expectexit 0 strk epic show imported
 stdout '^  created_at: 2024-03-05T00:00:00Z$'
-expectexit 0 selftracked epic show imported --json
+expectexit 0 strk epic show imported --json
 stdout '"created_at":"2024-03-05T00:00:00Z"'
-expectexit 0 selftracked show 'epic:imported'
+expectexit 0 strk show 'epic:imported'
 stdout '^  created_at: 2024-03-05T00:00:00Z$'
-expectexit 0 selftracked show 'epic:imported' --json
+expectexit 0 strk show 'epic:imported' --json
 stdout '"created_at":"2024-03-05T00:00:00Z"'
 
 # The import left the instance green: this row is about a lawful value that
 # simply did not come from the clock.
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 
 # (2) TC-EPIC-176: seat a created_at far past §11.1's identifier bound. The
 # dump is the serializer's own output with one cell rewritten, for the reason
 # the crafted-dump helpers exist: a hand-written dump would carry the whole
 # byte-equal DDL block and would rot the day the schema moves.
-expectexit 0 selftracked epic create longy --goal 'the unbounded column'
+expectexit 0 strk epic create longy --goal 'the unbounded column'
 exec sh craft.sh
 grep '^INSERT INTO epics .*Z{600}Z{600}.\);$' .selftracked/dump.sql
 # The v2 header carries body_sha256 over everything after it (§8.1), so a
 # dump crafted through the shell is re-stamped before the door reads it.
 restampdump
-expectexit 0 selftracked load --force
+expectexit 0 strk load --force
 
 # 1200 runes reach stdout whole, in both renderings and on both verbs, with
 # no clip marker anywhere.
-expectexit 0 selftracked epic show longy
+expectexit 0 strk epic show longy
 stdout '^  created_at: Z{600}Z{600}$'
 ! stdout '…'
-expectexit 0 selftracked epic show longy --json
+expectexit 0 strk epic show longy --json
 stdout '"created_at":"Z{600}Z{600}"'
 ! stdout '…'
-expectexit 0 selftracked show 'epic:longy'
+expectexit 0 strk show 'epic:longy'
 stdout '^  created_at: Z{600}Z{600}$'
 ! stdout '…'
-expectexit 0 selftracked show 'epic:longy' --json
+expectexit 0 strk show 'epic:longy' --json
 stdout '"created_at":"Z{600}Z{600}"'
 ! stdout '…'
 

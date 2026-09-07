@@ -18,7 +18,7 @@
 exec git init
 exec git config user.email importer@test.invalid
 exec git config user.name importer
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # The imported path roots must exist on disk (R2 checks non-ephemeral roots).
 exec mkdir -p web/src
@@ -28,7 +28,7 @@ exec mkdir -p docs/adr
 # A bare pipe table with no heading above it: the reader understood the file
 # and found no section in it. The message names the reader that ran and the
 # headings it accepts, so a corpus author is redirected rather than stopped.
-expectexit 1 selftracked import --file bare.md --format md-table
+expectexit 1 strk import --file bare.md --format md-table
 stderr 'no md-table section was recognized'
 stderr 'no row was imported'
 stderr 'md-table reads the lowercase headings'
@@ -41,12 +41,12 @@ stderr 'each followed by one pipe table'
 # Prose with neither heading nor table reaches the same refusal, and so does
 # the inferred-format path — no --format flag, no leading `{`, read as
 # md-table — which is why the message names the reader and not the flag.
-expectexit 1 selftracked import --file prose.md
+expectexit 1 strk import --file prose.md
 stderr 'no md-table section was recognized'
 
 # The json half of the same shape: the two bytes `{}` decode into a corpus
 # with no key at all. A per-parser fix in md-table would have left this green.
-expectexit 1 selftracked import --file empty.json --format json
+expectexit 1 strk import --file empty.json --format json
 stderr 'no json section was recognized'
 stderr 'json reads the object keys .*worklog'
 ! stdout 'imported'
@@ -55,19 +55,19 @@ stderr 'json reads the object keys .*worklog'
 # `## tasks` with a header row and no data rows: the section was found and is
 # empty. Distinguished from the case above because the actions differ — there
 # is no heading to fix here, the corpus simply carries nothing.
-expectexit 1 selftracked import --file emptysec.md --format md-table
+expectexit 1 strk import --file emptysec.md --format md-table
 stderr 'every md-table section in it is empty'
 stderr 'refuses a corpus that carries none'
 ! stderr 'reads the lowercase headings'
 
 # The json equivalent: a key the reader knows, holding an empty array.
-expectexit 1 selftracked import --file emptykey.json --format json
+expectexit 1 strk import --file emptykey.json --format json
 stderr 'every json section in it is empty'
 
 # --- the loud path that was already correct ------------------------------
 # A heading that is PRESENT but wrongly cased refused loudly before this
 # change and still does, at the reader, before the verb's rule is reached.
-expectexit 1 selftracked import --file cased.md --format md-table
+expectexit 1 strk import --file cased.md --format md-table
 stderr 'unknown section .*Tasks'
 ! stderr 'no row was imported'
 
@@ -78,16 +78,16 @@ stderr 'unknown section .*Tasks'
 # The test is over every section the importer writes, not the four entity
 # counters, so a corpus that inserts only dictionary rows still imports — and
 # its counts line now says so instead of printing four zeros.
-expectexit 0 selftracked import --file pathsonly.md --format md-table
+expectexit 0 strk import --file pathsonly.md --format md-table
 stdout 'imported 1 path\(s\), 0 epic\(s\), 0 story\(ies\), 0 task\(s\), 0 worklog row\(s\) from pathsonly\.md'
-expectexit 0 selftracked paths ls
+expectexit 0 strk paths ls
 stdout 'adr@handbook'
 
 # --- green: an ordinary corpus ------------------------------------------
 # All five kinds counted, in one line, in the order the importer writes them.
-expectexit 0 selftracked import --legacy --file corpus.json
+expectexit 0 strk import --legacy --file corpus.json
 stdout 'imported 1 path\(s\), 1 epic\(s\), 2 story\(ies\), 1 task\(s\), 3 worklog row\(s\) from corpus\.json'
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 
 -- bare.md --
 | title | status |

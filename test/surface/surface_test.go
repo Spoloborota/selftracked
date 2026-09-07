@@ -159,7 +159,7 @@ func TestWartsChecklist(t *testing.T) {
 	t.Run("6-load-force-announces-the-discard-only-after-the-dump-parses", func(t *testing.T) {
 		inst := scratch.New(t)
 		inst.Init()
-		inst.WriteFile(".selftracked/dump.sql", "this is not a selftracked dump\n")
+		inst.WriteFile(".selftracked/dump.sql", "this is not a strk dump\n")
 
 		r := inst.Run("load", "--force")
 		require.Equal(t, 2, r.Code, "a refused dump is §8.5's exit 2")
@@ -191,7 +191,7 @@ func TestWartsChecklist(t *testing.T) {
 		require.Equal(t, 1, r.Code)
 		code, msg := errorMessage(t, r.Stderr)
 		assert.Equal(t, "use-reopen", code)
-		assert.Contains(t, msg, "selftracked reopen #1",
+		assert.Contains(t, msg, "strk reopen #1",
 			"the command the message hands the caller uses §4's output form, as the message's first half does")
 	})
 

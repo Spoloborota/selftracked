@@ -7,13 +7,13 @@
 
 # Leg 1 — no git repository at all: `git rev-parse --git-path hooks` fails,
 # the guard's first disjunct fires.
-expectexit 0 selftracked init
+expectexit 0 strk init
 sessionstart
-stdout '(?s)selftracked: WARNING git hooks are NOT active in this clone.*active epics:'
+stdout '(?s)strk: WARNING git hooks are NOT active in this clone.*active epics:'
 
 # Leg 2 — the same tracker with every directory holding a `git` executable
 # dropped from PATH: the guard cannot run git at all and warns rather than
 # refusing.
 nogitpath
 sessionstart
-stdout '(?s)selftracked: WARNING git hooks are NOT active in this clone.*active epics:'
+stdout '(?s)strk: WARNING git hooks are NOT active in this clone.*active epics:'

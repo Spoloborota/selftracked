@@ -2,24 +2,24 @@
 # that escapes the repository after cleaning.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 1 selftracked import --file escaping.json --format json
+expectexit 1 strk import --file escaping.json --format json
 stderr '"code":"containment"'
 stderr 'escapes the repository'
 
-expectexit 0 selftracked paths ls
+expectexit 0 strk paths ls
 ! stdout 'notes'
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'
 
 # The accepted side, through the same door and the same corpus shape: an
 # in-bound root imports, and it is STORED CLEANED — the door that skipped
 # the bound skipped the cleaning too, so a trailing separator used to reach
 # the column verbatim and give one directory two spellings.
-expectexit 0 selftracked import --file inbound.json --format json
+expectexit 0 strk import --file inbound.json --format json
 stdout 'imported 1 path'
-expectexit 0 selftracked paths ls
+expectexit 0 strk paths ls
 stdout 'notes -> docs/notes'
 ! stdout 'docs/notes/'
 

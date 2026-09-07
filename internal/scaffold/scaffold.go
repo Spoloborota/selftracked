@@ -340,7 +340,7 @@ func preservedNotice(preserved []string) string {
 // drift from what the installation would have written.
 func settingsRecipe() string {
 	consequence := settingsTarget + " existed and was preserved: the SessionStart hook was NOT installed,\n" +
-		"so selftracked prime will not reach the agent's context at session start."
+		"so strk prime will not reach the agent's context at session start."
 	// Every early return below is the degrade path — unreachable for a
 	// well-formed build, since the template is embedded and
 	// TestPreservedNoticeCarriesTheSettingsRecipe pins its shape. If it
@@ -473,5 +473,5 @@ type cloneError struct{ path string }
 
 func (e *cloneError) Error() string {
 	return "a tracked " + e.path + " is present but there is no local database; " +
-		"run selftracked load to rebuild it — init would discard the tracked state"
+		"run strk load to rebuild it — init would discard the tracked state"
 }

@@ -1,46 +1,46 @@
 # S5a reopen/park/unpark.
 
 seeddb
-expectexit 0 selftracked set-status 1 OPEN
-expectexit 0 selftracked set-status 1 DONE --note done
+expectexit 0 strk set-status 1 OPEN
+expectexit 0 strk set-status 1 DONE --note done
 
 # reopen requires --why; is the sanctioned terminal->OPEN path.
-expectexit 1 selftracked reopen 1
+expectexit 1 strk reopen 1
 stderr 'requires --why'
-expectexit 0 selftracked reopen 1 --why 'regression found'
+expectexit 0 strk reopen 1 --why 'regression found'
 stdout '#1 reopened'
-expectexit 1 selftracked reopen 1 --why again
+expectexit 1 strk reopen 1 --why again
 stderr 'only reopens terminal'
 
 # Reopening a DUPLICATE clears dup_of AND deletes the duplicates link -
 # reopen is its sole remover (amendment: relations, not history).
-expectexit 0 selftracked create --title canon --status OPEN
-expectexit 0 selftracked create --title dupe --status OPEN
-expectexit 0 selftracked set-status 3 DUPLICATE --dup-of 2 --note dup
+expectexit 0 strk create --title canon --status OPEN
+expectexit 0 strk create --title dupe --status OPEN
+expectexit 0 strk set-status 3 DUPLICATE --dup-of 2 --note dup
 grep '3, 2, .duplicates.' .selftracked/dump.sql
-expectexit 0 selftracked reopen 3 --why 'not a dupe'
+expectexit 0 strk reopen 3 --why 'not a dupe'
 ! grep '3, 2, .duplicates.' .selftracked/dump.sql
 
 # park keeps the status, leaves ready; unpark restores.
-expectexit 0 selftracked park 1 --why later
+expectexit 0 strk park 1 --why later
 stdout 'parked'
-expectexit 0 selftracked ready
+expectexit 0 strk ready
 ! stdout '#1'
-expectexit 0 selftracked list --parked
+expectexit 0 strk list --parked
 stdout '#1'
-expectexit 0 selftracked unpark 1
-expectexit 0 selftracked ready
+expectexit 0 strk unpark 1
+expectexit 0 strk ready
 stdout '#1'
 
 # park keeps NEEDS-TRIAGE too (the other half of the CHECK's domain).
-expectexit 0 selftracked create --title triageme
-expectexit 0 selftracked park 4 --why 'defer triage'
-expectexit 0 selftracked show 4
+expectexit 0 strk create --title triageme
+expectexit 0 strk park 4 --why 'defer triage'
+expectexit 0 strk show 4
 stdout 'NEEDS-TRIAGE'
 stdout 'parked:defer triage'
 
 # park on a terminal task: the parked-only-on-open CHECK refuses.
-expectexit 0 selftracked create --title done2 --status OPEN
-expectexit 0 selftracked set-status 5 DONE --note n
-expectexit 1 selftracked park 5 --why x
+expectexit 0 strk create --title done2 --status OPEN
+expectexit 0 strk set-status 5 DONE --note n
+expectexit 1 strk park 5 --why x
 stderr '"code":"constraint"'

@@ -159,7 +159,7 @@ func queryString(t *testing.T, db *sql.DB, q string, args ...any) string {
 // not on disk) and R5 (its legacy rows cite no live objects), which are
 // filesystem/git rules verify's own runner exercises. The full-verify-green
 // evidence for import is internal/cli/testdata/import.txtar, which `mkdir`s
-// the roots and cites a real in-script sha before running `selftracked verify`.
+// the roots and cites a real in-script sha before running `strk verify`.
 func assertDBGreen(t *testing.T, db *sql.DB) {
 	t.Helper()
 	ctx := context.Background()

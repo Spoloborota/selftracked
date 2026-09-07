@@ -75,7 +75,7 @@ func refuse(code, format string, args ...any) error {
 }
 
 const interruptedMessage = "a schema migration here was interrupted or is completing in another process — " +
-	"re-run; if this persists, selftracked load --force rebuilds from the tracked dump"
+	"re-run; if this persists, strk load --force rebuilds from the tracked dump"
 
 // Gate runs §8.6's two ordered comparisons against dir and acts on them.
 func Gate(ctx context.Context, dir string, mode Mode) (Result, error) {
@@ -85,7 +85,7 @@ func Gate(ctx context.Context, dir string, mode Mode) (Result, error) {
 	headerV, headerOK := dump.TrackedHeaderVersion(dir)
 	if headerOK && headerV > currentVersion && !mode.SkipNewerRefusal {
 		return Result{}, refuse(codeNeedsNewer,
-			"the tracked dump is schema_version=%d but this binary compiles v%d — upgrade selftracked (§8.6 forward-only)",
+			"the tracked dump is schema_version=%d but this binary compiles v%d — upgrade strk (§8.6 forward-only)",
 			headerV, currentVersion)
 	}
 	if mode.SkipMigration {
@@ -122,7 +122,7 @@ func gateDatabase(ctx context.Context, dir, dbPath string, uv, headerV int, head
 		// migration plus a downgrade; fail closed rather than operate a
 		// schema this binary has never seen.
 		return Result{}, refuse(codeNeedsNewer,
-			"the database is schema v%d but this binary compiles v%d — upgrade selftracked (§8.6 forward-only)",
+			"the database is schema v%d but this binary compiles v%d — upgrade strk (§8.6 forward-only)",
 			uv, currentVersion)
 	case uv == currentVersion:
 		// §8.4 branch (5): the dump matches its sidecar but the DB is

@@ -5,16 +5,16 @@
 # door is one a verb could have written and R10's tamper argument holds.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 metaline idle_days -1
 
-expectexit 2 selftracked load --force
+expectexit 2 strk load --force
 stderr '"code":"refused"'
 stderr 'meta idle_days value'
 stderr 'is outside the domain config set enforces'
 stderr 'canonical decimal positive integer'
 
 # The incumbent database kept the seeded value: nothing was built.
-expectexit 0 selftracked config ls
+expectexit 0 strk config ls
 stdout 'idle_days = 14'

@@ -12,7 +12,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh -c 'selftracked prime 2>/dev/null || { selftracked load >/dev/null 2>&1 && selftracked prime; } || echo \"selftracked: state unavailable — install selftracked (go install ./cmd/selftracked) and run selftracked load; see .selftracked/dump.sql\"'"
+            "command": "sh -c 'strk prime 2>/dev/null || { strk load >/dev/null 2>&1 && strk prime; } || echo \"strk: state unavailable — install strk (go install ./cmd/strk) and run strk load; see .selftracked/dump.sql\"'"
           }
         ]
       }

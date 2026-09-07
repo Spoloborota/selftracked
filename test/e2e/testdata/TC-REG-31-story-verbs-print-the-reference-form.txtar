@@ -16,60 +16,60 @@
 # own tool refused.
 
 exec git init
-expectexit 0 selftracked init
-expectexit 0 selftracked epic create demo --goal 'a demo epic'
-expectexit 0 selftracked epic activate demo
+expectexit 0 strk init
+expectexit 0 strk epic create demo --goal 'a demo epic'
+expectexit 0 strk epic activate demo
 
 # (1) All seven print sites emit the §4 reference form, and the round trip
 # closes: the token each one prints is fed straight to `show` and accepted.
 # That is the contract — the string is only its shape.
-expectexit 0 selftracked story add demo --title 'first story'
+expectexit 0 strk story add demo --title 'first story'
 stdout '^epic:demo/S1 \[PLANNED\]$'
-expectexit 0 selftracked show 'epic:demo/S1'
+expectexit 0 strk show 'epic:demo/S1'
 stdout '^epic:demo/S1 \[PLANNED\] first story$'
 
-expectexit 0 selftracked story ready demo S1
+expectexit 0 strk story ready demo S1
 stdout '^epic:demo/S1 -> READY$'
-expectexit 0 selftracked show 'epic:demo/S1'
+expectexit 0 strk show 'epic:demo/S1'
 stdout 'READY'
 
-expectexit 0 selftracked story start demo S1
+expectexit 0 strk story start demo S1
 stdout '^epic:demo/S1 -> IN-PROGRESS$'
 
-expectexit 0 selftracked story block demo S1 --reason 'waiting on the owner'
+expectexit 0 strk story block demo S1 --reason 'waiting on the owner'
 stdout '^epic:demo/S1 -> BLOCKED$'
 
-expectexit 0 selftracked story unblock demo S1 --resolution 'PO: proceed'
+expectexit 0 strk story unblock demo S1 --resolution 'PO: proceed'
 stdout '^epic:demo/S1 -> READY$'
 
-expectexit 0 selftracked story start demo S1
-expectexit 0 selftracked story done demo S1 --commits 'legacy: the fixture' --gate 'go test'
+expectexit 0 strk story start demo S1
+expectexit 0 strk story done demo S1 --commits 'legacy: the fixture' --gate 'go test'
 stdout '^epic:demo/S1 -> DONE$'
-expectexit 0 selftracked show 'epic:demo/S1'
+expectexit 0 strk show 'epic:demo/S1'
 stdout 'DONE'
 
-expectexit 0 selftracked story add demo --title 'second story'
+expectexit 0 strk story add demo --title 'second story'
 stdout '^epic:demo/S2 \[PLANNED\]$'
-expectexit 0 selftracked story dissolve demo S2 --why 'not this quarter'
+expectexit 0 strk story dissolve demo S2 --why 'not this quarter'
 stdout '^epic:demo/S2 -> DISSOLVED$'
-expectexit 0 selftracked show 'epic:demo/S2'
+expectexit 0 strk show 'epic:demo/S2'
 stdout 'DISSOLVED'
 
 # No print site emits the bare pair any more. The pattern is anchored at the
 # line start, so `epic:demo/S3` does not satisfy it.
-expectexit 0 selftracked story add demo --title 'third story'
+expectexit 0 strk story add demo --title 'third story'
 ! stdout '^demo/S3'
 
 # (2) The `--json` documents do NOT change: three split keys, no combined
 # one. JSON names the two halves of the reference; the text line names the
 # reference, and concatenating them would make this the only surface in the
 # tool where a story arrives as a single string.
-expectexit 0 selftracked story ready demo S3 --json
+expectexit 0 strk story ready demo S3 --json
 stdout '"epic":"demo"'
 stdout '"story":"S3"'
 stdout '"status":"READY"'
 ! stdout 'demo/S3'
-expectexit 0 selftracked story add demo --title 'fourth story' --json
+expectexit 0 strk story add demo --title 'fourth story' --json
 stdout '"epic":"demo"'
 stdout '"story":"S4"'
 ! stdout 'demo/S4'
@@ -78,9 +78,9 @@ stdout '"story":"S4"'
 # REFERENCE, never a single positional. The arity check refuses it before any
 # verb body runs (exit 2), and supplying it beside a story id refuses on the
 # slug — which is not lawful once the `epic:` head is stripped off it.
-expectexit 2 selftracked story ready 'epic:demo/S1'
+expectexit 2 strk story ready 'epic:demo/S1'
 stderr '"code":"usage"'
-expectexit 1 selftracked story ready 'epic:demo/S1' S1
+expectexit 1 strk story ready 'epic:demo/S1' S1
 stderr '"code":"not-found"'
 stderr 'epic:demo/S1'
 
@@ -89,23 +89,23 @@ stderr 'epic:demo/S1'
 # archive <ref>` ambiguous between the keyword and an epic named `archive`,
 # the invariant §6.2 says the grammar must preserve. The refusal is the only
 # place a reader can learn that, so it names the forms the door does take.
-expectexit 1 selftracked show demo
+expectexit 1 strk show demo
 stderr '"code":"usage"'
 stderr 'epic:SLUG'
-expectexit 1 selftracked log demo
+expectexit 1 strk log demo
 stderr 'epic:SLUG/SID'
-expectexit 1 selftracked edit demo --goal 'a second goal'
+expectexit 1 strk edit demo --goal 'a second goal'
 stderr '"code":"usage"'
 
 mkdir work/runs
-expectexit 1 selftracked link demo 'run:note.txt' --role evidence
+expectexit 1 strk link demo 'run:note.txt' --role evidence
 stderr '"code":"usage"'
 
 # (5) The keyword dispatch is unharmed with an epic actually named `archive`
 # in the tracker: `link archive <artifact-ref>` archives the artifact, it does
 # not look for an epic.
-expectexit 0 selftracked epic create archive --goal 'an epic named like the keyword'
-expectexit 0 selftracked link 'epic:demo' 'run:note.txt' --role evidence
-expectexit 0 selftracked link archive 'run:note.txt'
-expectexit 0 selftracked show 'epic:demo'
+expectexit 0 strk epic create archive --goal 'an epic named like the keyword'
+expectexit 0 strk link 'epic:demo' 'run:note.txt' --role evidence
+expectexit 0 strk link archive 'run:note.txt'
+expectexit 0 strk show 'epic:demo'
 stdout 'run:note.txt \(evidence, archived\)'

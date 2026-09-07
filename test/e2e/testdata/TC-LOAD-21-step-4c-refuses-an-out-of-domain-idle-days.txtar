@@ -3,14 +3,14 @@
 # domain. `twenty` is text where §6.2 specifies a decimal.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 metaline idle_days twenty
 
-expectexit 2 selftracked load --force
+expectexit 2 strk load --force
 stderr '"code":"refused"'
 stderr 'meta idle_days value .*twenty.* is outside the domain config set enforces'
 stderr 'canonical decimal positive integer'
 
-expectexit 0 selftracked config ls
+expectexit 0 strk config ls
 stdout 'idle_days = 14'

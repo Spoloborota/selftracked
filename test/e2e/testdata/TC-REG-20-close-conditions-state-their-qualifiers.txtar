@@ -23,38 +23,38 @@
 # no document states one.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # The corpus: two terminal stories and a `V-1` worklog row in a non-terminal
 # state. The epic arrives BACKLOG — not CLOSED — which is what makes the V-row
 # an R4 concern and the close a live question.
-expectexit 0 selftracked import --file corpus.md --format md-table --legacy
+expectexit 0 strk import --file corpus.md --format md-table --legacy
 stdout 'imported 0 path\(s\), 1 epic\(s\), 2 story\(ies\), 0 task\(s\), 3 worklog row\(s\)'
 grep 'INSERT INTO worklog .*VALUES \(.vrow., 3, .V-1., .*IN-PROGRESS' .selftracked/dump.sql
 # No story was materialized for the V- id: it is not a story.
 ! grep 'INSERT INTO stories .*VALUES \(.vrow., .V-1.' .selftracked/dump.sql
 
 # The epic closes: condition (2) never looked at the V- row.
-expectexit 0 selftracked epic activate vrow
-expectexit 0 selftracked epic close vrow
+expectexit 0 strk epic activate vrow
+expectexit 0 strk epic close vrow
 stdout 'CLOSED'
 
 # Same instance, the control: a non-terminal trailing row on a STORY does
 # block, so the domain qualifier is what distinguishes the two — not a blanket
 # leniency in condition (2).
-expectexit 0 selftracked epic create ctl --goal 'the control'
-expectexit 0 selftracked epic activate ctl
-expectexit 0 selftracked story add ctl --title s1
-expectexit 0 selftracked story add ctl --title s2
-expectexit 0 selftracked story dissolve ctl S2 --why 'not needed'
-expectexit 0 selftracked story ready ctl S1
-expectexit 0 selftracked story start ctl S1
-expectexit 1 selftracked epic close ctl
+expectexit 0 strk epic create ctl --goal 'the control'
+expectexit 0 strk epic activate ctl
+expectexit 0 strk story add ctl --title s1
+expectexit 0 strk story add ctl --title s2
+expectexit 0 strk story dissolve ctl S2 --why 'not needed'
+expectexit 0 strk story ready ctl S1
+expectexit 0 strk story start ctl S1
+expectexit 1 strk epic close ctl
 stderr '\(1\) story S1 is not terminal'
 
 # The V-row epic is CLOSED and the instance is integral: R4 accepts a V-row on
 # a CLOSED epic, which is the state the close produced.
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'
 
 -- corpus.md --

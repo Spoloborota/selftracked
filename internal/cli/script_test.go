@@ -25,7 +25,7 @@ import (
 )
 
 // TestMain installs the real entrypoint under BOTH of its §6.1 names —
-// selftracked and the strk alias — so every script drives the actual
+// strk and the strk alias — so every script drives the actual
 // dispatcher end to end. The registry the scripts see is the fixture one:
 // the shipped catalog is empty until S5a, and the scripts exercise the
 // dispatcher's contract, which no future verb changes.
@@ -50,8 +50,7 @@ func TestMain(m *testing.M) {
 		os.Exit(cli.Run(r, e, os.Args[1:]))
 	}
 	testscript.Main(m, map[string]func(){
-		"selftracked": entry,
-		"strk":        entry,
+		"strk": entry,
 	})
 }
 
@@ -151,7 +150,7 @@ func TestScripts(t *testing.T) {
 				}
 				cmd := cfg.Hooks.SessionStart[0].Hooks[0].Command
 				// The stored command is itself `sh -c '...'`; run it through a
-				// shell so the nested selftracked resolves on the script PATH.
+				// shell so the nested strk resolves on the script PATH.
 				if err := ts.Exec("sh", "-c", cmd); err != nil {
 					ts.Fatalf("sessionstart hook exited nonzero (the hook must always exit 0): %v", err)
 				}
@@ -162,7 +161,7 @@ func TestScripts(t *testing.T) {
 			// executed at all. Rewriting the variable is the only way a
 			// script reaches that state — testscript installs the registered
 			// commands as real files on PATH (go-internal's exe.go), so
-			// clearing it outright would take `selftracked` with it.
+			// clearing it outright would take `strk` with it.
 			// On a merged-/usr layout (Ubuntu) the directory that holds git
 			// also holds sh, which the sessionstart command and the stored
 			// hook both need; a shim directory keeps that one executable

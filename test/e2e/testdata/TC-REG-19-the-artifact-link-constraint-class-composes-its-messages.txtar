@@ -23,15 +23,15 @@
 # stopped saying `constraint` would be a regression of the fix itself.
 
 exec git init
-expectexit 0 selftracked init
-expectexit 0 selftracked create --title 'a task'
-expectexit 0 selftracked epic create real-epic --goal 'g'
+expectexit 0 strk init
+expectexit 0 strk create --title 'a task'
+expectexit 0 strk epic create real-epic --goal 'g'
 
 # `run` is an ephemeral class, so the relpath needs no file on disk and the
 # scenario reaches the link constraints rather than the existence rule.
 
 # (1) Out-of-vocabulary role: the refusal names the role and the vocabulary.
-expectexit 1 selftracked link '#1' 'run:out.txt' --role muse
+expectexit 1 strk link '#1' 'run:out.txt' --role muse
 stderr '"code":"constraint"'
 stderr 'role \\"muse\\" is not one of the link roles'
 stderr 'home, origin-research, evidence, grounding, decision-package, adr, workdir, output, report, run'
@@ -39,11 +39,11 @@ stderr 'home, origin-research, evidence, grounding, decision-package, adr, workd
 ! stderr '\(275\)'
 
 # The vocabulary itself still links, so the check refuses no lawful role.
-expectexit 0 selftracked link '#1' 'run:out.txt' --role evidence
+expectexit 0 strk link '#1' 'run:out.txt' --role evidence
 stdout 'linked #1 run:out.txt \(evidence\)'
 
 # (2) Duplicate pair, same role: both entities and the incumbent role named.
-expectexit 1 selftracked link '#1' 'run:out.txt' --role evidence
+expectexit 1 strk link '#1' 'run:out.txt' --role evidence
 stderr '"code":"constraint"'
 stderr '#1 is already linked to run:out.txt with role \\"evidence\\"'
 stderr 'unlink the pair'
@@ -53,34 +53,34 @@ stderr 'unlink the pair'
 # (2b) Duplicate pair, DIFFERENT role — the leg the raw abort could not
 # distinguish. The message names the role the link already carries, which is
 # the fact the operator needs to act.
-expectexit 1 selftracked link '#1' 'run:out.txt' --role report
+expectexit 1 strk link '#1' 'run:out.txt' --role report
 stderr '"code":"constraint"'
 stderr '#1 is already linked to run:out.txt with role \\"evidence\\"'
 ! stderr 'UNIQUE constraint failed'
 
 # And the remedy the message states works: unlink, then link under the role.
-expectexit 0 selftracked unlink '#1' 'run:out.txt'
-expectexit 0 selftracked link '#1' 'run:out.txt' --role report
+expectexit 0 strk unlink '#1' 'run:out.txt'
+expectexit 0 strk link '#1' 'run:out.txt' --role report
 stdout 'linked #1 run:out.txt \(report\)'
 
 # (3) Dangling task side: the refusal says WHICH side is missing and what it
 # was to be linked to.
-expectexit 1 selftracked link '#999' 'run:other.txt' --role evidence
+expectexit 1 strk link '#999' 'run:other.txt' --role evidence
 stderr '"code":"constraint"'
 stderr 'no task #999 to link run:other.txt to'
 ! stderr 'FOREIGN KEY constraint failed'
 ! stderr '\(787\)'
 
 # (3b) Dangling epic side: the same shape on the epic_artifacts table.
-expectexit 1 selftracked link 'epic:no-such-epic' 'run:other.txt' --role evidence
+expectexit 1 strk link 'epic:no-such-epic' 'run:other.txt' --role evidence
 stderr '"code":"constraint"'
 stderr 'no epic \\"no-such-epic\\" to link run:other.txt to'
 ! stderr 'FOREIGN KEY constraint failed'
 
 # The epic that DOES exist links, so the existence check refuses nothing
 # lawful — and its duplicate-pair refusal names the epic, not a column list.
-expectexit 0 selftracked link 'epic:real-epic' 'run:other.txt' --role evidence
-expectexit 1 selftracked link 'epic:real-epic' 'run:other.txt' --role report
+expectexit 0 strk link 'epic:real-epic' 'run:other.txt' --role evidence
+expectexit 1 strk link 'epic:real-epic' 'run:other.txt' --role report
 stderr '"code":"constraint"'
 stderr 'epic:real-epic is already linked to run:other.txt with role \\"evidence\\"'
 ! stderr 'UNIQUE constraint failed'
@@ -90,11 +90,11 @@ stderr 'epic:real-epic is already linked to run:other.txt with role \\"evidence\
 # the 40-rune cut, and the JSON encoder escaping whatever survives it. An
 # unresolvable reference is precisely the case an arbitrary payload arrives
 # on, and the reader of the refusal is the agent that ran the command.
-expectexit 1 selftracked link '#999' 'run:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.txt' --role evidence
+expectexit 1 strk link '#999' 'run:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.txt' --role evidence
 stderr '"code":"constraint"'
 stderr 'run:z{36}…'
 ! stderr 'z{37}'
-expectexit 1 selftracked link 'epic:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz' 'run:short.txt' --role evidence
+expectexit 1 strk link 'epic:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz' 'run:short.txt' --role evidence
 stderr '"code":"constraint"'
 stderr 'z{40}…'
 ! stderr 'z{41}'
@@ -105,19 +105,19 @@ stderr 'z{40}…'
 # role alongside an unregistered class, a missing file, or an escaping
 # relpath still answers from the artifact door, which used to run first
 # because the constraints could only speak from the INSERT below it.
-expectexit 1 selftracked link '#1' 'nosuchclass:x.txt' --role muse
+expectexit 1 strk link '#1' 'nosuchclass:x.txt' --role muse
 stderr '"code":"not-found"'
 ! stderr 'link roles'
-expectexit 1 selftracked link '#1' 'research:no-such-file.md' --role muse
+expectexit 1 strk link '#1' 'research:no-such-file.md' --role muse
 stderr '"code":"not-found"'
 ! stderr 'link roles'
-expectexit 1 selftracked link '#1' 'run:../escapes.txt' --role muse
+expectexit 1 strk link '#1' 'run:../escapes.txt' --role muse
 stderr '"code":"containment"'
 ! stderr 'link roles'
 
 # Every refusal above was a refusal, not a half-write: the instance verifies
 # and the link rows are the two the successful calls made.
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'
 grep -count=1 'INSERT INTO task_artifacts' .selftracked/dump.sql
 grep -count=1 'INSERT INTO epic_artifacts' .selftracked/dump.sql

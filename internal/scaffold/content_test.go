@@ -31,7 +31,7 @@ import (
 // What must keep passing: a URL (`https://x` — the slash after the colon is
 // followed by another slash, and the scheme is more than one letter, so
 // neither the POSIX nor the Windows shape fires), and a repo-relative path
-// such as `./bin/selftracked`, `.selftracked/dump.sql` or `docs/research/`
+// such as `./bin/strk`, `.selftracked/dump.sql` or `docs/research/`
 // (the character before the slash is a letter or a dot).
 var absPathToken = regexp.MustCompile(`(?m)(^|[\s"'` + "`" + `(\[<=:|,;])` +
 	`(/[A-Za-z]|~[A-Za-z/]|[A-Za-z]:[\\/][A-Za-z]|\\\\[A-Za-z])`)
@@ -179,7 +179,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		{"#55", "SKILL.md", "the branch names the drift rule", "is the drift rule below"},
 		{"#55", "SKILL.md", "the drift rule is scoped to work in progress", "discovered while a story is in progress"},
 		{"#55", "SKILL.md", "the drift rule names the branch", "step 3's classification"},
-		{"INV-415", "AGENTS.md", "AGENTS points at prime", "selftracked prime --json"},
+		{"INV-415", "AGENTS.md", "AGENTS points at prime", "strk prime --json"},
 		{"INV-415", "AGENTS.md", "AGENTS points at the rule/verbs", "Change state only through verbs"},
 		{"INV-404", "work/README.md", "opt-in class runbook", "`runbook`"},
 		{"INV-404", "work/README.md", "opt-in class guide", "`guide`"},
@@ -203,8 +203,8 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		{"#45", "PROMPT.md", "the dump-is-good branch is labelled", "The tracked dump is the good side"},
 		{"#45", "PROMPT.md", "the database-is-good branch is labelled", "The local database is the good side"},
 		{"#45", "PROMPT.md", "the database-side recovery discards nothing", "Discard nothing; re-derive"},
-		{"#45", "PROMPT.md", "the database-side recovery re-derives the dump", "selftracked dump\nselftracked verify"},
-		{"#45", "PROMPT.md", "the expected R1 line is stated", "run selftracked state"},
+		{"#45", "PROMPT.md", "the database-side recovery re-derives the dump", "strk dump\nstrk verify"},
+		{"#45", "PROMPT.md", "the expected R1 line is stated", "run strk state"},
 		{"#45", "PROMPT.md", "R1 red is part of the procedure", "part of this procedure, not\na new failure"},
 		{"#45", "PROMPT.md", "the recovery ends in a bookkeeping commit", "The commit is not optional"},
 		{"#45", "PROMPT.md", "the two-writer case stops the recipe", "Both sides hold unique work"},
@@ -240,7 +240,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		// asserted here so a deleted section fails on its own row as well as
 		// on the segment lookups below.
 		{"#54", "PROMPT.md", "the invocation section exists", "## Running the tool"},
-		{"#54", "PROMPT.md", "the binary and its alias are named", "The binary is `selftracked`; `strk`"},
+		{"#54", "PROMPT.md", "the binary is named once", "The binary is `strk` — the single executable"},
 		{"#54", "PROMPT.md", "PATH is where the binary is expected", "It is expected on `PATH`"},
 		{"#54", "PROMPT.md", "the invocations are shapes, not paths", "as shapes, never as literal paths"},
 		{"#54", "PROMPT.md", "the rule that makes them shapes", "never write hostnames, usernames, or absolute paths"},
@@ -334,18 +334,18 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		{
 			doc: "PROMPT.md", label: "**The tracked dump is the good side**",
 			next: "**The local database is the good side**",
-			must: []string{"selftracked load --force"},
+			must: []string{"strk load --force"},
 			mustNot: []string{
-				"selftracked dump", "selftracked verify",
-				"selftracked state", "git add .selftracked/dump.sql STATE.md",
+				"strk dump", "strk verify",
+				"strk state", "git add .selftracked/dump.sql STATE.md",
 			},
 		},
 		{
 			doc: "PROMPT.md", label: "**The local database is the good side**",
 			next: "**Both sides hold unique work**",
 			must: []string{
-				"Discard nothing", "selftracked dump", "selftracked verify",
-				"run selftracked state",
+				"Discard nothing", "strk dump", "strk verify",
+				"run strk state",
 				`git add .selftracked/dump.sql STATE.md && git commit`,
 			},
 			mustNot: []string{"load --force"},
@@ -393,7 +393,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 				"`strk`", "on `PATH`",
 				"as shapes, never as literal paths",
 				"A repo-local build output", "An absolute install path",
-				"selftracked prime",
+				"strk prime",
 			},
 			// The section's whole point is that the two invocations are
 			// shapes; a machine-specific literal substituted for either is
@@ -532,8 +532,8 @@ func TestGeneratedContentAssertions(t *testing.T) {
 			// step may stop the loop and point, and may not instruct.
 			mustNot: []string{
 				"the good side", "load --force",
-				"selftracked dump", "selftracked verify",
-				"selftracked state", "git add .selftracked/dump.sql STATE.md",
+				"strk dump", "strk verify",
+				"strk state", "git add .selftracked/dump.sql STATE.md",
 			},
 		},
 	} {
@@ -614,8 +614,8 @@ func TestGeneratedContentAssertions(t *testing.T) {
 	// arm must call the digest and not `--json`. Pinned here, in the package
 	// that owns the template, so a reintroduced `--json` goes red where the
 	// string lives rather than only in the cli fixture.
-	if !strings.Contains(settings, "selftracked prime 2>/dev/null") {
-		t.Error(".claude/settings.json SessionStart must call `selftracked prime` (plain text), not `prime --json`")
+	if !strings.Contains(settings, "strk prime 2>/dev/null") {
+		t.Error(".claude/settings.json SessionStart must call `strk prime` (plain text), not `prime --json`")
 	}
 	if strings.Contains(settings, "prime --json") {
 		t.Error(".claude/settings.json SessionStart must not carry `prime --json`: " +
@@ -632,7 +632,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 	// The marker is asserted as ONE exported assignment on the line right
 	// after the shebang, not merely present somewhere: a per-call prefix
 	// list is what a later edit falls off, and a marker placed after the
-	// first `selftracked` call leaves that call unmarked. The journal
+	// first `strk` call leaves that call unmarked. The journal
 	// pattern is asserted anchored and directory-shaped, because a
 	// coverage that holds by prefix accident is one a rename drops.
 	for _, rel := range []string{

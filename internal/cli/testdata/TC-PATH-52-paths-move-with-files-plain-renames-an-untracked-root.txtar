@@ -14,16 +14,16 @@ exec git config user.name t
 # TC-PATH-52: a fresh repository, nothing added, a root holding a real file.
 exec mkdir -p docs/research
 exec touch docs/research/note.md
-expectexit 0 selftracked paths set research docs/research
+expectexit 0 strk paths set research docs/research
 exec git ls-files
 ! stdout .
 
-expectexit 0 selftracked paths move research docs/library --with-files
+expectexit 0 strk paths move research docs/library --with-files
 exists docs/library/note.md
 ! exists docs/research
-expectexit 0 selftracked paths ls
+expectexit 0 strk paths ls
 stdout 'docs/library'
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 
 # The index is untouched: the plain rename stages nothing, because there was
 # nothing under the root to stage.
@@ -40,11 +40,11 @@ exec touch ignored/a.md
 exec git ls-files -- ignored
 ! stdout .
 
-expectexit 0 selftracked paths set ig ignored
-expectexit 0 selftracked paths move ig moved --with-files
+expectexit 0 strk paths set ig ignored
+expectexit 0 strk paths move ig moved --with-files
 exists moved/a.md
 ! exists ignored
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 exec git ls-files -- moved
 ! stdout .
 

@@ -52,7 +52,7 @@ func TestTrackedHeaderVersionBoundsTheRead(t *testing.T) {
 	}
 
 	// A first line with no newline inside the 4 KiB bound is not a
-	// selftracked header — reported explicitly, not via an ignored
+	// strk header — reported explicitly, not via an ignored
 	// scanner error (an S11 close-review finding).
 	huge := "-- selftracked dump schema_version=99 " + strings.Repeat("x", 8192)
 	if err := os.WriteFile(filepath.Join(dir, "dump.sql"), []byte(huge), 0o600); err != nil {

@@ -4,63 +4,63 @@
 seeddb
 exec mkdir -p docs/research
 exec touch docs/research/note.md
-expectexit 0 selftracked paths set research docs/research
+expectexit 0 strk paths set research docs/research
 
-expectexit 0 selftracked link 1 research:note.md --role origin-research
+expectexit 0 strk link 1 research:note.md --role origin-research
 stdout 'linked'
 
 # Missing file refuses (exit 1) unless the class is ephemeral.
-expectexit 1 selftracked link 1 research:ghost.md --role evidence
+expectexit 1 strk link 1 research:ghost.md --role evidence
 stderr '"code":"not-found"'
-expectexit 0 selftracked paths set scratch work --ephemeral
-expectexit 0 selftracked link 1 scratch:anything/at/all --role workdir
+expectexit 0 strk paths set scratch work --ephemeral
+expectexit 0 strk link 1 scratch:anything/at/all --role workdir
 
 # Containment: .. and absolute paths refuse.
-expectexit 1 selftracked link 1 research:../escape.md --role evidence
+expectexit 1 strk link 1 research:../escape.md --role evidence
 stderr 'containment'
 
 # Role must come from the closed vocabulary (schema CHECK, exit 1).
 exec touch docs/research/other.md
-expectexit 1 selftracked link 1 research:other.md --role muse
+expectexit 1 strk link 1 research:other.md --role muse
 stderr 'constraint'
 
 # A non-ref target is a note, not a link (INV-133).
-expectexit 1 selftracked link 1 'worklog row 3' --role evidence
+expectexit 1 strk link 1 'worklog row 3' --role evidence
 stderr 'usage'
 
 # Archive a live home: refuse without --force, proceed with it. One
 # role per (task, artifact) pair - the home rides a second artifact.
-expectexit 0 selftracked link 1 research:other.md --role home
-expectexit 1 selftracked link archive research:other.md
+expectexit 0 strk link 1 research:other.md --role home
+expectexit 1 strk link archive research:other.md
 stderr 'live home'
-expectexit 0 selftracked link archive research:other.md --force
+expectexit 0 strk link archive research:other.md --force
 stdout 'archived'
-expectexit 0 selftracked link unarchive research:other.md
+expectexit 0 strk link unarchive research:other.md
 
 # A symlink inside the root pointing outside is a containment escape
 # (found by the close review): refused on the resolved path.
 exec mkdir -p /tmp/selftracked-outside
 exec touch /tmp/selftracked-outside/secret.md
 symlink docs/research/escape.md -> /tmp/selftracked-outside/secret.md
-expectexit 1 selftracked link 1 research:escape.md --role evidence
+expectexit 1 strk link 1 research:escape.md --role evidence
 stderr 'symlink escape'
 
 # Flags do not bleed across link's three forms.
-expectexit 1 selftracked link 1 research:note.md --role evidence --force
+expectexit 1 strk link 1 research:note.md --role evidence --force
 stderr 'only to link archive'
-expectexit 1 selftracked link archive research:note.md --role evidence
+expectexit 1 strk link archive research:note.md --role evidence
 stderr 'does not apply'
 
 # Epic targets ride epic_artifacts (INV-155): link, then unlink deletes
 # the row and records the event.
-expectexit 0 selftracked link epic:e research:note.md --role evidence
+expectexit 0 strk link epic:e research:note.md --role evidence
 grep '.e., 1, .evidence.' .selftracked/dump.sql
-expectexit 0 selftracked unlink epic:e research:note.md
+expectexit 0 strk unlink epic:e research:note.md
 ! grep '.e., 1, .evidence.' .selftracked/dump.sql
 grep 'epic:e., .unlink' .selftracked/dump.sql
 
 # unlink deletes the row with its events record.
-expectexit 0 selftracked unlink 1 research:note.md
+expectexit 0 strk unlink 1 research:note.md
 stdout 'unlinked'
 grep 'unlink., .research:note.md' .selftracked/dump.sql
 ! grep 'task_artifacts .task, artifact, role, note. VALUES .1, 1,' .selftracked/dump.sql
@@ -68,18 +68,18 @@ grep 'unlink., .research:note.md' .selftracked/dump.sql
 # The forward reader (amendment show-verbs-print-linked-artifacts): tasks
 # and epics list their linked artifacts, text and --json; archived links
 # are marked; an entity with no links gets [] in JSON.
-expectexit 0 selftracked epic show e --json
+expectexit 0 strk epic show e --json
 stdout '"artifacts":\[\]'
-expectexit 0 selftracked show 1
+expectexit 0 strk show 1
 stdout 'artifacts: research:other.md \(home\)'
 stdout 'artifacts: scratch:anything/at/all \(workdir\)'
-expectexit 0 selftracked show 1 --json
+expectexit 0 strk show 1 --json
 stdout '"artifacts":\["research:other.md \(home\)","scratch:anything/at/all \(workdir\)"\]'
-expectexit 0 selftracked link archive research:other.md --force
-expectexit 0 selftracked show 1
+expectexit 0 strk link archive research:other.md --force
+expectexit 0 strk show 1
 stdout 'artifacts: research:other.md \(home, archived\)'
-expectexit 0 selftracked link epic:e research:note.md --role evidence
-expectexit 0 selftracked epic show e
+expectexit 0 strk link epic:e research:note.md --role evidence
+expectexit 0 strk epic show e
 stdout 'artifacts: research:note.md \(evidence\)'
-expectexit 0 selftracked epic show e --json
+expectexit 0 strk epic show e --json
 stdout '"artifacts":\["research:note.md \(evidence\)"\]'

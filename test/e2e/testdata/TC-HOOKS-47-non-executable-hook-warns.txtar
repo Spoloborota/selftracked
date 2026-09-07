@@ -9,22 +9,22 @@
 # alone and called the gate active.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 exec git config core.hooksPath .selftracked/hooks
 
 # Healthy first: the generated pair is installed executable by init.
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 ! stdout 'R11'
 
 # One hook loses its executable bit — a checkout under a hostile umask, a
 # core.fileMode=false clone, a hand edit that rewrote the file.
 chmod 644 .selftracked/hooks/pre-commit
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout 'warn R11: pre-commit hook at .* is not executable, so git will not run it'
 ! stdout 'post-commit'
 stdout '0 violation\(s\), 1 advisory'
 
 # Restoring the bit clears the finding, and nothing else changed.
 chmod 755 .selftracked/hooks/pre-commit
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 ! stdout 'R11'

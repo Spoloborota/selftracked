@@ -14,11 +14,11 @@
 # constraint violations, not the presence of a row nobody asked for.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # (1) validateFutureIncrement: the task title.
 cp .selftracked/dump.sql $WORK/before-1.sql
-expectexit 1 selftracked import --file future.json --format json
+expectexit 1 strk import --file future.json --format json
 stderr '"code":"usage"'
 stderr 'is a future_increment but names no epic'
 stderr 'z{40}…'
@@ -30,7 +30,7 @@ cmp .selftracked/dump.sql $WORK/before-1.sql
 # echo bound this case pins, and inside §4's 64-rune bound, so the terminal
 # refusal is still the one reached.
 cp .selftracked/dump.sql $WORK/before-2.sql
-expectexit 1 selftracked import --file epic.json --format json
+expectexit 1 strk import --file epic.json --format json
 stderr '"code":"legacy-required"'
 stderr 'is terminal \(CLOSED\)'
 stderr 'a{40}…'
@@ -40,7 +40,7 @@ cmp .selftracked/dump.sql $WORK/before-2.sql
 
 # (3) validateTerminal, the task title.
 cp .selftracked/dump.sql $WORK/before-3.sql
-expectexit 1 selftracked import --file task.json --format json
+expectexit 1 strk import --file task.json --format json
 stderr '"code":"legacy-required"'
 stderr 'is terminal \(DONE\)'
 stderr 'z{40}…'
@@ -57,7 +57,7 @@ cmp .selftracked/dump.sql $WORK/before-3.sql
 # `text-rules-gain-a-bound-and-a-detection-half`). The over-bound story id is
 # pinned at its own door instead.
 cp .selftracked/dump.sql $WORK/before-4.sql
-expectexit 1 selftracked import --file story.json --format json
+expectexit 1 strk import --file story.json --format json
 stderr '"code":"legacy-required"'
 stderr 'story \\"a{40}…\\"/\\"S12\\" is terminal \(DONE\)'
 ! stderr 'a{41}'
@@ -67,9 +67,9 @@ cmp .selftracked/dump.sql $WORK/before-4.sql
 # Four refusals, and the four `cmp`s above have each shown the tracked dump
 # byte-unchanged across its own leg. The instance is still the one `init`
 # made, and still verifies.
-expectexit 0 selftracked list
+expectexit 0 strk list
 ! stdout 'zzzz'
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'
 
 -- future.json --

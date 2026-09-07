@@ -1,56 +1,56 @@
 # S5a show/list/ready: read verbs run the gate then query_only bodies.
 
 seeddb
-expectexit 0 selftracked create --title labelmark --label
-expectexit 0 selftracked show 1
+expectexit 0 strk create --title labelmark --label
+expectexit 0 strk show 1
 stdout '#1 t \[NEEDS-TRIAGE\] epic:e'
-expectexit 0 selftracked show epic:e
+expectexit 0 strk show epic:e
 stdout 'epic:e \[ACTIVE\] goal'
-expectexit 1 selftracked show 99
+expectexit 1 strk show 99
 stderr '"code":"not-found"'
-expectexit 1 selftracked show nonsense
+expectexit 1 strk show nonsense
 stderr '"code":"usage"'
 
 # list hides LABEL by default, shows it with --labels.
-expectexit 0 selftracked list
+expectexit 0 strk list
 stdout '#1 t'
 ! stdout labelmark
-expectexit 0 selftracked list --labels
+expectexit 0 strk list --labels
 stdout labelmark
 
 # --status LABEL cannot reach the rows the default hides: refused, not
 # answered with an empty listing at exit 0 (task #31). The two neighbours
 # stay as they were.
-expectexit 1 selftracked list --status LABEL
+expectexit 1 strk list --status LABEL
 stderr '"code":"usage"'
 stderr 'status LABEL requires --labels'
 ! stdout labelmark
-expectexit 0 selftracked list --status LABEL --labels
+expectexit 0 strk list --status LABEL --labels
 stdout labelmark
 
 # --parked beside a --status no parked task can carry is refused, not
 # answered with an empty listing at exit 0 (task #188): §5's tasks CHECK
 # permits a non-empty parked only on OPEN and NEEDS-TRIAGE.
-expectexit 0 selftracked park 1 --why 'waiting on the owner'
-expectexit 1 selftracked list --status DONE --parked
+expectexit 0 strk park 1 --why 'waiting on the owner'
+expectexit 1 strk list --status DONE --parked
 stderr '"code":"usage"'
 stderr 'cannot be combined with --parked'
 stderr 'OPEN or NEEDS-TRIAGE'
 ! stdout '#1'
-expectexit 1 selftracked list --status LABEL --labels --parked
+expectexit 1 strk list --status LABEL --labels --parked
 stderr 'cannot be combined with --parked'
 # The two legal statuses and the bare flag are unaffected.
-expectexit 0 selftracked list --status NEEDS-TRIAGE --parked
+expectexit 0 strk list --status NEEDS-TRIAGE --parked
 stdout '#1 t'
-expectexit 0 selftracked list --status OPEN --parked
+expectexit 0 strk list --status OPEN --parked
 ! stdout '#1'
-expectexit 0 selftracked list --parked
+expectexit 0 strk list --parked
 stdout '#1 t'
-expectexit 0 selftracked unpark 1
+expectexit 0 strk unpark 1
 
 # ready: OPEN, unparked, deps terminal. #1 is NEEDS-TRIAGE — not ready.
-expectexit 0 selftracked ready
+expectexit 0 strk ready
 ! stdout '#1'
-expectexit 0 selftracked set-status 1 OPEN
-expectexit 0 selftracked ready
+expectexit 0 strk set-status 1 OPEN
+expectexit 0 strk ready
 stdout '#1'

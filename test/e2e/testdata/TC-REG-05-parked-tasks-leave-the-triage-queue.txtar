@@ -16,49 +16,49 @@
 # parking defers, it does not triage.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # Two NEEDS-TRIAGE tasks (the create default), one of them parked.
-expectexit 0 selftracked create --title 'triage me'
+expectexit 0 strk create --title 'triage me'
 stdout '#1'
-expectexit 0 selftracked create --title 'triage me too'
+expectexit 0 strk create --title 'triage me too'
 stdout '#2'
-expectexit 0 selftracked park 1 --why 'waiting on an external answer'
+expectexit 0 strk park 1 --why 'waiting on an external answer'
 
 # The parked one is absent from triage[] and uncounted by totals.triage,
 # while totals.parked counts it.
-expectexit 0 selftracked prime --json
+expectexit 0 strk prime --json
 stdout '"triage":\["#2"\]'
 ! stdout '"triage":\[[^]]*"#1"'
 stdout '"triage":1'
 stdout '"parked":1'
 
 # The text rendering reads from the same fields, so it says the same number.
-expectexit 0 selftracked prime
+expectexit 0 strk prime
 stdout 'triage: 1'
 stdout 'parked: 1'
 
 # Parking deferred the task; it did not triage it. The status is untouched
 # and `show` still reports the park reason.
-expectexit 0 selftracked show 1
+expectexit 0 strk show 1
 stdout '#1 triage me \[NEEDS-TRIAGE\] parked:waiting on an external answer'
 
 # Unparking returns it to the queue — the exclusion is the parked flag, not a
 # one-way removal.
-expectexit 0 selftracked unpark 1
-expectexit 0 selftracked prime --json
+expectexit 0 strk unpark 1
+expectexit 0 strk prime --json
 stdout '"triage":\["#1","#2"\]'
 stdout '"triage":2'
 stdout '"parked":0'
 
 # A parked OPEN task is the neighbouring case the same sentence covers: it
 # leaves `ready` (it always did) and is counted nowhere but `parked`.
-expectexit 0 selftracked create --title 'open and deferred' --status OPEN
-expectexit 0 selftracked park 3 --why 'deferred'
-expectexit 0 selftracked prime --json
+expectexit 0 strk create --title 'open and deferred' --status OPEN
+expectexit 0 strk park 3 --why 'deferred'
+expectexit 0 strk prime --json
 stdout '"ready":\[\]'
 stdout '"triage":\["#1","#2"\]'
 stdout '"parked":1'
 
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'

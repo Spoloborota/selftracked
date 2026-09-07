@@ -153,7 +153,7 @@ func refuseTerminalEpicOfTask(ctx context.Context, tx *sql.Tx, id int64, verb st
 		// The slug here is the STORED one, not an argv token: `bounded`'s 40
 		// is the argv tier, so §11.1's identifier bound applies instead.
 		return refuse("terminal",
-			"#%d is homed to epic:%s, which is %s; detach it first (selftracked edit %d --detach) "+
+			"#%d is homed to epic:%s, which is %s; detach it first (strk edit %d --detach) "+
 				"or leave it terminal — %s would put workable work back under a closed record",
 			id, textrules.Clip(slug.String, textrules.SlugMax), status, id, verb)
 	}

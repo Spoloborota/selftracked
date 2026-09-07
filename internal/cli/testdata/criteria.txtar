@@ -1,13 +1,13 @@
 # S6 criteria: runnable vs owner-attested, the regression flip, exit 1.
 
 seeddb
-expectexit 0 selftracked epic create crit --goal g
-expectexit 0 selftracked criteria add crit --text '$ true'
-expectexit 0 selftracked criteria add crit --text 'the owner has read the report'
-expectexit 0 selftracked criteria add crit --text '$ false'
+expectexit 0 strk epic create crit --goal g
+expectexit 0 strk criteria add crit --text '$ true'
+expectexit 0 strk criteria add crit --text 'the owner has read the report'
+expectexit 0 strk criteria add crit --text '$ false'
 
 # check executes runnables, records evidence, exits 1 on failure.
-expectexit 1 selftracked criteria check crit
+expectexit 1 strk criteria check crit
 stdout 'criterion 1: PASS'
 stdout 'criterion 3: FAIL'
 # The summary counts the run: criterion 2 is attested, so two runnables
@@ -16,21 +16,21 @@ stdout 'epic:crit: 2 runnable criterion\(s\) executed, 1 passed; 1 owner-atteste
 grep 'PASS true @' .selftracked/dump.sql
 
 # met is for owner-attested criteria only; runnables refuse.
-expectexit 1 selftracked criteria met crit 1 --evidence anything
+expectexit 1 strk criteria met crit 1 --evidence anything
 stderr 'only judge'
-expectexit 0 selftracked criteria met crit 2 --evidence 'confirmed in review 2026-07-20'
-expectexit 1 selftracked criteria met crit 3
+expectexit 0 strk criteria met crit 2 --evidence 'confirmed in review 2026-07-20'
+expectexit 1 strk criteria met crit 3
 stderr 'requires --evidence'
 
 # The regression flip (INV-228), driven for real: a runnable criterion
 # passes (met=1), then its condition breaks and a re-check flips met 1->0.
-expectexit 0 selftracked epic create flip --goal g
-expectexit 0 selftracked criteria add flip --text '$ test -f probe.flag'
+expectexit 0 strk epic create flip --goal g
+expectexit 0 strk criteria add flip --text '$ test -f probe.flag'
 exec touch probe.flag
-expectexit 0 selftracked criteria check flip
+expectexit 0 strk criteria check flip
 grep 'PASS test -f probe.flag' .selftracked/dump.sql
 exec rm probe.flag
-expectexit 1 selftracked criteria check flip
+expectexit 1 strk criteria check flip
 grep 'FAIL test -f probe.flag' .selftracked/dump.sql
 # The dump carries met=0 for that criterion now (the flip landed).
 grep 'flip., 1, .. test -f probe.flag., 0,' .selftracked/dump.sql
@@ -39,24 +39,24 @@ grep 'flip., 1, .. test -f probe.flag., 0,' .selftracked/dump.sql
 # unmet owner-attested criterion is close condition (3)'s business, not a
 # check failure (task #7 - the shared blocker list used to make this
 # case claim 'a runnable criterion failed' with every runnable green).
-expectexit 0 selftracked epic create attested --goal g
-expectexit 0 selftracked criteria add attested --text '$ true'
-expectexit 0 selftracked criteria add attested --text 'the owner still has homework'
-expectexit 0 selftracked criteria check attested
+expectexit 0 strk epic create attested --goal g
+expectexit 0 strk criteria add attested --text '$ true'
+expectexit 0 strk criteria add attested --text 'the owner still has homework'
+expectexit 0 strk criteria check attested
 stdout 'criterion 1: PASS'
 
 # An epic whose criteria are ALL owner-attested still runs, and still writes
 # an events row: the summary is what the run has to show for itself, and it
 # counts the attested criteria without judging them.
-expectexit 0 selftracked epic create quiet --goal g
-expectexit 0 selftracked criteria add quiet --text 'the owner will decide later'
-expectexit 0 selftracked criteria check quiet
+expectexit 0 strk epic create quiet --goal g
+expectexit 0 strk criteria add quiet --text 'the owner will decide later'
+expectexit 0 strk criteria check quiet
 stdout 'epic:quiet: 0 runnable criterion\(s\) executed, 0 passed; 1 owner-attested criterion\(s\) counted, not judged'
 ! stdout 'met'
 grep 'check: 0 line' .selftracked/dump.sql
 
 # The same counts ride the --json document beside `output`.
-expectexit 0 selftracked criteria check quiet --json
+expectexit 0 strk criteria check quiet --json
 stdout '"attested_not_judged":1'
 stdout '"runnable_executed":0'
 stdout '"runnable_passed":0'

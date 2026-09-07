@@ -5,17 +5,17 @@
 # made; what the operator is owed is the way out.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 metaline idle_days +5
 
-expectexit 2 selftracked load --force
+expectexit 2 strk load --force
 stderr '"code":"refused"'
 stderr 'meta idle_days value .*5.* is outside the domain config set enforces'
 stderr 're-set the key canonically on the source instance and re-dump'
 
 # A canonical spelling of the same intent loads.
 metaline idle_days 5
-expectexit 0 selftracked load --force
-expectexit 0 selftracked config ls
+expectexit 0 strk load --force
+expectexit 0 strk config ls
 stdout 'idle_days = 5'

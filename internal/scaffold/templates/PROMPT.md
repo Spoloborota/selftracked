@@ -7,9 +7,9 @@ fixed set of verbs — never by touching the database or the dump directly.
 
 ## Running the tool
 
-The binary is `selftracked`; `strk` is the same binary under its short
-name, and every command in this file works under either. It is expected
-on `PATH`, installed once per machine and from outside this repository.
+The binary is `strk` — the single executable, and the only name every
+command in this file uses. It is expected on `PATH`, installed once per
+machine and from outside this repository.
 
 selftracked v0 targets POSIX environments: its hooks are POSIX `sh`
 and its gate suite is exercised by CI on Linux and macOS, while on
@@ -23,7 +23,7 @@ usernames, or absolute paths into a file the repository tracks:
 
 - **A repo-local build output** — a checkout of selftracked built in
   place and called by its path relative to the repository root
-  (`./bin/selftracked` when the build writes to `bin/`).
+  (`./bin/strk` when the build writes to `bin/`).
 - **An absolute install path** — the binary wherever it was installed,
   called in full. Type it at the call site: it names one machine, so it
   belongs in neither this file, nor a commit message, nor a tracker row.
@@ -32,7 +32,7 @@ One line settles which of the three cases you are in, and it replaces
 probing the environment:
 
 ```sh
-selftracked prime
+strk prime
 ```
 
 `prime` either **answers** — it is the session-start read — or **names
@@ -78,7 +78,7 @@ safe while diverged:
 ```sh
 git log -1 --stat -- .selftracked/dump.sql   # did another commit move it?
 git status --short .selftracked/dump.sql     # or did this working tree?
-selftracked prime                            # what does the database hold?
+strk prime                            # what does the database hold?
 ```
 
 The rule you apply to those facts: **the good side is the one holding
@@ -91,7 +91,7 @@ discards first); then re-apply any unsynced local writes through verbs
 and re-run `prime`:
 
 ```sh
-selftracked load --force
+strk load --force
 ```
 
 **The local database is the good side** — the working-tree dump was
@@ -100,12 +100,12 @@ database holds writes that never reached git. Discard nothing; re-derive
 the tracked dump from the database:
 
 ```sh
-selftracked dump
-selftracked verify   # R1 red? run the `state` it names, verify again
+strk dump
+strk verify   # R1 red? run the `state` it names, verify again
 ```
 
 `verify` may report `FAIL R1: STATE.md does not match the database (stale
-projection); run selftracked state`. That is part of this procedure, not
+projection); run strk state`. That is part of this procedure, not
 a new failure — but it fires only when the clobber took `STATE.md` with
 it, as a whole-tree checkout or a merge resolution does. When only
 `.selftracked/dump.sql` was restored, `STATE.md` is still in step with

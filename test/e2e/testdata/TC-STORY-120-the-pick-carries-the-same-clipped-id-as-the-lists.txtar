@@ -11,12 +11,12 @@
 # the database.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 0 selftracked epic create longid --goal 'a story id past its bound'
-expectexit 0 selftracked epic activate longid
-expectexit 0 selftracked story add longid --title 'the long one'
-expectexit 0 selftracked story ready longid S1
+expectexit 0 strk epic create longid --goal 'a story id past its bound'
+expectexit 0 strk epic activate longid
+expectexit 0 strk story add longid --title 'the long one'
+expectexit 0 strk story ready longid S1
 
 # Rewrite the tracked dump so the story (and its events trail) carries a
 # 31-character id, then seat it. Every other row is the serializer's own.
@@ -25,14 +25,14 @@ grep 'S1234567890123456789012345678901' .selftracked/dump.sql
 # The v2 header carries body_sha256 over everything after it (§8.1), so a
 # dump crafted through the shell is re-stamped before the door reads it.
 restampdump
-expectexit 0 selftracked load --force
+expectexit 0 strk load --force
 
 # One bound, one behaviour: ready[] and next.id carry the same clipped value.
-expectexit 0 selftracked prime --json
+expectexit 0 strk prime --json
 stdout '"ready":\["S1234567890123456789…"\],"blocked":\[\],"next":\{"id":"S1234567890123456789…","status":"READY"\}'
 ! stdout 'S1234567890123456789012'
 
 # The digest renders the field, never the database.
-expectexit 0 selftracked prime
+expectexit 0 strk prime
 stdout '→ next: S1234567890123456789… \[READY\]'
 ! stdout 'S1234567890123456789012'

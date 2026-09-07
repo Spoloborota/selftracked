@@ -12,15 +12,15 @@
 # moved an edge.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 0 selftracked create --title 'a task'
-expectexit 0 selftracked create --title 'a done task' --status OPEN
-expectexit 0 selftracked set-status 2 DONE --note 'closed'
-expectexit 0 selftracked create --title 'a label' --label
+expectexit 0 strk create --title 'a task'
+expectexit 0 strk create --title 'a done task' --status OPEN
+expectexit 0 strk set-status 2 DONE --note 'closed'
+expectexit 0 strk create --title 'a label' --label
 
 # (1) The token is not a status at all: no driver text, no extended code.
-expectexit 1 selftracked set-status 1 BOGUS
+expectexit 1 strk set-status 1 BOGUS
 stderr '"code":"constraint"'
 stderr '#1 cannot become \\"BOGUS\\"'
 stderr 'that is not a task status'
@@ -30,37 +30,37 @@ stderr 'OPEN, IN-REVIEW, NEEDS-TRIAGE, DONE, WONT-DO, DUPLICATE, LABEL'
 ! stderr '1811'
 
 # (2) A case typo and a lowercase spelling reach the same door.
-expectexit 1 selftracked set-status 1 open
+expectexit 1 strk set-status 1 open
 stderr '#1 cannot become \\"open\\"'
 ! stderr 'illegal status transition'
 
-expectexit 1 selftracked set-status 1 IN-PROGRESS
+expectexit 1 strk set-status 1 IN-PROGRESS
 stderr '#1 cannot become \\"IN-PROGRESS\\"'
 ! stderr 'illegal status transition'
 
 # (3) It stands FIRST among the screens: a LABEL row given a non-status takes
 # the vocabulary refusal, not screenLabelEdge's, which would otherwise say
 # the row "cannot become BOGUS" as though BOGUS were a status.
-expectexit 1 selftracked set-status 3 BOGUS
+expectexit 1 strk set-status 3 BOGUS
 stderr '#3 cannot become \\"BOGUS\\"'
 ! stderr 'LABEL marker status'
 
 # (4) NEGATIVE CONTROL — the matrix is untouched. A matrix-illegal edge
 # between two REAL statuses is still the trigger's to report, in its own
 # voice; this change composes a message, it does not move an edge.
-expectexit 1 selftracked set-status 2 WONT-DO --note n
+expectexit 1 strk set-status 2 WONT-DO --note n
 stderr 'illegal status transition DONE -\\u003e WONT-DO'
 
 # (5) The screens below are untouched: the LABEL edge and the reopen edge
 # still answer for the in-vocabulary targets that are theirs.
-expectexit 1 selftracked set-status 3 OPEN
+expectexit 1 strk set-status 3 OPEN
 stderr '#3 is LABEL and cannot become OPEN'
 
-expectexit 1 selftracked set-status 2 OPEN
+expectexit 1 strk set-status 2 OPEN
 stderr '"code":"use-reopen"'
 
 # (6) A lawful transition is unaffected, and the instance verifies.
-expectexit 0 selftracked set-status 1 OPEN
+expectexit 0 strk set-status 1 OPEN
 stdout '#1 NEEDS-TRIAGE -> OPEN'
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'

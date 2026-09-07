@@ -4,19 +4,19 @@
 # retention and R3 reason about, was not.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 1 selftracked paths set notes ../outside
+expectexit 1 strk paths set notes ../outside
 stderr '"code":"containment"'
 stderr 'ROOT .*\.\./outside.* escapes the repository'
 
-expectexit 0 selftracked paths ls
+expectexit 0 strk paths ls
 ! stdout 'notes'
 
 # A root that escapes only after cleaning is the same refusal: the bound is
 # judged on the cleaned form, not on the spelling.
-expectexit 1 selftracked paths set notes docs/../../outside
+expectexit 1 strk paths set notes docs/../../outside
 stderr 'escapes the repository'
 
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'

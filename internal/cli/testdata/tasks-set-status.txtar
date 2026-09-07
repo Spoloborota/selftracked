@@ -1,31 +1,31 @@
 # S5a set-status: the matrix through the verb, dup-of, notes, auto-unpark.
 
 seeddb
-expectexit 0 selftracked set-status 1 OPEN
+expectexit 0 strk set-status 1 OPEN
 stdout '#1 NEEDS-TRIAGE -> OPEN'
 
 # DONE needs a note (schema CHECK speaks through the mapper: exit 1).
-expectexit 1 selftracked set-status 1 DONE
+expectexit 1 strk set-status 1 DONE
 stderr '"code":"constraint"'
-expectexit 0 selftracked set-status 1 DONE --note 'shipped in abc123'
+expectexit 0 strk set-status 1 DONE --note 'shipped in abc123'
 stdout '#1 OPEN -> DONE'
 
 # Terminal -> OPEN is reopen's job (a verb refusal, not the trigger's).
-expectexit 1 selftracked set-status 1 OPEN
+expectexit 1 strk set-status 1 OPEN
 stderr 'reopen'
 
 # An illegal matrix edge speaks with the transition trigger's voice.
-expectexit 1 selftracked set-status 1 IN-REVIEW
+expectexit 1 strk set-status 1 IN-REVIEW
 stderr 'illegal status transition'
 
 # DUPLICATE: requires --dup-of; refuses a DUPLICATE canonical (no chains).
-expectexit 0 selftracked create --title canon --status OPEN
-expectexit 0 selftracked create --title dupe --status OPEN
-expectexit 1 selftracked set-status 3 DUPLICATE
+expectexit 0 strk create --title canon --status OPEN
+expectexit 0 strk create --title dupe --status OPEN
+expectexit 1 strk set-status 3 DUPLICATE
 stderr 'requires --dup-of'
-expectexit 0 selftracked set-status 3 DUPLICATE --dup-of 2 --note dup
-expectexit 0 selftracked create --title dupe2 --status OPEN
-expectexit 1 selftracked set-status 4 DUPLICATE --dup-of 3 --note dup
+expectexit 0 strk set-status 3 DUPLICATE --dup-of 2 --note dup
+expectexit 0 strk create --title dupe2 --status OPEN
+expectexit 1 strk set-status 4 DUPLICATE --dup-of 3 --note dup
 stderr 'itself DUPLICATE'
 
 # The duplicates link was written by set-status (the single writer).
@@ -34,7 +34,7 @@ grep '3, 2, .duplicates.' .selftracked/dump.sql
 # The reverse direction: task 2 is task 3's canonical, so marking task 2
 # DUPLICATE would leave 3.dup_of pointing at a DUPLICATE — the chain R7
 # flags and a fresh clone's load then refuses. Refused at the verb (§5.5).
-expectexit 1 selftracked set-status 2 DUPLICATE --dup-of 4 --note dup
+expectexit 1 strk set-status 2 DUPLICATE --dup-of 4 --note dup
 stderr 'would form a chain'
 
 # The sanctioned unwind: reopen the dependant, then the ex-canonical is free
@@ -42,22 +42,22 @@ stderr 'would form a chain'
 # backward only: task 4 is the LATER of the pair, so it is the duplicate, and
 # the direction this line used to take is refused by name. TC-TASK-201 owns
 # that contract; here it is the fixture that had to turn round.
-expectexit 0 selftracked reopen 3 --why 'not a dup after all'
-expectexit 1 selftracked set-status 2 DUPLICATE --dup-of 4 --note dup
+expectexit 0 strk reopen 3 --why 'not a dup after all'
+expectexit 1 strk set-status 2 DUPLICATE --dup-of 4 --note dup
 stderr '"code":"dup-forward"'
-expectexit 0 selftracked set-status 2 DUPLICATE --dup-of 1 --note dup
+expectexit 0 strk set-status 2 DUPLICATE --dup-of 1 --note dup
 
 # End state is R7-clean: the guarded verbs never built a chain (--fast
 # runs the pure-SQL battery incl. R7; full verify needs git, absent here).
-expectexit 0 selftracked verify --fast
+expectexit 0 strk verify --fast
 
 # Auto-unpark on transition, events-logged.
-expectexit 0 selftracked create --title parked1 --status OPEN
-expectexit 0 selftracked park 5 --why 'waiting on PO'
-expectexit 0 selftracked set-status 5 IN-REVIEW
+expectexit 0 strk create --title parked1 --status OPEN
+expectexit 0 strk park 5 --why 'waiting on PO'
+expectexit 0 strk set-status 5 IN-REVIEW
 grep 'auto-cleared by status transition' .selftracked/dump.sql
 
 # Leaving IN-REVIEW without a note: the exit-note trigger refuses.
-expectexit 1 selftracked set-status 5 OPEN
+expectexit 1 strk set-status 5 OPEN
 stderr 'owner verdict'
-expectexit 0 selftracked set-status 5 OPEN --note 'PO: proceed'
+expectexit 0 strk set-status 5 OPEN --note 'PO: proceed'

@@ -6,7 +6,7 @@ package cli
 // import graph (migrate → load → verb → cli), so the dispatcher holds
 // the call site and main supplies the body. A nil hook gates nothing:
 // that is the wiring-less test registry's state, never the shipped
-// binary's (cmd/selftracked assigns it before the first dispatch, and
+// binary's (cmd/strk assigns it before the first dispatch, and
 // TestRunWiresTheVersionGate holds that claim).
 var VersionGate func(e *Env, verbName string) error
 

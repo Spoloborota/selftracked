@@ -19,31 +19,31 @@
 # nothing. The gate fires on non-empty values only.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 exec git add -A
 exec git commit -m 'scaffold the tracker'
 gitsha SEED
 
-expectexit 0 selftracked epic create shapes --goal 'gate the commits column'
-expectexit 0 selftracked epic activate shapes
-expectexit 0 selftracked story add shapes --title 'the sha form'
-expectexit 0 selftracked story add shapes --title 'the range form'
-expectexit 0 selftracked story add shapes --title 'the legacy form'
-expectexit 0 selftracked story ready shapes S1
-expectexit 0 selftracked story start shapes S1
+expectexit 0 strk epic create shapes --goal 'gate the commits column'
+expectexit 0 strk epic activate shapes
+expectexit 0 strk story add shapes --title 'the sha form'
+expectexit 0 strk story add shapes --title 'the range form'
+expectexit 0 strk story add shapes --title 'the legacy form'
+expectexit 0 strk story ready shapes S1
+expectexit 0 strk story start shapes S1
 
 # --- door 1: story done ---
 
 # An empty --commits meets the door's own pre-existing refusal, unchanged by
 # the gate: the pair of citations is the evidence, and its absence is a
 # different complaint than a mistyped shape.
-expectexit 1 selftracked story done shapes S1 --gate 'make gates'
+expectexit 1 strk story done shapes S1 --gate 'make gates'
 stderr '"code":"usage"'
 stderr 'requires --commits and --gate'
 
 # Mistyped prose: refused, with all three forms named — the reader is the
 # agent that meant to type one of them.
-expectexit 1 selftracked story done shapes S1 --commits 'fixed the parser bug' --gate 'make gates'
+expectexit 1 strk story done shapes S1 --commits 'fixed the parser bug' --gate 'make gates'
 stderr '"code":"usage"'
 stderr 'matches none of the three forms'
 stderr 'a sha of 7-40 hex digits'
@@ -52,34 +52,34 @@ stderr 'a sha of 7-40 hex digits'
 # so an unexplained prefix would ride through full verify as if it were
 # evidence — the state #117 fixed on the import side, where the corpus row's
 # own reason fills the why in. A verb has no such field to fill from.
-expectexit 1 selftracked story done shapes S1 --commits 'legacy:' --gate 'make gates'
+expectexit 1 strk story done shapes S1 --commits 'legacy:' --gate 'make gates'
 stderr '"code":"usage"'
 stderr 'matches none of the three forms'
 
 # Neither refusal wrote: the story still holds the WIP slot and the refused
 # text is nowhere in the tracked dump.
 ! grep 'fixed the parser bug' .selftracked/dump.sql
-expectexit 0 selftracked show epic:shapes/S1
+expectexit 0 strk show epic:shapes/S1
 stdout 'IN-PROGRESS'
 
 # Form 1 — a bare sha.
-expectexit 0 selftracked story done shapes S1 --commits $SEED --gate 'make gates'
+expectexit 0 strk story done shapes S1 --commits $SEED --gate 'make gates'
 stdout 'epic:shapes/S1 -> DONE'
 
 # Form 2 — a range. Both endpoints are sha-shaped, which is what makes the
 # token a citation rather than prose.
-expectexit 0 selftracked story ready shapes S2
-expectexit 0 selftracked story start shapes S2
-expectexit 0 selftracked story done shapes S2 --commits $SEED..$SEED --gate 'make gates'
+expectexit 0 strk story ready shapes S2
+expectexit 0 strk story start shapes S2
+expectexit 0 strk story done shapes S2 --commits $SEED..$SEED --gate 'make gates'
 stdout 'epic:shapes/S2 -> DONE'
 
 # Form 3 — the relaxation, with its why.
-expectexit 0 selftracked story ready shapes S3
-expectexit 0 selftracked story start shapes S3
-expectexit 0 selftracked story done shapes S3 --commits 'legacy: pre-tracker increment' --gate 'make gates'
+expectexit 0 strk story ready shapes S3
+expectexit 0 strk story start shapes S3
+expectexit 0 strk story done shapes S3 --commits 'legacy: pre-tracker increment' --gate 'make gates'
 stdout 'epic:shapes/S3 -> DONE'
 
-expectexit 0 selftracked epic close shapes
+expectexit 0 strk epic close shapes
 stdout 'CLOSED'
 
 # --- door 2: worklog add ---
@@ -87,25 +87,25 @@ stdout 'CLOSED'
 # The same grammar, the same code, the same exit. A V-row is manual and
 # post-close: the door writing the column answers for its domain whichever
 # verb it belongs to.
-expectexit 1 selftracked worklog add shapes --story V-1 --state DONE --commits 'not a sha at all'
+expectexit 1 strk worklog add shapes --story V-1 --state DONE --commits 'not a sha at all'
 stderr '"code":"usage"'
 stderr 'matches none of the three forms'
 stderr 'a sha of 7-40 hex digits'
-expectexit 1 selftracked worklog add shapes --story V-1 --state DONE --commits 'legacy:'
+expectexit 1 strk worklog add shapes --story V-1 --state DONE --commits 'legacy:'
 stderr '"code":"usage"'
 ! grep 'not a sha at all' .selftracked/dump.sql
 
 # All three forms are accepted here too.
-expectexit 0 selftracked worklog add shapes --story V-1 --state DONE --commits $SEED
-expectexit 0 selftracked worklog add shapes --story V-2 --state DONE --commits $SEED..$SEED
-expectexit 0 selftracked worklog add shapes --story V-3 --state DONE --commits 'legacy: post-close validation run'
+expectexit 0 strk worklog add shapes --story V-1 --state DONE --commits $SEED
+expectexit 0 strk worklog add shapes --story V-2 --state DONE --commits $SEED..$SEED
+expectexit 0 strk worklog add shapes --story V-3 --state DONE --commits 'legacy: post-close validation run'
 
 # An EMPTY commits cell is still admissible at this door: a V-row may cite
 # nothing, and the gate fires only on a non-empty value.
-expectexit 0 selftracked worklog add shapes --story V-4 --state DONE --note 'no range to cite'
+expectexit 0 strk worklog add shapes --story V-4 --state DONE --note 'no range to cite'
 grep 'no range to cite' .selftracked/dump.sql
 
 # Every accepted form leaves the instance green — the point of the gate is
 # that R5 never meets a cell it must split into one violation per word.
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'

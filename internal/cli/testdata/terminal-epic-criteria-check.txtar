@@ -26,20 +26,20 @@ exec git commit -qm seed
 
 # --- provenance 1: CLOSED by `epic close` ---
 
-expectexit 0 selftracked epic create byverb --goal g
-expectexit 0 selftracked criteria add byverb --text '$ test -f marker-verb.flag'
-expectexit 0 selftracked epic activate byverb
-expectexit 0 selftracked story add byverb --title s1
-expectexit 0 selftracked story add byverb --title s2
-expectexit 0 selftracked story ready byverb S1
-expectexit 0 selftracked story start byverb S1
+expectexit 0 strk epic create byverb --goal g
+expectexit 0 strk criteria add byverb --text '$ test -f marker-verb.flag'
+expectexit 0 strk epic activate byverb
+expectexit 0 strk story add byverb --title s1
+expectexit 0 strk story add byverb --title s2
+expectexit 0 strk story ready byverb S1
+expectexit 0 strk story start byverb S1
 # The `legacy: <why>` form, not a placeholder token: `--commits` is
 # shape-gated (amendment `worklog-commits-shape-is-gated`), and this
 # scenario's closing `verify` must stay green — R5 skips a `legacy:`
 # cell by name, where an unresolvable sha-shape would go red.
-expectexit 0 selftracked story done byverb S1 --commits 'legacy: manual run, no range recorded' --gate 'manual'
-expectexit 0 selftracked story dissolve byverb S2 --why 'not needed'
-expectexit 0 selftracked epic close byverb
+expectexit 0 strk story done byverb S1 --commits 'legacy: manual run, no range recorded' --gate 'manual'
+expectexit 0 strk story dissolve byverb S2 --why 'not needed'
+expectexit 0 strk epic close byverb
 stdout 'CLOSED'
 
 cp .selftracked/dump.sql dump-verb.sql
@@ -48,7 +48,7 @@ cp STATE.md state-verb.md
 
 # The passing criterion: the run happens and reports, and not one of the
 # three derived files moves.
-expectexit 0 selftracked criteria check byverb
+expectexit 0 strk criteria check byverb
 stdout 'criterion 1: PASS'
 stdout 'results reported, not recorded'
 # The report-only path reports; it does not summarise a run it did not record.
@@ -61,7 +61,7 @@ cmp STATE.md state-verb.md
 # The failing criterion: still exits 1, still records nothing. The close
 # recorded a PASS and that acceptance record survives the diagnostic.
 exec rm marker-verb.flag
-expectexit 1 selftracked criteria check byverb
+expectexit 1 strk criteria check byverb
 stdout 'criterion 1: FAIL'
 stdout 'results reported, not recorded'
 cmp .selftracked/dump.sql dump-verb.sql
@@ -72,13 +72,13 @@ grep 'PASS test -f marker-verb.flag' .selftracked/dump.sql
 
 # --- provenance 2: CLOSED by import (no close gate ran) ---
 
-expectexit 0 selftracked import --legacy --file closed-epic.json
+expectexit 0 strk import --legacy --file closed-epic.json
 
 cp .selftracked/dump.sql dump-import.sql
 cp .selftracked/dump.hash hash-import.txt
 cp STATE.md state-import.md
 
-expectexit 0 selftracked criteria check byimport
+expectexit 0 strk criteria check byimport
 stdout 'criterion 1: PASS'
 stdout 'results reported, not recorded'
 cmp .selftracked/dump.sql dump-import.sql
@@ -86,7 +86,7 @@ cmp .selftracked/dump.hash hash-import.txt
 cmp STATE.md state-import.md
 
 exec rm marker-import.flag
-expectexit 1 selftracked criteria check byimport
+expectexit 1 strk criteria check byimport
 stdout 'criterion 1: FAIL'
 cmp .selftracked/dump.sql dump-import.sql
 cmp .selftracked/dump.hash hash-import.txt
@@ -94,15 +94,15 @@ cmp STATE.md state-import.md
 
 # --- provenance 3: DISSOLVED ---
 
-expectexit 0 selftracked epic create gone --goal g
-expectexit 0 selftracked criteria add gone --text '$ test -f marker-dissolve.flag'
-expectexit 0 selftracked epic dissolve gone --why 'superseded'
+expectexit 0 strk epic create gone --goal g
+expectexit 0 strk criteria add gone --text '$ test -f marker-dissolve.flag'
+expectexit 0 strk epic dissolve gone --why 'superseded'
 
 cp .selftracked/dump.sql dump-gone.sql
 cp .selftracked/dump.hash hash-gone.txt
 cp STATE.md state-gone.md
 
-expectexit 0 selftracked criteria check gone
+expectexit 0 strk criteria check gone
 stdout 'criterion 1: PASS'
 stdout 'results reported, not recorded'
 cmp .selftracked/dump.sql dump-gone.sql
@@ -110,7 +110,7 @@ cmp .selftracked/dump.hash hash-gone.txt
 cmp STATE.md state-gone.md
 
 exec rm marker-dissolve.flag
-expectexit 1 selftracked criteria check gone
+expectexit 1 strk criteria check gone
 stdout 'criterion 1: FAIL'
 cmp .selftracked/dump.sql dump-gone.sql
 cmp .selftracked/dump.hash hash-gone.txt
@@ -118,7 +118,7 @@ cmp STATE.md state-gone.md
 
 # The instance is still whole - no rule the suppressed write would have
 # healed is broken by not writing it.
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 
 -- closed-epic.json --
 {

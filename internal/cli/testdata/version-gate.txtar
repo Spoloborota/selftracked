@@ -7,7 +7,7 @@
 seeddb
 
 # A healthy instance passes the gate silently.
-expectexit 0 selftracked list
+expectexit 0 strk list
 
 # Forge a newer header onto the tracked dump.
 exec cp .selftracked/dump.sql v1.sql
@@ -15,33 +15,33 @@ exec sed '1s/schema_version=2/schema_version=99/' v1.sql
 cp stdout .selftracked/dump.sql
 
 # A read verb refuses at the gate.
-expectexit 2 selftracked list
+expectexit 2 strk list
 stderr '"code":"needs-newer-binary"'
-stderr 'upgrade selftracked'
+stderr 'upgrade strk'
 
 # A write verb refuses at the gate — before the §8.4 divergence check
 # (the forged dump ALSO diverges from the sidecar; the gate must win).
-expectexit 2 selftracked create --title never
+expectexit 2 strk create --title never
 stderr '"code":"needs-newer-binary"'
 
 # init refuses too: no verb operates on a repository from the future.
-expectexit 2 selftracked init
+expectexit 2 strk init
 stderr '"code":"needs-newer-binary"'
 
 # prime exits 0 and reports the condition as a typed field (§8.6/§11.1).
-expectexit 0 selftracked prime --json
+expectexit 0 strk prime --json
 stdout '"dump_requires_newer_binary":true'
 
 # load refuses too — the gate's comparison (i) runs before the rebuild
 # ("(i), then rebuild", §8.6), so the refusal is the gate's; the parser
 # behind it owns the same refusal for any dump that reaches it.
-expectexit 2 selftracked load --force
+expectexit 2 strk load --force
 stderr '"code":"needs-newer-binary"'
 
 # Restore the real dump: the gate opens and the verbs work again.
 exec cp v1.sql .selftracked/dump.sql
-expectexit 0 selftracked list
+expectexit 0 strk list
 
 # The database never migrated or changed under any of the refusals: the
 # tracker still verifies clean.
-expectexit 0 selftracked verify --fast
+expectexit 0 strk verify --fast

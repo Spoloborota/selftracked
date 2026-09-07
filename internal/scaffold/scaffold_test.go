@@ -594,7 +594,7 @@ func TestInitTextQuietRunPrintsNoPreservedLine(t *testing.T) {
 	// machine-dependent (takeover advice vs chaining recipe), so it comes
 	// from the helper the verb itself calls, on the root initOutput left the
 	// process in.
-	want := "initialized selftracked in .selftracked/ — run selftracked verify\n" +
+	want := "initialized selftracked in .selftracked/ — run strk verify\n" +
 		hookActivation(context.Background(), ".") + "\n"
 	if out != want {
 		t.Errorf("the quiet run's stdout is not byte-identical to its pre-amendment shape:\ngot  %q\nwant %q", out, want)

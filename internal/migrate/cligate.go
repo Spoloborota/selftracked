@@ -33,9 +33,9 @@ func CLIGate(e *cli.Env, verbName string) error {
 	}
 	switch {
 	case res.Healed:
-		_, _ = fmt.Fprintf(e.Stderr, "selftracked: schema v%d re-dump completed (migration-crash residue healed)\n", res.To)
+		_, _ = fmt.Fprintf(e.Stderr, "strk: schema v%d re-dump completed (migration-crash residue healed)\n", res.To)
 	case res.Migrated:
-		_, _ = fmt.Fprintf(e.Stderr, "selftracked: schema migrated v%d→v%d\n", res.From, res.To)
+		_, _ = fmt.Fprintf(e.Stderr, "strk: schema migrated v%d→v%d\n", res.From, res.To)
 		e.Migrated = fmt.Sprintf("v%d→v%d", res.From, res.To)
 	}
 	return nil

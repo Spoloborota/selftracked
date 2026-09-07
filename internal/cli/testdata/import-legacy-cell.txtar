@@ -22,9 +22,9 @@
 exec git init
 exec git config user.email importer@test.invalid
 exec git config user.name importer
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 0 selftracked import --legacy --file corpus.json
+expectexit 0 strk import --legacy --file corpus.json
 
 # (a) the non-DONE row's cell text is named on stderr, with the row, the
 # discarded text (bounded, as every corpus-supplied echo is) and the state
@@ -50,7 +50,7 @@ grep 'legacy: imported without commit range' .selftracked/dump.sql
 
 # R5 skips `legacy:` cells by name, so verify was green on the bare prefix
 # too — its greenness is only worth something once the value carries a why.
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 
 -- corpus.json --
 {

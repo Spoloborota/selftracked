@@ -10,16 +10,16 @@
 # only to the counts that did not already carry one.
 
 seeddb
-expectexit 0 selftracked set-status 1 OPEN
+expectexit 0 strk set-status 1 OPEN
 cp .selftracked/dump.sql before-flip.sql
-expectexit 0 selftracked set-status 1 IN-REVIEW
+expectexit 0 strk set-status 1 IN-REVIEW
 dumpdiff before-flip.sql .selftracked/dump.sql 2 3
 
 cp .selftracked/dump.sql before-create.sql
-expectexit 0 selftracked create --title fresh
+expectexit 0 strk create --title fresh
 dumpdiff before-create.sql .selftracked/dump.sql 1 3
 
 # events-detail-carries-note-verbatim (INV-138): the --note text lands in
 # the events tail word for word.
-expectexit 0 selftracked set-status 1 OPEN --note 'PO: the exact verdict text'
+expectexit 0 strk set-status 1 OPEN --note 'PO: the exact verdict text'
 grep 'set-status., .PO: the exact verdict text.' .selftracked/dump.sql

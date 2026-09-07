@@ -5,12 +5,12 @@
 # made the report the payload.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # 512 leading 'A's, then an injection-shaped tail.
 metaline -repeat 512 '_key''; DROP TABLE tasks; --' x
 
-expectexit 2 selftracked load --force
+expectexit 2 strk load --force
 stderr '"code":"refused"'
 stderr 'is outside the closed schema-v2 set'
 
@@ -20,5 +20,5 @@ stderr 'A{30}'
 ! stderr 'A{31}'
 ! stderr 'DROP TABLE'
 
-expectexit 0 selftracked config ls
+expectexit 0 strk config ls
 stdout 'idle_days = 14'

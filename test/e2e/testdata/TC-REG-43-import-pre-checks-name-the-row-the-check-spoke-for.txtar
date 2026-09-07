@@ -19,11 +19,11 @@
 # than the CHECK it replaced.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # (1) tasks: the seven-status enum, and the locator `tasks[] row N (task …)`.
 cp .selftracked/dump.sql $WORK/before-1.sql
-expectexit 1 selftracked import --file bad-task.json --format json --legacy
+expectexit 1 strk import --file bad-task.json --format json --legacy
 stderr '"code":"constraint"'
 stderr 'tasks\[\] row 2 \(task \\"second task\\"\)'
 stderr 'status \\"BOGUS\\" is not a task status'
@@ -35,7 +35,7 @@ cmp .selftracked/dump.sql $WORK/before-1.sql
 
 # (2) epics: the five-status enum, and `epics[] row N (epic …)`.
 cp .selftracked/dump.sql $WORK/before-2.sql
-expectexit 1 selftracked import --file bad-epic.json --format json --legacy
+expectexit 1 strk import --file bad-epic.json --format json --legacy
 stderr '"code":"constraint"'
 stderr 'epics\[\] row 2 \(epic \\"second-epic\\"\)'
 stderr 'status \\"BOGUS\\" is not an epic status'
@@ -46,7 +46,7 @@ cmp .selftracked/dump.sql $WORK/before-2.sql
 # (3) explicit stories: the six-status enum, and `stories[] row N (story …)`
 # — the locator extended to carry the identity pair its two siblings carry.
 cp .selftracked/dump.sql $WORK/before-3.sql
-expectexit 1 selftracked import --file bad-story.json --format json --legacy
+expectexit 1 strk import --file bad-story.json --format json --legacy
 stderr '"code":"constraint"'
 stderr 'stories\[\] row 2 \(story \\"story-epic\\"/\\"S2\\"\)'
 stderr 'status \\"BOGUS\\" is not a story status'
@@ -58,7 +58,7 @@ cmp .selftracked/dump.sql $WORK/before-3.sql
 # epic locator is threaded into insertCriteria so the refusal can name both
 # coordinates.
 cp .selftracked/dump.sql $WORK/before-4.sql
-expectexit 1 selftracked import --file bad-criteria.json --format json --legacy
+expectexit 1 strk import --file bad-criteria.json --format json --legacy
 stderr '"code":"constraint"'
 stderr 'epics\[\] row 2 \(epic \\"crit-two\\"\) criteria\[\] row 2'
 stderr 'a met criterion carries evidence'
@@ -68,9 +68,9 @@ cmp .selftracked/dump.sql $WORK/before-4.sql
 # Four refusals, and the four `cmp`s above have each shown the tracked dump
 # byte-unchanged across its own leg. The instance is still the one `init`
 # made, and it verifies.
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'
-expectexit 0 selftracked list --labels --json
+expectexit 0 strk list --labels --json
 ! stdout '"ref"'
 
 # (5) The positive controls. Without them the suite cannot tell this change
@@ -78,12 +78,12 @@ expectexit 0 selftracked list --labels --json
 # re-run after them: a DONE story with no DONE worklog row is R6 red by the
 # corpus's own construction, which is a property of these fixtures and not
 # of the pre-checks under test.
-expectexit 0 selftracked import --file good.json --format json --legacy
-expectexit 0 selftracked import --file good-dup.json --format json --legacy
+expectexit 0 strk import --file good.json --format json --legacy
+expectexit 0 strk import --file good-dup.json --format json --legacy
 
 # Six task statuses from the first corpus and DUPLICATE from the second: the
 # closed seven, all imported.
-expectexit 0 selftracked list --labels --json
+expectexit 0 strk list --labels --json
 stdout '"status":"OPEN"'
 stdout '"status":"IN-REVIEW"'
 stdout '"status":"NEEDS-TRIAGE"'
@@ -94,7 +94,7 @@ stdout '"status":"LABEL"'
 
 # The five epic statuses and the six story statuses landed too, and the met
 # criterion carrying real evidence was written rather than refused.
-expectexit 0 selftracked epic list --json
+expectexit 0 strk epic list --json
 stdout '"status":"BACKLOG"'
 stdout '"status":"ACTIVE"'
 stdout '"status":"PAUSED"'

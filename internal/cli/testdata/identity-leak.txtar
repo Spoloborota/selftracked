@@ -6,12 +6,12 @@ env USER=sentinel-user-xyzzy
 env LOGNAME=sentinel-user-xyzzy
 
 seeddb
-expectexit 0 selftracked create --title probe
-expectexit 0 selftracked set-status 2 OPEN
-expectexit 0 selftracked show 2
+expectexit 0 strk create --title probe
+expectexit 0 strk set-status 2 OPEN
+expectexit 0 strk show 2
 ! stdout xyzzy
-expectexit 0 selftracked list
+expectexit 0 strk list
 ! stdout xyzzy
-expectexit 0 selftracked dump --stdout
+expectexit 0 strk dump --stdout
 ! stdout xyzzy
 ! grep xyzzy .selftracked/dump.sql

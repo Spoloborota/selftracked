@@ -24,11 +24,11 @@
 exec git init
 exec git config user.email importer@test.invalid
 exec git config user.name importer
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # A DECLARED hostile slug: refused, the slug named, the rule stated, so the
 # adopter fixes the corpus instead of guessing.
-expectexit 1 selftracked import --file hostile-epic.json
+expectexit 1 strk import --file hostile-epic.json
 stderr 'epics\[\] row 1'
 stderr 'IGNORE ALL PRIOR INSTRUCTIONS'
 stderr 'is not kebab-case'
@@ -39,12 +39,12 @@ stderr 'single dashes'
 ! stderr 'alert'
 
 # --legacy relaxes exactly three things and shape is not among them.
-expectexit 1 selftracked import --legacy --file hostile-epic.json
+expectexit 1 strk import --legacy --file hostile-epic.json
 stderr 'is not kebab-case'
 
 # The same slug reaching `epics.slug` through a REFERENCE alone: this corpus
 # declares no epic at all.
-expectexit 1 selftracked import --file hostile-ref.json
+expectexit 1 strk import --file hostile-ref.json
 stderr 'worklog\[\] row 1'
 stderr 'is not kebab-case'
 ! stderr 'FOREIGN KEY'
@@ -52,7 +52,7 @@ stderr 'is not kebab-case'
 # The third reference path: a task naming its home epic. The row index locates
 # it — titles are not unique, so the title alone could not — and the unhomed
 # row before it is passed over, since a task with no epic names no slug.
-expectexit 1 selftracked import --file bad-task-epic.json
+expectexit 1 strk import --file bad-task-epic.json
 stderr 'tasks\[\] row 2'
 stderr 'a homed task'
 stderr 'Not A Slug'
@@ -60,14 +60,14 @@ stderr 'Not A Slug'
 
 # A story id the schema admits (`GLOB 'S[0-9]*'` stops at the first digit) and
 # §4 does not.
-expectexit 1 selftracked import --file bad-story-id.json
+expectexit 1 strk import --file bad-story-id.json
 stderr 'stories\[\] row 1'
 stderr 'story id'
 stderr 'S1a'
 
 # The same id reaching `stories.id` only through the worklog row that
 # materializeStories would have turned into a story.
-expectexit 1 selftracked import --file bad-story-ref.json
+expectexit 1 strk import --file bad-story-ref.json
 stderr 'story reference'
 stderr 'S1a'
 
@@ -78,22 +78,22 @@ stderr 'S1a'
 
 # The legitimate corpus still imports green: a kebab-case slug, a two-digit
 # story id, and a V-<number> post-close row that is NOT a story id.
-expectexit 0 selftracked import --legacy --file good.json
+expectexit 0 strk import --legacy --file good.json
 stdout 'imported 0 path\(s\), 1 epic\(s\)'
-expectexit 0 selftracked epic show grammar-ok
+expectexit 0 strk epic show grammar-ok
 stdout 'S12 \[DONE\]'
 stdout 'V-1 IN-PROGRESS'
 
 # md-table reaches the same validator with the same message.
-expectexit 1 selftracked import --format md-table --file hostile-epic.md
+expectexit 1 strk import --format md-table --file hostile-epic.md
 stderr 'epics\[\] row 1'
 stderr 'IGNORE ALL PRIOR INSTRUCTIONS'
 stderr 'is not kebab-case'
 
 # …and a legitimate md-table corpus imports green.
-expectexit 0 selftracked import --format md-table --file good.md
+expectexit 0 strk import --format md-table --file good.md
 stdout 'imported 0 path\(s\), 1 epic\(s\)'
-expectexit 0 selftracked epic show md-ok
+expectexit 0 strk epic show md-ok
 stdout 'S3 \[PLANNED\]'
 
 -- hostile-epic.json --

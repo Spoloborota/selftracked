@@ -344,7 +344,7 @@ func TestNotFoundMessage(t *testing.T) {
 	bare := t.TempDir()
 	t.Chdir(bare)
 	got = NotFoundMessage(".selftracked/db.sqlite")
-	if got != "no .selftracked/db.sqlite here; run selftracked init first" {
+	if got != "no .selftracked/db.sqlite here; run strk init first" {
 		t.Fatalf("the nothing-anywhere message must stand verbatim, got %q", got)
 	}
 }

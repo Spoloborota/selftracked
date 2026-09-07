@@ -4,7 +4,7 @@ This repository's work is tracked in `.selftracked/`. Obey these rules:
 
 - **Never** run `sqlite3` against `.selftracked/db.sqlite`, and **never**
   hand-edit `.selftracked/dump.sql` or `STATE.md`. All state changes go
-  through `selftracked` verbs (see `PROMPT.md`). Raw reads are allowed but
+  through `strk` verbs (see `PROMPT.md`). Raw reads are allowed but
   the read verbs (`list`, `show`, `log`, `prime`) are cheaper.
 - **Two verbs read like readers and are not.** `criteria check` is a WRITE
   verb: on a non-terminal epic it records each runnable criterion's

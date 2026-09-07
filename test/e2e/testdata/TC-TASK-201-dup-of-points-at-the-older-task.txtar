@@ -15,13 +15,13 @@
 # says: the NEWER task is the duplicate of the older one.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 0 selftracked create --title 'the older'
-expectexit 0 selftracked create --title 'the newer'
+expectexit 0 strk create --title 'the older'
+expectexit 0 strk create --title 'the newer'
 
 # The forward reference is refused, naming both tasks and the repair.
-expectexit 1 selftracked set-status 1 DUPLICATE --dup-of 2
+expectexit 1 strk set-status 1 DUPLICATE --dup-of 2
 stderr '"code":"dup-forward"'
 stderr '#1'
 stderr '#2'
@@ -33,11 +33,11 @@ stderr '#2'
 
 # The repair the message names is the same pair the other way round, and it
 # produces a dump that rebuilds.
-expectexit 0 selftracked set-status 2 DUPLICATE --dup-of 1
+expectexit 0 strk set-status 2 DUPLICATE --dup-of 1
 stdout '#2 NEEDS-TRIAGE -> DUPLICATE'
 grep -count=1 'INSERT INTO task_links \(from_task, to_task, type, note\) VALUES \(2, 1, ''duplicates'', ''''\);' .selftracked/dump.sql
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'
-expectexit 0 selftracked load --force
-expectexit 0 selftracked verify
+expectexit 0 strk load --force
+expectexit 0 strk verify
 stdout '0 violation'

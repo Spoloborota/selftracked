@@ -22,44 +22,44 @@
 # note-less close — so no note-less transition reaches them at all.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # --- target OPEN ------------------------------------------------------------
-expectexit 0 selftracked create --title 'triage me' --note 'note-A the triage context'
+expectexit 0 strk create --title 'triage me' --note 'note-A the triage context'
 stdout '#1'
-expectexit 0 selftracked set-status 1 OPEN
+expectexit 0 strk set-status 1 OPEN
 # The column moved on, as §5.9 says it does ...
-expectexit 0 selftracked show 1
+expectexit 0 strk show 1
 ! stdout 'note-A'
 # ... and the trail kept the words.
 grep '.#1., .create., .triage me; note: note-A the triage context.\);' .selftracked/dump.sql
-expectexit 0 selftracked log '#1'
+expectexit 0 strk log '#1'
 stdout 'note-A the triage context'
 
 # --- target NEEDS-TRIAGE ----------------------------------------------------
-expectexit 0 selftracked create --title 'back to triage' --status OPEN --note 'note-B why it was opened'
-expectexit 0 selftracked set-status 2 NEEDS-TRIAGE
-expectexit 0 selftracked show 2
+expectexit 0 strk create --title 'back to triage' --status OPEN --note 'note-B why it was opened'
+expectexit 0 strk set-status 2 NEEDS-TRIAGE
+expectexit 0 strk show 2
 ! stdout 'note-B'
-expectexit 0 selftracked log '#2'
+expectexit 0 strk log '#2'
 stdout 'note-B why it was opened'
 
 # --- target DUPLICATE (--dup-of points at the older task) -------------------
-expectexit 0 selftracked create --title 'the same thing again' --note 'note-C filed twice'
-expectexit 0 selftracked set-status 3 DUPLICATE --dup-of 1
-expectexit 0 selftracked show 3
+expectexit 0 strk create --title 'the same thing again' --note 'note-C filed twice'
+expectexit 0 strk set-status 3 DUPLICATE --dup-of 1
+expectexit 0 strk show 3
 ! stdout 'note-C'
-expectexit 0 selftracked log '#3'
+expectexit 0 strk log '#3'
 stdout 'note-C filed twice'
 
 # --- the IN-REVIEW self-edge ------------------------------------------------
 # The exit-note trigger's WHEN clause covers exits from IN-REVIEW, not the
 # self-edge, so this rewrite is the one that reaches the column unguarded.
-expectexit 0 selftracked create --title 'a question for the owner' --status IN-REVIEW --note 'note-D the question asked'
-expectexit 0 selftracked set-status 4 IN-REVIEW
-expectexit 0 selftracked show 4
+expectexit 0 strk create --title 'a question for the owner' --status IN-REVIEW --note 'note-D the question asked'
+expectexit 0 strk set-status 4 IN-REVIEW
+expectexit 0 strk show 4
 ! stdout 'note-D'
-expectexit 0 selftracked log '#4'
+expectexit 0 strk log '#4'
 stdout 'note-D the question asked'
 
 # Every one of the four notes is still findable in the tracked dump, which is
@@ -70,8 +70,8 @@ grep 'note-C filed twice' .selftracked/dump.sql
 grep 'note-D the question asked' .selftracked/dump.sql
 
 # A note-less create is unchanged: the detail is the bare title, no marker.
-expectexit 0 selftracked create --title 'no note at all'
+expectexit 0 strk create --title 'no note at all'
 grep '.#5., .create., .no note at all.\);' .selftracked/dump.sql
 
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'

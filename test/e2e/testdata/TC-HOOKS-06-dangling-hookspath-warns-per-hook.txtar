@@ -15,16 +15,16 @@
 # longer holds hooks, which is exactly what abandonment leaves behind.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # Activated and healthy: R11 is silent for both hooks.
 exec git config core.hooksPath .selftracked/hooks
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 ! stdout 'R11'
 
 # Abandonment: the generated directory goes, the configuration stays.
 rm .selftracked/hooks
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout 'warn R11: pre-commit hook is missing from the effective hook location'
 stdout 'warn R11: post-commit hook is missing from the effective hook location'
 

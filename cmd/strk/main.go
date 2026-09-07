@@ -1,6 +1,6 @@
-// Command selftracked is the CLI: one binary, a closed verb set, --json
-// everywhere. The same main serves the strk alias — the name is a second
-// build artifact, not a second behaviour.
+// Command strk is the CLI: one binary, a closed verb set, --json
+// everywhere. There is no alias and no compatibility binary — strk is the
+// only executable the selftracked project builds.
 package main
 
 import (

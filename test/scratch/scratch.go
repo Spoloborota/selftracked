@@ -1,10 +1,10 @@
-// Package scratch builds a throwaway selftracked instance and drives the
+// Package scratch builds a throwaway strk instance and drives the
 // SHIPPED verb catalog against it in process.
 //
 // It exists because several suites need the same three facts and none of
 // them is a one-liner: the process working directory is the tracker's
 // location (every verb resolves `.selftracked` relatively), the dispatcher's
-// version gate must be wired exactly as `cmd/selftracked` wires it, and
+// version gate must be wired exactly as `cmd/strk` wires it, and
 // `stale` needs a real git repository with a commit behind it. Duplicating
 // that setup per suite is how two harnesses start disagreeing about what a
 // fresh tracker is.
@@ -73,7 +73,7 @@ func New(t *testing.T) *Instance {
 	return &Instance{Dir: dir, t: t, reg: catalog(t)}
 }
 
-// Init is the usual first move: `selftracked init`, required to exit 0.
+// Init is the usual first move: `strk init`, required to exit 0.
 func (i *Instance) Init() {
 	i.t.Helper()
 	i.MustRun("init")
@@ -118,7 +118,7 @@ func (i *Instance) WriteFile(rel, content string) {
 	require.NoError(i.t, os.WriteFile(path, []byte(content), fileMode))
 }
 
-// Catalog builds the shipped registry exactly as cmd/selftracked does: a
+// Catalog builds the shipped registry exactly as cmd/strk does: a
 // suite must meet the verbs a caller meets, never a fixture set. It is
 // exported for the suites that cannot use Instance because they are not
 // driven by a *testing.T — the property suite builds one tracker per

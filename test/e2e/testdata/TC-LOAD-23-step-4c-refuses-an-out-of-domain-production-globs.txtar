@@ -5,11 +5,11 @@
 # population.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 metaline production_globs 'cmd/['
 
-expectexit 2 selftracked load --force
+expectexit 2 strk load --force
 stderr '"code":"refused"'
 stderr 'meta production_globs value .*cmd/.* is outside the domain config set enforces'
 stderr 'parseable globs'
@@ -17,7 +17,7 @@ stderr 'parseable globs'
 # The sanctioned opt-out loads: an empty value disables the post-commit
 # untraced-production warning and is configuration, not a defect.
 metaline production_globs ''
-expectexit 0 selftracked load --force
+expectexit 0 strk load --force
 stdout 'loaded'
-expectexit 0 selftracked config ls
+expectexit 0 strk config ls
 stdout 'production_globs = *$'

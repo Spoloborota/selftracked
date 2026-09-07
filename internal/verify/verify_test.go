@@ -1007,8 +1007,8 @@ func TestR16NamesItsRepair(t *testing.T) {
 	got := rulesNamed(h.verify(false).Advisory, "R16")
 	want := []string{
 		"closed epic e: criterion 1 is not met; no verb writes this state here — it arrived by raw SQL",
-		"closed epic e: story S1 is not terminal; repair: selftracked story dissolve e S1 --why TEXT",
-		"closed epic e: task #1 (OPEN) is homed here; repair: selftracked edit 1 --detach, or set it terminal",
+		"closed epic e: story S1 is not terminal; repair: strk story dissolve e S1 --why TEXT",
+		"closed epic e: task #1 (OPEN) is homed here; repair: strk edit 1 --detach, or set it terminal",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("R16 findings:\n got %v\nwant %v", got, want)
@@ -1511,8 +1511,8 @@ func TestRuleFixtureCoverage(t *testing.T) {
 			        VALUES ('d','epic:e','epic','close: 2026-01-01')`)
 			h.regen()
 		}, want: []string{
-			"story S1 is not terminal; repair: selftracked story dissolve e S1 --why TEXT",
-			"task #1 (OPEN) is homed here; repair: selftracked edit 1 --detach, or set it terminal",
+			"story S1 is not terminal; repair: strk story dissolve e S1 --why TEXT",
+			"task #1 (OPEN) is homed here; repair: strk edit 1 --detach, or set it terminal",
 			"criterion 1 is not met; no verb writes this state here — it arrived by raw SQL",
 		}},
 		// R17's state is reachable only by LOADING a crafted dump (§7), so

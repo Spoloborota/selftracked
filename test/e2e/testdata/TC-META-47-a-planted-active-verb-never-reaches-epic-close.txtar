@@ -5,23 +5,23 @@
 # INSERT would trip for the row's lifetime.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 exec git add -A
 exec git commit -m 'scaffold the tracker'
 gitsha SEED
 
 # A closable epic: two stories (the cardinality floor), both terminal, each
 # citing the commit its worklog resolves through git.
-expectexit 0 selftracked epic create flow --goal 'prove the door'
-expectexit 0 selftracked epic activate flow
-expectexit 0 selftracked story add flow --title 'the first story'
-expectexit 0 selftracked story add flow --title 'the second story'
-expectexit 0 selftracked story ready flow S1
-expectexit 0 selftracked story start flow S1
-expectexit 0 selftracked story done flow S1 --commits $SEED --gate 'make gates'
-expectexit 0 selftracked story ready flow S2
-expectexit 0 selftracked story start flow S2
-expectexit 0 selftracked story done flow S2 --commits $SEED --gate 'make gates'
+expectexit 0 strk epic create flow --goal 'prove the door'
+expectexit 0 strk epic activate flow
+expectexit 0 strk story add flow --title 'the first story'
+expectexit 0 strk story add flow --title 'the second story'
+expectexit 0 strk story ready flow S1
+expectexit 0 strk story start flow S1
+expectexit 0 strk story done flow S1 --commits $SEED --gate 'make gates'
+expectexit 0 strk story ready flow S2
+expectexit 0 strk story start flow S2
+expectexit 0 strk story done flow S2 --commits $SEED --gate 'make gates'
 
 # Keep the legitimate bytes: the §8.4 divergence guard refuses a write
 # against a tracked dump that changed under the database, and this scenario
@@ -29,14 +29,14 @@ expectexit 0 selftracked story done flow S2 --commits $SEED --gate 'make gates'
 cp .selftracked/dump.sql $WORK/legitimate.sql
 
 metaline active_verb epic-close
-expectexit 2 selftracked load --force
+expectexit 2 strk load --force
 stderr '"code":"refused"'
 stderr 'meta key .*active_verb.* is outside the closed schema-v2 set'
 
 cp $WORK/legitimate.sql .selftracked/dump.sql
 
 # The row never landed, so the close is the ordinary one.
-expectexit 0 selftracked epic close flow
+expectexit 0 strk epic close flow
 stdout 'epic:flow -> CLOSED'
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'

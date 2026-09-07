@@ -5,18 +5,18 @@
 # with the values it was seeded with.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # The attacker's edit: a key outside the set, one the serializer can never emit.
 metaline salt 0123456789abcdef
 grep 'salt' .selftracked/dump.sql
 
-expectexit 2 selftracked load --force
+expectexit 2 strk load --force
 stderr '"code":"refused"'
 stderr 'meta key .*salt.* is outside the closed schema-v2 set'
 
 # Nothing was built from the crafted dump: the incumbent database is the
 # one init seeded, untouched.
-expectexit 0 selftracked config ls
+expectexit 0 strk config ls
 stdout 'idle_days = 14'
 stdout 'prime_cap = 20'

@@ -16,12 +16,12 @@
 # once" flow, where no duplication is possible.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # (1) The corpus lands: one epic, its story, two worklog rows.
-expectexit 0 selftracked import --file corpus.json --format json
+expectexit 0 strk import --file corpus.json --format json
 stdout '2 worklog row\(s\)'
-expectexit 0 selftracked epic show carrier
+expectexit 0 strk epic show carrier
 stdout 'worklog: 1 S1 IN-PROGRESS'
 stdout 'worklog: 2 S1 BLOCKED-ON-OWNER'
 ! stdout 'worklog: 3'
@@ -32,29 +32,29 @@ stdout 'worklog: 2 S1 BLOCKED-ON-OWNER'
 # import and compared byte for byte after it — proves the WHOLE batch rolled
 # back, not merely that the worklog was spared.
 cp .selftracked/dump.sql $WORK/before.sql
-expectexit 1 selftracked import --file again.json --format json
+expectexit 1 strk import --file again.json --format json
 stderr '"code":"worklog-exists"'
 stderr 'epic \\"carrier\\" already carries worklog rows'
 stderr 'append-only'
 cmp .selftracked/dump.sql $WORK/before.sql
-expectexit 0 selftracked list
+expectexit 0 strk list
 ! stdout 'must not land'
 
 # The row count is unchanged: still exactly the two rows leg (1) wrote.
-expectexit 0 selftracked epic show carrier
+expectexit 0 strk epic show carrier
 stdout 'worklog: 2 S1 BLOCKED-ON-OWNER'
 ! stdout 'worklog: 3'
 
 # (3) The legal case: an epic created live carries no worklog rows, so a
 # worklog-bearing corpus for it still imports green.
-expectexit 0 selftracked epic create fresh --goal 'a live epic'
-expectexit 0 selftracked story add fresh --title 'a live story'
-expectexit 0 selftracked import --file live.json --format json
+expectexit 0 strk epic create fresh --goal 'a live epic'
+expectexit 0 strk story add fresh --title 'a live story'
+expectexit 0 strk import --file live.json --format json
 stdout '1 worklog row\(s\)'
-expectexit 0 selftracked epic show fresh
+expectexit 0 strk epic show fresh
 stdout 'worklog: 1 S1 IN-PROGRESS'
 
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'
 
 -- corpus.json --

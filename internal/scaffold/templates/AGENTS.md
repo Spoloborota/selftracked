@@ -3,7 +3,7 @@
 This repository tracks its own work with **selftracked**. Whatever harness
 you run under:
 
-- **Read the state first.** Run `selftracked prime --json` at the start of a
+- **Read the state first.** Run `strk prime --json` at the start of a
   session for the current epics, ready work, blocked questions, and totals.
   `STATE.md` is the human-readable projection.
 - **Change state only through verbs.** Never touch `.selftracked/db.sqlite`

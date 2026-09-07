@@ -3,12 +3,12 @@
 # the triage queue; a moved tracked dump flips dump_divergence read-only.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # A fresh tracker: the stable contract shape, all lists empty, no divergence.
 # The §11.1 instance identity (amendment a-tracker-carries-a-name) is the
 # FIRST field of the payload: 12 hex characters, never prose.
-expectexit 0 selftracked prime --json
+expectexit 0 strk prime --json
 stdout '^\{"instance":"[0-9a-f]{12}","epics_active":'
 cp stdout prime.first
 # First use created the tracker's salt — gitignored by the shipped
@@ -17,7 +17,7 @@ exists .selftracked/instance.salt
 exec git status --porcelain
 ! stdout 'instance\.salt'
 # A second run reads the same salt and reports the same identity.
-expectexit 0 selftracked prime --json
+expectexit 0 strk prime --json
 cmp stdout prime.first
 stdout '"epics_active":\[\]'
 stdout '"ready":\[\]'
@@ -32,15 +32,15 @@ stdout '"dump_requires_newer_binary":false'
 ! stdout 'migrated'
 
 # A created task appears in the triage queue with its ref, no title prose.
-expectexit 0 selftracked create --title 'triage this'
-expectexit 0 selftracked prime --json
+expectexit 0 strk create --title 'triage this'
+expectexit 0 strk prime --json
 stdout '"triage":\["#1"\]'
 ! stdout 'triage this'
 
 # prime without --json is a human digest, not the contract. The instance
 # identity is the first token of its first line, before `active epics:` —
 # the subject of a payload belongs before its predicates.
-expectexit 0 selftracked prime
+expectexit 0 strk prime
 stdout '^[0-9a-f]{12} active epics: 0'
 stdout 'triage: 1'
 
@@ -48,9 +48,9 @@ stdout 'triage: 1'
 # named, not left to be inferred from `sprint goals: 0`. Through the real
 # verbs — `epic create` + `epic activate` — so the notice is asserted against
 # the state a user can actually reach.
-expectexit 0 selftracked epic create homeless --goal 'nothing can be recorded here'
-expectexit 0 selftracked epic activate homeless
-expectexit 0 selftracked prime --json
+expectexit 0 strk epic create homeless --goal 'nothing can be recorded here'
+expectexit 0 strk epic activate homeless
+expectexit 0 strk prime --json
 stdout '"notices":\[\{"code":"no-workable-story","epic":"homeless"\}\]'
 # The typed notice sits between sprint_goals[] and totals{} (field order is
 # part of the contract), and the epic's tally now carries `planned`.
@@ -64,7 +64,7 @@ stdout '"stories":\{"done":0,"in_progress":0,"planned":0,"ready":\[\],"blocked":
 # The digest says it in a sentence, before the counter line. The slug is
 # %q-quoted: it is interpolated into fluent English and `import` can mint one
 # with any shape at all, so the boundary between sentence and data is drawn.
-expectexit 0 selftracked prime
+expectexit 0 strk prime
 stdout 'notice: epic "homeless" has no story that can receive work — new work has no home; opening a story is the owner''s call'
 # and the per-epic line carries no `next:` segment: the sentence above is the
 # digest's statement of that case, and a "next: —" beside it would say the
@@ -73,48 +73,48 @@ stdout '^  homeless — nothing can be recorded here \(unmet criteria: 0\)$'
 
 # A PLANNED story is a home: the notice goes silent and `planned` counts it —
 # without that field this epic and an empty one would render identically.
-expectexit 0 selftracked story add homeless --title 'the home'
-expectexit 0 selftracked prime --json
+expectexit 0 strk story add homeless --title 'the home'
+expectexit 0 strk prime --json
 stdout '"notices":\[\]'
 # …and the notice going silent is the same event as `next` appearing: the
 # pick reads LAST inside the tally, after blocked[].
 stdout '"stories":\{"done":0,"in_progress":0,"planned":1,"ready":\[\],"blocked":\[\],"next":\{"id":"S1","status":"PLANNED"\}\}'
-expectexit 0 selftracked prime
+expectexit 0 strk prime
 ! stdout 'notice: epic homeless'
 stdout '^  homeless — nothing can be recorded here \(unmet criteria: 0\) → next: S1 \[PLANNED\]$'
 
 # A READY story: `next` names it, in the JSON and in the digest, from the one
 # definition in internal/rules that `worklog add` already reads.
-expectexit 0 selftracked story ready homeless S1
-expectexit 0 selftracked prime --json
+expectexit 0 strk story ready homeless S1
+expectexit 0 strk prime --json
 stdout '"ready":\["S1"\],"blocked":\[\],"next":\{"id":"S1","status":"READY"\}'
-expectexit 0 selftracked prime
+expectexit 0 strk prime
 stdout '→ next: S1 \[READY\]'
 
 # The two `ready` lists are different things. The top-level one is the TASK
 # queue — OPEN tasks — and reads `[]` here while the epic holds a READY story
 # that `next` names: an empty top-level `ready` is not a statement that there
 # is nothing to do.
-expectexit 0 selftracked prime --json
+expectexit 0 strk prime --json
 stdout '"ready":\[\],"triage":\["#1"\]'
 
 # WIP=1 priority, the defect this field exists to close: with S1 IN-PROGRESS
 # and S2 READY the only story list under the epic says S2, while the story
 # the tracker will actually admit is S1. An implementation offering the first
 # READY id passes every other row here and advises a refused `story start`.
-expectexit 0 selftracked story start homeless S1
-expectexit 0 selftracked story add homeless --title 'the second'
-expectexit 0 selftracked story ready homeless S2
-expectexit 0 selftracked prime --json
+expectexit 0 strk story start homeless S1
+expectexit 0 strk story add homeless --title 'the second'
+expectexit 0 strk story ready homeless S2
+expectexit 0 strk prime --json
 stdout '"ready":\["S2"\],"blocked":\[\],"next":\{"id":"S1","status":"IN-PROGRESS"\}'
-expectexit 0 selftracked prime
+expectexit 0 strk prime
 stdout '→ next: S1 \[IN-PROGRESS\]'
 
 # Two ACTIVE epics in one tracker: the one with a workable story carries the
 # segment, the one without carries none and keeps its sentence below.
-expectexit 0 selftracked epic create barren --goal 'no home here'
-expectexit 0 selftracked epic activate barren
-expectexit 0 selftracked prime
+expectexit 0 strk epic create barren --goal 'no home here'
+expectexit 0 strk epic activate barren
+expectexit 0 strk prime
 stdout '^  barren — no home here \(unmet criteria: 0\)$'
 stdout '^  homeless — nothing can be recorded here \(unmet criteria: 0\) → next: S1 \[IN-PROGRESS\]$'
 stdout 'notice: epic "barren" has no story that can receive work'
@@ -123,6 +123,6 @@ stdout 'notice: epic "barren" has no story that can receive work'
 # not rewrite the dump it reports on.
 cp .selftracked/dump.sql dump.before
 exec sh -c 'printf -- "-- pulled\n" | cat - .selftracked/dump.sql > dump.moved && cp dump.moved .selftracked/dump.sql'
-expectexit 0 selftracked prime --json
+expectexit 0 strk prime --json
 stdout '"dump_divergence":true'
 cmp .selftracked/dump.sql dump.moved

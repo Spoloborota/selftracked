@@ -1111,7 +1111,7 @@ func screenReopenEdge(id int64, cur, target string) error {
 		return nil
 	}
 
-	return refuse("use-reopen", "%s is %s; terminal→OPEN is reopen's job: selftracked reopen %s --why ...",
+	return refuse("use-reopen", "%s is %s; terminal→OPEN is reopen's job: strk reopen %s --why ...",
 		ref.TaskRef(id), cur, ref.TaskRef(id))
 }
 

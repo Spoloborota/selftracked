@@ -75,7 +75,7 @@ func r1(ctx context.Context, db schema.Queryer, dir string, dbOnlyClean bool) ([
 	if !bytes.Equal(regen, tracked) {
 		out = append(out, rules.Violation{
 			Rule:    "R1",
-			Message: "dump.sql does not match the database (dirty dump); run selftracked dump",
+			Message: "dump.sql does not match the database (dirty dump); run strk dump",
 		})
 	}
 	stateV, err := r1StateCheck(ctx, db, dir)
@@ -116,7 +116,7 @@ func r1StateCheck(ctx context.Context, db schema.Queryer, dir string) (*rules.Vi
 	if !bytes.Equal(rendered, tracked) {
 		return &rules.Violation{
 			Rule:    "R1",
-			Message: "STATE.md does not match the database (stale projection); run selftracked state",
+			Message: "STATE.md does not match the database (stale projection); run strk state",
 		}, nil
 	}
 	//nolint:nilnil // (no violation, no error) is the clean result
@@ -629,12 +629,12 @@ func r16(ctx context.Context, db schema.Queryer) ([]rules.Violation, error) {
 	// which is the defect this shared fragment exists to prevent.
 	// The operand is a package-level SQL fragment over a source literal.
 	rows, err := db.QueryContext(ctx, `
-		SELECT e.slug || ': story ' || s.id || ' is not terminal; repair: selftracked story dissolve '
+		SELECT e.slug || ': story ' || s.id || ' is not terminal; repair: strk story dissolve '
 		       || e.slug || ' ' || s.id || ' --why TEXT'
 		FROM epics e JOIN stories s ON s.epic = e.slug
 		WHERE e.status = 'CLOSED' AND s.status NOT IN ('DONE','DISSOLVED') AND `+closedByVerb+`
 		UNION ALL
-		SELECT e.slug || ': task #' || t.id || ' (' || t.status || ') is homed here; repair: selftracked edit '
+		SELECT e.slug || ': task #' || t.id || ' (' || t.status || ') is homed here; repair: strk edit '
 		       || t.id || ' --detach, or set it terminal'
 		FROM epics e JOIN tasks t ON t.epic = e.slug
 		WHERE e.status = 'CLOSED' AND t.status IN ('OPEN','IN-REVIEW','NEEDS-TRIAGE') AND `+closedByVerb+`

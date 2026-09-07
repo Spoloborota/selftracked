@@ -5,12 +5,12 @@
 # signature of a write no verb made.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 1 selftracked config set idle_days 007
+expectexit 1 strk config set idle_days 007
 stderr '"code":"invalid"'
 stderr '007'
 stderr 'is not a canonical decimal positive integer'
 
-expectexit 0 selftracked config ls
+expectexit 0 strk config ls
 stdout 'idle_days = 14'

@@ -11,56 +11,56 @@
 # degrade the one case that already worked.
 mkdir bare/sub
 cd bare/sub
-expectexit 1 selftracked list
+expectexit 1 strk list
 stderr '"code":"not-found"'
-stderr 'no \.selftracked/db\.sqlite here; run selftracked init first'
-expectexit 1 selftracked gate skip-mark
-stderr 'no \.selftracked here; run selftracked init first'
-expectexit 1 selftracked load
+stderr 'no \.selftracked/db\.sqlite here; run strk init first'
+expectexit 1 strk gate skip-mark
+stderr 'no \.selftracked here; run strk init first'
+expectexit 1 strk load
 stderr 'no \.selftracked/dump\.sql to load'
 ! stderr 'tracker exists'
 cd $WORK
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 mkdir sub/deep
 cd sub/deep
 
 # Site 1 — the shared pipeline (every verb through it): exit 1, code
 # not-found, the root named as ../.., no init anywhere in the refusal.
-expectexit 1 selftracked list
+expectexit 1 strk list
 stderr '"code":"not-found"'
-stderr 'no \.selftracked/db\.sqlite here; a tracker exists at \.\./\.\. — run selftracked from that directory'
+stderr 'no \.selftracked/db\.sqlite here; a tracker exists at \.\./\.\. — run strk from that directory'
 ! stderr 'init'
 
 # Site 2 — dump (its own copy of the stat, not the pipeline's).
-expectexit 1 selftracked dump
+expectexit 1 strk dump
 stderr 'a tracker exists at \.\./\.\.'
 ! stderr 'init'
 
 # Site 3 — verify: the pre-commit gate and the hand-run verb, the site the
 # amendment names as the one a pipeline-only fix would miss.
-expectexit 1 selftracked verify
+expectexit 1 strk verify
 stderr 'a tracker exists at \.\./\.\.'
 ! stderr 'init'
 
 # Site 4 — gate skip-mark: stats the directory, not the database, and its
 # first clause keeps saying so; the advice half walks like every site.
-expectexit 1 selftracked gate skip-mark
+expectexit 1 strk gate skip-mark
 stderr 'no \.selftracked here; a tracker exists at \.\./\.\.'
 ! stderr 'init'
 
 # Site 5 — load: its own first clause (a missing DUMP is a different fact
 # from a missing database) plus the same named root.
-expectexit 1 selftracked load
+expectexit 1 strk load
 stderr 'no \.selftracked/dump\.sql to load; a tracker exists at \.\./\.\.'
 ! stderr 'init'
 
 # One level up the distance shrinks with the reader: from sub it is "..".
 cd ..
-expectexit 1 selftracked list
-stderr 'a tracker exists at \.\. — run selftracked from that directory'
+expectexit 1 strk list
+stderr 'a tracker exists at \.\. — run strk from that directory'
 
 # A symlinked working directory (task #88): the walk resolves the working
 # directory physically, so the distance it names counts REAL parents. Reached
@@ -73,19 +73,19 @@ cd $WORK
 mkdir other
 symlink other/link -> ../sub
 cd other/link/deep
-expectexit 1 selftracked list
+expectexit 1 strk list
 stderr '"code":"not-found"'
-stderr 'no \.selftracked/db\.sqlite here; a tracker exists at \.\./\.\. — run selftracked from that directory \(a physical path; use ''cd -P'' to follow it through a symlink\)'
+stderr 'no \.selftracked/db\.sqlite here; a tracker exists at \.\./\.\. — run strk from that directory \(a physical path; use ''cd -P'' to follow it through a symlink\)'
 ! stderr 'init'
 
 # Load's own first clause carries the same hint.
-expectexit 1 selftracked load
-stderr 'no \.selftracked/dump\.sql to load; a tracker exists at \.\./\.\. — run selftracked from that directory \(a physical path; use ''cd -P'' to follow it through a symlink\)'
+expectexit 1 strk load
+stderr 'no \.selftracked/dump\.sql to load; a tracker exists at \.\./\.\. — run strk from that directory \(a physical path; use ''cd -P'' to follow it through a symlink\)'
 ! stderr 'init'
 
 # The hazard, demonstrated: following "../.." logically leaves the reader at
 # $WORK/other, from which the walk names a DIFFERENT distance — proof that the
 # logical route did not arrive at the root the first refusal pointed to.
 cd ../..
-expectexit 1 selftracked list
-stderr 'a tracker exists at \.\. — run selftracked from that directory'
+expectexit 1 strk list
+stderr 'a tracker exists at \.\. — run strk from that directory'

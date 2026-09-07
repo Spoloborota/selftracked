@@ -7,7 +7,7 @@
 exec git init
 exec git config user.email importer@test.invalid
 exec git config user.name importer
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # The imported path root must exist on disk (R2 checks non-ephemeral roots).
 exec mkdir -p web/src
@@ -25,19 +25,19 @@ exec git commit -q -m corpus
 
 # The round trip: import succeeds, and the pre-first-commit row is REPORTED
 # (INV-549 — a report, not a failure), naming the row and the bound.
-expectexit 0 selftracked import --legacy --file corpus.json
+expectexit 0 strk import --legacy --file corpus.json
 stderr 'demo/S1'
 stderr 'first commit'
 
 # The back door still reads the front door's rows out: verify is GREEN.
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 
 # The corpus fingerprint row the import recorded (a `corpus:<sha256>` events
 # entity) is inside R8's carve-out on both partitions: --fast runs DBOnly too.
-expectexit 0 selftracked verify --fast
+expectexit 0 strk verify --fast
 
 # INV-548: a future-dated row fails the whole import, naming the offending row.
-expectexit 1 selftracked import --legacy --file future.json
+expectexit 1 strk import --legacy --file future.json
 stderr 'future'
 stderr 'tomorrow task'
 

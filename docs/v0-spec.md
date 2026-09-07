@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.141 — for owner review.**
+Status: **DRAFT, revision 3.142 — for owner review.**
 
 ## Revision history
 
@@ -1718,7 +1718,21 @@ warning, distinct from the typo's, mirroring R5's two messages. A row whose
 only cited commits are unreachable falls to its explicit date or, failing
 that, to the `legacy-required` refusal §14 already states
 (`import-dates-only-from-a-reachable-commit`, §6.2, §14; task **#247**,
-epic `stabilization`) (rev 3.141) → this revision.
+epic `stabilization`) (rev 3.141)
+→ the binary is `strk`: §6.1's D3 bullet said "binary `selftracked`; alias
+`strk`", so the tree shipped two names — two compiled artifacts from one
+main, a usage and version string under the long name, and hooks, generated
+documents and examples spelling it. `strk` is now the single executable and
+the only name an invocation, usage string, version string, hook, generated
+document or example uses; `selftracked` keeps every non-invocation use — the
+project's name, the module path, the `.selftracked/` directory, the
+`SELFTRACKED_*` variables, the plugin's name. There is no alias and no
+compatibility binary, so an adopter of an earlier build re-installs rather
+than upgrades, and §9's generated `pre-commit` probes `command -v strk` and
+prints its skip and failure lines under that name
+(`the-tracker-arrives-as-a-plugin` Edit 1 and Edit 6 and their rename riders,
+§6.1, §9, §11.1, §12, §16; task **#255**, epic `plugin-implementation`)
+(rev 3.142) → this revision.
 
 ## Markers and provenance
 
@@ -2503,9 +2517,18 @@ CREATE VIEW v_backlog AS
 
 ### 6.1 Conventions
 
-- Binary `selftracked`; alias `strk` **[DECIDED]** (D3: `st`/`stk` were
-  disqualified by collision evidence — forks research doc; owner picked
-  `strk` over `sdt`/none).
+- Binary **`strk`** — the single executable, and the only name any
+  invocation, usage string, version string, hook, generated document or
+  example spells (amendment `the-tracker-arrives-as-a-plugin`; owner ruling
+  2026-09-03, superseding D3's alias framing). `selftracked` is the
+  **project's** name and keeps every non-invocation use: the module path, the
+  `.selftracked/` directory, the `SELFTRACKED_*` environment variables, the
+  plugin's own name. There is no alias and no compatibility binary: the
+  `selftracked` executable is not built, not installed and not accepted, and
+  an adopter of an earlier build re-installs rather than upgrades. D3's
+  collision evidence stands unchanged — `st`/`stk` were disqualified by it and
+  `strk` was the owner's pick; what this amendment changes is D3's *status of
+  the name*, from alias to the name itself.
 - `--json` on every verb; errors as `{"error":{"code","message"}}`. **What
   that `message` may quote is bounded by §11.1's render bound** (amendment
   `text-rules-gain-a-bound-and-a-detection-half`), argv token and stored
@@ -2858,21 +2881,21 @@ Deferred verbs (§17): `search` (FTS5), `stats`, `events archive`, `redact`,
 ### 6.3 Examples
 
 ```
-$ selftracked create --title "Extract dump writer into internal/dump" --epic v0-core
+$ strk create --title "Extract dump writer into internal/dump" --epic v0-core
 #14
-$ selftracked story start v0-core S3
+$ strk story start v0-core S3
 error: WIP limit: story S2 is IN-PROGRESS in epic 'v0-core' …        [exit 1 — unique index]
-$ selftracked set-status 14 OPEN
+$ strk set-status 14 OPEN
 #14 NEEDS-TRIAGE -> OPEN
-$ selftracked set-status 14 DONE
+$ strk set-status 14 DONE
 error: DONE requires --note (what closed it)                          [exit 1 — CHECK]
-$ selftracked set-status 14 DONE --note "3f1c40e..8a2b7c1; gate: go test ./internal/dump green"
+$ strk set-status 14 DONE --note "3f1c40e..8a2b7c1; gate: go test ./internal/dump green"
 #14 OPEN -> DONE
-$ selftracked link 14 research:2026-03-05-dump-format.md --role origin-research
+$ strk link 14 research:2026-03-05-dump-format.md --role origin-research
 error: file not found: docs/research/2026-03-05-dump-format.md        [exit 1 — refusal]
-$ selftracked park 9 --why "waiting on PO decision: auth scope"
+$ strk park 9 --why "waiting on PO decision: auth scope"
 #9 parked (leaves the ready frontier, stays OPEN)
-$ selftracked set-status 14 OPEN
+$ strk set-status 14 OPEN
 error: DONE -> OPEN goes through `reopen --why` (reopens are always explained)  [exit 1]
 ```
 
@@ -2975,7 +2998,7 @@ findings never affect the exit code — so an advisory moved into the fast
 partition would be computed and then discarded. `--quiet` therefore prints
 **exactly one line to stderr** when the run is red-free but advisory
 findings exist, naming the rules and not their instances (`verify: advisory
-R10, R13 (run 'selftracked verify' for detail)`). The report body stays
+R10, R13 (run 'strk verify' for detail)`). The report body stays
 suppressed and the exit contract is unchanged: advisories still never fail a
 commit. R1 is skipped deliberately: the hook regenerates dump + STATE.md
 immediately after (§9), so the pair is fresh by construction and the whole
@@ -3283,15 +3306,15 @@ mechanically, not by hope:
   (amendment `divergence-recipe-covers-both-directions`). If the tracked
   dump is the good side — another machine's newer state arrived by a
   `git pull` and the local database is stale — the recovery is
-  `selftracked load --force` (replace the local DB with the tracked dump
+  `strk load --force` (replace the local DB with the tracked dump
   — the §8.3 discard floor, which prints what it discards immediately
   before discarding it), then
   re-apply unsynced local writes through verbs. If the **local
   database** is the good side — the working-tree dump was clobbered by a
   checkout, a merge resolution or a hand edit, while the database holds
   writes that never reached git — the recovery discards nothing and
-  re-derives the dump from the database: `selftracked dump`, then
-  `selftracked verify`, whose R1 names its own repair when `STATE.md`
+  re-derives the dump from the database: `strk dump`, then
+  `strk verify`, whose R1 names its own repair when `STATE.md`
   was clobbered alongside the dump, then the bookkeeping commit that
   stages the tracked pair (until that lands, the divergence is
   unresolved on the git side). Taking the wrong branch is total loss in
@@ -3324,7 +3347,7 @@ mechanically, not by hope:
   refuses — §11.1), the recovery it names is the same two-direction
   choice as the external-change refusal below, not a bare "run load";
   then an **absent tracked dump** is its own distinct refusal, whose
-  recovery re-derives the dump from the database (`selftracked dump`) —
+  recovery re-derives the dump from the database (`strk dump`) —
   when both artifacts are missing, the sidecar arm wins. Whether the
   shipped refusal texts match these sentences is a code question that
   follows the spec, and the divergence refusals — this pair and the
@@ -3442,7 +3465,7 @@ mechanically, not by hope:
    `adopt.*` keys could not be added under v1, and the version number exists
    to make the difference, since an older binary meeting a v1-header dump
    carrying them would hard-refuse with an unknown-key message while a
-   v2 header produces the forward-only "upgrade selftracked" refusal below. The build then stamps `PRAGMA
+   v2 header produces the forward-only "upgrade strk" refusal below. The build then stamps `PRAGMA
    user_version`/`application_id` from the `meta.schema_version` row (the
    dump carries no PRAGMAs, and a freshly built DB defaults to 0 — without
    this stamp the next verb would spuriously re-migrate a current DB) and
@@ -3708,14 +3731,14 @@ PROMPT.md also carries three **operating sections**, each answering a
 question a fresh agent otherwise pays for in its first hour (amendment
 `contract-answers-the-first-hour`):
 
-- **Running the tool** — the binary is `selftracked` (alias `strk`,
-  §6.1) and is expected on `PATH`; when it is not, the two invocations
+- **Running the tool** — the binary is `strk` (§6.1) and is expected on
+  `PATH`; when it is not, the two invocations
   that work without one — a repo-local build output and an absolute
   install path — are stated **as shapes and never as literal paths**,
   because §14's rule — "selftracked's own verbs never write hostnames,
   usernames, or absolute paths" — reaches this text too: `init` is a verb
   and `PROMPT.md` is what it writes. The section also names the one-line check that
-  replaces probing the environment: `selftracked prime` either answers
+  replaces probing the environment: `strk prime` either answers
   or names its refusal.
 - **When a verb refuses because the epic is closed** — the terminal
   refusal class named by its code (`terminal`), what produces it (any
@@ -3855,30 +3878,35 @@ Generated `pre-commit`:
 ```sh
 #!/bin/sh
 STRK_CALLER=hook; export STRK_CALLER
-command -v selftracked >/dev/null 2>&1 || {
-  echo "selftracked: binary not installed — gate skipped (install to enable)" >&2; exit 0; }
+command -v strk >/dev/null 2>&1 || {
+  echo "strk: binary not installed — gate skipped (install to enable)" >&2; exit 0; }
 if [ "$STRK_SKIP" = "1" ]; then
-  selftracked gate skip-mark >/dev/null 2>&1 \
-    || echo "selftracked: WARNING could not record skip marker" >&2
+  strk gate skip-mark >/dev/null 2>&1 \
+    || echo "strk: WARNING could not record skip marker" >&2
   exit 0
 fi
-selftracked verify --fast --quiet; rc=$?
+strk verify --fast --quiet; rc=$?
 if [ "$rc" = 1 ]; then
-  echo "selftracked: verify RED in the --fast partition — 'selftracked verify' for details and for the rules this gate skips (serialization; filesystem/git); STRK_SKIP=1 bypasses ONCE (recorded)" >&2; exit 1
+  echo "strk: verify RED in the --fast partition — 'strk verify' for details and for the rules this gate skips (serialization; filesystem/git); STRK_SKIP=1 bypasses ONCE (recorded)" >&2; exit 1
 elif [ "$rc" != 0 ]; then
-  echo "selftracked: verify did not complete (rc=$rc — interrupted or environment failure) — re-run; not bypassable as RED" >&2; exit 1
+  echo "strk: verify did not complete (rc=$rc — interrupted or environment failure) — re-run; not bypassable as RED" >&2; exit 1
 fi
-divergence=$(selftracked prime --json) || { echo "selftracked: prime did not complete (rc=$? — the divergence check could not run) — re-run; not bypassable as RED" >&2; exit 1; }
+divergence=$(strk prime --json) || { echo "strk: prime did not complete (rc=$? — the divergence check could not run) — re-run; not bypassable as RED" >&2; exit 1; }
 if printf '%s' "$divergence" | grep -q '"dump_divergence":true'; then
-  echo "selftracked: the tracked dump changed under this database (a pull or a checkout) — refusing to overwrite it; this hook chose neither recovery and the choice is yours: if the tracked dump is the good side run 'selftracked load --force' (it replaces the local database, discarding every unsynced local write), if the local database is the good side run 'selftracked dump' (it discards nothing), then 'selftracked verify' and the 'selftracked state' its R1 may name, then commit; 'selftracked prime' says what this database holds" >&2; exit 1
+  echo "strk: the tracked dump changed under this database (a pull or a checkout) — refusing to overwrite it; this hook chose neither recovery and the choice is yours: if the tracked dump is the good side run 'strk load --force' (it replaces the local database, discarding every unsynced local write), if the local database is the good side run 'strk dump' (it discards nothing), then 'strk verify' and the 'strk state' its R1 may name, then commit; 'strk prime' says what this database holds" >&2; exit 1
 fi
-selftracked dump  || { echo "selftracked: dump refresh FAILED — aborting commit" >&2; exit 1; }
-selftracked state || { echo "selftracked: STATE.md refresh FAILED — aborting commit" >&2; exit 1; }
+strk dump  || { echo "strk: dump refresh FAILED — aborting commit" >&2; exit 1; }
+strk state || { echo "strk: STATE.md refresh FAILED — aborting commit" >&2; exit 1; }
 git add .selftracked/dump.sql STATE.md \
-  || { echo "selftracked: staging dump/STATE.md FAILED — aborting commit" >&2; exit 1; }
-echo "selftracked: staged refreshed dump.sql + STATE.md" >&2
-selftracked stale --since HEAD || true
+  || { echo "strk: staging dump/STATE.md FAILED — aborting commit" >&2; exit 1; }
+echo "strk: staged refreshed dump.sql + STATE.md" >&2
+strk stale --since HEAD || true
 ```
+
+The hooks resolve the binary on the **shell's** `PATH`, not the harness's: a
+commit made from a terminal must find `strk` or the gate silently skips. The
+adoption stage that obtains the binary places it on the shell `PATH` for that
+reason, and the plugin's shim is not a substitute for it.
 
 `post-commit` (warn-only): commit touches `meta.production_globs` paths with
 neither `#NN` nor an epic slug in the message → yellow untraced-commit
@@ -4125,7 +4153,7 @@ migration guide (a v0 deliverable, written generically per the charter):
 
 ```json
 {"hooks": {"SessionStart": [{"hooks": [{"type": "command",
-  "command": "sh -c 'h=$(git rev-parse --git-path hooks 2>/dev/null); if [ -z \"$h\" ] || [ ! -x \"$h/pre-commit\" ] || ! sed \"s/#.*//\" \"$h/pre-commit\" 2>/dev/null | grep -q selftracked; then echo \"selftracked: WARNING git hooks are NOT active in this clone — the pre-commit gate will not run, and the tracked dump and STATE.md will not be refreshed or staged. If this repository runs no git hooks of its own, activate with: git config core.hooksPath .selftracked/hooks — if it does run its own, chain .selftracked/hooks/pre-commit from them instead, because repointing core.hooksPath would disable them; selftracked init prints both recipes. (repo-tracked hooks execute on your machine — enable only on repos you trust.)\"; fi; selftracked prime 2>/dev/null || { selftracked load >/dev/null 2>&1 && selftracked prime; } || echo \"selftracked: state unavailable — run selftracked load (if load refuses a newer dump, upgrade selftracked); see .selftracked/dump.sql\"'"}]}]}}
+  "command": "sh -c 'h=$(git rev-parse --git-path hooks 2>/dev/null); if [ -z \"$h\" ] || [ ! -x \"$h/pre-commit\" ] || ! sed \"s/#.*//\" \"$h/pre-commit\" 2>/dev/null | grep -q selftracked; then echo \"strk: WARNING git hooks are NOT active in this clone \u2014 the pre-commit gate will not run, and the tracked dump and STATE.md will not be refreshed or staged. If this repository runs no git hooks of its own, activate with: git config core.hooksPath .selftracked/hooks \u2014 if it does run its own, chain .selftracked/hooks/pre-commit from them instead, because repointing core.hooksPath would disable them; strk init prints both recipes. (repo-tracked hooks execute on your machine \u2014 enable only on repos you trust.)\"; fi; strk prime 2>/dev/null || { strk load >/dev/null 2>&1 && strk prime; } || echo \"strk: state unavailable \u2014 run strk load (if load refuses a newer dump, upgrade strk); see .selftracked/dump.sql\"'"}]}]}}
 ```
 
 **A guard clause runs ahead of the three branches and warns when the git
@@ -4158,10 +4186,10 @@ keys are dropped, anything else is added to the session as context. A flat
 shipped through revision 3.132 fired, produced a valid payload, and delivered
 **nothing** — measured headless in a plugin run and in a plain
 `.claude/settings.json` control alike. So the success branch and its `load`
-retry call `selftracked prime`, whose human digest never begins `{` — its
+retry call `strk prime`, whose human digest never begins `{` — its
 first line opens with the twelve-hex `instance` token, or with `active
 epics:` when that field is omitted — and the failure branch prints one line
-beginning `selftracked:` instead of a JSON object. Three branches, each
+beginning `strk:` instead of a JSON object. Three branches, each
 writing plain text on **stdout** and each exiting **0**; a warning line, when
 the guard prints one, precedes them: healthy `prime` —
 which itself reports the divergence in the digest's own words when the
@@ -4551,7 +4579,7 @@ out-of-scope work; never answer PO questions.
 Baseline: a generic file-based self-tracking setup (markdown backlog + epic
 files + lint scripts). Fictional host `acme-api`; dates illustrative.
 
-**T0 — adoption.** `selftracked init` → seeded roots created, hooks offered,
+**T0 — adoption.** `strk init` → seeded roots created, hooks offered,
 `verify` green by construction. The doc ecosystem starts with enforcement
 attached instead of gates retrofitted after the first drift.
 
@@ -4690,7 +4718,9 @@ Resolved (owner can veto; evidence in `docs/research/`):
 | D15 | Events-archive boundary reserved in v0 (§8.2); `events(entity)` index; `prime` caps; activation triggers documented | long-horizon-scale |
 
 Decided by owner: **D3** alias = `strk` (`st`/`stk` disqualified by collision
-evidence; `sdt`/none passed over) · **D6** §5 naming confirmed as specified ·
+evidence; `sdt`/none passed over) — **superseded in wording** by amendment
+`the-tracker-arrives-as-a-plugin` (owner, 2026-09-03): `strk` is the binary's
+name, not an alias to one · **D6** §5 naming confirmed as specified ·
 **D11–D15** reviewed and approved (no longer veto-pending).
 
 Open: none.
@@ -4755,7 +4785,7 @@ Open: none.
   repository — the drift it catches is the drift of the project that
   ships the templates, the only place both sides exist.
 - **Tracked-tracker `verify` step** (amendment
-  `the-gate-names-its-partition`): CI runs full `selftracked verify`
+  `the-gate-names-its-partition`): CI runs full `strk verify`
   against **this repository's own tracked tracker** — the step §7's
   closing sentence points at, and the half of "full Stage 1 runs in
   `verify` proper and CI" that the test corpus's synthetic fixtures do

@@ -55,7 +55,7 @@ func run(e *cli.Env, force bool) error {
 			"preserved": preserved,
 		})
 	}
-	_, _ = fmt.Fprintln(e.Stdout, "initialized selftracked in .selftracked/ — run selftracked verify")
+	_, _ = fmt.Fprintln(e.Stdout, "initialized selftracked in .selftracked/ — run strk verify")
 	_, _ = fmt.Fprintln(e.Stdout, hooks)
 	if len(preserved) > 0 {
 		_, _ = fmt.Fprintln(e.Stdout, preservedNotice(preserved))

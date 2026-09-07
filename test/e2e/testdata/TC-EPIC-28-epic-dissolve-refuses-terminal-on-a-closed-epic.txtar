@@ -19,27 +19,27 @@
 # non-terminal story is accepted and `epic dissolve` is not.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # A closeable epic: two stories, both terminal, no criteria and no homed task,
 # so the six conditions are met without a runnable check.
-expectexit 0 selftracked epic create term --goal 'the closed record'
-expectexit 0 selftracked epic activate term
-expectexit 0 selftracked story add term --title s1
-expectexit 0 selftracked story add term --title s2
-expectexit 0 selftracked story dissolve term S1 --why 'not needed'
-expectexit 0 selftracked story dissolve term S2 --why 'not needed'
-expectexit 0 selftracked epic close term
+expectexit 0 strk epic create term --goal 'the closed record'
+expectexit 0 strk epic activate term
+expectexit 0 strk story add term --title s1
+expectexit 0 strk story add term --title s2
+expectexit 0 strk story dissolve term S1 --why 'not needed'
+expectexit 0 strk story dissolve term S2 --why 'not needed'
+expectexit 0 strk epic close term
 stdout 'CLOSED'
 
 # A PLANNED story under a CLOSED epic is unreachable by verb — the close gate
 # forbids it — and arrives through the open-INSERT seam `import` is (§1.1),
 # the same route R16 exists to detect. It is what gives the cascade something
 # to do, so a cascade that ran would be visible.
-expectexit 0 selftracked import --legacy --file late-story.json
+expectexit 0 strk import --legacy --file late-story.json
 cp .selftracked/dump.sql before.sql
 
-expectexit 1 selftracked epic dissolve term --why 'dissolve after the close'
+expectexit 1 strk epic dissolve term --why 'dissolve after the close'
 stderr '^\{"error":\{"code":"terminal",'
 stderr 'epic:term is CLOSED'
 ! stderr 'illegal epic transition'
@@ -51,7 +51,7 @@ cmp .selftracked/dump.sql before.sql
 
 # And named, so a failure says which half moved: the imported story is
 # untouched and no worklog row carries this call's reason.
-expectexit 0 selftracked epic show term
+expectexit 0 strk epic show term
 stdout 'S3 \[PLANNED\]'
 ! stdout 'dissolve after the close'
 ! grep 'dissolve after the close' .selftracked/dump.sql
@@ -59,7 +59,7 @@ stdout 'S3 \[PLANNED\]'
 # The carve-out §6.4 does open on a verb-closed epic still works, so the
 # refusal above is `epic dissolve`'s own guard and not one that swallowed
 # both verbs.
-expectexit 0 selftracked story dissolve term S3 --why 'imported after the close'
+expectexit 0 strk story dissolve term S3 --why 'imported after the close'
 stdout 'DISSOLVED'
 
 -- late-story.json --

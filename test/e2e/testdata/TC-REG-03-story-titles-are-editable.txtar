@@ -15,52 +15,52 @@
 # convention the dod/consumes/produces changes already follow.
 
 exec git init
-expectexit 0 selftracked init
-expectexit 0 selftracked epic create ep --goal 'g'
-expectexit 0 selftracked epic activate ep
-expectexit 0 selftracked story add ep --title 'the orignal title'
+expectexit 0 strk init
+expectexit 0 strk epic create ep --goal 'g'
+expectexit 0 strk epic activate ep
+expectexit 0 strk story add ep --title 'the orignal title'
 stdout 'epic:ep/S1 \[PLANNED\]'
 
 # (1) --title beside another story flag: BOTH land, and both are logged.
-expectexit 0 selftracked edit 'epic:ep/S1' --title 'the original title' --dod '$ true'
+expectexit 0 strk edit 'epic:ep/S1' --title 'the original title' --dod '$ true'
 stdout 'epic:ep/S1 edited'
-expectexit 0 selftracked show 'epic:ep/S1'
+expectexit 0 strk show 'epic:ep/S1'
 stdout 'epic:ep/S1 \[PLANNED\] the original title'
 ! stdout 'orignal'
-expectexit 0 selftracked log 'epic:ep/S1'
+expectexit 0 strk log 'epic:ep/S1'
 stdout 'title: the orignal title→the original title'
 stdout 'dod: →\$ true'
 
 # (2) --title ALONE is a story edit: the branch no longer demands one of the
 # other three.
-expectexit 0 selftracked edit 'epic:ep/S1' --title 'a retitled story'
+expectexit 0 strk edit 'epic:ep/S1' --title 'a retitled story'
 stdout 'epic:ep/S1 edited'
-expectexit 0 selftracked show 'epic:ep/S1' --json
+expectexit 0 strk show 'epic:ep/S1' --json
 stdout '"title":"a retitled story"'
-expectexit 0 selftracked log 'epic:ep/S1'
+expectexit 0 strk log 'epic:ep/S1'
 stdout 'title: the original title→a retitled story'
 
 # (3) The usage refusal names the flag set it accepts, `--title` included, so
 # a flagless call is told what a story edit takes.
-expectexit 1 selftracked edit 'epic:ep/S1'
+expectexit 1 strk edit 'epic:ep/S1'
 stderr '"code":"usage"'
 stderr '\-\-title'
 
 # (4) The empty string stays the absent-flag sentinel (§6.1 flag presence,
 # amendment `edit-flag-presence-and-no-change-are-stated`): `--title ""` is
 # not a clear-the-title instruction, it is no flag at all.
-expectexit 1 selftracked edit 'epic:ep/S1' --title ''
+expectexit 1 strk edit 'epic:ep/S1' --title ''
 stderr '"code":"usage"'
-expectexit 0 selftracked show 'epic:ep/S1'
+expectexit 0 strk show 'epic:ep/S1'
 stdout 'a retitled story'
 
 # (5) The terminal-epic guard still stands in front of the new flag: a story
 # edit is a story edit whichever field it names.
-expectexit 0 selftracked epic dissolve ep --why 'not this quarter'
-expectexit 1 selftracked edit 'epic:ep/S1' --title 'too late'
+expectexit 0 strk epic dissolve ep --why 'not this quarter'
+expectexit 1 strk edit 'epic:ep/S1' --title 'too late'
 stderr '"code":"terminal"'
-expectexit 0 selftracked show 'epic:ep/S1'
+expectexit 0 strk show 'epic:ep/S1'
 stdout 'a retitled story'
 
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'

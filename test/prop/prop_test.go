@@ -182,7 +182,7 @@ type result struct {
 	stderr string
 }
 
-// run dispatches one invocation in process, exactly as cmd/selftracked
+// run dispatches one invocation in process, exactly as cmd/strk
 // does. The working directory is the scenario's, set by newWorld.
 func (w *world) run(argv ...string) result {
 	var out, errb strings.Builder

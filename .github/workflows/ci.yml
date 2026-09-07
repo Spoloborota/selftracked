@@ -186,7 +186,7 @@ jobs:
       # artifact, as `make binaries` builds it. The tool verifies its own
       # tracker with the code of the commit under test.
       - name: build the binary under test
-        run: go build -trimpath -o bin/selftracked ./cmd/selftracked
+        run: go build -trimpath -o bin/strk ./cmd/strk
 
       # `.selftracked/db.sqlite` is gitignored (§9), so a checkout carries the
       # tracked dump and no database, and `verify` refuses it. `load` builds
@@ -194,11 +194,11 @@ jobs:
       # why a tracked dump that does not satisfy the load grammar fails here,
       # before `verify` is reached. Both files it creates are gitignored.
       - name: materialize the database from the tracked dump
-        run: ./bin/selftracked load
+        run: ./bin/strk load
 
       # Full verify, no flags: its own exit code is the verdict, so no
       # wrapper interprets it. Advisories never affect that code, which is
       # what keeps the step green in a checkout where no hooks are active
       # (R11's two "gate inactive" findings are structural there).
       - name: full verify against the tracked tracker
-        run: ./bin/selftracked verify
+        run: ./bin/strk verify

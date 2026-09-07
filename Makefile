@@ -11,7 +11,7 @@ export CGO_ENABLED := 0
 
 GO      := go
 PKGS    := ./...
-BIN     := bin/selftracked
+BIN     := bin/strk
 # Per TARGET, not per run: `fuzz` walks the targets one at a time, so the whole
 # target's runtime is this budget times the number of targets discovered.
 FUZZTIME := 10s
@@ -27,9 +27,8 @@ build: ## Compile every package
 	$(GO) build -trimpath $(PKGS)
 
 .PHONY: binaries
-binaries: ## Build bin/selftracked and its strk alias from the one main
-	$(GO) build -trimpath -o bin/selftracked ./cmd/selftracked
-	$(GO) build -trimpath -o bin/strk ./cmd/selftracked
+binaries: ## Build bin/strk, the one binary, from the one main
+	$(GO) build -trimpath -o bin/strk ./cmd/strk
 
 .PHONY: test
 test: ## Run the tests (race detector needs cgo; repo is otherwise cgo-free)
@@ -175,7 +174,7 @@ probe-gofix: ## Re-prove the undocumented `go fix -diff` exit-code behaviour
 # (plan §9); scripts/check-inventory.py stays for the historical file in git.
 
 # binaries rides gates since the S10 self-host: the git gate and the
-# SessionStart hook run bin/selftracked off PATH, and a gates run is the
+# SessionStart hook run bin/strk off PATH, and a gates run is the
 # natural moment the working binary must match the code it just proved.
 .PHONY: gates
 gates: build vet test lint fix-check vuln check-pins check-copies check-hook-fence check-settings-fence check-doc-links check-test-design test-e2e binaries ## Everything a stage close needs

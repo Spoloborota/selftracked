@@ -14,23 +14,23 @@
 # (amendment `show-surfaces-what-the-row-stores`).
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 0 selftracked epic create demo --goal 'a demo epic'
-expectexit 0 selftracked story add demo --title 'the first story'
-expectexit 0 selftracked story add demo --title 'second story'
-expectexit 0 selftracked story add demo --title 'third story'
+expectexit 0 strk epic create demo --goal 'a demo epic'
+expectexit 0 strk story add demo --title 'the first story'
+expectexit 0 strk story add demo --title 'second story'
+expectexit 0 strk story add demo --title 'third story'
 
 # (1) TC-OBS-115: all three fields set → three lines in the schema's own column
 # order, and three keys.
-expectexit 0 selftracked edit epic:demo/S1 --dod 'go test ./... && make gates' --consumes 'docs/v0-spec.md 6.2' --produces 'internal/verb/tasks.go show branch'
-expectexit 0 selftracked show 'epic:demo/S1'
+expectexit 0 strk edit epic:demo/S1 --dod 'go test ./... && make gates' --consumes 'docs/v0-spec.md 6.2' --produces 'internal/verb/tasks.go show branch'
+expectexit 0 strk show 'epic:demo/S1'
 stdout '^epic:demo/S1 \[PLANNED\] the first story$'
 stdout '^  dod: go test \./\.\.\. && make gates$'
 stdout '^  consumes: docs/v0-spec\.md 6\.2$'
 stdout '^  produces: internal/verb/tasks\.go show branch$'
 stdout '(?s)dod:.*consumes:.*produces:'
-expectexit 0 selftracked show 'epic:demo/S1' --json
+expectexit 0 strk show 'epic:demo/S1' --json
 stdout '"dod":"go test \./\.\.\. \\u0026\\u0026 make gates"'
 stdout '"consumes":"docs/v0-spec.md 6.2"'
 stdout '"produces":"internal/verb/tasks.go show branch"'
@@ -38,12 +38,12 @@ stdout '"produces":"internal/verb/tasks.go show branch"'
 # (2) TC-OBS-116: one field only — the live shape, since the three columns are
 # populated on different rows. Exactly one line and exactly one key; the other
 # two ABSENT, not present-and-empty.
-expectexit 0 selftracked edit epic:demo/S2 --consumes 'docs/v0-spec.md 11.1'
-expectexit 0 selftracked show 'epic:demo/S2'
+expectexit 0 strk edit epic:demo/S2 --consumes 'docs/v0-spec.md 11.1'
+expectexit 0 strk show 'epic:demo/S2'
 stdout '^  consumes: docs/v0-spec\.md 11\.1$'
 ! stdout '  dod:'
 ! stdout '  produces:'
-expectexit 0 selftracked show 'epic:demo/S2' --json
+expectexit 0 strk show 'epic:demo/S2' --json
 stdout '"consumes":"docs/v0-spec.md 11.1"'
 ! stdout '"dod"'
 ! stdout '"produces"'
@@ -55,45 +55,45 @@ stdout '"consumes":"docs/v0-spec.md 11.1"'
 # repeat count at 1000, hence the two halves) and the absence of the clip
 # marker a bounded render would append.
 repeat DOD 1200 x
-expectexit 0 selftracked edit epic:demo/S3 --dod $DOD
-expectexit 0 selftracked show 'epic:demo/S3'
+expectexit 0 strk edit epic:demo/S3 --dod $DOD
+expectexit 0 strk show 'epic:demo/S3'
 stdout '^  dod: x{600}x{600}$'
 ! stdout '…'
-expectexit 0 selftracked show 'epic:demo/S3' --json
+expectexit 0 strk show 'epic:demo/S3' --json
 stdout '"dod":"x{600}x{600}"'
 ! stdout '…'
 # The trail still clips at 40 runes, which is the asymmetry this change exists
 # to close: the pointer now has a destination.
-expectexit 0 selftracked log 'epic:demo/S3' --limit 1
+expectexit 0 strk log 'epic:demo/S3' --limit 1
 stdout 'edit dod: →x{40}…'
 
 # (4) TC-OBS-119: with episodes present, the field lines PRECEDE them — the
 # episode list grows without bound, and a field printed after it walks off the
 # screen at exactly the age when the story is worth reading.
-expectexit 0 selftracked story ready demo S1
-expectexit 0 selftracked story start demo S1
-expectexit 0 selftracked show 'epic:demo/S1'
+expectexit 0 strk story ready demo S1
+expectexit 0 strk story start demo S1
+expectexit 0 strk show 'epic:demo/S1'
 stdout '(?s)  dod: .*  consumes: .*  produces: .*\n  1 .* IN-PROGRESS'
 
 # (5) TC-OBS-117: what a bare `story add` writes — no lines, no keys, and the
 # episodes still render. This is the case that proves the change is invisible
 # on the common path, and TC-OBS-15's neighbour: the episodes were already the
 # story arm's contract and nothing about them moves.
-expectexit 0 selftracked epic create bare --goal 'no fields anywhere'
-expectexit 0 selftracked story add bare --title 'a bare story'
-expectexit 0 selftracked story ready bare S1
-expectexit 0 selftracked story start bare S1
-expectexit 0 selftracked show 'epic:bare/S1'
+expectexit 0 strk epic create bare --goal 'no fields anywhere'
+expectexit 0 strk story add bare --title 'a bare story'
+expectexit 0 strk story ready bare S1
+expectexit 0 strk story start bare S1
+expectexit 0 strk show 'epic:bare/S1'
 stdout '^epic:bare/S1 \[IN-PROGRESS\] a bare story$'
 stdout '^  1 .* IN-PROGRESS'
 ! stdout '  dod:'
 ! stdout '  consumes:'
 ! stdout '  produces:'
-expectexit 0 selftracked show 'epic:bare/S1' --json
+expectexit 0 strk show 'epic:bare/S1' --json
 stdout '"episodes":\[\{"seq":1'
 ! stdout '"dod"'
 ! stdout '"consumes"'
 ! stdout '"produces"'
 
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout '0 violation'

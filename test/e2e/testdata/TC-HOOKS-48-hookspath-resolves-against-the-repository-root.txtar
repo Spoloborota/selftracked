@@ -14,13 +14,13 @@
 exec git init
 mkdir proj
 cd proj
-expectexit 0 selftracked init
+expectexit 0 strk init
 
 # Refused side: `.selftracked/hooks` names the generated directory as seen
 # from here, but git reads it at the repository root one level up, where
 # there is no such directory.
 exec git config core.hooksPath .selftracked/hooks
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout 'warn R11: pre-commit hook is missing from the effective hook location'
 stdout 'warn R11: post-commit hook is missing from the effective hook location'
 stdout '0 violation\(s\), 2 advisory'
@@ -28,7 +28,7 @@ stdout '0 violation\(s\), 2 advisory'
 # Accepted side: the same directory, named the way git resolves it. The rule
 # must compare equal — this is the location git will really run hooks from.
 exec git config core.hooksPath proj/.selftracked/hooks
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 ! stdout 'R11'
 stdout '0 violation\(s\), 0 advisory'
 
@@ -36,5 +36,5 @@ stdout '0 violation\(s\), 0 advisory'
 # the wrong place stays a warning even though it matches character for
 # character what an activated repository would carry at its root.
 exec git config core.hooksPath .selftracked/hooks
-expectexit 0 selftracked verify
+expectexit 0 strk verify
 stdout 'warn R11'

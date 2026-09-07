@@ -4,11 +4,11 @@
 # enforced on `idle_days` alone would be a domain by accident.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 
-expectexit 1 selftracked config set prime_cap +7
+expectexit 1 strk config set prime_cap +7
 stderr '"code":"invalid"'
 stderr 'is not a canonical decimal positive integer'
 
-expectexit 0 selftracked config ls
+expectexit 0 strk config ls
 stdout 'prime_cap = 20'

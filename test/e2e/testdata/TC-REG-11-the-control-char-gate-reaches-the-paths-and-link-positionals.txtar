@@ -28,28 +28,28 @@
 # path_dictionary, artifacts and events alike.
 
 exec git init
-expectexit 0 selftracked init
+expectexit 0 strk init
 exec git add -A
 exec git commit -m 'scaffold the tracker'
-expectexit 0 selftracked create --title 'a task'
+expectexit 0 strk create --title 'a task'
 
 # --- the three gated tokens, one refusal each ---
 
 # (1) `paths set`, TAB in the class half.
-expectexit 1 selftracked paths set nope-tab${CTRL_TAB}x work/runs
+expectexit 1 strk paths set nope-tab${CTRL_TAB}x work/runs
 stderr '"code":"control-chars"'
 stderr 'CLASS\[@SCOPE\] contains a control character \(0x09\)'
 
 # (2) `paths move`, LF in the class of a CLASS@SCOPE token — the byte that
 # splits a dump row. The gate stands ahead of the dictionary lookup, so no
 # registered row is needed to reach it.
-expectexit 1 selftracked paths move nope-lf${CTRL_LF}y@s work/runs
+expectexit 1 strk paths move nope-lf${CTRL_LF}y@s work/runs
 stderr '"code":"control-chars"'
 stderr 'CLASS\[@SCOPE\] contains a control character \(0x0a\)'
 
 # (3) `link`, DEL in the relpath. `run` is ephemeral, so the call reaches the
 # gate rather than the existence rule.
-expectexit 1 selftracked link '#1' run:nope-del${CTRL_DEL}.txt --role evidence
+expectexit 1 strk link '#1' run:nope-del${CTRL_DEL}.txt --role evidence
 stderr '"code":"control-chars"'
 stderr 'class\[@scope\]:relpath contains a control character \(0x7f\)'
 
@@ -59,21 +59,21 @@ stderr 'class\[@scope\]:relpath contains a control character \(0x7f\)'
 
 # --- the boundary, refused side: 0x1f is the top of the low range ---
 
-expectexit 1 selftracked paths set nope-us${CTRL_US}z work/runs
+expectexit 1 strk paths set nope-us${CTRL_US}z work/runs
 stderr '"code":"control-chars"'
 stderr 'contains a control character \(0x1f\)'
-expectexit 1 selftracked link '#1' run:nope-us${CTRL_US}.txt --role evidence
+expectexit 1 strk link '#1' run:nope-us${CTRL_US}.txt --role evidence
 stderr '"code":"control-chars"'
 stderr 'contains a control character \(0x1f\)'
 
 # --- the boundary, stored side: 0x20, 0x7e, U+0080 and U+2028 pass ---
 
-expectexit 0 selftracked paths set keptspace${OK_SPACE}tail work/runs
-expectexit 0 selftracked paths set kepttilde${OK_TILDE}tail work/runs
-expectexit 0 selftracked paths set keptc1${OK_C1}tail work/runs
-expectexit 0 selftracked paths set keptls${OK_LS}tail work/runs
-expectexit 0 selftracked link '#1' run:keptc1${OK_C1}.txt --role evidence
-expectexit 0 selftracked link '#1' run:keptls${OK_LS}.txt --role evidence
+expectexit 0 strk paths set keptspace${OK_SPACE}tail work/runs
+expectexit 0 strk paths set kepttilde${OK_TILDE}tail work/runs
+expectexit 0 strk paths set keptc1${OK_C1}tail work/runs
+expectexit 0 strk paths set keptls${OK_LS}tail work/runs
+expectexit 0 strk link '#1' run:keptc1${OK_C1}.txt --role evidence
+expectexit 0 strk link '#1' run:keptls${OK_LS}.txt --role evidence
 
 grep 'keptspace' .selftracked/dump.sql
 grep 'kepttilde' .selftracked/dump.sql
@@ -92,6 +92,6 @@ grep 'keptls' .selftracked/dump.sql
 # assertion the newline used to break: `load --force` replays the tracked
 # dump into a fresh database (exit 2 pre-fix, on the split row), and `verify`
 # reads R1 over the same file.
-expectexit 0 selftracked load --force
-expectexit 0 selftracked verify
+expectexit 0 strk load --force
+expectexit 0 strk verify
 stdout '0 violation'

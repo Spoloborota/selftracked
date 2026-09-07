@@ -15,6 +15,6 @@
 seeddb
 
 # --since is a revision, not a flag.
-expectexit 2 selftracked stale --since --output=leaked.txt
+expectexit 2 strk stale --since --output=leaked.txt
 stderr 'is not a revision'
 ! exists leaked.txt
