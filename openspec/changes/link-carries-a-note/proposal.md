@@ -1,0 +1,267 @@
+# Change: the link door carries a note
+
+Target: `docs/v0-spec.md` §6.2 — the `link` row's signature and its
+description, the `show` row's forward-lookup line — plus the revision
+history. Applying it also touches `PROMPT.md` and its generated mirror
+`internal/scaffold/templates/PROMPT.md`, `internal/verb/artifacts.go` and
+`internal/verb/tasks.go` (see **Status** and **Code obligations**). No DDL
+change, no `schema_version` bump, no migration.
+
+## Rationale
+
+`artifacts.note`, `task_artifacts.note` and `epic_artifacts.note` are
+specified columns that no door can write. Every insert omits them —
+`internal/verb/artifacts.go:264` (`task_artifacts`), `:267`
+(`epic_artifacts`) and `:406` (`artifacts`) — and no verb updates them
+afterwards; the three are the only **fully unreachable** columns in the
+67-column inventory, a state
+`docs/research/2026-09-05-schema-column-usage.md:223-227` (§3 divergence 8)
+records and `:248-252` (§4 item 3) puts to the owner as drop-or-repair.
+`docs/research/2026-09-06-schema-items-1-3-9.md:178-183` establishes the
+sharper fact: there is **no `--note` flag at all**, not an unwired one —
+the door was never given the parameter, so nothing is being dropped on the
+floor between the flag and the write.
+
+Counts, **as of dump `5b0689593e7a`**: 0 of 59 `artifacts` rows, 0 of 60
+`task_artifacts` rows and 0 of 29 `epic_artifacts` rows carry a non-empty
+`note`. The divergence has only grown in row count since the research
+anchor and is unchanged in kind — zero by omission at the door, not by any
+rule.
+
+The research dissolves the fork toward wiring rather than dropping
+(`docs/research/2026-09-06-schema-items-1-3-9.md:206-222`): nothing argues
+against per-link prose as a concept, the DDL comment on the same section
+already treats it as a wanted affordance
+(`internal/schema/ddl.sql:198-201`), and the costs are asymmetric —
+dropping needs a version bump and a migration removing columns from two
+`WITHOUT ROWID` composite-key tables, wiring needs a verb-layer flag and no
+schema change at all.
+
+**Owner ruling, 2026-09-07, recorded by meaning** (task **#292**):
+accepted as recommended — wire a `--note` flag on the artifact link verb;
+the three `note` columns stay.
+
+Two points the ruling left to the applier and this proposal fixes:
+
+1. **`artifacts.note` is set by the same flag, and only when that `link`
+   call is what creates the artifact row.** `ensureArtifact`
+   (`internal/verb/artifacts.go:375`) is get-or-create; an existing
+   artifact row is left alone, because a second `link` to the same file
+   from another task would otherwise silently rewrite the first caller's
+   note. The link-table note is per-link and always written from the flag.
+2. **`show` gains a read side**, which is why the class is `full` rather
+   than the `light` the research sized (see **Status**). An unreadable
+   column is the defect this change exists to end; writing one whose only
+   readback is the tracked dump would repeat it in a smaller form. The
+   note is appended after the role in the existing forward-lookup line and
+   only when non-empty, matching the `(role, archived)` precedent already
+   in that line and the empty-field-prints-nothing posture §6.2's `show`
+   row states for a story's `dod`.
+
+**No DDL and no §5.8 edit**, checked and recorded here so the applier does
+not go looking: neither `internal/schema/ddl.sql:166-201` nor its §5.8
+mirror (`docs/v0-spec.md:2314-2348`) calls the three columns unreachable,
+unwired or deferred. `task_artifacts.note`'s comment already reads "free
+prose describing the link", which is exactly what the flag now writes, and
+the section's closing comment about non-file pointers stays true. Neither
+file is edited, and the closed role vocabulary — listed byte-identically at
+`internal/schema/ddl.sql:182-183` and `:192-193` — is not touched by this
+change.
+
+## Inline delta
+
+Every `Before` block below was verified **unique** in its file with
+`grep -F -c`.
+
+### Edit 1 — `docs/v0-spec.md:2838` — the `link` row's signature
+
+Before:
+
+```
+| `link` | `link <id\|epic:SLUG> <class[@scope]:relpath> --role R` · `unlink …`
+```
+
+After:
+
+```
+| `link` | `link <id\|epic:SLUG> <class[@scope]:relpath> --role R [--note]` · `unlink …`
+```
+
+The signature spells the flag `[--note]`, without a metavariable, matching
+the `rel add … [--note]` row directly above it (`docs/v0-spec.md:2837`);
+`PROMPT.md` keeps its own `[--note N]` house spelling (Edit 4).
+
+### Edit 2 — `docs/v0-spec.md:2838` — the `link` row's description
+
+Before:
+
+```
+| Role from the closed vocabulary. File must exist
+```
+
+After:
+
+```
+| Role from the closed vocabulary. **`--note` carries free prose about the link** (amendment `link-carries-a-note`): it is written to the link row's `note` (§5.8's `task_artifacts.note`/`epic_artifacts.note`, "free prose describing the link"), and to `artifacts.note` **only when this same call creates the artifact row** — an artifact already registered keeps the note it has, since a later link from another task must not rewrite the first caller's prose. It is an ordinary §6.1 **value flag**: an empty value is the absent-flag sentinel, so `--note ""` writes nothing and clears nothing, and the text passes §8.1's write-time text rules at the door like every other stored prose. Omitting it stores `''`, which is what every link written before this amendment carries. The `link` **event** detail is unchanged — it names the role and the artifact, not the note, the way `rel add`'s does. File must exist
+```
+
+### Edit 3 — `docs/v0-spec.md:2830` — the `show` row's forward lookup
+
+Before:
+
+```
+archived marked `(role, archived)`, ordered class → scope → relpath
+```
+
+After:
+
+```
+archived marked `(role, archived)`, the link's `note` appended after the parenthesis as ` — NOTE` **when non-empty** and printed not at all when empty (amendment `link-carries-a-note`: `research:x.md (evidence) — why it grounds the story`), the same posture this row already states for a story's `dod`; ordered class → scope → relpath
+```
+
+The line is rendered from one SQL expression shared by `show <task-ref>`,
+`show epic:SLUG` and `epic show` (`internal/verb/tasks.go:334-336`), so
+text and `--json` change together and no fourth JSON key is added: the
+existing `artifacts[]` strings carry the note inline. The **reverse**
+lookup (`show <artifact-ref>`, `internal/verb/tasks.go:602,607`) is
+deliberately untouched — it lists a role per linked task or epic and a
+per-link note repeated down that list would restate what each task's own
+`show` already prints.
+
+### Edit 4 — `PROMPT.md:222` and its two mirrors — the `link` catalogue line
+
+The three tracked copies are byte-identical over this region — `PROMPT.md`,
+the scaffold source `internal/scaffold/templates/PROMPT.md` and the scaffold
+golden `internal/scaffold/testdata/golden/PROMPT.md` — and the same edit
+reaches all three, the golden by regeneration (`go test ./internal/scaffold
+-update-golden`, `internal/scaffold/scaffold_test.go:22`), never by hand.
+
+Before:
+
+```
+  - `link <id|epic:SLUG> <class[@scope]:relpath> --role R` ·
+```
+
+After:
+
+```
+  - `link <id|epic:SLUG> <class[@scope]:relpath> --role R [--note N]` ·
+```
+
+`[--note N]` is the spelling the `rel add` line immediately above already
+uses in these two files (`PROMPT.md:220`). No sentence of the working
+contract is added: the flag is optional, its meaning is the one the
+catalogue's other `--note` flags carry, and the contract's verb catalogue
+lists signatures rather than explaining each flag.
+
+### Edit 5 — the revision history
+
+`docs/v0-spec.md:13` reads
+`Status: **DRAFT, revision 3.141 — for owner review.**`. The applier bumps
+it by **one** — 3.142 if this is the next amendment applied, otherwise the
+next free number — and writes that same number in both places below.
+
+Before (the running paragraph's tail, `docs/v0-spec.md:1721`; this anchor is
+the whole Before and is unique in the file):
+
+```
+→ this revision.
+```
+
+After (the applier takes the **next free** revision number and writes it in
+place of `3.142` here and at line 13):
+
+```
+→ the link door carries a note:
+`artifacts.note`, `task_artifacts.note` and `epic_artifacts.note` were
+specified columns no door could write and no reader could print, the only
+fully unreachable columns in the schema. `link` gains an optional
+`--note`, written to the link row always and to `artifacts.note` only when
+that call creates the artifact row, and `show`'s forward artifact line
+prints a non-empty note after the role. No column, constraint or schema
+version changes (`link-carries-a-note`, §6.2; task **#292**, epic
+`schema-review`) (rev 3.142) → this revision.
+```
+
+### Code obligations
+
+Not part of the delta above and not authorized until ratification; recorded
+so the implementing task does not re-derive them. No Go is written here.
+
+- `internal/verb/artifacts.go:48-77` — `linkVerb()` gains a `--note`
+  string flag beside `--role`, and its `Usage` line gains `[--note]`. The
+  flag is refused on the `link archive` and `link unarchive` arms by the
+  two guards already standing there (`:63`, `:68`), whose messages name
+  the flags that do not apply — `--note` joins those messages rather than
+  gaining a third guard.
+- `internal/verb/artifacts.go:200-230` — `linkArtifact` takes the note and
+  passes it through. Its `--role` emptiness check at `:219` is **not** the
+  model: a note has no vocabulary, and an empty note is lawful. The note
+  is passed through `validateText("--note", note)`
+  (`internal/verb/pipeline.go:554`, §8.1's write-time text rules) before
+  the write, the way `paths set`'s own `--note` is
+  (`internal/verb/dict.go:310`).
+- `internal/verb/artifacts.go:249-274` — `insertLink` writes `note` into
+  the `task_artifacts` insert at `:264` and the `epic_artifacts` insert at
+  `:267`. Its returned `Event` detail (`:273`) is unchanged.
+- `internal/verb/artifacts.go:375-421` — `ensureArtifact` takes the note
+  and writes it in the `INSERT INTO artifacts` at `:406`. The `SELECT`
+  branch at `:398-401` returns the existing id **unchanged**: an already
+  registered artifact keeps its note.
+- `internal/verb/tasks.go:334-336` — `artifactLineSQL` appends
+  `' — ' || l.note` when `l.note <> ''`, after the role parenthesis. One
+  expression serves `showTask` (`:386`), `showEpic` (`:470`) and `epic
+  show`'s JSON section (`internal/verb/epics.go:333-334`); its doc comment
+  at `:330-333` is updated to state the new shape.
+- `internal/verb/artifacts.go` and `internal/verb/tasks.go` tests, plus
+  `docs/v0-test-design.md` — one new case row covering the flag's four
+  legs (link-table note written; `artifacts.note` written on creation and
+  **not** on a second link to the same artifact; empty note prints no
+  suffix; a non-empty note printed by `show` in text and `--json`). Its id
+  is taken free at apply time, and §13's counters are recomputed by
+  `scripts/check-test-design.py`, never hand-counted. A **fail-before**
+  control is required: the case must fail on the pre-change tree.
+- Gates to re-run: `make build`, `make vet`, `make test`, `make lint`,
+  `make check-test-design`, `make check-doc-links`, `make test-e2e`;
+  `make gates` is the superset a stage close needs. The dump's
+  `note` columns stay `''` for every existing row, so no dump churn
+  beyond what the run's own tracker writes.
+
+**Pack coordination.** Item 4 of the same pack adds `story_artifacts` with
+its own `note` column and a story arm on `link`. If both land in one bump,
+that proposal's insert carries this flag's value by the same rule stated in
+Edit 2; nothing in this proposal has to change for it, and this proposal
+does not depend on that one landing.
+
+## Status
+
+Drafted 2026-09-07; size class **full** (this file is under the 16,384-byte
+cap); review tier: FULL (schema object) — the critic round is postponed
+until the next critic-ledger plugin release (**#277**).
+
+Pack order: 3 of 8, applied after `criteria-carry-their-commits`; nothing
+pack members 1 and 2 touch is quoted here. It lands **before**
+`link-and-show-take-a-story-reference`, which re-quotes the `link` signature
+(`docs/v0-spec.md:2838`) and the `PROMPT.md:222` catalogue line as Edits 1
+and 4 leave them — `--role R [--note]` and `--role R [--note N]`.
+
+The ruling and `docs/research/2026-09-06-schema-items-1-3-9.md:241-255`
+both size this item **light**. That sizing is superseded here by
+`openspec/README.md`'s own rule — "a light proposal whose applying commit
+touches code or tests was misclassed: redo it as full" — and the research
+names the same trigger itself: the patch touches `show`'s output contract
+in §6.2's verb table (Edit 3), which its closing sentence says "would make
+it full". Drafted at the class the README's rule gives.
+
+This change **rides no schema version**: `internal/schema/schema.go:28`
+stays at 2 for this proposal's account. The pack's other schema-touching
+proposals share the bump to 3 through one migration `T_2` coordinated by
+the pack index; this one adds, drops and alters no column and therefore
+neither needs nor blocks that migration, and can be applied before or after
+it.
+
+Not yet ratified.
+
+## Ratification
+
+Pending the owner's ruling on the pack.
