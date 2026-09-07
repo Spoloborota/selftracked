@@ -130,6 +130,39 @@ Java/Kotlin `src/main/**`; a docs-only repository `docs/**`. The hook is
 warn-only and best-effort (spec §9); `selftracked config ls` shows the
 value in force.
 
+### Repositories with several subprojects
+
+A repository with one tracker but several independent documentation
+roots — two services that each keep their own `docs/research`, say — is
+the case a single default `research` root would mix together. You have
+one of these when a single unscoped class can't name "this subproject's
+docs" without also matching the other subproject's.
+
+At `init`, give each subproject's real root its own scoped dictionary row
+with `paths set CLASS[@SCOPE] ROOT`, once per subproject and class; a
+class you never scope keeps the default (unscoped) root for everything
+else:
+
+```sh
+selftracked paths set research@billing docs/billing/research
+selftracked paths set research@auth docs/auth/research
+```
+
+`selftracked paths ls` prints both rows alongside any unscoped ones.
+
+References into a scoped root use the scoped form `class@scope:relpath`
+(spec §4) wherever an artifact reference is accepted, for example when
+linking a task to its home document:
+
+```sh
+selftracked link 42 research@billing:2026-09-07-refund-window.md --role home
+```
+
+The other side of a multi-subproject setup — importing an existing
+backlog that already spans several subprojects — is a separate, deferred
+concern, described in
+[the migration guide's multi-subproject section](docs/migration-guide.md).
+
 ## Uninstall
 
 v0 ships no `uninstall` verb, and the files `init` writes carry no
