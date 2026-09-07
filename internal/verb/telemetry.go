@@ -205,6 +205,7 @@ func telemetryTail(e *cli.Env, since, verbFilter string, limit int) error {
 
 		return fmt.Errorf("telemetry tail: %w", err)
 	}
+	e.Rows = len(lines)
 	if e.JSON {
 		return printJSON(e, map[string]any{"records": rawRecords(lines)})
 	}

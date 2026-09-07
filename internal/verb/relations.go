@@ -425,6 +425,7 @@ func logVerb() cli.Verb {
 				if err := rows.Err(); err != nil {
 					return fmt.Errorf("log: %w", err)
 				}
+				e.Rows = len(events)
 				if e.JSON {
 					// The identifier is the ENTITY the trail is keyed by —
 					// the token `events.entity` stores — because `log` reads

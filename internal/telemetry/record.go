@@ -63,10 +63,14 @@ const (
 // invocation that opened no database, and it never carries the divergence
 // check or the git-shelling staleness scan, which `prime` alone records.
 type StateSnapshot struct {
-	Ready         int
-	Triage        int
-	InReview      int
-	Stale         int
+	Ready    int
+	Triage   int
+	InReview int
+	// Stale is the count `prime` alone measures (§6.1: no other verb may run
+	// the git-shelling staleness scan). Absent — nil, the key omitted rather
+	// than written as a fabricated 0 — on every invocation that is not
+	// `prime`.
+	Stale         *int
 	Parked        int
 	ActiveEpics   []string
 	SchemaVersion int
@@ -254,18 +258,26 @@ func (r *Record) resultGroup() slog.Attr {
 	return slog.Group("result", parts...)
 }
 
-// group renders the frontier the verb's connection reported.
+// group renders the frontier the verb's connection reported. `stale` is
+// OMITTED unless the invocation measured it — only `prime` ever does — so a
+// reader never mistakes "not measured" for "measured zero".
 func (s *StateSnapshot) group() slog.Attr {
-	return slog.Group("state",
+	parts := []any{
 		slog.Int("ready", s.Ready),
 		slog.Int("triage", s.Triage),
 		slog.Int("in_review", s.InReview),
-		slog.Int("stale", s.Stale),
+	}
+	if s.Stale != nil {
+		parts = append(parts, slog.Int("stale", *s.Stale))
+	}
+	parts = append(parts,
 		slog.Int("parked", s.Parked),
 		slog.Any("epics_active", nonNil(s.ActiveEpics)),
 		slog.Int("schema_version", s.SchemaVersion),
 		slog.Int64("db_bytes", s.DBSize),
 	)
+
+	return slog.Group("state", parts...)
 }
 
 // nonNil keeps an absent list rendering as [] rather than null, the same

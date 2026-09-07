@@ -78,6 +78,7 @@ func staleRun(e *cli.Env, since string, quiet bool) error {
 // the list and its size (§6.1, task #108). The empty slice is never nil, so
 // a caller filtering on length needs no null case.
 func reportStale(e *cli.Env, stale []string) error {
+	e.Rows = len(stale)
 	if e.JSON {
 		if stale == nil {
 			stale = []string{}

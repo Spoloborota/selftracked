@@ -66,7 +66,7 @@ func sample() *Record {
 	r.Flags = map[string]string{"gate": "make gates"}
 	r.Argv = []string{"story", "done", "demo", "S1"}
 	r.State = &StateSnapshot{
-		Ready: 2, Triage: 1, InReview: 0, Stale: 0, Parked: 3,
+		Ready: 2, Triage: 1, InReview: 0, Parked: 3,
 		ActiveEpics: []string{"demo"}, SchemaVersion: 1, DBSize: 4096,
 	}
 
@@ -102,6 +102,35 @@ func TestStateGroupOmittedWithoutAConnection(t *testing.T) {
 	r.State = nil
 	if _, ok := decode(t, marshal(r))["state"]; ok {
 		t.Fatal("the state group is present on an invocation that held no connection")
+	}
+}
+
+// TestStaleIsOmittedUnlessMeasured is V-1: `state.stale` is a fabricated 0
+// on every verb but `prime`, which alone runs the staleness scan and sets
+// the pointer.
+func TestStaleIsOmittedUnlessMeasured(t *testing.T) {
+	r := sample()
+	doc := decode(t, marshal(r))
+	var state map[string]json.RawMessage
+	if err := json.Unmarshal(doc["state"], &state); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := state["stale"]; ok {
+		t.Fatal("state.stale is present without a measurement")
+	}
+
+	n := 4
+	r.State.Stale = &n
+	doc = decode(t, marshal(r))
+	if err := json.Unmarshal(doc["state"], &state); err != nil {
+		t.Fatal(err)
+	}
+	var got int
+	if err := json.Unmarshal(state["stale"], &got); err != nil {
+		t.Fatalf("state.stale is absent after measurement: %v", err)
+	}
+	if got != n {
+		t.Fatalf("state.stale = %d; want %d", got, n)
 	}
 }
 

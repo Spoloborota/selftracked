@@ -904,6 +904,7 @@ func listQuery(ctx context.Context, e *cli.Env, db *sql.DB, q string, args ...an
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("list: %w", err)
 	}
+	e.Rows = len(out)
 	if e.JSON {
 		type item struct {
 			Ref    string `json:"ref"`

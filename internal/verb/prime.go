@@ -194,7 +194,8 @@ func primeRun(e *cli.Env) error {
 	// it. prime has already paid for it here, so the snapshot the pipeline
 	// published is completed from the payload rather than re-derived.
 	if snap, _ := telemetry.Published(); snap != nil {
-		snap.Stale = out.Totals.Stale
+		stale := out.Totals.Stale
+		snap.Stale = &stale
 	}
 	if e.JSON {
 		return printJSON(e, out)
