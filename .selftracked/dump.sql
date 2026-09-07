@@ -1,4 +1,4 @@
--- selftracked dump schema_version=2 tasks=302 artifacts=64 body_sha256=154913bbafcac1c2c618a2c9c9638c9afab971416e9468e4ffad5ea5985e628a
+-- selftracked dump schema_version=2 tasks=302 artifacts=65 body_sha256=9f4b331ad9b1f51cef6f02b3200cdec576af707966530fa00989b5cd4722a786
 -- selftracked schema, version 2.
 --
 -- Verbatim from the specification's §5. This file is the single compiled-in
@@ -1027,6 +1027,7 @@ INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (61, 'r
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (62, 'research', '', '2026-09-07-journal-writer-outcome.md', 0, '');
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (63, 'research', '', '2026-09-07-schema-bump-amendment-pack.md', 0, '');
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (64, 'research', '', '2026-09-07-r13-home-role-options.md', 0, '');
+INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (65, 'research', '', '2026-09-07-binary-rename-outcome.md', 0, '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (18, 1, 'grounding', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (61, 6, 'origin-research', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (213, 54, 'evidence', '');
@@ -1063,6 +1064,7 @@ INSERT INTO task_artifacts (task, artifact, role, note) VALUES (253, 32, 'eviden
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (254, 31, 'evidence', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (255, 18, 'grounding', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (255, 20, 'origin-research', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (255, 65, 'report', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (256, 21, 'origin-research', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (256, 22, 'grounding', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (256, 52, 'evidence', '');
@@ -2675,3 +2677,4 @@ INSERT INTO events (seq, at, entity, event, detail) VALUES (1551, '2026-09-07T03
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1552, '2026-09-07T03:21:02Z', 'epic:schema-review', 'link', 'evidence research:2026-09-07-r13-home-role-options.md');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1553, '2026-09-07T03:21:02Z', '#292', 'edit', 'note: Sources: docs/research/2026-09-05-schema…→Sources: docs/research/2026-09-05-schema…');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1554, '2026-09-07T03:21:31Z', '#255', 'set-status', 'Applied 2026-09-07 (plugin-implementation S1): cmd/selftracked moved to cmd/strk, one build target, usage and version strings print strk, hook templates and goldens, installed copies, README, migration guide, test transcripts and the spec''s command examples spell strk; the accepted plugin amendment''s Edit 1, Edit 6 and rename riders applied (spec 3.142); no compatibility binary. make gates exit 0. Left as the project''s name: the module path, .selftracked/, the dump header literal, the skill and rule file names; the class READMEs'' templates and copies and the historical documents keep their examples (recorded in the story''s evidence).');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (1555, '2026-09-07T03:27:50Z', '#255', 'link', 'report research:2026-09-07-binary-rename-outcome.md');
