@@ -9,5 +9,5 @@ once accepted (a reversal is a NEW ADR that supersedes, never an edit).
 - **Template:** copy `_template.md` to `NNNN-short-title.md`.
 
 Link an ADR with
-`selftracked link <id|epic:SLUG> adr:<relpath> --role adr` (or
+`strk link <id|epic:SLUG> adr:<relpath> --role adr` (or
 `decision-package`).

@@ -8,5 +8,5 @@ work and kept as a durable output.
 - **Distinct from:** `run` (raw per-run output) — a report is a curated
   artifact.
 
-Link with `selftracked link <id|epic:SLUG> report:<relpath> --role report`
+Link with `strk link <id|epic:SLUG> report:<relpath> --role report`
 (or `output`).

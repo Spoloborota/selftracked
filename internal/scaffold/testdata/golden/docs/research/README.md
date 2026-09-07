@@ -10,5 +10,5 @@ document here: benchmarks, comparisons, spikes, external reading distilled.
   from session narrative (a wrong date baked into a filename is permanent).
 
 Link a research doc to a task or epic with
-`selftracked link <id|epic:SLUG> research:<relpath> --role origin-research`
+`strk link <id|epic:SLUG> research:<relpath> --role origin-research`
 (or `evidence`, `grounding`).

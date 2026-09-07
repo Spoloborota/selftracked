@@ -15,7 +15,7 @@ still resolve.
 ## Opt-in classes
 
 The seed is deliberately minimal (five classes). Register more with
-`selftracked paths set <class>[@scope] <root>` only when a project needs
+`strk paths set <class>[@scope] <root>` only when a project needs
 them. Recommended opt-in classes with conventional roots — **not**
 pre-registered:
 
