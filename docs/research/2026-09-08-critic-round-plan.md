@@ -150,3 +150,16 @@ the round covered (#277's existing on-closure rule) and in the owning
 story's `review`. The postponement stays: no round opens before the next
 critic-ledger plugin release ships, by the owner's orders of 2026-09-05
 and 2026-09-07.
+
+## 7. Delta of 2026-09-08 (later the same day)
+
+The postponement in §6 was lifted by the owner on 2026-09-08: the plugin
+release shipped (the installed copy is recorded in each round's ledger
+header at open time). R5's precondition in §3 is met — the pack was
+ratified the same day (`docs/research/2026-09-07-schema-bump-amendment-pack.md`
+§5). All five contracts are drafted and pre-signed in the private
+working folder for autonomous runs, one round per fresh context after a
+compaction, in the order §4 recommends; each round's closure produces a
+dated outcome document here, which the covered proposals' Status
+sections and the owning story's review cite (ledgers are local and are
+never cited from a tracked file). Task #277's note carries the same.
