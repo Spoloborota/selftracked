@@ -21,10 +21,14 @@ class is uncertain, the tier goes up, never down.
 | LIGHT | no round: the pre-commit checks plus the lead agent's own read | a wording clarification that changes no rule, threshold or criterion |
 
 Three rules make the grading real. (a) A sweeping FULL round over all
-changed tracked prose precedes any publication; it replaces the per-amendment
-rounds LIGHT and MEDIUM no longer hold, and it is where leak-class findings
-are caught. (b) The tier is verifiable:
-a proposal's status names the round's ledger path, or states "LIGHT, no
+changed tracked prose precedes any publication and, for the prose it
+covers, replaces the per-amendment LIGHT and MEDIUM rounds, which no
+longer hold there, and it is where leak-class findings are caught; a
+sweep that has been held is recorded as a dated document under
+`docs/research/`, so a reader of tracked files alone can tell whether it
+has run. (b) The tier is verifiable:
+a proposal's status names the round's dated outcome document under
+`docs/research/`, or states "LIGHT, no
 round, class = <object class>". (c) "Tier" is this repository's word for the
 pre-round choice; "profile" stays the `critic-ledger` plugin's word for how
 deep a running round verifies. Decided by ADR 0003; evidence in

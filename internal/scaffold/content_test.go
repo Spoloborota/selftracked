@@ -224,15 +224,15 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		{"INV-479", "SKILL.md", "the bookkeeping-commit rule", "bookkeeping commit"},
 		{"#19", "SKILL.md", "explicit staging for the bookkeeping commit", "git add .selftracked/dump.sql STATE.md"},
 		// The Execute step's gate caution reached the installed copy ahead
-		// of the template (commit 0e62a46) and has no inventory row or task
+		// of the template (commit 3535e0d) and has no inventory row or task
 		// of its own; it is keyed here by the commit that authored it. The
 		// three parts are asserted separately because each is separately
 		// droppable: read the code, record it in a second command, and what
 		// the append-only worklog costs when the order is reversed.
-		{"0e62a46", "SKILL.md", "the gate's exit code is read first", "read its exit code, and only then"},
-		{"0e62a46", "SKILL.md", "recording it is a separate command", "in a separate command"},
+		{"3535e0d", "SKILL.md", "the gate's exit code is read first", "read its exit code, and only then"},
+		{"3535e0d", "SKILL.md", "recording it is a separate command", "in a separate command"},
 		{
-			"0e62a46", "SKILL.md", "an unread gate is a claim, repairable only by --corrects",
+			"3535e0d", "SKILL.md", "an unread gate is a claim, repairable only by --corrects",
 			"a claim in an append-only worklog, repairable only by a `--corrects` row",
 		},
 		{"INV-480", "SKILL.md", "the PO-absent branch", "never answer the PO"},

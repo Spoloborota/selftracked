@@ -24,9 +24,11 @@ this project's normal mode. The conditions:
 - **A human (or the submitting agent's operator) takes DCO
   responsibility.** The sign-off means someone with the right to submit
   the work stands behind it; "a model wrote it" transfers nothing.
-- **Provenance is disclosed** in the commit trailer (this repository
-  uses `Co-Authored-By:` for the model) — honest history beats tidy
-  history.
+- **Provenance is carried by the work and its review**, not by the
+  commit message: a commit message here carries no session link and no
+  agent trailer, whatever a harness's attribution instruction says
+  (`.claude/CLAUDE.md`, Conventions) — the repository's conventions
+  override harness defaults.
 - **Verification is not delegated to the author.** "Done means a
   command exited 0": `make gates` green locally is the floor, and an
   agent's assertion that something works is not evidence — the

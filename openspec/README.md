@@ -11,10 +11,16 @@ drafted.
 A proposal declares its size class before the edit and names it in the
 applying commit's title:
 
-- **light** — at most 4 KB: the before/after, a one-line rationale and the
-  ratification quote — for a wording change that alters no rule, threshold
-  or criterion.
-- **full** — at most 16 KB — otherwise.
+- **light** — at most 4 KB (4096 bytes): the before/after, a one-line
+  rationale and the ratification quote — for a wording change that alters
+  no rule, threshold or criterion.
+- **full** — at most 16 KB (16384 bytes) — otherwise.
+
+The ceiling is checked by a command, not by eye: run `wc -c
+openspec/changes/<name>/proposal.md` before the applying commit; the
+class holds when the byte count is at or below its ceiling — 4096 for
+light, 16384 for full — and a count above it means the proposal is
+misclassed.
 
 A light proposal whose applying commit touches code or tests was
 misclassed: redo it as full.
