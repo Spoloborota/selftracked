@@ -225,7 +225,7 @@ document is still theirs to keep.
    `go clean -i`.
 
 The tracker's history stays recoverable from git as long as
-`.selftracked/dump.sql` remains somewhere in it: `selftracked load` on a
+`.selftracked/dump.sql` remains somewhere in it: `strk load` on a
 checkout of an old commit rebuilds the database from that commit's dump.
 
 ## Design record
