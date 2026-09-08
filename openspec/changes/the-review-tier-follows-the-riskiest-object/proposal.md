@@ -112,10 +112,10 @@ consequences, evidence), status accepted, date 2026-09-05.
 ## Status
 
 Accepted; applied. Review tier under the rule this change installs:
-MEDIUM (normative contract text — a tier definition). Round: not yet
-held; to be held in one sitting with the other S5 amendments of epic
-`process-review` (the owner's batched mode), ledger path to be recorded
-here.
+MEDIUM (normative contract text — a tier definition). Round: held
+2026-09-08 in one sitting with the other S5 amendments of epic
+`process-review` (the owner's batched mode), FULL tier, five lenses;
+outcome `docs/research/2026-09-08-r1-critic-round-outcome.md`.
 
 ## Ratification
 

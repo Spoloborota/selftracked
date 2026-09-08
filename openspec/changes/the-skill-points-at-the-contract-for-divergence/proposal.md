@@ -329,9 +329,9 @@ replaces one line with five).
 ## Status
 
 accepted; applied: yes (2026-09-05); object class: skill text plus scaffold tests
-(code) — review tier FULL under `.claude/critic-lenses.md` §0; round not
-yet held, to be held in one sitting with the other S5 amendments of epic
-process-review
+(code) — review tier FULL under `.claude/critic-lenses.md` §0; round held
+2026-09-08 in one sitting with the other S5 amendments of epic
+process-review; outcome `docs/research/2026-09-08-r1-critic-round-outcome.md`
 
 Tests and gates to re-run after applying every edit above:
 

@@ -50,9 +50,9 @@ After:
 
 Accepted; applied. Size class of this proposal: full (it changes a rule).
 Review tier under `.claude/critic-lenses.md` §0: MEDIUM (normative
-contract text). Round: not yet held; to be held in one sitting with the
-other S5 amendments of epic `process-review`, ledger path to be recorded
-here.
+contract text). Round: held 2026-09-08 in one sitting with the other S5
+amendments of epic `process-review`, FULL tier, five lenses; outcome
+`docs/research/2026-09-08-r1-critic-round-outcome.md`.
 
 ## Ratification
 
