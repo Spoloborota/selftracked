@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.142 — for owner review.**
+Status: **DRAFT, revision 3.143 — for owner review.**
 
 ## Revision history
 
@@ -1732,7 +1732,13 @@ than upgrades, and §9's generated `pre-commit` probes `command -v strk` and
 prints its skip and failure lines under that name
 (`the-tracker-arrives-as-a-plugin` Edit 1 and Edit 6 and their rename riders,
 §6.1, §9, §11.1, §12, §16; task **#255**, epic `plugin-implementation`)
-(rev 3.142) → this revision.
+(rev 3.142) → journal wording matches the writer:
+§14's blanket "never records an absolute path" is narrowed to the
+journal's own fields, the session key is recorded as a digest per §14's
+own rule, and §6.1's "nested exactly two levels" excepts the `cmd.flags`
+map
+(`journal-wording-matches-the-writer`, §6.1, §14; epic `telemetry`) (rev
+3.143) → this revision.
 
 ## Markers and provenance
 
@@ -2692,7 +2698,9 @@ CREATE VIEW v_backlog AS
   `the-binary-keeps-a-journal-of-every-invocation`). The binary writes
   **one wide `log/slog` JSON record per invocation** at the single
   dispatcher, at the process's own close — never a stream of lines
-  inside a verb. Seven groups, nested exactly two levels: `inv` (id,
+  inside a verb. Seven groups, nested two levels except the `flags` map inside `cmd`,
+  one level deeper, forced by "flag names with their values" below:
+  `inv` (id,
   start, duration, pid/ppid, instance digest, repository basename,
   build, os/arch — never an absolute path), `sess` (session key and its
   source), `caller` (hook · claude · tty · other), `cmd` (verb, subverb,
@@ -2711,8 +2719,8 @@ CREATE VIEW v_backlog AS
   `ERROR` on the environment or unclassified half; the exit and refusal
   codes are the authority whenever the two disagree, and nothing below
   `INFO` is ever emitted (no debug tier — §17). **The session key** is
-  `CLAUDE_CODE_SESSION_ID` when present, else the parent pid and the
-  date, else empty, its source recorded beside it; that variable is
+  a digest of `CLAUDE_CODE_SESSION_ID` when present, else the parent pid
+  and the date, else empty, its source recorded beside it; that variable is
   undocumented and never required, gap-based sessionization being the
   backstop. **Storage** is
   `.selftracked/journal/`, gitignored (§9), one file per UTC day,
@@ -4690,9 +4698,11 @@ apostrophe).
 - The §6.1 **journal is local, untracked and project-touching**: it
   records flag values, positionals, refusal messages and the repository
   directory's basename, so it holds whatever was typed. It never enters
-  `dump.sql`, `STATE.md` or any tracked file, and never
-  records an absolute path, an environment variable's value, the
-  instance salt or a verb's output — so the bullet above stays true of
+  `dump.sql`, `STATE.md` or any tracked file, and its own fields never
+  carry an absolute path (`inv.repo` is a basename — §6.1), an
+  environment variable's value, the instance salt or a verb's output; a
+  value the caller typed into a flag or a positional is recorded as
+  typed, redacted only at export (§17) — so the bullet above stays true of
   it. It is the owner's to read, to delete (`telemetry clear`) and to
   export whole; a redaction door is deferred (§17), so an export is
   reviewed by hand as a public dump is.

@@ -89,8 +89,8 @@ Seven groups, nested two levels except the `flags` map inside `cmd`,
 ### Edit 4 — the revision history
 
 `docs/v0-spec.md:13` and the paragraph's tail at `:1721`. The applier
-bumps the Status line by one and appends the paragraph below — 3.142 if
-this lands next, else the next free number, both places matching.
+bumps the Status line by one and appends the paragraph below — 3.143
+(3.142 went to the rename amendment first), both places matching.
 
 Before:
 
@@ -107,18 +107,17 @@ journal's own fields, the session key is recorded as a digest per §14's
 own rule, and §6.1's "nested exactly two levels" excepts the `cmd.flags`
 map
 (`journal-wording-matches-the-writer`, §6.1, §14; epic `telemetry`) (rev
-3.142) → this revision.
+3.143) → this revision.
 ```
 
 ## Status
 
 Drafted 2026-09-07; size class **light**. Review tier per
-`.claude/critic-lenses.md` §0: **LIGHT — no round**, object class "a
-wording clarification that changes no rule, threshold or criterion."
-Task **#277**'s pack-wide postponement covers only the pack's
-FULL/MEDIUM amendments; it is moot here, LIGHT holding no round
-regardless. Not yet ratified.
+`.claude/critic-lenses.md` §0: **LIGHT — no round** (a wording
+clarification that changes no rule, threshold or criterion); #277's
+postponement does not apply. **ACCEPTED 2026-09-08; applied** (spec 3.143).
 
 ## Ratification
 
-Pending the owner's ruling.
+Owner ruling 2026-09-08, by meaning: ratified as drafted; applied before
+round R3 (#305).
