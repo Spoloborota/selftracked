@@ -40,7 +40,7 @@ Rides every round, plan and implementation alike — as a dedicated critic
 when the round fans out, by the orchestrator on a small change — and is
 mandatory whenever the work touches code that runs a subprocess, parses or
 loads untrusted input, reads or writes the filesystem, handles paths or
-symlinks, or alters the published surface. Two facets, both in scope:
+symlinks, or alters the published surface. Three facets, all in scope:
 
 - (a) code vulnerabilities — injection (SQL, argument, command), path
   traversal and symlink escape (CWE-59), unsafe writes, unbounded reads,

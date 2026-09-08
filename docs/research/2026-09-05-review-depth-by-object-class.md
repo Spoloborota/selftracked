@@ -86,7 +86,7 @@ Two conditions the data attaches to that saving:
 1. **A sweeping pre-publication round.** Once per story close, one FULL round with the security-and-leak and gitignored-paths lenses over *all* changed tracked prose documents together. All five leak-class findings came from exactly this shape of round, and it is what replaces the per-amendment rounds being dropped.
 2. **The tier must become verifiable.** Today 100 FULL declarations are backed by nothing (0 references to a round from any proposal; the count corrected 2026-09-08 from 98, a same-line-only tally — see §2). A tier in a proposal should carry either the round's identifier or an explicit "LIGHT — no round required, basis: `<class>`". Without that the gradation degenerates again, downward this time.
 
-Formally this is a revision of D-EP7 and travels the amendment flow (`.claude/CLAUDE.md:21`); it also touches `docs/v0-refactoring-testing-spec.md:377-394` if the scope exceeds phase 4, the standing lenses in `.claude/critic-lenses.md`, and non-negotiable 5 (`.claude/CLAUDE.md:38-42`). No accepted ADR governs review depth — neither document in `docs/decisions/` decides it — so nothing is superseded, though a change of this weight is naturally recorded as a new ADR.
+Formally this is a revision of D-EP7 and travels the amendment flow (`.claude/CLAUDE.md:21`); it also touches `docs/v0-refactoring-testing-spec.md:377-394` if the scope exceeds phase 4, the standing lenses in `.claude/critic-lenses.md`, and non-negotiable 5 (`.claude/CLAUDE.md:45-51`). No accepted ADR governs review depth — neither document in `docs/decisions/` decides it — so nothing is superseded, though a change of this weight is naturally recorded as a new ADR.
 
 ## Limits
 
