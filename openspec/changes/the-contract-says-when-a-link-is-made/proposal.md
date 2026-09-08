@@ -176,8 +176,8 @@ the skill, so every Before is the text those files carry today. This
 proposal rides **no** schema version: the pack's bump to 3 carries no edit
 from it.
 
-Not yet ratified.
+**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first).
 
 ## Ratification
 
-Pending the owner's ruling on the pack.
+Owner ruling 2026-09-08, by meaning: ratified as drafted, in pack order. Class confirmed full: the code obligations touch two usage strings and a scaffold test, so light is excluded by the misclass rule.

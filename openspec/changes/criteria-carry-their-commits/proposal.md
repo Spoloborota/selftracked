@@ -211,7 +211,7 @@ printed by `epic show` when set. The migration adds it empty: the tokens
 already embedded in evidence prose are not parsed, a later manual pass
 citing them instead. R5's population is unchanged
 (`criteria-carry-their-commits`, §5.4, §6.2; task **#292**, epic
-`schema-review`) (rev 3.142) → this revision.
+`schema-review`) (rev: next free) → this revision.
 ```
 
 The applier replaces `3.142` in both places with the number taken at line
@@ -277,8 +277,8 @@ proposal does not bump the version by itself and must not be applied
 outside that migration: its column is one obligation of `T_2`, not a
 migration of its own.
 
-Not yet ratified.
+**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first).
 
 ## Ratification
 
-Pending the owner's ruling on the pack.
+Owner ruling 2026-09-08, by meaning: ratified as drafted, in pack order.

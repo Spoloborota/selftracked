@@ -33,7 +33,7 @@ stored value is fetched per entity, so the fields print there, unclipped
 and only when non-empty. No column, CHECK or write door changes; the read
 side stops discarding what it already selects from.
 
-Owner ruling, `selftracked show 292` (2026-09-07, recorded by meaning):
+Owner ruling, `strk show 292` (2026-09-07, recorded by meaning):
 items 2, 7 and 10 of the schema-review are **settled by the data and need
 no ruling**. The sequencing ruling is #302 (owner order, 2026-09-07,
 recorded by meaning): the verb-level fixes for the settled items travel
@@ -128,7 +128,7 @@ the one read §11.2 tells agents not to make. `show` and `epic show` now
 render all three, each when non-empty, on the terms
 `show-surfaces-what-the-row-stores` set for a story's stored fields
 (`show-prints-the-gate-and-the-block`, §6.2; task **#292**, epic
-`schema-review`) (rev 3.142) → this revision.
+`schema-review`) (rev: next free) → this revision.
 ```
 
 ### Edit 4 — `docs/v0-test-design.md` §8.2, new `TC-OBS` rows
@@ -222,8 +222,8 @@ stays at `Version = 2`; the pack's schema-touching proposals ride the
 bump to 3 through the shared migration `T_2`, coordinated by the pack
 index, and this one is independent of it.
 
-Not yet ratified.
+**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first).
 
 ## Ratification
 
-Pending the owner's ruling on the pack.
+Owner ruling 2026-09-08, by meaning: ratified as drafted, in pack order.

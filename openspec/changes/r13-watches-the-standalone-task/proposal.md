@@ -221,7 +221,7 @@ epic-scoped task's narrative living in its epic's own trail, and `create`
 gains an optional `--home` that seats the link in the same transaction
 for the class the rule still watches
 (`r13-watches-the-standalone-task`, §5.8, §6.2, §7; task **#292**, epic
-`schema-review`) (rev 3.142) → this revision.
+`schema-review`) (rev: next free) → this revision.
 ```
 
 ### Edit 8 — `docs/v0-test-design.md` — amended rows and new cases
@@ -293,7 +293,7 @@ authorized until ratification, and no Go is written here.
 - Gates to re-run after applying: `make build`, `make vet`, `make test`,
   `make lint`, `make check-test-design`, `make check-doc-links`,
   `make test-e2e`; `make gates` is the superset a stage close needs.
-  `selftracked verify` on this repository is expected to drop from every
+  `strk verify` on this repository is expected to drop from every
   OPEN task (32 advisories as of dump 065c594404d1) to the 13 standalone
   ones.
 
@@ -310,19 +310,15 @@ Edit 2 as `stories-link-their-artifacts` (order 5) leaves the `role='home'`
 comment, that proposal deliberately leaving R13's predicate untouched so
 this edit is the single place it narrows.
 
-The item's ruling calls it a verb-level fix needing no schema change, and
-the options research sized it **light**; that sizing is corrected here
-because `openspec/README.md`'s rule is explicit — a light proposal whose
-applying commit touches code or tests was misclassed, and this one
-touches `internal/verify/rules_fs.go`, `internal/verb/tasks.go` and their
-tests. The proposal rides **no** schema version — it is landable before
-the bump, per #302 — and `internal/schema/schema.go:28` stays at
-`Version = 2`; the pack's schema-touching proposals ride the bump to 3
-through the shared migration `T_2`, coordinated by the pack index, and
-this one is independent of it.
+Sized **light** by the options research, corrected to full by
+`openspec/README.md`'s misclass rule: it touches
+`internal/verify/rules_fs.go`, `internal/verb/tasks.go` and their tests.
+Rides **no** schema version (landable before the bump, per #302);
+`internal/schema/schema.go:28` stays at `Version = 2`, the shared
+migration `T_2` being the pack index's.
 
-Not yet ratified.
+**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first).
 
 ## Ratification
 
-Pending the owner's ruling on the pack.
+Owner ruling 2026-09-08, by meaning: ratified as drafted, in pack order. Item 7: the dissolved fork stands as the ruling; re-examined under #297.

@@ -329,8 +329,8 @@ to 3, so it lands only after that proposal. The spec's revision-history
 entry covering both halves is that proposal's Edit 4; this change adds no
 entry of its own.
 
-Not yet ratified.
+**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first).
 
 ## Ratification
 
-Pending the owner's ruling on the pack.
+Owner ruling 2026-09-08, by meaning: ratified as drafted, in pack order.

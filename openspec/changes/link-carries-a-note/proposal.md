@@ -180,7 +180,7 @@ fully unreachable columns in the schema. `link` gains an optional
 that call creates the artifact row, and `show`'s forward artifact line
 prints a non-empty note after the role. No column, constraint or schema
 version changes (`link-carries-a-note`, §6.2; task **#292**, epic
-`schema-review`) (rev 3.142) → this revision.
+`schema-review`) (rev: next free) → this revision.
 ```
 
 ### Code obligations
@@ -260,8 +260,8 @@ the pack index; this one adds, drops and alters no column and therefore
 neither needs nor blocks that migration, and can be applied before or after
 it.
 
-Not yet ratified.
+**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first).
 
 ## Ratification
 
-Pending the owner's ruling on the pack.
+Owner ruling 2026-09-08, by meaning: ratified as drafted, in pack order. The change to show's output is within the ruling on item 3: a note column that stays must be readable somewhere.

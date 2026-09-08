@@ -338,7 +338,7 @@ blocked-question correlation, which stops being conventional, so §17's
 deferral of a schematic task↔story link is lifted in full; existing rows
 migrate NULL and are attributed by hand
 (`tasks-carry-their-story`, §5.5, §6.2, §11.2, §17; task **#292**, epic
-`schema-review`) (rev 3.142) → this revision.
+`schema-review`) (rev: next free) → this revision.
 ```
 
 ### Code obligations
@@ -383,8 +383,8 @@ Schema version: this change rides the S2 pack's shared bump of
 `internal/schema/schema.go:28` from 2 to 3 through the one `T_2` transform;
 it defines no version of its own.
 
-Not yet ratified.
+**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first).
 
 ## Ratification
 
-Pending the owner's ruling on the pack.
+Owner ruling 2026-09-08, by meaning: ratified as drafted, in pack order. Item 1: column plus convention satisfies the ruling.

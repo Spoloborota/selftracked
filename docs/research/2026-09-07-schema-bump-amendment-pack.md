@@ -116,6 +116,20 @@ the `story_artifacts` table 5 adds and so lands only after 5.
 
 ## 5. Questions for the owner at ratification
 
+*Answered 2026-09-08 (owner ruling, by meaning; the workings are the
+session's research, not republished): (a) full — the code obligations
+exclude light under `openspec/README.md`'s misclass rule; (b) the
+dissolved-fork finding stands as the ruling on item 7, to be re-examined
+under task #297 of epic `prior-alignment` once the priors are measured;
+(c) within the ruling — a note column that stays must be readable;
+(d) satisfies the ruling, which named the column and no reverse column.
+The pack is ratified as drafted; each proposal's Status and Ratification
+sections record it. Two mechanical corrections landed with the
+ratification: the revision-history blocks name no number (`rev: next
+free`, per `openspec/README.md` "Revision number") and two command
+examples spell `strk`.*
+
+
 - **(a) Proposal 8's size class.** Ruling on items 5+6 called the change
   *light*; the proposal's own Status redeclares it *full* under
   `openspec/README.md`'s misclass rule (the scaffold template, its golden
@@ -143,6 +157,7 @@ the `story_artifacts` table 5 adds and so lands only after 5.
 
 ## 6. What happens after ratification
 
-The postponed FULL critic round (**#277**) runs first — every proposal's
-own Status names review tier FULL. Application then follows §2's order,
+The postponed FULL critic round runs first — round R5, task **#307**
+under umbrella #277 (`docs/research/2026-09-08-critic-round-plan.md`);
+every proposal's own Status names review tier FULL. Application then follows §2's order,
 `make gates` between each, the shared bump (§3) landing with proposal 5.

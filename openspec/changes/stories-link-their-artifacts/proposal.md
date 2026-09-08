@@ -204,8 +204,8 @@ Schema version: this change rides the S2 pack's shared bump of
 `internal/schema/schema.go:28` from 2 to 3 through the one `T_2` transform;
 it defines no version of its own.
 
-Not yet ratified.
+**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first).
 
 ## Ratification
 
-Pending the owner's ruling on the pack.
+Owner ruling 2026-09-08, by meaning: ratified as drafted, in pack order.
