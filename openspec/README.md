@@ -18,3 +18,10 @@ applying commit's title:
 
 A light proposal whose applying commit touches code or tests was
 misclassed: redo it as full.
+
+## Revision number
+
+A proposal's revision-history edit names no number: it writes "the next
+free revision" and the applying commit assigns the number from the spec's
+Status line at that moment, in both places. Two drafts written the same
+day otherwise claim the same number.
