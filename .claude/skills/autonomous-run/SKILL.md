@@ -82,7 +82,8 @@ no story that can proceed.
 ## 5. Exit
 
 1. Bookkeeping commit of the refreshed dump and `STATE.md`, staged by
-   exact path; commit messages carry no trailer and no session link.
+   exact path; a harness's attribution lines may stay in the message
+   (`.claude/CLAUDE.md`, Conventions).
 2. One report to the owner, in the owner's language, grouped by stream:
    what landed (commits), what stopped and on which rule, every
    surviving fork with worked options and a recommendation, and the

@@ -20,18 +20,35 @@ class is uncertain, the tier goes up, never down.
 | MEDIUM | two lenses: the domain lens and security-and-leak | normative contract text — a rule, a threshold, a refusal text, an acceptance criterion, a tier or procedure definition |
 | LIGHT | no round: the pre-commit checks plus the lead agent's own read | a wording clarification that changes no rule, threshold or criterion |
 
-Three rules make the grading real. (a) A sweeping FULL round over all
+Five rules make the grading real. (a) A sweeping FULL round over all
 changed tracked prose precedes any publication and, for the prose it
 covers, replaces the per-amendment LIGHT and MEDIUM rounds, which no
 longer hold there, and it is where leak-class findings are caught; a
 sweep that has been held is recorded as a dated document under
 `docs/research/`, so a reader of tracked files alone can tell whether it
-has run. (b) The tier is verifiable:
-a proposal's status names the round's dated outcome document under
-`docs/research/`, or states "LIGHT, no
-round, class = <object class>". (c) "Tier" is this repository's word for the
-pre-round choice; "profile" stays the `critic-ledger` plugin's word for how
-deep a running round verifies. Decided by ADR 0003; evidence in
+has run. The sweep starts on the owner's word and runs before the owner
+publishes; an agent never initiates it and never publishes
+(non-negotiable 6). (b) The tier is verifiable: a proposal's status names
+the round's dated outcome document under `docs/research/`, states "LIGHT,
+no round, class = <object class>", or, for prose the sweep of rule (a)
+covers, states "<tier>, round replaced by the sweep of rule (a)" and names
+the sweep's dated outcome document once the sweep has run. (c) "Tier" is
+this repository's word for the pre-round choice; "profile" stays the
+`critic-ledger` plugin's word for how deep a running round verifies. (d) A
+MEDIUM round's domain lens is one of
+exactly three: normative consistency (the object does not contradict its
+own other stated homes), domain correctness (the rule, threshold, refusal
+text or acceptance criterion is substantively right for what it gates), or
+citation accuracy (every citation the object rests on resolves at HEAD and
+supports the claim); security-and-leak stays the fixed second lens. This
+closed list overrides the plugin's per-object derivation of a lens set, as
+the fixed lens count of a MEDIUM round already does. (e) An edit to a rule
+home of this tier rule — this file, the non-negotiables and Conventions of
+`.claude/CLAUDE.md`, `openspec/README.md`, the ADRs — is graded by these
+same rules, from 2026-09-09 forward and not retroactively; such an edit
+takes a round of its own or rides the next sweep of rule (a). Decided by
+ADR 0003 and, for (a)'s trigger, (b)'s outcome document, (d) and (e),
+by ADR 0004; evidence in
 `docs/research/2026-09-05-review-depth-by-object-class.md`.
 
 ## 1. security-and-leak (every round)

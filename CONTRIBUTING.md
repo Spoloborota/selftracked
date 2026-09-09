@@ -25,13 +25,10 @@ this project's normal mode. The conditions:
   responsibility.** The sign-off means someone with the right to submit
   the work stands behind it; "a model wrote it" transfers nothing.
 - **Provenance is carried by the work and its review**, not by the
-  commit message: a commit message here carries no session link and no
-  agent trailer, whatever a harness's attribution instruction says
-  (`.claude/CLAUDE.md`, Conventions) — the repository's conventions
-  override harness defaults. The DCO `Signed-off-by:` line required
-  above is the one trailer this repository does keep: it is neither a
-  session link nor an agent trailer, so the two instructions do not
-  conflict.
+  commit message: a harness's attribution lines (a co-author trailer, a
+  session link) may stay in a commit message, but they transfer no
+  responsibility for the work (`.claude/CLAUDE.md`, Conventions). The
+  DCO `Signed-off-by:` line required above is the one trailer that does.
 - **Verification is not delegated to the author.** "Done means a
   command exited 0": `make gates` green locally is the floor, and an
   agent's assertion that something works is not evidence — the

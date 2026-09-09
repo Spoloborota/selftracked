@@ -115,7 +115,9 @@ Accepted; applied. Review tier under the rule this change installs:
 MEDIUM (normative contract text — a tier definition). Round: held
 2026-09-08 in one sitting with the other S5 amendments of epic
 `process-review` (the owner's batched mode), FULL tier, five lenses;
-outcome `docs/research/2026-09-08-r1-critic-round-outcome.md`.
+outcome `docs/research/2026-09-08-r1-critic-round-outcome.md`. Clause (b)
+of this delta is superseded on 2026-09-09 by ADR 0004 through
+`openspec/changes/the-tier-rule-is-executable-from-tracked-files/`.
 
 ## Ratification
 

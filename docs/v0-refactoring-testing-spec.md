@@ -1,6 +1,6 @@
 # selftracked v0 — refactoring & testing specification and phase-4 execution plan
 
-Revision 2, 2026-08-10. The deliverable of epic `stabilization` criterion 5
+Revision 3, 2026-09-09. The deliverable of epic `stabilization` criterion 5
 (story S7): the phase-4 specification that settles implementation
 governance, the ordered bug-fix queue, the testability refactoring, and
 the acceptance wiring. Inputs: `docs/v0-test-design.md` (1564 cases, four
@@ -374,26 +374,21 @@ mechanical and the suite green throughout:
   re-class + paired today-truth rows updated (§5's paired-case clause)
   in one reviewed change; batches group review and ordering, not
   commits.
-- **Review tiers.** Three tiers, defined here in place: **FULL** —
-  verification commands, a fresh-context reviewer, and the full review
-  checklist; mandatory for the batch-story closes of B1 and B2 and for
-  the close audit. **MEDIUM** — verification commands plus one
-  fresh-context reviewer, without the full checklist. **LIGHT** —
-  verification commands only, no reviewer. The vocabulary is restated
-  from the bootstrap execution plan §5, which froze at S10 close as a
-  historical record; THIS specification is the live authority for
-  phase-4 tiers, and the three names are written in upper case
-  throughout. Applied: B1 and B2 land under FULL — a fresh-context critic
-  round per the `critic-ledger` plugin, which on 2026-08-13 replaced the
-  retired `.claude/rules/critic-protocol.md`, with the standing
-  security-and-leak lens; B3–B6 land under MEDIUM — a fresh-context reviewer
-  re-running the verification commands. No batch lands under
-  LIGHT: a batch that gets a reviewer pass at all is MEDIUM by
-  definition, and the third tier is stated for completeness. Stories
-  S1 and S8 (infrastructure) take MEDIUM; S9 (epic-close audit) takes
-  FULL. For work after 2026-09-05 the tier follows the riskiest object
-  class the change touches (ADR 0003, `.claude/critic-lenses.md` §0); the
-  phase-4 assignments above stand as recorded.
+- **Review tiers.** The tier of a change follows the riskiest object class
+  it touches (ADR 0003; the table and its rules in
+  `.claude/critic-lenses.md` §0), and the three names FULL, MEDIUM and
+  LIGHT mean what that table says: a full panel, two lenses, no round.
+  Phase 4 was reviewed before that rule under a definition by reviewer
+  presence, kept here as a historical record only and not as a live
+  definition: FULL — verification commands, a fresh-context reviewer and
+  the full review checklist (the batch-story closes of B1 and B2, and S9,
+  the epic-close audit; B1 and B2 ran as a fresh-context critic round per
+  the `critic-ledger` plugin, which on 2026-08-13 replaced the retired
+  `.claude/rules/critic-protocol.md`, with the standing security-and-leak
+  lens); MEDIUM — verification commands plus one fresh-context reviewer
+  (B3–B6, S1 and S8); LIGHT — verification commands only, no reviewer (no
+  batch). The vocabulary came from the bootstrap execution plan §5, frozen
+  at S10 close. Those phase-4 assignments stand as recorded.
 - **Done means a command exited 0** (non-negotiable 3): every story's
   worklog cites `make gates` and the suite run; the reviewer re-runs
   both from a fresh context.
@@ -433,3 +428,8 @@ mechanical and the suite green throughout:
   tier, seam or acceptance clause changed, and the ratified rev-1
   contract stands; the id is annotated rather than deleted so the queue
   still accounts for every task it was written with.
+- Revision 3 (2026-09-09, epic `process-review`, story S5's queue
+  rulings): the §6 "Review tiers" bullet states the current rule (ADR
+  0003, tier by riskiest object class) first, keeping the phase-4
+  reviewer-presence definitions as history only. No batch membership,
+  order, seam or acceptance clause changed; no tier assignment is renamed.
