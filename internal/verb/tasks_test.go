@@ -813,7 +813,13 @@ func TestEditAppendNoteGrowsTheStoredNote(t *testing.T) {
 	t.Run("the event detail keeps both operands bounded", func(t *testing.T) {
 		t.Parallel()
 
-		old := strings.Repeat("x", editPrefix+5)
+		// A SHORT stored note under a long appended text: the separator and
+		// the first appended runes land INSIDE the 40-rune window, so the two
+		// halves of the detail differ. Operands long on both sides truncate to
+		// the same prefix and cannot tell the new note from the old one.
+		const oldRunes = 10
+
+		old := strings.Repeat("x", oldRunes)
 		db := noteTaskDB(t, old)
 		var events []Event
 		var got string
@@ -837,7 +843,8 @@ func TestEditAppendNoteGrowsTheStoredNote(t *testing.T) {
 		if len(events) != 1 {
 			t.Fatalf("edit returned %d rows, want 1", len(events))
 		}
-		want := "note: " + strings.Repeat("x", editPrefix) + "…→" + strings.Repeat("x", editPrefix) + "…"
+		want := "note: " + old + "→" + old + " --- " +
+			strings.Repeat("y", editPrefix-oldRunes-len(" --- ")) + "…"
 		if events[0].Detail != want {
 			t.Errorf("detail is\n %q\nwant\n %q", events[0].Detail, want)
 		}

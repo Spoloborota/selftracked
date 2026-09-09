@@ -1059,8 +1059,8 @@ func screenSetStatus(id int64, cur, target, note string) error {
 //
 // It stands FIRST among this verb's screens: a token that is not a status at
 // all is the least contingent fact about the invocation, so it outranks the
-// LABEL edge, the reopen edge and the note screens — the same order
-// `checkStatusFilter` takes ahead of `checkLabelFilter` (:783-786,
+// reopen edge, the LABEL edge and the note screens — the same order
+// `checkStatusFilter` takes ahead of `checkLabelFilter` (whose comment says
 // "vocabulary first, combination second"). It runs AFTER `scanTask`, so the
 // missing-row door keeps its `not-found`, exactly as `park`'s did when its
 // own pre-check landed.
@@ -1790,8 +1790,6 @@ func editStory(ctx context.Context, tx *sql.Tx, r ref.Ref, f editFields) ([]Even
 	}}, nil
 }
 
-// validateEdit gates the task half's flag combinations. `--title`'s text is
-// screened by editFields.validate, which runs ahead of every branch.
 // screenEditNotes screens the task branch's TWO note doors — the amendment
 // `edit-gains-append-note` (task #272) made `--note` a pair — and refuses
 // the pair supplied together.
@@ -1820,6 +1818,8 @@ func screenEditNotes(note, appendNote string) error {
 	return nil
 }
 
+// validateEdit gates the task half's flag combinations. `--title`'s text is
+// screened by editFields.validate, which runs ahead of every branch.
 func validateEdit(r ref.Ref, title, note, appendNote, epic string, detach bool) error {
 	_ = r
 	if err := screenEditNotes(note, appendNote); err != nil {

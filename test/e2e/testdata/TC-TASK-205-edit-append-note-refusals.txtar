@@ -49,7 +49,7 @@ stderr '"code":"usage"'
 stderr '\-\-append-note'
 stderr 'do not apply to an epic'
 
-# Nothing was written by any of the six: the column still carries what
+# Nothing was written by any of the five: the column still carries what
 # `--note` put there.
 expectexit 0 strk show 1 --json
 stdout '"note":"stored"'
