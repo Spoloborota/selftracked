@@ -225,16 +225,18 @@ document's own convention.
 
 ## Status
 
-**ACCEPTED 2026-09-06; applied — see the applying commit.** The FULL
-round is batched with the S5 sitting (task **#277**). Size class: **full** — the applying commit touches code
-and tests, which `.claude/CLAUDE.md` non-negotiable 1 states is a misclass
-for a light proposal.
+**ACCEPTED 2026-09-06; applied — see the applying commit.** Size class:
+**full** — the applying commit touches code and tests, which
+`.claude/CLAUDE.md` non-negotiable 1 states is a misclass for a light
+proposal.
 
 Review tier under `.claude/critic-lenses.md` §0: **FULL** — the change
 touches normative contract text (MEDIUM) and its applying commit touches
 code and tests (that row's "code, scripts, hooks"), and the tier follows
-the riskiest class, never down. Its ledger path is recorded here when the
-round runs.
+the riskiest class, never down. The FULL round was held on 2026-09-09 as
+critic round R2 (task **#304**, run 2026-09-09-120806-r2-small-fix-batch);
+its outcome is recorded in
+`docs/research/2026-09-09-r2-critic-round-outcome.md`.
 
 Applying this proposal touches files beyond the spec text:
 

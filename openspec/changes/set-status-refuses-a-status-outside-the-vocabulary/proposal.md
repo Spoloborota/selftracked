@@ -269,10 +269,10 @@ whose applying commit touches code or tests was misclassed: redo it as full."
 This one touches `internal/verb/tasks.go`, two test files, the spec, the test
 design and the entity-state reference. Review tier **FULL** —
 `.claude/critic-lenses.md` §0: the tier follows the riskiest object class
-touched, here **code**, which §0's table places at FULL; the round's ledger
-path is recorded here when the round runs; the round is batched with the
-S5 sitting (task **#277**), the way every FULL-tier landing since ADR 0003
-has been.
+touched, here **code**, which §0's table places at FULL. The FULL round was
+held on 2026-09-09 as critic round R2 (task **#304**, run
+2026-09-09-120806-r2-small-fix-batch); its outcome is recorded in
+`docs/research/2026-09-09-r2-critic-round-outcome.md`.
 
 Task **#285** ("`set-status` leaks a raw SQLite extended code for an
 out-of-vocabulary target status"). Status: **ACCEPTED 2026-09-06; applied — see the

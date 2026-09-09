@@ -308,8 +308,9 @@ commit touches code and tests, which disqualifies `light`
 
 Review tier under `.claude/critic-lenses.md` §0: **FULL** — the riskiest class
 touched is code (`internal/verb/pipeline.go`), above the MEDIUM of the
-normative §3.1 text; the ledger path is recorded here when the round runs; the round is
-batched with the S5 sitting (task **#277**).
+normative §3.1 text. The FULL round was held on 2026-09-09 as critic round
+R2 (task **#304**, run 2026-09-09-120806-r2-small-fix-batch); its outcome
+is recorded in `docs/research/2026-09-09-r2-critic-round-outcome.md`.
 
 Files beyond the spec text: `docs/v0-test-design.md` (Edits 4–8),
 `internal/verb/pipeline.go` (Edit 9), `internal/verb/read_instant_test.go`

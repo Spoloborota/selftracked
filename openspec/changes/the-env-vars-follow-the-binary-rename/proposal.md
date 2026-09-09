@@ -255,10 +255,9 @@ ruled (below); the edits above have been made, at spec revision 3.138
 
 **Review tier: FULL**, by `.claude/critic-lenses.md` §0 — the riskiest
 object class the change touches is code, scripts and hooks, all three of
-which sit in the FULL row. The round is **batched into the pending S5
-sitting, task #277**, which is already holding the process amendments'
-FULL round for the next `critic-ledger` release; this proposal's ledger
-path is recorded in this Status section when that round closes.
+which sit in the FULL row. The FULL round was held on 2026-09-09 as critic
+round R2 (task **#304**, run 2026-09-09-120806-r2-small-fix-batch); its
+outcome is recorded in `docs/research/2026-09-09-r2-critic-round-outcome.md`.
 
 **Gates the applier must run green before the commit:** `make
 check-hook-fence` (§9's block against the template), `make check-copies`

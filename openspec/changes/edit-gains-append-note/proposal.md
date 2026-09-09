@@ -224,9 +224,10 @@ Size class: **full** (at most 16 KB) — it is new grammar on §6.2's `edit`
 row and it touches code and tests, which a light proposal may not.
 
 Review tier: **FULL** per `.claude/critic-lenses.md` §0 — the change touches
-code, and the tier follows the riskiest object class. The round is
-**batched with the S5 sitting, task #277**; its ledger path is recorded here
-when the round runs.
+code, and the tier follows the riskiest object class. The FULL round was
+held on 2026-09-09 as critic round R2 (task **#304**, run
+2026-09-09-120806-r2-small-fix-batch); its outcome is recorded in
+`docs/research/2026-09-09-r2-critic-round-outcome.md`.
 
 Applying commit title names the size class and this amendment
 (`edit-gains-append-note`). Gates: `make gates`, which includes
