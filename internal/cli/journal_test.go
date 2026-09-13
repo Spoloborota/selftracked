@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/telemetry"
 )
 
 // journalRegistry is the frame's fixture: one verb that succeeds and one
@@ -190,5 +191,175 @@ func TestABrokenJournalChangesNothing(t *testing.T) {
 	}
 	if n := len(journalLines(t)); n != 1 {
 		t.Fatalf("the broken run appended anyway: %d record(s)", n)
+	}
+}
+
+// journalSalt is the instance salt a tracker's first `prime` would have
+// created. The enabled run, and every condition but the salt's own, start
+// from a tracker that carries it, so two runs differ in the condition alone.
+const journalSalt = "0123456789abcdefdeadbeefcafef00d"
+
+// journalCapBytes restates internal/telemetry's unexported per-file hard
+// cap. A cap raised there fails the hard-cap case loudly — the writer then
+// appends — rather than letting it pass without reaching the cap.
+const journalCapBytes = 8 << 20
+
+func journalSaltPath() string { return filepath.Join(".selftracked", "instance.salt") }
+
+// journalSalted is journalTracker plus the instance salt.
+func journalSalted(t *testing.T) {
+	t.Helper()
+
+	journalTracker(t)
+	if err := os.WriteFile(journalSaltPath(), []byte(journalSalt+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// journalDataless asserts that the journal holds no record: no day file, no
+// gzipped day and no prune stamp, whichever UTC day the writer would have
+// used. The off marker is not data, so it does not count.
+func journalDataless(t *testing.T) {
+	t.Helper()
+
+	files, err := telemetry.DataFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 0 {
+		t.Fatalf("a disabled journal still took data: %v", files)
+	}
+}
+
+// TestEveryOtherFailOpenPathChangesNothing is §6.1's fail-open rule at the
+// surface it protects, for the paths TestABrokenJournalChangesNothing does
+// not reach: the three off switches, a working directory without a tracker,
+// a tracker without its instance salt, and a day file at the hard cap. Each
+// case runs the same invocation through the dispatcher twice — first in a
+// salted tracker with the journal enabled, then under the condition in a
+// fresh working directory — and requires the exits to be equal and the
+// stdouts byte-identical, while the journal shows what the condition leaves.
+func TestEveryOtherFailOpenPathChangesNothing(t *testing.T) {
+	// capped is the day file the hard-cap case filled, named once so a UTC
+	// midnight between its preparation and its check cannot rename it.
+	var capped string
+	for _, tc := range []struct {
+		name string
+		// prepare makes the condition's working directory the process's own.
+		prepare func(t *testing.T)
+		// outcome asserts what the journal holds after the condition's run.
+		outcome func(t *testing.T)
+	}{
+		{
+			name: "DO_NOT_TRACK set",
+			prepare: func(t *testing.T) {
+				t.Helper()
+				journalSalted(t)
+				t.Setenv("DO_NOT_TRACK", "1")
+			},
+			outcome: journalDataless,
+		},
+		{
+			name: "STRK_NO_JOURNAL set",
+			prepare: func(t *testing.T) {
+				t.Helper()
+				journalSalted(t)
+				t.Setenv("STRK_NO_JOURNAL", "1")
+			},
+			outcome: journalDataless,
+		},
+		{
+			name: "the persisted off marker",
+			prepare: func(t *testing.T) {
+				t.Helper()
+				journalSalted(t)
+				if err := telemetry.TurnOff(); err != nil {
+					t.Fatal(err)
+				}
+			},
+			outcome: journalDataless,
+		},
+		{
+			name: "an untracked working directory",
+			prepare: func(t *testing.T) {
+				t.Helper()
+				t.Chdir(t.TempDir())
+			},
+			outcome: func(t *testing.T) {
+				t.Helper()
+				if _, err := os.Stat(journalDir()); !os.IsNotExist(err) {
+					t.Fatalf("the writer created %s outside a tracker (stat err: %v)", journalDir(), err)
+				}
+			},
+		},
+		{
+			name:    "a tracker without the instance salt",
+			prepare: journalTracker,
+			outcome: func(t *testing.T) {
+				t.Helper()
+				// The record is still written, so the salt's absence below is
+				// the writer's restraint and not a writer that never ran.
+				if n := len(journalLines(t)); n != 1 {
+					t.Fatalf("the unsalted run wrote %d record(s); want 1", n)
+				}
+				if _, err := os.Stat(journalSaltPath()); !os.IsNotExist(err) {
+					t.Fatalf("the journal created the instance salt (stat err: %v)", err)
+				}
+			},
+		},
+		{
+			name: "a day file at the hard cap",
+			prepare: func(t *testing.T) {
+				t.Helper()
+				journalSalted(t)
+				if err := os.MkdirAll(journalDir(), 0o750); err != nil {
+					t.Fatal(err)
+				}
+				capped = journalDay()
+				f, err := os.OpenFile(capped, os.O_WRONLY|os.O_CREATE, 0o600)
+				if err != nil {
+					t.Fatal(err)
+				}
+				// Sparse: the cap is about the size the writer sees, not about
+				// bytes this test has to produce.
+				if err := f.Truncate(journalCapBytes); err != nil {
+					t.Fatal(err)
+				}
+				if err := f.Close(); err != nil {
+					t.Fatal(err)
+				}
+			},
+			outcome: func(t *testing.T) {
+				t.Helper()
+				st, err := os.Stat(capped)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if st.Size() != journalCapBytes {
+					t.Fatalf("the writer appended past the cap: %d bytes", st.Size())
+				}
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			journalSalted(t)
+			var enabled, enabledErr strings.Builder
+			enabledCode := cli.Run(journalRegistry(t), &cli.Env{Stdout: &enabled, Stderr: &enabledErr}, []string{"calm"})
+			if n := len(journalLines(t)); n != 1 {
+				t.Fatalf("the enabled run wrote %d record(s); want 1", n)
+			}
+
+			tc.prepare(t)
+			var got, gotErr strings.Builder
+			gotCode := cli.Run(journalRegistry(t), &cli.Env{Stdout: &got, Stderr: &gotErr}, []string{"calm"})
+
+			if gotCode != enabledCode {
+				t.Fatalf("exit %d with the journal enabled, %d under %s", enabledCode, gotCode, tc.name)
+			}
+			if got.String() != enabled.String() {
+				t.Fatalf("stdout differs: %q with the journal enabled, %q under %s", enabled.String(), got.String(), tc.name)
+			}
+			tc.outcome(t)
+		})
 	}
 }
