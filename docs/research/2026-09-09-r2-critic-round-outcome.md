@@ -132,6 +132,16 @@ Neither finding is being asked to be undone or defended further — both
 wait purely on the owner's signature, which this round's rule reserves
 for security-class rows regardless of how the reasoning reads.
 
+Signed 2026-09-13. The owner signed the refusal of both rows on
+2026-09-13; each terminal cell now carries the machine literal with the
+owner's own words quoted beside it, the recount printed the closable
+bucket with zero non-terminal rows, and the ledger state moved to
+closed on that date. The round's machine summary of 2026-09-09 stands
+unchanged as its measured record: a re-issue after the signature would
+have dropped the token and cost figures it carries, and the signature
+changes only two counts in it, two open rows becoming two refused rows.
+Everything else this document says about the round stands as written.
+
 ## Backlog and triage candidates
 
 Four items surfaced that this round's own non-goals kept it from
