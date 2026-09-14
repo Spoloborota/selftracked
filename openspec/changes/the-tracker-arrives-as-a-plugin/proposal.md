@@ -30,9 +30,10 @@ Status: **ACCEPTED 2026-09-06; not yet applied (written before the 16 KB size ca
 `plugin-distribution`, story S2 ("Decision record"), whose criterion 2 requires
 an ADR under `docs/decisions/` or a proposal under `openspec/changes/` ratified
 by the owner. Review tier FULL (plan §5, D-EP7 — mandatory for anything touching
-the spec); the FULL round is batched with the S5 sitting (task **#277**).
+the spec); the FULL round was postponed under task **#277** and is held for each
+part of this proposal as that part lands.
 
-Applied in part 2026-09-07 (#255, epic plugin-implementation S1): Edit 1, Edit 6 and the rename riders (README, Makefile, ci.yml, hook templates, goldens, test transcripts); Edits 2-5, 7-11 and the staged-adoption riders remain unapplied.
+Applied in part 2026-09-07 (#255, epic plugin-implementation S1): Edit 1, Edit 6 and the rename riders (README, Makefile, ci.yml, hook templates, goldens, test transcripts); Edits 2-5, 7-11 and the staged-adoption riders remain unapplied. The FULL round for Edit 1, Edit 6 and their rename riders was held on 2026-09-14 as critic round R4 (task **#306**, run 2026-09-14-005117-r4-binary-rename); its outcome is recorded in `docs/research/2026-09-14-r4-critic-round-outcome.md`. Edits 2-5 and 7-11 get their own round when they land.
 
 ## Why the spec is incomplete as written
 
