@@ -121,6 +121,13 @@ itself still sits outside the mutex in the code as it stands, and an
 owner who weighs that shape over the absence of a live path today could
 reopen this one too.
 
+Signed 2026-09-14. The owner signed the refusal of all three rows, S-1,
+S-2 and S-3, on 2026-09-14, after the closing signal that set out each
+refutation with its blind re-check. The three rows are now terminal as
+refused with the owner's signature, all twenty-one rows of the round are
+terminal, and the round's recount reports it closable; the round is
+closed on 2026-09-14.
+
 ## Backlog and triage candidates
 
 Two code shapes surfaced under NG-5 without being fixed: the
