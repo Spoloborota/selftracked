@@ -1,4 +1,4 @@
--- selftracked dump schema_version=2 tasks=325 artifacts=69 body_sha256=7fb218c6b4a7f722ced232b45dbbb6b0b3843fb016b8931caf6d918fafb83184
+-- selftracked dump schema_version=2 tasks=325 artifacts=70 body_sha256=d52a0aec6f34bd6dcb5c173e7754839675d17e815207af6464a9fa600ecd5d77
 -- selftracked schema, version 2.
 --
 -- Verbatim from the specification's §5. This file is the single compiled-in
@@ -1083,6 +1083,7 @@ INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (66, 'r
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (67, 'adr', '', '0004-the-tier-rule-is-executable-from-tracked-files.md', 0, '');
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (68, 'research', '', '2026-09-09-r1-queue-rulings.md', 0, '');
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (69, 'research', '', '2026-09-14-journal-first-analysis.md', 0, '');
+INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (70, 'research', '', '2026-09-14-persistent-journal-analysis-store-options.md', 0, '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (18, 1, 'grounding', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (61, 6, 'origin-research', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (213, 54, 'evidence', '');
@@ -1181,6 +1182,7 @@ INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('telemetry', 29,
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('telemetry', 30, 'evidence', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('telemetry', 62, 'evidence', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('telemetry', 69, 'evidence', '');
+INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('telemetry', 70, 'evidence', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('v0-bootstrap', 1, 'adr', '');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1, '2026-07-23T22:09:23Z', '#1', 'import', 'import OPEN (date:i)');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (2, '2026-07-23T22:09:23Z', '#2', 'import', 'import OPEN (date:i)');
@@ -2848,3 +2850,4 @@ INSERT INTO events (seq, at, entity, event, detail) VALUES (1663, '2026-09-14T21
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1664, '2026-09-14T21:08:02Z', '#325', 'create', 'show''s usage and the contract''s catalog line do not say show takes exactly one reference; note: Candidate 5, the weakest (n=3): 2 dispatcher refusals passed a second reference and 1 guessed --epic. Usage at internal/verb/tasks.go:307, catalog line PROMPT.md:217. Motivated by the first journal analysis (docs/research/2026-09-14-journal-first-analysis.md section 6, telemetry S3).');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1665, '2026-09-14T21:08:23Z', 'epic:telemetry', 'criteria', 'met 3: docs/research/2026-09-14-journal-first-analysis.md: first analysis over the journal window 2026-09-07T02:29:55Z to 2026-09-14T20:35:57Z (appendix B holds every query); section 6 lists five changes it motivated, filed as #321-#325');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1666, '2026-09-14T21:09:01Z', 'epic:telemetry/S3', 'story', 'done: b58f4c6..b58f4c6; gate: make gates exited 0 on the working tree committed as b58f4c6');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (1667, '2026-09-14T21:38:32Z', 'epic:telemetry', 'link', 'evidence research:2026-09-14-persistent-journal-analysis-store-options.md');
