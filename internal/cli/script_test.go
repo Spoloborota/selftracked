@@ -24,8 +24,8 @@ import (
 	"github.com/Spoloborota/selftracked/internal/verify"
 )
 
-// TestMain installs the real entrypoint under BOTH of its §6.1 names —
-// strk and the strk alias — so every script drives the actual
+// TestMain installs the real entrypoint under its one §6.1 name,
+// strk, so every script drives the actual
 // dispatcher end to end. The registry the scripts see is the fixture one:
 // the shipped catalog is empty until S5a, and the scripts exercise the
 // dispatcher's contract, which no future verb changes.
