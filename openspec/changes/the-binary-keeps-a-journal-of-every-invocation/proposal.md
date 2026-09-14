@@ -363,8 +363,10 @@ the golden and the installed copy).
 Review tier under `.claude/critic-lenses.md` §0: **FULL** — the change
 touches hooks and scaffold templates (that row's "code, scripts, hooks")
 as well as normative contract text (MEDIUM), and the tier follows the
-riskiest class. The round is postponed by the owner until the next
-`critic-ledger` release (#277); its ledger path is recorded here.
+riskiest class. The FULL round was held on 2026-09-13 and 2026-09-14 as
+critic round R3 (task **#305**, run 2026-09-13-231223-r3-telemetry-journal);
+its outcome is recorded in
+`docs/research/2026-09-14-r3-critic-round-outcome.md`.
 
 **Applying this proposal touches files beyond the spec text**:
 
