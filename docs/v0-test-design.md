@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 91, 2026-09-15.
+Revision 92, 2026-09-15.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1387,6 +1387,16 @@ count, so `criteria met -h` with zero positionals prints the page at exit 0.
 A new §6.4 adds the `TC-HELP` family: twelve `contract` rows adopted from
 the help design's test list with the amendment's four departures. §13's
 totals move to 1899 cases across 29 section prefixes.
+
+Revision 92 applies amendment `the-tracker-database-is-created-owner-only`
+(spec 3.145, task #329). §9 now states that `db.sqlite` lands at mode 0600
+however it comes to exist, and §5.3 registers the obligation as two
+`contract` rows: `TC-DB-77` pins the mode of the database `init` builds,
+`TC-DB-78` the mode of the one `load` puts in place — the §8.6 migration
+rebuild sharing that build and needing no row of its own. Both are
+`E-DB / Creation` cases, the producers that reach `current` from `absent`
+carrying their own cases by this card's preamble. No row is edited, deleted
+or reclassified. §13's totals move to 1901 cases across 29 section prefixes.
 
 
 ## 1. How to read this document
@@ -3203,6 +3213,8 @@ still use.
 
 | TC-DB-75 | E-DB / Invariants (a) — the read side's first statement | contract | unit | the negative control of amendment `a-durable-artifact-is-read-from-one-instant`: a reader that STARTS while a write verb holds the exclusive lock is unchanged by the fact that its pass now runs inside one transaction — `schema.BeginRead` either fails busy/locked itself or returns a transaction whose FIRST statement does, and neither reads through the lock. Asserted as a leg of the existing exclusive-lock gate, on the connection that already holds it, so the row costs no second `busy_timeout` wait. Without it, a transaction taken one statement earlier is exactly where the exit-2 `busy` contract of `TC-DB-68` would shift silently | spec:§3.1, #180 |
 | TC-DB-76 | E-DB / the schema's own teeth — `tasks_inreview_exit_note` at schema v2 | contract | unit | a raw `UPDATE` leaving IN-REVIEW with a WHITESPACE-ONLY `status_note` is refused by the trigger, an EMPTY one is still refused, and a real verdict is still admitted. The refusal is identified by the trigger's own RAISE text and not by "an error happened" — several other teeth on this table abort too — and the case is carried in the DDL package's own gate corpus as well, which is where the raw-UPDATE floor belongs. No verb's behaviour changes — the verb path has refused a blank verdict since rev 3.93 — what rose is the raw-UPDATE floor, and the edit could move only with the first §8.6 schema-version bump | spec:§5, spec:§8.6; #261 |
+| TC-DB-77 | E-DB / Creation — the database file's mode | contract | unit | empty directory → `init`'s build → `db.sqlite` is at mode 0600 whatever the process umask, the file being created owner-only before SQLite opens it rather than left to the umask | spec:§9; #329 |
+| TC-DB-78 | E-DB / Creation — the database file's mode | contract | unit | tracked dump → `load`'s build → the database it puts in place is at mode 0600 whatever the process umask, the temp file the build makes being the one SQLite fills and the one the rename lands. The §8.6 migration rebuild reaches the same `load.Build` and is pinned by this row, not by one of its own | spec:§8.6, spec:§9; #329 |
 
 ### 5.4 TC-SIDE — E-SIDECAR (the reference §7.4)
 
@@ -4659,13 +4671,13 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 91: **1899 cases** across 29 section prefixes —
-`contract` 1671, `char` 175, `regression` 53, and no `pending` row left.
+As of revision 92: **1901 cases** across 29 section prefixes —
+`contract` 1673, `char` 175, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
 | TC-EPIC | 178 | TC-SALT | 19 |
-| TC-CRIT | 89 | TC-DB | 76 |
+| TC-CRIT | 89 | TC-DB | 78 |
 | TC-STORY | 122 | TC-SIDE | 55 |
 | TC-WLOG | 54 | TC-SKIP | 23 |
 | TC-TASK | 205 | TC-HOOKS | 59 |

@@ -25,6 +25,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/rules"
 	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/skipmarker"
 )
 
 // Instance paths (§9). verify reads them; it writes nothing. STATE.md is a
@@ -34,7 +35,7 @@ const (
 	dbFile      = "db.sqlite"
 	dumpFile    = "dump.sql"
 	stateFile   = "STATE.md"
-	skipMarker  = "skip-pending"
+	skipMarker  = skipmarker.Name
 )
 
 // Partition is the §7 rule subset a run selects. The three are alternatives,
