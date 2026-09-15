@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.143 — for owner review.**
+Status: **DRAFT, revision 3.144 — for owner review.**
 
 ## Revision history
 
@@ -1738,7 +1738,18 @@ journal's own fields, the session key is recorded as a digest per §14's
 own rule, and §6.1's "nested exactly two levels" excepts the `cmd.flags`
 map
 (`journal-wording-matches-the-writer`, §6.1, §14; epic `telemetry`) (rev
-3.143) → this revision.
+3.143) → the journal never overwrites an archived day: a close claims
+the day file by rename and merges it into the archive as a further gzip
+member under a non-waiting lock, an append meets it on a shared lock, the
+two residual losses — an append out of lock retries, a platform or
+filesystem without locks — are stated, fail-open is scoped to the
+writer, §9's ignore coverage names the claim, lock and temporary files,
+`telemetry status` gains `capped` and neither creates the
+directory under an off switch nor calls an absent one writable, and
+`telemetry tail` states that it prints other invocations' typed values
+and salvages a damaged archive with a stderr notice
+(`the-journal-never-overwrites-an-archived-day`, §6.1, §6.2, §9; story
+S6, epic `telemetry`) (rev 3.144) → this revision.
 
 ## Markers and provenance
 
@@ -2725,10 +2736,26 @@ CREATE VIEW v_backlog AS
   backstop. **Storage** is
   `.selftracked/journal/`, gitignored (§9), one file per UTC day,
   gzipped once the day closes, capped per file, pruned by age, never
-  `fsync`ed. **Fail-open is absolute**: any journal failure — read-only
+  `fsync`ed. **An archived day is never overwritten**: a closing call
+  first claims the day file under a new name, so an append that starts
+  after the claim opens a new day file, and merges the claimed lines into
+  the day's archive as one more gzip member, under a lock no verb waits
+  for — a call that finds the close lock held, or a claim another call
+  holds locked, leaves that close to a later call, while a claim a killed
+  call left behind is merged by the next. An append takes a shared lock
+  on the file it opened, retried a bounded number of times and never
+  waited on, so a close never reads a file an append is still writing. Two
+  residual losses are accepted: an append that cannot take its lock in
+  time writes without it and can lose its line to a close in progress, and
+  where advisory file locks are unavailable — a platform without them, v0
+  targeting POSIX (§9), or a filesystem refusing them — the close claims
+  and merges without the lock, so an append racing a close, or two calls
+  closing the same day at once, can lose lines there. **Fail-open is
+  absolute for the writer**: any journal failure — read-only
   filesystem, full disk, permissions, a marshalling error — is
   swallowed, and no verb changes its exit code or its output because of
-  it; health is what `telemetry status` probes for. **Off
+  it; health is what `telemetry status` probes for. A damaged file met
+  while reading is reported by `telemetry tail` alone (§6.2). **Off
   switches**: `DO_NOT_TRACK` (any non-empty value), `STRK_NO_JOURNAL`
   and `telemetry off`. The journal is **not** a tracker row and **not**
   a tracked file, so the read-only verbs named above stay read-only in
@@ -2878,7 +2905,7 @@ predicate's own definition already draws.
 | `dump` / `load` | `dump [--stdout]` · `load [--force]` | §8. |
 | `verify` | `verify [--quiet] [--fast] [--install]` | §7. `--fast` and `--install` are two **partition selectors** and are alternatives: given together they are a verb-body refusal at exit 1, code `usage` (§6.1), naming the two partitions. |
 | `prime` | `prime` | §11.1 contract. |
-| `telemetry` | `telemetry status` · `on` · `off` · `path` · `clear` · `tail [--since REF] [--verb V] [--limit N]` | The journal's verb family (§6.1; amendment `the-binary-keeps-a-journal-of-every-invocation`; task **#252**). `status` reports whether the writer is enabled, what disabled it (`DO_NOT_TRACK`, `STRK_NO_JOURNAL`, `off`) and whether the directory is writable — probed by a zero-length append at the moment of asking, since a broken writer cannot report its own breakage; `on`/`off` set the persisted switch; `path` prints the journal directory; `clear` deletes the journal files after naming them; `tail` prints recent records, filtered — the journal is never read whole. Analysis happens in a **separate** SQLite database, never the tracker's own. None writes a tracker row; `on`, `off` and `clear` write per-machine gitignored state only. **Not** §17's deferred `stats`: that reports over tracker rows, this over invocations. |
+| `telemetry` | `telemetry status` · `on` · `off` · `path` · `clear` · `tail [--since REF] [--verb V] [--limit N]` | The journal's verb family (§6.1; amendment `the-binary-keeps-a-journal-of-every-invocation`; task **#252**). `status` reports whether the writer is enabled, what disabled it (`DO_NOT_TRACK`, `STRK_NO_JOURNAL`, `off`), whether the directory is writable — probed by a zero-length append at the moment of asking, since a broken writer cannot report its own breakage — and whether today's file has reached the per-file cap (`capped`), past which each record is dropped; under an off switch it never creates the journal directory, and a directory that does not exist reads as not writable; `on`/`off` set the persisted switch; `path` prints the journal directory; `clear` deletes the journal files after naming them; `tail` prints recent records, filtered — the journal is never read whole — as recorded: the values other invocations typed, refused invocations' included, which exist nowhere else. An archive it cannot fully decode yields every complete record before the damage and one notice line on stderr, at exit 0. Analysis happens in a **separate** SQLite database, never the tracker's own. None writes a tracker row; `on`, `off` and `clear` write per-machine gitignored state only. **Not** §17's deferred `stats`: that reports over tracker rows, this over invocations. |
 | `state` | `state` | Regenerates `STATE.md` (deterministic rendering: fixed sections, fixed ordering, last 10 events; R14 checks it matches the DB). |
 | `log` | `log <ref> [--limit N]` | Events for one entity. **An unknown reference is refused** (amendment `a-trail-reader-refuses-a-reference-that-names-nothing`): the verb resolves the reference against its own owning table — `tasks`, `epics`, `stories`, `artifacts` — before it reads the trail, and refuses the already-shipped `not-found` at exit 1 with nothing on stdout, the message `show` prints for that kind. An **empty trail at exit 0 is reserved for an entity that exists and has no events**, which is a real state: an imported epic that is not terminal, took no worklog rows and took no terminal story rows carries no per-epic events row at all (the `import` row above). The check is **existence, never a count** — an events-count test would refuse exactly that epic. Syntax is still checked first, so a malformed reference keeps its `usage` refusal and never opens the database. |
 | `gate` | `gate skip-mark` | Writes the gitignored `.selftracked/skip-pending` marker (called by the pre-commit skip path; no DB write mid-commit). The next write verb — or `load`, which is what runs after a divergence — converts the marker into a `gate-skip` events row; `verify` (incl. `--fast`, R15) reports a pending marker meanwhile. Honest limit: the marker is per-machine; a skip followed by *nothing* is visible only on the machine that skipped. |
@@ -3662,8 +3689,9 @@ The **journal directory is covered by one anchored directory pattern**,
 `/.selftracked/journal/`, carried by the generated `.gitignore` for the
 reason the staging patterns are listed one by one: a coverage that holds
 by prefix accident is one a later rename silently drops. It covers the
-daily files, their gzipped predecessors, the prune stamp and any
-analysis database placed there. **The repair route for an existing
+daily files, their gzipped predecessors, the claim, lock and temporary
+files a close leaves behind, the prune stamp and any analysis database
+placed there. **The repair route for an existing
 tracker is stated rather than discovered**: the merge appends only
 absent lines and the hooks are rewritten unconditionally on any `init`
 that proceeds, so a repository initialised before this amendment gains

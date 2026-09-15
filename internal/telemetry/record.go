@@ -31,9 +31,9 @@ const (
 	RowsAbsent = -1
 
 	// UnknownVerb is `cmd.verb` when the caller named a verb that does not
-	// exist. The mistyped token itself is deliberately NOT recorded: the
-	// journal says that a wrong token was typed, never which one, because a
-	// caller-authored token is unbounded text.
+	// exist. The tokens are recorded: `cmd.argv` rides exactly this case and
+	// the `usage` code (owner ruling J-2; the Argv field's comment below),
+	// because on a shape violation the tokens are the finding.
 	UnknownVerb = "<unknown>"
 
 	// NoVerb is `cmd.verb` when the caller named no verb at all.
@@ -107,7 +107,7 @@ type Record struct {
 func Begin() *Record {
 	return &Record{
 		ID:          newID(),
-		Start:       time.Now().UTC(),
+		Start:       now().UTC(),
 		Duration:    0,
 		Verb:        "",
 		Sub:         "",

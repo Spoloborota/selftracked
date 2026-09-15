@@ -155,7 +155,7 @@ After:
 > `telemetry tail` states that it prints other invocations' typed values
 > and salvages a damaged archive with a stderr notice
 > (`the-journal-never-overwrites-an-archived-day`, §6.1, §6.2, §9; story
-> S6, epic `telemetry`) (rev <the next free revision>) → this revision.
+> S6, epic `telemetry`) (rev 3.144) → this revision.
 
 The Status line (`docs/v0-spec.md:13`) takes the same number.
 
@@ -199,7 +199,12 @@ Drafted 2026-09-15; size class **full** (the applying commit touches code
 and tests, `openspec/README.md`). Review tier per
 `.claude/critic-lenses.md` §0: **FULL** (class = code), one critic round
 over the applied change, its outcome document under `docs/research/`.
+Independent verification before ratification: NOT ACCEPTABLE on the first
+draft, ACCEPTABLE on the revision, its findings applied. **ACCEPTED
+2026-09-15; applied** (spec 3.144) — see the applying commit. The FULL
+round is still to be held.
 
 ## Ratification
 
-Pending.
+Owner ruling 2026-09-15, by meaning: the proposal is ratified as drafted,
+and the implementation proceeds.

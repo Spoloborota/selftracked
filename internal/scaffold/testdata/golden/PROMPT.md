@@ -255,7 +255,8 @@ The catalog, with signatures:
   `gate skip-mark` · `import --file F [--format md-table|json] [--legacy]`
   · `telemetry status` · `telemetry on` · `telemetry off` ·
   `telemetry path` · `telemetry clear` ·
-  `telemetry tail [--since REF] [--verb V] [--limit N]` · `init`.
+  `telemetry tail [--since REF] [--verb V] [--limit N]` (prints other
+  invocations' typed values, refused ones included) · `init`.
 
 Configuration lives in `meta` rows edited only through `config`; there is
 no config file.

@@ -1,10 +1,15 @@
 package telemetry
 
 import (
+	"compress/gzip"
 	"encoding/json"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -274,13 +279,15 @@ func TestWriterCreatesNothingWithoutATracker(t *testing.T) {
 }
 
 // TestAClosedDayIsGzipped is §6.1's rotation: one file per UTC day, gzipped
-// once the day closes, the plain original removed.
+// once the day closes, the plain original removed. The clock is pinned past
+// the close grace, which a file planted a moment ago would otherwise be
+// inside.
 func TestAClosedDayIsGzipped(t *testing.T) {
 	tracker(t)
 	if err := os.MkdirAll(Dir(), dirMode); err != nil {
 		t.Fatal(err)
 	}
-	yesterday := time.Now().UTC().AddDate(0, 0, -1).Format(dayLayout)
+	yesterday := pinClock(t).AddDate(0, 0, -1).Format(dayLayout)
 	plain := filepath.Join(Dir(), yesterday+dataSuffix)
 	if err := os.WriteFile(plain, []byte("{\"old\":true}\n"), fileMode); err != nil {
 		t.Fatal(err)
@@ -405,4 +412,232 @@ func TestDigestIfSaltedNeverCreatesTheSalt(t *testing.T) {
 	if !ok || got != want {
 		t.Fatalf("DigestIfSalted = %q, %v; want %q, true", got, ok, want)
 	}
+}
+
+// pinClock pins the package clock an hour ahead of the wall clock and
+// returns the pinned instant. A planted file carries a wall-clock
+// modification time, so at the pinned instant it is already past the close
+// grace, and every day name a case derives from the instant stays fixed.
+func pinClock(t *testing.T) time.Time {
+	t.Helper()
+
+	at := time.Now().UTC().Add(time.Hour)
+	now = func() time.Time { return at }
+	t.Cleanup(func() { now = time.Now })
+
+	return at
+}
+
+// requireLocks skips a case that proves the lock handshake where advisory
+// locks are unavailable: off unix, or on a filesystem that refuses them.
+func requireLocks(t *testing.T) {
+	t.Helper()
+
+	f, err := os.Create(filepath.Join(t.TempDir(), "probe"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := tryLockShared(f)
+	_ = f.Close()
+	if got == lockUnavailable {
+		t.Skip("advisory locks are unavailable here")
+	}
+}
+
+func plant(t *testing.T, path, body string) {
+	t.Helper()
+
+	if err := os.WriteFile(path, []byte(body), fileMode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// archiveLines decodes a day's archive through the standard reader, every
+// member concatenated, independently of the package's own member walk.
+func archiveLines(t *testing.T, day string) []string {
+	t.Helper()
+
+	f, err := os.Open(filepath.Join(Dir(), day+dataSuffix+gzipSuffix))
+	if err != nil {
+		t.Fatalf("no archive for %s: %v", day, err)
+	}
+	defer func() { _ = f.Close() }()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatalf("the archive does not decode: %v", err)
+	}
+	b, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatalf("the archive does not decode to its end: %v", err)
+	}
+	var out []string
+	for line := range strings.SplitSeq(string(b), "\n") {
+		if strings.TrimSpace(line) != "" {
+			out = append(out, line)
+		}
+	}
+
+	return out
+}
+
+// noLeftovers asserts that a close left no plain file, claim or temporary
+// archive for the day behind.
+func noLeftovers(t *testing.T, day string) {
+	t.Helper()
+
+	entries, err := os.ReadDir(Dir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		name := e.Name()
+		claimDay, _, claimed := claimParts(name)
+		if name == day+dataSuffix || (claimed && claimDay == day) || strings.HasPrefix(name, tmpPrefix) {
+			t.Errorf("the close left %s behind", name)
+		}
+	}
+}
+
+// TestALateDayFileJoinsItsArchive is §6.1's "an archived day is never
+// overwritten": a plain file that reappears for a day already archived is
+// merged into the archive, and the records archived first survive it.
+func TestALateDayFileJoinsItsArchive(t *testing.T) {
+	tracker(t)
+	if err := os.MkdirAll(Dir(), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	at := pinClock(t)
+	yesterday := at.AddDate(0, 0, -1).Format(dayLayout)
+	plain := filepath.Join(Dir(), yesterday+dataSuffix)
+
+	plant(t, plain, "{\"n\":1}\n")
+	closeFinishedDays(at)
+	plant(t, plain, "{\"n\":2}\n")
+	closeFinishedDays(at)
+
+	if got, want := archiveLines(t, yesterday), []string{`{"n":1}`, `{"n":2}`}; !slices.Equal(got, want) {
+		t.Fatalf("the archive holds %v; want %v", got, want)
+	}
+	noLeftovers(t, yesterday)
+}
+
+// TestAClaimLeftByAKilledCloseIsMergedOnce: the next close merges an orphaned
+// claim, a further close does not merge it again, and a claim whose member
+// already reached the archive — a close killed between its rename and its
+// removal — is removed without a duplicate.
+func TestAClaimLeftByAKilledCloseIsMergedOnce(t *testing.T) {
+	tracker(t)
+	if err := os.MkdirAll(Dir(), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	at := pinClock(t)
+	yesterday := at.AddDate(0, 0, -1).Format(dayLayout)
+	want := []string{`{"n":1}`, `{"n":2}`}
+	plant(t, filepath.Join(Dir(), yesterday+dataSuffix), "{\"n\":1}\n")
+	closeFinishedDays(at)
+	claim := filepath.Join(Dir(), yesterday+dataSuffix+".00000000000000ff-1-1"+claimSuffix)
+
+	plant(t, claim, "{\"n\":2}\n")
+	closeFinishedDays(at)
+	closeFinishedDays(at)
+	if got := archiveLines(t, yesterday); !slices.Equal(got, want) {
+		t.Fatalf("after an orphaned claim the archive holds %v; want %v", got, want)
+	}
+
+	plant(t, claim, "{\"n\":2}\n")
+	closeFinishedDays(at)
+	if got := archiveLines(t, yesterday); !slices.Equal(got, want) {
+		t.Fatalf("a claim already merged was merged again: %v; want %v", got, want)
+	}
+	noLeftovers(t, yesterday)
+}
+
+// TestAnAppendToAClaimedFileLandsInTheNewDayFile is the handshake: an
+// appender whose open file was claimed before it wrote refuses that file,
+// and its retry lands in the new day file rather than in the claim a close
+// is about to remove. A claim a close holds locked is refused the same way.
+func TestAnAppendToAClaimedFileLandsInTheNewDayFile(t *testing.T) {
+	tracker(t)
+	if err := os.MkdirAll(Dir(), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	requireLocks(t)
+	path := dayPath(pinClock(t))
+	line := "{\"late\":true}\n"
+
+	stale, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fileMode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claim := path + "." + claimID() + claimSuffix
+	if err := os.Rename(path, claim); err != nil {
+		t.Fatal(err)
+	}
+	held := appendHeld(stale, path)
+	_ = stale.Close()
+	if held {
+		t.Fatal("the handshake accepted a file no longer at the day's name")
+	}
+	appendLine(path, []byte(line))
+	if b, err := os.ReadFile(path); err != nil || string(b) != line {
+		t.Fatalf("the retried append did not land in the new day file: %q (err %v)", b, err)
+	}
+	if b, err := os.ReadFile(claim); err != nil || len(b) != 0 {
+		t.Fatalf("the claim took the late line: %q (err %v)", b, err)
+	}
+
+	closer, err := os.OpenFile(path, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = closer.Close() }()
+	if tryLockExclusive(closer) != lockHeld {
+		t.Fatal("the closer could not take its exclusive lock")
+	}
+	appender, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	held = appendHeld(appender, path)
+	_ = appender.Close()
+	if held {
+		t.Fatal("the handshake accepted a file a close holds locked")
+	}
+}
+
+// TestConcurrentClosersLeaveOneArchiveWithEveryRecord: calls closing one day
+// at once, each after its own late append, leave one decodable archive that
+// holds every record. A close that found the lock held left the day to a
+// later call; the last call below is that later call.
+func TestConcurrentClosersLeaveOneArchiveWithEveryRecord(t *testing.T) {
+	tracker(t)
+	if err := os.MkdirAll(Dir(), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	requireLocks(t)
+	at := pinClock(t)
+	yesterday := at.AddDate(0, 0, -1).Format(dayLayout)
+	plain := filepath.Join(Dir(), yesterday+dataSuffix)
+
+	const closers = 8
+	want := make([]string, 0, closers)
+	var wg sync.WaitGroup
+	for i := range closers {
+		line := fmt.Sprintf(`{"n":%d}`, i)
+		want = append(want, line)
+		wg.Go(func() {
+			appendLine(plain, []byte(line+"\n"))
+			closeFinishedDays(at)
+		})
+	}
+	wg.Wait()
+	closeFinishedDays(at)
+
+	got := archiveLines(t, yesterday)
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Fatalf("the archive holds %v; want %v", got, want)
+	}
+	noLeftovers(t, yesterday)
 }

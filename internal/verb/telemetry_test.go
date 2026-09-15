@@ -1,9 +1,13 @@
 package verb
 
 import (
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -220,6 +224,115 @@ func TestNoTelemetrySubWritesATrackerRow(t *testing.T) {
 	if after := eventCount(t, dir); after != before {
 		t.Fatalf("a telemetry sub wrote to the database: events %d → %d", before, after)
 	}
+}
+
+// runSubverbSplit is runSubverb with the two streams kept apart, for a case
+// that must show which of them a line went to.
+func runSubverbSplit(t *testing.T, body func(e *cli.Env) error) (string, string) {
+	t.Helper()
+
+	var out, errOut strings.Builder
+	if err := body(&cli.Env{Stdout: &out, Stderr: &errOut}); err != nil {
+		t.Fatalf("the subverb refused: %v", err)
+	}
+
+	return out.String(), errOut.String()
+}
+
+// TestTelemetryStatusReportsTheCap is §6.2's `capped`: today's file at the
+// per-file cap reads capped in both output forms.
+func TestTelemetryStatusReportsTheCap(t *testing.T) {
+	dir := journalHome(t)
+	day := filepath.Join(dir, time.Now().UTC().Format("2006-01-02")+".jsonl")
+	f, err := os.OpenFile(day, os.O_WRONLY|os.O_CREATE, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Sparse, as the writer's own hard-cap test plants it.
+	if err := f.Truncate(8 << 20); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := runSubverb(t, telemetryStatus); !strings.Contains(got, "capped: true") {
+		t.Fatalf("status does not report the cap:\n%s", got)
+	}
+	doc := runSubverb(t, func(e *cli.Env) error {
+		e.JSON = true
+
+		return telemetryStatus(e)
+	})
+	var status struct {
+		Capped bool `json:"capped"`
+	}
+	if err := json.Unmarshal([]byte(doc), &status); err != nil || !status.Capped {
+		t.Fatalf("status --json does not report the cap (err %v):\n%s", err, doc)
+	}
+}
+
+// TestTelemetryStatusUnderAnOffSwitchCreatesNoDirectory: asking must not
+// create the journal an off switch keeps from existing, and an absent
+// directory reads as not writable.
+func TestTelemetryStatusUnderAnOffSwitchCreatesNoDirectory(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	seedInstance(t, dir)
+	t.Setenv("DO_NOT_TRACK", "1")
+	t.Setenv("STRK_NO_JOURNAL", "")
+
+	got := runSubverb(t, telemetryStatus)
+
+	if !strings.Contains(got, "writable: false") {
+		t.Fatalf("status calls an absent directory writable:\n%s", got)
+	}
+	if _, err := os.Stat(telemetry.Dir()); !os.IsNotExist(err) {
+		t.Fatalf("status created %s under an off switch (stat err: %v)", telemetry.Dir(), err)
+	}
+}
+
+// TestTelemetryTailSalvagesADamagedArchive is §6.2's damaged-archive
+// sentence: the complete records before the damage are printed, stderr
+// carries exactly one notice naming the file, and the exit stays 0.
+func TestTelemetryTailSalvagesADamagedArchive(t *testing.T) {
+	journalHome(t)
+	yesterday := time.Now().UTC().AddDate(0, 0, -1).Format("2006-01-02")
+	whole := gzipMember(t, journalRecord("prime"), journalRecord("list"), journalRecord("show"))
+	// The second member is cut two bytes into its compressed data: its
+	// header decodes, its record does not.
+	const gzipHeaderBytes = 10
+	torn := gzipMember(t, journalRecord("done"))[:gzipHeaderBytes+2]
+	archive := filepath.Join(telemetry.Dir(), yesterday+".jsonl.gz")
+	if err := os.WriteFile(archive, append(whole, torn...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	stdout, stderr := runSubverbSplit(t, func(e *cli.Env) error { return telemetryTail(e, "", "", 10) })
+
+	want := []string{journalRecord("prime"), journalRecord("list"), journalRecord("show")}
+	if got := outLines(stdout); !slices.Equal(got, want) {
+		t.Fatalf("tail printed %v; want %v", got, want)
+	}
+	if wantErr := "telemetry tail: skipped undecodable data in " + archive + "\n"; stderr != wantErr {
+		t.Fatalf("stderr = %q; want %q", stderr, wantErr)
+	}
+}
+
+// gzipMember is one complete gzip member holding the lines.
+func gzipMember(t *testing.T, lines ...string) []byte {
+	t.Helper()
+
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	if _, err := zw.Write([]byte(strings.Join(lines, "\n") + "\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	return buf.Bytes()
 }
 
 func outLines(out string) []string {

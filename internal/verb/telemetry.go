@@ -106,13 +106,15 @@ func telemetryStatus(e *cli.Env) error {
 	reason := telemetry.Disabled()
 	enabled := reason == telemetry.ReasonNone
 	writable := telemetry.Probe()
+	capped := telemetry.Capped()
 	if e.JSON {
 		return printJSON(e, map[string]any{
-			"enabled": enabled, "disabled_by": reason, "writable": writable, subPath: telemetry.Dir(),
+			"enabled": enabled, "disabled_by": reason, "writable": writable, "capped": capped,
+			subPath: telemetry.Dir(),
 		})
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "enabled: %t\ndisabled_by: %s\nwritable: %t\npath: %s\n",
-		enabled, reason, writable, telemetry.Dir())
+	_, _ = fmt.Fprintf(e.Stdout, "enabled: %t\ndisabled_by: %s\nwritable: %t\ncapped: %t\npath: %s\n",
+		enabled, reason, writable, capped, telemetry.Dir())
 
 	return nil
 }
@@ -197,7 +199,7 @@ func telemetryTail(e *cli.Env, since, verbFilter string, limit int) error {
 	if limit < 1 {
 		return cli.Usage("telemetry tail: --limit takes a positive count, got %d", limit)
 	}
-	lines, err := telemetry.Tail(telemetry.TailOptions{Since: since, Verb: verbFilter, Limit: limit})
+	res, err := telemetry.Tail(telemetry.TailOptions{Since: since, Verb: verbFilter, Limit: limit})
 	if err != nil {
 		if errors.Is(err, telemetry.ErrSinceFormat) {
 			return cli.Usage("telemetry tail: %v", err)
@@ -205,6 +207,12 @@ func telemetryTail(e *cli.Env, since, verbFilter string, limit int) error {
 
 		return fmt.Errorf("telemetry tail: %w", err)
 	}
+	// A damaged file is named on stderr, one line each, and the exit stays
+	// 0: the records before the damage are the answer (§6.2).
+	for _, path := range res.Damaged {
+		_, _ = fmt.Fprintln(e.Stderr, "telemetry tail: skipped undecodable data in "+path)
+	}
+	lines := res.Lines
 	e.Rows = len(lines)
 	if e.JSON {
 		return printJSON(e, map[string]any{"records": rawRecords(lines)})

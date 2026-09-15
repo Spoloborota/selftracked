@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"os"
 	"strconv"
-	"time"
 )
 
 // The environment this package reads, spelled once. Every name here is also
@@ -110,7 +109,7 @@ func sessionKey() (string, string) {
 		return digest12(id), sessionEnv
 	}
 	if ppid := os.Getppid(); ppid > 0 {
-		return strconv.Itoa(ppid) + "-" + time.Now().UTC().Format(dayLayout), sessionPPID
+		return strconv.Itoa(ppid) + "-" + now().UTC().Format(dayLayout), sessionPPID
 	}
 
 	return "", sessionNone

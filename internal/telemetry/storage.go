@@ -5,10 +5,12 @@ import (
 	"compress/gzip"
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -28,16 +30,36 @@ const (
 
 	// dirMode and fileMode are the tracker's own owner-only posture: the
 	// journal must never be readable more widely than the database it
-	// describes.
+	// describes. Every journal file is created 0600 whatever the directory's
+	// mode, and the mode of a directory that already exists is never changed:
+	// a widened directory exposes file names — activity dates — never content.
 	dirMode  = 0o750
 	fileMode = 0o600
 
-	// dayLayout names a file: ONE file per UTC day. Day-named files rather
-	// than size-rotated ones because a rename-based rotation races with a
-	// concurrent appender and a new name each day cannot.
+	// dayLayout names a file: ONE file per UTC day. Day-named files mean an
+	// append never needs a rotation to find its file, and a close takes a
+	// finished day by renaming it to a claim first (closeFinishedDays), so a
+	// late append opens a new day file instead of being lost to the close.
 	dayLayout  = "2006-01-02"
 	dataSuffix = ".jsonl"
 	gzipSuffix = ".gz"
+
+	// claimSuffix ends a claimed day file, `<day>.jsonl.<id>.claim`;
+	// tmpPrefix starts an archive being rewritten, `.tmp-<id>`; closeLockName
+	// is the lock a close runs under.
+	claimSuffix   = ".claim"
+	tmpPrefix     = ".tmp-"
+	closeLockName = ".close.lock"
+
+	// closeGrace is how long a finished day's plain file must sit unmodified
+	// before a close claims it; tmpMaxAge is how old a temporary archive must
+	// be before prune sweeps it as the remains of a killed close.
+	closeGrace = 2 * time.Second
+	tmpMaxAge  = time.Hour
+
+	// appendAttempts bounds the append's lock handshake before it writes
+	// without the lock.
+	appendAttempts = 3
 
 	// fileCapBytes is the per-file hard cap: past it the writer drops the
 	// record for that day rather than appending. A runaway loop must not
@@ -54,6 +76,13 @@ const (
 // can be printed to a caller (§14 forbids an absolute path on this surface)
 // and resolved against the working directory like the tracker itself.
 func Dir() string { return filepath.Join(instanceDirName, journalDirName) }
+
+// now is the package's one clock, a variable so a test can pin the day a
+// close or a record sees.
+var now = time.Now
+
+// claimCounter separates claims one process makes within one nanosecond.
+var claimCounter atomic.Uint64
 
 // write is the whole writer: switches, then storage, then one appended
 // line. It returns nothing and swallows everything — its own recover is the
@@ -74,10 +103,10 @@ func write(r *Record) {
 	if err := os.MkdirAll(Dir(), dirMode); err != nil {
 		return
 	}
-	now := time.Now().UTC()
-	closeFinishedDays(now)
-	prune(now)
-	path := dayPath(now)
+	at := now().UTC()
+	closeFinishedDays(at)
+	prune(at)
+	path := dayPath(at)
 	if oversize(path) {
 		return
 	}
@@ -114,17 +143,74 @@ func dayPath(at time.Time) string {
 	return filepath.Join(Dir(), at.Format(dayLayout)+dataSuffix)
 }
 
+// lockResult is what a non-blocking lock attempt found: the lock taken,
+// the lock held by another call, or no advisory locks at all here.
+type lockResult int
+
+const (
+	lockHeld lockResult = iota
+	lockBusy
+	lockUnavailable
+)
+
 // appendLine is the append itself: O_APPEND on a file opened per record and
 // never fsynced. A record lost to a crash is a record about an invocation
 // that crashed; paying a sync per verb to save it would be the one cost
 // §6.1 refuses to put on the caller.
+//
+// The append meets a close on a shared lock (appendHeld), retried
+// appendAttempts times and never waited on. When the retries run out the
+// line is written without the lock — the residual loss §6.1 accepts —
+// rather than dropped.
 func appendLine(path string, line []byte) {
+	for range appendAttempts {
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fileMode) //nolint:gosec // fixed .selftracked path
+		if err != nil {
+			return
+		}
+		if appendHeld(f, path) {
+			_, _ = f.Write(line)
+			_ = f.Close()
+
+			return
+		}
+		_ = f.Close()
+	}
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fileMode) //nolint:gosec // fixed .selftracked path
 	if err != nil {
 		return
 	}
 	_, _ = f.Write(line)
 	_ = f.Close()
+}
+
+// appendHeld reports whether the opened file may take the line now: the
+// shared lock is held and the file is still the one at the day's name, so
+// no close has claimed it — or locks are unavailable and there is nothing to
+// wait for. A close that claimed the file first makes the check fail, and
+// the retry opens the new day file.
+func appendHeld(f *os.File, path string) bool {
+	switch tryLockShared(f) {
+	case lockHeld:
+		return stillAt(f, path)
+	case lockUnavailable:
+		return true
+	case lockBusy:
+		return false
+	}
+
+	return false
+}
+
+// stillAt reports whether an open file is still the file named path.
+func stillAt(f *os.File, path string) bool {
+	opened, err := f.Stat()
+	if err != nil {
+		return false
+	}
+	named, err := os.Stat(path)
+
+	return err == nil && os.SameFile(opened, named)
 }
 
 // oversize reports whether today's file has reached the hard cap.
@@ -134,78 +220,228 @@ func oversize(path string) bool {
 	return err == nil && st.Size() >= fileCapBytes
 }
 
-// closeFinishedDays gzips every day file older than today and removes the
-// plain original. A day closes LAZILY, at the next write that observes it:
-// the binary runs only when it is invoked, so there is no sweeper to run
-// the compression on, and the alternative — compressing on read — would put
-// the cost on the surface that must stay cheap.
+// closeFinishedDays gzips every day file older than today into its day's
+// archive. A day closes LAZILY, at the next write that observes it: the
+// binary runs only when it is invoked, so there is no sweeper to run the
+// compression on, and the alternative — compressing on read — would put the
+// cost on the surface that must stay cheap.
 //
-// Every step is best effort. A day that cannot be compressed stays plain
-// and is compressed by the next write that can.
-func closeFinishedDays(now time.Time) {
-	entries, err := os.ReadDir(Dir())
+// An archived day is never overwritten (§6.1). The day file is first
+// CLAIMED by a rename, so an append that starts afterwards creates a new day
+// file instead of writing into the one being read, and the claim is merged
+// into the archive as one more gzip member. The whole close runs under a
+// lock no call waits for: a call that finds it held leaves the close to a
+// later call. When nothing needs closing the lock is never touched, which
+// keeps the common invocation at one directory read.
+//
+// Every step is best effort. A claim that cannot be merged stays on disk and
+// is merged by the next close that can.
+func closeFinishedDays(at time.Time) {
+	plains, claims := closeCandidates(at)
+	if len(plains) == 0 && len(claims) == 0 {
+		return
+	}
+	lockPath := filepath.Join(Dir(), closeLockName)
+	lock, err := os.OpenFile(lockPath, os.O_RDWR|os.O_CREATE, fileMode) //nolint:gosec // fixed .selftracked path
 	if err != nil {
 		return
 	}
-	today := now.Format(dayLayout)
-	for _, e := range entries {
-		day, ok := plainDay(e.Name())
-		if !ok || day >= today {
+	defer func() { _ = lock.Close() }()
+	if tryLockExclusive(lock) == lockBusy {
+		return
+	}
+	for _, name := range plains {
+		day, _ := plainDay(name)
+		claim := day + dataSuffix + "." + claimID() + claimSuffix
+		if err := os.Rename(filepath.Join(Dir(), name), filepath.Join(Dir(), claim)); err != nil {
 			continue
 		}
-		gzipDay(filepath.Join(Dir(), e.Name()))
+		claims = append(claims, claim)
+	}
+	for _, name := range claims {
+		mergeClaim(name)
 	}
 }
 
-// gzipDay writes NAME.jsonl.gz beside NAME.jsonl and removes the original
-// only once the compressed file is completely written and closed: a partial
-// .gz is removed instead, so a reader never meets a truncated day.
-func gzipDay(src string) {
-	data, err := os.ReadFile(src) //nolint:gosec // a name this package composed under .selftracked
+// closeCandidates lists what a close has to do: the plain files of finished
+// days untouched for closeGrace — a file written a moment ago may still have
+// an append arriving across a clock step — and every claim on disk, which is
+// what a killed close leaves behind.
+func closeCandidates(at time.Time) ([]string, []string) {
+	entries, err := os.ReadDir(Dir())
+	if err != nil {
+		return nil, nil
+	}
+	today := at.Format(dayLayout)
+	var plains, claims []string
+	for _, e := range entries {
+		name := e.Name()
+		if _, _, ok := claimParts(name); ok {
+			claims = append(claims, name)
+
+			continue
+		}
+		day, ok := plainDay(name)
+		if !ok || day >= today {
+			continue
+		}
+		if info, err := e.Info(); err != nil || at.Sub(info.ModTime()) < closeGrace {
+			continue
+		}
+		plains = append(plains, name)
+	}
+
+	return plains, claims
+}
+
+// claimID names one claim: the claim time in nanoseconds as 16 hex digits,
+// so ids sort in time order, then the pid and a process-local counter, so
+// two claims in one nanosecond still differ.
+func claimID() string {
+	return fmt.Sprintf("%016x-%d-%d", now().UnixNano(), os.Getpid(), claimCounter.Add(1))
+}
+
+// mergeClaim folds one claim into its day's archive and removes it. A claim
+// another call holds locked — an append still writing into it — is left for
+// a later close, as is one already unlinked by a close that merged it after
+// this one opened it.
+func mergeClaim(name string) {
+	day, id, ok := claimParts(name)
+	if !ok {
+		return
+	}
+	path := filepath.Join(Dir(), name)
+	f, err := os.OpenFile(path, os.O_RDWR, 0) //nolint:gosec // a name this package listed under .selftracked
 	if err != nil {
 		return
 	}
-	dst := src + gzipSuffix
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, fileMode) //nolint:gosec // as above
-	if err != nil {
+	data, ok := readClaim(f)
+	_ = f.Close()
+	if !ok {
 		return
 	}
+	if len(data) == 0 || mergeInto(day, id, data) {
+		_ = os.Remove(path)
+	}
+}
+
+// readClaim reads a claim whole under its exclusive lock, or reports that it
+// must be left alone.
+func readClaim(f *os.File) ([]byte, bool) {
+	if tryLockExclusive(f) == lockBusy {
+		return nil, false
+	}
+	info, err := f.Stat()
+	if err != nil || nlinkZero(info) {
+		return nil, false
+	}
+	data, err := io.ReadAll(f)
+	if err != nil {
+		return nil, false
+	}
+
+	return data, true
+}
+
+// mergeInto appends a claim to `<day>.jsonl.gz` as a gzip member named by
+// the claim id. The archive is rewritten beside itself and renamed over the
+// original, so a reader never meets a half-written archive, and a member
+// already carrying the id — a close killed after its rename and before its
+// removal — is not merged twice.
+func mergeInto(day, id string, data []byte) bool {
+	archive := filepath.Join(Dir(), day+dataSuffix+gzipSuffix)
+	existing, err := os.ReadFile(archive) //nolint:gosec // fixed .selftracked path
+	switch {
+	case err == nil:
+		if hasMember(existing, id) {
+			return true
+		}
+	case !os.IsNotExist(err):
+		return false
+	}
+	tmp := filepath.Join(Dir(), tmpPrefix+id)
+	if !writeArchive(tmp, existing, id, data) {
+		_ = os.Remove(tmp)
+
+		return false
+	}
+	if err := os.Rename(tmp, archive); err != nil {
+		_ = os.Remove(tmp)
+
+		return false
+	}
+
+	return true
+}
+
+// writeArchive writes the existing archive's bytes verbatim followed by one
+// new member holding data, and reports whether every byte reached the file.
+func writeArchive(tmp string, existing []byte, id string, data []byte) bool {
+	out, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, fileMode) //nolint:gosec // fixed .selftracked path
+	if err != nil {
+		return false
+	}
+	_, werr := out.Write(existing)
 	zw := gzip.NewWriter(out)
-	_, werr := zw.Write(data)
+	zw.Name = id
+	_, zwerr := zw.Write(data)
 	zerr := zw.Close()
 	cerr := out.Close()
-	if werr != nil || zerr != nil || cerr != nil {
-		_ = os.Remove(dst)
 
-		return
-	}
-	_ = os.Remove(src)
+	return werr == nil && zwerr == nil && zerr == nil && cerr == nil
+}
+
+// hasMember reports whether an archive already holds a member named id.
+func hasMember(archive []byte, id string) bool {
+	found := false
+	_ = eachMember(bytes.NewReader(archive), func(name string, _ []byte) bool {
+		found = name == id
+
+		return !found
+	})
+
+	return found
 }
 
 // prune removes day files past the retention window, at most once per UTC
 // day. The stamp is written BEFORE the removals: a prune that fails
 // half-way must not re-run on every invocation for the rest of the day,
 // because the pre-commit hook runs five verbs per commit and this sits on
-// that path.
-func prune(now time.Time) {
+// that path. A temporary archive older than tmpMaxAge is swept here too: it
+// is what a close killed between writing and renaming it leaves behind.
+func prune(at time.Time) {
 	stamp := filepath.Join(Dir(), pruneStampName)
-	today := now.Format(dayLayout)
+	today := at.Format(dayLayout)
 	if b, err := os.ReadFile(stamp); err == nil && strings.TrimSpace(string(b)) == today { //nolint:gosec // fixed path
 		return
 	}
 	if err := os.WriteFile(stamp, []byte(today+"\n"), fileMode); err != nil {
 		return
 	}
-	cutoff := now.AddDate(0, 0, -retentionDays).Format(dayLayout)
+	cutoff := at.AddDate(0, 0, -retentionDays).Format(dayLayout)
 	entries, err := os.ReadDir(Dir())
 	if err != nil {
 		return
 	}
 	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), tmpPrefix) {
+			sweepTmp(e, at)
+
+			continue
+		}
 		day, ok := anyDay(e.Name())
 		if !ok || day >= cutoff {
 			continue
 		}
+		_ = os.Remove(filepath.Join(Dir(), e.Name()))
+	}
+}
+
+// sweepTmp removes a temporary archive named tmpPrefix once it is older than
+// tmpMaxAge: it is what a close killed between writing and renaming it leaves
+// behind.
+func sweepTmp(e os.DirEntry, at time.Time) {
+	if info, err := e.Info(); err == nil && at.Sub(info.ModTime()) > tmpMaxAge {
 		_ = os.Remove(filepath.Join(Dir(), e.Name()))
 	}
 }
@@ -223,13 +459,35 @@ func plainDay(name string) (string, bool) {
 	return base, true
 }
 
-// anyDay reads it out of either form — plain or gzipped.
+// anyDay reads it out of every form that holds a day's records — plain,
+// gzipped or claimed — so a claim is aged, listed and read as day data.
 func anyDay(name string) (string, bool) {
 	if day, ok := plainDay(strings.TrimSuffix(name, gzipSuffix)); ok {
 		return day, true
 	}
+	if day, _, ok := claimParts(name); ok {
+		return day, true
+	}
 
 	return "", false
+}
+
+// claimParts reads a claim's name, `<day>.jsonl.<id>.claim`, into its day
+// and its id.
+func claimParts(name string) (string, string, bool) {
+	rest, ok := strings.CutSuffix(name, claimSuffix)
+	if !ok {
+		return "", "", false
+	}
+	day, id, ok := strings.Cut(rest, dataSuffix+".")
+	if !ok || id == "" {
+		return "", "", false
+	}
+	if _, err := time.Parse(dayLayout, day); err != nil {
+		return "", "", false
+	}
+
+	return day, id, true
 }
 
 // Probe answers `telemetry status`'s writable field the only way a broken
@@ -237,12 +495,18 @@ func anyDay(name string) (string, bool) {
 // make, at the moment of asking. A zero-length write to today's file
 // exercises the directory permissions, the file permissions and the mount,
 // and adds nothing to the journal. A file the probe itself created and left
-// empty is removed again, so asking twice leaves no trace.
+// empty is removed again, so asking twice leaves no trace. Under an off
+// switch the directory is never created: an absent one reads as not
+// writable (§6.2).
 func Probe() bool {
-	if err := os.MkdirAll(Dir(), dirMode); err != nil {
+	if Enabled() {
+		if err := os.MkdirAll(Dir(), dirMode); err != nil {
+			return false
+		}
+	} else if _, err := os.Stat(Dir()); err != nil {
 		return false
 	}
-	path := dayPath(time.Now().UTC())
+	path := dayPath(now().UTC())
 	_, statErr := os.Stat(path)
 	created := statErr != nil
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fileMode) //nolint:gosec // fixed path
@@ -260,8 +524,14 @@ func Probe() bool {
 	return werr == nil && cerr == nil
 }
 
+// Capped answers `telemetry status`'s capped field: today's day file has
+// reached the per-file cap, so every record written now is dropped. One
+// stat, and the same test the writer itself applies.
+func Capped() bool { return oversize(dayPath(now().UTC())) }
+
 // DataFiles lists the journal's DATA — day files, their gzipped
-// predecessors and the prune stamp — as relative paths, name-ordered. The
+// predecessors, the claims, temporaries and close lock a close leaves
+// behind, and the prune stamp — as relative paths, name-ordered. The
 // off marker is deliberately not one of them: `telemetry clear` deletes
 // what the journal recorded, never the switch a caller set (a clear that
 // silently re-enabled the writer would be the worst kind of surprise).
@@ -277,7 +547,8 @@ func DataFiles() ([]string, error) {
 	var out []string
 	for _, e := range entries {
 		name := e.Name()
-		if _, ok := anyDay(name); !ok && name != pruneStampName {
+		_, ok := anyDay(name)
+		if !ok && name != pruneStampName && name != closeLockName && !strings.HasPrefix(name, tmpPrefix) {
 			continue
 		}
 		out = append(out, filepath.Join(Dir(), name))
