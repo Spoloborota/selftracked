@@ -64,6 +64,14 @@ const (
 	// without the lock.
 	appendAttempts = 3
 
+	// closeLockTries and closeLockPause bound the ONE wait this package
+	// takes on the close lock (UnderCloseLock). A close leaves a held lock
+	// to a later call because there always is one; a caller that must
+	// exclude a close — the owner's `telemetry clear` — has no later call to
+	// leave it to, so it waits about a second and then refuses.
+	closeLockTries = 20
+	closeLockPause = 50 * time.Millisecond
+
 	// fileCapBytes is the per-file hard cap: past it the writer drops the
 	// record for that day rather than appending. A runaway loop must not
 	// fill a disk, and dropping is the only response that keeps the
@@ -83,6 +91,14 @@ const (
 	retentionDays = 180
 )
 
+// FileCapBytes is the per-file hard cap, exported for tests at the package
+// boundary.
+const FileCapBytes = fileCapBytes
+
+// CloseLockName is the close lock's base name, exported so a caller deleting
+// the journal's files can recognise it and unlink it last.
+const CloseLockName = closeLockName
+
 // Dir is the journal directory as every caller names it: relative, so it
 // can be printed to a caller (§14 forbids an absolute path on this surface)
 // and resolved against the working directory like the tracker itself.
@@ -99,6 +115,11 @@ var claimCounter atomic.Uint64
 // regular file with one name: a link planted under a predictable name above
 // all, symbolic or hard.
 var errNotRegular = errors.New("not a regular journal file")
+
+// ErrCloseInProgress is what UnderCloseLock returns when another call held
+// the close lock for every try: the caller's action is refused, not delayed
+// further, and the user is told to retry.
+var ErrCloseInProgress = errors.New("a close is in progress; retry")
 
 // write is the whole writer: switches, then storage, then one appended
 // line. It returns nothing and swallows everything — its own recover is the
@@ -581,20 +602,106 @@ func Probe() bool {
 		return false
 	}
 	_, werr := f.Write(nil)
-	cerr := f.Close()
+	// removeProbeFile closes the descriptor itself — it may have to unlink the
+	// file on a platform that refuses that while the file is open — so on the
+	// created path whether that Close succeeded comes back from there.
+	var closed bool
 	if created {
+		closed = removeProbeFile(f, path)
+	} else {
+		closed = f.Close() == nil
+	}
+
+	return werr == nil && closed
+}
+
+// removeProbeFile unlinks the file the probe itself created — and only while
+// the probe holds that file EXCLUSIVELY, on the descriptor it wrote through.
+// That closes the window for an append taking the handshake: such an append
+// fails it (appendHeld) or fails its re-check that the file is still the one
+// at the day's name (stillAt), and opens a fresh day file instead of writing
+// into an inode this call unlinked. The window is narrowed, not closed, for
+// the append that ran out of retries: it writes without the lock and without
+// stillAt, so one of its lines can still be lost if the probe unlinks the file
+// in that instant — the residual this cleanup keeps. A lock another call
+// holds means an append is writing right now: the probe then leaves the file
+// alone, because an empty — or no longer empty — day file costs nothing and
+// a lost record costs a record. Where advisory locks are unavailable the
+// descriptor is closed first, because a platform without advisory locks may
+// also refuse to unlink an open file, and the size is then read by name.
+// Otherwise the size is read from the descriptor, never from the name, so a
+// file that took a record after the probe opened it is never removed for
+// another file's emptiness. The descriptor is closed in every path and
+// whether that Close succeeded is returned, because it is the probe's
+// verdict too.
+func removeProbeFile(f *os.File, path string) bool {
+	switch tryLockExclusive(f) {
+	case lockBusy:
+		return f.Close() == nil
+	case lockUnavailable:
+		closed := f.Close() == nil
 		if st, err := os.Stat(path); err == nil && st.Size() == 0 {
+			_ = os.Remove(path)
+		}
+
+		return closed
+	case lockHeld:
+		if st, err := f.Stat(); err == nil && st.Size() == 0 {
 			_ = os.Remove(path)
 		}
 	}
 
-	return werr == nil && cerr == nil
+	return f.Close() == nil
 }
 
 // Capped answers `telemetry status`'s capped field: today's day file has
 // reached the per-file cap, so every record written now is dropped. One
 // stat, and the same test the writer itself applies.
 func Capped() bool { return oversize(dayPath(now().UTC())) }
+
+// UnderCloseLock runs fn while the journal's close lock is held, so no close
+// can run beside it. `telemetry clear` is what needs that: a close that
+// renames a listed day file into a claim between the listing and the delete
+// leaves that claim on disk, and the next close merges it into a fresh
+// archive — records the owner deleted would reappear.
+//
+// Unlike a close, which leaves a held lock to a later call, this one waits:
+// closeLockTries attempts closeLockPause apart, and then refuses rather than
+// deleting beside a close. An absent journal directory has no lock to take
+// and nothing can be running against it, so fn simply runs; so it does where
+// advisory locks are unavailable — the same platform residual §6.1 accepts
+// for the close.
+//
+// The lock file is unlinked once fn returns, never before: the descriptor
+// stays valid after an unlink, but the lock excludes no one from that moment
+// on, since a close starting afterwards creates a new file under the same
+// name and takes its own lock. Unlinking it at all is right because the file
+// is this call's own artefact when the directory held none, and a close
+// recreates it at need — so fn must neither delete nor report it.
+func UnderCloseLock(fn func() error) error {
+	if _, err := os.Stat(Dir()); err != nil {
+		return fn()
+	}
+	lockPath := filepath.Join(Dir(), closeLockName)
+	lock, err := openJournal(lockPath, os.O_RDWR|os.O_CREATE, fileMode)
+	if err != nil {
+		return fn()
+	}
+	defer func() { _ = lock.Close() }()
+	for try := range closeLockTries {
+		if tryLockExclusive(lock) != lockBusy {
+			err := fn()
+			_ = os.Remove(lockPath)
+
+			return err
+		}
+		if try < closeLockTries-1 {
+			time.Sleep(closeLockPause)
+		}
+	}
+
+	return ErrCloseInProgress
+}
 
 // DataFiles lists the journal's DATA — day files, their gzipped
 // predecessors, the claims, temporaries and close lock a close leaves

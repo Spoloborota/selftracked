@@ -249,7 +249,7 @@ func TestTelemetryStatusReportsTheCap(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Sparse, as the writer's own hard-cap test plants it.
-	if err := f.Truncate(8 << 20); err != nil {
+	if err := f.Truncate(telemetry.FileCapBytes); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.Close(); err != nil {

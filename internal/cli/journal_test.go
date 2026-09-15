@@ -199,11 +199,6 @@ func TestABrokenJournalChangesNothing(t *testing.T) {
 // from a tracker that carries it, so two runs differ in the condition alone.
 const journalSalt = "0123456789abcdefdeadbeefcafef00d"
 
-// journalCapBytes restates internal/telemetry's unexported per-file hard
-// cap. A cap raised there fails the hard-cap case loudly — the writer then
-// appends — rather than letting it pass without reaching the cap.
-const journalCapBytes = 8 << 20
-
 func journalSaltPath() string { return filepath.Join(".selftracked", "instance.salt") }
 
 // journalSalted is journalTracker plus the instance salt.
@@ -322,7 +317,7 @@ func TestEveryOtherFailOpenPathChangesNothing(t *testing.T) {
 				}
 				// Sparse: the cap is about the size the writer sees, not about
 				// bytes this test has to produce.
-				if err := f.Truncate(journalCapBytes); err != nil {
+				if err := f.Truncate(telemetry.FileCapBytes); err != nil {
 					t.Fatal(err)
 				}
 				if err := f.Close(); err != nil {
@@ -335,7 +330,7 @@ func TestEveryOtherFailOpenPathChangesNothing(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if st.Size() != journalCapBytes {
+				if st.Size() != telemetry.FileCapBytes {
 					t.Fatalf("the writer appended past the cap: %d bytes", st.Size())
 				}
 			},

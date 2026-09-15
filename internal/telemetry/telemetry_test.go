@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -245,6 +246,9 @@ func TestTheOffMarkerIsNotOverriddenByAnEnabledEnvironment(t *testing.T) {
 // TestWriterFailsOpenOnAReadOnlyDirectory is §6.1's absolute fail-open: the
 // write function returns normally, nothing is written, nothing panics.
 func TestWriterFailsOpenOnAReadOnlyDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a directory's read-only attribute does not refuse file creation on Windows")
+	}
 	if os.Geteuid() == 0 {
 		t.Skip("root ignores the directory permission bits this case depends on")
 	}
@@ -674,6 +678,149 @@ func TestAFreshFinishedDayIsNotClaimed(t *testing.T) {
 		t.Fatalf("past the grace the archive holds %v; want %v", got, want)
 	}
 	noLeftovers(t, yesterday)
+}
+
+// TestProbeSkipsTheRemoveWhileAnAppendHoldsTheLock: the probe's cleanup is
+// an unlink, and an unlink beside a running append would leave that append
+// writing into an inode no name points at. The removal therefore runs only
+// under the exclusive lock, and a file another call holds is left where it
+// is — with the probe still answering writable.
+func TestProbeSkipsTheRemoveWhileAnAppendHoldsTheLock(t *testing.T) {
+	tracker(t)
+	if err := os.MkdirAll(Dir(), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	requireLocks(t)
+	path := dayPath(pinClock(t))
+
+	appender, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fileMode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := tryLockShared(appender); got != lockHeld {
+		t.Skipf("the appender could not take its shared lock: %v", got)
+	}
+
+	if !Probe() {
+		t.Fatal("the probe reported the journal unwritable")
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("the probe removed a day file an append holds (stat err: %v)", err)
+	}
+
+	// The cleanup itself, on the descriptor the probe would have written
+	// through: refused while the append holds the file, taken once it is
+	// released. It closes the descriptor it was handed, so the second call
+	// gets its own.
+	probe, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = removeProbeFile(probe, path)
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("the cleanup unlinked a locked day file (stat err: %v)", err)
+	}
+	_ = appender.Close()
+	probe, err = os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = removeProbeFile(probe, path)
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("the cleanup left the empty day file behind (stat err: %v)", err)
+	}
+}
+
+// TestJournalTimingConstantsArePinned holds the two numbers the storage
+// design was measured with: the grace a finished day's file must sit
+// unmodified before a close claims it, and how many times an append offers
+// the lock handshake before it writes without it. Neither is a tuning knob:
+// §6.1 of docs/v0-spec.md promises only that the retries are bounded, and
+// these two values are the ones the storage-integrity design was measured
+// with, so changing one travels the amendment flow, not a commit.
+func TestJournalTimingConstantsArePinned(t *testing.T) {
+	if closeGrace != 2*time.Second {
+		t.Errorf("closeGrace is %v; want 2s — the value the storage-integrity design "+
+			"was measured with; change it through an amendment, not a commit", closeGrace)
+	}
+	if appendAttempts != 3 {
+		t.Errorf("appendAttempts is %d; want 3 — the value the storage-integrity design "+
+			"was measured with; change it through an amendment, not a commit", appendAttempts)
+	}
+}
+
+// TestAnAppendOutOfRetriesWritesWithoutTheLock is the residual §6.1 states
+// in place of a wait: an append that loses the handshake appendAttempts
+// times writes its line anyway rather than dropping it. The lock is held for
+// the whole call, so every retry meets it.
+func TestAnAppendOutOfRetriesWritesWithoutTheLock(t *testing.T) {
+	tracker(t)
+	if err := os.MkdirAll(Dir(), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	requireLocks(t)
+	path := dayPath(pinClock(t))
+	line := "{\"unlocked\":true}\n"
+
+	closer, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, fileMode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := tryLockExclusive(closer); got != lockHeld {
+		t.Skipf("the exclusive lock could not be taken: %v", got)
+	}
+
+	appendLine(path, []byte(line))
+	_ = closer.Close()
+
+	if b, err := os.ReadFile(path); err != nil || string(b) != line {
+		t.Fatalf("the line was dropped rather than written without the lock: %q (err %v)", b, err)
+	}
+}
+
+// TestUnderCloseLockExcludesAClose: `telemetry clear` lists and deletes as
+// one critical section, so its body never runs while a close holds the lock
+// — a close that claimed a listed day file in between would leave a claim
+// for a later close to merge back into a fresh archive.
+func TestUnderCloseLockExcludesAClose(t *testing.T) {
+	tracker(t)
+	if err := os.MkdirAll(Dir(), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	requireLocks(t)
+
+	lock, err := os.OpenFile(filepath.Join(Dir(), closeLockName), os.O_RDWR|os.O_CREATE, fileMode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := tryLockExclusive(lock); got != lockHeld {
+		t.Skipf("the close lock could not be taken: %v", got)
+	}
+	ran := false
+	err = UnderCloseLock(func() error {
+		ran = true
+
+		return nil
+	})
+	if ran {
+		t.Error("the body ran while a close held the lock")
+	}
+	if err == nil || err.Error() != "a close is in progress; retry" {
+		t.Errorf("UnderCloseLock returned %v; want the close-in-progress refusal", err)
+	}
+	_ = lock.Close()
+
+	calls := 0
+	if err := UnderCloseLock(func() error {
+		calls++
+
+		return nil
+	}); err != nil {
+		t.Fatalf("UnderCloseLock refused an idle journal: %v", err)
+	}
+	if calls != 1 {
+		t.Errorf("the body ran %d times; want once", calls)
+	}
 }
 
 // TestTailReadsAMergedClaimOnce: a claim whose member already reached the

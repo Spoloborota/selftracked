@@ -168,25 +168,64 @@ func telemetryClear(e *cli.Env) error {
 	if err := requireJournalHome(); err != nil {
 		return err
 	}
-	files, err := telemetry.DataFiles()
+	var deleted []string
+	// The listing and its deletes are ONE critical section: a close running
+	// between them would rename a listed day file into a claim, and the next
+	// close would merge that claim into a fresh archive — records this
+	// command reported as deleted would come back.
+	// The close lock is one of the listed files but not one of the deleted:
+	// the lock guards only while its name exists, and UnderCloseLock unlinks
+	// it itself once the deletes are done. Naming it here would also report
+	// as destroyed a file this very command may have created.
+	err := telemetry.UnderCloseLock(func() error {
+		files, err := telemetry.DataFiles()
+		if err != nil {
+			return fmt.Errorf("list: %w", err)
+		}
+		deleted = make([]string, 0, len(files))
+		for _, f := range withoutCloseLock(files) {
+			if !e.JSON {
+				_, _ = fmt.Fprintln(e.Stdout, f)
+			}
+			if err := telemetry.Remove(f); err != nil {
+				return fmt.Errorf("delete: %w", err)
+			}
+			deleted = append(deleted, f)
+		}
+
+		return nil
+	})
 	if err != nil {
+		// A close held the lock for every try: classified, so the mapper gives
+		// it a named code instead of the unclassified error class.
+		if errors.Is(err, telemetry.ErrCloseInProgress) {
+			return &cli.CodedError{
+				Code:    "busy",
+				Message: "telemetry clear: " + err.Error(),
+				Status:  infra,
+			}
+		}
+
 		return fmt.Errorf("telemetry clear: %w", err)
-	}
-	deleted := make([]string, 0, len(files))
-	for _, f := range files {
-		if !e.JSON {
-			_, _ = fmt.Fprintln(e.Stdout, f)
-		}
-		if err := telemetry.Remove(f); err != nil {
-			return fmt.Errorf("telemetry clear: %w", err)
-		}
-		deleted = append(deleted, f)
 	}
 	if e.JSON {
 		return printJSON(e, map[string]any{jsonActionKey: "clear", "deleted": deleted})
 	}
 
 	return nil
+}
+
+// withoutCloseLock drops the close lock from DataFiles' listing: it is the
+// one entry telemetryClear runs under rather than deletes.
+func withoutCloseLock(files []string) []string {
+	rest := make([]string, 0, len(files))
+	for _, f := range files {
+		if filepath.Base(f) != telemetry.CloseLockName {
+			rest = append(rest, f)
+		}
+	}
+
+	return rest
 }
 
 // telemetryTail prints recent records as the raw JSON lines they are

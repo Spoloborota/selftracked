@@ -61,7 +61,9 @@ jobs:
     # targets POSIX; on Windows the spec asks only that the serializer emit
     # the same LF bytes it does elsewhere. Just the dump package and the
     # determinism suite, cgo-free, no race detector — the POSIX-only hook/CLI
-    # tests are deliberately not run here.
+    # tests are deliberately not run here. One more step runs the journal
+    # package's tests on the Windows runner alone, because its off-unix files
+    # compile nowhere else.
     #
     # Each runner recomputes the digest of the dump built from the COMMITTED
     # corpus (test/determinism/testdata/corpus.sql) and uploads it; the job
@@ -88,6 +90,14 @@ jobs:
         env:
           SELFTRACKED_DUMP_DIGEST_FILE: ${{ github.workspace }}/dump-digest.txt
         run: go test ./internal/dump/... ./test/determinism/...
+
+      # The journal's off-unix files (open_other.go, lock_other.go) compile
+      # only here, and no POSIX runner ever executes them — this leg is the
+      # one place that builds and runs that half of the package.
+      - name: telemetry package off unix
+        if: matrix.os == 'windows-latest'
+        shell: bash
+        run: go test ./internal/telemetry/...
 
       - uses: actions/upload-artifact@v4
         with:
