@@ -32,7 +32,7 @@ func run() int {
 	// The catalog's verbs register here as their stages build them; a verb
 	// absent from this list does not exist — which is the §1 contract, not
 	// a gap: an agent never gets a verb that does not fully work.
-	base := []cli.Verb{dump.Verb(), load.Verb(), verify.Verb(), scaffold.Verb()}
+	base := []cli.Verb{dump.Verb(), load.Verb(verb.ConvertSkipMarker), verify.Verb(), scaffold.Verb()}
 	catalog := make([]cli.Verb, 0, len(base)+len(verb.Verbs()))
 	catalog = append(catalog, base...)
 	catalog = append(catalog, verb.Verbs()...)

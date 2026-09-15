@@ -155,7 +155,7 @@ func codedRefusal(t *testing.T, force bool) *cli.CodedError {
 
 	var stdout, stderr strings.Builder
 	env := &cli.Env{Stdout: &stdout, Stderr: &stderr}
-	err := run(env, force)
+	err := run(env, force, noConvert)
 	var coded *cli.CodedError
 	if !errors.As(err, &coded) {
 		t.Fatalf("load (force=%v) on a mutated dump: %v", force, err)

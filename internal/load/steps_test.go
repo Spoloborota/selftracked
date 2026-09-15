@@ -232,7 +232,7 @@ func TestLoadDoorMigratesAnOldDump(t *testing.T) {
 
 	var stdout, stderr strings.Builder
 	env := &cli.Env{Stdout: &stdout, Stderr: &stderr}
-	if err := run(env, false); err != nil {
+	if err := run(env, false, noConvert); err != nil {
 		t.Fatalf("load of a v2 dump under a v3 binary: %v", err)
 	}
 	if !strings.Contains(stderr.String(), "schema migrated v2→v3") {

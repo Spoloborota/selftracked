@@ -25,7 +25,7 @@ func TestGeneratedPromptListsEveryVerb(t *testing.T) {
 	t.Chdir(dir)
 
 	// The same catalog run() installs — a verb absent here does not exist.
-	base := []cli.Verb{dump.Verb(), load.Verb(), verify.Verb(), scaffold.Verb()}
+	base := []cli.Verb{dump.Verb(), load.Verb(verb.ConvertSkipMarker), verify.Verb(), scaffold.Verb()}
 	catalog := make([]cli.Verb, 0, len(base)+len(verb.Verbs()))
 	catalog = append(catalog, base...)
 	catalog = append(catalog, verb.Verbs()...)

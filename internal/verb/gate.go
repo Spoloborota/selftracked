@@ -7,28 +7,19 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/skipmarker"
 )
 
-// skipFile is the gitignored, per-machine gate-skip marker (§6.2, §9). It
-// is written mid-commit by the pre-commit hook's STRK_SKIP=1 path
-// (via `gate skip-mark`, which performs no DB write) and converted into a
-// gate-skip events row by the next write verb or by `load`.
-const skipFile = "skip-pending"
-
-// gateSkipEntity is the fixed instance token a gate-skip event carries in
-// its entity column. A gate skip names no §4 subject — it is a
-// machine-level fact, not tracked work — so, like `paths`/`config` events,
-// it is instance-scoped and skipped by R8 (amendment
-// gate-skip-joins-the-r8-carve-out). The skip's moment lives in detail.
-const gateSkipEntity = "skip-pending"
-
-// markerMode: the marker is a gitignored, per-machine scratch file.
-const markerMode = 0o600
+// The marker itself — its name, its mode and its three operations — lives
+// in internal/skipmarker, a leaf package: the marker is written mid-commit
+// by the pre-commit hook's STRK_SKIP=1 path (via `gate skip-mark`, which
+// performs no DB write) and converted into a gate-skip events row by the
+// next write verb or by `load`, and those three sites must agree on what
+// the marker is without depending on one another.
 
 // GateVerb returns §6.2's `gate skip-mark`: it writes the marker the
 // pre-commit skip path leaves behind, and — the contract that matters
@@ -73,15 +64,14 @@ func gateSkipMark(e *cli.Env) error {
 	// one `gate-skip` row whatever it holds. The FIRST skip is the one the
 	// trail loses if this file is rewritten, so the file is not rewritten,
 	// and the verb says which state it found.
-	present, moment, err := readSkipMarker()
+	present, moment, err := skipmarker.Read(instanceDir)
 	if err != nil {
-		return err
+		return err //nolint:wrapcheck // the marker unit's prose is already this site's prose
 	}
 	if !present {
 		moment = now()
-		path := filepath.Join(instanceDir, skipFile)
-		if err := os.WriteFile(path, []byte(moment+"\n"), markerMode); err != nil {
-			return fmt.Errorf("gate skip-mark: write marker: %w", err)
+		if err := skipmarker.Write(instanceDir, moment); err != nil {
+			return fmt.Errorf("gate skip-mark: %w", err)
 		}
 	}
 	if e.JSON {
@@ -100,37 +90,9 @@ func gateSkipMark(e *cli.Env) error {
 	return nil
 }
 
-// readSkipMarker reports whether a pending marker exists and returns the
-// skip moment it recorded (empty if the marker carries none). A read error
-// other than absence is surfaced: a marker that exists but cannot be read
-// must not be silently ignored, or the skip trail is lost.
-func readSkipMarker() (bool, string, error) {
-	b, err := os.ReadFile(filepath.Join(instanceDir, skipFile))
-	if err != nil {
-		if os.IsNotExist(err) {
-			return false, "", nil
-		}
-		return false, "", fmt.Errorf("read skip marker: %w", err)
-	}
-	return true, strings.TrimSpace(string(b)), nil
-}
-
-// clearSkipMarker removes the marker after its conversion. Absence is not
-// an error (a concurrent same-machine write may have cleared it already).
-func clearSkipMarker() error {
-	if err := os.Remove(filepath.Join(instanceDir, skipFile)); err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("clear skip marker: %w", err)
-	}
-	return nil
-}
-
 // gateSkipEvent builds the events row a pending marker converts into.
 func gateSkipEvent(moment string) Event {
-	detail := "pre-commit gate skipped (STRK_SKIP=1)"
-	if moment != "" {
-		detail = "pre-commit gate skipped at " + moment + " (STRK_SKIP=1)"
-	}
-	return Event{Entity: gateSkipEntity, Event: "gate-skip", Detail: detail}
+	return Event{Entity: skipmarker.Entity, Event: "gate-skip", Detail: skipmarker.Detail(moment)}
 }
 
 // ConvertSkipMarker converts a pending marker into a gate-skip events row
@@ -140,9 +102,9 @@ func gateSkipEvent(moment string) Event {
 // into the verb's own transaction (see Write), so no write verb pays for a
 // second serialization pass. A no-op when no marker is pending.
 func ConvertSkipMarker(ctx context.Context) error {
-	present, moment, err := readSkipMarker()
+	present, moment, err := skipmarker.Read(instanceDir)
 	if err != nil {
-		return err
+		return err //nolint:wrapcheck // the marker unit's prose is already this site's prose
 	}
 	if !present {
 		return nil
@@ -162,8 +124,8 @@ func ConvertSkipMarker(ctx context.Context) error {
 	// AND a still-pending marker for the next write to re-convert. This
 	// matches the write-verb pipeline's ordering (Write clears right after
 	// mutateInTx too), so both conversion sites share one safety envelope.
-	if err := clearSkipMarker(); err != nil {
-		return err
+	if err := skipmarker.Clear(instanceDir); err != nil {
+		return err //nolint:wrapcheck // the marker unit's prose is already this site's prose
 	}
 	return regenerateDerived(ctx, db)
 }

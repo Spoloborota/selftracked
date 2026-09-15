@@ -127,7 +127,7 @@ func (i *Instance) WriteFile(rel, content string) {
 // what the catalog is.
 func Catalog() (*cli.Registry, error) {
 	r := &cli.Registry{}
-	base := []cli.Verb{dump.Verb(), load.Verb(), verify.Verb(), scaffold.Verb()}
+	base := []cli.Verb{dump.Verb(), load.Verb(verb.ConvertSkipMarker), verify.Verb(), scaffold.Verb()}
 	all := make([]cli.Verb, 0, len(base)+len(verb.Verbs()))
 	all = append(all, base...)
 	all = append(all, verb.Verbs()...)

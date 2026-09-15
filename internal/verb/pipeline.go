@@ -24,6 +24,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/dump"
 	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/skipmarker"
 	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
@@ -200,8 +201,8 @@ func Write(ctx context.Context, mutate func(tx *sql.Tx) ([]Event, error)) error 
 	// marker into a duplicate gate-skip row — rare, and the returned error
 	// tells the operator to remove .selftracked/skip-pending by hand.
 	if hadSkip {
-		if err := clearSkipMarker(); err != nil {
-			return err
+		if err := skipmarker.Clear(instanceDir); err != nil {
+			return err //nolint:wrapcheck // the marker unit's prose is already this site's prose
 		}
 	}
 	// §6.1's journal reads the frontier from the connection the verb
@@ -218,9 +219,9 @@ func Write(ctx context.Context, mutate func(tx *sql.Tx) ([]Event, error)) error 
 // (possibly wrapped) mutation and whether a marker was folded (so the caller
 // clears it after commit).
 func foldPendingSkip(mutate func(tx *sql.Tx) ([]Event, error)) (func(tx *sql.Tx) ([]Event, error), bool, error) {
-	present, moment, err := readSkipMarker()
+	present, moment, err := skipmarker.Read(instanceDir)
 	if err != nil {
-		return nil, false, err
+		return nil, false, err //nolint:wrapcheck // the marker unit's prose is already this site's prose
 	}
 	if !present {
 		return mutate, false, nil

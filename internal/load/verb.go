@@ -13,7 +13,6 @@ import (
 	"github.com/Spoloborota/selftracked/internal/dump"
 	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/schema"
-	"github.com/Spoloborota/selftracked/internal/verb"
 )
 
 const (
@@ -22,8 +21,15 @@ const (
 	dumpFile    = "dump.sql"
 )
 
-// Verb returns the §6.2 `load [--force]` catalog entry.
-func Verb() cli.Verb {
+// Converter converts a pending gate-skip marker into its events row. The
+// catalog's composition root supplies it (verb.ConvertSkipMarker): the
+// conversion belongs to the write pipeline, and a loader that imported the
+// write pipeline to reach one function would invert the layering §8 states.
+type Converter func(ctx context.Context) error
+
+// Verb returns the §6.2 `load [--force]` catalog entry. convert is the
+// pending-marker converter run after a successful rebuild.
+func Verb(convert Converter) cli.Verb {
 	var force bool
 	return cli.Verb{
 		Name: "load",
@@ -34,7 +40,7 @@ func Verb() cli.Verb {
 				fs.BoolVar(&force, "force", false, "replace an existing local database")
 			},
 			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
-				return run(e, force)
+				return run(e, force, convert)
 			},
 			Help: cli.Help{
 				Summary: "rebuild the database from the tracked dump.sql",
@@ -67,7 +73,7 @@ func noDumpMessage(dumpPath string) string {
 	return msg
 }
 
-func run(e *cli.Env, force bool) error {
+func run(e *cli.Env, force bool, convert Converter) error {
 	dir := instanceDir
 	dumpPath := filepath.Join(dir, dumpFile)
 	text, err := readTrackedDump(dumpPath)
@@ -98,6 +104,18 @@ func run(e *cli.Env, force bool) error {
 	if err := land(ctx, e, dir, dbPath, text, parsed, exists); err != nil {
 		return err
 	}
+	// A gate skip recorded before this load (§6.2) is converted now: load
+	// is "what runs after a divergence", and INV-277 names it as the marker
+	// converter alongside the next write verb. The conversion re-dumps, so
+	// the freshly loaded state gains one local unsynced event — exactly the
+	// skip that had not yet reached the tracked history. The converter is
+	// handed in by the composition root: the marker's own unit is
+	// internal/skipmarker, but the conversion writes an events row through
+	// the write pipeline, which lives in internal/verb — a package the
+	// loader must not depend on (it is what `load` rebuilds for).
+	if err := convert(ctx); err != nil {
+		return fmt.Errorf("load: %w", err)
+	}
 	if e.JSON {
 		return cli.EmitJSON(e, map[string]any{ //nolint:wrapcheck // the encoder's prose is the contract
 			"loaded": dbPath, "from": dumpPath, "forced": force,
@@ -108,8 +126,8 @@ func run(e *cli.Env, force bool) error {
 }
 
 // land builds the new database and puts it in place: the discard
-// announcement, the atomic rename, the sidecar, and the pending gate-skip
-// conversion — everything between a parsed dump and a loaded instance.
+// announcement, the atomic rename and the sidecar — everything between a
+// parsed dump and a loaded instance.
 //
 // It carries the writer, and the caller's `exists` verdict on the incumbent,
 // solely so the announcement can sit between Build and the rename: §8.3
@@ -150,15 +168,6 @@ func land(
 	if err := sidecarWriter.Sidecar(text); err != nil {
 		return err //nolint:wrapcheck // the writer's Wrap option applied this site's prose already
 	}
-	// A gate skip recorded before this load (§6.2) is converted now: load
-	// is "what runs after a divergence", and INV-277 names it as the marker
-	// converter alongside the next write verb. The conversion re-dumps, so
-	// the freshly loaded state gains one local unsynced event — exactly the
-	// skip that had not yet reached the tracked history.
-	if err := verb.ConvertSkipMarker(ctx); err != nil {
-		return fmt.Errorf("load: %w", err)
-	}
-
 	return nil
 }
 

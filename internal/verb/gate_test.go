@@ -15,6 +15,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/rules"
 	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/skipmarker"
 )
 
 // eventCount reads how many rows are in events on a fresh read-only
@@ -33,7 +34,7 @@ func eventCount(t *testing.T, dir string) int {
 	return n
 }
 
-func markerPath(dir string) string { return filepath.Join(dir, instanceDir, skipFile) }
+func markerPath(dir string) string { return filepath.Join(dir, skipmarker.Path(instanceDir)) }
 
 // TestGateSkipMarkWritesMarkerNoDBWrite is INV-276: `gate skip-mark` leaves
 // the marker and touches no database mid-commit. The events count before
@@ -186,8 +187,8 @@ func assertConverted(t *testing.T, dir string) {
 		`SELECT entity, detail FROM events WHERE event = 'gate-skip'`).Scan(&entity, &detail); err != nil {
 		t.Fatal(err)
 	}
-	if entity != gateSkipEntity {
-		t.Fatalf("gate-skip entity = %q, want %q", entity, gateSkipEntity)
+	if entity != skipmarker.Entity {
+		t.Fatalf("gate-skip entity = %q, want %q", entity, skipmarker.Entity)
 	}
 	if _, err := os.Stat(markerPath(dir)); !os.IsNotExist(err) {
 		t.Fatalf("marker not cleared after conversion (stat err: %v)", err)

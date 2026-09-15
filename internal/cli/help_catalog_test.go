@@ -26,7 +26,7 @@ import (
 func catalogVerbs() []cli.Verb {
 	rest := verb.Verbs()
 	base := make([]cli.Verb, 0, 4+len(rest))
-	base = append(base, dump.Verb(), load.Verb(), verify.Verb(), scaffold.Verb())
+	base = append(base, dump.Verb(), load.Verb(verb.ConvertSkipMarker), verify.Verb(), scaffold.Verb())
 
 	return append(base, rest...)
 }
