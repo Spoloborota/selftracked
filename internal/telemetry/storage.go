@@ -47,7 +47,8 @@ const (
 	gzipSuffix = ".gz"
 
 	// claimSuffix ends a claimed day file, `<day>.jsonl.<id>.claim`;
-	// tmpPrefix starts an archive being rewritten, `.tmp-<id>`; closeLockName
+	// tmpPrefix starts an archive, or a file writeJournal replaces, being
+	// rewritten, `.tmp-<id>`; closeLockName
 	// is the lock a close runs under.
 	claimSuffix   = ".claim"
 	tmpPrefix     = ".tmp-"
@@ -95,7 +96,8 @@ var now = time.Now
 var claimCounter atomic.Uint64
 
 // errNotRegular is openJournal's refusal of a journal path that is not a
-// regular file: a symbolic link planted under a predictable name above all.
+// regular file with one name: a link planted under a predictable name above
+// all, symbolic or hard.
 var errNotRegular = errors.New("not a regular journal file")
 
 // write is the whole writer: switches, then storage, then one appended
@@ -172,10 +174,15 @@ func readJournal(path string) ([]byte, error) {
 	return b, nil
 }
 
-// writeJournal replaces one journal file's content, opened through
-// openJournal, the way the standard library's whole-file write does.
+// writeJournal replaces one journal file's content: the new content is
+// written beside it under tmpPrefix, opened through openJournal, and renamed
+// over path. A rename replaces a link's name, never the file the link names,
+// so no existing journal name is ever truncated — which matters where
+// openJournal cannot read a link count. A write killed before its rename
+// leaves a temporary that prune sweeps.
 func writeJournal(path string, data []byte) error {
-	f, err := openJournal(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, fileMode)
+	tmp := filepath.Join(filepath.Dir(path), tmpPrefix+claimID())
+	f, err := openJournal(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, fileMode)
 	if err != nil {
 		return err
 	}
@@ -183,7 +190,12 @@ func writeJournal(path string, data []byte) error {
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
+	if err == nil {
+		err = os.Rename(tmp, path)
+	}
 	if err != nil {
+		_ = os.Remove(tmp)
+
 		return fmt.Errorf("write a journal file: %w", err)
 	}
 

@@ -834,7 +834,8 @@ func journalHolds(t *testing.T, needle string) bool {
 
 // TestTheJournalNeverFollowsALink: a symbolic link planted under one of the
 // journal's predictable names never lets a close, a prune, an append or a
-// probe read, create, truncate or append to the file the link names.
+// probe read, create, truncate or append to the file the link names, and a
+// hard link planted under a claim name never reaches the archive.
 func TestTheJournalNeverFollowsALink(t *testing.T) {
 	journal := func(t *testing.T) time.Time {
 		t.Helper()
@@ -911,6 +912,39 @@ func TestTheJournalNeverFollowsALink(t *testing.T) {
 
 		sample().Close(0, "", "")
 		Probe()
+
+		unchanged(t, target)
+	})
+	t.Run("hard-link", func(t *testing.T) {
+		// The link count is read where flock is (open_unix.go shares
+		// lock_unix.go's build constraint), so the case is skipped where locks
+		// are unavailable — and, over-cautiously, on a filesystem refusing them.
+		requireLocks(t)
+		at := journal(t)
+		yesterday := at.AddDate(0, 0, -1).Format(dayLayout)
+		target := scratch(t)
+		if err := os.Link(target, filepath.Join(Dir(), yesterday+dataSuffix+".x"+claimSuffix)); err != nil {
+			t.Skipf("hard links are unavailable here: %v", err)
+		}
+		plant(t, filepath.Join(Dir(), yesterday+dataSuffix+".00000000000000ff-1-1"+claimSuffix), "{\"n\":1}\n")
+
+		closeFinishedDays(at)
+
+		unchanged(t, target)
+		if got, want := archiveLines(t, yesterday), []string{`{"n":1}`}; !slices.Equal(got, want) {
+			t.Fatalf("the archive holds %v; want only the journal's own claim %v, never a hard-linked claim's target", got, want)
+		}
+	})
+	t.Run("hard-link-stamp", func(t *testing.T) {
+		// Not gated on locks: the stamp is renamed over its name, never
+		// truncated through it, on every platform.
+		journal(t)
+		target := scratch(t)
+		if err := os.Link(target, filepath.Join(Dir(), pruneStampName)); err != nil {
+			t.Skipf("hard links are unavailable here: %v", err)
+		}
+
+		sample().Close(0, "", "")
 
 		unchanged(t, target)
 	})
