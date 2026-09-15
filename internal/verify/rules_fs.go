@@ -658,7 +658,7 @@ func r15(dir string) []rules.Violation {
 	if _, err := os.Stat(filepath.Join(dir, skipMarker)); err == nil {
 		return []rules.Violation{{
 			Rule:    "R15",
-			Message: "a pending .selftracked/skip-pending marker records an unconverted gate skip",
+			Message: "a pending " + instanceDir + "/" + skipMarker + " marker records an unconverted gate skip",
 		}}
 	}
 	return nil
