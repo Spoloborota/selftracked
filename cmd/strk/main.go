@@ -29,14 +29,7 @@ func run() int {
 	cli.VersionGate = migrate.CLIGate
 
 	reg := &cli.Registry{}
-	// The catalog's verbs register here as their stages build them; a verb
-	// absent from this list does not exist — which is the §1 contract, not
-	// a gap: an agent never gets a verb that does not fully work.
-	base := []cli.Verb{dump.Verb(), load.Verb(verb.ConvertSkipMarker), verify.Verb(), scaffold.Verb()}
-	catalog := make([]cli.Verb, 0, len(base)+len(verb.Verbs()))
-	catalog = append(catalog, base...)
-	catalog = append(catalog, verb.Verbs()...)
-	for _, v := range catalog {
+	for _, v := range catalog() {
 		if err := reg.Register(v); err != nil {
 			// A registration failure is a build defect, not a runtime
 			// condition: infrastructure exit, like any unclassified error.
@@ -47,4 +40,19 @@ func run() int {
 	}
 	env := &cli.Env{Stdout: os.Stdout, Stderr: os.Stderr}
 	return cli.Run(reg, env, os.Args[1:])
+}
+
+// catalog is the verb set the binary installs, extracted from run so a test
+// can drive the SHIPPED composition — `load`'s converter above all — instead
+// of restating it and proving nothing about this file.
+func catalog() []cli.Verb {
+	// The catalog's verbs register here as their stages build them; a verb
+	// absent from this list does not exist — which is the §1 contract, not
+	// a gap: an agent never gets a verb that does not fully work.
+	base := []cli.Verb{dump.Verb(), load.Verb(verb.ConvertSkipMarker), verify.Verb(), scaffold.Verb()}
+	all := make([]cli.Verb, 0, len(base)+len(verb.Verbs()))
+	all = append(all, base...)
+	all = append(all, verb.Verbs()...)
+
+	return all
 }

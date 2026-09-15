@@ -109,7 +109,22 @@ func ConvertSkipMarker(ctx context.Context) error {
 	if !present {
 		return nil
 	}
-	db, err := schema.OpenWrite(filepath.Join(instanceDir, dbFile))
+	// A marker with no database to convert it into: refuse before the driver
+	// is asked to open one, because a lazy sql.Open would CREATE the file at
+	// SQLite's own mode — the amendment that pins 0600 governs the database
+	// however it comes to exist — and the schemaless file would then fail the
+	// insert and stay behind. The marker is left pending for the conversion
+	// that can actually happen; this function is exported, so the caller need
+	// not be `load`.
+	dbPath := filepath.Join(instanceDir, dbFile)
+	if _, err := os.Stat(dbPath); err != nil {
+		return &cli.CodedError{
+			Code:    codeNotFound,
+			Message: "no " + dbPath + " here; run strk load first",
+			Status:  refusal,
+		}
+	}
+	db, err := schema.OpenWrite(dbPath)
 	if err != nil {
 		return fmt.Errorf("convert skip marker: %w", err)
 	}

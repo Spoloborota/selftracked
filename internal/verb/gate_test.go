@@ -116,6 +116,34 @@ func TestConvertSkipMarkerStandalone(t *testing.T) {
 	}
 }
 
+// TestConvertSkipMarkerRefusesWithNoDatabase: the standalone converter is
+// exported, so a caller other than `load` can reach it with a marker pending
+// and no database. It refuses there instead of letting the driver create a
+// schemaless db.sqlite at its own mode, and it leaves the marker for the
+// conversion that can actually record it.
+func TestConvertSkipMarkerRefusesWithNoDatabase(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	if err := os.MkdirAll(filepath.Join(dir, instanceDir), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	// Its own instant: this fixture is a skip that never reaches a database,
+	// so nothing about it is shared with the three markers that convert.
+	writeMarker(t, dir, "2021-11-12T13:14:15Z")
+
+	err := ConvertSkipMarker(context.Background())
+	var coded *cli.CodedError
+	if !errors.As(err, &coded) || coded.Code != codeNotFound {
+		t.Fatalf("want a not-found refusal, got %v", err)
+	}
+	if _, serr := os.Stat(filepath.Join(dir, instanceDir, dbFile)); !os.IsNotExist(serr) {
+		t.Fatalf("the refusal created a database (stat err: %v)", serr)
+	}
+	if _, serr := os.Stat(markerPath(dir)); serr != nil {
+		t.Fatalf("the refusal cleared the marker: %v", serr)
+	}
+}
+
 // TestGateSkipEventLeavesR8Green is the amendment fixture
 // (gate-skip-joins-the-r8-carve-out): a gate-skip event carries a fixed
 // instance token, not a §4 reference, so R8 must skip it by event type. A

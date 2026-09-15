@@ -27,6 +27,11 @@ const (
 // write pipeline to reach one function would invert the layering §8 states.
 type Converter func(ctx context.Context) error
 
+// errNoConverter names the wiring defect a nil Converter is: a build of the
+// catalog that lost the conversion, refused at the door rather than at the
+// call site.
+var errNoConverter = errors.New("load: no gate-skip converter wired")
+
 // Verb returns the §6.2 `load [--force]` catalog entry. convert is the
 // pending-marker converter run after a successful rebuild.
 func Verb(convert Converter) cli.Verb {
@@ -74,6 +79,12 @@ func noDumpMessage(dumpPath string) string {
 }
 
 func run(e *cli.Env, force bool, convert Converter) error {
+	// The seam is a function value, so the type pins its arity and nothing
+	// else: a catalog built without a converter would otherwise panic at the
+	// call below — after land has already replaced the database.
+	if convert == nil {
+		return errNoConverter
+	}
 	dir := instanceDir
 	dumpPath := filepath.Join(dir, dumpFile)
 	text, err := readTrackedDump(dumpPath)
