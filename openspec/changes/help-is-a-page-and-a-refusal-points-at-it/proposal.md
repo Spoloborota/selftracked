@@ -93,8 +93,8 @@ After:
 >   carries one — `strk help` for an absent or unknown verb, `strk help
 >   <verb>` for an absent or unknown subverb, `strk help <verb> [<sub>]` for
 >   arity, leftover tokens, a dash-leading positional or a flag parse error,
->   the guarded flag's correct spelling as a `strk` command for a named
->   per-flag spelling guard — and a malformed reference at a reference door
+>   `strk help <verb> [<sub>]` also for a named per-flag spelling guard —
+>   and a malformed reference at a reference door
 >   (§6.2) carries `strk help refs`; any other refusal may. **What
 
 ### Edit 3 — §6.1, a new bullet after the binary bullet (after `:2548`)
@@ -119,7 +119,7 @@ After:
 >   --help` print that sub's **page**, byte-identical: summary, write
 >   marker, the §6.2 signature, each positional, every flag its FlagSet
 >   declares with its description (`--json` included), at least one
->   example, and its exit codes; a form dispatched on a keyword positional
+>   example, and the exit-code key; a form dispatched on a keyword positional
 >   prints one synopsis per form. `strk help <verb>` and `strk <verb>
 >   --help` on a two-level verb print its subverb index. A two-level verb
 >   given no subverb prints that index to stdout and is a `usage` refusal
@@ -196,7 +196,8 @@ The Status line (`docs/v0-spec.md:13`) takes the same number.
   `Usage()` fills the dispatcher hints.
 - `internal/cli/help.go` (new): root page, sub page, subverb index,
   glossary. `internal/cli/dispatch.go`: the `help`, `version` and bare
-  branches, the reserved-name check. `internal/version/version.go:9`.
+  branches, the reserved-name check (`internal/version/version.go:9`
+  already prints `strk <version>` and is unchanged).
 - `internal/verb/*.go`: summaries, groups, markers, glosses and examples
   for every sub; terse flag descriptions (`internal/verb/worklog.go:29-31`)
   rewritten. `internal/ref/ref.go:110-115`: the suffix fires for
