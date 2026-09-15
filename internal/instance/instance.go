@@ -30,7 +30,11 @@ const (
 	// saltBytes of cryptographic randomness; stored hex-encoded, one line.
 	saltBytes = 32
 
-	instanceDirName = ".selftracked"
+	// DirName is the tracker directory's name, resolved against the working
+	// directory as a bare relative path. It is the one definition: every
+	// other package's own directory-name constant takes its value from here
+	// (task #315), so the literal cannot drift between them.
+	DirName = ".selftracked"
 	// dbFileName/dumpFileName are what makes an ancestor `.selftracked`
 	// directory a TRACKER to the walk: at least one of the two must stat.
 	// A bare directory that merely carries the name — a stray from a
@@ -241,7 +245,7 @@ func AncestorTracker() string {
 			return "" // filesystem root: nothing anywhere up the tree
 		}
 		rel = filepath.Join(rel, "..")
-		isTracker, unreadable := trackerAt(filepath.Join(parent, instanceDirName))
+		isTracker, unreadable := trackerAt(filepath.Join(parent, DirName))
 		if isTracker {
 			return rel
 		}

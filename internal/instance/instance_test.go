@@ -19,7 +19,7 @@ var hex12 = regexp.MustCompile(`^[0-9a-f]{12}$`)
 func mkTracker(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
-	dir := filepath.Join(root, instanceDirName)
+	dir := filepath.Join(root, DirName)
 	if err := os.Mkdir(dir, 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -37,14 +37,14 @@ func TestDigestShapeStabilityAndSalt(t *testing.T) {
 	root := mkTracker(t)
 	t.Chdir(root)
 
-	d1, ok := Digest(instanceDirName)
+	d1, ok := Digest(DirName)
 	if !ok {
 		t.Fatal("digest not computed on a healthy tracker")
 	}
 	if !hex12.MatchString(d1) {
 		t.Fatalf("digest %q is not 12 hex characters", d1)
 	}
-	saltPath := filepath.Join(instanceDirName, saltFile)
+	saltPath := filepath.Join(DirName, saltFile)
 	st, err := os.Stat(saltPath)
 	if err != nil {
 		t.Fatalf("first use must create the salt: %v", err)
@@ -61,7 +61,7 @@ func TestDigestShapeStabilityAndSalt(t *testing.T) {
 		t.Fatalf("salt content is not one hex line: %q", string(b))
 	}
 
-	d2, ok := Digest(instanceDirName)
+	d2, ok := Digest(DirName)
 	if !ok || d2 != d1 {
 		t.Fatalf("digest changed between runs: %q then %q (ok=%v)", d1, d2, ok)
 	}
@@ -74,21 +74,21 @@ func TestDigestShapeStabilityAndSalt(t *testing.T) {
 func TestDigestDistinguishesACopy(t *testing.T) {
 	src := mkTracker(t)
 	t.Chdir(src)
-	d1, ok := Digest(instanceDirName)
+	d1, ok := Digest(DirName)
 	if !ok {
 		t.Fatal("source digest not computed")
 	}
 
 	copyRoot := mkTracker(t)
-	salt, err := os.ReadFile(filepath.Join(src, instanceDirName, saltFile))
+	salt, err := os.ReadFile(filepath.Join(src, DirName, saltFile))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(copyRoot, instanceDirName, saltFile), salt, saltMode); err != nil {
+	if err := os.WriteFile(filepath.Join(copyRoot, DirName, saltFile), salt, saltMode); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(copyRoot)
-	d2, ok := Digest(instanceDirName)
+	d2, ok := Digest(DirName)
 	if !ok {
 		t.Fatal("copy digest not computed")
 	}
@@ -104,7 +104,7 @@ func TestDigestDistinguishesACopy(t *testing.T) {
 func TestDigestIsSaltedPathDigest(t *testing.T) {
 	root := mkTracker(t)
 	seed := []byte("known-salt")
-	if err := os.WriteFile(filepath.Join(root, instanceDirName, saltFile), append(seed, '\n'), saltMode); err != nil {
+	if err := os.WriteFile(filepath.Join(root, DirName, saltFile), append(seed, '\n'), saltMode); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(root)
@@ -116,7 +116,7 @@ func TestDigestIsSaltedPathDigest(t *testing.T) {
 	in = append(in, phys...)
 	sum := sha256.Sum256(in)
 	want := hex.EncodeToString(sum[:])[:12]
-	got, ok := Digest(instanceDirName)
+	got, ok := Digest(DirName)
 	if !ok || got != want {
 		t.Fatalf("digest %q (ok=%v), want SHA-256(salt||physical path)[:12] = %q", got, ok, want)
 	}
@@ -131,23 +131,23 @@ func TestDigestOmittedNeverDowngraded(t *testing.T) {
 	}
 	t.Run("uncreatable salt", func(t *testing.T) {
 		root := mkTracker(t)
-		dir := filepath.Join(root, instanceDirName)
+		dir := filepath.Join(root, DirName)
 		if err := os.Chmod(dir, 0o500); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = os.Chmod(dir, 0o750) })
 		t.Chdir(root)
-		if d, ok := Digest(instanceDirName); ok {
+		if d, ok := Digest(DirName); ok {
 			t.Fatalf("digest %q computed with an uncreatable salt", d)
 		}
 	})
 	t.Run("empty salt", func(t *testing.T) {
 		root := mkTracker(t)
-		if err := os.WriteFile(filepath.Join(root, instanceDirName, saltFile), []byte("\n"), saltMode); err != nil {
+		if err := os.WriteFile(filepath.Join(root, DirName, saltFile), []byte("\n"), saltMode); err != nil {
 			t.Fatal(err)
 		}
 		t.Chdir(root)
-		if d, ok := Digest(instanceDirName); ok {
+		if d, ok := Digest(DirName); ok {
 			t.Fatalf("digest %q computed from an empty salt — the oracle is back", d)
 		}
 	})
@@ -182,7 +182,7 @@ func TestAncestorTracker(t *testing.T) {
 	if err := os.MkdirAll(between, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "a", "b", instanceDirName), nil, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "a", "b", DirName), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(between)
@@ -202,7 +202,7 @@ func TestAncestorTrackerSkipsBareDirectory(t *testing.T) {
 	if err := os.MkdirAll(deep, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(filepath.Join(root, "mid", instanceDirName), 0o750); err != nil {
+	if err := os.Mkdir(filepath.Join(root, "mid", DirName), 0o750); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(deep)
@@ -213,7 +213,7 @@ func TestAncestorTrackerSkipsBareDirectory(t *testing.T) {
 	// A dump-only tracker (a fresh clone before its first load) IS a
 	// tracker — the case the two-file candidate test exists to keep.
 	cloneRoot := t.TempDir()
-	cdir := filepath.Join(cloneRoot, instanceDirName)
+	cdir := filepath.Join(cloneRoot, DirName)
 	if err := os.Mkdir(cdir, 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +244,7 @@ func TestAncestorTrackerPhysicalBasis(t *testing.T) {
 	if err := os.MkdirAll(leaf, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	tdir := filepath.Join(base, "deep", instanceDirName)
+	tdir := filepath.Join(base, "deep", DirName)
 	if err := os.Mkdir(tdir, 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +267,7 @@ func TestAncestorTrackerPhysicalBasis(t *testing.T) {
 // file remains, and no temp residue survives.
 func TestEnsureSaltConcurrent(t *testing.T) {
 	root := mkTracker(t)
-	dir := filepath.Join(root, instanceDirName)
+	dir := filepath.Join(root, DirName)
 	const racers = 16
 	results := make([][]byte, racers)
 	oks := make([]bool, racers)

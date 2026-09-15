@@ -24,6 +24,7 @@ import (
 	"path/filepath"
 
 	"github.com/Spoloborota/selftracked/internal/dump"
+	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/schema"
 	"github.com/Spoloborota/selftracked/internal/state"
 )
@@ -31,7 +32,7 @@ import (
 const (
 	// instanceDir is the tracker directory (§3); STATE.md is its sibling at
 	// the repository root, not a file inside it (§9).
-	instanceDir = ".selftracked"
+	instanceDir = instance.DirName
 	stateFile   = "STATE.md"
 
 	// stateFileMode is the tracked-doc mode (§9): world-readable, matching

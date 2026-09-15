@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/Spoloborota/selftracked/internal/instance"
 )
 
 const (
@@ -21,7 +23,7 @@ const (
 	// directory as a BARE RELATIVE PATH — exactly as internal/instance
 	// resolves it, so the journal can never describe a different tracker
 	// from the one the verb operated on.
-	instanceDirName = ".selftracked"
+	instanceDirName = instance.DirName
 	journalDirName  = "journal"
 
 	// offMarkerName is the persisted switch; pruneStampName holds the date

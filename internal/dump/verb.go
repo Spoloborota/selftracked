@@ -19,7 +19,7 @@ import (
 // Paths inside the instance directory (§3). The sidecar is per-machine
 // and gitignored; the dump is the tracked review surface.
 const (
-	instanceDir = ".selftracked"
+	instanceDir = instance.DirName
 	dbFile      = "db.sqlite"
 	dumpFile    = "dump.sql"
 	hashFile    = "dump.hash"

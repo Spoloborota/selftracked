@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	instanceDir = ".selftracked"
+	instanceDir = instance.DirName
 	dbFile      = "db.sqlite"
 	dumpFile    = "dump.sql"
 )

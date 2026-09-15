@@ -151,7 +151,7 @@ func clipPath(p string) string {
 // (INV-309): a quoted '#' inside a live string BEFORE the real reference
 // defeats the naive strip — "best-effort textual detection" is the ceiling.
 func hookReferences(content []byte, name string) bool {
-	target := ".selftracked/hooks/" + name
+	target := instanceDir + "/hooks/" + name
 	for line := range strings.SplitSeq(string(content), "\n") {
 		if i := strings.IndexByte(line, '#'); i >= 0 {
 			line = line[:i]

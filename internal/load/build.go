@@ -31,8 +31,11 @@ func Build(ctx context.Context, dir string, d *Dump) (string, error) {
 		_ = os.Remove(path)
 		return "", fmt.Errorf("load: temp file: %w", err)
 	}
-	// CreateTemp made an empty file; SQLite wants to create its own.
-	_ = os.Remove(path)
+	// The empty file CreateTemp made is kept, not removed: SQLite opening
+	// an existing empty file reuses that file — and its 0600 mode —
+	// instead of creating a fresh one at the OS default under the
+	// process umask (task #329; verified against modernc.org/sqlite
+	// v1.54.0).
 
 	db, err := openHardened(path)
 	if err != nil {

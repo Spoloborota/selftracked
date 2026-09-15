@@ -21,13 +21,14 @@ import (
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/derived"
 	"github.com/Spoloborota/selftracked/internal/dump"
+	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/load"
 	"github.com/Spoloborota/selftracked/internal/schema"
 )
 
 const (
 	// DefaultDir is the instance directory the CLI gates.
-	DefaultDir = ".selftracked"
+	DefaultDir = instance.DirName
 
 	dbFile   = "db.sqlite"
 	dumpFile = "dump.sql"

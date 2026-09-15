@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/rules"
 	"github.com/Spoloborota/selftracked/internal/schema"
 )
@@ -29,7 +30,7 @@ import (
 // Instance paths (§9). verify reads them; it writes nothing. STATE.md is a
 // sibling of the instance dir at the repo root (dir's parent), not inside it.
 const (
-	instanceDir = ".selftracked"
+	instanceDir = instance.DirName
 	dbFile      = "db.sqlite"
 	dumpFile    = "dump.sql"
 	stateFile   = "STATE.md"

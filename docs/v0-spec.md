@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.144 — for owner review.**
+Status: **DRAFT, revision 3.145 — for owner review.**
 
 ## Revision history
 
@@ -1749,7 +1749,11 @@ directory under an off switch nor calls an absent one writable, and
 `telemetry tail` states that it prints other invocations' typed values
 and salvages a damaged archive with a stderr notice
 (`the-journal-never-overwrites-an-archived-day`, §6.1, §6.2, §9; story
-S6, epic `telemetry`) (rev 3.144) → this revision.
+S6, epic `telemetry`) (rev 3.144) → the tracker database is created
+owner-only: §9 states that `db.sqlite` lands at mode 0600 whether `init`
+builds it, `load` replaces it or the migration rebuilds it, set at
+creation rather than left to the umask
+(`the-tracker-database-is-created-owner-only`, §9; task #329) (rev 3.145) → this revision.
 
 ## Markers and provenance
 
@@ -3659,7 +3663,7 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
 <repo>/
 ├── .selftracked/
 │   ├── dump.sql        # tracked — state, review surface, sync channel
-│   ├── db.sqlite       # gitignored
+│   ├── db.sqlite       # gitignored, 0600
 │   ├── dump.hash       # gitignored — divergence sidecar (§8.4)
 │   ├── skip-pending    # gitignored — gate-skip marker (transient)
 │   ├── instance.salt   # gitignored — per-tracker identity salt (§11.1)
@@ -3683,7 +3687,11 @@ template update landed — amendment `landed-code-clears-its-riders`). A crash o
 gitignored, read by nothing, swept by no verb — and its removal is
 manual until `gc` ships (§17); what makes it safe to ignore is that every
 producer opens a fresh `CreateTemp` name and none ever re-reads a
-staging path.
+staging path. `db.sqlite` itself lands at mode 0600 however it comes to
+exist — `init`'s fresh build, `load`'s replace, and the migration
+rebuild §8.6 already states it for — set when the file is created
+rather than left to the process umask (amendment
+`the-tracker-database-is-created-owner-only`).
 
 The **journal directory is covered by one anchored directory pattern**,
 `/.selftracked/journal/`, carried by the generated `.gitignore` for the

@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/derived"
+	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/schema"
 )
 
@@ -27,14 +28,17 @@ import (
 var templates embed.FS
 
 const (
-	instanceDir = ".selftracked"
+	instanceDir = instance.DirName
 	dbFile      = "db.sqlite"
 	dumpFile    = "dump.sql"
 	stateFile   = "STATE.md"
-	hooksDir    = ".selftracked/hooks"
+	hooksDir    = instanceDir + "/hooks"
 	dirMode     = 0o750
 	fileMode    = 0o644
 	execMode    = 0o755
+	// dbMode is owner-only: the tracker database, matching the rebuild's
+	// temp-file mode.
+	dbMode = 0o600
 
 	// Target paths referenced in more than one place.
 	promptTarget   = "PROMPT.md"
@@ -206,6 +210,20 @@ func makeDirs(root string) error {
 // default path dictionary, and writes the derived files.
 func buildDatabase(ctx context.Context, root string) error {
 	dbPath := filepath.Join(root, instanceDir, dbFile)
+	// Pre-create the file at 0600 before SQLite opens it: opening an
+	// existing empty file reuses that file (and its mode) instead of
+	// creating a fresh one at the OS default under the process umask
+	// (task #329). O_EXCL is safe here: guardExisting refuses, and
+	// buildOrRefresh routes to refreshDatabase, whenever dbPath already
+	// exists, so this call never finds a leftover.
+	// init creates the target repository's own database by design.
+	f, err := os.OpenFile(dbPath, os.O_CREATE|os.O_EXCL, dbMode) //nolint:gosec // by design
+	if err != nil {
+		return fmt.Errorf("init: create db file: %w", err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("init: create db file: %w", err)
+	}
 	db, err := schema.Open(dbPath)
 	if err != nil {
 		return fmt.Errorf("init: open db: %w", err)

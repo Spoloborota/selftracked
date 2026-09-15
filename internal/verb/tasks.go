@@ -367,7 +367,7 @@ func showTask(ctx context.Context, e *cli.Env, db *sql.DB, id int64) error {
 		_, _ = fmt.Fprintf(e.Stdout, " %s%s", epicPrefix, t.Epic)
 	}
 	// The predicate is the column, not the status: the CHECK at
-	// internal/schema/ddl.sql:80 makes the two one, so testing `dup_of`
+	// internal/schema/ddl.sql:86 makes the two one, so testing `dup_of`
 	// reports the fact R7 watches rather than the status meant to accompany
 	// it. A parked DUPLICATE is impossible (the `parked` CHECK), so the
 	// order against the token below is unobservable and is fixed here for
@@ -799,7 +799,7 @@ func checkLabelFilter(status string, labels bool) error {
 
 // parkableStatuses is the domain §5's `tasks` CHECK states for a non-empty
 // `parked` — `CHECK (parked = <the empty string> OR status IN
-// ('OPEN','NEEDS-TRIAGE'))`, internal/schema/ddl.sql:83. The guard and its
+// ('OPEN','NEEDS-TRIAGE'))`, internal/schema/ddl.sql:89. The guard and its
 // message both read THIS slice, so the refusal cannot drift from the
 // constraint it reports.
 var parkableStatuses = []string{statusOpen, statusTriage}
@@ -1117,7 +1117,7 @@ func screenReopenEdge(id int64, cur, target string) error {
 
 // screenLabelEdge refuses every `set-status` UPDATE into or out of the LABEL
 // marker status (task #28). `tasks_transition`
-// (internal/schema/ddl.sql:264-270) names LABEL in no clause in either
+// (internal/schema/ddl.sql:270-276) names LABEL in no clause in either
 // direction, so the trigger already refuses these pairs — what it cannot do
 // is say so in the caller's terms, and its text (illegal status transition
 // LABEL -> OPEN) names two statuses and no task. The trigger stays the
@@ -1373,7 +1373,7 @@ func parkVerb() cli.Verb {
 			err = Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
 				// The status pre-check (task #28, amendment
 				// `three-doors-compose-the-refusal-the-driver-used-to-print`).
-				// The parked CHECK (internal/schema/ddl.sql:83) used to speak
+				// The parked CHECK (internal/schema/ddl.sql:89) used to speak
 				// for this door, echoing its own predicate source and naming
 				// no task; it stays as the backstop that binds every writer.
 				// scanTask is set-status's reader, and its not-found refusal
@@ -1657,7 +1657,7 @@ func editTaskBranch(e *cli.Env, r ref.Ref, f editFields) error {
 	if err := refuseCrossDomain(f.crossDomainForTask()); err != nil {
 		return err
 	}
-	if err := validateEdit(r, f.title, f.note, f.appendNote, f.epic, f.detach); err != nil {
+	if err := validateEdit(f.title, f.note, f.appendNote, f.epic, f.detach); err != nil {
 		return err
 	}
 	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
@@ -1820,8 +1820,7 @@ func screenEditNotes(note, appendNote string) error {
 
 // validateEdit gates the task half's flag combinations. `--title`'s text is
 // screened by editFields.validate, which runs ahead of every branch.
-func validateEdit(r ref.Ref, title, note, appendNote, epic string, detach bool) error {
-	_ = r
+func validateEdit(title, note, appendNote, epic string, detach bool) error {
 	if err := screenEditNotes(note, appendNote); err != nil {
 		return err
 	}

@@ -859,7 +859,6 @@ func TestEditAppendNoteGrowsTheStoredNote(t *testing.T) {
 func TestEditAppendNoteRefusals(t *testing.T) {
 	t.Parallel()
 
-	r := ref.Ref{Kind: ref.Task, Task: 1}
 	for _, tc := range []struct {
 		name, note, appendNote, code, wantIn string
 	}{
@@ -883,7 +882,7 @@ func TestEditAppendNoteRefusals(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := validateEdit(r, "", tc.note, tc.appendNote, "", false)
+			err := validateEdit("", tc.note, tc.appendNote, "", false)
 			if err == nil {
 				t.Fatalf("validateEdit accepted %q/%q, want a refusal", tc.note, tc.appendNote)
 			}
