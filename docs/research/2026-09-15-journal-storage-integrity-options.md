@@ -102,9 +102,14 @@ removes — the gap between two adjacent calls, `storage.go:122` and `:126`.
 - **New names in the directory**: the close lock, claim files and temporary
   archives. `anyDay` (`storage.go:227-233`) must learn them, so that `prune`
   ages them out and `telemetry clear` lists them.
-- **Where locking is unavailable** (`ENOTSUP`, `ENOLCK`) the appender writes
-  without it and the closer skips closing: days stay plain, still capped and
-  pruned, and the writer stays fail-open.
+- **Where locking is unavailable** (`ENOTSUP`, `ENOLCK`, or a platform
+  without advisory locks) the appender writes without it and the closer
+  claims and merges without it (§2.5, W3): no archive is overwritten, and
+  an append racing a close, or two calls closing the same day at once, can
+  lose lines.
+- **An append out of lock retries** writes without the lock and can lose
+  its line to a close in progress — the residual measured in §2.3 without
+  the handshake.
 - **A corrupt archive** today reads as zero records (`tail.go:111-114`).
   O1 no longer produces one; power loss without `fsync` still can. `tail`
   salvages every complete line before the damage and prints one notice line
