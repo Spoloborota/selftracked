@@ -245,8 +245,8 @@ Accepted 2026-09-15; applied 2026-09-15 as spec revision 3.146, with
 test design revision 91 and entity-state reference revision 47; size
 class **full** (the applying commit touches code and tests,
 `openspec/README.md`). Review tier per
-`.claude/critic-lenses.md` §0: **FULL** (code follows); the critic round
-runs over the applying commit.
+`.claude/critic-lenses.md` §0: **FULL** (code follows); round held over
+the applying commit: `docs/research/2026-09-15-s2-help-critic-round-outcome.md`.
 
 ## Ratification
 
