@@ -202,7 +202,7 @@ over the applied change, its outcome document under `docs/research/`.
 Independent verification before ratification: NOT ACCEPTABLE on the first
 draft, ACCEPTABLE on the revision, its findings applied. **ACCEPTED
 2026-09-15; applied** (spec 3.144) — see the applying commit. The FULL
-round is still to be held.
+round was held 2026-09-15: `docs/research/2026-09-15-s6-critic-round-outcome.md`.
 
 ## Ratification
 
