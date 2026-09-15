@@ -623,7 +623,7 @@ func TestR12MatchingEventGreen(t *testing.T) {
 			// The task half stays the existence test, and this is why:
 			// §5.9 fixes a `set-status` row's detail as the `--note` text
 			// VERBATIM — the target status is nowhere in it — and `edit
-			// --note` (internal/verb/tasks.go:972) rewrites the stored note
+			// --note` (internal/verb/tasks_edit.go:399, editTask) rewrites the stored note
 			// afterwards under a different event, its own detail bounded.
 			// So neither the status nor the current note can be correlated.
 			h.exec(`INSERT INTO tasks (title, status, status_note, created_at, updated_at)

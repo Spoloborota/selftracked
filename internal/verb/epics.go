@@ -27,7 +27,7 @@ const (
 // internal/schema/ddl.sql:43-44 states as `CHECK (status IN (...))`. It is
 // spelled here as a slice rather than reusing the constants inline so a
 // refusal can PRINT it, which is the reason `statusVocabulary`
-// (internal/verb/tasks.go) gives for being one; `import`'s epic pre-check is
+// (internal/verb/tasks_list.go) gives for being one; `import`'s epic pre-check is
 // today's consumer (task #28). TestEpicStatusVocabularyMatchesTheSchema ties
 // it to the CHECK so the two languages cannot drift.
 var epicStatusVocabulary = []string{

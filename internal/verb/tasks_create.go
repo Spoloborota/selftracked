@@ -1,0 +1,134 @@
+package verb
+
+import (
+	"context"
+	"database/sql"
+	"flag"
+	"fmt"
+
+	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/ref"
+)
+
+// ---- create ----
+
+func createVerb() cli.Verb {
+	var title, status, note, epic string
+	var label bool
+	return cli.Verb{Name: "create", Subs: []cli.Sub{{
+		Arity: 0, EpicFlags: []string{flagEpic},
+		// The alternation names its default (§6.2's `create` row, amendment
+		// `contract-answers-the-first-hour`): three statuses listed bare read
+		// as if the first were the default, and it is not — bare `create`
+		// lands NEEDS-TRIAGE.
+		Usage: "create --title T [--status OPEN|IN-REVIEW|NEEDS-TRIAGE (default NEEDS-TRIAGE)]" +
+			" [--note N] [--epic SLUG] [--label] [--json]",
+		Flags: func(fs *flag.FlagSet) {
+			fs.StringVar(&title, "title", "", "the task title (required, must carry text)")
+			fs.StringVar(&status, "status", "", "initial status: OPEN, IN-REVIEW or NEEDS-TRIAGE; absent lands NEEDS-TRIAGE")
+			fs.StringVar(&note, flagNote, "", "the status note; it also reaches the event trail verbatim")
+			fs.StringVar(&epic, "epic", "", "home epic slug")
+			fs.BoolVar(&label, "label", false, "create a LABEL marker row")
+		},
+		Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
+			target, err := createTarget(title, note, epic, status, label)
+			if err != nil {
+				return err
+			}
+			var id int64
+			err = Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
+				stamp := now()
+				var epicVal any
+				if epic != "" {
+					if err := refuseTerminalEpic(context.Background(), tx, epic, "create --epic"); err != nil {
+						return nil, err
+					}
+					epicVal = epic
+				}
+				err := tx.QueryRowContext(context.Background(),
+					`INSERT INTO tasks (title, status, status_note, epic, created_at, updated_at)
+					 VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
+					title, target, note, epicVal, stamp, stamp).Scan(&id)
+				if err != nil {
+					return nil, fmt.Errorf("create: %w", err)
+				}
+				return []Event{{Entity: ref.TaskRef(id), Event: evCreate, Detail: createDetail(title, note)}}, nil
+			})
+			if err != nil {
+				return err
+			}
+			if e.JSON {
+				return printJSON(e, map[string]string{jsonRefKey: ref.TaskRef(id)})
+			}
+			_, _ = fmt.Fprintln(e.Stdout, ref.TaskRef(id))
+			return nil
+		},
+		Help: helpCreate,
+	}}}
+}
+
+// createDetail composes the `create` event's payload: the title, and the
+// `--note` verbatim behind a marker when one was given (amendment
+// `create-notes-reach-the-trail`).
+//
+// §5.9 fixes `detail` as "the verb's human-readable payload, VERBATIM" and
+// makes the trail — not the single overwritten `status_note` column — the
+// place a superseded note survives. A create-time note was the one entry
+// path where that failed (task #115): the detail carried the title alone,
+// so the first later `set-status` without `--note` bound an empty string
+// into the unconditional UPDATE and emitted an empty detail, and the note
+// existed on no surface at all — not the column, not the dump, not the
+// trail. Writing it here rather than reading the old value at `set-status`
+// keeps §5.9's own rule intact: a `set-status` row's detail is the `--note`
+// text, and a transition that logged some earlier verb's note would be a
+// second contract on that field.
+//
+// The note rides UNBOUNDED, as `set-status` and `epic pause` already write
+// theirs: §5.9 bounds `edit`'s operands because that verb re-writes fields
+// of unbounded prose repeatedly, while a create happens once per task and
+// its note is the same kind of payload a transition note is.
+func createDetail(title, note string) string {
+	// Bare `== ""`, deliberately (task #163): this branch RENDERS, it does
+	// not gate. It decides whether the detail carries a note segment, and
+	// `--note` is optional and non-destructive at creation — nothing it can
+	// overwrite exists yet. Trimming here would put the stored column and
+	// the events detail on two different readings of the same value.
+	if note == "" {
+		return title
+	}
+	return title + "; note: " + note
+}
+
+// createTarget validates create's flags and resolves the initial status.
+// Terminal statuses at creation exist only via import (§6.2): the flag's
+// domain is the three non-terminal states, and LABEL has its own flag.
+func createTarget(title, note, epic, status string, label bool) (string, error) {
+	for _, f := range [][2]string{{flagTitleArg, title}, {flagNoteArg, note}, {flagEpicArg, epic}} {
+		if err := validateText(f[0], f[1]); err != nil {
+			return "", err
+		}
+	}
+	if blankText(title) {
+		return "", refuse("usage", "create requires --title carrying text")
+	}
+	// `--title` keeps its own message: it is REQUIRED, so "requires --title
+	// carrying text" is the true sentence there. `--note` is optional, so
+	// its refusal names omission as the repair instead.
+	if err := refuseBlankGiven("create", flagNoteArg, note); err != nil {
+		return "", err
+	}
+	switch {
+	case label && status != "":
+		return "", refuse("usage", "--label and --status are mutually exclusive")
+	case label:
+		return statusLabel, nil
+	case status == "":
+		return statusTriage, nil
+	}
+	switch status {
+	case statusOpen, statusInReview, statusTriage:
+		return status, nil
+	}
+	return "", refuse("status", "create cannot produce status %q; terminal statuses exist only via import",
+		bounded(status))
+}
