@@ -10,3 +10,16 @@ func FlagSetForTest(v *Verb, s *Sub, jsonOut *bool) *flag.FlagSet {
 
 // ClassifyForTest exposes the §6.1 mapper for direct assertion.
 func ClassifyForTest(err error) (int, string) { return classify(err) }
+
+// RootPageForTest exposes the root page renderer, so the help forms are held
+// to the one string each must print.
+func RootPageForTest(r *Registry) string { return rootPage(r) }
+
+// SubPageForTest exposes the sub page renderer.
+func SubPageForTest(v *Verb, s *Sub) string { return subPage(v, s) }
+
+// IndexForTest exposes the subverb index renderer.
+func IndexForTest(v *Verb) string { return subIndex(v) }
+
+// GlossaryForTest exposes the glossary `strk help refs` prints.
+func GlossaryForTest() string { return glossary }

@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -53,6 +54,16 @@ func TestDispatcherClipsEveryArgvEcho(t *testing.T) {
 			}
 			if !utf8.ValidString(msg) {
 				t.Fatal("the clip cut a rune in half")
+			}
+			// The hint is built from registered names only, so the flood
+			// cannot reach it at all, clipped or not.
+			_, _, errb := runCLI(t, args...)
+			var doc errorDoc
+			if err := json.Unmarshal([]byte(errb), &doc); err != nil {
+				t.Fatalf("stderr %q is not the JSON error object: %v", errb, err)
+			}
+			if doc.Error.Hint == nil || *doc.Error.Hint == "" || strings.Contains(*doc.Error.Hint, "qq") {
+				t.Fatalf("the refusal must carry a hint that echoes no argv token: %q", errb)
 			}
 		})
 	}

@@ -15,13 +15,9 @@ import (
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/dump"
-	"github.com/Spoloborota/selftracked/internal/load"
 	"github.com/Spoloborota/selftracked/internal/migrate"
-	"github.com/Spoloborota/selftracked/internal/scaffold"
 	"github.com/Spoloborota/selftracked/internal/schema"
 	"github.com/Spoloborota/selftracked/internal/state"
-	"github.com/Spoloborota/selftracked/internal/verb"
-	"github.com/Spoloborota/selftracked/internal/verify"
 )
 
 // TestMain installs the real entrypoint under its one §6.1 name,
@@ -37,11 +33,7 @@ func TestMain(m *testing.M) {
 		// shipped binary's caller would).
 		cli.VersionGate = migrate.CLIGate
 		r := fixtureRegistry()
-		base := []cli.Verb{dump.Verb(), load.Verb(), verify.Verb(), scaffold.Verb()}
-		catalog := make([]cli.Verb, 0, len(base)+len(verb.Verbs()))
-		catalog = append(catalog, base...)
-		catalog = append(catalog, verb.Verbs()...)
-		for _, v := range catalog {
+		for _, v := range catalogVerbs() {
 			if err := r.Register(v); err != nil {
 				panic(err)
 			}

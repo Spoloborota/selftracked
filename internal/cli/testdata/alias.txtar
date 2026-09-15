@@ -1,7 +1,7 @@
 # §6.1: strk is the same dispatcher under its decided alias. (INV-176.)
 
 expectexit 0 strk -h
-stdout 'verbs:'
+stdout '^exit: 0 ok'
 
 expectexit 2 strk frobnicate
 stderr '"code":"usage"'

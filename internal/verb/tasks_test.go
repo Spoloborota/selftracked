@@ -921,3 +921,62 @@ func TestEditAppendNoteRefusals(t *testing.T) {
 		}
 	})
 }
+
+// hintOf returns a refusal's §6.1 hint, or "" for an error that is not coded.
+func hintOf(err error) string {
+	var coded *cli.CodedError
+	if !errors.As(err, &coded) {
+		return ""
+	}
+
+	return coded.Hint
+}
+
+// TestRefusalHints (#256): a malformed token at every §6.2 reference door
+// points at the glossary, `stale`'s --since spelling guard at stale's page,
+// and the importer's re-raised date refusal keeps the hint it was given. A
+// well-formed reference of the wrong kind, a non-grammar refusal at an
+// artifact door, and taskID's id door carry none.
+func TestRefusalHints(t *testing.T) {
+	t.Parallel()
+
+	door := func(v cli.Verb) error {
+		e := &cli.Env{Stdout: &strings.Builder{}, Stderr: &strings.Builder{}}
+		return v.Subs[0].Run(e, []string{"token-rotation/S2"}, nil)
+	}
+	_, linkErr := linkTarget("token-rotation/S2")
+	_, artErr := artifactRef("token-rotation/S2")
+	_, wrongKind := linkTarget("run:x.md")
+	_, glyphErr := artifactRef("run:a\x01b.md")
+	_, idErr := taskID("token-rotation/S2")
+	_, staleErr := gitChanged(t.Context(), "--output=x")
+	dated := locateDate("epics[] row 1", "close_sweep",
+		&cli.CodedError{Code: "date", Message: "m", Status: refusal, Hint: "strk help import"})
+	for _, tc := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"show", door(showVerb()), "strk help refs"},
+		{"edit", door(editVerb()), "strk help refs"},
+		{"log", door(logVerb()), "strk help refs"},
+		{"link target", linkErr, "strk help refs"},
+		{"artifact reference", artErr, "strk help refs"},
+		{"stale --since", staleErr, "strk help stale"},
+		{"import date", dated, "strk help import"},
+		{"a target of the wrong kind", wrongKind, ""},
+		{"a control character at the artifact door", glyphErr, ""},
+		{"the task id door", idErr, ""},
+	} {
+		if tc.err == nil {
+			t.Errorf("%s: want a refusal", tc.name)
+			continue
+		}
+		if got := hintOf(tc.err); got != tc.want {
+			t.Errorf("%s: hint %q, want %q (%v)", tc.name, got, tc.want, tc.err)
+		}
+	}
+	if got := dated.Error(); got != "epics[] row 1 close_sweep: m" {
+		t.Errorf("the re-raised date refusal reads %q", got)
+	}
+}

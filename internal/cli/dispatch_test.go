@@ -29,6 +29,13 @@ func fixtureRegistry() *cli.Registry {
 			Arity: 2,
 			Usage: "probe A B [--note N] [--json]",
 			Flags: func(fs *flag.FlagSet) { fs.String("note", "", "a note") },
+			Help: cli.Help{
+				Summary:  "echo two positionals and a note",
+				Group:    cli.GroupRead,
+				Writes:   cli.WritesNo,
+				Args:     []cli.Arg{{Name: "A", Gloss: "the first token"}, {Name: "B", Gloss: "the second token"}},
+				Examples: []cli.Example{{Cmd: "strk probe a b --note n", Out: "probe a b note=n json=false"}},
+			},
 			Run: func(e *cli.Env, pos []string, fs *flag.FlagSet) error {
 				_, _ = fmt.Fprintf(e.Stdout, "probe %s %s note=%s json=%v\n",
 					pos[0], pos[1], fs.Lookup("note").Value, e.JSON)
@@ -41,6 +48,14 @@ func fixtureRegistry() *cli.Registry {
 		Subs: []cli.Sub{
 			{
 				Name: "add", Arity: 1, Usage: "duo add X [--json]",
+				Help: cli.Help{
+					Summary:  "add one thing",
+					Group:    cli.GroupWrite,
+					Writes:   cli.WritesYes,
+					What:     "nothing real; a fixture",
+					Args:     []cli.Arg{{Name: "X", Gloss: "the thing"}},
+					Examples: []cli.Example{{Cmd: "strk duo add x", Out: "added x"}},
+				},
 				Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 					_, _ = fmt.Fprintf(e.Stdout, "added %s\n", pos[0])
 					return nil
@@ -48,6 +63,12 @@ func fixtureRegistry() *cli.Registry {
 			},
 			{
 				Name: "list", Arity: 0, Usage: "duo list [--json]",
+				Help: cli.Help{
+					Summary:  "list the things",
+					Group:    cli.GroupRead,
+					Writes:   cli.WritesNo,
+					Examples: []cli.Example{{Cmd: "strk duo list", Out: "listed"}},
+				},
 				Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 					_, _ = fmt.Fprintln(e.Stdout, "listed")
 					return nil
@@ -68,16 +89,14 @@ func runCLI(t *testing.T, args ...string) (int, string, string) {
 	return code, out.String(), errb.String()
 }
 
-// wantUsage asserts the §6.1 refusal shape: exit 2, stderr carrying
-// exactly the JSON error object with code "usage", stdout silent.
-func wantUsage(t *testing.T, args ...string) string {
+// usageRefusal asserts the §6.1 refusal shape — exit 2, stderr carrying
+// exactly the JSON error object with code "usage" — and returns the message
+// and stdout.
+func usageRefusal(t *testing.T, args ...string) (string, string) {
 	t.Helper()
 	code, out, errb := runCLI(t, args...)
 	if code != 2 {
 		t.Fatalf("%v: exit %d; want 2", args, code)
-	}
-	if out != "" {
-		t.Fatalf("%v: stdout %q; a refusal writes nothing there", args, out)
 	}
 	var e struct {
 		Error struct {
@@ -94,7 +113,29 @@ func wantUsage(t *testing.T, args ...string) string {
 	if e.Error.Message == "" {
 		t.Fatalf("%v: empty error message", args)
 	}
-	return e.Error.Message
+	return e.Error.Message, out
+}
+
+// wantUsage asserts the refusal shape with stdout silent.
+func wantUsage(t *testing.T, args ...string) string {
+	t.Helper()
+	msg, out := usageRefusal(t, args...)
+	if out != "" {
+		t.Fatalf("%v: stdout %q; a refusal writes nothing there", args, out)
+	}
+	return msg
+}
+
+// wantUsagePage asserts the refusal shape of a missing required word — a
+// bare strk, a two-level verb without its subverb — which also prints the
+// page that names the missing word to stdout (§6.1, owner ruling H-D2).
+func wantUsagePage(t *testing.T, args ...string) (string, string) {
+	t.Helper()
+	msg, out := usageRefusal(t, args...)
+	if out == "" {
+		t.Fatalf("%v: stdout empty; a missing required word prints its page", args)
+	}
+	return msg, out
 }
 
 func TestDispatchUsageMatrix(t *testing.T) {
@@ -102,7 +143,7 @@ func TestDispatchUsageMatrix(t *testing.T) {
 
 	t.Run("no-args-refused", func(t *testing.T) {
 		t.Parallel()
-		wantUsage(t)
+		wantUsagePage(t)
 	})
 	t.Run("unknown-verb-refused", func(t *testing.T) {
 		t.Parallel()
@@ -154,7 +195,7 @@ func TestDispatchUsageMatrix(t *testing.T) {
 	})
 	t.Run("missing-subverb-refused", func(t *testing.T) {
 		t.Parallel()
-		wantUsage(t, "duo")
+		wantUsagePage(t, "duo")
 	})
 }
 
@@ -191,20 +232,23 @@ func TestDispatchRunsAndOrder(t *testing.T) {
 	})
 }
 
-func TestHelpIsStdoutUsageExit0(t *testing.T) {
+func TestHelpIsAStdoutPageAtExit0(t *testing.T) {
 	t.Parallel()
 
-	// The bare word "help" is deliberately NOT special-cased: §3.2 (c)
-	// names -h/--help only, and a reserved word would silently shadow any
-	// future verb of that name (found by the S2 close review).
-	wantUsage(t, "help")
-
+	// The bare word "help" is a dispatcher token (amendment
+	// help-is-a-page-and-a-refusal-points-at-it): §6.1 recognises it in the
+	// verb and subverb slots only, and registration refuses it as a verb or
+	// subverb name, so it can shadow no verb.
 	cases := [][]string{
+		{"help"},
 		{"-h"},
 		{"--help"},
+		{"help", "probe"},
+		{"help", "refs"},
 		{"probe", "-h"},
 		{"probe", "a", "b", "-h"},
 		{"duo", "-h"},
+		{"duo", "help"},
 	}
 	for _, args := range cases {
 		code, out, errb := runCLI(t, args...)
@@ -214,8 +258,8 @@ func TestHelpIsStdoutUsageExit0(t *testing.T) {
 		if errb != "" {
 			t.Errorf("%v: stderr %q; help writes to stdout", args, errb)
 		}
-		if !strings.Contains(out, "usage") && !strings.Contains(out, "verbs:") {
-			t.Errorf("%v: stdout %q does not look like usage", args, out)
+		if !strings.HasPrefix(out, "strk ") {
+			t.Errorf("%v: stdout %q does not open a help page", args, out)
 		}
 	}
 }

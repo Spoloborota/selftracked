@@ -35,6 +35,7 @@ func StaleVerb() cli.Verb {
 		Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 			return staleRun(e, since, quiet)
 		},
+		Help: helpStale,
 	}}}
 }
 
@@ -99,7 +100,7 @@ func gitChanged(ctx context.Context, since string) (map[string]bool, error) {
 		// A leading-dash --since would reach git diff as an option rather
 		// than a revision (`--output=PATH` writes a file). No revision has
 		// this shape: git refuses a branch or tag starting with '-'.
-		return nil, cli.Usage("--since %q is not a revision", bounded(since))
+		return nil, cli.Usage("--since %q is not a revision", bounded(since)).WithHint("strk help stale")
 	}
 	if since != "" {
 		args = append(args, since)

@@ -161,3 +161,25 @@ func TestWorklogAddScreensPositionalSlug(t *testing.T) {
 		t.Errorf("the refusal must name the offending argument: %q", coded.Message)
 	}
 }
+
+// TestWorklogAddMissingFlagsNamesTheSlugReading (task #286): `worklog add 1`
+// without --story and --state says its positional was read as the epic slug,
+// and points at the verb's page.
+func TestWorklogAddMissingFlagsNamesTheSlugReading(t *testing.T) {
+	t.Parallel()
+
+	e := &cli.Env{Stdout: &strings.Builder{}, Stderr: &strings.Builder{}}
+	err := worklogAdd(e, "1", "", "", "", "", "", "", 0)
+
+	var coded *cli.CodedError
+	if !errors.As(err, &coded) || coded.Code != "usage" {
+		t.Fatalf("want a usage refusal, got %v", err)
+	}
+	const want = `worklog add requires --story and --state; "1" was read as the epic slug`
+	if coded.Message != want {
+		t.Errorf("message %q, want %q", coded.Message, want)
+	}
+	if coded.Hint != "strk help worklog add" {
+		t.Errorf("hint %q, want %q", coded.Hint, "strk help worklog add")
+	}
+}

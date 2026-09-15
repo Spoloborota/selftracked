@@ -706,7 +706,7 @@ func (im *importer) resolveCloseSweep(e epicRow, where string) (closeSweepForms,
 func locateDate(where, field string, err error) error {
 	var coded *cli.CodedError
 	if errors.As(err, &coded) {
-		return refuse(coded.Code, "%s %s: %s", where, field, coded.Message)
+		return refuseHint(coded.Code, coded.Hint, "%s %s: %s", where, field, coded.Message)
 	}
 	return err
 }

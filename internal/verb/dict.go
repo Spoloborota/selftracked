@@ -187,6 +187,7 @@ func pathsVerb() cli.Verb {
 			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 				return pathsLS(e)
 			},
+			Help: helpPathsLs,
 		},
 		{
 			Name: subSet, Arity: pairArity,
@@ -198,6 +199,7 @@ func pathsVerb() cli.Verb {
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return pathsSet(e, pos, ephemeral, note)
 			},
+			Help: helpPathsSet,
 		},
 		{
 			Name: "move", Arity: pairArity,
@@ -208,6 +210,7 @@ func pathsVerb() cli.Verb {
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return pathsMove(e, pos, withFiles)
 			},
+			Help: helpPathsMove,
 		},
 	}}
 }
@@ -635,6 +638,7 @@ func configVerb() cli.Verb {
 			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 				return configLS(e)
 			},
+			Help: helpConfigLs,
 		},
 		{
 			Name: subSet, Arity: pairArity,
@@ -644,6 +648,7 @@ func configVerb() cli.Verb {
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return configSet(e, pos)
 			},
+			Help: helpConfigSet,
 		},
 	}}
 }

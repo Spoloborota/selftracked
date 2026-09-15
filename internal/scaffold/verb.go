@@ -23,6 +23,16 @@ func Verb() cli.Verb {
 			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 				return run(e, force)
 			},
+			Help: cli.Help{
+				Summary: "scaffold .selftracked/ and the agent contract files",
+				Group:   cli.GroupRepo,
+				Writes:  cli.WritesYes,
+				What:    "the .selftracked/ scaffold and the agent contract files",
+				Examples: []cli.Example{
+					{Cmd: "strk init", Out: "initialized selftracked in .selftracked/ — run strk verify"},
+					{Cmd: "strk init --force"},
+				},
+			},
 		}},
 	}
 }

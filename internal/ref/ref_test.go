@@ -63,6 +63,34 @@ func TestGrammar(t *testing.T) {
 	}
 }
 
+// TestPrefixedFormsTeachStoryShapes (task #323): a story written without its
+// epic: prefix — `S2` or `SLUG/S2` — is refused with the same teaching suffix
+// a bare slug gets; a token of neither shape gets none.
+func TestPrefixedFormsTeachStoryShapes(t *testing.T) {
+	t.Parallel()
+
+	const suffix = " — an epic is epic:SLUG and a story is epic:SLUG/SID"
+	for in, want := range map[string]bool{
+		"token-rotation":    true,
+		"S2":                true,
+		"token-rotation/S2": true,
+		"token-rotation/S":  false,
+		"token-rotation/2":  false,
+		"a/b/S2":            false,
+		"Token/S2":          false,
+		"S0":                false,
+	} {
+		_, err := ref.Parse(in)
+		if err == nil {
+			t.Errorf("Parse(%q): want a refusal", in)
+			continue
+		}
+		if got := strings.HasSuffix(err.Error(), suffix); got != want {
+			t.Errorf("Parse(%q) = %v; teaching suffix present %v, want %v", in, err, got, want)
+		}
+	}
+}
+
 func TestTaskRefRendering(t *testing.T) {
 	t.Parallel()
 

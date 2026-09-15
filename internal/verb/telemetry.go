@@ -36,27 +36,27 @@ func TelemetryVerb() cli.Verb {
 
 	return cli.Verb{Name: nameTelemetry, Subs: []cli.Sub{
 		{
-			Name: "status", Arity: 0, Usage: "telemetry status [--json]",
+			Name: "status", Arity: 0, Usage: "telemetry status [--json]", Help: helpTelemetryStatus,
 			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error { return telemetryStatus(e) },
 		},
 		{
-			Name: "on", Arity: 0, Usage: "telemetry on [--json]",
+			Name: "on", Arity: 0, Usage: "telemetry on [--json]", Help: helpTelemetryOn,
 			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error { return telemetrySwitch(e, true) },
 		},
 		{
-			Name: "off", Arity: 0, Usage: "telemetry off [--json]",
+			Name: "off", Arity: 0, Usage: "telemetry off [--json]", Help: helpTelemetryOff,
 			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error { return telemetrySwitch(e, false) },
 		},
 		{
-			Name: subPath, Arity: 0, Usage: "telemetry path [--json]",
+			Name: subPath, Arity: 0, Usage: "telemetry path [--json]", Help: helpTelemetryPath,
 			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error { return telemetryPath(e) },
 		},
 		{
-			Name: "clear", Arity: 0, Usage: "telemetry clear [--json]",
+			Name: "clear", Arity: 0, Usage: "telemetry clear [--json]", Help: helpTelemetryClear,
 			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error { return telemetryClear(e) },
 		},
 		{
-			Name: "tail", Arity: 0,
+			Name: "tail", Arity: 0, Help: helpTelemetryTail,
 			Usage: "telemetry tail [--since REF] [--verb V] [--limit N] [--json]",
 			Flags: func(fs *flag.FlagSet) {
 				fs.StringVar(&since, "since", "", "only days at or after this RFC3339 timestamp or YYYY-MM-DD date")

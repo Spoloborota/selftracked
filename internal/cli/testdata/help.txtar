@@ -1,13 +1,35 @@
-# §3.2 (c): help is stdout usage, exit 0 — not a JSON error. (INV-038.)
+# §3.2 (c) and §6.1's help surface: help is a stdout page, exit 0 — not a
+# JSON error. (INV-038.)
 
 expectexit 0 strk -h
-stdout 'verbs:'
+stdout '^READ — nothing is written$'
+stdout '^exit: 0 ok'
+! stderr .
+
+expectexit 0 strk help
+stdout '^  strk help refs '
 ! stderr .
 
 expectexit 0 strk probe -h
-stdout 'usage: probe A B'
+stdout '^  strk probe A B'
 ! stderr .
 
 expectexit 0 strk probe a b -h
-stdout 'usage: probe A B'
+stdout '^  strk probe A B'
+! stderr .
+
+expectexit 0 strk help probe
+stdout '^strk probe — '
+! stderr .
+
+expectexit 0 strk duo help
+stdout '^strk duo — subverbs:$'
+! stderr .
+
+expectexit 0 strk help refs
+stdout '^strk help refs — '
+! stderr .
+
+expectexit 0 strk version
+stdout '^strk '
 ! stderr .

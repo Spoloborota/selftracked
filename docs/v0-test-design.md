@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 90, 2026-09-15.
+Revision 91, 2026-09-15.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1377,6 +1377,16 @@ beside a table that already states it goes stale at the rate the table
 grows. The sentence now points at §10's `TC-REG` table instead of naming or
 counting its members. No row is added, edited, deleted or reclassified, and
 §13's totals table is unaffected.
+
+Revision 91 applies amendment `help-is-a-page-and-a-refusal-points-at-it`
+(spec 3.146, task #256). §6.1's TC-DISP-17 admits the optional bounded
+`hint` in the refusal shape; TC-DISP-18, 19 and 27 name the sub's help page
+instead of a usage line; TC-DISP-20 moves from `char` to `contract`, its
+probe now answered by the spec — a help token is served before the arity
+count, so `criteria met -h` with zero positionals prints the page at exit 0.
+A new §6.4 adds the `TC-HELP` family: twelve `contract` rows adopted from
+the help design's test list with the amendment's four departures. §13's
+totals move to 1899 cases across 29 section prefixes.
 
 
 ## 1. How to read this document
@@ -3658,10 +3668,10 @@ sampled as representatives, the other three being the same shape.
 | TC-DISP-14 | this reference §2.1 / Parse and usage errors are JSON, exit 2 | contract | cli | `list --nosuch` → exit 2, exactly one JSON error object on the error stream, and **nothing** written by the flag package itself (output discarded, `Usage` suppressed) | spec:§3.2 |
 | TC-DISP-15 | this reference §2.1 / Parse and usage errors are JSON, exit 2 | contract | cli | `log #14 --limit abc` — a flag value no invocation could make valid → parse error wrapped into the standard JSON error object, exit 2 | spec:§3.2 |
 | TC-DISP-16 | this reference §2.1 / Parse and usage errors are JSON, exit 2 | contract | cli | contrast: a **verb-body** refusal of `criteria met` carrying the JSON code `usage` → exit **1**, not 2 — the token names the caller's mistake, not the exit class | spec:§6.1 |
-| TC-DISP-17 | this reference §2.1 / Parse and usage errors are JSON, exit 2 | contract | cli | every exit-2 dispatcher refusal above emits the `{"error":{"code","message"}}` shape, with `--json` and without it | spec:§6.1, §3.2 |
-| TC-DISP-18 | this reference §2.1 / A help request is not an error | contract | cli | `create -h` → the verb's usage line on **stdout**, exit **0**, and no JSON error object anywhere | spec:§3.2 |
-| TC-DISP-19 | this reference §2.1 / A help request is not an error | contract | cli | `epic pause --help` → the (verb, subverb) pair's usage line on stdout, exit 0 | spec:§3.2 |
-| TC-DISP-20 | this reference §2.1 / A help request is not an error | char | cli | rule-interaction probe: `criteria met -h` with zero positionals — the too-few check runs before the parse that would raise `flag.ErrHelp` — pin which of exit 2 and exit 0 the caller sees | audit:second-pass §4 |
+| TC-DISP-17 | this reference §2.1 / Parse and usage errors are JSON, exit 2 | contract | cli | every exit-2 dispatcher refusal above emits the `{"error":{"code","message"[,"hint"]}}` shape (`hint` omitted when empty, bounded per spec §6.1), with `--json` and without it | spec:§6.1, §3.2 |
+| TC-DISP-18 | this reference §2.1 / A help request is not an error | contract | cli | `create -h` → the sub's help page on **stdout**, exit **0**, and no JSON error object anywhere | spec:§3.2, §6.1 |
+| TC-DISP-19 | this reference §2.1 / A help request is not an error | contract | cli | `epic pause --help` → the (verb, subverb) pair's help page on stdout, exit 0 | spec:§3.2, §6.1 |
+| TC-DISP-20 | this reference §2.1 / A help request is not an error | contract | cli | `criteria met -h` with zero positionals → the sub's help page on stdout, exit 0: a help token is served before the too-few arity check | spec:§6.1, §3.2 |
 | TC-DISP-21 | this reference §2.1 / A repeated scalar flag is last-wins, and undetected | contract | cli | `list --status OPEN --status DONE` → the **DONE** rows, exit 0; no usage error is raised | spec:§3.2 |
 | TC-DISP-22 | this reference §2.1 / A repeated scalar flag is last-wins, and undetected | contract | cli | `create --title first --title second` → exactly one task inserted, its title `second`, exit 0 | spec:§3.2 |
 | TC-DISP-23 | this reference §2.1 / A repeated scalar flag is last-wins, and undetected | contract | cli | `epic create SLUG --goal a --goal b` → the epic's goal is `b`, exit 0 — the rule holds on a subverb as on a bare verb | spec:§3.2 |
@@ -3685,7 +3695,7 @@ producers; §7's `--legacy` rows cover only its dimension crosses.
 |---|---|---|---|---|---|
 | TC-DISP-25 | this reference §2.2 / invariant 1 | contract | cli | `create --title T --date 2020-01-01` → unknown flag → exit 2, JSON error object, no row inserted | spec:§5, §6.2 |
 | TC-DISP-26 | this reference §2.2 / invariant 1 | contract | cli | the same probe over the sampled write verbs `set-status`, `worklog add`, `story done`: `--date` is an unknown flag on each → exit 2 | spec:§5, §6.2 |
-| TC-DISP-27 | this reference §2.2 / invariant 1 | contract | cli | `-h` on each sampled write verb → the usage line names no `--date`, `--created-at`, `--at` or `--updated-at` flag | spec:§5, §6.2 |
+| TC-DISP-27 | this reference §2.2 / invariant 1 | contract | cli | `-h` on each sampled write verb → the sub's help page names no `--date`, `--created-at`, `--at` or `--updated-at` flag | spec:§5, §6.2 |
 | TC-DISP-28 | this reference §2.2 / invariant 1 | contract | unit | two writes in one test run → every persisted `created_at`/`updated_at`/`at` is ISO-8601 UTC and monotone against the process clock, never a caller-supplied string | spec:§5 |
 | TC-DISP-29 | this reference §2.2 / invariant 1 | contract | cli | E-WORKLOG's stated consequence: a wrong-dated worklog row has no date-editing door — the correction route is a `--corrects` row, whose own date is the binary's | spec:§5, §5.7 |
 
@@ -3729,6 +3739,32 @@ representatives here and are not duplicated.
 | TC-DISP-50 | this reference §2.2 / invariant 2 — `epic dissolve --why` | contract | cli | the door that reached **neither** write-time text rule (#194): `--why` carrying a lone `0xff`, and `--why` carrying `\x1f`, each landed raw in the dump through the verb's three write sites — the epic's `status_note`, the epic event's `detail`, and every auto-dissolved story's worklog note. Both are refused now, `invalid-utf8` and `control-chars`, and the store is byte-unchanged after each, which is what covers the cascade a check on the first site alone would leave writing | spec:§8.1, #194 |
 | TC-DISP-51 | this reference §2.2 / invariant 2 — the shared predicate | contract | unit | the validity predicate both write doors and §7's R17 call: a lone `0xff`, an invalid byte at the head, a truncated three-byte sequence and a lone continuation byte are found, each with the **byte** offset of the sequence — bytes, not runes, an invalid sequence being no codepoint; plain ASCII, U+0080, U+2028 and a **lawfully encoded U+FFFD** are not found, the last being what separates the rule from a decoder's own replacement character. Both entry points, over bytes and over a string, answer alike | spec:§8.1 |
 | TC-DISP-52 | this reference §2.2 / invariant 2 — lawful content | contract | cli | `create --title` carrying U+2605, U+0080 and U+2028 → stored, and the value reaches `dump.sql` verbatim. The regression this guards is a validity check written as an ASCII check, which would refuse the two codepoints the control-character gate deliberately stores | spec:§8.1 |
+
+### 6.4 TC-HELP — the help surface (spec §6.1)
+
+The help surface of amendment `help-is-a-page-and-a-refusal-points-at-it`
+(spec §6.1). The rows adopt the help design's test list
+(`docs/research/2026-09-03-agent-facing-help-design.md:821-834`) with four
+departures: TC-HELP-01 — a bare `strk` exits 2, not 0; TC-HELP-09 — no
+`-V`; TC-HELP-11 — the hint is one `strk` command or one
+repository-relative filename and echoes no token that resolved to no
+registered name; TC-HELP-12 — a summary is compared with the registry, not
+with a §6.2 `Summary` cell.
+
+| id | target | class | vehicle | case | cites |
+|---|---|---|---|---|---|
+| TC-HELP-01 | spec §6.1 / the help surface | contract | cli | `strk --help`, `strk -h` and `strk help` print byte-identical stdout, exit 0, empty stderr; a bare `strk` prints the same stdout bytes, exits 2 and writes the `usage` error object with hint `strk help` to stderr | spec:§6.1 |
+| TC-HELP-02 | spec §6.1 / the help surface | contract | unit | the root page names every registered (verb, subverb) exactly once, one line each — a registry walk in both directions, so a sub added without a line fails | spec:§6.1 |
+| TC-HELP-03 | spec §6.1 / the help surface | contract | unit | every sub declares a summary, a group, a write marker, one gloss per positional and at least one example, and registration refuses a sub lacking any of them; the root page names `criteria check` and `state` as the two that read like readers | spec:§6.1 |
+| TC-HELP-04 | spec §6.1 / the help surface | contract | unit | the write marker printed for every sub equals its registered declaration, and `criteria check` and `state` are both marked | spec:§6.1 |
+| TC-HELP-05 | spec §6.1 / the help surface | contract | cli | `strk help <verb> [<sub>]` and `strk <verb> [<sub>] --help` are byte-identical for every registered pair — a registry walk | spec:§6.1 |
+| TC-HELP-06 | spec §6.1 / the help surface | contract | unit | every sub's page prints every flag its FlagSet declares, `--json` included, with its description — a `VisitAll` walk against the rendered text | spec:§6.1 |
+| TC-HELP-07 | spec §6.1 / the help surface | contract | cli | determinism: identical bytes with `TERM=dumb`, `COLUMNS=40` and `NO_COLOR=1` set and unset; no ESC byte anywhere; LF line ends only | spec:§6.1 |
+| TC-HELP-08 | spec §6.1 / the help surface | contract | unit | `strk help refs` prints the glossary, exit 0, and it defines every placeholder (UPPERCASE and `<…>` tokens) any registered signature uses, and names no placeholder no signature uses — both directions | spec:§6.1 |
+| TC-HELP-09 | spec §6.1 / the help surface | contract | cli | `strk --version` and `strk version` print `strk <version>` to stdout, exit 0; with `--json` the one document `{"name","version"}`; there is no `-V` | spec:§6.1 |
+| TC-HELP-10 | spec §6.1 / the help surface | contract | cli | `strk help epic`, `strk epic help` and `strk epic --help` print the epic subverb index, exit 0; `strk epic` with no subverb prints the same index to stdout and is a `usage` refusal at exit 2 | spec:§6.1 |
+| TC-HELP-11 | spec §6.1 / the help surface | contract | unit | every dispatcher `usage` refusal carries a hint; every hint is at most 120 bytes, one `strk` command or one repository-relative filename, and echoes no token that resolved to no registered name | spec:§6.1 |
+| TC-HELP-12 | spec §6.1 / the help surface | contract | unit | the root page's summary for every sub equals the summary the registry declares for it | spec:§6.1 |
 
 ## 7. Orthogonal dimensions — the pairwise plan
 
@@ -4623,8 +4659,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 90: **1887 cases** across 28 section prefixes —
-`contract` 1658, `char` 176, `regression` 53, and no `pending` row left.
+As of revision 91: **1899 cases** across 29 section prefixes —
+`contract` 1671, `char` 175, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4642,6 +4678,7 @@ As of revision 90: **1887 cases** across 28 section prefixes —
 | TC-SEQ | 14 | TC-LOAD | 38 |
 | TC-INST | 33 | TC-MIG | 15 |
 | TC-REG | 53 | TC-SW | 21 |
+| TC-HELP | 12 | | |
 
 The `pending` class is EMPTY as of revision 16: every routed amendment task
 it traced to has landed (#132 landed, its five rows now `contract`; #133

@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 46, 2026-09-06.
+Revision 47, 2026-09-15.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -792,6 +792,14 @@ removed, withdrawn or renumbered**, no §12 entry opens or closes, no card,
 state or invariant moves, and no state machine changes; the specification
 this document is read against is now **revision 3.139**.
 
+**Revision 47** applies one amendment: the error object gains the
+optional bounded `hint` and a help request prints the sub's page
+(`help-is-a-page-and-a-refusal-points-at-it`, spec 3.146). **No `SS-n`/`T-n`
+id is added, removed, withdrawn or renumbered**, no §12 entry opens or
+closes, no card, state or invariant moves, and no state machine changes;
+the specification this document is read against is now **revision
+3.146**.
+
 ## Provenance grammar, section references, and contents
 
 **Provenance grammar.** Every row of every table carries a mark, and a
@@ -1075,10 +1083,12 @@ the artifact ordering `class → scope → relpath`, the verb →
 rather than states. All of these are the specification's own notation,
 restated; none is a cell's outcome.
 
-Errors are emitted as `{"error":{"code","message"}}` on every verb
-`spec:§6.1`, with one carve-out: a **help request** is not an error at
+Errors are emitted as `{"error":{"code","message","hint"}}` on every verb
+`spec:§6.1`, `hint` omitted when empty and bounded to at most 120 bytes —
+one runnable `strk` command or one repository-relative filename — with one
+carve-out: a **help request** is not an error at
 all. `-h`/`--help` (`flag.ErrHelp`) is detected by the dispatcher, which
-prints the verb's usage line to **stdout** and exits **0** — explicitly
+prints the sub's help page (spec §6.1, the help surface) to **stdout** and exits **0** — explicitly
 "NOT a JSON error" `spec:§3.2`.
 
 ### 2.1 The dispatcher's shape rules — shared by every verb
@@ -1099,7 +1109,7 @@ fifth.
 | Leftover tokens refused | After the positionals are popped and the remainder parsed, a non-empty `fs.Args()` is a usage error — leftover tokens are "never silently dropped" (stdlib parses them into `Args()` with no error of its own) | spec:§3.2 |
 | A `-`-leading token is never a positional | No positional domain in the catalog — ids, slugs, S-ids, statuses, refs, roots — admits a leading `-`, so `verb --flag value` with the flags mistakenly first refuses as a usage error instead of popping flags as positionals | spec:§3.2 |
 | Parse and usage errors are JSON, exit 2 | FlagSets run `ContinueOnError` with output discarded and `Usage` suppressed; parse errors are wrapped into the standard JSON error object and usage errors **exit 2**, not 1 | spec:§3.2 |
-| A help request is not an error | `flag.ErrHelp` prints the verb's usage line to stdout, exit 0, outside the JSON error shape | spec:§3.2 |
+| A help request is not an error | `flag.ErrHelp` prints the sub's help page to stdout, exit 0, outside the JSON error shape | spec:§3.2 |
 | A **repeated** scalar flag is last-wins, and undetected | The stated exception to "never silently dropped": stdlib consumes every occurrence of a scalar flag and overwrites on each `Set`, so a second `--status` — or any repeated scalar, on a read verb or a write verb — **wins, deliberately not detected**. The shape guards above structurally cannot see it, nothing being left over to refuse; detecting it would mean wrapping every flag registration on every verb, "a cost out of proportion to a mistake whose result is at least deterministic". The observable consequences the audit measured: `list --status OPEN --status DONE` returns the DONE rows at exit 0, and `create --title first --title second` persists only the second title | spec:§3.2 (rev 3.62, amendment `repeated-flags-are-a-stated-shape-rule`) |
 
 Two consequences worth carrying into a later audit: a usage refusal is an
@@ -4124,10 +4134,10 @@ and not all of them are columns on the entity named.
 
 Separated from the state model on purpose: knowing which states exist and
 knowing how to read one correctly are different questions. Every verb
-carries `--json`, and errors are `{"error":{"code","message"}}` — with
-the one carve-out this reference §2 records, a help request being usage
-text on stdout at exit 0 rather than an error at all `spec:§6.1`,
-`spec:§3.2`.
+carries `--json`, and errors are `{"error":{"code","message","hint"}}`
+(`hint` optional) — with the one carve-out this reference §2 records, a
+help request printing the sub's help page (spec §6.1) on stdout at exit 0
+rather than an error at all `spec:§6.1`, `spec:§3.2`.
 
 | Surface | What it exposes | Ordering / caps | Provenance |
 |---|---|---|---|

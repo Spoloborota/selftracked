@@ -43,6 +43,15 @@ func Verb() cli.Verb {
 			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 				return run(e, stdout)
 			},
+			Help: cli.Help{
+				Summary: "rewrite the deterministic SQL dump",
+				Group:   cli.GroupRepo,
+				Writes:  cli.WritesYes,
+				What:    ".selftracked/dump.sql; nothing with --stdout",
+				Notes: "  --stdout prints the dump instead of writing it; with --json the dump\n" +
+					"  rides as a string inside the one document.\n",
+				Examples: []cli.Example{{Cmd: "strk dump"}, {Cmd: "strk dump --stdout"}},
+			},
 		}},
 	}
 }

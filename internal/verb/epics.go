@@ -40,20 +40,20 @@ func EpicVerbs() []cli.Verb {
 	var activeOnly bool
 	return []cli.Verb{{Name: "epic", Subs: []cli.Sub{
 		{
-			Name: evCreate, Arity: 1, EpicSlug: true, Usage: "epic create SLUG --goal G [--json]",
+			Name: evCreate, Arity: 1, EpicSlug: true, Usage: "epic create SLUG --goal G [--json]", Help: helpEpicCreate,
 			Flags: func(fs *flag.FlagSet) { fs.StringVar(&goal, "goal", "", "the epic's goal (required)") },
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return epicCreate(e, pos[0], goal)
 			},
 		},
 		{
-			Name: "activate", Arity: 1, EpicSlug: true, Usage: "epic activate SLUG [--json]",
+			Name: "activate", Arity: 1, EpicSlug: true, Usage: "epic activate SLUG [--json]", Help: helpEpicActivate,
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return epicTransition(e, pos[0], epicActive, "")
 			},
 		},
 		{
-			Name: "pause", Arity: 1, EpicSlug: true, Usage: "epic pause SLUG --why TEXT [--json]",
+			Name: "pause", Arity: 1, EpicSlug: true, Usage: "epic pause SLUG --why TEXT [--json]", Help: helpEpicPause,
 			Flags: func(fs *flag.FlagSet) { fs.StringVar(&why, "why", "", "the pause reason (required)") },
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				if blankText(why) {
@@ -71,22 +71,23 @@ func EpicVerbs() []cli.Verb {
 				}
 				return epicDissolve(e, pos[0], why)
 			},
+			Help: helpEpicDissolve,
 		},
 		{
-			Name: "show", Arity: 1, EpicSlug: true, Usage: "epic show SLUG [--json]",
+			Name: subShow, Arity: 1, EpicSlug: true, Usage: "epic show SLUG [--json]", Help: helpEpicShow,
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return epicShowFull(e, pos[0])
 			},
 		},
 		{
-			Name: "list", Arity: 0, Usage: "epic list [--active] [--json]",
+			Name: "list", Arity: 0, Usage: "epic list [--active] [--json]", Help: helpEpicList,
 			Flags: func(fs *flag.FlagSet) { fs.BoolVar(&activeOnly, "active", false, "only ACTIVE epics") },
 			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 				return epicList(e, activeOnly)
 			},
 		},
 		{
-			Name: "close", Arity: 1, EpicSlug: true, Usage: "epic close SLUG [--json]",
+			Name: "close", Arity: 1, EpicSlug: true, Usage: "epic close SLUG [--json]", Help: helpEpicClose,
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return epicClose(e, pos[0])
 			},

@@ -241,8 +241,10 @@ The Status line (`docs/v0-spec.md:13`) takes the same number.
 
 ## Status
 
-Accepted 2026-09-15, not yet applied; size class **full** (the applying
-commit touches code and tests, `openspec/README.md`). Review tier per
+Accepted 2026-09-15; applied 2026-09-15 as spec revision 3.146, with
+test design revision 91 and entity-state reference revision 47; size
+class **full** (the applying commit touches code and tests,
+`openspec/README.md`). Review tier per
 `.claude/critic-lenses.md` §0: **FULL** (code follows); the critic round
 runs over the applying commit.
 

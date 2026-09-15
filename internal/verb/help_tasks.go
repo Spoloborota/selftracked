@@ -1,0 +1,125 @@
+package verb
+
+import "github.com/Spoloborota/selftracked/internal/cli"
+
+// The task-lifecycle subs' help (§6.1, the help surface). The values live
+// here, not in the registrations, so a registration function stays short.
+
+var helpCreate = cli.Help{
+	Summary: "open a task",
+	Group:   cli.GroupWrite,
+	Writes:  cli.WritesYes,
+	What:    "one tasks row and one events row",
+	Examples: []cli.Example{
+		{Cmd: `strk create --title "Audit the help surface"`, Out: "#14"},
+		{
+			Cmd: `strk create --title "Rename the binary" --status OPEN --epic my-epic` +
+				` --note "unblocks the release"`,
+			Out: "#15",
+		},
+	},
+}
+
+var helpShow = cli.Help{
+	Summary: "exactly one reference: a task, epic, story or artifact",
+	Group:   cli.GroupRead,
+	Writes:  cli.WritesNo,
+	Args:    []cli.Arg{{Name: argRef, Gloss: "exactly one reference: " + refKinds}},
+	Examples: []cli.Example{
+		{Cmd: "strk show 14", Out: "#14 Audit the help surface [OPEN]"},
+		{Cmd: "strk show epic:my-epic/S1"},
+		{Cmd: "strk show " + exampleArtifact},
+	},
+}
+
+var helpList = cli.Help{
+	Summary: "tasks, filtered by status, epic, parked or labels",
+	Group:   cli.GroupRead,
+	Writes:  cli.WritesNo,
+	Examples: []cli.Example{
+		{Cmd: "strk list --status OPEN", Out: "#14 Audit the help surface [OPEN]"},
+		{Cmd: "strk list --epic my-epic --parked"},
+	},
+}
+
+var helpReady = cli.Help{
+	Summary: "OPEN unparked tasks with no unfinished dependency",
+	Group:   cli.GroupSession,
+	Writes:  cli.WritesNo,
+	Examples: []cli.Example{
+		{Cmd: "strk ready", Out: "#15 Rename the binary [OPEN]"},
+		{Cmd: "strk ready --epic my-epic --json"},
+	},
+}
+
+var helpSetStatus = cli.Help{
+	Summary: "move a task to another status",
+	Group:   cli.GroupWrite,
+	Writes:  cli.WritesYes,
+	What:    "the task's status and note; with --dup-of, its duplicates link",
+	Args: []cli.Arg{
+		{Name: argID, Gloss: glossID},
+		{Name: "<STATUS>", Gloss: "the status to move to; PROMPT.md holds the legal transitions"},
+	},
+	Notes: "  DONE and WONT-DO need --note, and so does leaving IN-REVIEW (the owner's\n" +
+		"  verdict). DUPLICATE needs --dup-of naming an older task. A terminal task\n" +
+		"  goes back to OPEN through reopen, not set-status.\n",
+	Examples: []cli.Example{
+		{Cmd: "strk set-status 14 OPEN", Out: "#14 NEEDS-TRIAGE -> OPEN"},
+		{Cmd: `strk set-status 14 DONE --note "shipped in a1b2c3d"`, Out: "#14 OPEN -> DONE"},
+		{Cmd: `strk set-status 16 DUPLICATE --dup-of 14 --note "same as #14"`, Out: "#16 OPEN -> DUPLICATE"},
+	},
+}
+
+var helpReopen = cli.Help{
+	Summary: "return a terminal task to OPEN, with a reason",
+	Group:   cli.GroupWrite,
+	Writes:  cli.WritesYes,
+	What:    "the task's status and note; a DUPLICATE loses its duplicates link",
+	Args:    []cli.Arg{{Name: argID, Gloss: "a DONE, WONT-DO or DUPLICATE task id: 14 or #14"}},
+	Examples: []cli.Example{
+		{Cmd: `strk reopen 14 --why "the fix did not hold"`, Out: "#14 reopened"},
+	},
+}
+
+var helpPark = cli.Help{
+	Summary: "defer a task with a reason",
+	Group:   cli.GroupWrite,
+	Writes:  cli.WritesYes,
+	What:    "the task's parked reason",
+	Args:    []cli.Arg{{Name: argID, Gloss: "an OPEN or NEEDS-TRIAGE task id: 14 or #14"}},
+	Examples: []cli.Example{
+		{
+			Cmd: `strk park 15 --why "waiting on the owner"`,
+			Out: "#15 parked (leaves the ready frontier, keeps its status)",
+		},
+	},
+}
+
+var helpUnpark = cli.Help{
+	Summary:  "bring a parked task back",
+	Group:    cli.GroupWrite,
+	Writes:   cli.WritesYes,
+	What:     "clears the task's parked reason",
+	Args:     []cli.Arg{{Name: argID, Gloss: glossID}},
+	Examples: []cli.Example{{Cmd: "strk unpark 15", Out: "#15 unparked"}},
+}
+
+var helpEdit = cli.Help{
+	Summary: "change a stored field of a task, epic or story",
+	Group:   cli.GroupWrite,
+	Writes:  cli.WritesYes,
+	What:    "the fields given, on the row the reference names",
+	Args: []cli.Arg{{
+		Name:  argRef,
+		Gloss: "a task 14, an epic epic:SLUG or a story epic:SLUG/SID; an artifact has no fields",
+	}},
+	Notes: "  Each kind takes its own flags and refuses the others: a task --title,\n" +
+		"  --note or --append-note, --epic or --detach; an epic --goal; a story\n" +
+		"  --title, --dod, --consumes, --produces. Statuses are never edited here.\n",
+	Examples: []cli.Example{
+		{Cmd: `strk edit 14 --title "Audit the help pages"`, Out: "#14 edited"},
+		{Cmd: `strk edit epic:my-epic --goal "every sub has a page"`, Out: "epic:my-epic edited"},
+		{Cmd: `strk edit epic:my-epic/S1 --dod "$ make test"`, Out: "epic:my-epic/S1 edited"},
+	},
+}

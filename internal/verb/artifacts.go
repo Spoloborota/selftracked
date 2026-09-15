@@ -74,6 +74,7 @@ func linkVerb() cli.Verb {
 			}
 			return linkArtifact(e, pos[0], pos[1], role)
 		},
+		Help: helpLink,
 	}}}
 }
 
@@ -84,6 +85,7 @@ func unlinkVerb() cli.Verb {
 		Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 			return unlinkArtifact(e, pos[0], pos[1])
 		},
+		Help: helpUnlink,
 	}}}
 }
 
@@ -102,7 +104,7 @@ func linkTarget(tok string) (ref.Ref, error) {
 		// A pointer to a non-file target (a worklog row, a prose section)
 		// is a note, not a link — the grammar refusing it is the stated
 		// limitation doing its job (INV-133).
-		return r, refuse("usage", "%q is not a linkable target: %v", bounded(tok), err)
+		return r, refuseHint("usage", hintRefs, "%q is not a linkable target: %v", bounded(tok), err)
 	}
 	if r.Kind != ref.Task && r.Kind != ref.Epic {
 		return r, refuse("usage", "links attach to tasks or epics; %q is neither", bounded(tok))
@@ -127,7 +129,7 @@ func artifactRef(tok string) (ref.Ref, error) {
 	}
 	r, err := ref.Parse(tok)
 	if err != nil || r.Kind != ref.Artifact {
-		return r, refuse("usage", "%q is not a class[@scope]:relpath artifact reference", bounded(tok))
+		return r, refuseHint("usage", hintRefs, "%q is not a class[@scope]:relpath artifact reference", bounded(tok))
 	}
 	if err := artifactBounds(r); err != nil {
 		return ref.Ref{}, err

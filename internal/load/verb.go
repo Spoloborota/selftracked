@@ -36,6 +36,18 @@ func Verb() cli.Verb {
 			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 				return run(e, force)
 			},
+			Help: cli.Help{
+				Summary: "rebuild the database from the tracked dump.sql",
+				Group:   cli.GroupRepo,
+				Writes:  cli.WritesYes,
+				What:    "the local database, rebuilt from the tracked dump",
+				Notes: "  An existing local database is refused without --force; with it, stderr\n" +
+					"  counts what is discarded before the replace.\n",
+				Examples: []cli.Example{
+					{Cmd: "strk load", Out: "loaded .selftracked/db.sqlite from .selftracked/dump.sql"},
+					{Cmd: "strk load --force"},
+				},
+			},
 		}},
 	}
 }

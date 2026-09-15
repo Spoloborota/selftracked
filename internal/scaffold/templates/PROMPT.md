@@ -193,9 +193,12 @@ use, so a single `grep PO:` always finds every owner ruling.
 
 ## Verbs
 
-Every verb accepts `--json` for machine-readable output; `--help` prints
-its signature. Wherever a signature says `<ref>`, the grammar is: `NN` or
-`#NN` for a task, `epic:SLUG` for an epic, `epic:SLUG/SID` for a story.
+Every verb accepts `--json` for machine-readable output. `strk help` lists
+the verbs with a marker on each one that writes; `strk help <verb> [<sub>]`
+(or `--help`) prints its page — signature, flags, examples — and `strk help
+refs` the argument glossary. A refusal's `hint`, when present, is the
+command to run next. Wherever a signature says `<ref>`, the grammar is: `NN`
+or `#NN` for a task, `epic:SLUG` for an epic, `epic:SLUG/SID` for a story.
 Wherever one says `SLUG` — a positional or `--epic` — the bare slug and the
 `epic:SLUG` form are the same argument: a leading `epic:` is stripped once,
 so the token every epic verb PRINTS is a token every slug door takes. The
@@ -214,7 +217,7 @@ The catalog, with signatures:
     note, so pass `--note` (superseded notes survive in the events
     trail).
   - `reopen <id> --why TEXT` · `park <id> --why TEXT` · `unpark <id>`
-  - `ready [--epic SLUG]` · `show <ref>` ·
+  - `ready [--epic SLUG]` · `show <ref>` (exactly one reference) ·
     `list [--status S] [--epic SLUG] [--parked] [--labels]`
 - **Relations & artifacts:**
   - `rel add <id> <depends|relates|supersedes> <id> [--note N]` ·

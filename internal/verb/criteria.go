@@ -110,6 +110,7 @@ func CriteriaVerbs() []cli.Verb {
 				}
 				return criteriaAdd(e, pos[0], value, flagName)
 			},
+			Help: helpCriteriaAdd,
 		},
 		{
 			Name: metName, Arity: pairArity, EpicSlug: true, Usage: "criteria met SLUG SEQ --evidence E [--json]",
@@ -117,12 +118,14 @@ func CriteriaVerbs() []cli.Verb {
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return criteriaMet(e, pos[0], pos[1], evidence)
 			},
+			Help: helpCriteriaMet,
 		},
 		{
 			Name: "check", Arity: 1, EpicSlug: true, Usage: "criteria check SLUG [--json]",
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return criteriaCheck(e, pos[0])
 			},
+			Help: helpCriteriaCheck,
 		},
 		{
 			Name: subEdit, Arity: pairArity, EpicSlug: true,
@@ -139,6 +142,7 @@ func CriteriaVerbs() []cli.Verb {
 				}
 				return criteriaEdit(e, pos[0], pos[1], value, flagName)
 			},
+			Help: helpCriteriaEdit,
 		},
 	}}}
 }

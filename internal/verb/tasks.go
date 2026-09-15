@@ -64,11 +64,17 @@ const (
 
 	// Subverb names, verb names and flag spellings repeated across the
 	// catalog, each spelled once.
-	subAdd      = "add"
-	subReady    = "ready"
-	subSet      = "set"
-	evPark      = "park"
-	nameState   = "state"
+	subAdd    = "add"
+	subReady  = "ready"
+	subShow   = "show"
+	subSet    = "set"
+	evPark    = "park"
+	nameState = "state"
+	// nameEdit is the `edit` verb's registration name — deliberately NOT
+	// evEdit: that constant names the events family `edit --goal` writes on
+	// an `epic:` entity, while this spells the verb's own catalog name
+	// (same distinction as criteria.go's subEdit, task #256 B7).
+	nameEdit    = "edit"
 	flagNote    = "note"
 	flagNoteArg = "--note"
 	// flagAppendNote / flagAppendNoteArg are `--note`'s sibling on the task
@@ -121,6 +127,22 @@ func Verbs() []cli.Verb {
 
 func refuse(code, format string, args ...any) error {
 	return &cli.CodedError{Code: code, Message: fmt.Sprintf(format, args...), Status: refusal}
+}
+
+// refuseHint is refuse carrying §6.1's hint: the one `strk` command a caller
+// runs next. The bound is enforced where the error object is written.
+func refuseHint(code, hint, format string, args ...any) error {
+	return &cli.CodedError{Code: code, Message: fmt.Sprintf(format, args...), Status: refusal, Hint: hint}
+}
+
+// hintRefs is the hint every §6.2 reference door's grammar refusal carries:
+// the glossary that spells each reference form.
+const hintRefs = "strk help refs"
+
+// refuseBadRef is the refusal a reference door (`show`, `edit`, `log`) gives
+// a token ref.Parse refused: the parser's own text, pointing at the glossary.
+func refuseBadRef(err error) error {
+	return refuseHint("usage", hintRefs, "%v", err)
 }
 
 // refuseConstraint is the §6.1 constraint-class refusal a door composes for
@@ -191,9 +213,9 @@ func createVerb() cli.Verb {
 		Usage: "create --title T [--status OPEN|IN-REVIEW|NEEDS-TRIAGE (default NEEDS-TRIAGE)]" +
 			" [--note N] [--epic SLUG] [--label] [--json]",
 		Flags: func(fs *flag.FlagSet) {
-			fs.StringVar(&title, "title", "", "the task title (required)")
-			fs.StringVar(&status, "status", "", "initial status")
-			fs.StringVar(&note, flagNote, "", "status note")
+			fs.StringVar(&title, "title", "", "the task title (required, must carry text)")
+			fs.StringVar(&status, "status", "", "initial status: OPEN, IN-REVIEW or NEEDS-TRIAGE; absent lands NEEDS-TRIAGE")
+			fs.StringVar(&note, flagNote, "", "the status note; it also reaches the event trail verbatim")
 			fs.StringVar(&epic, "epic", "", "home epic slug")
 			fs.BoolVar(&label, "label", false, "create a LABEL marker row")
 		},
@@ -230,6 +252,7 @@ func createVerb() cli.Verb {
 			_, _ = fmt.Fprintln(e.Stdout, ref.TaskRef(id))
 			return nil
 		},
+		Help: helpCreate,
 	}}}
 }
 
@@ -302,13 +325,13 @@ func createTarget(title, note, epic, status string, label bool) (string, error) 
 // ---- show ----
 
 func showVerb() cli.Verb {
-	return cli.Verb{Name: "show", Subs: []cli.Sub{{
+	return cli.Verb{Name: subShow, Subs: []cli.Sub{{
 		Arity: 1,
 		Usage: "show <ref> [--json]",
 		Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 			r, err := ref.Parse(pos[0])
 			if err != nil {
-				return refuse("usage", "%v", err)
+				return refuseBadRef(err)
 			}
 			return Read(context.Background(), func(ctx context.Context, db *sql.DB) error {
 				switch r.Kind {
@@ -324,6 +347,7 @@ func showVerb() cli.Verb {
 				return refuse("usage", "unshowable reference")
 			})
 		},
+		Help: helpShow,
 	}}}
 }
 
@@ -708,8 +732,8 @@ func listVerb() cli.Verb {
 		Arity: 0, EpicFlags: []string{flagEpic},
 		Usage: "list [--status S] [--epic SLUG] [--parked] [--labels] [--json]",
 		Flags: func(fs *flag.FlagSet) {
-			fs.StringVar(&status, "status", "", "filter by status")
-			fs.StringVar(&epic, "epic", "", "filter by epic")
+			fs.StringVar(&status, "status", "", "show only tasks in this status; an unknown status is refused")
+			fs.StringVar(&epic, "epic", "", "show only tasks homed to this epic; an unknown epic is refused")
 			fs.BoolVar(&parked, "parked", false, "only parked tasks")
 			fs.BoolVar(&labels, "labels", false, "include LABEL marker rows")
 		},
@@ -749,6 +773,7 @@ func listVerb() cli.Verb {
 				return listQuery(ctx, e, db, q, args...)
 			})
 		},
+		Help: helpList,
 	}}}
 }
 
@@ -883,6 +908,7 @@ func readyVerb() cli.Verb {
 				return listQuery(ctx, e, db, q, args...)
 			})
 		},
+		Help: helpReady,
 	}}}
 }
 
@@ -963,6 +989,7 @@ func setStatusVerb() cli.Verb {
 			_, _ = fmt.Fprintf(e.Stdout, "%s %s -> %s\n", ref.TaskRef(id), from, target)
 			return nil
 		},
+		Help: helpSetStatus,
 	}}}
 }
 
@@ -1300,6 +1327,7 @@ func reopenVerb() cli.Verb {
 			_, _ = fmt.Fprintf(e.Stdout, "%s reopened\n", ref.TaskRef(id))
 			return nil
 		},
+		Help: helpReopen,
 	}}}
 }
 
@@ -1413,6 +1441,7 @@ func parkVerb() cli.Verb {
 			_, _ = fmt.Fprintf(e.Stdout, "%s parked (leaves the ready frontier, keeps its status)\n", ref.TaskRef(id))
 			return nil
 		},
+		Help: helpPark,
 	}}}
 }
 
@@ -1451,6 +1480,7 @@ func unparkVerb() cli.Verb {
 			_, _ = fmt.Fprintf(e.Stdout, "%s unparked\n", ref.TaskRef(id))
 			return nil
 		},
+		Help: helpUnpark,
 	}}}
 }
 
@@ -1497,17 +1527,17 @@ func storedStoryID(s string) string { return textrules.Clip(s, textrules.StoryID
 
 func editVerb() cli.Verb {
 	var f editFields
-	return cli.Verb{Name: "edit", Subs: []cli.Sub{{
+	return cli.Verb{Name: nameEdit, Subs: []cli.Sub{{
 		Arity: 1, EpicFlags: []string{flagEpic},
 		Usage: "edit <ref> [--title T] [--note N] [--append-note N] [--goal G] [--dod D] [--consumes C]" +
 			" [--produces P] [--epic SLUG|--detach] [--json]",
 		Flags: func(fs *flag.FlagSet) {
-			fs.StringVar(&f.title, "title", "", "new title (tasks)")
+			fs.StringVar(&f.title, "title", "", "new title (tasks, stories)")
 			fs.StringVar(&f.note, flagNote, "", "new status note — REPLACES the stored note (tasks)")
 			fs.StringVar(&f.appendNote, flagAppendNote, "",
 				"append to the status note after a ` --- ` separator (tasks)")
 			fs.StringVar(&f.epic, "epic", "", "re-home to this epic (tasks)")
-			fs.BoolVar(&f.detach, "detach", false, "detach from its epic (tasks)")
+			fs.BoolVar(&f.detach, "detach", false, "detach the task from its epic (tasks)")
 			fs.StringVar(&f.goal, "goal", "", "new goal (epics)")
 			fs.StringVar(&f.dod, "dod", "", "new DoD — a command or invariant, never prose (stories)")
 			fs.StringVar(&f.consumes, "consumes", "", "what the story consumes (stories)")
@@ -1516,10 +1546,11 @@ func editVerb() cli.Verb {
 		Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 			r, err := ref.Parse(pos[0])
 			if err != nil {
-				return refuse("usage", "%v", err)
+				return refuseBadRef(err)
 			}
 			return runEdit(e, r, f)
 		},
+		Help: helpEdit,
 	}}}
 }
 

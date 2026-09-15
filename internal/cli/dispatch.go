@@ -4,11 +4,14 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/telemetry"
+	"github.com/Spoloborota/selftracked/internal/version"
 )
 
 // tokenClip bounds an argv token a dispatcher refusal quotes back. It is the
@@ -38,7 +41,7 @@ func clip(s string) string {
 //	(a) arity checked in both directions before positionals are popped;
 //	    leftover tokens after flag parsing refuse instead of dropping;
 //	(b) flag parse errors become the JSON error object, exit 2;
-//	(c) -h/--help prints the usage line to stdout and exits 0;
+//	(c) -h/--help prints the sub's help page to stdout and exits 0;
 //	and the leading-dash rule: a -token is never accepted as a positional.
 //
 // It is also §6.1's journal frame: this is "the single dispatcher, at the
@@ -71,7 +74,7 @@ func Run(r *Registry, e *Env, args []string) (status int) { //nolint:nonamedretu
 	defer func() {
 		if p := recover(); p != nil {
 			status, code, message = exitInfra, codeUnclassified, fmt.Sprintf("panic: %v", p)
-			emitError(e.Stderr, code, message)
+			emitError(e.Stderr, code, message, "")
 			_, _ = e.Stderr.Write(debug.Stack())
 		}
 		closeRecord(e, rec, status, code, message)
@@ -91,14 +94,14 @@ func runOnce(r *Registry, e *Env, args []string, rec *telemetry.Record) (int, st
 	}
 	var coded *CodedError
 	if errors.As(err, &coded) {
-		emitError(e.Stderr, coded.Code, coded.Message)
+		emitError(e.Stderr, coded.Code, coded.Message, coded.Hint)
 
 		return coded.Status, coded.Code, coded.Message
 	}
 	// A verb error without classification goes through the §6.1 mapper:
 	// constraint-family refusals exit 1, infrastructure exits 2.
 	status, errCode := classify(err)
-	emitError(e.Stderr, errCode, err.Error())
+	emitError(e.Stderr, errCode, err.Error(), "")
 
 	return status, errCode, err.Error()
 }
@@ -120,9 +123,16 @@ func closeRecord(e *Env, rec *telemetry.Record, status int, code, message string
 	rec.Close(status, code, message)
 }
 
+// The dispatcher's own tokens (§6.1, the help surface): recognised only in
+// the verb slot (`help` and the two help flags also in the subverb slot),
+// never as a positional, and refused as a verb or subverb name at
+// registration.
 const (
-	helpShort = "-h"
-	helpLong  = "--help"
+	helpShort   = "-h"
+	helpLong    = "--help"
+	helpWord    = "help"
+	versionLong = "--version"
+	versionWord = "version"
 )
 
 func isHelpToken(tok string) bool { return tok == helpShort || tok == helpLong }
@@ -132,13 +142,14 @@ func isHelpToken(tok string) bool { return tok == helpShort || tok == helpLong }
 // the positionals, and the flags that were actually SET. A token that
 // names no verb is recorded as `<unknown>` and never quoted into the
 // record — the journal states that a wrong token was typed, never which,
-// because a caller-authored token is unbounded text (§14).
+// because a caller-authored token is unbounded text (§14). A help or
+// version request is recorded as `<help>`, whether it was served or refused.
 func dispatch(r *Registry, e *Env, args []string, rec *telemetry.Record) error {
 	verb, rest, done, err := resolveVerb(r, e, args)
 	if done {
 		rec.Verb = telemetry.HelpVerb
 
-		return nil
+		return err
 	}
 	if err != nil {
 		rec.Verb = unresolved(args)
@@ -267,7 +278,7 @@ func normalizeEpicFlags(v *Verb, s *Sub, fs *flag.FlagSet, typed *[]epicToken) e
 		}
 		*typed = append(*typed, epicToken{typed: f.Value.String(), normal: normal})
 		if err := fs.Set(flagName, normal); err != nil {
-			return Usage("%s: --%s: %v", name(v, s), flagName, err)
+			return Usage("%s: --%s: %v", name(v, s), flagName, err).WithHint(helpHint(v, s))
 		}
 	}
 
@@ -295,6 +306,7 @@ func stripEpicPrefix(v *Verb, s *Sub, value string) (string, bool, error) {
 			Message: fmt.Sprintf("%s: %q carries no slug; an epic is named SLUG or epic:SLUG",
 				name(v, s), clip(value)),
 			Status: exitRefusal,
+			Hint:   hintRefs,
 		}
 	}
 
@@ -328,7 +340,7 @@ func respell(err error, typed []epicToken) error {
 		return err
 	}
 
-	return &CodedError{Code: coded.Code, Message: message, Status: coded.Status}
+	return &CodedError{Code: coded.Code, Message: message, Status: coded.Status, Hint: coded.Hint}
 }
 
 // parseFlags runs §3.2 (b) and (c) plus (a)'s back half: parse errors are
@@ -339,32 +351,151 @@ func parseFlags(e *Env, verb *Verb, sub *Sub, remainder []string) (*flag.FlagSet
 	fs := flagSet(verb.Name, sub.Name, sub, &e.JSON)
 	if err := fs.Parse(remainder); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			printSubUsage(e, sub)
+			printSubPage(e, verb, sub)
 			return nil, true, nil
 		}
-		return nil, false, Usage("%s: %v", name(verb, sub), err)
+		return nil, false, Usage("%s: %v", name(verb, sub), err).WithHint(helpHint(verb, sub))
 	}
 	if extra := fs.Args(); len(extra) > 0 {
-		return nil, false, Usage("%s: unexpected argument %q; usage: %s", name(verb, sub), clip(extra[0]), sub.Usage)
+		// A help token among the surplus tokens is served, not refused (owner
+		// ruling 14): the caller asked for the page, whatever else it typed —
+		// unless it follows a `--` end-of-options marker, where every token
+		// is a literal positional by convention. flag.FlagSet.Parse consumes
+		// a "--" that ends flag parsing, so extra is a suffix of remainder; a
+		// "--" right before that suffix, or one inside it, closes the scan.
+		if !endedByDoubleDash(remainder, extra) && slices.ContainsFunc(beforeDoubleDash(extra), isHelpToken) {
+			printSubPage(e, verb, sub)
+			return nil, true, nil
+		}
+		return nil, false, Usage("%s: unexpected argument %q; usage: %s",
+			name(verb, sub), clip(extra[0]), sub.Usage).WithHint(helpHint(verb, sub))
 	}
 	return fs, false, nil
 }
 
-// resolveVerb finds the verb, serving top-level help and refusing unknown
-// or absent tokens. done=true means help was served.
+// endedByDoubleDash reports whether flag parsing stopped at a "--" marker,
+// which flag.FlagSet.Parse consumes: the token before extra's suffix.
+func endedByDoubleDash(remainder, extra []string) bool {
+	i := len(remainder) - len(extra) - 1
+	return i >= 0 && remainder[i] == "--"
+}
+
+// beforeDoubleDash returns the tokens of extra ahead of its first "--".
+func beforeDoubleDash(extra []string) []string {
+	if i := slices.Index(extra, "--"); i >= 0 {
+		return extra[:i]
+	}
+	return extra
+}
+
+// resolveVerb finds the verb, serving the help and version tokens and
+// refusing unknown or absent tokens. done=true means the invocation was a
+// help or version request, served or refused; err then says which.
 func resolveVerb(r *Registry, e *Env, args []string) (*Verb, []string, bool, error) {
 	if len(args) == 0 {
-		return nil, nil, false, Usage("a verb is required; one of: %s", strings.Join(r.Names(), " "))
+		// A bare strk prints the root page AND refuses (owner ruling H-D2):
+		// the caller asked for nothing, and still learns what there is.
+		writePage(e, rootPage(r))
+		return nil, nil, false, Usage("a verb is required; one of: %s",
+			strings.Join(r.Names(), " ")).WithHint(helpHint(nil, nil))
 	}
-	if isHelpToken(args[0]) {
-		printTopUsage(e, r)
-		return nil, nil, true, nil
+	switch args[0] {
+	case helpShort, helpLong, helpWord:
+		return nil, nil, true, serveHelp(r, e, args[1:])
+	case versionLong, versionWord:
+		return nil, nil, true, serveVersion(e, args[1:])
 	}
 	verb, ok := r.verbs[args[0]]
 	if !ok {
-		return nil, nil, false, Usage("unknown verb %q; one of: %s", clip(args[0]), strings.Join(r.Names(), " "))
+		return nil, nil, false, Usage("unknown verb %q; one of: %s",
+			clip(args[0]), strings.Join(r.Names(), " ")).WithHint(helpHint(nil, nil))
 	}
 	return verb, args[1:], false, nil
+}
+
+// serveHelp answers `strk help [<verb> [<sub>]]` and `strk help refs`. Any
+// token past what names a page is a usage refusal pointing at the root page.
+func serveHelp(r *Registry, e *Env, rest []string) error {
+	if len(rest) == 0 {
+		writePage(e, rootPage(r))
+		return nil
+	}
+	if rest[0] == refsTopic {
+		if len(rest) > 1 {
+			return helpExtra(rest[1])
+		}
+		writePage(e, glossary)
+		return nil
+	}
+	verb, ok := r.verbs[rest[0]]
+	if !ok {
+		return Usage("help: no verb or topic %q; one of: %s %s",
+			clip(rest[0]), refsTopic, strings.Join(r.Names(), " ")).WithHint(helpHint(nil, nil))
+	}
+
+	return helpVerbPage(e, verb, rest[1:])
+}
+
+// helpVerbPage serves `strk help <verb> [<sub>]` once the verb resolved: the
+// sub's page on a one-level verb, the index or a sub's page on a two-level
+// one.
+func helpVerbPage(e *Env, verb *Verb, rest []string) error {
+	if verb.Subs[0].Name == "" {
+		if len(rest) > 0 {
+			return helpExtra(rest[0])
+		}
+		printSubPage(e, verb, &verb.Subs[0])
+		return nil
+	}
+	if len(rest) == 0 {
+		writePage(e, subIndex(verb))
+		return nil
+	}
+	sub := findSub(verb, rest[0])
+	if sub == nil {
+		return Usage("help: unknown %s subverb %q; one of: %s",
+			verb.Name, clip(rest[0]), subNames(verb)).WithHint(helpHint(verb, nil))
+	}
+	if len(rest) > 1 {
+		return helpExtra(rest[1])
+	}
+	printSubPage(e, verb, sub)
+	return nil
+}
+
+// helpExtra is the refusal for a token past a complete help or version
+// request.
+func helpExtra(tok string) error {
+	return Usage("unexpected argument %q after a complete help or version request", clip(tok)).
+		WithHint(helpHint(nil, nil))
+}
+
+// versionDoc is `strk version --json`'s one document.
+type versionDoc struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
+// serveVersion answers `strk --version` and `strk version`: `strk <version>`
+// as text, or with --json the one document {"name","version"}. It takes no
+// other flag and no argument.
+func serveVersion(e *Env, rest []string) error {
+	jsonOut := false
+	fs := flag.NewFlagSet(versionWord, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	fs.Usage = func() {}
+	fs.BoolVar(&jsonOut, "json", false, "machine-readable output")
+	if err := fs.Parse(rest); err != nil {
+		return Usage("version: %s", clip(err.Error())).WithHint(helpHint(nil, nil))
+	}
+	if extra := fs.Args(); len(extra) > 0 {
+		return helpExtra(extra[0])
+	}
+	if jsonOut {
+		return EmitJSON(e, versionDoc{Name: "strk", Version: version.Version})
+	}
+	writePage(e, version.String()+"\n")
+	return nil
 }
 
 // resolveSub pops the subverb token BEFORE positionals (§6.2). done=true
@@ -374,21 +505,22 @@ func resolveSub(e *Env, verb *Verb, rest []string) (*Sub, []string, bool, error)
 	if sub.Name == "" {
 		return sub, rest, false, nil
 	}
+	if len(rest) > 0 && (isHelpToken(rest[0]) || rest[0] == helpWord) {
+		writePage(e, subIndex(verb))
+		return nil, nil, true, nil
+	}
 	if len(rest) == 0 || strings.HasPrefix(rest[0], "-") {
-		// -h on a two-level verb without a subverb still deserves the
-		// usage lines, not a JSON refusal.
-		if len(rest) > 0 && isHelpToken(rest[0]) {
-			printVerbUsage(e, verb)
-			return nil, nil, true, nil
-		}
-		return nil, nil, false, Usage("%s needs a subverb; one of: %s", verb.Name, subNames(verb))
+		// A two-level verb given no subverb prints its index AND refuses,
+		// the rule a bare strk follows for a missing verb.
+		writePage(e, subIndex(verb))
+		return nil, nil, false, Usage("%s needs a subverb; one of: %s",
+			verb.Name, subNames(verb)).WithHint(helpHint(verb, nil))
 	}
-	for i := range verb.Subs {
-		if verb.Subs[i].Name == rest[0] {
-			return &verb.Subs[i], rest[1:], false, nil
-		}
+	if found := findSub(verb, rest[0]); found != nil {
+		return found, rest[1:], false, nil
 	}
-	return nil, nil, false, Usage("unknown %s subverb %q; one of: %s", verb.Name, clip(rest[0]), subNames(verb))
+	return nil, nil, false, Usage("unknown %s subverb %q; one of: %s",
+		verb.Name, clip(rest[0]), subNames(verb)).WithHint(helpHint(verb, nil))
 }
 
 // splitPositionals enforces §3.2 (a)'s front half and the leading-dash
@@ -405,14 +537,14 @@ func splitPositionals(e *Env, verb *Verb, sub *Sub, rest []string) ([]string, []
 	}
 	if len(rest) > available {
 		if isHelpToken(rest[available]) {
-			printSubUsage(e, sub)
+			printSubPage(e, verb, sub)
 			return nil, nil, true, nil
 		}
 		return nil, nil, false, Usage("%s: %q cannot be a positional (positionals never start with '-'); usage: %s",
-			name(verb, sub), clip(rest[available]), sub.Usage)
+			name(verb, sub), clip(rest[available]), sub.Usage).WithHint(helpHint(verb, sub))
 	}
 	return nil, nil, false, Usage("%s expects %d positional(s), got %d; usage: %s",
-		name(verb, sub), sub.Arity, available, sub.Usage)
+		name(verb, sub), sub.Arity, available, sub.Usage).WithHint(helpHint(verb, sub))
 }
 
 func name(v *Verb, s *Sub) string {
@@ -430,16 +562,22 @@ func subNames(v *Verb) string {
 	return strings.Join(names, " ")
 }
 
-func printTopUsage(e *Env, r *Registry) {
-	_, _ = fmt.Fprintf(e.Stdout, "usage: strk <verb> [args]\nverbs: %s\n", strings.Join(r.Names(), " "))
-}
+// writePage writes one rendered help page to stdout in a single write.
+func writePage(e *Env, page string) { _, _ = io.WriteString(e.Stdout, page) }
 
-func printVerbUsage(e *Env, v *Verb) {
-	for i := range v.Subs {
-		_, _ = fmt.Fprintf(e.Stdout, "usage: %s\n", v.Subs[i].Usage)
+func printSubPage(e *Env, v *Verb, s *Sub) { writePage(e, subPage(v, s)) }
+
+// helpHint is the §6.1 hint a dispatcher usage refusal carries: `strk help`
+// with no verb, `strk help <verb>` with no sub, `strk help <verb> [<sub>]`
+// otherwise. It is built only from registered names, so it never echoes a
+// token the caller typed.
+func helpHint(v *Verb, s *Sub) string {
+	if v == nil {
+		return hintRoot
 	}
-}
+	if s == nil {
+		return hintRoot + " " + v.Name
+	}
 
-func printSubUsage(e *Env, s *Sub) {
-	_, _ = fmt.Fprintf(e.Stdout, "usage: %s\n", s.Usage)
+	return hintRoot + " " + name(v, s)
 }

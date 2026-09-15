@@ -108,11 +108,24 @@ func Parse(s string) (Ref, error) {
 // `log`, `link` and `unlink` all quote this package's text, so a message
 // improved at one door leaves the other four saying the old thing.
 func prefixedForms(s string) string {
-	if !textrules.SlugShape(s) {
+	if !textrules.SlugShape(s) && !storyShaped(s) {
 		return ""
 	}
 
 	return " — an epic is epic:SLUG and a story is epic:SLUG/SID"
+}
+
+// storyShaped reports a story written without its epic: prefix — a bare
+// `S2`, or `SLUG/S2` (task #323). Both reach the no-colon branch of Parse,
+// and the form the suffix teaches is the one either was reaching for.
+func storyShaped(s string) bool {
+	if _, ok := textrules.StoryNum(s); ok {
+		return true
+	}
+	slug, sid, found := strings.Cut(s, "/")
+	_, ok := textrules.StoryNum(sid)
+
+	return found && ok && textrules.SlugShape(slug)
 }
 
 // parseTask reads #NN, or the bare integer the CLI accepts because an

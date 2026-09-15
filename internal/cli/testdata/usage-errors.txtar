@@ -1,10 +1,13 @@
 # The dispatcher's refusal shape: exit 2, the JSON error object on stderr,
 # nothing on stdout. (INV-002 unknown-verb closure; INV-178 shape; INV-179.)
+# A bare strk is the one exception to the silent stdout: it prints the root
+# page and still refuses (§6.1, owner ruling H-D2).
 
 expectexit 2 strk
-! stdout .
+stdout '^exit: 0 ok'
 stderr '"error"'
 stderr '"code":"usage"'
+stderr '"hint":"strk help"'
 
 expectexit 2 strk frobnicate
 ! stdout .

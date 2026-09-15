@@ -23,6 +23,12 @@ func journalRegistry(t *testing.T) *cli.Registry {
 	verbs := []cli.Verb{
 		{Name: "calm", Subs: []cli.Sub{{
 			Arity: 0, Usage: "calm [--json]",
+			Help: cli.Help{
+				Summary:  "succeed quietly",
+				Group:    cli.GroupRead,
+				Writes:   cli.WritesNo,
+				Examples: []cli.Example{{Cmd: "strk calm", Out: "calm"}},
+			},
 			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 				_, _ = fmt.Fprintln(e.Stdout, "calm")
 
@@ -31,6 +37,12 @@ func journalRegistry(t *testing.T) *cli.Registry {
 		}}},
 		{Name: "boom", Subs: []cli.Sub{{
 			Arity: 0, Usage: "boom [--json]",
+			Help: cli.Help{
+				Summary:  "panic",
+				Group:    cli.GroupRead,
+				Writes:   cli.WritesNo,
+				Examples: []cli.Example{{Cmd: "strk boom"}},
+			},
 			Run: func(_ *cli.Env, _ []string, _ *flag.FlagSet) error { panic("kaboom") },
 		}}},
 	}
@@ -141,6 +153,58 @@ func TestAPanickingVerbExitsTwoAndIsJournalledAtError(t *testing.T) {
 	// paths, which §14 keeps out of a record.
 	if strings.Contains(rec.Result.Message, "goroutine ") {
 		t.Fatalf("the record carries the stack: %q", rec.Result.Message)
+	}
+}
+
+// TestHelpAndVersionAreJournalledAsHelp: a help or version request is
+// recorded under the help sentinel, served or refused, and a refused one
+// keeps the usage result; a bare strk stays the no-verb sentinel.
+func TestHelpAndVersionAreJournalledAsHelp(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		verb string
+		exit int
+	}{
+		{"version", []string{"version"}, telemetry.HelpVerb, 0},
+		{"--version", []string{"--version"}, telemetry.HelpVerb, 0},
+		{"help", []string{"help"}, telemetry.HelpVerb, 0},
+		{"a refused help request", []string{"help", "nosuch"}, telemetry.HelpVerb, 2},
+		{"a refused version request", []string{"version", "extra"}, telemetry.HelpVerb, 2},
+		{"a bare strk", []string{}, telemetry.NoVerb, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			journalTracker(t)
+			var out, errb strings.Builder
+
+			code := cli.Run(journalRegistry(t), &cli.Env{Stdout: &out, Stderr: &errb}, tc.args)
+
+			if code != tc.exit {
+				t.Fatalf("exit %d; want %d (stderr %q)", code, tc.exit, errb.String())
+			}
+			lines := journalLines(t)
+			if len(lines) != 1 {
+				t.Fatalf("want one journal record, got %d", len(lines))
+			}
+			var rec struct {
+				Cmd struct {
+					Verb string `json:"verb"`
+				} `json:"cmd"`
+				Result struct {
+					Exit int    `json:"exit"`
+					Code string `json:"code"`
+				} `json:"result"`
+			}
+			if err := json.Unmarshal([]byte(lines[0]), &rec); err != nil {
+				t.Fatal(err)
+			}
+			if rec.Cmd.Verb != tc.verb || rec.Result.Exit != tc.exit {
+				t.Fatalf("journalled as verb %q exit %d; want %q exit %d", rec.Cmd.Verb, rec.Result.Exit, tc.verb, tc.exit)
+			}
+			if tc.exit == 2 && rec.Result.Code != telemetry.CodeUsage {
+				t.Fatalf("a refused request journalled with code %q; want usage", rec.Result.Code)
+			}
+		})
 	}
 }
 

@@ -27,6 +27,7 @@ func StateVerb() cli.Verb {
 		Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 			return stateRun(e)
 		},
+		Help: helpState,
 	}}}
 }
 

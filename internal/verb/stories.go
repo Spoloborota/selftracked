@@ -39,20 +39,20 @@ func StoryVerbs() []cli.Verb {
 	var title, reason, resolution, commits, gate, review, why string
 	return []cli.Verb{{Name: "story", Subs: []cli.Sub{
 		{
-			Name: subAdd, Arity: 1, EpicSlug: true, Usage: "story add SLUG --title T [--json]",
+			Name: subAdd, Arity: 1, EpicSlug: true, Usage: "story add SLUG --title T [--json]", Help: helpStoryAdd,
 			Flags: func(fs *flag.FlagSet) { fs.StringVar(&title, "title", "", "the story title (required)") },
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return storyAdd(e, pos[0], title)
 			},
 		},
 		{
-			Name: subReady, Arity: storyArity, EpicSlug: true, Usage: "story ready SLUG SID [--json]",
+			Name: subReady, Arity: storyArity, EpicSlug: true, Usage: "story ready SLUG SID [--json]", Help: helpStoryReady,
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return storyReadyVerb(e, pos[0], pos[1])
 			},
 		},
 		{
-			Name: "start", Arity: storyArity, EpicSlug: true, Usage: "story start SLUG SID [--json]",
+			Name: "start", Arity: storyArity, EpicSlug: true, Usage: "story start SLUG SID [--json]", Help: helpStoryStart,
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return storyStart(e, pos[0], pos[1])
 			},
@@ -63,6 +63,7 @@ func StoryVerbs() []cli.Verb {
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return storyBlock(e, pos[0], pos[1], reason)
 			},
+			Help: helpStoryBlock,
 		},
 		{
 			Name: "unblock", Arity: storyArity, EpicSlug: true, Usage: "story unblock SLUG SID --resolution TEXT [--json]",
@@ -72,14 +73,15 @@ func StoryVerbs() []cli.Verb {
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return storyUnblock(e, pos[0], pos[1], resolution)
 			},
+			Help: helpStoryUnblock,
 		},
 		{
-			Name: "done", Arity: storyArity, EpicSlug: true,
+			Name: "done", Arity: storyArity, EpicSlug: true, Help: helpStoryDone,
 			Usage: "story done SLUG SID --commits RANGE --gate G [--review R] [--json]",
 			Flags: func(fs *flag.FlagSet) {
 				fs.StringVar(&commits, "commits", "", "the proving commit range (required)")
 				fs.StringVar(&gate, "gate", "", "the gate that went green (required)")
-				fs.StringVar(&review, "review", "", "review reference")
+				fs.StringVar(&review, "review", "", "the review reference, free text (optional)")
 			},
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return storyDoneVerb(e, pos[0], pos[1], commits, gate, review)
@@ -91,6 +93,7 @@ func StoryVerbs() []cli.Verb {
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return storyDissolve(e, pos[0], pos[1], why)
 			},
+			Help: helpStoryDissolve,
 		},
 	}}, worklogVerb()}
 }

@@ -11,8 +11,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/Spoloborota/selftracked/internal/telemetry"
 )
@@ -80,12 +83,73 @@ type Sub struct {
 	// rule, and one registered without it cannot half-apply it.
 	EpicSlug  bool
 	EpicFlags []string
+
+	// Help is the sub's declared help text (§6.1, the help surface): its
+	// summary, group, write marker, positional glosses and examples.
+	Help Help
 }
 
 // Verb is a named entry in the closed set.
 type Verb struct {
 	Name string
 	Subs []Sub
+}
+
+// Group is the root help page section a sub is listed under. The zero value
+// is undeclared, so registration can refuse a sub that never chose one.
+type Group uint8
+
+const (
+	groupUnset Group = iota
+	// GroupSession lists the verbs a session starts with.
+	GroupSession
+	// GroupRead lists the verbs that write nothing.
+	GroupRead
+	// GroupWrite lists the verbs that record an event and refresh the dump
+	// and STATE.md.
+	GroupWrite
+	// GroupJournal lists the invocation journal's verbs.
+	GroupJournal
+	// GroupRepo lists the verbs that act on the tracker itself.
+	GroupRepo
+)
+
+// Writes is a sub's write marker. The zero value is undeclared, so
+// registration can refuse a sub that never stated whether it writes.
+type Writes uint8
+
+const (
+	writesUnset Writes = iota
+	// WritesNo marks a sub that changes no tracker row and no tracked file.
+	WritesNo
+	// WritesYes marks a sub whose body can change a tracker row or a tracked
+	// file.
+	WritesYes
+)
+
+// Arg glosses one positional on a sub's help page.
+type Arg struct{ Name, Gloss string }
+
+// Example is one invocation shown on a sub's help page: Cmd begins with
+// "strk ", and Out is what it prints.
+type Example struct{ Cmd, Out string }
+
+// Help is everything a sub declares for its help page and its root-page row.
+type Help struct {
+	// Summary is the one-line root-page description.
+	Summary string
+	Group   Group
+	Writes  Writes
+	// What names what is written, printed after the write marker; optional.
+	What string
+	// Args holds one gloss per positional.
+	Args []Arg
+	// Synopses replaces the single Usage line when a form is dispatched on a
+	// keyword positional; nil prints Usage.
+	Synopses []string
+	// Notes is an optional pre-wrapped paragraph.
+	Notes    string
+	Examples []Example
 }
 
 // Registry is the closed verb set. The zero value is empty and usable;
@@ -98,6 +162,15 @@ type Registry struct {
 // programmer errors caught at startup, not runtime conditions.
 var ErrRegistration = errors.New("invalid verb registration")
 
+// reservedVerbs and reservedSubs are the names the dispatcher answers itself
+// (§6.1, the help surface), so no registration may take them: a verb named
+// `help` or `version` would never be reached, and one named `refs` would
+// shadow the glossary at `strk help refs`.
+var (
+	reservedVerbs = []string{helpWord, versionWord, refsTopic}
+	reservedSubs  = []string{helpWord, versionWord}
+)
+
 // Register adds a verb. Registering is how a verb enters the closed set,
 // and the registry — not the verb — owns the --json flag, so a registered
 // verb CANNOT lack it: the §6.1 "--json on every verb" guarantee is
@@ -108,6 +181,9 @@ func (r *Registry) Register(v Verb) error {
 	}
 	if v.Name == "" || strings.HasPrefix(v.Name, "-") {
 		return fmt.Errorf("%w: %q needs a plain name", ErrRegistration, v.Name)
+	}
+	if slices.Contains(reservedVerbs, v.Name) {
+		return fmt.Errorf("%w: %q is a dispatcher token, not a verb name", ErrRegistration, v.Name)
 	}
 	if _, dup := r.verbs[v.Name]; dup {
 		return fmt.Errorf("%w: %q already registered", ErrRegistration, v.Name)
@@ -134,9 +210,109 @@ func checkSubs(v *Verb) error {
 		if s.Arity < 0 || s.Run == nil {
 			return fmt.Errorf("%w: %q %q needs an arity and a Run", ErrRegistration, v.Name, s.Name)
 		}
+		if slices.Contains(reservedSubs, s.Name) {
+			return fmt.Errorf("%w: %q %q is a dispatcher token, not a subverb name", ErrRegistration, v.Name, s.Name)
+		}
 		if err := checkEpicMarkers(v, s); err != nil {
 			return err
 		}
+		if err := checkHelp(v, s); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// summaryMax bounds a Summary in runes: a root-page row is a two-column
+// indent, the write marker, three spaces and the name column before it, and
+// the whole row stays within 78 columns.
+const summaryMax = 54
+
+// commandPrefix opens every example: the binary's name and one space.
+const commandPrefix = "strk "
+
+// checkHelp refuses a sub whose help surface would be incomplete (§6.1, the
+// help surface): a missing or unbounded summary, an undeclared group or write
+// marker, a positional without a gloss, a flag without a description, or no
+// example of its own. It runs after checkEpicMarkers, so a door refused for a
+// half-declared marker is still refused for that reason.
+func checkHelp(v *Verb, s *Sub) error {
+	h := &s.Help
+	label := name(v, s)
+	if err := checkHelpSummary(label, h.Summary); err != nil {
+		return err
+	}
+	if h.Group == groupUnset || h.Group > GroupRepo {
+		return fmt.Errorf("%w: %q declares no help group", ErrRegistration, label)
+	}
+	if h.Writes == writesUnset || h.Writes > WritesYes {
+		return fmt.Errorf("%w: %q declares no write marker", ErrRegistration, label)
+	}
+	if err := checkHelpArgs(label, s); err != nil {
+		return err
+	}
+	if err := checkHelpExamples(label, h.Examples); err != nil {
+		return err
+	}
+
+	return checkHelpFlags(v, s)
+}
+
+// checkHelpSummary refuses a summary the root page could not print as one
+// bounded line.
+func checkHelpSummary(label, summary string) error {
+	if strings.TrimSpace(summary) == "" || strings.ContainsAny(summary, "\r\n") ||
+		utf8.RuneCountInString(summary) > summaryMax {
+		return fmt.Errorf("%w: %q needs a one-line summary of at most %d runes", ErrRegistration, label, summaryMax)
+	}
+
+	return nil
+}
+
+// checkHelpArgs refuses a positional the help page would print without a
+// name or a gloss.
+func checkHelpArgs(label string, s *Sub) error {
+	if len(s.Help.Args) != s.Arity {
+		return fmt.Errorf("%w: %q takes %d positional(s) but glosses %d",
+			ErrRegistration, label, s.Arity, len(s.Help.Args))
+	}
+	for _, a := range s.Help.Args {
+		if strings.TrimSpace(a.Name) == "" || strings.TrimSpace(a.Gloss) == "" {
+			return fmt.Errorf("%w: %q has a positional without a name or a gloss", ErrRegistration, label)
+		}
+	}
+
+	return nil
+}
+
+// checkHelpExamples refuses a sub with no example, or with one that does not
+// invoke this very sub.
+func checkHelpExamples(label string, examples []Example) error {
+	if len(examples) == 0 {
+		return fmt.Errorf("%w: %q needs at least one example", ErrRegistration, label)
+	}
+	prefix := commandPrefix + label
+	for _, ex := range examples {
+		if ex.Cmd != prefix && !strings.HasPrefix(ex.Cmd, prefix+" ") {
+			return fmt.Errorf("%w: %q has an example that does not run it: %q", ErrRegistration, label, ex.Cmd)
+		}
+	}
+
+	return nil
+}
+
+// checkHelpFlags refuses a declared flag the page would list without a
+// description.
+func checkHelpFlags(v *Verb, s *Sub) error {
+	var bare []string
+	flagSet(v.Name, s.Name, s, new(bool)).VisitAll(func(f *flag.Flag) {
+		if strings.TrimSpace(f.Usage) == "" {
+			bare = append(bare, f.Name)
+		}
+	})
+	if len(bare) > 0 {
+		return fmt.Errorf("%w: %q declares flag(s) without a description: %v", ErrRegistration, name(v, s), bare)
 	}
 
 	return nil
@@ -206,21 +382,56 @@ func flagSet(verb, sub string, s *Sub, jsonOut *bool) *flag.FlagSet {
 	return fs
 }
 
-// jsonError is the §6.1 error shape: {"error":{"code","message"}}.
+// jsonError is the §6.1 error shape: {"error":{"code","message","hint"}},
+// with `hint` omitted when empty.
 type jsonError struct {
 	Error struct {
 		Code    string `json:"code"`
 		Message string `json:"message"`
+		Hint    string `json:"hint,omitempty"`
 	} `json:"error"`
+}
+
+// hintMax is §6.1's hint bound in bytes (amendment
+// `help-is-a-page-and-a-refusal-points-at-it`).
+const hintMax = 120
+
+// hintCommand and hintFilename are the two shapes a hint may take: a
+// runnable `strk` command spelled only in registered-name characters, or a
+// repository-relative filename. Neither admits a control byte, an absolute
+// path or narration.
+var (
+	hintCommand  = regexp.MustCompile(`^strk [a-z0-9 -]+$`)
+	hintFilename = regexp.MustCompile(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
+)
+
+// boundHint returns the hint when it meets §6.1's bound and "" otherwise: a
+// hint that cannot meet the bound is omitted, never truncated, because half
+// a command is not a runnable one.
+func boundHint(h string) string {
+	if len(h) > hintMax {
+		return ""
+	}
+	if hintCommand.MatchString(h) {
+		return h
+	}
+	if hintFilename.MatchString(h) && !strings.Contains(h, "..") {
+		return h
+	}
+
+	return ""
 }
 
 // emitError writes the one error shape the contract allows. Dispatcher
 // errors are always the JSON object: the callers that must parse a refusal
-// are agents, and two formats would mean guessing which one came back.
-func emitError(w io.Writer, code, message string) {
+// are agents, and two formats would mean guessing which one came back. The
+// hint bound is enforced here, at the single writer, so no refusal site can
+// print a hint the contract forbids.
+func emitError(w io.Writer, code, message, hint string) {
 	var e jsonError
 	e.Error.Code = code
 	e.Error.Message = message
+	e.Error.Hint = boundHint(hint)
 	b, err := json.Marshal(e)
 	if err != nil {
 		// Unreachable for a two-string struct; the contract still holds.
@@ -257,9 +468,21 @@ type CodedError struct {
 	Code    string
 	Message string
 	Status  int // 1 refusal, 2 environment/infrastructure
+	// Hint is the §6.1 pointer to what to run next: one `strk` command or
+	// one repository-relative filename. Empty means none; the single writer
+	// (emitError) drops a hint that breaks the bound rather than printing it.
+	Hint string
 }
 
 func (c *CodedError) Error() string { return c.Message }
+
+// WithHint attaches a hint to the refusal and returns it, so a refusal site
+// reads as one expression. The bound is not checked here: it is enforced
+// once, where the error object is written.
+func (c *CodedError) WithHint(h string) *CodedError {
+	c.Hint = h
+	return c
+}
 
 // Usage builds the exit-2 usage refusal the dispatcher emits for every
 // shape violation: wrong arity, unknown verb, leftover tokens, a flag

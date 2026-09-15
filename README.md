@@ -88,7 +88,9 @@ strk prime                       # what a session reads at start
 strk verify                      # the integrity engine
 ```
 
-Every verb takes `--json`; `strk <verb> --help` prints its signature.
+Every verb takes `--json`; `strk help` lists the verbs, and `strk help
+<verb> [<sub>]` (or `strk <verb> --help`) prints its page — signature,
+flags, examples.
 
 ### One writer at a time
 

@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.145 — for owner review.**
+Status: **DRAFT, revision 3.146 — for owner review.**
 
 ## Revision history
 
@@ -1753,7 +1753,14 @@ S6, epic `telemetry`) (rev 3.144) → the tracker database is created
 owner-only: §9 states that `db.sqlite` lands at mode 0600 whether `init`
 builds it, `load` replaces it or the migration rebuilds it, set at
 creation rather than left to the umask
-(`the-tracker-database-is-created-owner-only`, §9; task #329) (rev 3.145) → this revision.
+(`the-tracker-database-is-created-owner-only`, §9; task #329) (rev 3.145) →
+help is a page and a refusal points at it: `help`, `version` and
+`--version` become dispatcher tokens, the root page lists every sub with a
+summary and a write marker, each sub prints a page with flags and
+examples, `strk help refs` is the glossary, a bare `strk` prints the root
+page and refuses at exit 2, and the error object gains a bounded `hint`
+(`help-is-a-page-and-a-refusal-points-at-it`, §3.2, §6.1; story S2, epic
+`plugin-implementation`) (rev 3.146) → this revision.
 
 ## Markers and provenance
 
@@ -1988,10 +1995,11 @@ version verified against official sources; pinned exact, never `latest`).
   JSON error object (usage errors exit 2; `ExitOnError`'s built-in path
   would print plain text and exit 2 outside the JSON contract); (c)
   `-h`/`--help` (`flag.ErrHelp`) is NOT a JSON error: the dispatcher detects
-  `errors.Is(err, flag.ErrHelp)` and prints the verb's usage line to stdout
-  itself, exit 0 — the suppressed `Usage` hook cannot be reused for help
-  (the same no-op that silences errors silences the help path — empirically
-  verified). One more shape rule closes the exact-arity hole: a token
+  `errors.Is(err, flag.ErrHelp)` and prints the sub's help page (§6.1, the
+  help surface) to stdout itself, exit 0 — the suppressed `Usage` hook cannot
+  be reused for help (the same no-op that silences errors silences the help
+  path — empirically verified). One more shape rule closes the exact-arity
+  hole: a token
   starting with `-` is never accepted AS a positional (no positional domain
   in the catalog — ids, slugs, S-ids, statuses, refs, roots, and `config
   set`'s KEY and VALUE — admits a leading `-`), so `verb --flag value` with
@@ -2550,7 +2558,57 @@ CREATE VIEW v_backlog AS
   collision evidence stands unchanged — `st`/`stk` were disqualified by it and
   `strk` was the owner's pick; what this amendment changes is D3's *status of
   the name*, from alias to the name itself.
-- `--json` on every verb; errors as `{"error":{"code","message"}}`. **What
+- **The help surface** (amendment
+  `help-is-a-page-and-a-refusal-points-at-it`). `strk --help`, `strk -h`
+  and `strk help` print the **root page** to stdout, exit 0,
+  byte-identical. A **bare `strk`** prints the same bytes to stdout and is
+  a `usage` refusal at exit 2 carrying the hint `strk help` (owner ruling
+  H-D2). The root page lists every registered (verb, subverb) exactly
+  once, one line each, grouped by purpose, with its one-line summary and a
+  **write marker**, and ends with the help, glossary and version lines and
+  the exit-code key. **A sub writes** when its body can change a tracker
+  row or a tracked file (`.selftracked/dump.sql`, `STATE.md`); the §8.6
+  gate's writes and `prime`'s gitignored salt do not count, and `criteria
+  check` and `state` are marked and named on the page as the two that
+  read like readers. `strk help <verb> [<sub>]` and `strk <verb> [<sub>]
+  --help` print that sub's **page**, byte-identical: summary, write
+  marker, the §6.2 signature, each positional, every flag its FlagSet
+  declares with its description (`--json` included), at least one
+  example, and the exit-code key; a form dispatched on a keyword positional
+  prints one synopsis per form. `strk help <verb>` and `strk <verb>
+  --help` on a two-level verb print its subverb index. A two-level verb
+  given no subverb prints that index to stdout and is a `usage` refusal
+  at exit 2. `strk help refs` prints the **glossary**, which defines
+  every placeholder any registered signature uses. A page, an index and
+  the glossary print to stdout at exit 0, and a help token is served
+  before §3.2 (a)'s arity count. `strk --version` and
+  `strk version` print `strk <version>` to stdout, exit 0, or with
+  `--json` the one document `{"name","version"}`. `help` and `version`
+  are dispatcher tokens, not verbs: they are outside §1's closed set,
+  recognised only in the verb slot (`help` also in the subverb slot, as
+  `--help`), never as a positional, and registering a verb or subverb of
+  either name, or a verb named `refs`, is refused at startup; `strk help`
+  given a name that is neither `refs` nor registered is a `usage` refusal
+  at exit 2. **Every sub declares its summary, group, write marker,
+  positional glosses and at least one example at registration**, which
+  refuses a sub lacking one — structural, as `--json` is. **Help output
+  is deterministic**: no ANSI sequence, no read of terminal width or of
+  the environment, LF line ends, wrapping fixed in the text. The per-sub
+  texts live in the registry and are not copied here; a registry-walking
+  test holds the page to the FlagSet and the glossary to the signatures.
+- `--json` on every verb; errors as `{"error":{"code","message","hint"}}`,
+  `hint` omitted when empty. **A hint is bounded** (amendment
+  `help-is-a-page-and-a-refusal-points-at-it`, owner ruling H-D1): at most
+  120 bytes, and either one runnable `strk` command or one
+  repository-relative filename — never narration, an absolute path, or a
+  caller-typed token that resolved to no registered name; a hint that
+  cannot meet the bound is omitted. Every dispatcher `usage` refusal
+  carries one — `strk help` for an absent or unknown verb, `strk help
+  <verb>` for an absent or unknown subverb, `strk help <verb> [<sub>]` for
+  arity, leftover tokens, a dash-leading positional or a flag parse error,
+  `strk help <verb> [<sub>]` also for a named per-flag spelling guard —
+  and a malformed reference at a reference door
+  (§6.2) carries `strk help refs`; any other refusal may. **What
   that `message` may quote is bounded by §11.1's render bound** (amendment
   `text-rules-gain-a-bound-and-a-detection-half`), argv token and stored
   value alike; it is stated here rather than only under a SessionStart

@@ -24,16 +24,17 @@ func worklogVerb() cli.Verb {
 		Usage: "worklog add SLUG --story SID|V-N --state ST [--corrects N] [--commits] [--gate] [--review] [--note] [--json]",
 		Flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&story, "story", "", "story id, or V-<n> on a CLOSED epic")
-			fs.StringVar(&state, "state", "", "the episode state")
+			fs.StringVar(&state, "state", "", "the episode state: DONE, IN-PROGRESS, BLOCKED-ON-OWNER or DISSOLVED")
 			fs.Int64Var(&corrects, "corrects", 0, "the ORIGINAL row seq this corrects")
-			fs.StringVar(&commits, "commits", "", "commit range")
-			fs.StringVar(&gate, "gate", "", "gate")
-			fs.StringVar(&review, "review", "", "review")
+			fs.StringVar(&commits, "commits", "", "the cited commits: a 7-40 hex sha, <sha>..<sha>, or legacy: <why>")
+			fs.StringVar(&gate, "gate", "", "the gate the row records, free text")
+			fs.StringVar(&review, "review", "", "the review reference the row records, free text")
 			fs.StringVar(&note, flagNote, "", "episode note (a corrected fact's true date goes here as content)")
 		},
 		Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 			return worklogAdd(e, pos[0], story, state, commits, gate, review, note, corrects)
 		},
+		Help: helpWorklogAdd,
 	}}}
 }
 
@@ -44,7 +45,10 @@ func worklogAdd(e *cli.Env, slug, story, state, commits, gate, review, note stri
 	// whitespace-only value fails its own domain, and the refusal that names
 	// the domain is more use than one that names the blank.
 	if story == "" || state == "" {
-		return refuse("usage", "worklog add requires --story and --state")
+		// The positional was already read as the epic slug (task #286): say
+		// so, since `worklog add 1` otherwise reads as a missing-flag slip.
+		return refuseHint("usage", "strk help worklog add",
+			"worklog add requires --story and --state; %q was read as the epic slug", bounded(slug))
 	}
 	if err := validateWorklogText(slug, story, state, commits, gate, review, note); err != nil {
 		return err

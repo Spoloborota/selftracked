@@ -166,6 +166,7 @@ func PrimeVerb() cli.Verb {
 		Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 			return primeRun(e)
 		},
+		Help: helpPrime,
 	}}}
 }
 

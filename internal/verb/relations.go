@@ -39,6 +39,7 @@ func relVerb() cli.Verb {
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return relAdd(e, pos, note)
 			},
+			Help: helpRelAdd,
 		},
 		{
 			Name: "rm", Arity: relTripleArity,
@@ -46,6 +47,7 @@ func relVerb() cli.Verb {
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return relRM(e, pos)
 			},
+			Help: helpRelRm,
 		},
 		{
 			Name: "tree", Arity: 1,
@@ -53,6 +55,7 @@ func relVerb() cli.Verb {
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return relTree(e, pos)
 			},
+			Help: helpRelTree,
 		},
 		{
 			Name: "cycles", Arity: 0,
@@ -60,6 +63,7 @@ func relVerb() cli.Verb {
 			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 				return relCycles(e)
 			},
+			Help: helpRelCycles,
 		},
 	}}
 }
@@ -387,7 +391,7 @@ func logVerb() cli.Verb {
 		Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 			r, err := ref.Parse(pos[0])
 			if err != nil {
-				return refuse("usage", "%v", err)
+				return refuseBadRef(err)
 			}
 			entity := canonicalEntity(r)
 			return Read(context.Background(), func(ctx context.Context, db *sql.DB) error {
@@ -439,6 +443,7 @@ func logVerb() cli.Verb {
 				return nil
 			})
 		},
+		Help: helpLog,
 	}}}
 }
 

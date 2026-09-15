@@ -35,6 +35,14 @@ func Verb() cli.Verb {
 			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 				return run(e, quiet, fast, install)
 			},
+			Help: cli.Help{
+				Summary: "run the integrity rule battery over the tracker",
+				Group:   cli.GroupRead,
+				Writes:  cli.WritesNo,
+				Notes: "  A red rule exits 1; advisory findings never change the exit. --fast and\n" +
+					"  --install each pick one partition and cannot be combined.\n",
+				Examples: []cli.Example{{Cmd: "strk verify"}, {Cmd: "strk verify --fast --quiet"}},
+			},
 		}},
 	}
 }
