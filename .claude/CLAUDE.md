@@ -84,8 +84,8 @@ ACCEPTABLE and the text follows the ruled option.
   pre-commit hook folds the refreshed dump into that commit; a
   bookkeeping-only commit is for what remains at session end.
 - A worklog `gate` or `review` entry cites the file that holds the
-  evidence (a dated document under `docs/research/`, a round's ledger)
-  rather than restating it.
+  evidence (a dated document under `docs/research/`, or a round's dated
+  outcome document under the same directory) rather than restating it.
 - Durable documents never duplicate state a verb or `STATE.md` can print;
   numbers quoted from the database carry an `as of dump <sha12>` anchor;
   dates come from the clock or git, never from a session's narrative. The

@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 89, 2026-09-06.
+Revision 90, 2026-09-15.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1368,6 +1368,15 @@ refused `legacy-required`. It is `contract` because it pins normative §6.2
 text rather than an adjudicated defect, and it is not added to
 `test/expected-fail.txt` — it is green once the amendment lands. §13's
 counts are recomputed by the script, which also checks them.
+
+Revision 90 is presentational and adds no case: task **#291** found the §13
+narrative's "thirteen filed outside the two audits" count already stale —
+`TC-REG-46` through `TC-REG-53` filed six more regression tasks since
+revision 22 without the sentence tracking any of them, and a hand-kept count
+beside a table that already states it goes stale at the rate the table
+grows. The sentence now points at §10's `TC-REG` table instead of naming or
+counting its members. No row is added, edited, deleted or reclassified, and
+§13's totals table is unaffected.
 
 
 ## 1. How to read this document
@@ -4614,7 +4623,7 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 89: **1887 cases** across 28 section prefixes —
+As of revision 90: **1887 cases** across 28 section prefixes —
 `contract` 1658, `char` 176, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
@@ -4647,47 +4656,13 @@ with them; the owner design rulings #142 and #146 landed as one R12 code
 change, #135's facet (b) row TC-IMP-07 with the first and TC-TASK-153 with
 the second).
 The `regression` rows trace to #93–#98 and #101–#123, one row per task, plus
-thirteen filed outside the two audits, each named in §10: #163 — the residue
-register's continuation of #98's item (7) — #43 and #22, the pair the
-amendment `every-door-takes-the-form-the-tool-prints` carries together,
-#31, whose row the amendment `a-status-filter-reaches-the-rows-it-names`
-lands as the third `list`-filter refusal beside those two, and #172, whose
-row the amendment `a-given-flag-carries-text` lands as the second half of
-#163's class — the doors that tested emptiness not at all, which #163's
-sweep over an existing spelling could not see, and #173, whose row the
-amendment `blank-text-names-its-invisible-set` lands as the third: the same
-class of doors, re-asserted for the runes `strings.TrimSpace` never
-reached, with the enumerated invisible set pinned one case per class and
-per named singleton, and #38, whose row the amendment
-`git-mv-needs-a-tracked-file` lands over the `--with-files` transport
-condition — the one of the eight that is not a flag-door case at all — and
-#188, whose row the amendment
-`a-parked-filter-names-only-the-statuses-that-can-be-parked` lands as the
-fourth `list`-filter refusal, the `--status`/`--parked` combination §5's
-`parked` CHECK forbids, which #31's ruling routed out of its own scope, and
-#182 and #211, whose rows the amendment
-`a-trail-reader-refuses-a-reference-that-names-nothing` lands together — the
-first for `log`, the second for `rel tree`, the two trail readers that
-resolved a caller-supplied reference without ever asking whether the entity
-existed, each taking its own row because the derivation above is one row per
-adjudicated defect task and a shared row would leave one of the two task ids
-untraceable here, and #193, whose row the amendment
-`the-evidence-sink-normalizes-what-it-captures` lands as `TC-REG-40`, the
-byte-identical ASCII half of the sink's normalize-at-the-sink ruling, and
-#28, whose three rows the amendment
-`three-doors-compose-the-refusal-the-driver-used-to-print` lands together —
-one per raw pass-through site the task names, `park`, `set-status` into and
-out of LABEL, and `import`'s five INSERT sites — the one entry of the twelve
-whose task carries more than one row, because the three doors share a ruling
-but not a verb, a corpus or a refused set.
-The thirteenth is the PAIR **#183** and **#198**, whose two rows the
-amendment `text-mode-shows-the-rune-instead-of-obeying-it` lands together —
-`TC-REG-44` for the bidi override a lawful `create --title` admits, and
-`TC-REG-45` for the C0 and DEL class only a crafted dump can seat. The two
-tasks close on one landing and take one row each, the derivation above being
-one row per adjudicated defect task; they are counted as one entry here
-because the two rune classes share a single render ruling, and they are the
-second entry after #28 whose landing carries more than one row.
+every task filed outside the two audits — each named individually, with its
+own amendment, in its own row of §10's `TC-REG` table, which is the count.
+This sentence does not recount them: a number kept here beside a table that
+already states it goes stale at the same rate the table grows, as it did
+between revision 22 (thirteen such tasks) and revision 89 (nineteen, per
+`TC-REG-14` through `TC-REG-53`) without this sentence tracking any of the
+six added after revision 25. Consult §10 directly for the current set.
 #172 is the one of those that also REWRITES an existing row: `TC-REG-30`'s enumeration was
 exhaustive, so after the landing it named a strictly smaller set than the
 code enforces, and a list that is wrong is worse than a list that is
