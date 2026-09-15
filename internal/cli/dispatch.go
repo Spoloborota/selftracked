@@ -143,7 +143,9 @@ func isHelpToken(tok string) bool { return tok == helpShort || tok == helpLong }
 // names no verb is recorded as `<unknown>` and never quoted into the
 // record — the journal states that a wrong token was typed, never which,
 // because a caller-authored token is unbounded text (§14). A help or
-// version request is recorded as `<help>`, whether it was served or refused.
+// version token in the verb slot (help, -h, --help, version, --version) is
+// recorded as `<help>`, whether it was served or refused; a help token
+// served after a verb or subverb is recorded under that verb.
 func dispatch(r *Registry, e *Env, args []string, rec *telemetry.Record) error {
 	verb, rest, done, err := resolveVerb(r, e, args)
 	if done {

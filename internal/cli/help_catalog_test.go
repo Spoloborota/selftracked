@@ -353,7 +353,7 @@ func TestEveryGlossaryEntryNamesAPlaceholderInUse(t *testing.T) {
 		}
 	}
 	for term := range terms {
-		if !termIsUsed(term, seenTokens) && !strings.Contains(sigs.String(), term) {
+		if !termIsUsed(term, seenTokens) && !wordIsUsed(term, sigs.String()) {
 			t.Errorf("glossary term %q names no placeholder in any registered signature", term)
 		}
 	}
@@ -404,6 +404,24 @@ func startsAtDefColumn(line string) bool {
 func termIsUsed(term string, seenTokens map[string]bool) bool {
 	for _, tok := range signaturePlaceholders(term) {
 		if seenTokens[tok] || abbrevSeenFor(tok, seenTokens) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// wordIsUsed is the fallback for a term the tokenizer reads no placeholder
+// from, such as the lowercase alternation md-table|json: that term must be a
+// whole word of some signature, a bracket pair aside. A term the tokenizer
+// does read is judged by termIsUsed alone, so a one-letter term is never
+// found as a letter inside an unrelated word.
+func wordIsUsed(term, sigs string) bool {
+	if len(signaturePlaceholders(term)) > 0 {
+		return false
+	}
+	for word := range strings.FieldsSeq(sigs) {
+		if trimBrackets(word) == term {
 			return true
 		}
 	}
