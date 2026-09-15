@@ -1,6 +1,7 @@
 package telemetry
 
 import (
+	"bytes"
 	"compress/gzip"
 	"encoding/json"
 	"fmt"
@@ -640,4 +641,277 @@ func TestConcurrentClosersLeaveOneArchiveWithEveryRecord(t *testing.T) {
 		t.Fatalf("the archive holds %v; want %v", got, want)
 	}
 	noLeftovers(t, yesterday)
+}
+
+// TestAFreshFinishedDayIsNotClaimed is the close grace: a finished day's file
+// modified less than closeGrace ago may still have an append arriving across a
+// clock step, so a close leaves it where it is, and the close after the grace
+// takes it. The modification time is set, not left to the wall clock.
+func TestAFreshFinishedDayIsNotClaimed(t *testing.T) {
+	tracker(t)
+	if err := os.MkdirAll(Dir(), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now().UTC()
+	yesterday := at.AddDate(0, 0, -1).Format(dayLayout)
+	plain := filepath.Join(Dir(), yesterday+dataSuffix)
+	plant(t, plain, "{\"n\":1}\n")
+	modified := at.Add(-closeGrace / 2)
+	if err := os.Chtimes(plain, modified, modified); err != nil {
+		t.Fatal(err)
+	}
+
+	closeFinishedDays(at)
+	if _, err := os.Stat(plain); err != nil {
+		t.Fatalf("a close claimed a day file inside the grace (stat err: %v)", err)
+	}
+	if _, err := os.Stat(plain + gzipSuffix); !os.IsNotExist(err) {
+		t.Fatalf("a close archived a day file inside the grace (stat err: %v)", err)
+	}
+
+	closeFinishedDays(at.Add(closeGrace))
+	if got, want := archiveLines(t, yesterday), []string{`{"n":1}`}; !slices.Equal(got, want) {
+		t.Fatalf("past the grace the archive holds %v; want %v", got, want)
+	}
+	noLeftovers(t, yesterday)
+}
+
+// TestTailReadsAMergedClaimOnce: a claim whose member already reached the
+// archive — a close killed between its archive rename and its claim removal —
+// is read once, from the archive, while a claim not yet merged is still read.
+func TestTailReadsAMergedClaimOnce(t *testing.T) {
+	tracker(t)
+	if err := os.MkdirAll(Dir(), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	at := pinClock(t)
+	yesterday := at.AddDate(0, 0, -1).Format(dayLayout)
+	claimed := func(id string) string {
+		return filepath.Join(Dir(), yesterday+dataSuffix+"."+id+claimSuffix)
+	}
+	plant(t, filepath.Join(Dir(), yesterday+dataSuffix), "{\"n\":1}\n")
+	closeFinishedDays(at)
+	plant(t, claimed("00000000000000ff-1-1"), "{\"n\":2}\n")
+	closeFinishedDays(at)
+	plant(t, claimed("00000000000000ff-1-1"), "{\"n\":2}\n")
+	plant(t, claimed("0000000000000100-1-1"), "{\"n\":3}\n")
+
+	res, err := Tail(TailOptions{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{`{"n":1}`, `{"n":2}`, `{"n":3}`}; !slices.Equal(res.Lines, want) {
+		t.Fatalf("tail read %v; want every record once, %v", res.Lines, want)
+	}
+}
+
+// bomb is one gzip member named name that inflates past archiveCapBytes: a
+// few kilobytes on disk, more than a day's records once decompressed.
+func bomb(t *testing.T, name string) []byte {
+	t.Helper()
+
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	zw.Name = name
+	zeros := make([]byte, 1<<20)
+	for written := 0; written <= archiveCapBytes; written += len(zeros) {
+		if _, err := zw.Write(zeros); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	return buf.Bytes()
+}
+
+// TestADecompressionBombIsBounded: an archive inflating past archiveCapBytes
+// is damage to every reader of it, so neither a close nor tail decompresses
+// it without bound. A close leaves such an archive as it is and the claim
+// beside it, where tail still reads the claim's records; tail names the
+// archive as damaged.
+func TestADecompressionBombIsBounded(t *testing.T) {
+	t.Run("close", func(t *testing.T) {
+		tracker(t)
+		if err := os.MkdirAll(Dir(), dirMode); err != nil {
+			t.Fatal(err)
+		}
+		at := pinClock(t)
+		yesterday := at.AddDate(0, 0, -1).Format(dayLayout)
+		archive := filepath.Join(Dir(), yesterday+dataSuffix+gzipSuffix)
+		planted := bomb(t, "existing-member")
+		plant(t, archive, string(planted))
+		plant(t, filepath.Join(Dir(), yesterday+dataSuffix+".00000000000000ff-1-1"+claimSuffix), "{\"n\":1}\n")
+
+		closeFinishedDays(at)
+
+		if b, err := os.ReadFile(archive); err != nil || !bytes.Equal(b, planted) {
+			t.Fatalf("the close rewrote an archive it could not decode (err %v)", err)
+		}
+		res, err := Tail(TailOptions{Limit: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := []string{`{"n":1}`}; !slices.Equal(res.Lines, want) {
+			t.Fatalf("after the close tail reads %v; want the claim's records %v", res.Lines, want)
+		}
+	})
+	t.Run("tail", func(t *testing.T) {
+		tracker(t)
+		if err := os.MkdirAll(Dir(), dirMode); err != nil {
+			t.Fatal(err)
+		}
+		yesterday := time.Now().UTC().AddDate(0, 0, -1).Format(dayLayout)
+		archive := filepath.Join(Dir(), yesterday+dataSuffix+gzipSuffix)
+		plant(t, archive, string(bomb(t, "existing-member")))
+
+		res, err := Tail(TailOptions{Limit: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := []string{archive}; !slices.Equal(res.Damaged, want) {
+			t.Fatalf("tail named %v as damaged; want %v", res.Damaged, want)
+		}
+		if len(res.Lines) != 0 {
+			t.Fatalf("tail read %d line(s) out of an archive holding no record", len(res.Lines))
+		}
+	})
+}
+
+// symlink plants path as a symbolic link to target, skipping the case where
+// links cannot be made.
+func symlink(t *testing.T, target, path string) {
+	t.Helper()
+
+	if err := os.Symlink(target, path); err != nil {
+		t.Skipf("symbolic links are unavailable here: %v", err)
+	}
+}
+
+// outside is what every file outside the journal a planted link names holds.
+const outside = "a file outside the journal\n"
+
+// unchanged asserts that a file outside the journal still holds outside.
+func unchanged(t *testing.T, path string) {
+	t.Helper()
+
+	if b, err := os.ReadFile(path); err != nil || string(b) != outside {
+		t.Fatalf("the file outside the journal reads %q (err %v); want %q", b, err, outside)
+	}
+}
+
+// journalHolds reports whether a journal file that is not itself a link holds
+// needle, in its bytes or in what they decode to as gzip.
+func journalHolds(t *testing.T, needle string) bool {
+	t.Helper()
+
+	entries, err := os.ReadDir(Dir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.Type()&os.ModeSymlink != 0 {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(Dir(), e.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(b, []byte(needle)) {
+			return true
+		}
+		if zr, err := gzip.NewReader(bytes.NewReader(b)); err == nil {
+			decoded, _ := io.ReadAll(zr)
+			if bytes.Contains(decoded, []byte(needle)) {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+// TestTheJournalNeverFollowsALink: a symbolic link planted under one of the
+// journal's predictable names never lets a close, a prune, an append or a
+// probe read, create, truncate or append to the file the link names.
+func TestTheJournalNeverFollowsALink(t *testing.T) {
+	journal := func(t *testing.T) time.Time {
+		t.Helper()
+
+		tracker(t)
+		if err := os.MkdirAll(Dir(), dirMode); err != nil {
+			t.Fatal(err)
+		}
+
+		return pinClock(t)
+	}
+	scratch := func(t *testing.T) string {
+		t.Helper()
+
+		target := filepath.Join(t.TempDir(), "outside")
+		plant(t, target, outside)
+
+		return target
+	}
+
+	t.Run("claim", func(t *testing.T) {
+		at := journal(t)
+		yesterday := at.AddDate(0, 0, -1).Format(dayLayout)
+		target := scratch(t)
+		symlink(t, target, filepath.Join(Dir(), yesterday+dataSuffix+".x"+claimSuffix))
+
+		closeFinishedDays(at)
+
+		unchanged(t, target)
+		if journalHolds(t, outside) {
+			t.Fatal("a close copied a linked claim's target into the journal")
+		}
+	})
+	t.Run("archive", func(t *testing.T) {
+		at := journal(t)
+		yesterday := at.AddDate(0, 0, -1).Format(dayLayout)
+		target := scratch(t)
+		symlink(t, target, filepath.Join(Dir(), yesterday+dataSuffix+gzipSuffix))
+		plant(t, filepath.Join(Dir(), yesterday+dataSuffix+".00000000000000ff-1-1"+claimSuffix), "{\"n\":1}\n")
+
+		closeFinishedDays(at)
+
+		unchanged(t, target)
+		if journalHolds(t, outside) {
+			t.Fatal("a close copied a linked archive's target into the journal")
+		}
+	})
+	t.Run("close-lock", func(t *testing.T) {
+		at := journal(t)
+		yesterday := at.AddDate(0, 0, -1).Format(dayLayout)
+		target := filepath.Join(t.TempDir(), "created-here")
+		symlink(t, target, filepath.Join(Dir(), closeLockName))
+		plant(t, filepath.Join(Dir(), yesterday+dataSuffix), "{\"n\":1}\n")
+
+		closeFinishedDays(at)
+
+		if _, err := os.Lstat(target); !os.IsNotExist(err) {
+			t.Fatalf("a close created a file through a linked close lock (stat err: %v)", err)
+		}
+	})
+	t.Run("prune-stamp", func(t *testing.T) {
+		journal(t)
+		target := scratch(t)
+		symlink(t, target, filepath.Join(Dir(), pruneStampName))
+
+		sample().Close(0, "", "")
+
+		unchanged(t, target)
+	})
+	t.Run("day-file", func(t *testing.T) {
+		at := journal(t)
+		target := scratch(t)
+		symlink(t, target, dayPath(at))
+
+		sample().Close(0, "", "")
+		Probe()
+
+		unchanged(t, target)
+	})
 }

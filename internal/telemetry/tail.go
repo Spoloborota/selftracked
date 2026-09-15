@@ -42,6 +42,9 @@ type TailResult struct {
 // as opposed to one that could not open the file at all.
 var errUndecodable = errors.New("undecodable journal data")
 
+// errPastCap is the damage a member walk meets at archiveCapBytes.
+var errPastCap = errors.New("decompresses past the archive cap")
+
 // Tail returns up to Limit raw record lines, oldest first, having read the
 // journal from its NEWEST day backwards and stopped as soon as the limit was
 // met. §6.2's rule is that the journal is never read whole: a tracker with a
@@ -57,6 +60,9 @@ func Tail(o TailOptions) (TailResult, error) {
 	}
 	var res TailResult
 	for _, path := range days {
+		if mergedClaim(path) {
+			continue
+		}
 		lines, damaged := matchingLines(path, o.Verb, o.Limit-len(res.Lines))
 		res.Lines = append(res.Lines, lines...)
 		if damaged {
@@ -71,6 +77,25 @@ func Tail(o TailOptions) (TailResult, error) {
 	slices.Reverse(res.Lines)
 
 	return res, nil
+}
+
+// mergedClaim reports whether path is a claim whose member its day's archive
+// already holds whole — what a close killed between its archive rename and
+// its claim removal leaves — so the claim's records are read once, from the
+// archive. Only a claim the reader reaches pays for the archive walk.
+func mergedClaim(path string) bool {
+	day, id, ok := claimParts(filepath.Base(path))
+	if !ok {
+		return false
+	}
+	f, err := openJournal(filepath.Join(Dir(), day+dataSuffix+gzipSuffix), os.O_RDONLY, 0)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	found, whole := hasMember(bufio.NewReader(f), id)
+
+	return found && whole
 }
 
 // sinceDay reduces the reference to the day file it bounds. Both accepted
@@ -177,7 +202,7 @@ func readLines(path string) ([]string, error) {
 }
 
 func readWhole(path string) ([]byte, error) {
-	f, err := os.Open(path) //nolint:gosec // a name this package listed under .selftracked
+	f, err := openJournal(path, os.O_RDONLY, 0)
 	if err != nil {
 		return nil, fmt.Errorf("open a journal file: %w", err)
 	}
@@ -210,22 +235,29 @@ func readWhole(path string) ([]byte, error) {
 // header name and decompressed bytes until fn returns false. At the first
 // member that cannot be fully decoded it hands fn the complete lines decoded
 // before the damage — a partial last line is the damage itself — and
-// returns errUndecodable. src must not buffer past a member's end, which a
-// flate.Reader guarantees.
+// returns errUndecodable. The walk decompresses at most archiveCapBytes, the
+// members together, and what lies past it is damage too: a small file that
+// inflates without end costs a bounded read. src must not buffer past a
+// member's end, which a flate.Reader guarantees.
 func eachMember(src flate.Reader, fn func(name string, body []byte) bool) error {
 	zr, err := gzip.NewReader(src)
 	if err != nil {
 		return fmt.Errorf("%w: %w", errUndecodable, err)
 	}
 	defer func() { _ = zr.Close() }()
+	budget := archiveCapBytes
 	for {
 		zr.Multistream(false)
-		body, rerr := io.ReadAll(zr)
+		body, rerr := io.ReadAll(io.LimitReader(zr, int64(budget)+1))
+		if rerr == nil && len(body) > budget {
+			body, rerr = body[:budget], errPastCap
+		}
 		if rerr != nil {
 			fn(zr.Name, body[:bytes.LastIndexByte(body, '\n')+1])
 
 			return fmt.Errorf("%w: %w", errUndecodable, rerr)
 		}
+		budget -= len(body)
 		if !fn(zr.Name, body) {
 			return nil
 		}

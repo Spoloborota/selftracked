@@ -2,8 +2,10 @@ package telemetry
 
 import (
 	"bytes"
+	"compress/flate"
 	"compress/gzip"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -67,6 +69,14 @@ const (
 	// fail-open rule (a refusal would change a verb's exit).
 	fileCapBytes = 8 << 20
 
+	// archiveCapBytes bounds what a reader decompresses from one day's
+	// archive, its members together: data past it is read as damage, so an
+	// archive that inflates without end costs a bounded read. A day's
+	// records come from its day file, which stops taking them at
+	// fileCapBytes; the mebibyte above that is room for the lines that raced
+	// the cap check.
+	archiveCapBytes = fileCapBytes + 1<<20
+
 	// retentionDays is how long a day file is kept before a prune removes
 	// it.
 	retentionDays = 180
@@ -83,6 +93,10 @@ var now = time.Now
 
 // claimCounter separates claims one process makes within one nanosecond.
 var claimCounter atomic.Uint64
+
+// errNotRegular is openJournal's refusal of a journal path that is not a
+// regular file: a symbolic link planted under a predictable name above all.
+var errNotRegular = errors.New("not a regular journal file")
 
 // write is the whole writer: switches, then storage, then one appended
 // line. It returns nothing and swallows everything — its own recover is the
@@ -143,6 +157,39 @@ func dayPath(at time.Time) string {
 	return filepath.Join(Dir(), at.Format(dayLayout)+dataSuffix)
 }
 
+// readJournal reads one journal file whole, opened through openJournal.
+func readJournal(path string) ([]byte, error) {
+	f, err := openJournal(path, os.O_RDONLY, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	b, err := io.ReadAll(f)
+	if err != nil {
+		return nil, fmt.Errorf("read a journal file: %w", err)
+	}
+
+	return b, nil
+}
+
+// writeJournal replaces one journal file's content, opened through
+// openJournal, the way the standard library's whole-file write does.
+func writeJournal(path string, data []byte) error {
+	f, err := openJournal(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, fileMode)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return fmt.Errorf("write a journal file: %w", err)
+	}
+
+	return nil
+}
+
 // lockResult is what a non-blocking lock attempt found: the lock taken,
 // the lock held by another call, or no advisory locks at all here.
 type lockResult int
@@ -164,7 +211,7 @@ const (
 // rather than dropped.
 func appendLine(path string, line []byte) {
 	for range appendAttempts {
-		f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fileMode) //nolint:gosec // fixed .selftracked path
+		f, err := openJournal(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fileMode)
 		if err != nil {
 			return
 		}
@@ -176,7 +223,7 @@ func appendLine(path string, line []byte) {
 		}
 		_ = f.Close()
 	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fileMode) //nolint:gosec // fixed .selftracked path
+	f, err := openJournal(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fileMode)
 	if err != nil {
 		return
 	}
@@ -242,7 +289,7 @@ func closeFinishedDays(at time.Time) {
 		return
 	}
 	lockPath := filepath.Join(Dir(), closeLockName)
-	lock, err := os.OpenFile(lockPath, os.O_RDWR|os.O_CREATE, fileMode) //nolint:gosec // fixed .selftracked path
+	lock, err := openJournal(lockPath, os.O_RDWR|os.O_CREATE, fileMode)
 	if err != nil {
 		return
 	}
@@ -311,7 +358,7 @@ func mergeClaim(name string) {
 		return
 	}
 	path := filepath.Join(Dir(), name)
-	f, err := os.OpenFile(path, os.O_RDWR, 0) //nolint:gosec // a name this package listed under .selftracked
+	f, err := openJournal(path, os.O_RDWR, 0)
 	if err != nil {
 		return
 	}
@@ -347,13 +394,19 @@ func readClaim(f *os.File) ([]byte, bool) {
 // the claim id. The archive is rewritten beside itself and renamed over the
 // original, so a reader never meets a half-written archive, and a member
 // already carrying the id — a close killed after its rename and before its
-// removal — is not merged twice.
+// removal — is not merged twice. An archive that does not decode whole — torn,
+// or inflating past archiveCapBytes — is never rewritten: the claim stays
+// beside it, where a reader still finds its records.
 func mergeInto(day, id string, data []byte) bool {
 	archive := filepath.Join(Dir(), day+dataSuffix+gzipSuffix)
-	existing, err := os.ReadFile(archive) //nolint:gosec // fixed .selftracked path
+	existing, err := readJournal(archive)
 	switch {
 	case err == nil:
-		if hasMember(existing, id) {
+		found, whole := hasMember(bytes.NewReader(existing), id)
+		if !whole {
+			return false
+		}
+		if found {
 			return true
 		}
 	case !os.IsNotExist(err):
@@ -377,7 +430,7 @@ func mergeInto(day, id string, data []byte) bool {
 // writeArchive writes the existing archive's bytes verbatim followed by one
 // new member holding data, and reports whether every byte reached the file.
 func writeArchive(tmp string, existing []byte, id string, data []byte) bool {
-	out, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, fileMode) //nolint:gosec // fixed .selftracked path
+	out, err := openJournal(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, fileMode)
 	if err != nil {
 		return false
 	}
@@ -391,16 +444,18 @@ func writeArchive(tmp string, existing []byte, id string, data []byte) bool {
 	return werr == nil && zwerr == nil && zerr == nil && cerr == nil
 }
 
-// hasMember reports whether an archive already holds a member named id.
-func hasMember(archive []byte, id string) bool {
+// hasMember reports whether an archive already holds a member named id, and
+// whether the walk decoded every member it read: an archive torn, or
+// inflating past archiveCapBytes, answers neither question reliably.
+func hasMember(src flate.Reader, id string) (bool, bool) {
 	found := false
-	_ = eachMember(bytes.NewReader(archive), func(name string, _ []byte) bool {
+	err := eachMember(src, func(name string, _ []byte) bool {
 		found = name == id
 
 		return !found
 	})
 
-	return found
+	return found, err == nil
 }
 
 // prune removes day files past the retention window, at most once per UTC
@@ -412,10 +467,10 @@ func hasMember(archive []byte, id string) bool {
 func prune(at time.Time) {
 	stamp := filepath.Join(Dir(), pruneStampName)
 	today := at.Format(dayLayout)
-	if b, err := os.ReadFile(stamp); err == nil && strings.TrimSpace(string(b)) == today { //nolint:gosec // fixed path
+	if b, err := readJournal(stamp); err == nil && strings.TrimSpace(string(b)) == today {
 		return
 	}
-	if err := os.WriteFile(stamp, []byte(today+"\n"), fileMode); err != nil {
+	if err := writeJournal(stamp, []byte(today+"\n")); err != nil {
 		return
 	}
 	cutoff := at.AddDate(0, 0, -retentionDays).Format(dayLayout)
@@ -509,7 +564,7 @@ func Probe() bool {
 	path := dayPath(now().UTC())
 	_, statErr := os.Stat(path)
 	created := statErr != nil
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fileMode) //nolint:gosec // fixed path
+	f, err := openJournal(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fileMode)
 	if err != nil {
 		return false
 	}

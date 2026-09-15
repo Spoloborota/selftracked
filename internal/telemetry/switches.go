@@ -63,7 +63,7 @@ func TurnOff() error {
 	if err := os.MkdirAll(Dir(), dirMode); err != nil {
 		return fmt.Errorf("journal directory: %w", err)
 	}
-	if err := os.WriteFile(markerPath(), nil, fileMode); err != nil {
+	if err := writeJournal(markerPath(), nil); err != nil {
 		return fmt.Errorf("write the off marker: %w", err)
 	}
 
