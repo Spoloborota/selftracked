@@ -102,7 +102,10 @@ The Status line (`docs/v0-spec.md:13`) takes the same number.
 Drafted, accepted and applied 2026-09-15 (spec 3.145) — accepted by an
 independent verifier returning ACCEPTABLE; see the applying commit; size
 class **full** (the applying commit touches code and tests). Review tier
-per `.claude/critic-lenses.md` §0: FULL (class = code, database file).
+per `.claude/critic-lenses.md` §0: FULL (class = code, database file);
+the round was held over the applying commit together with the two
+refactors that followed it, and its outcome document is
+`docs/research/2026-09-15-hygiene-and-refactors-critic-round-outcome.md`.
 
 ## Ratification
 
