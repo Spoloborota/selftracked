@@ -9,7 +9,7 @@ ten items are now ruled" after eight rulings recorded there 2026-09-07.
 
 Counts below are as of dump `192fd901f5a2` (`git log -1 --format=%H --
 .selftracked/dump.sql`, which equals HEAD at drafting) — except section 1's
-**bytes** column, which `wc -c` measured at commit `df807f3` (first at
+**bytes** column, which `wc -c` measured at commit `5ddd834` (first at
 `65eda00`). Method: read-only —
 `selftracked show 292`/`epic show schema-review` (read verbs only),
 `wc -c`/`grep`/`python3` over the eight `openspec/changes/` proposals and
@@ -20,17 +20,17 @@ verb beyond `show` was run.
 
 | # | proposal directory | item(s) of #292 | class | bytes | rides bump | what it changes |
 |---|---|---|---|---|---|---|
-| 1 | `tasks-carry-their-story` | 1 | full | 16377 | yes | adds `tasks.story`, lifts §11.2/§17's task↔story deferral |
-| 2 | `criteria-carry-their-commits` | 9 | full | 14354 | yes | adds `epic_criteria.commits` |
-| 3 | `link-carries-a-note` | 3 | full | 15094 | no | wires the three specified-but-unwritable `note` columns via `--note` |
-| 4 | `show-prints-the-gate-and-the-block` | 2 | full | 12675 | no | `show`/`epic show` print `gate`, `review`, `blocked` |
-| 5 | `stories-link-their-artifacts` | 4 (schema half) | full | 11537 | yes | drops `consumes`/`produces`, adds `story_artifacts` |
-| 6 | `link-and-show-take-a-story-reference` | 4 (verb half) | full | 14808 | no (depends on 5) | `link`/`unlink`/`show` accept a story reference |
-| 7 | `r13-watches-the-standalone-task` | 7 | full | 16334 | no | narrows R13 to homeless *standalone* tasks; `create --home` |
-| 8 | `the-contract-says-when-a-link-is-made` | 5+6 | full | 8005 | no | contract/skill/help state when `depends` and `DUPLICATE` apply |
+| 1 | `tasks-carry-their-story` | 1 | full | 16342 | yes | adds `tasks.story`, lifts §11.2/§17's task↔story deferral |
+| 2 | `criteria-carry-their-commits` | 9 | full | 14319 | yes | adds `epic_criteria.commits` |
+| 3 | `link-carries-a-note` | 3 | full | 15059 | no | wires the three specified-but-unwritable `note` columns via `--note` |
+| 4 | `show-prints-the-gate-and-the-block` | 2 | full | 12644 | no | `show`/`epic show` print `gate`, `review`, `blocked` |
+| 5 | `stories-link-their-artifacts` | 4 (schema half) | full | 11502 | yes | drops `consumes`/`produces`, adds `story_artifacts` |
+| 6 | `link-and-show-take-a-story-reference` | 4 (verb half) | full | 14773 | no (depends on 5) | `link`/`unlink`/`show` accept a story reference |
+| 7 | `r13-watches-the-standalone-task` | 7 | full | 16303 | no | narrows R13 to homeless *standalone* tasks; `create --home` |
+| 8 | `the-contract-says-when-a-link-is-made` | 5+6 | full | 8000 | no | contract/skill/help state when `depends` and `DUPLICATE` apply |
 
 All eight are drafted **full** (`openspec/README.md`'s 16 KB cap; #1 is the
-closest, 7 bytes under it) even where an item's own ruling or the prior
+closest, 42 bytes under it) even where an item's own ruling or the prior
 options research called it *light* — every applying commit here touches
 code or tests, which the README's misclass rule redirects to full.
 
