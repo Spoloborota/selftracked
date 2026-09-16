@@ -218,9 +218,9 @@ Named, not written; the implementation task derives the code.
 
 ## Status
 
-Drafted 2026-09-07; size class **full** (under the 16,384-byte cap);
-review tier: FULL (schema object) — the critic round is postponed until the
-next critic-ledger plugin release (**#277**).
+Drafted 2026-09-07; size class **full** (under the 16,384-byte cap); review
+tier: FULL (schema object) — round held:
+`docs/research/2026-09-16-r5-critic-round-outcome.md`.
 
 Pack order: 5 of 8, applied after `show-prints-the-gate-and-the-block`.
 Edit 3 quotes its Before as `tasks-carry-their-story` (order 1) leaves it;
@@ -234,7 +234,7 @@ Schema version: this change rides the S2 pack's shared bump of
 `internal/schema/schema.go:28` from 2 to 3 through the one `T_2` transform;
 it defines no version of its own.
 
-**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first). Corrected by R5
+**ACCEPTED 2026-09-08; not yet applied**. Corrected by R5
 on 2026-09-16 under that ratification.
 
 ## Ratification

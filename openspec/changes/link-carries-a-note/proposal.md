@@ -280,8 +280,8 @@ does not depend on that one landing.
 ## Status
 
 Drafted 2026-09-07; size class **full** (this file is under the 16,384-byte
-cap); review tier: FULL (schema object) — the critic round is postponed
-until the next critic-ledger plugin release (**#277**).
+cap); review tier: FULL (schema object) — round held:
+`docs/research/2026-09-16-r5-critic-round-outcome.md`.
 
 Pack order: 3 of 8, applied after `criteria-carry-their-commits`; nothing
 pack member 1 touches is quoted here, and Edits 4b and 4c quote the two
@@ -305,7 +305,7 @@ the pack index; this one adds, drops and alters no column and therefore
 neither needs nor blocks that migration, and can be applied before or after
 it.
 
-**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first). Corrected by R5
+**ACCEPTED 2026-09-08; not yet applied**. Corrected by R5
 on 2026-09-16 under that ratification.
 
 ## Ratification

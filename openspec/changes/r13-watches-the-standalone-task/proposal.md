@@ -304,8 +304,8 @@ authorized until ratification, and no Go is written here.
 ## Status
 
 Drafted 2026-09-07; size class **full** (under the 16,384-byte
-cap); review tier: FULL (schema object) — the critic round is postponed
-until the next critic-ledger plugin release (#277).
+cap); review tier: FULL (schema object) — round held:
+`docs/research/2026-09-16-r5-critic-round-outcome.md`.
 
 Pack order: 7 of 8, applied after
 `link-and-show-take-a-story-reference`. Edits 3,
@@ -322,7 +322,7 @@ Edit 2 chains from order 5, which carries the shared `T_2`, so its
 `internal/schema/ddl.sql` comment edit lands on the version-3 DDL,
 `internal/schema/schema.go:28` already reading `Version = 3`.
 
-**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first). Corrected by R5
+**ACCEPTED 2026-09-08; not yet applied**. Corrected by R5
 on 2026-09-16 under that ratification.
 
 ## Ratification

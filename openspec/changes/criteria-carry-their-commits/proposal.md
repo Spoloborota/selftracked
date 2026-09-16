@@ -311,8 +311,8 @@ the files carry it today.
 Drafted 2026-09-07; size class **full** (under the 16,384-byte
 cap) — the applying commit touches code and tests, which `openspec/README.md`
 states is a misclass for a light proposal, and the change moves a schema
-object besides; review tier: FULL (schema object) — the critic round is
-postponed until the next critic-ledger plugin release (**#277**).
+object besides; review tier: FULL (schema object) — round held:
+`docs/research/2026-09-16-r5-critic-round-outcome.md`.
 
 The change **rides the pack's shared bump to schema version 3**: today
 `internal/schema/schema.go:28` compiles `Version = 2`, and the schema-review
@@ -322,7 +322,7 @@ proposal does not bump the version by itself and must not be applied
 outside that migration: its column is one obligation of `T_2`, not a
 migration of its own.
 
-**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first). Corrected by R5
+**ACCEPTED 2026-09-08; not yet applied**. Corrected by R5
 on 2026-09-16 under that ratification.
 
 ## Ratification

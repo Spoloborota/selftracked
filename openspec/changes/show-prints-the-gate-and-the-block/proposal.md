@@ -223,8 +223,8 @@ authorized until ratification, and no Go is written here.
 ## Status
 
 Drafted 2026-09-07; size class **full** (under the 16,384-byte
-cap); review tier: FULL (schema object) — the critic round is postponed
-until the next critic-ledger plugin release (#277).
+cap); review tier: FULL (schema object) — round held:
+`docs/research/2026-09-16-r5-critic-round-outcome.md`.
 
 Pack order: 4 of 8, applied after `link-carries-a-note`. Edit 1b's Before is
 the landed-spellings clause as `tasks-carry-their-story` (pack order 1)
@@ -241,7 +241,7 @@ stays at `Version = 2`; the pack's schema-touching proposals ride the
 bump to 3 through the shared migration `T_2`, coordinated by the pack
 index, and this one is independent of it.
 
-**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first). Corrected by R5
+**ACCEPTED 2026-09-08; not yet applied**. Corrected by R5
 on 2026-09-16 under that ratification.
 
 ## Ratification

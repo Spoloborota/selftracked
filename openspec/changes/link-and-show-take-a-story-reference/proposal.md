@@ -363,9 +363,9 @@ Named, not written; the implementation task derives the code.
 
 ## Status
 
-Drafted 2026-09-07; size class **full** (under the 16,384-byte cap);
-review tier: FULL (schema object) — the critic round is postponed until the
-next critic-ledger plugin release (**#277**).
+Drafted 2026-09-07; size class **full** (under the 16,384-byte cap); review
+tier: FULL (schema object) — round held:
+`docs/research/2026-09-16-r5-critic-round-outcome.md`.
 
 Pack order: 6 of 8, applied after `stories-link-their-artifacts`. Edits 1,
 2(a) and 7 quote their Before as `tasks-carry-their-story` (order 1) leaves
@@ -382,7 +382,7 @@ to 3, so it lands only after that proposal. The spec's revision-history
 entry covering both halves is that proposal's Edit 4; this change adds no
 entry of its own.
 
-**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first). Corrected by R5
+**ACCEPTED 2026-09-08; not yet applied**. Corrected by R5
 on 2026-09-16 under that ratification.
 
 ## Ratification

@@ -169,9 +169,9 @@ a misclass for a light proposal. Drafted at the class that rule gives; **the
 owner is asked to confirm the class at ratification**, the sizing being the
 one part of the ruling this proposal does not follow.
 
-Review tier: FULL, the tier the class carries; rounds are postponed to the
-next plugin release (#277). Task **#299** (epic `prior-alignment`) measures
-the rule's effect.
+Review tier: FULL, the tier the class carries; round held:
+`docs/research/2026-09-16-r5-critic-round-outcome.md`. Task **#299** (epic
+`prior-alignment`) measures the rule's effect.
 
 Pack order: 8 of 8, applied after `r13-watches-the-standalone-task`. No
 earlier pack member edits `PROMPT.md:217-218`, `:223-224` or `:274-275`, or
@@ -179,7 +179,7 @@ the skill, so every Before is the text those files carry today. This
 proposal rides **no** schema version: the pack's bump to 3 carries no edit
 from it.
 
-**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first). Corrected by R5
+**ACCEPTED 2026-09-08; not yet applied**. Corrected by R5
 on 2026-09-16 under that ratification.
 
 ## Ratification
