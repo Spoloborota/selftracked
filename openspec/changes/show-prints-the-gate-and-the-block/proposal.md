@@ -20,7 +20,7 @@ reachable only through raw SQL against `.selftracked/db.sqlite`, which
 counts as of dump `5b0689593e7a`). `stories.blocked` is in the same
 state: §11.2 states that one PO question shows up in **three**
 status-bearing columns kept in step by the verbs
-(`docs/v0-spec.md:4476-4482`), of which two are readable — the question
+(`docs/v0-spec.md:4606-4607`), of which two are readable — the question
 task's `IN-REVIEW` status and the `BLOCKED-ON-OWNER` worklog episode —
 while the reason text itself, the only one of the three that says *what*
 the owner was asked, is write-only
@@ -53,7 +53,7 @@ Every `Before` block was checked **unique** in `docs/v0-spec.md` with
 `link-carries-a-note`, whose own Edit 3 rewrites the clause ending
 `ordered class → scope → relpath` earlier in the same row.
 
-### Edit 1 — `docs/v0-spec.md:2830` — the `show` row's story clause
+### Edit 1 — `docs/v0-spec.md:2950` — the `show` row's story clause
 
 Before:
 
@@ -67,7 +67,7 @@ After:
 stories show episodes (amendment `show-verbs-print-linked-artifacts`); each episode line carries its `worklog.gate` and `worklog.review` values, each **when non-empty**, as ` gate: <value>` and ` review: <value>` appended after the note in that order, and in `--json` as the `gate` and `review` keys of the episode object, absent when empty (amendment `show-prints-the-gate-and-the-block`). A story reference also prints `blocked` **when non-empty**, on the same terms and in the same place as the story fields below — the reason text is the only one of the three status-bearing columns §11.2 pairs that says *what* the owner was asked, and it was readable in none of them.
 ```
 
-### Edit 1b — `docs/v0-spec.md:2830` — the `show` row's landed spellings
+### Edit 1b — `docs/v0-spec.md:2950` — the `show` row's landed spellings
 
 The same row states the landed shapes of the conditional fields; `blocked`
 is a fourth story field and a further JSON key, so the count and the
@@ -84,6 +84,25 @@ After:
 
 ```
 the story fields are four `  LABEL: VALUE` lines labelled with their own column names, in the schema's column order, **above** the episode list; the six JSON keys are `dup_of`, `story`, `dod`, `consumes`, `produces`, `blocked`, and
+```
+
+### Edit 1c — `docs/v0-spec.md:2950` — the same cell's count sentence
+
+The cell's count sentence stands a few sentences earlier and counts the
+same conditional fields, so it moves with them: a landing that changed the
+enumeration alone would leave one cell contradicting itself.
+
+Before (after `tasks-carry-their-story` Edit 7b(c), which makes the count
+five; unique — the copy at `:503` reads `bound sits on`):
+
+```
+None of the five is clipped — §11.1's render bound governs
+```
+
+After:
+
+```
+None of the six is clipped — §11.1's render bound governs
 ```
 
 ### Edit 2 — `docs/v0-spec.md:2959` — the `epic` row's closing sentence

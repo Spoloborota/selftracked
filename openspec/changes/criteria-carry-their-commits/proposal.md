@@ -71,7 +71,7 @@ Every `Before` block below was verified **unique** in its file with a
 literal count. `docs/v0-spec.md` is edited in five places, three of them
 inside the single table row at `:2960`.
 
-### Edit 1 — `docs/v0-spec.md`:2174-2175 — §5.4's DDL mirror gains the column
+### Edit 1 — `docs/v0-spec.md`:2217-2218 — §5.4's DDL mirror gains the column
 
 Before:
 
@@ -158,7 +158,7 @@ rewrite of the criterion. The success line and the `--json` document of
 `criteria edit` do **not** change — `criterion N edited; met and evidence
 cleared` names the acceptance state, and `commits` is cleared with it.
 
-### Edit 6 — `PROMPT.md`:237 and its two mirrors — the `criteria` catalogue line
+### Edit 6 — `PROMPT.md`:240 and its two mirrors — the `criteria` catalogue line
 
 The passage is carried byte-identically by **all three tracked copies** —
 `PROMPT.md`, the scaffold source `internal/scaffold/templates/PROMPT.md` and
@@ -179,6 +179,28 @@ After:
 ```
     `criteria met SLUG SEQ --evidence E [--commits RANGE]` ·
     `criteria check SLUG` ·
+```
+
+### Edit 6b — `PROMPT.md`:404 and its two mirrors — the privacy inventory
+
+The "Privacy & publication" section lists the user-authored fields that may
+carry a local path into a published `dump.sql`. The new column belongs on
+that list before it can be written: its `'legacy: <why>'` form is free
+text, `epic show` prints it, and `dump.sql` publishes it permanently. The
+edit reaches all three tracked copies on Edit 6's terms, the golden by
+regeneration. The Before is unique in each file.
+
+Before:
+
+```
+and user-authored fields (criteria commands, DoD,
+```
+
+After:
+
+```
+and user-authored fields (criteria commands,
+`epic_criteria.commits`'s `legacy:` text, DoD,
 ```
 
 ### Edit 7 — `docs/v0-spec.md`:13 and the revision history's tail at `:1763`
@@ -256,6 +278,9 @@ and no Go is written in this proposal.
   `criteria edit` three-column reset, the `criteria check` non-write, the
   conditional `epic show` line, and a v2→v3 migration fixture under
   `test/migration/testdata/` whose expected v3 rows carry the empty column.
+  That fixture is the pack's one `v2/{old.sql,expected-v3.sql}` pair,
+  completed with the shared migration at proposal 5; this change
+  contributes its `epic_criteria` rows and creates neither file.
 
 ## Status
 

@@ -36,16 +36,16 @@ code or tests, which the README's misclass rule redirects to full.
 ## 2. Application order and why
 
 The pack applies strictly 1→8. Six proposals (1–5, 7) share spans of
-`docs/v0-spec.md:13`/`:1721` (the revision history) and chain through it in
+`docs/v0-spec.md:13`/`:1763` (the revision history) and chain through it in
 that order; three named collisions are quoted, not paraphrased, by the
 proposals themselves:
 
-- **The `create` row's signature** (`docs/v0-spec.md:2829`) — proposal 1's
+- **The `create` row's signature** (`docs/v0-spec.md:2949`) — proposal 1's
   Edit 4 After, `` `create … [--epic SLUG] [--story SID] [--label]
   [--json]` ``, is verbatim proposal 7's Edit 3 Before (confirmed by direct
   comparison of the two files).
 - **The `link`/`show` §6.2 rows and `PROMPT.md`'s catalogue lines** —
-  proposal 3's After for the `link` signature and its `PROMPT.md:222` line
+  proposal 3's After for the `link` signature and its `PROMPT.md:225` line
   are quoted as Before by proposal 6's Edits 5 and 8(a); proposal 4's Edit
   1b (the landed-spellings clause, quoted as proposal 1 leaves it) is
   re-quoted by proposal 6's Edit 4 as it drops `consumes`/`produces` from
@@ -58,7 +58,7 @@ proposals themselves:
   home, and reads task homes only"; proposal 7's Edit 2 Before is exactly
   that trailing clause (confirmed by direct comparison), and its After is
   the only place that narrows R13's predicate.
-- **The revision-history anchor** (`docs/v0-spec.md:13`/`:1721`) — touched
+- **The revision-history anchor** (`docs/v0-spec.md:13`/`:1763`) — touched
   by proposals 1, 2, 3, 4, 5 and 7 in that sequence; proposal 6 adds no
   entry of its own (its half is covered by proposal 5's Edit 4) and
   proposal 8 makes no spec revision at all.

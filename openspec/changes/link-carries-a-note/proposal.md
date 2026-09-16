@@ -64,7 +64,7 @@ Two points the ruling left to the applier and this proposal fixes:
 
 **No DDL and no §5.8 edit**, checked and recorded here so the applier does
 not go looking: neither `internal/schema/ddl.sql:166-201` nor its §5.8
-mirror (`docs/v0-spec.md:2314-2348`) calls the three columns unreachable,
+mirror (`docs/v0-spec.md:2357-2391`) calls the three columns unreachable,
 unwired or deferred. `task_artifacts.note`'s comment already reads "free
 prose describing the link", which is exactly what the flag now writes, and
 the section's closing comment about non-file pointers stays true. Neither
@@ -92,7 +92,7 @@ After:
 ```
 
 The signature spells the flag `[--note]`, without a metavariable, matching
-the `rel add … [--note]` row directly above it (`docs/v0-spec.md:2837`);
+the `rel add … [--note]` row directly above it (`docs/v0-spec.md:2957`);
 `PROMPT.md` keeps its own `[--note N]` house spelling (Edit 4).
 
 ### Edit 2 — `docs/v0-spec.md:2958` — the `link` row's description
@@ -109,7 +109,7 @@ After:
 | Role from the closed vocabulary. **`--note` carries free prose about the link** (amendment `link-carries-a-note`): it is written to the link row's `note` (§5.8's `task_artifacts.note`/`epic_artifacts.note`, "free prose describing the link"), and to `artifacts.note` **only when this same call creates the artifact row** — an artifact already registered keeps the note it has, since a later link from another task must not rewrite the first caller's prose. It is an ordinary §6.1 **value flag**: an empty value is the absent-flag sentinel, so `--note ""` writes nothing and clears nothing, and the text passes §8.1's write-time text rules at the door like every other stored prose. Omitting it stores `''`, which is what every link written before this amendment carries. The `link` **event** detail is unchanged — it names the role and the artifact, not the note, the way `rel add`'s does. File must exist
 ```
 
-### Edit 3 — `docs/v0-spec.md:2830` — the `show` row's forward lookup
+### Edit 3 — `docs/v0-spec.md:2950` — the `show` row's forward lookup
 
 Before:
 
@@ -157,6 +157,30 @@ uses in these two files (`PROMPT.md:223`). No sentence of the working
 contract is added: the flag is optional, its meaning is the one the
 catalogue's other `--note` flags carry, and the contract's verb catalogue
 lists signatures rather than explaining each flag.
+
+### Edit 4b — `PROMPT.md`:404 and its two mirrors — "Privacy & publication"
+
+That section (`PROMPT.md:399-409`) names the user-authored fields that "may
+contain local paths if written carelessly" and warns that append-only
+history plus git make a published value permanent. This change opens a new
+free-prose door into three columns the dump publishes, and §8.1's
+write-time text rules are a text gate, not a local-path filter, so the list
+gains the new surface in the landing that opens the door rather than three
+pack positions later. The three tracked copies take the same edit on Edit
+4's terms, the golden by regeneration.
+
+Before (after `criteria-carry-their-commits` Edit 6b, which adds the
+`epic_criteria.commits` item to the same list):
+
+```
+`epic_criteria.commits`'s `legacy:` text, DoD,
+```
+
+After:
+
+```
+`epic_criteria.commits`'s `legacy:` text, artifact-link notes, DoD,
+```
 
 ### Edit 5 — the revision history
 

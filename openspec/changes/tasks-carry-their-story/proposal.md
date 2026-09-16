@@ -19,8 +19,8 @@ prose (`docs/research/2026-09-06-schema-items-1-3-9.md:33-42`).
 
 §11.2 already writes this down as a **stated limitation** —
 "nothing in the data model says which task answers which story"
-(`docs/v0-spec.md:4485-4487`) — and §17 defers the repair as "a schematic
-task↔story blocked-question link" (`docs/v0-spec.md:5034-5036`). The
+(`docs/v0-spec.md:4619-4620`) — and §17 defers the repair as "a schematic
+task↔story blocked-question link" (`docs/v0-spec.md:5168-5170`). The
 follow-up research establishes that the two are **not the same item**: the
 deferral is a proper subset, the general attribution question being unruled
 rather than refused
@@ -34,47 +34,37 @@ nullable `tasks.story` constrained against `stories(epic, id)` together with
 deferred and §11.2 names as a stated limitation; the companion edits to
 §11.2 and §17 are part of the same amendment.
 
-**Design points this proposal settles inside that ruling**, one sentence
-each:
+**Design points this proposal settles inside that ruling:**
 
 1. **The flag is `--story SID` on `create` and on the `edit` task branch**,
-   the story id alone, because `SID` is epic-scoped and the epic is already
-   on the row — given without an epic (stored or supplied in the same
-   command) it is a `usage` refusal at exit 1, since the composite FK would
-   otherwise be satisfied vacuously by the NULL epic.
-2. **`--detach` clears the story with the epic**, because the pair is the
-   reference: a story id surviving its epic is exactly the unresolvable
-   `S1` the evidence counts 33 of; re-homing travels `--epic SLUG --story
-   SID`, and clearing the story alone is not offered in this change.
-3. **`show` prints `story: SID` when set**, text and `--json`, as a
-   conditional key on the model of `dup_of` — an unattributed task prints no
-   line and carries no key.
-4. **The blocked-question link is the same column and nothing else**: a
-   question task moved to IN-REVIEW for a blocked story carries `story =
-   SID` with that story's epic, so "which task answers which story" is a
-   query over the `(epic, story)` pair rather than a reading of prose. This
-   is the smallest schematic form because the reverse direction is already
-   derivable from it; a pointer column on `stories` would make two writers
-   of one fact. `story block --reason` and `story unblock` naming the
-   question task's `#NN` stays a **working-contract convention**, not what
-   makes the link schematic.
+   the story id alone, `SID` being epic-scoped: without an epic (stored or
+   supplied in the same command) it is a `usage` refusal at exit 1, the
+   composite FK being otherwise satisfied vacuously by the NULL epic.
+2. **`--detach` clears the story with the epic**, the pair being the
+   reference: a story id surviving its epic is the unresolvable `S1` the
+   evidence counts 33 of; re-homing travels `--epic SLUG --story SID`, and
+   clearing the story alone is not offered here.
+3. **`show` prints `story: SID` when set**, text and `--json`, a
+   conditional key on `dup_of`'s model.
+4. **The blocked-question link is the same column and nothing else**: the
+   IN-REVIEW question task carries the blocked story's `(epic, story)`, so
+   "which task answers which story" is a query, not a reading of prose. It
+   is the smallest schematic form — the reverse is derivable from it, and a
+   pointer column on `stories` would make two writers of one fact; `story
+   block --reason` and `story unblock` naming the question task's `#NN`
+   stays a **working-contract convention**, not what makes it schematic.
 5. **The migration adds the column NULL and does not backfill from prose**:
    the 73 mentions are unvalidated free text, 33 unresolvable by
-   construction, so a transform guessing at them would manufacture FK-valid
-   rows that are not facts — backfill is a later manual pass through
+   construction, so a transform guessing would manufacture FK-valid rows
+   that are not facts; backfill is a later manual pass through
    `edit --story`, task-tracked, not part of `T_2`.
 6. **`v_ready` is unchanged**: it is `SELECT t.* FROM tasks t`
    (`internal/schema/ddl.sql:319-325`), so the new column flows through the
    view without touching its filter.
 
-This change rides the schema bump from 2 to 3 (`internal/schema/schema.go:28`)
-through the one shared `T_2` transform of the S2 pack, coordinated by the
-pack index; it contributes the `tasks` column to that transform and to
-DDL(2)'s frozen copy, and adds no transform of its own.
-
 ## Inline delta
 
-### Edit 1 — `internal/schema/ddl.sql:84-90` and `docs/v0-spec.md:2189-2195` — `tasks` gains `story`
+### Edit 1 — `internal/schema/ddl.sql:84-90` and `docs/v0-spec.md:2232-2238` — `tasks` gains `story`
 
 The two spans are byte-identical today; the same edit applies to both.
 
@@ -109,7 +99,7 @@ After:
 ) STRICT;
 ```
 
-### Edit 2 — `docs/v0-spec.md:4486-4491` — §11.2, the stated limitation becomes the rule
+### Edit 2 — `docs/v0-spec.md:4616-4621` — §11.2, the stated limitation becomes the rule
 
 Before:
 
@@ -139,7 +129,7 @@ and `story unblock` name the question task's `#NN` in reason and resolution,
 so the story-side row reads on its own.
 ```
 
-### Edit 3 — `docs/v0-spec.md:5034-5036` — §17, the deferral is lifted
+### Edit 3 — `docs/v0-spec.md:5168-5170` — §17, the deferral is lifted
 
 Before:
 
@@ -211,7 +201,7 @@ After:
 a **task** reference takes `--title`/`--note`/`--epic`/`--story`/`--detach`, a **story** reference `--title`/`--dod`/`--consumes`/`--produces`, and an **epic** reference `--goal` alone. `--story SID` re-homes the task inside its epic and refuses (`usage`, exit 1) when the row has no epic and none is supplied in the same command; **`--detach` clears the story with the epic** (amendment `tasks-carry-their-story`) — a story id outliving its epic is the unresolvable reference the column exists to end — and clearing the story alone has no flag in v0.
 ```
 
-### Edit 7 — `docs/v0-spec.md:2830` — §6.2, the `show` row
+### Edit 7 — `docs/v0-spec.md:2950` — §6.2, the `show` row
 
 Before:
 
@@ -225,10 +215,10 @@ After:
 A task in status **DUPLICATE** also names its canonical, in text and `--json`; a task that is not a duplicate prints no such field and carries no such key (amendment `show-surfaces-what-the-row-stores`). A task carrying a story prints `story:` beside its epic, in text and `--json`, on the same conditional model (amendment `tasks-carry-their-story`): an unattributed task prints no line and carries no key, so the absence of an attribution is legible as absence rather than as an empty value.
 ```
 
-### Edit 7b — `docs/v0-spec.md:2830` — §6.2, the `show` row's landed spellings
+### Edit 7b — `docs/v0-spec.md:2950` — §6.2, the `show` row's landed spellings
 
-Two spans of the same sentence: the token joins the slot the other inline
-tokens share, and the `story` key joins the enumeration.
+Three spans of the same cell: the token joins the slot the other inline
+tokens share, the `story` key joins the enumeration, the count word moves.
 
 Before (a) (the token clause's tail, unique in the file):
 
@@ -252,6 +242,18 @@ After (b):
 
 ```
 the five JSON keys are `dup_of`, `story`, `dod`, `consumes`, `produces`, and
+```
+
+Before (c) (unique — the copy at `:503` reads `bound sits on`):
+
+```
+None of the four is clipped — §11.1's render bound governs
+```
+
+After (c):
+
+```
+None of the five is clipped — §11.1's render bound governs
 ```
 
 ### Edit 8 — `PROMPT.md:181-182`, `:209-210` and `:211-212` — the working contract
@@ -351,9 +353,10 @@ Named, not written; the implementation task derives the code.
   `story` after `epic`, matching the DDL column order.
 - `internal/dump/serialize.go:62` — the `tasks` table spec's column list gains
   `story` in the same position, so the serializer emits it.
-- `internal/load/` — a frozen `ddl_v2.sql` plus the `Steps[2]` entry whose
-  `Tables` carry the v2 `tasks` column list; its `T_2` transform appends a
-  NULL `story` to every `tasks` row in the corpus and touches nothing else.
+- `internal/load/` — the frozen `ddl_v2.sql` and its `Steps[2]` entry are
+  created with the shared migration (proposal 5); this change contributes
+  the v2 `tasks` column list and the `T_2` step appending a NULL `story`
+  to every `tasks` row, and nothing else.
   `internal/load/steps_v1.go:48` stays frozen.
 - `internal/verb/tasks.go:185-200` — `create` gains the `--story` flag, the
   no-epic `usage` refusal, and the column in its INSERT; the `create` event
@@ -365,8 +368,13 @@ Named, not written; the implementation task derives the code.
 - `internal/verb/tasks.go:160-184` and `:338-390` — `scanTask` selects the
   column and `showTask` prints `story:` beside the epic, with the conditional
   `--json` key.
-- `test/migration/testdata/` — a `v2/{old.sql,expected-v3.sql}` fixture pair
-  on the `v1` pattern, shared with the pack's other schema changes.
+- `test/migration/testdata/` — the one `v2/{old.sql,expected-v3.sql}` pair,
+  completed with the shared migration at proposal 5; this change owns only
+  its `tasks` rows.
+- `docs/v0-test-design.md` — cases for `create`/`edit --story`, the
+  no-epic `usage` refusal, `--detach` clearing the story with the epic,
+  `show`'s conditional `story:` line and key, and `T_2`'s NULL rows;
+  §13's counts by `scripts/check-test-design.py`.
 
 ## Status
 

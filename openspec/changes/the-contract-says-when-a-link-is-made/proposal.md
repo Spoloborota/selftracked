@@ -7,7 +7,7 @@ Target: `PROMPT.md` with its scaffold source
 (`internal/scaffold/templates/claude_skill.md` and the golden under
 `internal/scaffold/testdata/golden/`); and the `rel`/`set-status` verb help
 strings (see **Code obligations**). No spec revision (§6.2's `rel` and
-`set-status` rows, `docs/v0-spec.md:2833,2837`, state mechanics only and no
+`set-status` rows, `docs/v0-spec.md:2953,2957`, state mechanics only and no
 when-rule that this text contradicts).
 
 ## Rationale

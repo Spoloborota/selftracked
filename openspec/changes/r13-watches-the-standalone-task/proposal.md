@@ -64,7 +64,7 @@ Every `Before` block was checked **unique** in its file with `grep -F -c`
 (1 hit each; Edit 2's block is 1 hit in each of the two files it covers,
 which hold it byte-identically, and Edit 5's is 1 hit in each of three).
 
-### Edit 1 — `docs/v0-spec.md:3057` — the R13 row in §7's rule table
+### Edit 1 — `docs/v0-spec.md:3177` — the R13 row in §7's rule table
 
 Before:
 
@@ -81,7 +81,7 @@ After:
 ### Edit 2 — the `role='home'` comment in `internal/schema/ddl.sql` and its §5.8 mirror in `docs/v0-spec.md`
 
 The two files hold this comment byte-identically (today
-`internal/schema/ddl.sql:198-199` and `docs/v0-spec.md:2345-2346`; the line
+`internal/schema/ddl.sql:198-199` and `docs/v0-spec.md:2388-2389`; the line
 numbers shift by the table `stories-link-their-artifacts` inserts above
 them, so the text is the anchor); both are edited.
 

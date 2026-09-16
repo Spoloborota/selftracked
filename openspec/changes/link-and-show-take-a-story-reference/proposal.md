@@ -22,9 +22,9 @@ applies immediately before this one; nothing from it is restated here.
 
 **Design points this proposal settles inside that ruling**:
 
-1. **The reference is §4's `epic:SLUG/SID`** (`docs/v0-spec.md:2005`), which
+1. **The reference is §4's `epic:SLUG/SID`** (`docs/v0-spec.md:2048`), which
    §6.2 already names as reference grammar for `link`
-   (`docs/v0-spec.md:2770-2771`), so only the `link`/`unlink` signatures
+   (`docs/v0-spec.md:2890-2891`), so only the `link`/`unlink` signatures
    widen; a reference naming no story takes the `not-found` refusal those
    doors already give.
 2. **`epic show` removes nothing**: its stories section never read the two
@@ -79,12 +79,14 @@ After (b):
 alone or beside `--dod`, and the story's `edit` event records `title: old→new` with both operands bounded — the §5.9 `detail` convention `dod` already keeps. The branch lost `--consumes`/`--produces` with the columns (amendment `stories-link-their-artifacts`); a story's inputs and outputs are `link`ed artifacts, and either flag is now the foreign-flag `usage` refusal this row already contracts.
 ```
 
-### Edit 3 — `docs/v0-spec.md:2830` — §6.2, the `show` row's story fields
+### Edit 3 — `docs/v0-spec.md:2950` — §6.2, the `show` row's story fields
 
-Before:
+Before (its closing count word as orders 1 and 4 leave it —
+`tasks-carry-their-story` Edit 7b(c) makes it five,
+`show-prints-the-gate-and-the-block` Edit 1c six):
 
 ```
-A **story** reference also prints `dod`, `consumes` and `produces` **when non-empty**, in text and `--json`, an empty field printing no line and carrying no key: §11.1 already names `show` as where DoD text is fetched per entity, the `edit` event clips both operands at 40 runes (§5.9), and no other reader prints these columns at all, so without this the tracked dump is their only readback. None of the four is clipped
+A **story** reference also prints `dod`, `consumes` and `produces` **when non-empty**, in text and `--json`, an empty field printing no line and carrying no key: §11.1 already names `show` as where DoD text is fetched per entity, the `edit` event clips both operands at 40 runes (§5.9), and no other reader prints these columns at all, so without this the tracked dump is their only readback. None of the six is clipped
 ```
 
 After:
@@ -93,7 +95,31 @@ After:
 A **story** reference also prints `dod` **when non-empty**, in text and `--json`, an empty field printing no line and carrying no key, and — like a task and an epic — its linked artifacts (amendment `stories-link-their-artifacts`): §11.1 already names `show` as where DoD text is fetched per entity, the `edit` event clips both operands at 40 runes (§5.9), and no other reader prints the column at all, so without this the tracked dump is its only readback. `dod` and `blocked` are unclipped
 ```
 
-### Edit 4 — `docs/v0-spec.md:2830` — §6.2, the `show` row's landed spellings
+### Edit 3b — `docs/v0-spec.md:503` — the same claim, second home
+
+The revision-history paragraph for `show-surfaces-what-the-row-stores`
+carries that count sentence a second time (`docs/v0-spec.md:502-505`),
+about the same fields, and no pack member opens that home. The paragraph
+keeps its own account of what that amendment landed; only the standing
+claim about clipping, which every landing that changes the field set
+falsifies, is made count-free, so no later change to the set falsifies it
+again.
+
+Before (unique — the §6.2 copy at `:2950` reads `render bound governs`):
+
+```
+field printing no line and carrying no key. None of the four is clipped —
+§11.1's bound sits on the channels that render automatically and in
+```
+
+After:
+
+```
+field printing no line and carrying no key. None of them is clipped —
+§11.1's bound sits on the channels that render automatically and in
+```
+
+### Edit 4 — `docs/v0-spec.md:2950` — §6.2, the `show` row's landed spellings
 
 Before (after `tasks-carry-their-story` Edit 7b, which adds the `story`
 key, and `show-prints-the-gate-and-the-block` Edit 1b, which makes the count
@@ -142,14 +168,14 @@ travels a change proposal per the ADR's own closing rule. **A story reference li
 
 ### Edit 6 — the language and privacy inventories drop the two column names
 
-Three spans, each unique in its file. Every `PROMPT.md` span is carried
+Four spans, each unique in its file. Every `PROMPT.md` span is carried
 byte-identically by **all three tracked copies** — `PROMPT.md`, the scaffold
 source `internal/scaffold/templates/PROMPT.md` and the scaffold golden
 `internal/scaffold/testdata/golden/PROMPT.md` — and takes the same edit, the
 golden by regeneration (`go test ./internal/scaffold -update-golden`,
 `internal/scaffold/scaffold_test.go:22`), never by hand.
 
-Before (a), `docs/v0-spec.md:3737`:
+Before (a), `docs/v0-spec.md:3862`:
 
 ```
   goals, DoD, `consumes`/`produces`, worklog notes, resolutions,
@@ -161,7 +187,7 @@ After (a):
   goals, DoD, artifact-link notes, worklog notes, resolutions,
 ```
 
-Before (b), `docs/v0-spec.md:4650` and `PROMPT.md:400` (three copies):
+Before (b), `docs/v0-spec.md:4780`:
 
 ```
 consumes/produces) that may contain local paths if written carelessly
@@ -173,7 +199,25 @@ After (b):
 artifact-link notes) that may contain local paths if written carelessly
 ```
 
-Before (c), `PROMPT.md:317-318` (three copies):
+Before (b2), `PROMPT.md:405` (three copies). That list already names
+artifact-link notes — `link-carries-a-note` Edit 4b added them with the
+door that writes them, and `criteria-carry-their-commits` Edit 6b added
+`epic_criteria.commits` before it — so this landing only drops the two
+columns:
+
+```
+artifact-link notes, DoD,
+consumes/produces) that may contain local paths if written carelessly
+```
+
+After (b2):
+
+```
+artifact-link notes, DoD)
+that may contain local paths if written carelessly
+```
+
+Before (c), `PROMPT.md:322-323` (three copies):
 
 ```
 goals, story DoD, `consumes` /
@@ -187,7 +231,7 @@ goals, story DoD, artifact-link
 notes, worklog notes, resolutions, criteria text — is written in
 ```
 
-### Edit 7 — `PROMPT.md:208-209` and its two mirrors — the `edit` catalogue line
+### Edit 7 — `PROMPT.md:212` and its two mirrors — the `edit` catalogue line
 
 Before (this fragment survives `tasks-carry-their-story` Edit 8(c), which
 rewrites the rest of the same bullet):
@@ -306,7 +350,10 @@ Named, not written; the implementation task derives the code.
   `dod`, an artifact line and an episode's `commits`/`note`; amended:
   `TC-OBS-115` (`:3961`) — the three conditional story fields become `dod`
   plus the artifacts section; amended: `TC-REG-30` (`:4499`) — `edit`'s
-  free-text door list loses both flags. The applier recomputes §13's
+  free-text door list loses both flags; amended: `TC-REG-08`
+  (`:4534`) — the story `edit` detail case keeps its `--dod` leg and loses
+  its `--consumes`/`--produces` tail, those flags being the `usage` refusal
+  the six rows above pin. The applier recomputes §13's
   counts with `make check-test-design`, never by hand.
 
 ## Status

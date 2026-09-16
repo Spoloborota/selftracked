@@ -20,12 +20,12 @@ stories carry a non-empty `consumes` and 27 a non-empty `produces`
 document's own anchor).
 
 Meanwhile §17 defers **story-level artifact links**
-(`docs/v0-spec.md:5034`) and `internal/schema/ddl.sql:198-201` records the
+(`docs/v0-spec.md:5168`) and `internal/schema/ddl.sql:198-201` records the
 same deferral in the DDL. The two items are one question: what a story
 consumed and produced is a set of *artifacts*, and the tracker already has
 the table shape for that fact twice over (`task_artifacts`,
 `epic_artifacts` — `internal/schema/ddl.sql:178-196`, mirrored at
-`docs/v0-spec.md:2325-2343`).
+`docs/v0-spec.md:2368-2386`).
 
 **Owner ruling, 2026-09-07, recorded by meaning** (task **#292**):
 `consumes`/`produces` are dropped and replaced by story-level artifact
@@ -46,7 +46,7 @@ carried into the story's `dod` as one `inputs: … outputs: …` line,
    (`internal/verify/rules_fs.go:584`) and gains no story clause here.
 2. **The `dod` line is appended behind a ` --- ` separator**, borrowed as a
    convention from `--append-note`, which already writes it into its own
-   column (`PROMPT.md:210-211`) — nothing in `dod`'s specification gives
+   column (`PROMPT.md:213-214`) — nothing in `dod`'s specification gives
    the separator a meaning, and the transform claims none for it; a blank
    `dod` receives the line alone; the halves keep the order
    `inputs: <consumes>; outputs: <produces>` and an empty half is omitted
@@ -61,7 +61,7 @@ to that transform and adds no transform of its own.
 
 ## Inline delta
 
-### Edit 1 — `internal/schema/ddl.sql:124-125` and `docs/v0-spec.md:2245-2246` — `stories` drops the two columns
+### Edit 1 — `internal/schema/ddl.sql:124-125` and `docs/v0-spec.md:2288-2289` — `stories` drops the two columns
 
 The two spans are byte-identical today; the same edit applies to both.
 
@@ -79,10 +79,10 @@ After:
                                   -- (amendment stories-link-their-artifacts)
 ```
 
-### Edit 2 — `internal/schema/ddl.sql:196-201` and `docs/v0-spec.md:2343-2348` — `story_artifacts` lands, the deferral comment retires
+### Edit 2 — `internal/schema/ddl.sql:196-201` and `docs/v0-spec.md:2386-2391` — `story_artifacts` lands, the deferral comment retires
 
 Byte-identical in both files; the first line quoted closes `epic_artifacts`
-(`internal/schema/ddl.sql:188-196`, mirrored at `docs/v0-spec.md:2335-2343`),
+(`internal/schema/ddl.sql:188-196`, mirrored at `docs/v0-spec.md:2378-2386`),
 which is re-quoted nowhere.
 
 Before:
@@ -118,7 +118,7 @@ CREATE TABLE story_artifacts (
 -- closed vocabulary above. Pointers to non-file targets
 ```
 
-### Edit 3 — `docs/v0-spec.md:5034` — §17, the deferral is lifted
+### Edit 3 — `docs/v0-spec.md:5168` — §17, the deferral is lifted
 
 Before (after `tasks-carry-their-story`, whose Edit 3 removes the
 task↔story bullet from the same span):
@@ -183,18 +183,37 @@ Named, not written; the implementation task derives the code.
   `stories` column list loses `consumes`/`produces`; both gain a
   `story_artifacts` entry beside the `task_artifacts`/`epic_artifacts` ones,
   ordered after `epic_artifacts` and keyed `epic, story, artifact`.
-- `internal/load/` — the frozen `ddl_v2.sql` and the `Steps[2]` entry whose
-  `Tables` carry the v2 `stories` column list; `T_2` rewrites each story's
-  `dod` per design point 2 and drops the two values, and creates
+- `internal/load/` — the frozen `ddl_v2.sql` and the `Steps[2]` entry are
+  **created with this landing**, the one that carries the shared migration:
+  their `Tables` carry the v2 column list of every table the pack moves,
+  this proposal's `stories` among them, and proposals 1 and 2 contribute
+  theirs without creating either file. `T_2` rewrites each story's `dod`
+  per design point 2 and drops the two values, and creates
   `story_artifacts` empty. `internal/load/steps_v1.go:52` stays frozen.
 - The verb, `epic show` and importer obligations of the same ruling belong
   to `link-and-show-take-a-story-reference` and are listed there.
 - `test/migration/testdata/` — a `v2/{old.sql,expected-v3.sql}` fixture pair
   on the `v1` pattern, shared with the pack's other schema changes, covering
   a story with both values, one with only `produces`, one with neither, and
-  a non-empty `dod` receiving the appended line.
+  a non-empty `dod` receiving the appended line. **This landing completes
+  the pair**, the shared migration and the version constant arriving with it
+  (index §3): proposals 1 and 2 contribute their own tables' rows to the
+  same pair, which no migration test exercises until the constant moves, so
+  the pair is complete once — here — and not at each intermediate landing.
 - `docs/v0-test-design.md` — cases for the transform;
   `scripts/check-test-design.py` recomputes §13's counts.
+- **`docs/v0-entity-state-reference.md` is not edited by this proposal or by
+  any other member of the pack**, and this bullet is the pack's one
+  statement of it. That document is the **spec-derived oracle**, corrected
+  in one pass per batch of ratified amendments against the specification
+  revision it is then read against — its revision 2 took the consequential
+  edits of twenty amendments at once
+  (`docs/v0-entity-state-reference.md:23-30`) — so the pack names the cells
+  it falsifies rather than patching them proposal by proposal. Four go
+  stale when the pack lands: R13's predicate (`:2395`), the story's
+  `consumes`/`produces` (`:1795`, `:1799`), the **conventional**
+  task↔story correlation (`:1919-1925`), and the two deferrals proposals 1
+  and 5 lift from the list at `:4257`.
 
 ## Status
 
