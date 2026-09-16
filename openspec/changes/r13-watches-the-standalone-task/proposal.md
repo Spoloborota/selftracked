@@ -48,9 +48,9 @@ The fork is **dissolved**, not open: the owner's ruling on #292
 by the data and needing no ruling*, and the sequencing ruling **#302**
 (owner order, 2026-09-07, recorded by meaning) sends the verb-level fixes
 for the settled items as their own proposals, landable before the
-schema-version bump. This proposal rides **no** schema version:
-`internal/schema/schema.go:28` stays at `Version = 2`, and it is
-independent of the pack's shared migration `T_2` to version 3.
+schema-version bump. This proposal defines no schema version of its own,
+but at pack order 7 it applies under `Version = 3`, its Edit 2 quoting
+the comment as `stories-link-their-artifacts` (order 5) leaves it.
 
 Why it is **full** and not light: the research sized item 7 as light, and
 that sizing is corrected here — `openspec/README.md`'s rule is explicit
@@ -269,9 +269,13 @@ authorized until ratification, and no Go is written here.
 - `internal/verify/rules_fs.go:579-591` — `r13`'s query gains
   `AND t.epic IS NULL` to its `WHERE` clause; the doc comment above it
   gains the qualifier and this amendment's name beside
-  `r13-counts-live-homes`. The message text becomes one that names the
-  narrowed subject (a standalone OPEN task with no home) rather than
-  every OPEN task. The rule's placement is unchanged: advisory, outside
+  `r13-counts-live-homes`. The message text becomes exactly:
+
+  ```
+  standalone OPEN task #%v has no home link
+  ```
+
+  The rule's placement is unchanged: advisory, outside
   the fast set, filesystem-bound exactly as today.
 - `internal/verb/tasks.go` — `create`'s flag set gains `--home`, parsed
   as an artifact reference through the same `artifactRef` +
@@ -313,11 +317,13 @@ this edit is the single place it narrows.
 Sized **light** by the options research, corrected to full by
 `openspec/README.md`'s misclass rule: it touches
 `internal/verify/rules_fs.go`, `internal/verb/tasks.go` and their tests.
-Rides **no** schema version (landable before the bump, per #302);
-`internal/schema/schema.go:28` stays at `Version = 2`, the shared
-migration `T_2` being the pack index's.
+Defines **no** schema version, but is not landable before the bump: its
+Edit 2 chains from order 5, which carries the shared `T_2`, so its
+`internal/schema/ddl.sql` comment edit lands on the version-3 DDL,
+`internal/schema/schema.go:28` already reading `Version = 3`.
 
-**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first).
+**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first). Corrected by R5
+on 2026-09-16 under that ratification.
 
 ## Ratification
 

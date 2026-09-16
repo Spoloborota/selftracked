@@ -18,17 +18,17 @@ verb beyond `show` was run.
 
 | # | proposal directory | item(s) of #292 | class | bytes | rides bump | what it changes |
 |---|---|---|---|---|---|---|
-| 1 | `tasks-carry-their-story` | 1 | full | 16196 | yes | adds `tasks.story`, lifts §11.2/§17's task↔story deferral |
-| 2 | `criteria-carry-their-commits` | 9 | full | 12906 | yes | adds `epic_criteria.commits` |
-| 3 | `link-carries-a-note` | 3 | full | 13247 | no | wires the three specified-but-unwritable `note` columns via `--note` |
-| 4 | `show-prints-the-gate-and-the-block` | 2 | full | 11948 | no | `show`/`epic show` print `gate`, `review`, `blocked` |
-| 5 | `stories-link-their-artifacts` | 4 (schema half) | full | 9354 | yes | drops `consumes`/`produces`, adds `story_artifacts` |
-| 6 | `link-and-show-take-a-story-reference` | 4 (verb half) | full | 12606 | no (depends on 5) | `link`/`unlink`/`show` accept a story reference |
-| 7 | `r13-watches-the-standalone-task` | 7 | full | 16379 | no | narrows R13 to homeless *standalone* tasks; `create --home` |
-| 8 | `the-contract-says-when-a-link-is-made` | 5+6 | full | 7559 | no | contract/skill/help state when `depends` and `DUPLICATE` apply |
+| 1 | `tasks-carry-their-story` | 1 | full | 16327 | yes | adds `tasks.story`, lifts §11.2/§17's task↔story deferral |
+| 2 | `criteria-carry-their-commits` | 9 | full | 12984 | yes | adds `epic_criteria.commits` |
+| 3 | `link-carries-a-note` | 3 | full | 13438 | no | wires the three specified-but-unwritable `note` columns via `--note` |
+| 4 | `show-prints-the-gate-and-the-block` | 2 | full | 12019 | no | `show`/`epic show` print `gate`, `review`, `blocked` |
+| 5 | `stories-link-their-artifacts` | 4 (schema half) | full | 9427 | yes | drops `consumes`/`produces`, adds `story_artifacts` |
+| 6 | `link-and-show-take-a-story-reference` | 4 (verb half) | full | 12679 | no (depends on 5) | `link`/`unlink`/`show` accept a story reference |
+| 7 | `r13-watches-the-standalone-task` | 7 | full | 16204 | no | narrows R13 to homeless *standalone* tasks; `create --home` |
+| 8 | `the-contract-says-when-a-link-is-made` | 5+6 | full | 7763 | no | contract/skill/help state when `depends` and `DUPLICATE` apply |
 
-All eight are drafted **full** (`openspec/README.md`'s 16 KB cap; #7 is the
-closest, 5 bytes under it) even where an item's own ruling or the prior
+All eight are drafted **full** (`openspec/README.md`'s 16 KB cap; #1 is the
+closest, 57 bytes under it) even where an item's own ruling or the prior
 options research called it *light* — every applying commit here touches
 code or tests, which the README's misclass rule redirects to full.
 
@@ -45,11 +45,13 @@ proposals themselves:
   comparison of the two files).
 - **The `link`/`show` §6.2 rows and `PROMPT.md`'s catalogue lines** —
   proposal 3's After for the `link` signature and its `PROMPT.md:222` line
-  are quoted as Before by proposal 6's Edits 1 and 4; proposal 4's Edit 1b
-  (the landed-spellings clause, quoted as proposal 1 leaves it) is
-  re-quoted as proposal 6 drops `consumes`/`produces` from it; proposal 1's
-  Edit 8 (`create`/`edit` lines) is quoted as Before by proposal 6's Edits
-  1, 2(a) and 7.
+  are quoted as Before by proposal 6's Edits 5 and 8(a); proposal 4's Edit
+  1b (the landed-spellings clause, quoted as proposal 1 leaves it) is
+  re-quoted by proposal 6's Edit 4 as it drops `consumes`/`produces` from
+  it; proposal 1's Edits 5, 6 and 8(c) (the `edit` row and the `edit`
+  catalogue line) are quoted as Before by proposal 6's Edits 1, 2(a) and 7,
+  while its Edit 8(b) (the `create` catalogue line) is quoted by proposal
+  7's Edit 5.
 - **The `ddl.sql` home comment** — proposal 5's Edit 2 appends the
   story-artifact sentences and leaves the R13 clause reading "tasks with no
   home, and reads task homes only"; proposal 7's Edit 2 Before is exactly
@@ -93,9 +95,20 @@ proposal:
   values are carried as unparsed text into the story's `dod` ("inputs: …
   outputs: …"), never turned into links.
 
-Proposals 3, 4, 6, 7 and 8 ride no version; 3, 4, 7 and 8 are independently
-landable before the bump (each says so in its own Status), while 6 wires
-the `story_artifacts` table 5 adds and so lands only after 5.
+The constant edit itself — `internal/schema/schema.go:28` and its `stampSQL`
+literal at `:40`, from 2 to 3 — is no proposal's own: it lands once, with
+proposal 5 (`stories-link-their-artifacts`, the last of the three), so
+proposals 1 and 2 add their columns and their `T_2` obligations without
+moving the constant. `T_2` is then automatic and forward-only: the first
+invocation of any verb — a read verb included — by a binary carrying
+version 3 migrates the tracker in place, there being no `migrate` command
+and no way to decline (`docs/v0-spec.md:3613`, `:3629-3630`, `:3656-3657`,
+`:3679`), so the three consequences above are taken at that moment.
+
+Proposals 3, 4, 6, 7 and 8 ride no version; 3, 4 and 8 land before the bump
+(each says so in its own Status), while 6 wires the `story_artifacts` table
+5 adds and 7 chains its `role='home'` comment edit from 5's Edit 2, so both
+land after 5 — and so after the bump.
 
 ## 4. Items with no proposal
 

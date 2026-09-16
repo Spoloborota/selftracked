@@ -168,7 +168,16 @@ story's artifacts, and the migration carries the 27 existing values into
 Named, not written; the implementation task derives the code.
 
 - `internal/schema/ddl.sql:118-129` and `:188-201` — Edits 1-2;
-  `internal/schema/schema.go:28` and `:40` take the pack's shared bump to 3.
+  `internal/schema/schema.go:28` and `:40` move to 3 through the pack's
+  shared migration, not through this proposal alone: the pack index's §3
+  names this landing as the one that carries the migration.
+- `internal/schema/ddl.sql:1` — the header line
+  `-- selftracked schema, version 2.` becomes
+  `-- selftracked schema, version 3.` with that same migration: the line is
+  version-bearing by the convention `internal/load/ddl_v1.sql:1` sets, so a
+  version-3 DDL may not keep a version-2 header. The frozen `ddl_v2.sql`
+  keeps its own version-2 line, and the scaffold golden dump's copy of the
+  header is regenerated, never hand-edited.
 - `internal/load/parse.go:52` and `internal/dump/serialize.go:70` — the
   `stories` column list loses `consumes`/`produces`; both gain a
   `story_artifacts` entry beside the `task_artifacts`/`epic_artifacts` ones,
@@ -204,7 +213,8 @@ Schema version: this change rides the S2 pack's shared bump of
 `internal/schema/schema.go:28` from 2 to 3 through the one `T_2` transform;
 it defines no version of its own.
 
-**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first).
+**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first). Corrected by R5
+on 2026-09-16 under that ratification.
 
 ## Ratification
 

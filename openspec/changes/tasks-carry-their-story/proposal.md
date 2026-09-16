@@ -346,7 +346,7 @@ migrate NULL and are attributed by hand
 Named, not written; the implementation task derives the code.
 
 - `internal/schema/ddl.sql:75-90` — the table above; `internal/schema/schema.go:28`
-  and `:40` take the pack's shared bump to 3.
+  and `:40` move to 3 with `T_2`, not alone.
 - `internal/load/parse.go:50` — the `tasks` entry of `expectedColumns` gains
   `story` after `epic`, matching the DDL column order.
 - `internal/dump/serialize.go:62` — the `tasks` table spec's column list gains
@@ -379,9 +379,9 @@ re-quotes a span this one rewrites (§17, §6.2's `create` row and its Notes,
 the `edit` row, the `show` row's key list, `PROMPT.md`'s `create` and `edit`
 catalogue lines) quotes it as this proposal's After leaves it.
 
-Schema version: this change rides the S2 pack's shared bump of
-`internal/schema/schema.go:28` from 2 to 3 through the one `T_2` transform;
-it defines no version of its own.
+Rides the pack's shared bump of `internal/schema/schema.go:28` to 3 through
+`T_2`; it defines no version of its own. Corrected by R5, 2026-09-16,
+under that ratification.
 
 **ACCEPTED 2026-09-08; not yet applied** (R5 #307 first).
 
