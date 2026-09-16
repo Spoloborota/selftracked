@@ -366,9 +366,9 @@ Named, not written; the implementation task derives the code.
   `--story` in its flag domain and refusal set, writes the column, logs the
   old→new pair as the epic edit does, and `--detach` clears it with
   `epic`.
-- `internal/verb/tasks.go:160-184` and `:338-390` — `scanTask` selects the
-  column and `showTask` prints `story:` beside the epic, with the conditional
-  `--json` key.
+- `internal/verb/tasks.go:178-196` and `internal/verb/tasks_show.go:53-104` —
+  `scanTask` selects the column and `showTask` prints `story:` beside the
+  epic, with the conditional `--json` key.
 - `test/migration/testdata/` — the one `v2/{old.sql,expected-v3.sql}` pair,
   completed with the shared migration at proposal 5; this change owns only
   its `tasks` rows.
