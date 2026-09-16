@@ -16,13 +16,15 @@ write the fact anyway — 19 of 39 `epic_criteria.evidence` cells embed a
 sha-shaped token as prose
 (`docs/research/2026-09-05-schema-column-usage.md:268-271`, re-derived
 unchanged at HEAD in `docs/research/2026-09-06-schema-items-1-3-9.md:263-268`;
-the table stands at **43 rows as of dump `5b0689593e7a`**). Prose is the
+the table stands at **43 rows as of dump `5b0689593e7a`**, the number
+`grep -c '^INSERT INTO epic_criteria ' .selftracked/dump.sql` prints at
+that anchor). Prose is the
 wrong home for it: no reader, rule or gate can find it, and the same fact
 one table over is a typed column.
 
 That column is the design this change copies rather than invents.
-`worklog.commits` (`internal/schema/ddl.sql:138`, mirrored at
-`docs/v0-spec.md:2261`) is `TEXT NOT NULL DEFAULT ''` carrying
+`worklog.commits` (`internal/schema/ddl.sql:140`, mirrored at
+`docs/v0-spec.md:2304`) is `TEXT NOT NULL DEFAULT ''` carrying
 `'<sha>..<sha>' | '<sha>' | 'legacy: <why>'`, and both of its write doors
 run one grammar-only gate, `checkCommitsShape`
 (`internal/verb/import_dates.go:145-153`, called at
@@ -67,7 +69,7 @@ deferral.
 
 Every `Before` block below was verified **unique** in its file with a
 literal count. `docs/v0-spec.md` is edited in five places, three of them
-inside the single table row at `:2840`.
+inside the single table row at `:2960`.
 
 ### Edit 1 — `docs/v0-spec.md`:2174-2175 — §5.4's DDL mirror gains the column
 
@@ -108,7 +110,7 @@ door by `checkCommitsShape`, exactly as `worklog.commits` has no CHECK
 either — one gate, one place, and rows arriving through `import` or
 `load --force` keep the same latitude they have on the worklog side.
 
-### Edit 3 — `docs/v0-spec.md`:2840 — the `criteria` row's signature cell
+### Edit 3 — `docs/v0-spec.md`:2960 — the `criteria` row's signature cell
 
 Before:
 
@@ -122,7 +124,7 @@ After:
 `criteria met SLUG SEQ --evidence E [--commits RANGE]`
 ```
 
-### Edit 4 — `docs/v0-spec.md`:2840 — the `met` sentence states the new flag
+### Edit 4 — `docs/v0-spec.md`:2960 — the `met` sentence states the new flag
 
 Before:
 
@@ -136,7 +138,7 @@ After:
 `met` is for owner-attested (non-runnable) criteria only. **`--commits` is its optional provenance cell** (amendment `criteria-carry-their-commits`): `epic_criteria.commits` mirrors `worklog.commits` exactly — §5.7's three forms, `'<sha>..<sha>' | '<sha>' | 'legacy: <why>'` — and is **shape-gated at the door by the same grammar-only check the worklog verbs run** (amendment `worklog-commits-shape-is-gated`): a non-empty value matching none of the three forms is a `usage` refusal at exit 1, with no git resolution at write time. The flag is optional, an omitted one leaves the column empty, and an empty value is never a refusal here — `--evidence` remains the required half, because a criterion is attested by a reason and only sometimes by a range. **`criteria check` never writes the column**: it records a verdict its own subprocess produced, and no commit is part of that verdict, so a `check` following a `met` leaves the cited range standing beside the evidence it rewrites. `epic show` and `show epic:SLUG` print `  commits: <value>` under the criterion line **when the column is non-empty** and print nothing when it is empty, the conditional-field convention §6.2's other show surfaces already keep. R5 does **not** read this column: resolution and reachability obligations stay on `worklog.commits`, whose population `verify` walks.
 ```
 
-### Edit 5 — `docs/v0-spec.md`:2840 — `criteria edit` resets the new column too
+### Edit 5 — `docs/v0-spec.md`:2960 — `criteria edit` resets the new column too
 
 Before:
 
@@ -179,7 +181,7 @@ After:
     `criteria check SLUG` ·
 ```
 
-### Edit 7 — `docs/v0-spec.md`:13 and the revision history's tail at `:1721`
+### Edit 7 — `docs/v0-spec.md`:13 and the revision history's tail at `:1763`
 
 The status line reads `Status: **DRAFT, revision 3.141 — for owner
 review.**`. The applier bumps it by one and appends the paragraph below;
@@ -259,7 +261,7 @@ and no Go is written in this proposal.
 
 Pack order: 2 of 8, applied after `tasks-carry-their-story`. No span this
 proposal quotes is touched by that one — `epic_criteria`'s DDL, the
-`criteria` row at `docs/v0-spec.md:2840` and the `criteria` catalogue line
+`criteria` row at `docs/v0-spec.md:2960` and the `criteria` catalogue line
 of `PROMPT.md` are disjoint from it — so every Before below is the text as
 the files carry it today.
 
@@ -277,7 +279,8 @@ proposal does not bump the version by itself and must not be applied
 outside that migration: its column is one obligation of `T_2`, not a
 migration of its own.
 
-**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first).
+**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first). Corrected by R5
+on 2026-09-16 under that ratification.
 
 ## Ratification
 

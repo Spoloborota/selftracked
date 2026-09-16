@@ -24,7 +24,11 @@ floor between the flag and the write.
 
 Counts, **as of dump `5b0689593e7a`**: 0 of 59 `artifacts` rows, 0 of 60
 `task_artifacts` rows and 0 of 29 `epic_artifacts` rows carry a non-empty
-`note`. The divergence has only grown in row count since the research
+`note`; the totals are what `grep -c '^INSERT INTO artifacts '
+.selftracked/dump.sql` prints, and the same count over `task_artifacts` and
+`epic_artifacts`, the zeros following from the door — every insert named
+above omits the column.
+The divergence has only grown in row count since the research
 anchor and is unchanged in kind — zero by omission at the door, not by any
 rule.
 
@@ -73,7 +77,7 @@ change.
 Every `Before` block below was verified **unique** in its file with
 `grep -F -c`.
 
-### Edit 1 — `docs/v0-spec.md:2838` — the `link` row's signature
+### Edit 1 — `docs/v0-spec.md:2958` — the `link` row's signature
 
 Before:
 
@@ -91,7 +95,7 @@ The signature spells the flag `[--note]`, without a metavariable, matching
 the `rel add … [--note]` row directly above it (`docs/v0-spec.md:2837`);
 `PROMPT.md` keeps its own `[--note N]` house spelling (Edit 4).
 
-### Edit 2 — `docs/v0-spec.md:2838` — the `link` row's description
+### Edit 2 — `docs/v0-spec.md:2958` — the `link` row's description
 
 Before:
 
@@ -120,15 +124,15 @@ archived marked `(role, archived)`, the link's `note` appended after the parenth
 ```
 
 The line is rendered from one SQL expression shared by `show <task-ref>`,
-`show epic:SLUG` and `epic show` (`internal/verb/tasks.go:334-336`), so
+`show epic:SLUG` and `epic show` (`internal/verb/tasks_show.go:49-51`), so
 text and `--json` change together and no fourth JSON key is added: the
 existing `artifacts[]` strings carry the note inline. The **reverse**
-lookup (`show <artifact-ref>`, `internal/verb/tasks.go:602,607`) is
+lookup (`show <artifact-ref>`, `internal/verb/tasks_show.go:316,321`) is
 deliberately untouched — it lists a role per linked task or epic and a
 per-link note repeated down that list would restate what each task's own
 `show` already prints.
 
-### Edit 4 — `PROMPT.md:222` and its two mirrors — the `link` catalogue line
+### Edit 4 — `PROMPT.md:225` and its two mirrors — the `link` catalogue line
 
 The three tracked copies are byte-identical over this region — `PROMPT.md`,
 the scaffold source `internal/scaffold/templates/PROMPT.md` and the scaffold
@@ -149,7 +153,7 @@ After:
 ```
 
 `[--note N]` is the spelling the `rel add` line immediately above already
-uses in these two files (`PROMPT.md:220`). No sentence of the working
+uses in these two files (`PROMPT.md:223`). No sentence of the working
 contract is added: the flag is optional, its meaning is the one the
 catalogue's other `--note` flags carry, and the contract's verb catalogue
 lists signatures rather than explaining each flag.
@@ -161,7 +165,7 @@ lists signatures rather than explaining each flag.
 it by **one** — 3.142 if this is the next amendment applied, otherwise the
 next free number — and writes that same number in both places below.
 
-Before (the running paragraph's tail, `docs/v0-spec.md:1721`; this anchor is
+Before (the running paragraph's tail, `docs/v0-spec.md:1763`; this anchor is
 the whole Before and is unique in the file):
 
 ```
@@ -208,11 +212,11 @@ so the implementing task does not re-derive them. No Go is written here.
   and writes it in the `INSERT INTO artifacts` at `:406`. The `SELECT`
   branch at `:398-401` returns the existing id **unchanged**: an already
   registered artifact keeps its note.
-- `internal/verb/tasks.go:334-336` — `artifactLineSQL` appends
+- `internal/verb/tasks_show.go:49-51` — `artifactLineSQL` appends
   `' — ' || l.note` when `l.note <> ''`, after the role parenthesis. One
-  expression serves `showTask` (`:386`), `showEpic` (`:470`) and `epic
+  expression serves `showTask` (`:101`), `showEpic` (`:185`) and `epic
   show`'s JSON section (`internal/verb/epics.go:333-334`); its doc comment
-  at `:330-333` is updated to state the new shape.
+  at `:45-48` is updated to state the new shape.
 - `internal/verb/artifacts.go` and `internal/verb/tasks.go` tests, plus
   `docs/v0-test-design.md` — one new case row covering the flag's four
   legs (link-table note written; `artifacts.note` written on creation and
@@ -242,7 +246,7 @@ until the next critic-ledger plugin release (**#277**).
 Pack order: 3 of 8, applied after `criteria-carry-their-commits`; nothing
 pack members 1 and 2 touch is quoted here. It lands **before**
 `link-and-show-take-a-story-reference`, which re-quotes the `link` signature
-(`docs/v0-spec.md:2838`) and the `PROMPT.md:222` catalogue line as Edits 1
+(`docs/v0-spec.md:2958`) and the `PROMPT.md:225` catalogue line as Edits 1
 and 4 leave them — `--role R [--note]` and `--role R [--note N]`.
 
 The ruling and `docs/research/2026-09-06-schema-items-1-3-9.md:241-255`
@@ -260,7 +264,8 @@ the pack index; this one adds, drops and alters no column and therefore
 neither needs nor blocks that migration, and can be applied before or after
 it.
 
-**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first).
+**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first). Corrected by R5
+on 2026-09-16 under that ratification.
 
 ## Ratification
 

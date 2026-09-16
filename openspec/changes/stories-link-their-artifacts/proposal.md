@@ -14,9 +14,10 @@ applies immediately after this one.
 them and `show` echoes them back, no rule, close condition or `prime` field
 reads them, and they restate what `dod` and the worklog already say
 (`docs/research/2026-09-05-schema-column-usage.md:105-106`, divergence 7 at
-`:220-222`, item 4 at `:253-255`). They are also half-used: as of dump
-`167271933b18`, 26 of 87 stories carry a non-empty `consumes`, 27 a
-non-empty `produces`, and **27 carry either**.
+`:220-222`, item 4 at `:253-255`). They are also half-used: 26 of 79
+stories carry a non-empty `consumes` and 27 a non-empty `produces`
+(`docs/research/2026-09-05-schema-column-usage.md:105-106`, at that
+document's own anchor).
 
 Meanwhile §17 defers **story-level artifact links**
 (`docs/v0-spec.md:5034`) and `internal/schema/ddl.sql:198-201` records the
@@ -138,7 +139,7 @@ preupdate-hook auto-events · `story move`/
 review.**`; the applier takes the **next free** revision number and writes
 the same number at line 13 and in the paragraph below.
 
-Before (the running paragraph's tail, `docs/v0-spec.md:1721`; this anchor is
+Before (the running paragraph's tail, `docs/v0-spec.md:1763`; this anchor is
 the whole Before and is unique in the file, whatever revision the previously
 applied pack member left in front of it):
 

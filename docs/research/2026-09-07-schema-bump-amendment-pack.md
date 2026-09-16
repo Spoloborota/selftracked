@@ -8,7 +8,8 @@ the next schema version") and task **#292**, whose worklog now reads "All
 ten items are now ruled" after eight rulings recorded there 2026-09-07.
 
 Counts below are as of dump `192fd901f5a2` (`git log -1 --format=%H --
-.selftracked/dump.sql`, which equals HEAD at drafting). Method: read-only —
+.selftracked/dump.sql`, which equals HEAD at drafting) — except section 1's
+**bytes** column, which `wc -c` measured at commit `65eda00`. Method: read-only —
 `selftracked show 292`/`epic show schema-review` (read verbs only),
 `wc -c`/`grep`/`python3` over the eight `openspec/changes/` proposals and
 the repository, and `git log` for the dump anchor. No `sqlite3`, no write

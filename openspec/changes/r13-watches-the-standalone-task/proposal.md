@@ -6,7 +6,7 @@ and the revision history, plus `PROMPT.md` with its two mirrors and
 `docs/migration-guide.md`. Applying it also touches
 `internal/verify/rules_fs.go`, `internal/verb/tasks.go`, their tests and
 `docs/v0-test-design.md` (see **Code obligations** and **Status**). No
-schema change: `tasks.epic` and the whole link machinery exist today.
+schema object moves: the `ddl.sql` edit is a version-3 DDL comment.
 
 ## Rationale
 
@@ -103,7 +103,7 @@ After:
 -- seats a home at the door. A story's inputs and outputs
 ```
 
-### Edit 3 — `docs/v0-spec.md:2829` — the `create` row's signature
+### Edit 3 — `docs/v0-spec.md:2949` — the `create` row's signature
 
 Before (after `tasks-carry-their-story` Edit 4, which adds `[--story SID]`
 to this signature):
@@ -118,7 +118,7 @@ After:
 `create --title T [--status OPEN\|IN-REVIEW\|NEEDS-TRIAGE (default NEEDS-TRIAGE)] [--note N] [--epic SLUG] [--story SID] [--label] [--home CLASS[@SCOPE]:RELPATH] [--json]`
 ```
 
-### Edit 4 — `docs/v0-spec.md:2829` — the `create` row's notes
+### Edit 4 — `docs/v0-spec.md:2949` — the `create` row's notes
 
 Before (after `tasks-carry-their-story` Edit 4b, which appends its `--story`
 sentence at this cell's end; the span below is that sentence's tail with the
@@ -134,7 +134,7 @@ After:
 the pair is stored as `(epic, story)` against `stories(epic, id)`. **`--home` seats the new task's `home` link in the same transaction** (amendment `r13-watches-the-standalone-task`): the value is an artifact reference in §4's `CLASS[@SCOPE]:RELPATH` form and the flag is exactly `link <new id> <ref> --role home` run inside `create`'s own write — the same door, the same existence check, the same refusals in the same order, so an unregistered class, a dangling non-ephemeral path or a glyph the projection escapes refuses the **whole** `create` and no task row lands. It is optional and changes nothing for a caller who omits it. The transaction writes both events, the `create` row and the `link` row, so the trail is the one the two-step door already produces. It exists for the class R13 still watches — a task with no epic, which by definition has no epic trail to carry its narrative. |
 ```
 
-### Edit 5 — `PROMPT.md:206-207` and its two mirrors — the `create` line
+### Edit 5 — `PROMPT.md:209-210` and its two mirrors — the `create` line
 
 `PROMPT.md`, `internal/scaffold/templates/PROMPT.md` and
 `internal/scaffold/testdata/golden/PROMPT.md` are byte-identical (`diff`
@@ -193,7 +193,7 @@ epic's trail; `link <id> class@scope:relpath --role home` retires the
 flagged ones row by row.
 ```
 
-### Edit 7 — `docs/v0-spec.md:13` and `:1721` — the revision history
+### Edit 7 — `docs/v0-spec.md:13` and `:1763` — the revision history
 
 The status line reads `Status: **DRAFT, revision 3.141 — for owner
 review.**` and the running paragraph ends `epic \`stabilization\`) (rev

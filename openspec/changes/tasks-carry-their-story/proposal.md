@@ -13,7 +13,7 @@ anchor name a story id (`S<n>`) in title or note and **33 carry no epic at
 all**, so the reference resolves against nothing
 (`docs/research/2026-09-05-schema-column-usage.md:183-187`; the `tasks`
 inventory row for `epic` at `:86`). The gap is still growing rather than a
-closed artefact of one past session: as of dump `5b0689593e7a` the table
+closed artefact of one past session: as of dump `0294ab13ec82` the table
 carries 27 rows more than that anchor, three of them naming a story in
 prose (`docs/research/2026-09-06-schema-items-1-3-9.md:33-42`).
 
@@ -155,7 +155,7 @@ After:
 preupdate-hook auto-events · story-level artifact links · `story move`/
 ```
 
-### Edit 4 — `docs/v0-spec.md:2829` — §6.2, the `create` row's signature
+### Edit 4 — `docs/v0-spec.md:2949` — §6.2, the `create` row's signature
 
 Before:
 
@@ -169,7 +169,7 @@ After:
 `create --title T [--status OPEN\|IN-REVIEW\|NEEDS-TRIAGE (default NEEDS-TRIAGE)] [--note N] [--epic SLUG] [--story SID] [--label] [--json]`
 ```
 
-### Edit 4b — `docs/v0-spec.md:2829` — §6.2, the `create` row's Notes
+### Edit 4b — `docs/v0-spec.md:2949` — §6.2, the `create` row's Notes
 
 Before (the cell's closing sentence, unique with its cell terminator):
 
@@ -183,7 +183,7 @@ After:
 erased outright by the first later `set-status` without `--note`. **`--story SID` attributes the task to a story of its epic** (amendment `tasks-carry-their-story`): `SID` is epic-scoped, so `--story` without an epic on the same command is a `usage` refusal at exit 1, checked before the insert; the pair is stored as `(epic, story)` against `stories(epic, id)`. |
 ```
 
-### Edit 5 — `docs/v0-spec.md:2836` — §6.2, the `edit` row's signature
+### Edit 5 — `docs/v0-spec.md:2956` — §6.2, the `edit` row's signature
 
 Before:
 
@@ -197,7 +197,7 @@ After:
 `edit <ref> [--title] [--goal] [--note] [--append-note] [--dod] [--consumes] [--produces] [--epic SLUG\|--detach] [--story SID]`
 ```
 
-### Edit 6 — `docs/v0-spec.md:2836` — §6.2, the `edit` row's flag domains
+### Edit 6 — `docs/v0-spec.md:2956` — §6.2, the `edit` row's flag domains
 
 Before:
 
@@ -254,7 +254,7 @@ After (b):
 the five JSON keys are `dup_of`, `story`, `dod`, `consumes`, `produces`, and
 ```
 
-### Edit 8 — `PROMPT.md:181-182`, `:206-207` and `:208-209` — the working contract
+### Edit 8 — `PROMPT.md:181-182`, `:209-210` and `:211-212` — the working contract
 
 Each Before below is unique in `PROMPT.md`, and the identical edit applies to
 **all three tracked copies** — `PROMPT.md`, its scaffold source
@@ -317,7 +317,7 @@ review.**`; the applier takes the **next free** revision number (3.142 if
 this is the next amendment applied, otherwise the next one free after the
 rest of the S2 pack) and writes the same number in both places.
 
-Before (the running paragraph's tail, `docs/v0-spec.md:1721`; this anchor is
+Before (the running paragraph's tail, `docs/v0-spec.md:1763`; this anchor is
 the whole Before and is unique in the file):
 
 ```
@@ -358,9 +358,9 @@ Named, not written; the implementation task derives the code.
 - `internal/verb/tasks.go:185-200` — `create` gains the `--story` flag, the
   no-epic `usage` refusal, and the column in its INSERT; the `create` event
   detail is unchanged.
-- `internal/verb/tasks.go:1655` and `:1839` — the `edit` task branch gains
+- `internal/verb/tasks_edit.go:216` and `:442` — the `edit` task branch gains
   `--story` in its flag domain and refusal set, writes the column, logs the
-  old→new pair as the epic edit does, and `--detach` clears `story` with
+  old→new pair as the epic edit does, and `--detach` clears it with
   `epic`.
 - `internal/verb/tasks.go:160-184` and `:338-390` — `scanTask` selects the
   column and `showTask` prints `story:` beside the epic, with the conditional

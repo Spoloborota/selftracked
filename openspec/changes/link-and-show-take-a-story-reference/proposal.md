@@ -33,7 +33,7 @@ applies immediately before this one; nothing from it is restated here.
 
 ## Inline delta
 
-### Edit 1 — `docs/v0-spec.md:2836` — §6.2, the `edit` row's signature
+### Edit 1 — `docs/v0-spec.md:2956` — §6.2, the `edit` row's signature
 
 Before (this fragment survives `tasks-carry-their-story` unchanged — its
 Edit 5 appends `[--story SID]` after the span quoted here):
@@ -48,7 +48,7 @@ After:
 [--append-note] [--dod]
 ```
 
-### Edit 2 — `docs/v0-spec.md:2836` — §6.2, the `edit` row's story branch
+### Edit 2 — `docs/v0-spec.md:2956` — §6.2, the `edit` row's story branch
 
 Two spans in the same cell. The first survives `tasks-carry-their-story`
 unchanged — its Edit 6 rewrites the same sentence but keeps the story
@@ -109,7 +109,7 @@ After:
 the story fields are two `  LABEL: VALUE` lines, `dod` and `blocked`, labelled with their own column names, in the schema's column order, **above** the episode list, and the story's artifacts print between them and the episodes under the same `  artifacts:` heading, form and ordering the task and epic lookups use; the JSON keys are `dup_of`, `story`, `dod`, `blocked` and `artifacts`, the last carried only when the story has a link, and
 ```
 
-### Edit 5 — `docs/v0-spec.md:2838` — §6.2, the `link` row takes a story
+### Edit 5 — `docs/v0-spec.md:2958` — §6.2, the `link` row takes a story
 
 Before (after `link-carries-a-note`, whose Edit 1 adds `[--note]` to this
 signature):
@@ -124,7 +124,7 @@ After:
 `link <id\|epic:SLUG\|epic:SLUG/SID> <class[@scope]:relpath> --role R [--note]` · `unlink …`
 ```
 
-### Edit 5b — `docs/v0-spec.md:2838` — §6.2, the `link` row's Notes
+### Edit 5b — `docs/v0-spec.md:2958` — §6.2, the `link` row's Notes
 
 Before (the cell's closing sentence, unique with its cell terminator; the
 clause `link-carries-a-note` Edit 2 adds sits at the cell's head and is not
@@ -202,7 +202,7 @@ After:
 [--dod D]
 ```
 
-### Edit 8 — `PROMPT.md:222` and `:224`, and its two mirrors — the `link` lines
+### Edit 8 — `PROMPT.md:225` and `:227`, and its two mirrors — the `link` lines
 
 Before (a) (after `link-carries-a-note` Edit 4, which adds `[--note N]`):
 
@@ -283,18 +283,18 @@ Named, not written; the implementation task derives the code.
   `editStory` branch at `:1736-1775` — `--consumes`/`--produces` leave the
   flag set, the usage string, the story branch's given-set and its event
   detail; `--title`/`--dod` remain.
-- `internal/verb/tasks.go:490-510` and `storyFields` at `:578-582` — `show`
-  prints `dod` alone plus the story's artifacts, reusing the artifact reader
-  the task/epic branch uses.
+- `internal/verb/tasks_show.go:207-244` and `storyFields` at `:293-302` —
+  `show` prints `dod` alone plus the story's artifacts, reusing the artifact
+  reader the task/epic branch uses.
 - `internal/verb/artifacts.go` — `link`/`unlink` resolve a story reference
   and write/delete `story_artifacts`; the `link`/`unlink` events carry the
   story entity §4 spells.
 - `internal/verb/epics.go:324-340` — `epic show` gains the per-story
   artifacts lines beside the existing epic-level section.
-- `internal/verb/import.go:160`, `import_insert.go:877`,
-  `import_mdtable.go:404,475` — the md-table `stories` section drops the two
-  columns from its recognized set and its INSERT; a story-artifacts section
-  is out of scope here.
+- `internal/verb/import.go:160`, `internal/verb/import_insert.go:877`,
+  `internal/verb/import_mdtable.go:404,475` — the md-table `stories` section
+  drops the two columns from its recognized set and its INSERT; a
+  story-artifacts section is out of scope here.
 - `docs/v0-test-design.md` — new cases for the story branch of
   `link`/`unlink`/`show` and for `epic show`, and these rows amended in
   place beside Edit 10: amended: `TC-EPIC-178` (`:1762`) — the two flags
@@ -329,7 +329,8 @@ to 3, so it lands only after that proposal. The spec's revision-history
 entry covering both halves is that proposal's Edit 4; this change adds no
 entry of its own.
 
-**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first).
+**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first). Corrected by R5
+on 2026-09-16 under that ratification.
 
 ## Ratification
 

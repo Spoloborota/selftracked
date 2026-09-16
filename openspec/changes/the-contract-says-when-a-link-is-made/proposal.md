@@ -27,11 +27,14 @@ ruling and redeclared **full** here for the reason **Status** gives; task
 Evidence: `docs/research/2026-09-05-schema-column-usage.md:189-190,204-206`
 and `docs/research/2026-09-07-duplicate-mechanism-options.md:117-129`. As of dump
 `5b0689593e7a`: 302 tasks, 0 DUPLICATE, 0 `dup_of`; 27 `task_links` rows,
-all `relates`, 0 `depends`/`supersedes`/`duplicates`.
+all `relates`, 0 `depends`/`supersedes`/`duplicates` — counted over
+`.selftracked/dump.sql` with `grep -c "^INSERT INTO tasks "`,
+`grep -c "^INSERT INTO task_links "` and the same greps narrowed by the
+status and link-type literals.
 
 ## Inline delta
 
-### Edit 1 — `PROMPT.md:220-221` — the `rel` line
+### Edit 1 — `PROMPT.md:223-224` — the `rel` line
 
 Before:
 
@@ -53,7 +56,7 @@ After:
 >     then closed `WONT-DO` or `DONE` in the same pass.
 > ```
 
-### Edit 2 — `PROMPT.md:214-215` — the `set-status` line
+### Edit 2 — `PROMPT.md:217-218` — the `set-status` line
 
 Before:
 
@@ -72,7 +75,7 @@ After:
 >     always the older task; `reopen` clears the status and the link.
 > ```
 
-### Edit 3 — `PROMPT.md:269-270` — the `DUPLICATE` entry
+### Edit 3 — `PROMPT.md:274-275` — the `DUPLICATE` entry
 
 The two lines are continuation lines of the `**Tasks:**` bullet and carry a
 **two-space indent**, which the Before reproduces exactly.
@@ -141,7 +144,7 @@ Named, not written; no Go is written in this proposal.
 - `internal/verb/relations.go:37` — `rel add`'s `Usage` string keeps its
   signature and gains one clause naming the when-rule: `depends` is
   ordering (`v_ready` honours it), never `after #NNN` prose in a note.
-- `internal/verb/tasks.go:934` — `set-status`'s `Usage` string gains the
+- `internal/verb/tasks_status.go:23` — `set-status`'s `Usage` string gains the
   matching clause: a task restating an OLDER open task is `DUPLICATE
   --dup-of <older>`, never a note reading `same as #N`.
 - `internal/scaffold/content_test.go:176-181` — the `SKILL.md` block of
@@ -171,12 +174,13 @@ next plugin release (#277). Task **#299** (epic `prior-alignment`) measures
 the rule's effect.
 
 Pack order: 8 of 8, applied after `r13-watches-the-standalone-task`. No
-earlier pack member edits `PROMPT.md:214-215`, `:220-221` or `:269-270`, or
+earlier pack member edits `PROMPT.md:217-218`, `:223-224` or `:274-275`, or
 the skill, so every Before is the text those files carry today. This
 proposal rides **no** schema version: the pack's bump to 3 carries no edit
 from it.
 
-**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first).
+**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first). Corrected by R5
+on 2026-09-16 under that ratification.
 
 ## Ratification
 

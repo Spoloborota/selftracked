@@ -11,7 +11,7 @@ schema change: every column it reads exists today.
 Three columns the tracker writes on every story close have no reader at
 all. `story done` **requires** `--gate`
 (`internal/verb/stories.go:390-397`, the door refusing a blank one) and
-71 of 79 stories carry a gate value, yet no verb surfaces it — the
+71 of 132 `worklog` rows carry a gate value, yet no verb surfaces it — the
 evidence pointer this project's own convention leans on ("a worklog
 `gate` or `review` entry cites the file that holds the evidence") is
 reachable only through raw SQL against `.selftracked/db.sqlite`, which
@@ -86,7 +86,7 @@ After:
 the story fields are four `  LABEL: VALUE` lines labelled with their own column names, in the schema's column order, **above** the episode list; the six JSON keys are `dup_of`, `story`, `dod`, `consumes`, `produces`, `blocked`, and
 ```
 
-### Edit 2 — `docs/v0-spec.md:2839` — the `epic` row's closing sentence
+### Edit 2 — `docs/v0-spec.md:2959` — the `epic` row's closing sentence
 
 Before:
 
@@ -100,7 +100,7 @@ After:
 `epic list` does **not**, a listing naming entities while the detail lives on a show verb. `epic show`'s `worklog` and `stories` sections carry the same two additions as `show`'s (amendment `show-prints-the-gate-and-the-block`): a `worklog:` line gains ` gate: <value>` and ` review: <value>` when non-empty, and a `stories:` line gains ` blocked: <value>` when non-empty. The two verbs read the same rows and must not disagree about which of them are legible; the section's composed line is what `--json` carries there, that arm being an array of strings.
 ```
 
-### Edit 3 — `docs/v0-spec.md:13` and `:1721` — the revision history
+### Edit 3 — `docs/v0-spec.md:13` and `:1763` — the revision history
 
 The status line reads `Status: **DRAFT, revision 3.141 — for owner
 review.**` and the running paragraph ends `epic \`stabilization\`) (rev
@@ -167,22 +167,22 @@ revision.
 Recorded so the implementation task does not re-derive them; **not**
 authorized until ratification, and no Go is written here.
 
-- `internal/verb/tasks.go:535-541` — the `storyEpisode` struct gains
+- `internal/verb/tasks_show.go:250-256` — the `storyEpisode` struct gains
   `Gate` and `Review` string fields, both `json:",omitempty"` like
   `Commits` and `Note`, so an empty value carries no key.
-- `internal/verb/tasks.go:548-552` — `storyEpisodes`'s `SELECT seq, date,
+- `internal/verb/tasks_show.go:263-266` — `storyEpisodes`'s `SELECT seq, date,
   state, commits, note FROM worklog …` gains `gate` and `review`, with
   the matching `Scan` targets.
-- `internal/verb/tasks.go:492-495` — `showStory`'s `SELECT title, status,
+- `internal/verb/tasks_show.go:207-211` — `showStory`'s `SELECT title, status,
   dod, consumes, produces FROM stories …` gains `blocked`.
-- `internal/verb/tasks.go:578-587` — `storyFields` gains `blocked` as a
+- `internal/verb/tasks_show.go:293-302` — `storyFields` gains `blocked` as a
   fourth pair, **after** `produces`: the schema's own column order
   (`internal/schema/ddl.sql`, the `stories` table), which is the order
   `show-surfaces-what-the-row-stores` fixed for these lines. It inherits
   that function's two properties unchanged — printed only when non-empty,
   and unclipped — so no printing code in `showStory` changes and the
   fields stay above the episode list.
-- `internal/verb/tasks.go:524-527` — the episode print gains the two
+- `internal/verb/tasks_show.go:239-242` — the episode print gains the two
   suffixes, each emitted only when its value is non-empty, both passed
   through `textrules.EscapeInvisible` exactly as `Commits` and `Note` are
   (§11.1's escape rule names `show` among its sinks).
@@ -222,7 +222,8 @@ stays at `Version = 2`; the pack's schema-touching proposals ride the
 bump to 3 through the shared migration `T_2`, coordinated by the pack
 index, and this one is independent of it.
 
-**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first).
+**ACCEPTED 2026-09-08; not yet applied** (R5 #307 first). Corrected by R5
+on 2026-09-16 under that ratification.
 
 ## Ratification
 
