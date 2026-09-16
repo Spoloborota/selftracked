@@ -209,11 +209,12 @@ Named, not written; the implementation task derives the code.
   revision it is then read against — its revision 2 took the consequential
   edits of twenty amendments at once
   (`docs/v0-entity-state-reference.md:23-30`) — so the pack names the cells
-  it falsifies rather than patching them proposal by proposal. Four go
+  it falsifies rather than patching them proposal by proposal. Five go
   stale when the pack lands: R13's predicate (`:2395`), the story's
   `consumes`/`produces` (`:1795`, `:1799`), the **conventional**
-  task↔story correlation (`:1919-1925`), and the two deferrals proposals 1
-  and 5 lift from the list at `:4257`.
+  task↔story correlation (`:1919-1925`), the two deferrals proposals 1
+  and 5 lift from the list at `:4257`, and the `epic_criteria` attribute
+  enumeration (`:1626-1628`), which lacks proposal 2's `commits`.
 
 ## Status
 

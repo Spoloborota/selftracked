@@ -1,8 +1,8 @@
 # Change: the link door carries a note
 
 Target: `docs/v0-spec.md` §6.2 — the `link` row's signature and its
-description, the `show` row's forward-lookup line — plus the revision
-history. Applying it also touches `PROMPT.md` and its generated mirror
+description, the `show` row's forward-lookup line — §14's privacy list,
+plus the revision history. Applying it also touches `PROMPT.md` and its generated mirror
 `internal/scaffold/templates/PROMPT.md`, `internal/verb/artifacts.go` and
 `internal/verb/tasks.go` (see **Status** and **Code obligations**). No DDL
 change, no `schema_version` bump, no migration.
@@ -182,6 +182,22 @@ After:
 `epic_criteria.commits`'s `legacy:` text, artifact-link notes, DoD,
 ```
 
+### Edit 4c — `docs/v0-spec.md:4779` — §14's copy of the same list
+
+The same surface joins the spec's copy of that inventory in the same
+landing. Before (after `criteria-carry-their-commits` Edit 6c):
+
+```
+  commands, `epic_criteria.commits`'s `legacy:` text, DoD,
+```
+
+After:
+
+```
+  commands, `epic_criteria.commits`'s `legacy:` text,
+  artifact-link notes, DoD,
+```
+
 ### Edit 5 — the revision history
 
 `docs/v0-spec.md:13` reads
@@ -207,7 +223,7 @@ fully unreachable columns in the schema. `link` gains an optional
 `--note`, written to the link row always and to `artifacts.note` only when
 that call creates the artifact row, and `show`'s forward artifact line
 prints a non-empty note after the role. No column, constraint or schema
-version changes (`link-carries-a-note`, §6.2; task **#292**, epic
+version changes (`link-carries-a-note`, §6.2, §14; task **#292**, epic
 `schema-review`) (rev: next free) → this revision.
 ```
 
@@ -268,7 +284,8 @@ cap); review tier: FULL (schema object) — the critic round is postponed
 until the next critic-ledger plugin release (**#277**).
 
 Pack order: 3 of 8, applied after `criteria-carry-their-commits`; nothing
-pack members 1 and 2 touch is quoted here. It lands **before**
+pack member 1 touches is quoted here, and Edits 4b and 4c quote the two
+privacy lists as member 2 leaves them. It lands **before**
 `link-and-show-take-a-story-reference`, which re-quotes the `link` signature
 (`docs/v0-spec.md:2958`) and the `PROMPT.md:225` catalogue line as Edits 1
 and 4 leave them — `--role R [--note]` and `--role R [--note N]`.

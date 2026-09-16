@@ -1,7 +1,8 @@
 # Change: criteria carry their commits
 
 Target: `docs/v0-spec.md` §5.4 (the `epic_criteria` DDL mirror), §6.2 (the
-`criteria` verb row) and the revision history; `internal/schema/ddl.sql`;
+`criteria` verb row), §14 (the privacy list) and the revision history;
+`internal/schema/ddl.sql`;
 `PROMPT.md` and its template mirror
 `internal/scaffold/templates/PROMPT.md`. Applying it also touches
 `internal/verb/criteria.go`, `internal/verb/epics.go`, the dump/loader
@@ -68,7 +69,7 @@ deferral.
 ## Inline delta
 
 Every `Before` block below was verified **unique** in its file with a
-literal count. `docs/v0-spec.md` is edited in five places, three of them
+literal count. `docs/v0-spec.md` is edited in six places, three of them
 inside the single table row at `:2960`.
 
 ### Edit 1 — `docs/v0-spec.md`:2217-2218 — §5.4's DDL mirror gains the column
@@ -203,6 +204,23 @@ and user-authored fields (criteria commands,
 `epic_criteria.commits`'s `legacy:` text, DoD,
 ```
 
+### Edit 6c — `docs/v0-spec.md:4779` — §14's copy of the privacy inventory
+
+§14 carries the same list, and the column joins it in this landing on Edit
+6b's grounds. The Before is unique in the file.
+
+Before:
+
+```
+  commands, DoD,
+```
+
+After:
+
+```
+  commands, `epic_criteria.commits`'s `legacy:` text, DoD,
+```
+
 ### Edit 7 — `docs/v0-spec.md`:13 and the revision history's tail at `:1763`
 
 The status line reads `Status: **DRAFT, revision 3.141 — for owner
@@ -234,7 +252,7 @@ gate — written by `criteria met --commits`, cleared with `met` and
 printed by `epic show` when set. The migration adds it empty: the tokens
 already embedded in evidence prose are not parsed, a later manual pass
 citing them instead. R5's population is unchanged
-(`criteria-carry-their-commits`, §5.4, §6.2; task **#292**, epic
+(`criteria-carry-their-commits`, §5.4, §6.2, §14; task **#292**, epic
 `schema-review`) (rev: next free) → this revision.
 ```
 

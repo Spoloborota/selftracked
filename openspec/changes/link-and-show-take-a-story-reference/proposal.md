@@ -187,23 +187,27 @@ After (a):
   goals, DoD, artifact-link notes, worklog notes, resolutions,
 ```
 
-Before (b), `docs/v0-spec.md:4780`:
+Before (b), `docs/v0-spec.md:4780`, after `link-carries-a-note` Edit 4c.
+That list already names artifact-link notes — Edit 4c added them with the
+door that writes them, and `criteria-carry-their-commits` Edit 6c added
+`epic_criteria.commits` before it — so this landing only drops the two
+columns:
 
 ```
-consumes/produces) that may contain local paths if written carelessly
+  artifact-link notes, DoD,
+  consumes/produces) that may contain local paths if written carelessly
 ```
 
 After (b):
 
 ```
-artifact-link notes) that may contain local paths if written carelessly
+  artifact-link notes, DoD)
+  that may contain local paths if written carelessly
 ```
 
-Before (b2), `PROMPT.md:405` (three copies). That list already names
-artifact-link notes — `link-carries-a-note` Edit 4b added them with the
-door that writes them, and `criteria-carry-their-commits` Edit 6b added
-`epic_criteria.commits` before it — so this landing only drops the two
-columns:
+Before (b2), `PROMPT.md:405` (three copies). The same holds for this copy
+of the list, through `link-carries-a-note` Edit 4b and
+`criteria-carry-their-commits` Edit 6b:
 
 ```
 artifact-link notes, DoD,
@@ -323,8 +327,9 @@ naming a `stories` column (`--title`, `--dod`)
 
 Named, not written; the implementation task derives the code.
 
-- `internal/verb/tasks.go:88,1501,1512,1579,1631,1650,1717` and the
-  `editStory` branch at `:1736-1775` — `--consumes`/`--produces` leave the
+- `internal/verb/tasks_edit.go:61-62,72-73,93,140-141,191-192,209-212`, the
+  story branch (`editStoryFields`, `editStory`) at `:274-351` and the flag
+  names at `internal/verb/tasks.go:90-91` — `--consumes`/`--produces` leave the
   flag set, the usage string, the story branch's given-set and its event
   detail; `--title`/`--dod` remain.
 - `internal/verb/tasks_show.go:207-244` and `storyFields` at `:293-302` —
@@ -364,7 +369,8 @@ next critic-ledger plugin release (**#277**).
 
 Pack order: 6 of 8, applied after `stories-link-their-artifacts`. Edits 1,
 2(a) and 7 quote their Before as `tasks-carry-their-story` (order 1) leaves
-it; Edits 5 and 8 as `link-carries-a-note` (order 3) leaves it; Edit 4 as
+it; Edits 5 and 8 as `link-carries-a-note` (order 3) leaves it; Edits
+6(b) and 6(b2) as orders 2 and 3 together leave them; Edit 4 as
 orders 1 and 4 together leave it. Every other Before is the text its file
 carries today, `stories-link-their-artifacts` (order 5) touching no §6.2
 row, no §14 span and no `PROMPT.md` line quoted here.

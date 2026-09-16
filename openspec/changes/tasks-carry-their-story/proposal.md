@@ -2,7 +2,8 @@
 
 Target: `internal/schema/ddl.sql` and its §5.5 mirror in `docs/v0-spec.md`,
 §11.2 (the stated limitation), §17 (the deferral bullet), §6.2's `create`,
-`edit` and `show` rows, `PROMPT.md` with its scaffold mirror, plus the
+`edit` and `show` rows, `PROMPT.md` with its scaffold mirror,
+`docs/v0-test-design.md`, plus the
 revision history. Applying it also touches verb, dump and load code and
 their tests (see **Code obligations** and **Status**).
 
@@ -358,9 +359,9 @@ Named, not written; the implementation task derives the code.
   the v2 `tasks` column list and the `T_2` step appending a NULL `story`
   to every `tasks` row, and nothing else.
   `internal/load/steps_v1.go:48` stays frozen.
-- `internal/verb/tasks.go:185-200` — `create` gains the `--story` flag, the
-  no-epic `usage` refusal, and the column in its INSERT; the `create` event
-  detail is unchanged.
+- `internal/verb/tasks_create.go:26-32,48-51` — `create` gains the
+  `--story` flag, the no-epic `usage` refusal, and the column in its INSERT;
+  the `create` event detail is unchanged.
 - `internal/verb/tasks_edit.go:216` and `:442` — the `edit` task branch gains
   `--story` in its flag domain and refusal set, writes the column, logs the
   old→new pair as the epic edit does, and `--detach` clears it with
@@ -387,7 +388,8 @@ re-quotes a span this one rewrites (§17, §6.2's `create` row and its Notes,
 the `edit` row, the `show` row's key list, `PROMPT.md`'s `create` and `edit`
 catalogue lines) quotes it as this proposal's After leaves it.
 
-Rides the pack's shared bump of `internal/schema/schema.go:28` to 3 through
+Rides the shared bump the pack index coordinates,
+`internal/schema/schema.go:28` to 3 through
 `T_2`; it defines no version of its own. Corrected by R5, 2026-09-16,
 under that ratification.
 
