@@ -155,6 +155,20 @@ future rounds, not a finding about this pack. Its placement in those notes
 is the owner's act; it is named here only so the owner knows it exists and
 awaits that placement.
 
+Signed 2026-09-16. The owner ratified NB-401, NB-402, NB-403 and NB-405
+as accepted residue in one act, and ordered NB-404 corrected rather than
+ratified. The correction landed as a single-id batch, `f3c25b8`, which
+re-points the citation pair to the exact spans of the two functions it
+names, `internal/verb/tasks.go:178-196` and
+`internal/verb/tasks_show.go:53-104`; the proposal now stands 16 bytes
+under its class ceiling, and the index's byte table, which that edit and
+the closure's Status rewrite had each staled, was re-measured after both
+(`1cac3c7`, `fbb99c8`). A fresh verifier confirmed the correction and the
+table, the recount printed the closable bucket with zero non-terminal rows
+out of 50 — 42 verified-landed, 4 refuted, 4 accepted as residue — and the
+ledger state moved to closed on that date. Everything else this document
+says about the round stands as written.
+
 ## Backlog and triage candidates
 
 The pack's measured figures — a byte table, a pair count — are anchored in
