@@ -106,8 +106,8 @@ by section, because those pages carry no stable line numbers.
 
 - **Analysis value.** Every question in §2 is answered directly and
   read at a glance.
-- **Leak.** The record holds names the adopter chose. Those can name a
-  private project, client or plugin. The file is local and untracked,
+- **Leak.** The record holds names the adopter chose. Those can name an
+  unpublished repository, a client or a plugin. The file is local and untracked,
   but `telemetry tail` prints it, and the export (§17 and S4) ships the
   journal whole with a hand review. S4 would then need a mapping rule
   for this field.
