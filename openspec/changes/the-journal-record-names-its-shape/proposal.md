@@ -318,7 +318,7 @@ hooks by a marker the generated `pre-commit` declares
 
 ## Status
 
-Drafted; not ratified. Size class: full. Review tier under
+Accepted; not applied. Size class: full. Review tier under
 `.claude/critic-lenses.md` §0: FULL — the change reaches a hook and
 scaffold templates ("code, scripts, hooks"); the round is the combined
 FULL round of #337's step 7. Applying it also touches
@@ -335,7 +335,7 @@ and `internal/verb` for the record fields.
 
 ## Ratification
 
-Pending: the owner's ruling on this proposal has not been given.
+2026-09-17 — the owner ratified this proposal as drafted.
 
 Rulings already given, recorded by meaning: 2026-09-15 — option B of the
 journal problems study is taken up as story S7 (#326). 2026-09-17 — S7
