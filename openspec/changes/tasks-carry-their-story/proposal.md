@@ -393,7 +393,7 @@ Rides the shared bump the pack index coordinates,
 `T_2`; it defines no version of its own. Corrected by R5, 2026-09-16,
 under that ratification.
 
-**ACCEPTED 2026-09-08; not yet applied**.
+**ACCEPTED 2026-09-08; applied in part** (spec 3.149).
 
 ## Ratification
 
