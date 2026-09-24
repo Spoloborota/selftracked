@@ -371,7 +371,7 @@ mix, so its uncertainty has two parts: run-to-run noise within a scenario
 regime matters (τ). With k scenarios and r runs per arm, the standard
 error of the mean log ratio is about √((τ² + 2σ²/r) / k). No local rerun
 of an identical task exists, so σ is assumed at 0.35 and measured in the
-pilot; τ is unknown and bracketed. Probabilities below are for the
+calibration; τ is unknown and bracketed. Probabilities below are for the
 decision rule of section 5 (act only when the point estimate passes a 20%
 threshold and the 80% interval excludes 1):
 
@@ -386,7 +386,7 @@ because τ dominates. **r = 3 is the minimal credible N**, not r = 2: with
 two runs an arm's per-scenario success rate can only be 0, 50 or 100%, and
 one stochastic failure doubles its cost per success; and the quality guard
 of section 5 needs about 36 runs per arm to resolve a gap of three
-successes. One pre-registered adjustment: if the pilot measures σ above
+successes. One pre-registered adjustment: if the calibration measures σ above
 0.5, r becomes 4 before the first main block (decided from pooled
 within-arm variance only, never from the arm difference).
 
@@ -495,7 +495,7 @@ publication.
 
 ## 6. Cost and owner time
 
-**Runs.** Pilot 4 (excluded from the analysis) + 72 main + 72 judge
+**Runs.** Calibration 4 (excluded from the analysis) + 72 main + 72 judge
 sessions + 12 re-judged packets.
 
 **USD, at API list price** (the session-metrics tariff). Anchors: priced main loops cost about
@@ -510,7 +510,7 @@ floor; subagent USD medians by class are 1.01 (fixer), 0.63 (research),
 | main runs, arm A (≈50 main-loop turns + ≈6 spawns) | 8-20 | 36 | 290-720 |
 | main runs, arm B (≈90 main-loop turns at a larger context + 1 verifier) | 8-20 | 36 | 290-720 |
 | judge sessions (sonnet, one packet each) | 0.3-1 | 84 | 25-85 |
-| pilot | 10-30 | 4 | 40-120 |
+| calibration | 10-30 | 4 | 40-120 |
 | **total** | | | **≈ 650-1,650; point estimate ≈ 1,000** |
 
 A hard ceiling of 1,500 USD is pre-registered: if spend reaches it, running
@@ -525,12 +525,12 @@ of this document, and reading the results document. Nothing in between:
 the runner is headless and resumable (it skips completed run ids), is
 started once per block, and needs no decision mid-run. Every part is
 automatable with headless `claude -p` — the runs, the judges, the
-qualification pass. No interactive session is needed, unless pilot check
+qualification pass. No interactive session is needed, unless calibration check
 P0 below fails, and even then the fallback stays headless.
 
 ## 7. Prerequisites and sequence
 
-- **P0 — headless behaviour** (pilot, not verified here): whether a
+- **P0 — headless behaviour** (calibration, not verified here): whether a
   headless session waits for its asynchronous subagents' reports before it
   exits, and whether `--max-budget-usd` covers subagent spend. If the
   session exits early, the runner drives it through `--input-format
@@ -551,9 +551,9 @@ P0 below fails, and even then the fallback stays headless.
   the session-metrics script, not in this repository; raw per-run output
   stays private, as the metrics output does today.
 - **P3 — qualification and freeze** (section 2), hashes into #280.
-- **P4 — pilot**: two scenarios, one per stratum (P1 and F1), one run per
+- **P4 — calibration**: two scenarios, one per stratum (P1 and F1), one run per
   arm: the machinery works end to end, σ is measured, and the budget
-  estimate is re-checked. Pilot runs are excluded from the analysis.
+  estimate is re-checked. Calibration runs are excluded from the analysis.
 
 Then three blocks, the analysis script as frozen, and a dated results
 document under `docs/research/` that reports every number of section 5,
@@ -607,6 +607,6 @@ compliance, blinding and reliability first.
    80% interval clear of 1.0 and the quality guard; otherwise keep the
    cheaper by point estimate; metric 1 demoted to a diagnostic.
 3. **The size and budget**: twelve scenarios × two arms × three runs (72
-   runs plus a four-run pilot), about 1,000 USD at list price with a hard
+   runs plus a four-run calibration), about 1,000 USD at list price with a hard
    ceiling of 1,500, three run days, and no owner time between this
    ratification and the results document.
