@@ -240,3 +240,13 @@ on 2026-09-16 under that ratification.
 ## Ratification
 
 Owner ruling 2026-09-08, by meaning: ratified as drafted, in pack order.
+
+Item 4 (owner, 2026-09-07, recorded by meaning): `consumes`/`produces`
+are dropped and replaced by story-level artifact links, lifting that
+section 17 deferral into the same bump — a `story_artifacts` table
+shaped exactly like `task_artifacts` and `epic_artifacts` (artifact,
+role, note), the same closed role vocabulary with no new roles, and
+`link`/`unlink`/`show` accepting a story reference; the non-empty
+`consumes`/`produces` values are carried into the story's `dod` as one
+"inputs: … outputs: …" line, never parsed into links. Quoted here on
+the owner's word of 2026-09-24 (#336).

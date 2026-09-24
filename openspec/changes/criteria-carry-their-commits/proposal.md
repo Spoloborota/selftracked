@@ -328,3 +328,9 @@ on 2026-09-16 under that ratification.
 ## Ratification
 
 Owner ruling 2026-09-08, by meaning: ratified as drafted, in pack order.
+
+Item 9 (owner, 2026-09-07, recorded by meaning): accepted as recommended
+— `epic_criteria` gains a `commits` column mirroring `worklog.commits`;
+the "rides along section 17" framing is corrected, the item being
+independent of the doc-lint anchor. Quoted here on the owner's word of
+2026-09-24 (#336).
