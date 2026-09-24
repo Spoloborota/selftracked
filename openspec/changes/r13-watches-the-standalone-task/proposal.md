@@ -322,7 +322,7 @@ Edit 2 chains from order 5, which carries the shared `T_2`, so its
 `internal/schema/ddl.sql` comment edit lands on the version-3 DDL,
 `internal/schema/schema.go:28` already reading `Version = 3`.
 
-**ACCEPTED 2026-09-08; not yet applied**. Corrected by R5
+**ACCEPTED 2026-09-08; applied in part** (spec 3.154). Corrected by R5
 on 2026-09-16 under that ratification.
 
 ## Ratification
