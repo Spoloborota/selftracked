@@ -7,13 +7,10 @@ import (
 	"fmt"
 	"os"
 
+	// Aliased: catalog is this file's own function name.
+	shipped "github.com/Spoloborota/selftracked/internal/catalog"
 	"github.com/Spoloborota/selftracked/internal/cli"
-	"github.com/Spoloborota/selftracked/internal/dump"
-	"github.com/Spoloborota/selftracked/internal/load"
 	"github.com/Spoloborota/selftracked/internal/migrate"
-	"github.com/Spoloborota/selftracked/internal/scaffold"
-	"github.com/Spoloborota/selftracked/internal/verb"
-	"github.com/Spoloborota/selftracked/internal/verify"
 )
 
 func main() {
@@ -44,15 +41,8 @@ func run() int {
 
 // catalog is the verb set the binary installs, extracted from run so a test
 // can drive the SHIPPED composition — `load`'s converter above all — instead
-// of restating it and proving nothing about this file.
+// of restating it and proving nothing about this file. The list itself lives
+// in internal/catalog, where tests outside this package register it too.
 func catalog() []cli.Verb {
-	// The catalog's verbs register here as their stages build them; a verb
-	// absent from this list does not exist — which is the §1 contract, not
-	// a gap: an agent never gets a verb that does not fully work.
-	base := []cli.Verb{dump.Verb(), load.Verb(verb.ConvertSkipMarker), verify.Verb(), scaffold.Verb()}
-	all := make([]cli.Verb, 0, len(base)+len(verb.Verbs()))
-	all = append(all, base...)
-	all = append(all, verb.Verbs()...)
-
-	return all
+	return shipped.Verbs()
 }

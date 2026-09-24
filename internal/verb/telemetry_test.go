@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -404,6 +405,113 @@ func TestTouchedOfTypesEveryProducersSpelling(t *testing.T) {
 				t.Fatalf("touchedOf(%+v) = %+v, %v; want %+v, %v", tc.ev, got, ok, tc.want, tc.ok)
 			}
 		})
+	}
+}
+
+// eventVocabularyCheck reads the events table's allow-list out of its DDL:
+// the IN list of `CHECK (event IN (...))`, which spans several lines.
+var eventVocabularyCheck = regexp.MustCompile(`CHECK \(event IN\s*\(([^)]*)\)`)
+
+// eventTyping is one spelling a producer of an event writes into
+// `events.entity`, and what §6.1's `touched` makes of it: a typed id, or —
+// ok false — an entity the record never lists.
+type eventTyping struct {
+	event  string
+	entity string
+	want   string
+	ok     bool
+}
+
+// typedAs is a row whose entity touchedOf lists as type want. The row is
+// built by a call, so the event names — which the producers' registrations
+// spell too — are not restated as table literals.
+func typedAs(event, entity, want string) eventTyping {
+	return eventTyping{event: event, entity: entity, want: want, ok: true}
+}
+
+// neverListed is a row whose entity §6.1 never lists in `touched`.
+func neverListed(event, entity string) eventTyping {
+	return eventTyping{event: event, entity: entity}
+}
+
+// TestEveryEventTypeHasATypingRule ties touchedOf to the schema's event
+// vocabulary: every event name ddl.sql admits has at least one row here
+// naming an entity spelling its producers write and the type §6.1's closed
+// set gives it, and the table's event set must equal the vocabulary exactly.
+// A new event type therefore fails here until someone decides how its entity
+// is typed — the silent drop TestTouchedOfTypesEveryProducersSpelling cannot
+// see, because it lists only the producers someone remembered.
+func TestEveryEventTypeHasATypingRule(t *testing.T) {
+	corpus := corpusEntityPrefix + corpusFingerprint([]byte("a corpus"))
+	// Every spelling below is the one a producer writes (the §4 grammar, or
+	// the verbatim token of the instance-scoped events); the two ok-false
+	// rows are §6.1's exclusions — the pending skip marker is a file flag,
+	// not an entity, and a corpus fingerprint names no entity (R8).
+	typings := []eventTyping{
+		typedAs("create", "#1", telemetry.TouchTask),
+		typedAs("edit", "#1", telemetry.TouchTask),
+		typedAs("edit", "epic:demo", telemetry.TouchEpic),
+		typedAs("edit", "epic:demo/S1", telemetry.TouchStory),
+		typedAs("set-status", "#1", telemetry.TouchTask),
+		typedAs("reopen", "#1", telemetry.TouchTask),
+		typedAs("park", "#1", telemetry.TouchTask),
+		typedAs("unpark", "#1", telemetry.TouchTask),
+		typedAs("rel", "#1", telemetry.TouchTask),
+		typedAs("link", "#1", telemetry.TouchTask),
+		typedAs("link", "epic:demo", telemetry.TouchEpic),
+		typedAs("unlink", "#1", telemetry.TouchTask),
+		typedAs("unlink", "epic:demo", telemetry.TouchEpic),
+		typedAs("archive", "adr@web:notes/one.md", telemetry.TouchArtifact),
+		typedAs("unarchive", "research:two.md", telemetry.TouchArtifact),
+		typedAs("story", "epic:demo/S1", telemetry.TouchStory),
+		typedAs("worklog", "epic:demo", telemetry.TouchEpic),
+		typedAs("worklog", "epic:demo/S1", telemetry.TouchStory),
+		typedAs("criteria", "epic:demo", telemetry.TouchEpic),
+		typedAs("epic", "epic:demo", telemetry.TouchEpic),
+		typedAs("paths", "adr@web", telemetry.TouchPath),
+		typedAs("config", "idle_days", telemetry.TouchConfig),
+		typedAs("import", "#1", telemetry.TouchTask),
+		typedAs("import", "epic:demo", telemetry.TouchEpic),
+		typedAs("import", "epic:demo/S1", telemetry.TouchStory),
+		typedAs("import", "research", telemetry.TouchPath),
+		neverListed("import", corpus),
+		neverListed("gate-skip", gateSkipEvent("2020-01-02T03:04:05Z").Entity),
+	}
+
+	matches := eventVocabularyCheck.FindAllStringSubmatch(tableDDL(t, "events"), -1)
+	if len(matches) != 1 {
+		t.Fatalf("ddl.sql declares %d event vocabularies on events, want exactly 1", len(matches))
+	}
+	toks := statusEnumToken.FindAllStringSubmatch(matches[0][1], -1)
+	vocabulary := make([]string, 0, len(toks))
+	for _, tok := range toks {
+		vocabulary = append(vocabulary, tok[1])
+	}
+	if len(vocabulary) == 0 {
+		t.Fatal("ddl.sql's event CHECK lists no event")
+	}
+	covered := map[string]bool{}
+	for _, c := range typings {
+		covered[c.event] = true
+	}
+	for _, name := range vocabulary {
+		if !covered[name] {
+			t.Errorf("event %q is in ddl.sql's vocabulary but has no typing rule here", name)
+		}
+	}
+	for _, c := range typings {
+		if !slices.Contains(vocabulary, c.event) {
+			t.Errorf("event %q has a typing rule but is not in ddl.sql's vocabulary %v", c.event, vocabulary)
+		}
+		ev := Event{Entity: c.entity, Event: c.event}
+		got, ok := touchedOf(ev)
+		want := telemetry.TouchedID{}
+		if c.ok {
+			want = telemetry.TouchedID{T: c.want, ID: c.entity}
+		}
+		if ok != c.ok || got != want {
+			t.Errorf("touchedOf(%+v) = %+v, %v; want %+v, %v", ev, got, ok, want, c.ok)
+		}
 	}
 }
 

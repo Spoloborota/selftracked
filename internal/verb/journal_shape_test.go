@@ -10,10 +10,7 @@ import (
 	"time"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
-	"github.com/Spoloborota/selftracked/internal/dump"
-	"github.com/Spoloborota/selftracked/internal/load"
 	"github.com/Spoloborota/selftracked/internal/telemetry"
-	"github.com/Spoloborota/selftracked/internal/verb"
 )
 
 // §6.1's write markers and typed touched ids, held against the shipped verbs
@@ -33,18 +30,13 @@ type shapeResult struct {
 }
 
 // journalledRun dispatches one invocation against the catalog `cmd/strk`
-// installs — the verbs plus `dump` and `load`, whose file writes are two of
-// the classes under test — and returns the record it appended.
+// installs (catalog.Verbs) — the verbs plus `dump`, `load`, `verify` and
+// `init`, whose file writes are among the classes under test — and returns
+// the record it appended.
 func journalledRun(t *testing.T, argv ...string) shapeResult {
 	t.Helper()
 
-	reg := &cli.Registry{}
-	all := append([]cli.Verb{dump.Verb(), load.Verb(verb.ConvertSkipMarker)}, verb.Verbs()...)
-	for _, v := range all {
-		if err := reg.Register(v); err != nil {
-			t.Fatalf("register %q: %v", v.Name, err)
-		}
-	}
+	reg := shippedRegistry(t)
 	day := filepath.Join(telemetry.Dir(), time.Now().UTC().Format("2006-01-02")+".jsonl")
 	before := journalCount(t, day)
 	var out, errOut strings.Builder
