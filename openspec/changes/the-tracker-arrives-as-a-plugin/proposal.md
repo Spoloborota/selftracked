@@ -35,7 +35,8 @@ part of this proposal as that part lands.
 
 Applied in part 2026-09-07 (#255, epic plugin-implementation S1): Edit 1, Edit 6 and the rename riders (README, Makefile, ci.yml, hook templates, goldens, test transcripts); Edits 2-5, 7-11 and the staged-adoption riders remain unapplied. The FULL round for Edit 1, Edit 6 and their rename riders was held on 2026-09-14 as critic round R4 (task **#306**, run 2026-09-14-005117-r4-binary-rename); its outcome is recorded in `docs/research/2026-09-14-r4-critic-round-outcome.md`. Edits 2-5 and 7-11 get their own round when they land. Edit 8 corrected
 by `the-journal-record-names-its-shape` (#338) on 2026-09-24 under this
-ratification.
+ratification. Edit 7 corrected by `the-journal-record-carries-correlation`
+on 2026-09-24 under this ratification.
 
 ## Why the spec is incomplete as written
 
@@ -340,11 +341,15 @@ unchanged. A new sentence follows the listing:
 > `docs/research/2026-09-01-plugin-distribution-feasibility.md` §3 and §8). The
 > project's own repository is a single-plugin marketplace: a
 > `.claude-plugin/marketplace.json` at its root names one plugin, whose source
-> is the `plugin/` directory. The plugin carries four things and no fifth: the
+> is the `plugin/` directory. The plugin carries five things and no sixth: the
 > **working-loop skill** (§11.3), the **adoption skill** that conducts §9's
 > stages, the **SessionStart hook** (§11.1), and a **fail-open shim** that
 > resolves `strk` — `PATH` first, then the plugin's own data directory — and,
-> finding neither, prints the install instruction and exits 0.
+> finding neither, prints the install instruction and exits 0; and §11.4's
+> **correlation hooks**, inert until their switch is on. The plugin README
+> states §11.4's recipe, the working-loop skill carries §9's two
+> `--x-corr` sentences, and once the plugin's hooks file carries §11.4's
+> members, §16's settings-fence step compares that copy too.
 >
 > **The compiled binary is not carried.** A marketplace install verifies the
 > git commit it clones, not how a committed binary was built, and a per-platform
