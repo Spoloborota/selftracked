@@ -241,7 +241,7 @@ stays at `Version = 2`; the pack's schema-touching proposals ride the
 bump to 3 through the shared migration `T_2`, coordinated by the pack
 index, and this one is independent of it.
 
-**ACCEPTED 2026-09-08; not yet applied**. Corrected by R5
+**ACCEPTED 2026-09-08; applied in part** (spec 3.152). Corrected by R5
 on 2026-09-16 under that ratification.
 
 ## Ratification
