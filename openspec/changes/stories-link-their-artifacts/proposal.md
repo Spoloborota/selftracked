@@ -234,7 +234,7 @@ Schema version: this change rides the S2 pack's shared bump of
 `internal/schema/schema.go:28` from 2 to 3 through the one `T_2` transform;
 it defines no version of its own.
 
-**ACCEPTED 2026-09-08; not yet applied**. Corrected by R5
+**ACCEPTED 2026-09-08; applied in part** (spec 3.153). Corrected by R5
 on 2026-09-16 under that ratification.
 
 ## Ratification

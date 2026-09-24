@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.152 — for owner review.**
+Status: **DRAFT, revision 3.153 — for owner review.**
 
 ## Revision history
 
@@ -1811,7 +1811,17 @@ the one read §11.2 tells agents not to make. `show` and `epic show` now
 render all three, each when non-empty, on the terms
 `show-surfaces-what-the-row-stores` set for a story's stored fields
 (`show-prints-the-gate-and-the-block`, §6.2; task **#292**, epic
-`schema-review`) (rev 3.152) → this revision.
+`schema-review`) (rev 3.152) → stories link their artifacts:
+`stories.consumes`/`produces` were echo-only free text, read by no rule and
+non-empty on 27 of 87 stories. They are dropped for `story_artifacts` — the
+`task_artifacts`/`epic_artifacts` shape keyed `(epic, story, artifact)`, the
+same closed role vocabulary with no new roles — which lifts §17's
+story-level-artifact-links deferral and the DDL comment recording it;
+`link`/`unlink` take the §4 story reference, `show` and `epic show` print a
+story's artifacts, and the migration carries the 27 existing values into
+`dod` as one `inputs: … outputs: …` line rather than guessing at links
+(`stories-link-their-artifacts`, §5.7, §5.8, §6.2, §14,
+§17; task **#292**, epic `schema-review`) (rev 3.153) → this revision.
 
 ## Markers and provenance
 
@@ -2344,8 +2354,8 @@ CREATE TABLE stories (
   title TEXT NOT NULL CHECK (title <> ''),
   status TEXT NOT NULL DEFAULT 'PLANNED'
     CHECK (status IN ('PLANNED','READY','BLOCKED','IN-PROGRESS','DONE','DISSOLVED')),
-  dod TEXT NOT NULL DEFAULT '', consumes TEXT NOT NULL DEFAULT '',
-  produces TEXT NOT NULL DEFAULT '',
+  dod TEXT NOT NULL DEFAULT '',   -- inputs/outputs are story_artifacts rows
+                                  -- (amendment stories-link-their-artifacts)
   blocked TEXT NOT NULL DEFAULT '',
   CHECK (NOT (status = 'IN-PROGRESS' AND blocked <> '')),
   PRIMARY KEY (epic, id)
@@ -2443,10 +2453,23 @@ CREATE TABLE epic_artifacts (
   note TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (epic, artifact)
 ) STRICT, WITHOUT ROWID;
+CREATE TABLE story_artifacts (
+  epic TEXT NOT NULL,
+  story TEXT NOT NULL,
+  artifact INTEGER NOT NULL REFERENCES artifacts(id),
+  role TEXT NOT NULL CHECK (role IN
+    ('home','origin-research','evidence','grounding','decision-package','adr',
+     'workdir','output','report','run')),
+  note TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (epic, story, artifact),
+  FOREIGN KEY (epic, story) REFERENCES stories(epic, id)
+) STRICT, WITHOUT ROWID;
 -- role='home': a task/epic's narrative home(s); several legal; a dangling home
 -- is unrecordable (the artifact must exist to be linked). R13 warns about OPEN
--- tasks with no home. Story-level attribution rides in worklog/note text for
--- v0 (story_artifacts is additive later, §17). Pointers to non-file targets
+-- tasks with no home, and reads task homes only. A story's inputs and outputs
+-- are its own rows here (amendment stories-link-their-artifacts): inputs are
+-- grounding/origin-research/evidence, outputs output/report/adr, from the one
+-- closed vocabulary above. Pointers to non-file targets
 -- (a worklog row, a prose section) are notes, not links — documented limitation.
 
 -- 5.9 events: append-only audit; entity uses §4 grammar (verb-validated;
@@ -5338,7 +5361,7 @@ and a host that needs the gate today wires its own doc-lint to the same
 digest; dated-filename check — a date-prefixed filename vs its first-commit
 date, §9 rule 3's mechanical counterpart) · tech-debt/ratchet register (D10) ·
 structured multi-round review records · `redact` · `external` path class ·
-preupdate-hook auto-events · story-level artifact links · `story move`/
+preupdate-hook auto-events · `story move`/
 `story split` · priority/rank ordering of the ready frontier (v0 order is id
 ASC) · epic reopen (never — post-close work is V-rows; a revived goal is a
 new epic) · a curated human roadmap/changelog view beyond STATE.md ·
