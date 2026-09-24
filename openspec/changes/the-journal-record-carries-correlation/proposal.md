@@ -390,7 +390,7 @@ shape 2; `telemetry` gains `correlation on|off` and `hook`
 
 ## Status
 
-Draft; not ratified. Size class: full. Review tier under
+Accepted; not applied. Size class: full. Review tier under
 `.claude/critic-lenses.md` §0: FULL — the change reaches hooks, the
 dispatcher and scaffold templates; the round is the combined FULL round
 of #337's step 7. Implementation waits for M-I (#340) recorded under
@@ -405,7 +405,7 @@ which `DataFiles` lists so that `clear` deletes it) and their tests (options `:5
 
 ## Ratification
 
-Pending.
+2026-09-24 — the owner ratified this proposal as drafted.
 
 Rulings already given, recorded by meaning: 2026-09-17 — S7 and S8 are
 worked as one batch, one shape version, both amendments applied before
