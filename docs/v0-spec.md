@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.146 — for owner review.**
+Status: **DRAFT, revision 3.147 — for owner review.**
 
 ## Revision history
 
@@ -1760,7 +1760,14 @@ summary and a write marker, each sub prints a page with flags and
 examples, `strk help refs` is the glossary, a bare `strk` prints the root
 page and refuses at exit 2, and the error object gains a bounded `hint`
 (`help-is-a-page-and-a-refusal-points-at-it`, §3.2, §6.1; story S2, epic
-`plugin-implementation`) (rev 3.146) → this revision.
+`plugin-implementation`) (rev 3.146) → the journal record names its
+shape: every record carries `record_shape`, 2 for the shape §6.1 now
+states; `cmd` gains a `help` marker and a 40-rune clip on `argv`;
+`result` gains `wrote_row` and `wrote_file` and types its touched ids;
+the SessionStart hook exports `STRK_CALLER=hook` and detects live git
+hooks by a marker the generated `pre-commit` declares
+(`the-journal-record-names-its-shape`, §6.1, §9, §11.1; story S7, epic
+`telemetry`) (rev 3.147) → this revision.
 
 ## Markers and provenance
 
@@ -2771,15 +2778,32 @@ CREATE VIEW v_backlog AS
   `the-binary-keeps-a-journal-of-every-invocation`). The binary writes
   **one wide `log/slog` JSON record per invocation** at the single
   dispatcher, at the process's own close — never a stream of lines
-  inside a verb. Seven groups, nested two levels except the `flags` map inside `cmd`,
+  inside a verb. The record carries one top-level integer,
+  `record_shape`, naming the shape it follows — **2** for the shape
+  stated here, a record without the field being shape 1 — and then
+  carries seven groups, nested two levels except the `flags` map inside `cmd`,
   one level deeper, forced by "flag names with their values" below:
   `inv` (id,
   start, duration, pid/ppid, instance digest, repository basename,
   build, os/arch — never an absolute path), `sess` (session key and its
   source), `caller` (hook · claude · tty · other), `cmd` (verb, subverb,
-  positionals, flag names **with their values**, and `argv` **only** when
-  the code is `usage` or the verb is unknown), `result` (exit, code,
-  message, row count, touched entity ids), `state` (frontier counts,
+  positionals, flag names **with their values**, a `help` boolean, true
+  only when the invocation was answered with a help page — a help or
+  version token in the verb slot is recorded as the verb `<help>`, and
+  `version` is no help page, so it leaves `help` false; a help
+  token after a verb or subverb keeps that verb and subverb in the
+  record; a bare `strk` or a two-level verb given no subverb prints its
+  page and is a `usage` refusal at exit 2, `help` false —
+  and `argv` **only** when the code is `usage` or the verb is unknown,
+  each token clipped to 40 runes with §5.9's `…` marker), `result`
+  (exit, code, message, row count, `wrote_row` — the invocation
+  committed a tracker row — and `wrote_file` — it replaced the database
+  file or regenerated the tracked dump or `STATE.md` — so `load` sets
+  `wrote_file` on every rebuild and `wrote_row` only when it converts a
+  pending skip marker, and the touched entities as `{t, id}` pairs, `t`
+  from the closed set `task` · `story` · `epic` · `criterion` · `path` ·
+  `link` · `artifact` · `config`; the pending skip marker is a file flag,
+  not an entity, and is never listed), `state` (frontier counts,
   active epic slugs, schema version, database size — from a connection
   the verb already holds, **absent** otherwise, and never the divergence
   check or the git-shelling staleness scan, which `prime` alone records),
@@ -3841,7 +3865,9 @@ question a fresh agent otherwise pays for in its first hour (amendment
   usernames, or absolute paths" — reaches this text too: `init` is a verb
   and `PROMPT.md` is what it writes. The section also names the one-line check that
   replaces probing the environment: `strk prime` either answers
-  or names its refusal.
+  or names its refusal. It also tells any script or hook that runs
+  `strk` on an agent's behalf to set `STRK_CALLER=hook`, so §6.1's
+  journal records that traffic as `hook` and not as the agent's.
 - **When a verb refuses because the epic is closed** — the terminal
   refusal class named by its code (`terminal`), what produces it (any
   write that would re-open one of §6.4's close conditions), and the
@@ -3980,6 +4006,7 @@ Generated `pre-commit`:
 ```sh
 #!/bin/sh
 STRK_CALLER=hook; export STRK_CALLER
+: strk-gate pre-commit
 command -v strk >/dev/null 2>&1 || {
   echo "strk: binary not installed — gate skipped (install to enable)" >&2; exit 0; }
 if [ "$STRK_SKIP" = "1" ]; then
@@ -4020,11 +4047,16 @@ backstop is the only in-repo trace such a bypass leaves). Hooks are POSIX sh; v0
 run under Git-for-Windows' sh; the *dump determinism* CI matrix includes
 Windows, the hook scripts are exercised on POSIX runners — stated limitation).
 Both generated hooks export `STRK_CALLER=hook` before their first
-call, so §6.1's journal can tell the gate's own invocations from a
-session's (amendment `the-binary-keeps-a-journal-of-every-invocation`,
-task **#254**): the pre-commit alone runs five verbs per commit,
-including a `prime`, and without the marker every measurement of how a
-session begins is wrong by that traffic.
+call, and so does §11.1's generated SessionStart hook, so §6.1's
+journal can tell automation's invocations from a
+session's (amendments `the-binary-keeps-a-journal-of-every-invocation`,
+task **#254**, and `the-journal-record-names-its-shape`, task **#321**):
+the pre-commit alone runs five verbs per commit,
+including a `prime`, the SessionStart hook a `prime` per session, and
+without the marker every measurement of how a
+session begins is wrong by that traffic. The generated `pre-commit`
+also declares the live no-op line `: strk-gate pre-commit`, which
+§11.1's hooks-active check matches (task **#318**).
 
 ---
 
@@ -4255,7 +4287,7 @@ migration guide (a v0 deliverable, written generically per the charter):
 
 ```json
 {"hooks": {"SessionStart": [{"hooks": [{"type": "command",
-  "command": "sh -c 'h=$(git rev-parse --git-path hooks 2>/dev/null); if [ -z \"$h\" ] || [ ! -x \"$h/pre-commit\" ] || ! sed \"s/#.*//\" \"$h/pre-commit\" 2>/dev/null | grep -q selftracked; then echo \"strk: WARNING git hooks are NOT active in this clone \u2014 the pre-commit gate will not run, and the tracked dump and STATE.md will not be refreshed or staged. If this repository runs no git hooks of its own, activate with: git config core.hooksPath .selftracked/hooks \u2014 if it does run its own, chain .selftracked/hooks/pre-commit from them instead, because repointing core.hooksPath would disable them; strk init prints both recipes. (repo-tracked hooks execute on your machine \u2014 enable only on repos you trust.)\"; fi; strk prime 2>/dev/null || { strk load >/dev/null 2>&1 && strk prime; } || echo \"strk: state unavailable \u2014 run strk load (if load refuses a newer dump, upgrade strk); see .selftracked/dump.sql\"'"}]}]}}
+  "command": "sh -c 'STRK_CALLER=hook; export STRK_CALLER; h=$(git rev-parse --git-path hooks 2>/dev/null); if [ -z \"$h\" ] || [ ! -x \"$h/pre-commit\" ] || ! sed \"s/#.*//\" \"$h/pre-commit\" 2>/dev/null | grep -Fq -e \": strk-gate\" -e .selftracked/hooks/; then echo \"strk: WARNING git hooks are NOT active in this clone \u2014 the pre-commit gate will not run, and the tracked dump and STATE.md will not be refreshed or staged. If this repository runs no git hooks of its own, activate with: git config core.hooksPath .selftracked/hooks \u2014 if it does run its own, chain .selftracked/hooks/pre-commit from them instead, because repointing core.hooksPath would disable them; strk init prints both recipes. (repo-tracked hooks execute on your machine \u2014 enable only on repos you trust.)\"; fi; strk prime 2>/dev/null || { strk load >/dev/null 2>&1 && strk prime; } || echo \"strk: state unavailable \u2014 run strk load (if load refuses a newer dump, upgrade strk); see .selftracked/dump.sql\"'"}]}]}}
 ```
 
 **A guard clause runs ahead of the three branches and warns when the git
@@ -4264,7 +4296,10 @@ gate is not live on this machine** (amendment
 `git rev-parse --git-path hooks` gives the location git would dispatch
 from — the call honours `core.hooksPath` — and the gate counts as live only
 when that location's `pre-commit` exists, carries an executable bit, and
-names `selftracked` on a line outside a `#` comment, which is §7's R11
+carries, on a line outside a `#` comment, either the `: strk-gate`
+marker the generated `pre-commit` declares (§9) or the
+`.selftracked/hooks/` reference a chaining wrapper makes — never merely
+the word `selftracked` (task **#318**) — which is §7's R11
 first clause (the location IS the generated directory) and second clause (a
 wrapper chaining it) collapsed into one test with R11's own
 comment-stripping rule. In every other state — unset and unchained, a
@@ -4279,7 +4314,12 @@ guard **prints and never refuses**, and it sits ahead of the chain so the
 command's exit status stays the chain's own. The check is advisory in
 exactly R11's sense and deliberately coarser than R11: it reads
 `pre-commit` only, and R11 under a full `verify` remains the authoritative
-rule. **Every branch writes plain text, and that is what makes the hook
+rule. A `pre-commit` generated before the `: strk-gate` marker makes this
+guard warn until `init --force` rewrites `.selftracked/hooks/`; that run
+preserves an existing `.claude/settings.json` (§9), whose older command —
+no `STRK_CALLER` export, the older check — stays until the adopter
+merges the object `init` prints, so an existing adopter gains both only
+through that merge. **Every branch writes plain text, and that is what makes the hook
 deliver** (amendment `the-hook-speaks-plain-text`; task **#233**). The
 harness classifies a hook's stdout by how it starts: a stream beginning `{`
 and ending `}` is parsed as the hook-output protocol and its unrecognized

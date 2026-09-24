@@ -1,5 +1,6 @@
 #!/bin/sh
 STRK_CALLER=hook; export STRK_CALLER
+: strk-gate pre-commit
 command -v strk >/dev/null 2>&1 || {
   echo "strk: binary not installed — gate skipped (install to enable)" >&2; exit 0; }
 if [ "$STRK_SKIP" = "1" ]; then
