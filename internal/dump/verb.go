@@ -14,6 +14,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/telemetry"
 )
 
 // Paths inside the instance directory (§3). The sidecar is per-machine
@@ -155,6 +156,10 @@ func WriteDumpFile(dir string, text []byte) error {
 		_ = os.Remove(tmpName)
 		return fmt.Errorf("dump: rename: %w", err)
 	}
+	// The one place the tracked dump lands, so every path that regenerates
+	// it — a write verb's tail, `dump`, `init`, the migration — is §6.1's
+	// `wrote_file` without a flag of its own.
+	telemetry.PublishWroteFile()
 	return nil
 }
 

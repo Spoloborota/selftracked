@@ -22,6 +22,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/derived"
 	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/telemetry"
 )
 
 //go:embed templates
@@ -232,6 +233,10 @@ func buildDatabase(ctx context.Context, root string) error {
 	if err := schema.Create(ctx, db); err != nil {
 		return fmt.Errorf("init: create schema: %w", err)
 	}
+	// schema.Create has committed the seeded meta rows: §6.1's `wrote_row`
+	// is "the invocation committed a tracker row", and `init` does. Only the
+	// rows a pure rebuild lands (`load`) are exempt by the spec's own words.
+	telemetry.PublishWroteRow()
 	if err := seedPathDictionary(ctx, db); err != nil {
 		return err
 	}

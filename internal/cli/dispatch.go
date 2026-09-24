@@ -65,7 +65,7 @@ func clip(s string) string {
 func Run(r *Registry, e *Env, args []string) (status int) { //nolint:nonamedreturns // the recover frame rewrites it
 	telemetry.ResetPublished()
 	rec := telemetry.Begin()
-	rec.Argv = args
+	rec.Argv = clipAll(args)
 	// The dispatcher installs the absent sentinel before any verb runs, so
 	// a verb that reports no row count is recorded as having reported none
 	// rather than as having produced zero rows.
@@ -110,7 +110,8 @@ func runOnce(r *Registry, e *Env, args []string, rec *telemetry.Record) (int, st
 // verb layer publishes the `state` snapshot and the touched ids from the
 // connection it held; a verb that filled Env directly overrides that, which
 // is how a door with a natural row count or a naturally named entity
-// reports one.
+// reports one. The two write markers come from the commit and the file
+// writes that happened, never from a verb's declaration.
 func closeRecord(e *Env, rec *telemetry.Record, status int, code, message string) {
 	state, touched := telemetry.Published()
 	if e.State != nil {
@@ -120,7 +121,20 @@ func closeRecord(e *Env, rec *telemetry.Record, status int, code, message string
 		touched = e.Touched
 	}
 	rec.State, rec.Touched, rec.Rows = state, touched, e.Rows
+	rec.WroteRow, rec.WroteFile = telemetry.PublishedWrites()
 	rec.Close(status, code, message)
+}
+
+// clipAll is clip over a whole argv: the copy §6.1's `cmd.argv` records,
+// each token held to the bound a refusal echo is (owner ruling J-2). It is a
+// fresh slice, so the caller's argv is never rewritten.
+func clipAll(args []string) []string {
+	out := make([]string, len(args))
+	for i, tok := range args {
+		out[i] = clip(tok)
+	}
+
+	return out
 }
 
 // The dispatcher's own tokens (§6.1, the help surface): recognised only in
@@ -145,13 +159,15 @@ func isHelpToken(tok string) bool { return tok == helpShort || tok == helpLong }
 // because a caller-authored token is unbounded text (§14). A help or
 // version token in the verb slot (help, -h, --help, version, --version) is
 // recorded as `<help>`, whether it was served or refused; a help token
-// served after a verb or subverb is recorded under that verb.
+// served after a verb or subverb is recorded under that verb. Every return
+// that served a help page marks the record as help (§6.1) through
+// answered, so a verb's help is never journalled as a bare successful call.
 func dispatch(r *Registry, e *Env, args []string, rec *telemetry.Record) error {
 	verb, rest, done, err := resolveVerb(r, e, args)
 	if done {
 		rec.Verb = telemetry.HelpVerb
 
-		return err
+		return answered(rec, isPageToken(args[0]), err)
 	}
 	if err != nil {
 		rec.Verb = unresolved(args)
@@ -161,18 +177,18 @@ func dispatch(r *Registry, e *Env, args []string, rec *telemetry.Record) error {
 	rec.Verb = verb.Name
 	sub, rest, done, err := resolveSub(e, verb, rest)
 	if done || err != nil {
-		return err
+		return answered(rec, done, err)
 	}
 	rec.Sub = sub.Name
 	pos, remainder, done, err := splitPositionals(e, verb, sub, rest)
 	if done || err != nil {
-		return err
+		return answered(rec, done, err)
 	}
 	rec.Positionals = pos
 
 	fs, done, err := parseFlags(e, verb, sub, remainder)
 	if done || err != nil {
-		return err
+		return answered(rec, done, err)
 	}
 	rec.Flags = flagsAsSet(fs)
 
@@ -185,6 +201,21 @@ func dispatch(r *Registry, e *Env, args []string, rec *telemetry.Record) error {
 
 	return runSub(e, verb, sub, pos, fs)
 }
+
+// answered records §6.1's `cmd.help` for an early return and hands the
+// outcome on unchanged. A help page answered the invocation only when one
+// was served (page) and nothing was refused: `version` serves no page, and
+// the index a two-level verb prints beside its missing-subverb refusal
+// answers nothing — that call is the `usage` refusal it exits with.
+func answered(rec *telemetry.Record, page bool, err error) error {
+	rec.Help = page && err == nil
+
+	return err
+}
+
+// isPageToken reports whether a verb-slot token asks for a help page rather
+// than the version.
+func isPageToken(tok string) bool { return isHelpToken(tok) || tok == helpWord }
 
 // unresolved names the verb of an invocation that resolved none: an empty
 // argv asked for nothing, anything else asked for a verb that does not

@@ -335,6 +335,102 @@ func gzipMember(t *testing.T, lines ...string) []byte {
 	return buf.Bytes()
 }
 
+// TestTouchedOfTypesEveryProducersSpelling is §6.1's closed vocabulary read
+// off the entity spellings the producers write: each class is typed, and
+// the two entities with no type — the pending skip marker and a corpus
+// fingerprint — are not listed.
+func TestTouchedOfTypesEveryProducersSpelling(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		ev   Event
+		want telemetry.TouchedID
+		ok   bool
+	}{
+		{"task entity", Event{Entity: "#7", Event: evCreate}, telemetry.TouchedID{T: telemetry.TouchTask, ID: "#7"}, true},
+		{
+			"epic entity",
+			Event{Entity: "epic:demo", Event: evEpic},
+			telemetry.TouchedID{T: telemetry.TouchEpic, ID: "epic:demo"},
+			true,
+		},
+		{
+			"story entity",
+			Event{Entity: "epic:demo/S2", Event: evStory},
+			telemetry.TouchedID{T: telemetry.TouchStory, ID: "epic:demo/S2"},
+			true,
+		},
+		{
+			"a configuration key",
+			Event{Entity: "idle_days", Event: evConfig},
+			telemetry.TouchedID{T: telemetry.TouchConfig, ID: "idle_days"},
+			true,
+		},
+		{
+			"a dictionary token",
+			Event{Entity: "adr@web", Event: evPaths},
+			telemetry.TouchedID{T: telemetry.TouchPath, ID: "adr@web"},
+			true,
+		},
+		{
+			"an imported dictionary token",
+			Event{Entity: "research", Event: evImport},
+			telemetry.TouchedID{T: telemetry.TouchPath, ID: "research"},
+			true,
+		},
+		{
+			"an archived artifact",
+			Event{Entity: "adr@web:notes/one.md", Event: evArchive},
+			telemetry.TouchedID{T: telemetry.TouchArtifact, ID: "adr@web:notes/one.md"},
+			true,
+		},
+		{
+			"an unarchived artifact",
+			Event{Entity: "research:two.md", Event: evUnarchive},
+			telemetry.TouchedID{T: telemetry.TouchArtifact, ID: "research:two.md"},
+			true,
+		},
+		{"the pending skip marker", gateSkipEvent("2020-01-02T03:04:05Z"), telemetry.TouchedID{}, false},
+		{
+			"a corpus fingerprint",
+			Event{Entity: corpusEntityPrefix + "00ff", Event: evImport},
+			telemetry.TouchedID{},
+			false,
+		},
+		{"an empty entity", Event{Entity: "", Event: evCreate}, telemetry.TouchedID{}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := touchedOf(tc.ev)
+			if ok != tc.ok || got != tc.want {
+				t.Fatalf("touchedOf(%+v) = %+v, %v; want %+v, %v", tc.ev, got, ok, tc.want, tc.ok)
+			}
+		})
+	}
+}
+
+// TestPublishCommittedMarksTheRowAndCollapsesDuplicates: a committed events
+// row sets `wrote_row`, two rows about one entity list it once, and the
+// skip marker's row sets the row marker without being listed.
+func TestPublishCommittedMarksTheRowAndCollapsesDuplicates(t *testing.T) {
+	telemetry.ResetPublished()
+	t.Cleanup(telemetry.ResetPublished)
+
+	publishCommitted([]Event{
+		gateSkipEvent("2020-01-02T03:04:05Z"),
+		{Entity: "#1", Event: evCreate},
+		{Entity: "#1", Event: evEdit},
+	})
+
+	row, file := telemetry.PublishedWrites()
+	if !row || file {
+		t.Fatalf("wrote_row %v, wrote_file %v; want true, false", row, file)
+	}
+	_, touched := telemetry.Published()
+	want := []telemetry.TouchedID{{T: telemetry.TouchTask, ID: "#1"}}
+	if !slices.Equal(touched, want) {
+		t.Fatalf("touched = %+v; want %+v", touched, want)
+	}
+}
+
 func outLines(out string) []string {
 	var got []string
 	for line := range strings.SplitSeq(out, "\n") {

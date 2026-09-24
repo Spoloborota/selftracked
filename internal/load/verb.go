@@ -13,6 +13,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/dump"
 	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/telemetry"
 )
 
 const (
@@ -169,6 +170,10 @@ func land(
 
 		return fmt.Errorf("load: rename: %w", err)
 	}
+	// The database file is replaced on every load, so §6.1's `wrote_file`
+	// is set here; `wrote_row` is the converter's alone, set only when it
+	// commits a pending gate-skip marker's row.
+	telemetry.PublishWroteFile()
 	// The sidecar records the dump these bytes came from (§8.4's writer
 	// list names load) — the derived writer's sidecar-only combination,
 	// because load hashes the tracked bytes it loaded, not a fresh

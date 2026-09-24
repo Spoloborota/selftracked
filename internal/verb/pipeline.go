@@ -261,8 +261,9 @@ func mutateInTx(ctx context.Context, db *sql.DB, mutate func(tx *sql.Tx) ([]Even
 		return fmt.Errorf("commit: %w", err)
 	}
 	// The committed events name what this invocation touched; §6.1's
-	// journal records those ids and nothing else about the mutation.
-	publishTouched(events)
+	// journal records that a row was committed, those ids, and nothing else
+	// about the mutation.
+	publishCommitted(events)
 
 	return nil
 }

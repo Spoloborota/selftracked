@@ -27,6 +27,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/schema"
 	"github.com/Spoloborota/selftracked/internal/state"
+	"github.com/Spoloborota/selftracked/internal/telemetry"
 )
 
 const (
@@ -218,18 +219,22 @@ func (w *Writer) renderState(ctx context.Context, q schema.Queryer) ([]byte, err
 }
 
 // landState is the file half: the bytes are already rendered, so nothing here
-// reads the database.
+// reads the database. It is the one place STATE.md lands, so a landed write
+// is §6.1's `wrote_file` for every site — the standalone `state` verb
+// included, which commits no row and writes no dump.
 func (w *Writer) landState(text []byte) error {
 	target := w.StatePath()
 	if w.opts.PlainStateWrite {
 		if err := os.WriteFile(target, text, stateFileMode); err != nil {
 			return w.wrap(StageState, err)
 		}
+		telemetry.PublishWroteFile()
 		return nil
 	}
 	if err := atomicWrite(target, text); err != nil {
 		return w.wrap(StageState, err)
 	}
+	telemetry.PublishWroteFile()
 	return nil
 }
 

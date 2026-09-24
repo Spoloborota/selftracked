@@ -13,6 +13,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/dump"
 	"github.com/Spoloborota/selftracked/internal/load"
 	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/telemetry"
 	"github.com/Spoloborota/selftracked/internal/verb"
 )
 
@@ -244,6 +245,36 @@ func TestGateStaysDBSideWhenDiverged(t *testing.T) {
 	}
 	if uv != 3 {
 		t.Fatalf("user_version = %d, want 3 (migration itself must land)", uv)
+	}
+}
+
+// TestTheSwapIsJournalledAsAFileWrite is §6.1's `wrote_file` for the one
+// migration write no other writer reports: on branch (6) the tracked dump is
+// left alone, so the only file the migration writes is the database it
+// swaps in, and that swap alone must set the marker. No row is committed.
+func TestTheSwapIsJournalledAsAFileWrite(t *testing.T) {
+	inst := newInstance(t)
+	syntheticBump(t)
+	tampered := []byte("-- selftracked dump schema_version=2 tasks=0 artifacts=0\n-- pulled change\n")
+	if err := os.WriteFile(filepath.Join(inst, dumpFile), tampered, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	telemetry.ResetPublished()
+	t.Cleanup(telemetry.ResetPublished)
+
+	res, err := Gate(context.Background(), inst, Mode{})
+	if err != nil || !res.Migrated {
+		t.Fatalf("gate: res=%+v err=%v, want a migration", res, err)
+	}
+	b, err := os.ReadFile(filepath.Join(inst, dumpFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != string(tampered) {
+		t.Fatal("the dump was rewritten, so this case no longer isolates the swap")
+	}
+	if row, file := telemetry.PublishedWrites(); row || !file {
+		t.Fatalf("wrote_row %v, wrote_file %v; want false, true", row, file)
 	}
 }
 

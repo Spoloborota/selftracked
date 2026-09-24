@@ -43,8 +43,9 @@ type Env struct {
 	// value the dispatcher installs before every verb — means "not
 	// reported", which is a different fact from zero rows.
 	Rows int
-	// Touched names the entity ids this invocation wrote, in §4 spelling.
-	Touched []string
+	// Touched names the entities this invocation wrote: each id in §4
+	// spelling, typed from §6.1's closed vocabulary.
+	Touched []TouchedID
 	// State is the frontier as the verb's own connection saw it. Nil on
 	// every invocation that opened no database, and the group is then
 	// omitted from the record rather than written as zeros.
@@ -54,6 +55,9 @@ type Env struct {
 // StateSnapshot is §6.1's `state` group, spelled once in internal/telemetry
 // and named here so a verb filling Env never imports the journal to do it.
 type StateSnapshot = telemetry.StateSnapshot
+
+// TouchedID is one `result.touched` entry, named here for the same reason.
+type TouchedID = telemetry.TouchedID
 
 // RowsAbsent is Env.Rows for an invocation that reported no count.
 const RowsAbsent = telemetry.RowsAbsent

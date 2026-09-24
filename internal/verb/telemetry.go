@@ -9,9 +9,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/instance"
+	"github.com/Spoloborota/selftracked/internal/skipmarker"
 	"github.com/Spoloborota/selftracked/internal/telemetry"
 )
 
@@ -328,22 +330,67 @@ func activeEpicSlugs(ctx context.Context, db *sql.DB) []string {
 	return out
 }
 
-// publishTouched names the entities this invocation wrote, from the events
-// rows it committed — the ids are already in §4 spelling there, so the
-// journal gains the entity join without a second vocabulary for it.
-// Duplicates are collapsed: a verb writing two events about one task
-// touched one task.
-func publishTouched(events []Event) {
-	seen := map[string]bool{}
-	ids := make([]string, 0, len(events))
+// publishCommitted tells §6.1's journal what a committed transaction wrote:
+// `wrote_row` whenever it committed an events row — an events row is itself
+// a tracker row, and every mutation appends one — and the touched entities,
+// typed, from those rows. The ids are already in §4 spelling there; the type
+// is read off that spelling and the event name (touchedOf). Duplicates are
+// collapsed: a verb writing two events about one task touched one task.
+func publishCommitted(events []Event) {
+	if len(events) > 0 {
+		telemetry.PublishWroteRow()
+	}
+	seen := map[telemetry.TouchedID]bool{}
+	ids := make([]telemetry.TouchedID, 0, len(events))
 	for _, ev := range events {
-		if ev.Entity == "" || seen[ev.Entity] {
+		id, ok := touchedOf(ev)
+		if !ok || seen[id] {
 			continue
 		}
-		seen[ev.Entity] = true
-		ids = append(ids, ev.Entity)
+		seen[id] = true
+		ids = append(ids, id)
 	}
 	if len(ids) > 0 {
 		telemetry.PublishTouched(ids)
 	}
+}
+
+// touchedOf types one events row's entity from §6.1's closed vocabulary.
+// Every producer's spelling is distinct by construction: a task is `#N`, an
+// epic `epic:SLUG` and a story `epic:SLUG/SID` (§4); a configuration key is
+// unprefixed but is the entity of the `config` event alone; an artifact is
+// its own `class[@scope]:relpath` token and is the entity of an `archive` or
+// an `unarchive` event alone (`link archive|unarchive`); a path-dictionary
+// token is unprefixed and is the entity of a `paths` or an `import` event.
+// An entity with no type in the vocabulary is not listed.
+func touchedOf(ev Event) (telemetry.TouchedID, bool) {
+	id := ev.Entity
+	switch {
+	case notAnEntity(id):
+		return telemetry.TouchedID{}, false
+	case ev.Event == evConfig:
+		return telemetry.TouchedID{T: telemetry.TouchConfig, ID: id}, true
+	case ev.Event == evArchive || ev.Event == evUnarchive:
+		return telemetry.TouchedID{T: telemetry.TouchArtifact, ID: id}, true
+	case strings.HasPrefix(id, taskIDPrefix):
+		return telemetry.TouchedID{T: telemetry.TouchTask, ID: id}, true
+	case strings.HasPrefix(id, epicPrefix):
+		if strings.Contains(id[len(epicPrefix):], "/") {
+			return telemetry.TouchedID{T: telemetry.TouchStory, ID: id}, true
+		}
+
+		return telemetry.TouchedID{T: telemetry.TouchEpic, ID: id}, true
+	case ev.Event == evPaths || ev.Event == evImport:
+		return telemetry.TouchedID{T: telemetry.TouchPath, ID: id}, true
+	}
+
+	return telemetry.TouchedID{}, false
+}
+
+// notAnEntity names the events-row entities `touched` never lists: an
+// empty one, the pending gate-skip marker — a file flag, not an entity
+// (§6.1) — and a corpus fingerprint, a naming convention in the trail with
+// no type in the vocabulary.
+func notAnEntity(id string) bool {
+	return id == "" || id == skipmarker.Entity || strings.HasPrefix(id, corpusEntityPrefix)
 }

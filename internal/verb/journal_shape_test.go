@@ -1,0 +1,239 @@
+package verb_test
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/dump"
+	"github.com/Spoloborota/selftracked/internal/load"
+	"github.com/Spoloborota/selftracked/internal/telemetry"
+	"github.com/Spoloborota/selftracked/internal/verb"
+)
+
+// §6.1's write markers and typed touched ids, held against the shipped verbs
+// (amendment `the-journal-record-names-its-shape`): each case runs one verb
+// through the dispatcher and reads the one record it left. The classes are
+// the ones a single boolean could not tell apart — a reader, a write verb,
+// `state` and `dump` (a file, no row), `load` (the database file on every
+// run, a row only when it converts a pending gate-skip marker) and
+// `criteria check` on a terminal epic (nothing at all).
+
+// shapeResult is the slice of one record's `result` group these cases read.
+type shapeResult struct {
+	Exit      int                   `json:"exit"`
+	WroteRow  *bool                 `json:"wrote_row"`
+	WroteFile *bool                 `json:"wrote_file"`
+	Touched   []telemetry.TouchedID `json:"touched"`
+}
+
+// journalledRun dispatches one invocation against the catalog `cmd/strk`
+// installs — the verbs plus `dump` and `load`, whose file writes are two of
+// the classes under test — and returns the record it appended.
+func journalledRun(t *testing.T, argv ...string) shapeResult {
+	t.Helper()
+
+	reg := &cli.Registry{}
+	all := append([]cli.Verb{dump.Verb(), load.Verb(verb.ConvertSkipMarker)}, verb.Verbs()...)
+	for _, v := range all {
+		if err := reg.Register(v); err != nil {
+			t.Fatalf("register %q: %v", v.Name, err)
+		}
+	}
+	day := filepath.Join(telemetry.Dir(), time.Now().UTC().Format("2006-01-02")+".jsonl")
+	before := journalCount(t, day)
+	var out, errOut strings.Builder
+	if code := cli.Run(reg, &cli.Env{Stdout: &out, Stderr: &errOut}, argv); code != 0 {
+		t.Fatalf("%v exited %d: %s", argv, code, errOut.String())
+	}
+	lines := journalRecords(t, day)
+	if len(lines) != before+1 {
+		t.Fatalf("%v: the journal holds %d record(s) after it, %d before; want one more", argv, len(lines), before)
+	}
+	var rec struct {
+		Result shapeResult `json:"result"`
+	}
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &rec); err != nil {
+		t.Fatalf("%v: the record does not decode: %v", argv, err)
+	}
+	if rec.Result.WroteRow == nil || rec.Result.WroteFile == nil {
+		t.Fatalf("%v: a write marker is absent; §6.1 makes both present on every record", argv)
+	}
+
+	return rec.Result
+}
+
+// closedTouchTypes is §6.1's closed vocabulary for `result.touched[].t`,
+// named member by member, so no producer-side type outside it passes.
+var closedTouchTypes = []string{
+	telemetry.TouchTask, telemetry.TouchStory, telemetry.TouchEpic, telemetry.TouchCriterion,
+	telemetry.TouchPath, telemetry.TouchLink, telemetry.TouchArtifact, telemetry.TouchConfig,
+}
+
+// journalRecords reads one day file's records; an absent file holds none.
+func journalRecords(t *testing.T, day string) []string {
+	t.Helper()
+
+	b, err := os.ReadFile(day)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for line := range strings.SplitSeq(string(b), "\n") {
+		if strings.TrimSpace(line) != "" {
+			out = append(out, line)
+		}
+	}
+
+	return out
+}
+
+func journalCount(t *testing.T, day string) int {
+	t.Helper()
+
+	return len(journalRecords(t, day))
+}
+
+// TestEachVerbClassJournalsItsWritesAndTypedIDs walks one scratch tracker
+// through every class, in the order a session would meet them, and asserts
+// both axes and the typed touched entities of each.
+func TestEachVerbClassJournalsItsWritesAndTypedIDs(t *testing.T) {
+	escTracker(t)
+	t.Setenv("DO_NOT_TRACK", "")
+	t.Setenv("STRK_NO_JOURNAL", "")
+	// The artifact `link` resolves must exist under the root `paths set`
+	// registers below.
+	if err := os.MkdirAll(filepath.Join("work", "zz"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join("work", "zz", "note.md"), []byte("note\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name    string
+		argv    []string
+		row     bool
+		file    bool
+		touched []telemetry.TouchedID
+	}{
+		{
+			"an epic create",
+			[]string{"epic", "create", escEpic, "--goal", "a lawful goal"},
+			true, true,
+			[]telemetry.TouchedID{{T: telemetry.TouchEpic, ID: "epic:" + escEpic}},
+		},
+		{"an epic activate", []string{"epic", "activate", escEpic}, true, true, nil},
+		{
+			"a story add",
+			[]string{"story", "add", escEpic, "--title", "the story"},
+			true, true,
+			[]telemetry.TouchedID{{T: telemetry.TouchStory, ID: "epic:" + escEpic + "/S1"}},
+		},
+		{"a criterion add", []string{"criteria", "add", escEpic, "--text", "$ true"}, true, true, nil},
+		{"criteria check on a live epic", []string{"criteria", "check", escEpic}, true, true, nil},
+		{
+			"a task create",
+			[]string{"create", "--title", "one", "--status", "OPEN"},
+			true, true,
+			[]telemetry.TouchedID{{T: telemetry.TouchTask, ID: "#1"}},
+		},
+		{
+			"a config set",
+			[]string{"config", "set", "idle_days", "7"},
+			true, true,
+			[]telemetry.TouchedID{{T: telemetry.TouchConfig, ID: "idle_days"}},
+		},
+		{
+			"a paths set",
+			[]string{"paths", "set", escClass, "work/zz"},
+			true, true,
+			[]telemetry.TouchedID{{T: telemetry.TouchPath, ID: escClass}},
+		},
+		{
+			"a link",
+			[]string{"link", "#1", escClass + ":note.md", "--role", "evidence"},
+			true, true,
+			[]telemetry.TouchedID{{T: telemetry.TouchTask, ID: "#1"}},
+		},
+		{
+			"a link archive",
+			[]string{"link", "archive", escClass + ":note.md"},
+			true, true,
+			[]telemetry.TouchedID{{T: telemetry.TouchArtifact, ID: escClass + ":note.md"}},
+		},
+		{
+			"a link unarchive",
+			[]string{"link", "unarchive", escClass + ":note.md"},
+			true, true,
+			[]telemetry.TouchedID{{T: telemetry.TouchArtifact, ID: escClass + ":note.md"}},
+		},
+		{"a reader", []string{"list"}, false, false, nil},
+		{"state", []string{"state"}, false, true, nil},
+		{"dump", []string{"dump"}, false, true, nil},
+		{"a load with no marker pending", []string{"load", "--force"}, false, true, nil},
+		{"the skip marker's own verb", []string{"gate", "skip-mark"}, false, false, nil},
+		{"a load that converts the marker", []string{"load", "--force"}, true, true, nil},
+		{"a second epic", []string{"epic", "create", "zz-gone", "--goal", "a lawful goal"}, true, true, nil},
+		{"its criterion", []string{"criteria", "add", "zz-gone", "--text", "$ true"}, true, true, nil},
+		{"its dissolve", []string{"epic", "dissolve", "zz-gone", "--why", "not needed"}, true, true, nil},
+		{"criteria check on a terminal epic", []string{"criteria", "check", "zz-gone"}, false, false, nil},
+	} {
+		got := journalledRun(t, tc.argv...)
+
+		if *got.WroteRow != tc.row || *got.WroteFile != tc.file {
+			t.Errorf("%s: wrote_row %v, wrote_file %v; want %v, %v",
+				tc.name, *got.WroteRow, *got.WroteFile, tc.row, tc.file)
+		}
+		// A nil want asserts only what every record must hold: no entry
+		// outside the vocabulary, and never the skip marker.
+		for _, id := range got.Touched {
+			if !slices.Contains(closedTouchTypes, id.T) {
+				t.Errorf("%s: touched entry %+v is typed outside §6.1's closed set", tc.name, id)
+			}
+			if id.ID == "skip-pending" {
+				t.Errorf("%s: the pending skip marker is listed as touched: %+v", tc.name, got.Touched)
+			}
+		}
+		if tc.touched == nil {
+			continue
+		}
+		if len(got.Touched) != len(tc.touched) {
+			t.Errorf("%s: touched %+v; want %+v", tc.name, got.Touched, tc.touched)
+
+			continue
+		}
+		for i := range tc.touched {
+			if got.Touched[i] != tc.touched[i] {
+				t.Errorf("%s: touched %+v; want %+v", tc.name, got.Touched, tc.touched)
+			}
+		}
+	}
+}
+
+// TestALoadThatConvertsTheMarkerListsNoEntity: the conversion's only events
+// row is the marker's, a file flag and not an entity (§6.1), so the record
+// carries a row and no `touched` at all.
+func TestALoadThatConvertsTheMarkerListsNoEntity(t *testing.T) {
+	escTracker(t)
+	t.Setenv("DO_NOT_TRACK", "")
+	t.Setenv("STRK_NO_JOURNAL", "")
+
+	journalledRun(t, "gate", "skip-mark")
+	got := journalledRun(t, "load", "--force")
+
+	if !*got.WroteRow || !*got.WroteFile {
+		t.Fatalf("wrote_row %v, wrote_file %v; want true, true", *got.WroteRow, *got.WroteFile)
+	}
+	if len(got.Touched) != 0 {
+		t.Fatalf("touched = %+v; the skip marker is never an entity", got.Touched)
+	}
+}

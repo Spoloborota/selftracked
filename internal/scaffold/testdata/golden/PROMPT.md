@@ -42,6 +42,11 @@ its refusal**: a binary that is not on `PATH` is the shell saying
 binary cannot serve is the version gate saying so. Read what came back
 and act on it; do not go looking for the database.
 
+Any script or hook that runs `strk` on an agent's behalf sets
+`STRK_CALLER=hook` before its first call — `STRK_CALLER=hook; export
+STRK_CALLER` at its head — so the invocation journal (spec §6.1) records
+that traffic as `hook` and not as the agent's.
+
 ## The working loop
 
 **Start every session with `prime`** — the session-start read: active

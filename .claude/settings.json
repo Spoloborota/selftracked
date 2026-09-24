@@ -12,7 +12,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh -c 'strk prime 2>/dev/null || { strk load >/dev/null 2>&1 && strk prime; } || echo \"strk: state unavailable — install strk (go install ./cmd/strk) and run strk load; see .selftracked/dump.sql\"'"
+            "command": "sh -c 'STRK_CALLER=hook; export STRK_CALLER; strk prime 2>/dev/null || { strk load >/dev/null 2>&1 && strk prime; } || echo \"strk: state unavailable — install strk (go install ./cmd/strk) and run strk load; see .selftracked/dump.sql\"'"
           }
         ]
       }

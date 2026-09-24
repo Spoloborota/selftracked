@@ -24,6 +24,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/load"
 	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/telemetry"
 )
 
 const (
@@ -281,6 +282,9 @@ func swapAndRelease(ctx context.Context, conn *sql.Conn, db *sql.DB, built, dbPa
 		}
 		return fmt.Errorf("migrate: swap: %w — the database was left unchanged; re-run", err)
 	}
+	// The migration replaced the database file: §6.1's `wrote_file`, the
+	// same fact `load`'s rebuild records.
+	telemetry.PublishWroteFile()
 	return nil
 }
 

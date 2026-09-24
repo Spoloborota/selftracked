@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"time"
 
 	"github.com/Spoloborota/selftracked/internal/instance"
@@ -47,8 +48,16 @@ const (
 	// it decides both the WARN half of exit 2 and whether argv is recorded.
 	CodeUsage = "usage"
 
+	// RecordShape is the top-level `record_shape` every record carries: the
+	// shape §6.1 states, so a reader can tell it from an older one. A record
+	// without the field is shape 1. The name is deliberately not `schema`:
+	// the `state` group already carries `schema_version`, the DATABASE's
+	// version, and two fields of different meaning under almost one name is
+	// the misreading this avoids.
+	RecordShape = 2
+
 	// recordMessage is the slog message every record carries. slog's shape
-	// requires one; the payload lives in the seven groups beside it.
+	// requires one; the payload lives in the groups beside it.
 	recordMessage = "invocation"
 
 	// idBytes of crypto/rand, hex-encoded: the record id, unique per
@@ -77,6 +86,36 @@ type StateSnapshot struct {
 	DBSize        int64
 }
 
+// The closed vocabulary of a touched entity's type, `result.touched[].t`
+// (§6.1). A configuration key is a row of the tracker's own meta table and
+// takes its own type; the pending gate-skip marker is a file flag, not an
+// entity, and has none — it is never listed.
+const (
+	TouchTask      = "task"
+	TouchStory     = "story"
+	TouchEpic      = "epic"
+	TouchCriterion = "criterion"
+	TouchPath      = "path"
+	TouchLink      = "link"
+	TouchArtifact  = "artifact"
+	TouchConfig    = "config"
+)
+
+// touchTypes is that vocabulary as the one list the record is filtered by.
+var touchTypes = []string{
+	TouchTask, TouchStory, TouchEpic, TouchCriterion,
+	TouchPath, TouchLink, TouchArtifact, TouchConfig,
+}
+
+// TouchedID is one `result.touched` entry: the entity's type from the closed
+// vocabulary above and its id in §4 spelling. The type is what lets a reader
+// join on the entity without parsing the id — an epic slug and a
+// configuration key can be the same string.
+type TouchedID struct {
+	T  string `json:"t"`
+	ID string `json:"id"`
+}
+
 // Record is one invocation as the journal describes it. The dispatcher
 // fills it as the invocation resolves; nothing here is authored by a verb.
 type Record struct {
@@ -87,18 +126,30 @@ type Record struct {
 	Sub         string
 	Positionals []string
 	Flags       map[string]string
-	// Argv is the invocation's own argv. It reaches the record only when
-	// the code is `usage` or the verb is unknown (owner ruling J-2): on a
-	// shape violation the tokens ARE the finding, and on every other
-	// invocation they are already covered by verb, sub, positionals and
-	// flags.
+	// Help is true only when the invocation was answered with a help page
+	// (§6.1): a help token in the verb slot, or after a resolved verb or
+	// subverb, whose name the record keeps. `version` is no help page, and a
+	// page printed beside a usage refusal answers nothing.
+	Help bool
+	// Argv is the invocation's own argv, each token clipped to 40 runes. It
+	// reaches the record only when the code is `usage` or the verb is
+	// unknown (owner ruling J-2): on a shape violation the tokens ARE the
+	// finding, and on every other invocation they are already covered by
+	// verb, sub, positionals and flags.
 	Argv    []string
 	Exit    int
 	Code    string
 	Message string
 	Rows    int
-	Touched []string
-	State   *StateSnapshot
+	// WroteRow and WroteFile are §6.1's two write axes: the invocation
+	// committed a tracker row; it replaced the database file or regenerated
+	// the tracked dump or STATE.md. `load` shows why they are two — it
+	// rebuilds the database on every run and records a row only when it
+	// converts a pending gate-skip marker.
+	WroteRow  bool
+	WroteFile bool
+	Touched   []TouchedID
+	State     *StateSnapshot
 }
 
 // Begin captures what only the START of an invocation knows and hands back
@@ -113,11 +164,14 @@ func Begin() *Record {
 		Sub:         "",
 		Positionals: nil,
 		Flags:       nil,
+		Help:        false,
 		Argv:        nil,
 		Exit:        0,
 		Code:        "",
 		Message:     "",
 		Rows:        RowsAbsent,
+		WroteRow:    false,
+		WroteFile:   false,
 		Touched:     nil,
 		State:       nil,
 	}
@@ -168,12 +222,13 @@ func (r *Record) level() slog.Level {
 // put the dispatcher below the journal that describes it.
 const exitRefusal = 1
 
-// attrs is the record's seven groups, in the order §6.1 lists them. The
-// `state` group is omitted when the invocation opened no database; every
-// other group is always present, so a reader never has to distinguish
-// "absent" from "empty" for the fixed ones.
+// attrs is the record's one top-level scalar, `record_shape`, then its seven
+// groups, in the order §6.1 lists them. The `state` group is omitted when
+// the invocation opened no database; every other group is always present, so
+// a reader never has to distinguish "absent" from "empty" for the fixed ones.
 func (r *Record) attrs() []slog.Attr {
 	out := []slog.Attr{
+		slog.Int("record_shape", RecordShape),
 		r.invGroup(),
 		sessionGroup(),
 		slog.Group("caller", slog.String("kind", callerKind())),
@@ -222,14 +277,16 @@ func repoBase() string {
 }
 
 // cmdGroup is what was asked for: the resolved verb and subverb, the
-// positionals, the flags that were actually SET with their values, and —
-// only on a shape violation — the argv that produced them.
+// positionals, the flags that were actually SET with their values, whether
+// a help page answered it, and — only on a shape violation — the argv that
+// produced them.
 func (r *Record) cmdGroup() slog.Attr {
 	parts := []any{
 		slog.String("verb", r.Verb),
 		slog.String("sub", r.Sub),
 		slog.Any("positionals", nonNil(r.Positionals)),
 		slog.Any("flags", nonNilMap(r.Flags)),
+		slog.Bool("help", r.Help),
 	}
 	if r.Code == CodeUsage || r.Verb == UnknownVerb {
 		parts = append(parts, slog.Any("argv", nonNil(r.Argv)))
@@ -239,9 +296,9 @@ func (r *Record) cmdGroup() slog.Attr {
 }
 
 // resultGroup is the outcome: the exit, the refusal code and the refusal
-// message exactly as it was printed. `rows` and `touched` are OMITTED when
-// the invocation reported neither — an absent count is recorded as absent,
-// never invented as zero.
+// message exactly as it was printed, and the two write markers, always
+// present. `rows` and `touched` are OMITTED when the invocation reported
+// neither — an absent count is recorded as absent, never invented as zero.
 func (r *Record) resultGroup() slog.Attr {
 	parts := []any{
 		slog.Int("exit", r.Exit),
@@ -251,11 +308,29 @@ func (r *Record) resultGroup() slog.Attr {
 	if r.Rows >= 0 {
 		parts = append(parts, slog.Int("rows", r.Rows))
 	}
-	if len(r.Touched) > 0 {
-		parts = append(parts, slog.Any("touched", r.Touched))
+	parts = append(parts,
+		slog.Bool("wrote_row", r.WroteRow),
+		slog.Bool("wrote_file", r.WroteFile),
+	)
+	if touched := typedOnly(r.Touched); len(touched) > 0 {
+		parts = append(parts, slog.Any("touched", touched))
 	}
 
 	return slog.Group("result", parts...)
+}
+
+// typedOnly keeps the touched entries whose type is in the closed
+// vocabulary. The schema bounds the field, never the data (§6.1): an entry
+// a producer typed outside the set is dropped here rather than widening it.
+func typedOnly(in []TouchedID) []TouchedID {
+	out := make([]TouchedID, 0, len(in))
+	for _, id := range in {
+		if slices.Contains(touchTypes, id.T) {
+			out = append(out, id)
+		}
+	}
+
+	return out
 }
 
 // group renders the frontier the verb's connection reported. `stale` is

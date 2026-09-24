@@ -22,6 +22,9 @@ import (
 
 const (
 	evPaths = "paths"
+	// evConfig is the event a `config set` row carries; §6.1's journal
+	// types its entity — the key — by it.
+	evConfig = "config"
 	// dirMode: group-traversable directories, matching the repo's temp
 	// conventions.
 	dirMode = 0o750
@@ -808,7 +811,7 @@ func configSet(e *cli.Env, pos []string) error {
 		// `detail`. Appending it made two mutations of one key two
 		// different entities, so no lookup by the key retrieved its
 		// history (task #106).
-		return []Event{{Entity: key, Event: "config", Detail: "set " + key + " = " + value}}, nil
+		return []Event{{Entity: key, Event: evConfig, Detail: "set " + key + " = " + value}}, nil
 	})
 	if err != nil {
 		return err

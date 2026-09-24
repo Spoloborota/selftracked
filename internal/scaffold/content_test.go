@@ -394,6 +394,9 @@ func TestGeneratedContentAssertions(t *testing.T) {
 				"as shapes, never as literal paths",
 				"A repo-local build output", "An absolute install path",
 				"strk prime",
+				// #321: the contract line for automation other than the
+				// generated hooks, which mark themselves.
+				"sets `STRK_CALLER=hook` before its first call",
 			},
 			// The section's whole point is that the two invocations are
 			// shapes; a machine-specific literal substituted for either is
@@ -620,6 +623,15 @@ func TestGeneratedContentAssertions(t *testing.T) {
 	if strings.Contains(settings, "prime --json") {
 		t.Error(".claude/settings.json SessionStart must not carry `prime --json`: " +
 			"its stdout would parse as hook JSON and deliver nothing")
+	}
+	// #321 (amendment `the-journal-record-names-its-shape`, §9, §11.1): the
+	// SessionStart command marks itself as the caller at its HEAD, one
+	// exported assignment ahead of every `strk` call it makes — the git
+	// hooks' own form — so its `prime` and the `load` fallback are journalled
+	// as `hook`, not as the session's.
+	const callerExport = "sh -c 'STRK_CALLER=hook; export STRK_CALLER; "
+	if !strings.Contains(settings, callerExport) {
+		t.Errorf("#321: .claude/settings.json SessionStart must open with %q", callerExport)
 	}
 
 	// #254 (amendment `the-binary-keeps-a-journal-of-every-invocation`,

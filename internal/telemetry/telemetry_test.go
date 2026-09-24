@@ -80,8 +80,9 @@ func sample() *Record {
 	return r
 }
 
-// TestRecordCarriesTheSevenGroups is §6.1's shape: one wide record, seven
-// groups, and nothing outside them but slog's own framing.
+// TestRecordCarriesTheSevenGroups is §6.1's shape: one wide record, the
+// `record_shape` scalar naming shape 2, seven groups, and nothing outside
+// them but slog's own framing.
 func TestRecordCarriesTheSevenGroups(t *testing.T) {
 	doc := decode(t, marshal(sample()))
 	for _, group := range []string{"inv", "sess", "caller", "cmd", "result", "state", "env"} {
@@ -89,16 +90,146 @@ func TestRecordCarriesTheSevenGroups(t *testing.T) {
 			t.Errorf("the record carries no %q group", group)
 		}
 	}
+	var shape int
+	if err := json.Unmarshal(doc["record_shape"], &shape); err != nil {
+		t.Fatalf("the record carries no integer record_shape: %v", err)
+	}
+	if shape != 2 {
+		t.Fatalf("record_shape = %d; want 2", shape)
+	}
 	// slog's own framing keys are the only others admitted: an eighth group
 	// would be a field nobody declared.
 	known := map[string]bool{
 		"inv": true, "sess": true, "caller": true, "cmd": true, "result": true,
-		"state": true, "env": true, "time": true, "level": true, "msg": true,
+		"state": true, "env": true, "time": true, "level": true, "msg": true, "record_shape": true,
 	}
 	for key := range doc {
 		if !known[key] {
 			t.Errorf("the record carries an undeclared top-level key %q", key)
 		}
+	}
+}
+
+// groupOf decodes one of the record's groups into its fields.
+func groupOf(t *testing.T, r *Record, name string) map[string]json.RawMessage {
+	t.Helper()
+
+	var out map[string]json.RawMessage
+	if err := json.Unmarshal(decode(t, marshal(r))[name], &out); err != nil {
+		t.Fatalf("the %s group does not decode: %v", name, err)
+	}
+
+	return out
+}
+
+// boolField reads one boolean field, failing when it is absent: §6.1's
+// markers are always present, so an absent one is a defect, not a false.
+func boolField(t *testing.T, fields map[string]json.RawMessage, key string) bool {
+	t.Helper()
+
+	raw, ok := fields[key]
+	if !ok {
+		t.Fatalf("the field %q is absent", key)
+	}
+	var got bool
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatalf("the field %q is not a boolean: %s", key, raw)
+	}
+
+	return got
+}
+
+// TestCmdCarriesTheHelpMarker is §6.1's `cmd.help`: always present, false
+// unless the dispatcher marked the invocation as answered by a help page.
+func TestCmdCarriesTheHelpMarker(t *testing.T) {
+	r := sample()
+	if boolField(t, groupOf(t, r, "cmd"), "help") {
+		t.Fatal("cmd.help is true on an invocation no help page answered")
+	}
+	r.Help = true
+	if !boolField(t, groupOf(t, r, "cmd"), "help") {
+		t.Fatal("cmd.help is false on an invocation a help page answered")
+	}
+}
+
+// TestResultCarriesTheTwoWriteMarkers is §6.1's two axes: `wrote_row` and
+// `wrote_file` are always present and independent of each other.
+func TestResultCarriesTheTwoWriteMarkers(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		row      bool
+		file     bool
+		wantRow  bool
+		wantFile bool
+	}{
+		{"a reader", false, false, false, false},
+		{"a rebuild", false, true, false, true},
+		{"a write verb", true, true, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := sample()
+			r.WroteRow, r.WroteFile = tc.row, tc.file
+			result := groupOf(t, r, "result")
+			if got := boolField(t, result, "wrote_row"); got != tc.wantRow {
+				t.Errorf("wrote_row = %v; want %v", got, tc.wantRow)
+			}
+			if got := boolField(t, result, "wrote_file"); got != tc.wantFile {
+				t.Errorf("wrote_file = %v; want %v", got, tc.wantFile)
+			}
+		})
+	}
+}
+
+// TestTouchedIsTypedFromTheClosedSet is §6.1's `result.touched`: `{t, id}`
+// pairs, `t` from the closed vocabulary, an entry typed outside it dropped,
+// and the field omitted when nothing is left.
+func TestTouchedIsTypedFromTheClosedSet(t *testing.T) {
+	r := sample()
+	r.Touched = []TouchedID{
+		{T: TouchTask, ID: "#1"},
+		{T: TouchConfig, ID: "idle_days"},
+		{T: "skip-pending", ID: "skip-pending"},
+	}
+	var touched []map[string]string
+	if err := json.Unmarshal(groupOf(t, r, "result")["touched"], &touched); err != nil {
+		t.Fatalf("result.touched does not decode as {t, id} objects: %v", err)
+	}
+	want := []map[string]string{{"t": "task", "id": "#1"}, {"t": "config", "id": "idle_days"}}
+	if len(touched) != len(want) {
+		t.Fatalf("result.touched = %v; want %v", touched, want)
+	}
+	for i := range want {
+		if len(touched[i]) != 2 || touched[i]["t"] != want[i]["t"] || touched[i]["id"] != want[i]["id"] {
+			t.Fatalf("result.touched[%d] = %v; want %v", i, touched[i], want[i])
+		}
+	}
+
+	r.Touched = []TouchedID{{T: "skip-pending", ID: "skip-pending"}}
+	if _, ok := groupOf(t, r, "result")["touched"]; ok {
+		t.Fatal("result.touched is present with no entry of a closed-set type")
+	}
+}
+
+// TestTheWriteMarkersTravelThroughThePublishChannel: what the verb layer
+// publishes reaches the dispatcher, and a reset leaves neither marker set
+// for the next invocation.
+func TestTheWriteMarkersTravelThroughThePublishChannel(t *testing.T) {
+	t.Cleanup(ResetPublished)
+	ResetPublished()
+	if row, file := PublishedWrites(); row || file {
+		t.Fatalf("a reset channel reports wrote_row %v, wrote_file %v", row, file)
+	}
+	PublishWroteFile()
+	if row, file := PublishedWrites(); row || !file {
+		t.Fatalf("after a file write: wrote_row %v, wrote_file %v; want false, true", row, file)
+	}
+	PublishWroteRow()
+	if row, file := PublishedWrites(); !row || !file {
+		t.Fatalf("after a row commit: wrote_row %v, wrote_file %v; want true, true", row, file)
+	}
+	ResetPublished()
+	if row, file := PublishedWrites(); row || file {
+		t.Fatalf("the reset left wrote_row %v, wrote_file %v", row, file)
 	}
 }
 
