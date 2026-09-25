@@ -618,3 +618,13 @@ ratified in two steps: the prerequisites P1-P3 and the calibration P4
 (about 40-120 USD) are authorised now; the three main blocks start only on
 the owner's further word, given on the calibration's measured σ, cost per
 run and the P0 finding. The ceiling of 1,500 USD stands.
+
+Owner ruling 2026-09-25, after the calibration: the three main blocks are
+authorised. The pre-registered adjustment of section 4 is re-timed,
+because the calibration's one run per arm leaves within-arm variance
+unestimable (`docs/research/2026-09-25-280-sigma-estimation-options.md`):
+σ is estimated after block 2 from the pooled within-scenario, within-arm
+variance of log USD (24 degrees of freedom), never from the arm
+difference; if it exceeds 0.5, a fourth block runs before the analysis.
+The calibration's estimate (0.38 on 4 degrees of freedom) is reported
+only. The frozen set (#280 note) is unchanged; the 1,500 USD ceiling stands.
