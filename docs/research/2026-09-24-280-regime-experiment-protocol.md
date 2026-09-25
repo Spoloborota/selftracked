@@ -610,3 +610,11 @@ compliance, blinding and reliability first.
    runs plus a four-run calibration), about 1,000 USD at list price with a hard
    ceiling of 1,500, three run days, and no owner time between this
    ratification and the results document.
+
+## Ratification
+
+Owner ruling 2026-09-25: items 1 and 2 are ratified as written. Item 3 is
+ratified in two steps: the prerequisites P1-P3 and the calibration P4
+(about 40-120 USD) are authorised now; the three main blocks start only on
+the owner's further word, given on the calibration's measured σ, cost per
+run and the P0 finding. The ceiling of 1,500 USD stands.
