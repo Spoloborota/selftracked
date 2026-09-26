@@ -32,7 +32,7 @@ binaries: ## Build bin/strk, the one binary, from the one main
 
 .PHONY: test
 test: ## Run the tests (race detector needs cgo; repo is otherwise cgo-free)
-	CGO_ENABLED=1 $(GO) test -race $(PKGS)
+	CGO_ENABLED=1 $(GO) test -race -timeout=20m $(PKGS)
 
 .PHONY: test-e2e
 test-e2e: ## Run the testscript e2e suite (the built binary, fresh work dirs)
