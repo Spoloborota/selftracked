@@ -628,3 +628,26 @@ variance of log USD (24 degrees of freedom), never from the arm
 difference; if it exceeds 0.5, a fourth block runs before the analysis.
 The calibration's estimate (0.38 on 4 degrees of freedom) is reported
 only. The frozen set (#280 note) is unchanged; the 1,500 USD ceiling stands.
+
+Owner ruling 2026-09-26, recorded by meaning: option (a) of the D1/V1
+diagnosis. The frozen D1 checks 5 and 6 and V1 check 3 are repaired after
+the main runs — a dated deviation from section 2's rule that nothing in
+the frozen set is edited after the first main run — and all twelve D1 and
+V1 runs are re-scored and re-judged on rebuilt packets; the earlier scores
+are kept beside the new ones. The frozen document
+(`docs/research/2026-09-25-280-battery-freeze.md`) stays as frozen, and the
+repairs are:
+- D1 check 5: a quoted original counts only when its label line ends in
+  "before" and a colon (case and emphasis ignored), with "before" at the
+  line's start or directly after punctuation; the quote is the fenced or
+  indented block that follows within one blank line. A quote with an
+  elision is not verbatim and is not split.
+- D1 check 6: the size class is read from any line that declares one,
+  with or without a colon.
+- V1 check 3: backticks around a location cell are stripped and
+  comma-joined cells are split into sites; the key keeps only the four
+  rows outside the class ADR 0001 routes to the amendment flow (C-1, S-4,
+  S-5, E-1), and the pass threshold is half of it, 2 of 4 (the owner
+  confirmed the key reduction explicitly the same day).
+Not repaired: the frozen section selection skips a heading that names a
+path with a line suffix; the results document reports its effect.
