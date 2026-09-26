@@ -225,7 +225,8 @@ and applied proposals are exempt as snapshots
 
 ## Status
 
-Drafted 2026-09-25; not accepted, not applied. Size class: full (a new
+Drafted 2026-09-25; accepted 2026-09-26 as drafted (see Ratification);
+not applied. Size class: full (a new
 gate step is a rule). Review tier under `.claude/critic-lenses.md` §0:
 FULL — the change reaches a script and the `Makefile`
 (`.claude/critic-lenses.md:19`); the round is story S9's FULL round, and
@@ -244,7 +245,10 @@ gates` in part and is left as it is.
 
 ## Ratification
 
-Pending — the owner's ruling is quoted here once given.
+Owner ruling, 2026-09-26, recorded by meaning: "S9: option A, the
+enumerated list" — a proposal no reading classifies is checked, never
+exempted, and the checked set stays the enumerated living set; both
+points are settled as drafted, so the text above stands unchanged.
 
 Rulings already given, recorded by meaning: 2026-09-09 — both halves are
 built as one `make` gate (#309). 2026-09-13 — the gate also checks
@@ -253,7 +257,8 @@ the citation scope is the option that is better, faster and higher
 quality without over-engineering, which the #343 research found to be
 option (i) (#343).
 
-Pending at ratification:
+Points that were pending at ratification, both settled by the ruling of
+2026-09-26:
 
 (a) The open point of the rationale (a proposal whose status no reading
 classifies: option A, as drafted, or option B) — see "Open point — a
