@@ -59,11 +59,13 @@ hook` is never invoked by hand, refused calls included
 
 ## Status
 
-Drafted 2026-09-27; size class **light** (spec text only). Review tier
+Accepted; applied (spec 3.156). Drafted 2026-09-27; size class **light** (spec text only). Review tier
 under `.claude/critic-lenses.md` §0: LIGHT, no round, class = a wording
 clarification that changes no rule.
 
 ## Ratification
+
+2026-09-27 — the owner ratified this proposal as drafted.
 
 Owner ruling 2026-09-27, by meaning: keep the exception whole and apply
 this wording fix of its stated reason, as recommended.

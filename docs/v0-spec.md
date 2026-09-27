@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.155 — for owner review.**
+Status: **DRAFT, revision 3.156 — for owner review.**
 
 ## Revision history
 
@@ -1834,7 +1834,10 @@ for the class the rule still watches
 comparison alone, as `load`'s is, so the first call after an upgrade
 never migrates the database inside §11.4's hook
 (`the-telemetry-verb-never-migrates`, §8.6, §11.4; task **#357**, epic
-`telemetry`) (rev 3.155) → this revision.
+`telemetry`) (rev 3.155) → the hook's journal exception states its whole reason:
+`telemetry hook` is never invoked by hand, refused calls included
+(`the-hook-exception-states-its-reason`, §6.1; task **#358**, epic
+`telemetry`) (rev 3.156) → this revision.
 
 ## Markers and provenance
 
@@ -2867,7 +2870,8 @@ CREATE VIEW v_backlog AS
   on exactly the installed base that most needs it.
 - **Every invocation is journalled** (amendment
   `the-binary-keeps-a-journal-of-every-invocation`), except
-  `telemetry hook`'s own (§11.4), which would double every correlated
+  `telemetry hook`'s own (§11.4), refused ones included: it is never
+  invoked by hand, and journalling it would double every correlated
   call. The binary writes
   **one wide `log/slog` JSON record per invocation** at the single
   dispatcher, at the process's own close — never a stream of lines
