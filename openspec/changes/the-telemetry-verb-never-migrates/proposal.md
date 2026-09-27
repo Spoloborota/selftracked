@@ -135,7 +135,8 @@ never migrates the database inside §11.4's hook
 
 ## Status
 
-Drafted 2026-09-27; size class **full** (the applying change touches
+Accepted; applied — the spec text at revision 3.155, the code in a later
+commit. Drafted 2026-09-27; size class **full** (the applying change touches
 code and tests: `internal/migrate/cligate.go` gains the `telemetry`
 case, and a test pins that a `telemetry` sub neither opens nor migrates a
 database behind schema). Review tier under `.claude/critic-lenses.md`
@@ -144,6 +145,8 @@ outcome document under `docs/research/` is named here when it closes.
 The spec text is verified independently before it is applied.
 
 ## Ratification
+
+2026-09-27 — the owner ratified this proposal as drafted.
 
 Owner ruling 2026-09-27, by meaning: option C of the options research is
 accepted as recommended — the `telemetry` verb takes `load`'s gate mode,

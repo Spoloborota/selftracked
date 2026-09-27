@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.154 — for owner review.**
+Status: **DRAFT, revision 3.155 — for owner review.**
 
 ## Revision history
 
@@ -1829,7 +1829,12 @@ epic-scoped task's narrative living in its epic's own trail, and `create`
 gains an optional `--home` that seats the link in the same transaction
 for the class the rule still watches
 (`r13-watches-the-standalone-task`, §5.8, §6.2, §7; task **#292**, epic
-`schema-review`) (rev 3.154) → this revision.
+`schema-review`) (rev 3.154) → the telemetry verb never migrates:
+`telemetry`'s version gate, `telemetry hook` included, is the newer-dump
+comparison alone, as `load`'s is, so the first call after an upgrade
+never migrates the database inside §11.4's hook
+(`the-telemetry-verb-never-migrates`, §8.6, §11.4; task **#357**, epic
+`telemetry`) (rev 3.155) → this revision.
 
 ## Markers and provenance
 
@@ -3740,6 +3745,10 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
   comparison (ii) **always**, precisely so `load --force` stays reachable
   as the recovery the persisting-mark refusal below names; a refusal whose
   named exit is itself gated would be a lock with the key inside). The
+  `telemetry` verb's gate, every sub included, is (i) alone, as `load`'s
+  is: none of its subs opens the database, so (ii) has no subject, and a
+  migration run inside §11.4's hook would go unannounced and could be cut
+  by its timeout (amendment `the-telemetry-verb-never-migrates`). The
   migrate arm has a stated floor (amendment
   `migration-gate-edge-cases-are-stated`): a `user_version` for which the
   binary carries **no transform chain** — a file that is not a selftracked
@@ -3785,9 +3794,11 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
   BUSY that survives the `busy_timeout` budget exits 2 with a hint that
   another process may be migrating — retry. A persisting mark (a crash
   between commit and rename, or a swap in flight) makes every verb **but
-  `load`** refuse exit 2 with a retryable message naming `load --force` as
-  the last-resort rebuild — `load`'s gate skips the `user_version`
-  comparison so the named recovery stays reachable (amendment
+  `load` and `telemetry`** refuse exit 2 with a retryable message naming
+  `load --force` as the last-resort rebuild — `load`'s gate skips the
+  `user_version` comparison so the named recovery stays reachable, and
+  `telemetry`'s skips it because none of its subs opens the database
+  (amendment
   `migration-gate-edge-cases-are-stated`); a FAILED rename restores the
   mark to `K` **when the restore itself succeeds**, so the next verb
   simply re-migrates — never a forced discard (amendment
@@ -4838,7 +4849,8 @@ marker in `.selftracked/journal/` (per repository; `correlation off`
 removes only the marker; `telemetry clear` keeps it, as it keeps
 `off`'s). Any §6.1 off switch silences both. The
 command exits 0 whatever `strk` does, so a binary without the subverb
-blocks nothing.
+blocks nothing, and it never migrates the database: `telemetry`'s
+version gate is §8.6's comparison (i) alone.
 
 **On PreToolUse**, `telemetry hook` rewrites a simple `strk` command —
 no separator, pipeline, substitution or redirection — to carry
