@@ -83,3 +83,47 @@ the drift is caught late rather than never. A hand apply could drop the
 later insertion. **Disposition:** #279's note records the rebase its
 proposal needs before its round, and the general check is filed as a
 triage question beside #311.
+
+## Follow-up: three more risks named the same day
+
+Counts are as of dump `1d6baafee7d0`.
+
+### Risk 4 — R13 warns on almost every OPEN task
+
+**Verdict: true now, and already scheduled to shrink.** `strk verify`
+reports R13 ("OPEN task has no home link") for 39 of the 39 OPEN tasks, so
+the advisory carries no signal. The accepted proposal
+`r13-watches-the-standalone-task` narrows R13 to tasks with no epic and
+adds `create --home`. Its spec text is applied, and its code is step B5
+of #344. After that step the rule would name 9 tasks: the OPEN tasks with
+no epic. **Disposition:** no new work. #344 already owns it.
+
+### Risk 5 — a task that waits for a story's commit shows as ready
+
+**Verdict: true.** #352, the combined critic round, cannot start before
+story S8's implementation is committed. `depends` joins two tasks only,
+and no task stands for S8's implementation. The project already has an
+established form for "waits for X" when X is not a task: `park --why`
+(for example #345, "Waits for #344"). `park` leaves the ready frontier
+and keeps the status. It does not touch the note (`strk park --help`).
+While checking this, #328 turned out to be implemented in the same S7
+commit (`475c3c0`, whose message names #328) and to wait for the same
+round, with no link to #352. **Disposition:** fixed with verbs. #352 is
+parked until S8's implementation lands, and #328 depends on #352.
+
+### Risk 6 — a status change silently replaces the note
+
+**Verdict: true, spec-sanctioned, and the contract over-promises.**
+`set-status` writes `status_note` from `--note` unconditionally
+(`internal/verb/tasks_status.go:96`). The spec sanctions blanking it:
+"`set-status` without `--note` blanks the note" (`docs/v0-spec.md:2810`).
+`PROMPT.md:221-223` warns about this, but it adds that "superseded notes
+survive in the events trail". That holds only for notes written by
+`create` or `set-status`, whose event detail is the full text
+(`internal/verb/tasks_status.go:100`). A note written by `edit --note` or
+`--append-note` is kept in its event only as two 40-rune clips (`bounded`,
+`internal/verb/tasks_edit.go:38`; `strk log 312`). `strk set-status
+--help` does not mention the rewrite at all. #335 already owns the loss.
+The two contract points are added to it. **Disposition:** no new task.
+The fix changes spec-sanctioned behaviour, so it goes through #335's
+amendment.
