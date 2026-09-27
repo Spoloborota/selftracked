@@ -138,8 +138,10 @@ never migrates the database inside §11.4's hook
 Accepted; applied — the spec text at revision 3.155, the code in a later
 commit. Drafted 2026-09-27; size class **full** (the applying change touches
 code and tests: `internal/migrate/cligate.go` gains the `telemetry`
-case, and a test pins that a `telemetry` sub neither opens nor migrates a
-database behind schema). Review tier under `.claude/critic-lenses.md`
+case, and a test pins that no `telemetry` sub migrates a database behind
+schema and that a sub opening it and reporting the failure is caught; a
+sub that opened it and swallowed the error would still pass). Review tier
+under `.claude/critic-lenses.md`
 §0: FULL (the dispatcher's gate). The round has not run yet; its dated
 outcome document under `docs/research/` is named here when it closes.
 The spec text is verified independently before it is applied.
