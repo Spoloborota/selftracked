@@ -50,14 +50,17 @@ func closeBlockers(ctx context.Context, tx *sql.Tx, slug string) ([]string, []st
 	}
 	blockers = append(blockers, checkBlockers...)
 
-	// (4) no open task homed to the epic.
+	// (4) no open task homed to the epic. A parked blocker names its way
+	// out, as dissolveBlockers does (§6.2's `epic` row).
 	trows, err := tx.QueryContext(ctx, `
-		SELECT '#' || id || ' (' || status || ')' FROM tasks
-		WHERE epic = ?1 AND status IN ('OPEN','IN-REVIEW','NEEDS-TRIAGE')`, slug)
+		SELECT '#' || id || CASE WHEN parked <> ''
+			THEN ' is parked here — unpark it or edit --detach'
+			ELSE ' (' || status || ') is homed here' END
+		FROM tasks WHERE epic = ?1 AND status IN ('OPEN','IN-REVIEW','NEEDS-TRIAGE')`, slug)
 	if err != nil {
 		return nil, nil, fmt.Errorf("close conditions: %w", err)
 	}
-	blockers, err = drainStrings(trows, blockers, "(4) task %s is homed here")
+	blockers, err = drainStrings(trows, blockers, "(4) task %s")
 	if err != nil {
 		return nil, nil, err
 	}

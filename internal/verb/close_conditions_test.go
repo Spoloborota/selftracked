@@ -114,6 +114,23 @@ func TestCloseConditionsUnreachableViaCLI(t *testing.T) {
 	})
 }
 
+// TestCloseConditionFourNamesTheParkedWayOut: condition (4) names a parked
+// blocker with the way out §6.2's `epic` row asks for — unpark or `edit
+// --detach` — as dissolve does (#365); an unparked blocker keeps its status
+// in the message.
+func TestCloseConditionFourNamesTheParkedWayOut(t *testing.T) {
+	t.Parallel()
+	db := freshEpicDB(t)
+	seedTwoDoneStories(t, db)
+	execSeed(t, db, `INSERT INTO tasks (id, title, status, parked, epic, created_at, updated_at)
+	             VALUES (1, 't', 'OPEN', 'waits', 'e', 'd', 'd')`)
+	execSeed(t, db, `INSERT INTO tasks (id, title, status, epic, created_at, updated_at)
+	             VALUES (2, 't', 'IN-REVIEW', 'e', 'd', 'd')`)
+	blockers := closeNow(t, db)
+	assertBlocker(t, blockers, "(4) task #1 is parked here — unpark it or edit --detach")
+	assertBlocker(t, blockers, "(4) task #2 (IN-REVIEW) is homed here")
+}
+
 func freshEpicDB(t *testing.T) *sql.DB {
 	t.Helper()
 	db, err := schema.Open(filepath.Join(t.TempDir(), "db.sqlite"))
