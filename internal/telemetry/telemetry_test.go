@@ -377,6 +377,35 @@ func TestTheOffMarkerIsNotOverriddenByAnEnabledEnvironment(t *testing.T) {
 	}
 }
 
+// TestAnyEntryUnderTheOffMarkersNameTurnsTheJournalOff: the off switch
+// fails toward silence, so a link to nothing and a directory under the
+// marker's name each read as off, unlike the correlation marker, which only
+// a regular file turns on.
+func TestAnyEntryUnderTheOffMarkersNameTurnsTheJournalOff(t *testing.T) {
+	t.Setenv(envDoNotTrack, "")
+	t.Setenv(envNoJournal, "")
+
+	t.Run("a link to nothing", func(t *testing.T) {
+		tracker(t)
+		if err := os.MkdirAll(Dir(), dirMode); err != nil {
+			t.Fatal(err)
+		}
+		symlink(t, filepath.Join(Dir(), "no-such-file"), markerPath())
+		if Disabled() != ReasonMarker {
+			t.Fatalf("disabled_by = %q with a dangling link as the off marker; want %q", Disabled(), ReasonMarker)
+		}
+	})
+	t.Run("a directory", func(t *testing.T) {
+		tracker(t)
+		if err := os.MkdirAll(markerPath(), dirMode); err != nil {
+			t.Fatal(err)
+		}
+		if Disabled() != ReasonMarker {
+			t.Fatalf("disabled_by = %q with a directory as the off marker; want %q", Disabled(), ReasonMarker)
+		}
+	})
+}
+
 // TestWriterFailsOpenOnAReadOnlyDirectory is §6.1's absolute fail-open: the
 // write function returns normally, nothing is written, nothing panics.
 func TestWriterFailsOpenOnAReadOnlyDirectory(t *testing.T) {

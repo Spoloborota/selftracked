@@ -50,8 +50,13 @@ func Enabled() bool { return Disabled() == ReasonNone }
 // the whole signal — the content is never read.
 func markerPath() string { return filepath.Join(Dir(), offMarkerName) }
 
+// markerPresent counts any entry under the marker's name, read without
+// following a link: an off switch fails toward silence, so a directory, a
+// link or a link to nothing there turns the journal off.
+// correlationMarkerPresent, an on switch, demands a regular file for the
+// same reason.
 func markerPresent() bool {
-	_, err := os.Stat(markerPath())
+	_, err := os.Lstat(markerPath())
 
 	return err == nil
 }

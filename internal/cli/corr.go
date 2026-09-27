@@ -129,8 +129,8 @@ func takesNextAsValue(fs *flag.FlagSet, args []string) bool {
 }
 
 // subFlagSet builds the FlagSet of the sub args name in r — the verb, then
-// the subverb on a two-level verb, resolved the way PositionalsEnd resolves
-// them — or nil when r is nil or args name no sub. It builds, never parses
+// the subverb on a two-level verb, resolved by subOf as PositionalsEnd
+// resolves it — or nil when r is nil or args name no sub. It builds, never parses
 // and never runs.
 func subFlagSet(r *Registry, args []string) *flag.FlagSet {
 	if r == nil || len(args) == 0 {
@@ -140,14 +140,9 @@ func subFlagSet(r *Registry, args []string) *flag.FlagSet {
 	if !known {
 		return nil
 	}
-	rest, sub := args[1:], &verb.Subs[0]
-	if sub.Name != "" {
-		if len(rest) == 0 {
-			return nil
-		}
-		if sub = findSub(verb, rest[0]); sub == nil {
-			return nil
-		}
+	sub, _ := subOf(verb, args[1:])
+	if sub == nil {
+		return nil
 	}
 	var jsonOut bool
 
@@ -294,7 +289,9 @@ func judgeXCorr(r *Registry, args []string, rec *telemetry.Record, xc xCorrArg) 
 	}
 	rec.Verb = verb.Name
 
-	return xCorrRefusal(verb, subForHint(verb, args[1:]))
+	sub, _ := subOf(verb, args[1:])
+
+	return xCorrRefusal(verb, sub)
 }
 
 // xCorrRefusal is §11.4's usage refusal for a malformed --x-corr value. It
@@ -312,18 +309,22 @@ func xCorrRefusal(v *Verb, s *Sub) error {
 	return Usage("%s: --x-corr carries a malformed correlation value", name(v, s)).WithHint(helpHint(v, s))
 }
 
-// subForHint names the sub a refusal's hint may point at without resolving
-// it — resolveSub prints an index on some routes — or nil when the tokens
-// name none.
-func subForHint(v *Verb, rest []string) *Sub {
+// subOf resolves the sub of v that rest (argv past the verb) names, and how
+// many of rest's tokens name it: v's only sub and 0 on a one-level verb, the
+// subverb rest[0] names and 1 on a two-level verb, nil when rest names none.
+// It is the one silent resolution subFlagSet, PositionalsEnd and a
+// refusal's hint share, so the hidden flag's recognition and the hook's
+// insertion point cannot drift apart; resolveSub is the dispatcher's own,
+// which prints an index on some routes.
+func subOf(v *Verb, rest []string) (*Sub, int) {
 	if v.Subs[0].Name == "" {
-		return &v.Subs[0]
+		return &v.Subs[0], 0
 	}
 	if len(rest) == 0 {
-		return nil
+		return nil, 0
 	}
 
-	return findSub(v, rest[0])
+	return findSub(v, rest[0]), 1
 }
 
 // PositionalsEnd is where §11.4's hook inserts --x-corr into args — argv
@@ -342,17 +343,12 @@ func (e *Env) PositionalsEnd(args []string) (int, bool) {
 	if !known {
 		return 0, false
 	}
-	head, rest, sub := 1, args[1:], &verb.Subs[0]
-	if sub.Name != "" {
-		if len(rest) == 0 {
-			return 0, false
-		}
-		if sub = findSub(verb, rest[0]); sub == nil {
-			return 0, false
-		}
-		head, rest = 2, rest[1:]
+	sub, named := subOf(verb, args[1:])
+	if sub == nil {
+		return 0, false
 	}
-	if availablePositionals(rest) < sub.Arity {
+	head := 1 + named
+	if availablePositionals(args[head:]) < sub.Arity {
 		return 0, false
 	}
 
