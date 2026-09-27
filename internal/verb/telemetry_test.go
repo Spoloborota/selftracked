@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -792,6 +793,38 @@ func TestTelemetryHookRefusesAnUnmatchedBuild(t *testing.T) {
 
 	if got != "" {
 		t.Fatalf("got %q with no matching strk on PATH, want empty stdout", got)
+	}
+}
+
+// TestTelemetryHookRefusesAnotherStrkOnPath: §11.4's PATH-identity check
+// reached — `strk` does resolve on PATH, but to a byte-for-byte copy of the
+// test binary, a different file from the one running, so nothing is
+// rewritten.
+func TestTelemetryHookRefusesAnotherStrkOnPath(t *testing.T) {
+	hookHome(t)
+
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	other := filepath.Join(dir, "strk")
+	if err := os.WriteFile(other, body, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	if resolved, err := exec.LookPath("strk"); err != nil || resolved != other {
+		t.Fatalf("strk on PATH = %q, %v; want the copy %q", resolved, err, other)
+	}
+
+	got := runHook(t, preToolUsePayload("strk show 12", "c", "t", "", ""))
+
+	if got != "" {
+		t.Fatalf("got %q with a different strk on PATH, want empty stdout", got)
 	}
 }
 
