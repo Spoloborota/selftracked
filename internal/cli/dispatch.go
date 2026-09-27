@@ -64,6 +64,10 @@ func clip(s string) string {
 // invocation is journalled at ERROR like any other exit-2 run.
 func Run(r *Registry, e *Env, args []string) (status int) { //nolint:nonamedreturns // the recover frame rewrites it
 	telemetry.ResetPublished()
+	// §11.4's hidden --x-corr is stripped before anything else sees args, so
+	// it never reaches cmd.argv's pre-clip copy below, verb/subverb
+	// resolution, or any sub's own FlagSet.
+	args, xc := extractXCorr(args)
 	rec := telemetry.Begin()
 	rec.Argv = clipAll(args)
 	// The dispatcher installs the absent sentinel before any verb runs, so
@@ -79,7 +83,7 @@ func Run(r *Registry, e *Env, args []string) (status int) { //nolint:nonamedretu
 		}
 		closeRecord(e, rec, status, code, message)
 	}()
-	status, code, message = runOnce(r, e, args, rec)
+	status, code, message = runOnce(r, e, args, rec, xc)
 
 	return status
 }
@@ -87,8 +91,11 @@ func Run(r *Registry, e *Env, args []string) (status int) { //nolint:nonamedretu
 // runOnce is Run's body: one dispatch, and the §6.1 outcome triple the
 // envelope and the journal both read. It is split out so the recover frame
 // above wraps a single call rather than the parsing itself.
-func runOnce(r *Registry, e *Env, args []string, rec *telemetry.Record) (int, string, string) {
-	err := dispatch(r, e, args, rec)
+func runOnce(r *Registry, e *Env, args []string, rec *telemetry.Record, xc xCorrArg) (int, string, string) {
+	err := judgeXCorr(r, args, rec, xc)
+	if err == nil {
+		err = dispatch(r, e, args, rec)
+	}
 	if err == nil {
 		return 0, "", ""
 	}
