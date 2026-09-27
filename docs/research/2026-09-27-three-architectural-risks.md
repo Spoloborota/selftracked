@@ -1,10 +1,11 @@
-# Three architectural risks named on 2026-09-27: validation
+# Architectural risks named on 2026-09-27: validation
 
 **Question.** A validation pass over the ready queue on 2026-09-27 named
-three architectural risks outside its scope. Is each real, how serious is
-it, and is it a simple fix or a task? Each risk was researched by a
-separate read-only researcher; every finding below was re-checked in the
-main session against the cited file.
+three architectural risks outside its scope, and each later pass that day
+named three more. Is each real, how serious and how frequent is it, and
+is it a simple fix or a task? Risks 1-3 were researched by separate
+read-only researchers, risks 4-9 in the main session. Every finding below
+was re-checked in the main session against the cited file.
 
 ## Risk 1 — `ready` overstates the startable frontier
 
@@ -127,3 +128,41 @@ survive in the events trail". That holds only for notes written by
 The two contract points are added to it. **Disposition:** no new task.
 The fix changes spec-sanctioned behaviour, so it goes through #335's
 amendment.
+
+## Second follow-up: frequency first
+
+Each risk below was measured against the event trail before it was
+judged: is it real, and does it recur? Counts are as of dump
+`a3e2d7c93578`.
+
+### Risk 7 — a status change clears `parked`
+
+**Verdict: real, documented, harmless in practice.** The contract states
+it: "any transition clears `parked`" (`PROMPT.md:281-282`). The schema
+also requires it for every non-open status: `CHECK (parked = '' OR status
+IN ('OPEN','NEEDS-TRIAGE'))` (`internal/schema/ddl.sql:89`). The clear is
+recorded as its own event ("unpark auto-cleared by status transition"),
+and the park reason stays in full in the park event. Across the trail, a
+status change hit a parked task 12 times. Seven were closes, where the
+clear is required. Three (#15, #169, #215) were re-parked 7 to 17 seconds
+later. Two (#250, #251) were unparked on purpose, to be worked. None did
+harm. **Disposition:** none.
+
+### Risk 8 — a park reason goes stale
+
+**Verdict: real but rare.** Of 14 parked tasks, one names a condition
+that has been met: #215 is "Deferred behind #177's landing; ... the owner
+may fold or drop", and #177 has been DONE since 2026-08-29. One reason
+was inaccurate without effect: #328 already depended on #352. The other
+twelve name open conditions, owner rulings or scope notes that still
+hold. A mechanical check would need park reasons to reference tasks
+structurally, which is #312's ground. A read of `strk list --parked`
+takes one command. **Disposition:** no task. #328's reason was
+refreshed. #215's fold-or-drop call goes to the owner, as its reason
+already says.
+
+### Risk 9 — this document's title
+
+It named three risks while the document held six. **Disposition:** the
+title was corrected in place. The file name keeps its original form,
+because it is linked as evidence from four tasks.
