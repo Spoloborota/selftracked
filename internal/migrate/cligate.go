@@ -26,6 +26,13 @@ func CLIGate(e *cli.Env, verbName string) error {
 		// (i) still guards it, the migration arm would rebuild a thing
 		// load is about to discard.
 		mode.SkipMigration = true
+	case "telemetry":
+		// telemetry takes load's mode, every sub included (amendment
+		// the-telemetry-verb-never-migrates): none of its subs opens the
+		// database, so comparison (ii) has no subject, and a migration run
+		// inside §11.4's hook would go unannounced and could be cut by its
+		// timeout. Comparison (i) still refuses a newer dump.
+		mode.SkipMigration = true
 	}
 	res, err := Gate(context.Background(), DefaultDir, mode)
 	if err != nil {

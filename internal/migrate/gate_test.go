@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -539,6 +540,82 @@ func TestGateModeSkipsMigrationForLoad(t *testing.T) {
 	}
 	if uv != 2 {
 		t.Fatalf("load mode migrated anyway: user_version = %d, want 2", uv)
+	}
+}
+
+// TestEveryTelemetrySubLeavesTheDatabaseAlone is amendment
+// the-telemetry-verb-never-migrates: every sub the telemetry verb registers,
+// enumerated from the verb so a new one is covered, runs through the
+// dispatcher and CLIGate against a database behind the binary that no
+// process may read. The gate must neither migrate nor open it, and no sub
+// may need it: a sub that opens the database and reports the failure exits
+// 2 here. A sub that opened it and swallowed the error would still pass.
+func TestEveryTelemetrySubLeavesTheDatabaseAlone(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a file's mode bits do not refuse reading it on Windows")
+	}
+	inst := newInstance(t)
+	syntheticBump(t)
+	t.Chdir(filepath.Dir(inst))
+
+	telemetryVerb := verb.TelemetryVerb()
+	reg := &cli.Registry{}
+	if err := reg.Register(telemetryVerb); err != nil {
+		t.Fatal(err)
+	}
+	old := cli.VersionGate
+	cli.VersionGate = CLIGate
+	t.Cleanup(func() { cli.VersionGate = old })
+
+	dbPath := filepath.Join(inst, dbFile)
+	if err := os.Chmod(dbPath, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dbPath, 0o600) })
+
+	for _, sub := range telemetryVerb.Subs {
+		if len(sub.Help.Examples) == 0 {
+			t.Fatalf("telemetry %s declares no help example to run", sub.Name)
+		}
+		args := strings.Fields(sub.Help.Examples[0].Cmd)[1:]
+		t.Run(sub.Name, func(t *testing.T) {
+			var stdout, stderr strings.Builder
+			if code := cli.Run(reg, &cli.Env{Stdout: &stdout, Stderr: &stderr}, args); code == 2 {
+				t.Fatalf("%v exited 2 against an unreadable database: %s", args, stderr.String())
+			}
+			if strings.Contains(stderr.String(), "schema migrated") {
+				t.Fatalf("%v migrated the database: %s", args, stderr.String())
+			}
+		})
+	}
+
+	if err := os.Chmod(dbPath, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	uv, err := readUserVersion(context.Background(), dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if uv != 2 {
+		t.Fatalf("user_version after the telemetry subs = %d, want 2", uv)
+	}
+}
+
+// TestTelemetryPassesOverAPersistingMark: the mark refuses every verb but
+// load and telemetry (§8.6); telemetry never reads user_version, so the
+// mark cannot stop it.
+func TestTelemetryPassesOverAPersistingMark(t *testing.T) {
+	inst := newInstance(t)
+	execOnDB(t, inst, `PRAGMA user_version = -1`)
+	t.Chdir(filepath.Dir(inst))
+
+	env := &cli.Env{Stdout: &strings.Builder{}, Stderr: &strings.Builder{}}
+	if err := CLIGate(env, "telemetry"); err != nil {
+		t.Fatalf("telemetry's gate refused on a persisting mark: %v", err)
+	}
+	code, status := gateErrCode(t, CLIGate(env, primeVerbName))
+	if status != 2 || code == "" {
+		t.Fatalf("prime's gate on a persisting mark: code %q status %d, want a refusal at 2", code, status)
 	}
 }
 
