@@ -41,12 +41,16 @@ type step struct {
 }
 
 // undrivable lists registered pairs the harness deliberately does not drive,
-// with the reason. It is EMPTY, and that is the finding worth stating: every
-// sub of the catalog is reachable from a scratch instance built by the
-// script below. An entry added here must carry its reason in a comment, and
-// it is a claim about the harness, never a licence for a verb to skip the
-// contract.
-var undrivable = map[string]string{}
+// with the reason. Every other sub of the catalog is reachable from a
+// scratch instance built by the script below. An entry added here must
+// carry its reason in a comment, and it is a claim about the harness, never
+// a licence for a verb to skip the contract.
+var undrivable = map[string]string{
+	// §11.4's handler, which §6.2 says is never typed: the harness calls it
+	// with a hook payload on stdin, and its stdout is that protocol's own
+	// JSON answer or nothing, never a verb's --json document.
+	"telemetry hook": "a hook handler, never typed (§6.2, §11.4)",
+}
 
 // scriptSteps is the ordered sweep. The comments name what each group of
 // steps builds, because the ORDER is load-bearing: `epic close` needs its
@@ -151,6 +155,8 @@ func scriptSteps() []step {
 		{covers: "telemetry on", args: []string{"telemetry", "on"}},
 		{covers: "telemetry clear", args: []string{"telemetry", "clear"}},
 		{covers: "telemetry tail", args: []string{"telemetry", "tail", "--limit", "5"}},
+		{covers: "telemetry correlation", args: []string{"telemetry", "correlation", "on"}},
+		{covers: "telemetry correlation", args: []string{"telemetry", "correlation", "off"}},
 
 		// The marker verb runs last: it leaves a pending skip for the next
 		// write to convert, and there is no next write.

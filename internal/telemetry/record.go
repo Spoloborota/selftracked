@@ -171,6 +171,11 @@ type Record struct {
 	// hook`, validated by the dispatcher's `--x-corr` parser (outside this
 	// package) — empty on every invocation no valid flag was given.
 	Corr Corr
+	// NoJournal is the dispatcher's own copy of the resolved Sub's
+	// cli.Sub.NoJournal marker (§6.1's one named exception, §11.4): it never
+	// reaches attrs() or the written line, it only tells the dispatcher's
+	// close to skip write(r) entirely for `telemetry hook`'s own invocation.
+	NoJournal bool
 }
 
 // Begin captures what only the START of an invocation knows and hands back
@@ -196,6 +201,7 @@ func Begin() *Record {
 		Touched:     nil,
 		State:       nil,
 		Corr:        Corr{},
+		NoJournal:   false,
 	}
 }
 

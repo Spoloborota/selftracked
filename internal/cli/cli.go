@@ -50,6 +50,10 @@ type Env struct {
 	// every invocation that opened no database, and the group is then
 	// omitted from the record rather than written as zeros.
 	State *StateSnapshot
+
+	// registry is the verb set the dispatcher runs, which it installs
+	// before any verb does; PositionalsEnd resolves against it.
+	registry *Registry
 }
 
 // StateSnapshot is §6.1's `state` group, spelled once in internal/telemetry
@@ -87,6 +91,13 @@ type Sub struct {
 	// rule, and one registered without it cannot half-apply it.
 	EpicSlug  bool
 	EpicFlags []string
+
+	// NoJournal marks a sub whose own invocation the dispatcher must not
+	// journal (§6.1's amendment `the-binary-keeps-a-journal-of-every-
+	// invocation`, its one named exception, §11.4): `telemetry hook` runs
+	// once per correlated call, and journalling that run too would double
+	// every one of them. No other sub sets this.
+	NoJournal bool
 
 	// Help is the sub's declared help text (§6.1, the help surface): its
 	// summary, group, write marker, positional glosses and examples.

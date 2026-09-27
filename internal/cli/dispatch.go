@@ -92,6 +92,7 @@ func Run(r *Registry, e *Env, args []string) (status int) { //nolint:nonamedretu
 // envelope and the journal both read. It is split out so the recover frame
 // above wraps a single call rather than the parsing itself.
 func runOnce(r *Registry, e *Env, args []string, rec *telemetry.Record, xc xCorrArg) (int, string, string) {
+	e.registry = r
 	err := judgeXCorr(r, args, rec, xc)
 	if err == nil {
 		err = dispatch(r, e, args, rec)
@@ -120,6 +121,12 @@ func runOnce(r *Registry, e *Env, args []string, rec *telemetry.Record, xc xCorr
 // reports one. The two write markers come from the commit and the file
 // writes that happened, never from a verb's declaration.
 func closeRecord(e *Env, rec *telemetry.Record, status int, code, message string) {
+	// §6.1's one named exception (Sub.NoJournal): `telemetry hook` runs once
+	// per correlated call, and journalling that run too would double every
+	// one of them.
+	if rec.NoJournal {
+		return
+	}
 	state, touched := telemetry.Published()
 	if e.State != nil {
 		state = e.State
@@ -187,6 +194,7 @@ func dispatch(r *Registry, e *Env, args []string, rec *telemetry.Record) error {
 		return answered(rec, done, err)
 	}
 	rec.Sub = sub.Name
+	rec.NoJournal = sub.NoJournal
 	pos, remainder, done, err := splitPositionals(e, verb, sub, rest)
 	if done || err != nil {
 		return answered(rec, done, err)
@@ -568,10 +576,7 @@ func resolveSub(e *Env, verb *Verb, rest []string) (*Sub, []string, bool, error)
 // positional domain (ids, slugs, S-ids, statuses, refs, roots) admits a
 // leading dash — and refuse in both short directions before popping.
 func splitPositionals(e *Env, verb *Verb, sub *Sub, rest []string) ([]string, []string, bool, error) {
-	available := 0
-	for available < len(rest) && !strings.HasPrefix(rest[available], "-") {
-		available++
-	}
+	available := availablePositionals(rest)
 	if available >= sub.Arity {
 		return rest[:sub.Arity], rest[sub.Arity:], false, nil
 	}
@@ -585,6 +590,17 @@ func splitPositionals(e *Env, verb *Verb, sub *Sub, rest []string) ([]string, []
 	}
 	return nil, nil, false, Usage("%s expects %d positional(s), got %d; usage: %s",
 		name(verb, sub), sub.Arity, available, sub.Usage).WithHint(helpHint(verb, sub))
+}
+
+// availablePositionals counts the leading tokens that could be positionals:
+// no positional domain admits a leading dash.
+func availablePositionals(rest []string) int {
+	n := 0
+	for n < len(rest) && !strings.HasPrefix(rest[n], "-") {
+		n++
+	}
+
+	return n
 }
 
 func name(v *Verb, s *Sub) string {

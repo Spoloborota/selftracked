@@ -96,18 +96,36 @@ type xCorrArg struct {
 	dup   bool
 }
 
+// StripXCorr removes every spelling of --x-corr from args, exported for
+// §11.4's `telemetry hook` (internal/verb), which must remove any
+// caller-typed --x-corr from a command before inserting its own — the same
+// recognition extractXCorr itself uses for the dispatcher, exported once for
+// that one caller.
+func StripXCorr(args []string) []string {
+	rest, _ := extractXCorr(args)
+
+	return rest
+}
+
 // corrIDPattern is §11.4's shape for `call`, `turn`, `agent` and `role_key`:
 // exactly 12 lowercase hex characters, the same tier telemetry's digest12
 // produces, so the dispatcher accepts only a value already in digest form
 // and no raw harness id ever reaches this package (§14).
 var corrIDPattern = regexp.MustCompile(`^[0-9a-f]{12}$`)
 
-// corrRoles is §6.1's closed role vocabulary a --x-corr `role` value must
-// match exactly.
-var corrRoles = []string{
-	"Explore", "Plan", "general-purpose", "claude",
-	"statusline-setup", "claude-code-guide", "plugin", "custom", "invalid",
+// BuiltinRoles is §6.1's closed built-in `agent_type` vocabulary a raw
+// harness value maps onto by exact name, exported so `telemetry hook`
+// (internal/verb) — which classifies that very same raw value before this
+// package ever validates it — reads the one list rather than keeping a
+// second copy of it by hand.
+var BuiltinRoles = []string{
+	"Explore", "Plan", "general-purpose", "claude", "statusline-setup", "claude-code-guide",
 }
+
+// corrRoles is §6.1's closed `role` vocabulary a --x-corr value must match
+// exactly: BuiltinRoles plus the three keyed-by-digest values `telemetry
+// hook` produces for anything outside it.
+var corrRoles = append(append([]string{}, BuiltinRoles...), "plugin", "custom", "invalid")
 
 // corrKeys is the closed set of §11.4 keys --x-corr's value may carry, each
 // at most once.
@@ -238,4 +256,37 @@ func subForHint(v *Verb, rest []string) *Sub {
 	}
 
 	return findSub(v, rest[0])
+}
+
+// PositionalsEnd is where §11.4's hook inserts --x-corr into args — argv
+// past `strk`, a caller's --x-corr already stripped — right after the
+// positionals, resolved against the registry the dispatcher runs, so the
+// whole shipped catalog. ok is false for what §11.4 leaves alone: an
+// unknown verb or subverb, a help token anywhere, too few positionals, and
+// a caller's `--`, past which the flag would land where extractXCorr takes
+// it literally and a valid call would be refused. It resolves, never runs,
+// and prints nothing.
+func (e *Env) PositionalsEnd(args []string) (int, bool) {
+	if e.registry == nil || len(args) == 0 || slices.Contains(args, "--") || slices.ContainsFunc(args, isHelpToken) {
+		return 0, false
+	}
+	verb, known := e.registry.verbs[args[0]]
+	if !known {
+		return 0, false
+	}
+	head, rest, sub := 1, args[1:], &verb.Subs[0]
+	if sub.Name != "" {
+		if len(rest) == 0 {
+			return 0, false
+		}
+		if sub = findSub(verb, rest[0]); sub == nil {
+			return 0, false
+		}
+		head, rest = 2, rest[1:]
+	}
+	if availablePositionals(rest) < sub.Arity {
+		return 0, false
+	}
+
+	return head + sub.Arity, true
 }

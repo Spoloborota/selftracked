@@ -21,5 +21,11 @@ func SubPageForTest(v *Verb, s *Sub) string { return subPage(v, s) }
 // IndexForTest exposes the subverb index renderer.
 func IndexForTest(v *Verb) string { return subIndex(v) }
 
+// PositionalsEndForTest resolves args against r the way §11.4's hook does
+// once the dispatcher has handed it the registry.
+func PositionalsEndForTest(r *Registry, args []string) (int, bool) {
+	return (&Env{registry: r}).PositionalsEnd(args)
+}
+
 // GlossaryForTest exposes the glossary `strk help refs` prints.
 func GlossaryForTest() string { return glossary }

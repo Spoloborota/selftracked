@@ -273,3 +273,36 @@ func TestXCorrRepeatedTokenIsRefused(t *testing.T) {
 	wantUsage(t, "probe", "a", "b",
 		"--x-corr=call=aaaaaaaaaaaa", "-x-corr", "call=bbbbbbbbbbbb")
 }
+
+// TestPositionalsEndResolvesAgainstTheRegistry is where §11.4's hook puts
+// the flag: right after the positionals of a sub the registry resolves,
+// and nowhere — ok false — for what the hook leaves alone.
+func TestPositionalsEndResolvesAgainstTheRegistry(t *testing.T) {
+	r := fixtureRegistry()
+	for name, tc := range map[string]struct {
+		args []string
+		at   int
+		ok   bool
+	}{
+		"one-level verb":          {[]string{"probe", "a", "b", "--json"}, 3, true},
+		"two-level sub":           {[]string{"duo", "add", "x"}, 3, true},
+		"two-level sub, no arity": {[]string{"duo", "list", "--json"}, 2, true},
+		"too few positionals":     {[]string{"probe", "a"}, 0, false},
+		"a flag in a positional":  {[]string{"probe", "a", "-b"}, 0, false},
+		"missing subverb":         {[]string{"duo"}, 0, false},
+		"unknown subverb":         {[]string{"duo", "nope"}, 0, false},
+		"unknown verb":            {[]string{"nosuchverb", "a"}, 0, false},
+		"help token":              {[]string{"probe", "a", "b", "-h"}, 0, false},
+		"help word as subverb":    {[]string{"duo", "help"}, 0, false},
+		"caller's double dash":    {[]string{"probe", "--", "a", "b"}, 0, false},
+		"nothing":                 {nil, 0, false},
+	} {
+		at, ok := cli.PositionalsEndForTest(r, tc.args)
+		if at != tc.at || ok != tc.ok {
+			t.Errorf("%s: %v -> (%d, %v); want (%d, %v)", name, tc.args, at, ok, tc.at, tc.ok)
+		}
+	}
+	if _, ok := (&cli.Env{}).PositionalsEnd([]string{"probe", "a", "b"}); ok {
+		t.Error("an Env the dispatcher never ran resolved a command without a registry")
+	}
+}

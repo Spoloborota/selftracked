@@ -549,3 +549,467 @@ func outLines(out string) []string {
 
 	return got
 }
+
+// hookHome is journalHome plus §11.4's switch on: what every `telemetry
+// hook` test needs before it feeds a fixture payload.
+func hookHome(t *testing.T) {
+	t.Helper()
+
+	journalHome(t)
+	t.Setenv("STRK_CORRELATION", "1")
+}
+
+// hookMatchPath puts a `strk` on PATH that resolves, by inode, to the test
+// binary itself — hookStrkIsThisBuild's own check — so a fixture command
+// naming the bare word `strk` is recognised as this build running it.
+func hookMatchPath(t *testing.T) {
+	t.Helper()
+
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.Symlink(self, filepath.Join(dir, "strk")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+}
+
+// runHook feeds payload on `telemetry hook`'s own stdin, runs the subverb
+// through the dispatcher — which hands it the registry it resolves a
+// command against — and returns what it printed. The subverb never refuses
+// (§11.4's fail-open rule), so a non-zero exit is itself a defect.
+func runHook(t *testing.T, payload string, extra ...cli.Verb) string {
+	t.Helper()
+
+	old := hookStdin
+	t.Cleanup(func() { hookStdin = old })
+	hookStdin = strings.NewReader(payload)
+
+	reg := &cli.Registry{}
+	for _, v := range append(Verbs(), extra...) {
+		if err := reg.Register(v); err != nil {
+			t.Fatalf("register %q: %v", v.Name, err)
+		}
+	}
+	var out, errOut strings.Builder
+	if code := cli.Run(reg, &cli.Env{Stdout: &out, Stderr: &errOut}, []string{"telemetry", "hook"}); code != 0 {
+		t.Fatalf("telemetry hook exited %d: %s", code, errOut.String())
+	}
+
+	return out.String()
+}
+
+// hookOtherField is a second tool_input field beside `command`, carried by
+// every preToolUsePayload fixture so a test can assert it round-trips
+// unchanged through hookRewrite's rewrite (options item 1, Q6: "every other
+// field echoed").
+const hookOtherField = "options item 1: an unrelated field the hook must echo unchanged"
+
+// preToolUsePayload builds a fixture PreToolUse payload; agentID and
+// agentType are omitted (empty) for a main-loop call.
+func preToolUsePayload(command, toolUseID, promptID, agentID, agentType string) string {
+	b, err := json.Marshal(map[string]any{
+		"hook_event_name": hookEventPreToolUse,
+		"tool_name":       hookToolBash,
+		"tool_input":      map[string]string{"command": command, "description": hookOtherField},
+		"tool_use_id":     toolUseID,
+		"prompt_id":       promptID,
+		"agent_id":        agentID,
+		"agent_type":      agentType,
+	})
+	if err != nil {
+		panic(err) // a fixture of plain strings; never reached
+	}
+
+	return string(b)
+}
+
+// TestTelemetryHookRewritesAMainLoopCall is options item 1's first case: a
+// main-loop payload for `strk show 12 --json` yields a command with the flag
+// inserted right after the positional, every other field echoed, and no
+// `permissionDecision` anywhere.
+func TestTelemetryHookRewritesAMainLoopCall(t *testing.T) {
+	hookHome(t)
+	hookMatchPath(t)
+
+	got := runHook(t, preToolUsePayload("strk show 12 --json", "tool-use-1", "prompt-1", "", ""))
+
+	var env map[string]any
+	if err := json.Unmarshal([]byte(got), &env); err != nil {
+		t.Fatalf("not valid JSON: %v\n%s", err, got)
+	}
+	spec, ok := env["hookSpecificOutput"].(map[string]any)
+	if !ok {
+		t.Fatalf("no hookSpecificOutput:\n%s", got)
+	}
+	if spec["hookEventName"] != hookEventPreToolUse {
+		t.Fatalf("hookEventName = %v", spec["hookEventName"])
+	}
+	updated, ok := spec["updatedInput"].(map[string]any)
+	if !ok {
+		t.Fatalf("no updatedInput:\n%s", got)
+	}
+	cmd, _ := updated["command"].(string)
+	wantCall, wantTurn := telemetry.Digest12("tool-use-1"), telemetry.Digest12("prompt-1")
+	wantFlag := "--x-corr=call=" + wantCall + ",turn=" + wantTurn
+	want := "strk show 12 " + wantFlag + " --json"
+	if cmd != want {
+		t.Fatalf("command = %q; want %q", cmd, want)
+	}
+	if desc, _ := updated["description"].(string); desc != hookOtherField {
+		t.Fatalf("description = %q; want the untouched field echoed back", desc)
+	}
+	if strings.Contains(got, "permissionDecision") {
+		t.Fatalf("the answer carries a permissionDecision:\n%s", got)
+	}
+	if strings.Contains(got, "agent=") || strings.Contains(got, "role=") {
+		t.Fatalf("a main-loop call was given an agent or role:\n%s", got)
+	}
+}
+
+// TestTelemetryHookNeverEchoesARawHarnessID is the §14 line pinned at the
+// hook (U3): the fixture's raw ids never appear in the answer, only their
+// digests.
+func TestTelemetryHookNeverEchoesARawHarnessID(t *testing.T) {
+	hookHome(t)
+	hookMatchPath(t)
+
+	const rawCall, rawTurn, rawAgent = "a-raw-tool-use-id", "a-raw-prompt-id", "a-raw-agent-id"
+	got := runHook(t, preToolUsePayload("strk show 12", rawCall, rawTurn, rawAgent, "Explore"))
+
+	for _, raw := range []string{rawCall, rawTurn, rawAgent} {
+		if strings.Contains(got, raw) {
+			t.Fatalf("the answer carries the raw id %q:\n%s", raw, got)
+		}
+	}
+	digests := []string{telemetry.Digest12(rawCall), telemetry.Digest12(rawTurn), telemetry.Digest12(rawAgent)}
+	for _, digest := range digests {
+		if !strings.Contains(got, digest) {
+			t.Fatalf("the answer omits the digest %q:\n%s", digest, got)
+		}
+	}
+	if !strings.Contains(got, "role=Explore") {
+		t.Fatalf("the answer omits the built-in role:\n%s", got)
+	}
+}
+
+// TestTelemetryHookClassifiesASubagentRole covers a subagent-shaped payload
+// for `strk show 12 --json` (options item 1's subagent case): `agent_id`
+// present, a custom `agent_type` recorded as `custom` plus a digest key
+// rather than as the raw name, and the flag inserted right after the
+// positional, ahead of --json, exactly as the main-loop case is.
+func TestTelemetryHookClassifiesASubagentRole(t *testing.T) {
+	hookHome(t)
+	hookMatchPath(t)
+
+	got := runHook(t, preToolUsePayload("strk show 12 --json", "call-1", "turn-1", "agent-1", "my-custom-agent"))
+
+	var env map[string]any
+	if err := json.Unmarshal([]byte(got), &env); err != nil {
+		t.Fatalf("not valid JSON: %v\n%s", err, got)
+	}
+	spec, ok := env["hookSpecificOutput"].(map[string]any)
+	if !ok {
+		t.Fatalf("no hookSpecificOutput:\n%s", got)
+	}
+	updated, ok := spec["updatedInput"].(map[string]any)
+	if !ok {
+		t.Fatalf("no updatedInput:\n%s", got)
+	}
+	cmd, _ := updated["command"].(string)
+	wantCall, wantTurn := telemetry.Digest12("call-1"), telemetry.Digest12("turn-1")
+	wantAgent, wantKey := telemetry.Digest12("agent-1"), telemetry.Digest12("my-custom-agent")
+	wantFlag := "--x-corr=call=" + wantCall + ",turn=" + wantTurn + ",agent=" + wantAgent +
+		",role=custom,role_key=" + wantKey
+	want := "strk show 12 " + wantFlag + " --json"
+	if cmd != want {
+		t.Fatalf("command = %q; want %q", cmd, want)
+	}
+	if strings.Contains(got, "my-custom-agent") {
+		t.Fatalf("the raw agent_type leaked into the answer:\n%s", got)
+	}
+}
+
+// TestTelemetryHookLeavesAloneWhatItCannotResolve is options item 1's second
+// case: every one of these yields exit 0 (never an error, checked by
+// runHook) and empty stdout.
+func TestTelemetryHookLeavesAloneWhatItCannotResolve(t *testing.T) {
+	hookHome(t)
+	hookMatchPath(t)
+
+	cases := map[string]string{
+		"compound command":                   preToolUsePayload("strk show 12 && echo hi", "c", "t", "", ""),
+		"pipeline":                           preToolUsePayload("strk show 12 | cat", "c", "t", "", ""),
+		"substitution":                       preToolUsePayload("strk show $(id)", "c", "t", "", ""),
+		"redirection":                        preToolUsePayload("strk show 12 > out.txt", "c", "t", "", ""),
+		"unknown verb":                       preToolUsePayload("strk frobnicate 12", "c", "t", "", ""),
+		"help token, too few positionals":    preToolUsePayload("strk show -h", "c", "t", "", ""),
+		"help token, no verb-slot ambiguity": preToolUsePayload("strk list --help", "c", "t", "", ""),
+		"help short flag after positionals":  preToolUsePayload("strk show 12 -h", "c", "t", "", ""),
+		"caller's own double dash":           preToolUsePayload("strk show 12 -- x", "c", "t", "", ""),
+		"too few positionals":                preToolUsePayload("strk show", "c", "t", "", ""),
+		"malformed JSON":                     `{"hook_event_name": "PreToolUse", `,
+		"out-of-charset value":               preToolUsePayload("strk show 12", "not a valid id!", "", "", ""),
+		"quoted content, not re-joined":      preToolUsePayload(`strk show "12"`, "c", "t", "", ""),
+		"doubled space, not collapsed":       preToolUsePayload("strk  show 12", "c", "t", "", ""),
+		"a tab, not collapsed to a space":    preToolUsePayload("strk show\t12", "c", "t", "", ""),
+		"over-long value": preToolUsePayload("strk show 12",
+			strings.Repeat("a", 200), "", "", ""),
+	}
+	for name, payload := range cases {
+		t.Run(name, func(t *testing.T) {
+			got := runHook(t, payload)
+			if got != "" {
+				t.Fatalf("%s: got %q, want empty stdout", name, got)
+			}
+		})
+	}
+}
+
+// TestTelemetryHookSilentUnderAnOffSwitch: an §6.1 off switch silences
+// §11.4's hook entirely, whatever the command.
+func TestTelemetryHookSilentUnderAnOffSwitch(t *testing.T) {
+	hookHome(t)
+	hookMatchPath(t)
+	t.Setenv("DO_NOT_TRACK", "1")
+
+	got := runHook(t, preToolUsePayload("strk show 12", "c", "t", "", ""))
+
+	if got != "" {
+		t.Fatalf("got %q under an off switch, want empty stdout", got)
+	}
+}
+
+// TestTelemetryHookRefusesAnUnmatchedBuild: §11.4's own PATH-identity check
+// — no `strk` resolves at all here, so nothing is rewritten.
+func TestTelemetryHookRefusesAnUnmatchedBuild(t *testing.T) {
+	hookHome(t)
+	t.Setenv("PATH", t.TempDir())
+
+	got := runHook(t, preToolUsePayload("strk show 12", "c", "t", "", ""))
+
+	if got != "" {
+		t.Fatalf("got %q with no matching strk on PATH, want empty stdout", got)
+	}
+}
+
+// permissionRequestPayload builds a fixture PermissionRequest payload.
+func permissionRequestPayload(command string) string {
+	b, err := json.Marshal(map[string]any{
+		"hook_event_name": hookEventPermissionRequest,
+		"tool_name":       hookToolBash,
+		"tool_input":      map[string]string{"command": command},
+	})
+	if err != nil {
+		panic(err) // a fixture of plain strings; never reached
+	}
+
+	return string(b)
+}
+
+// TestTelemetryHookObservesOnlyRewrittenCommands is §11.4's PermissionRequest
+// half: it counts a request whose command already carries the flag, and
+// leaves an unrewritten one uncounted.
+func TestTelemetryHookObservesOnlyRewrittenCommands(t *testing.T) {
+	hookHome(t)
+
+	_ = runHook(t, permissionRequestPayload("strk show 12"))
+	if got := telemetry.ObserverCount(); got != 0 {
+		t.Fatalf("an unrewritten call was counted: %d", got)
+	}
+
+	got := runHook(t, permissionRequestPayload("strk show 12 --x-corr=call=abcdef012345"))
+	if telemetry.ObserverCount() != 1 {
+		t.Fatalf("a rewritten call was not counted: %d", telemetry.ObserverCount())
+	}
+	if !strings.Contains(got, "systemMessage") {
+		t.Fatalf("no systemMessage in %q", got)
+	}
+	if strings.Contains(got, "permissionDecision") {
+		t.Fatalf("the observer decided something:\n%s", got)
+	}
+}
+
+// TestTelemetryHookOwnInvocationIsNotJournalled is §6.1's amendment's one
+// named exception (§11.4), run through the real dispatcher: `telemetry
+// hook`'s own invocation leaves no journal record, unlike every other sub
+// (internal/cli's Sub.NoJournal marker on the registered "hook" sub).
+func TestTelemetryHookOwnInvocationIsNotJournalled(t *testing.T) {
+	hookHome(t)
+	hookMatchPath(t)
+
+	reg := &cli.Registry{}
+	for _, v := range Verbs() {
+		if err := reg.Register(v); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	old := hookStdin
+	t.Cleanup(func() { hookStdin = old })
+	hookStdin = strings.NewReader(preToolUsePayload("strk show 12", "c", "t", "", ""))
+
+	var out, errOut strings.Builder
+	code := cli.Run(reg, &cli.Env{Stdout: &out, Stderr: &errOut}, []string{"telemetry", "hook"})
+	if code != 0 {
+		t.Fatalf("telemetry hook exited %d: %s", code, errOut.String())
+	}
+
+	day := filepath.Join(telemetry.Dir(), time.Now().UTC().Format("2006-01-02")+".jsonl")
+	if b, err := os.ReadFile(day); err == nil && strings.TrimSpace(string(b)) != "" {
+		t.Fatalf("telemetry hook's own invocation was journalled:\n%s", b)
+	}
+}
+
+// TestTelemetryCorrelationOnAndOffMoveTheMarker mirrors
+// TestTelemetryOffAndOnMoveTheMarker for §11.4's own switch.
+func TestTelemetryCorrelationOnAndOffMoveTheMarker(t *testing.T) {
+	dir := journalHome(t)
+	marker := filepath.Join(dir, "correlation-on")
+
+	on := runSubverb(t, func(e *cli.Env) error { return telemetryCorrelation(e, "on") })
+	if !strings.Contains(on, "correlation: on") {
+		t.Fatalf("on printed %q", on)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatalf("on wrote no marker: %v", err)
+	}
+	off := runSubverb(t, func(e *cli.Env) error { return telemetryCorrelation(e, "off") })
+	if !strings.Contains(off, "correlation: off") {
+		t.Fatalf("off printed %q", off)
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("off left the marker behind (stat err: %v)", err)
+	}
+}
+
+// TestTelemetryCorrelationRefusesAnUnknownState: the positional is not a
+// free-form flag, so anything but "on"/"off" is a usage refusal.
+func TestTelemetryCorrelationRefusesAnUnknownState(t *testing.T) {
+	journalHome(t)
+
+	err := telemetryCorrelation(&cli.Env{Stdout: os.Stderr, Stderr: os.Stderr}, "maybe")
+
+	var coded *cli.CodedError
+	if !errors.As(err, &coded) || coded.Code != "usage" {
+		t.Fatalf("want a usage refusal, got %v", err)
+	}
+}
+
+// TestTelemetryStatusReportsCorrelation is §6.2's correlation line: the
+// source, once the switch is on.
+func TestTelemetryStatusReportsCorrelation(t *testing.T) {
+	journalHome(t)
+	t.Setenv("STRK_CORRELATION", "1")
+
+	got := runSubverb(t, telemetryStatus)
+
+	if !strings.Contains(got, "correlation: on (env)") {
+		t.Fatalf("status omits the correlation source:\n%s", got)
+	}
+}
+
+// TestTelemetryHookResolvesAgainstTheDispatchersRegistry: §11.4 leaves alone
+// only an unknown verb, and the binary's catalog is larger than this
+// package's own list (dump, load, verify and init register beside it), so
+// the hook resolves a command against the registry the dispatcher runs. A
+// verb registered only there is rewritten like any other.
+func TestTelemetryHookResolvesAgainstTheDispatchersRegistry(t *testing.T) {
+	hookHome(t)
+	hookMatchPath(t)
+
+	var show cli.Verb
+	for _, v := range Verbs() {
+		if v.Name == "show" {
+			show = v
+		}
+	}
+	registryOnly := show
+	registryOnly.Name = "registryonly"
+	registryOnly.Subs = slices.Clone(show.Subs)
+	for i := range registryOnly.Subs {
+		h := &registryOnly.Subs[i].Help
+		h.Examples = slices.Clone(h.Examples)
+		for j := range h.Examples {
+			h.Examples[j].Cmd = strings.Replace(h.Examples[j].Cmd, "strk show", "strk registryonly", 1)
+		}
+	}
+
+	got := runHook(t, preToolUsePayload("strk registryonly 12", "tool-use-1", "prompt-1", "", ""), registryOnly)
+	if !strings.Contains(got, "strk registryonly 12 --x-corr=") {
+		t.Fatalf("a verb only the dispatcher's registry holds was not rewritten: %q", got)
+	}
+}
+
+// TestTelemetryHookReplacesACallerTypedFlag is §11.4's "removing any
+// caller-typed --x-corr first": a bogus value the caller typed is gone, and
+// exactly one flag — the hook's — sits right after the positionals.
+func TestTelemetryHookReplacesACallerTypedFlag(t *testing.T) {
+	hookHome(t)
+	hookMatchPath(t)
+
+	got := runHook(t, preToolUsePayload("strk show 12 --x-corr=bogus --json", "call-1", "turn-1", "", ""))
+
+	want := "strk show 12 --x-corr=call=" + telemetry.Digest12("call-1") +
+		",turn=" + telemetry.Digest12("turn-1") + " --json"
+	if !strings.Contains(got, want) {
+		t.Fatalf("answer %q; want the command %q", got, want)
+	}
+	if strings.Contains(got, "bogus") {
+		t.Fatalf("the caller-typed flag survived the rewrite: %q", got)
+	}
+}
+
+// TestTelemetryHookMarksAnUncheckableRoleInvalid is §11.4's "a role failing
+// it is `invalid`": a role outside the charset is recorded as the word
+// `invalid`, with no role_key and nothing of the raw value.
+func TestTelemetryHookMarksAnUncheckableRoleInvalid(t *testing.T) {
+	hookHome(t)
+	hookMatchPath(t)
+
+	got := runHook(t, preToolUsePayload("strk show 12", "call-1", "turn-1", "agent-1", "bad role!"))
+
+	if !strings.Contains(got, ",role=invalid") || strings.Contains(got, "role_key=") {
+		t.Fatalf("an uncheckable role was not recorded as invalid alone: %q", got)
+	}
+	if strings.Contains(got, "bad role") {
+		t.Fatalf("the raw role leaked into the answer: %q", got)
+	}
+}
+
+// TestTelemetryStatusReportsTodaysCorrelationAndTheObserver is §6.2's
+// remaining correlation lines: whether today's file holds a corr group, the
+// share of today's caller=claude records without one, and the observer
+// count with its remedy beside it once it is not zero.
+func TestTelemetryStatusReportsTodaysCorrelationAndTheObserver(t *testing.T) {
+	journalHome(t)
+
+	quiet := runSubverb(t, telemetryStatus)
+	if !strings.Contains(quiet, "permission_requests_correlated: 0\n") || strings.Contains(quiet, "remedy:") {
+		t.Fatalf("a zero count printed a remedy or no count:\n%s", quiet)
+	}
+
+	if err := os.MkdirAll(telemetry.Dir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	day := filepath.Join(telemetry.Dir(), time.Now().UTC().Format("2006-01-02")+".jsonl")
+	lines := `{"caller":{"kind":"claude"},"corr":{"call":"aaaaaaaaaaaa"}}` + "\n" +
+		`{"caller":{"kind":"claude"}}` + "\n" + `{"caller":{"kind":"tty"}}` + "\n"
+	if err := os.WriteFile(day, []byte(lines), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	telemetry.IncrementObserverCount()
+	telemetry.IncrementObserverCount()
+
+	got := runSubverb(t, telemetryStatus)
+	for _, want := range []string{
+		"corr_today: true\n", "claude_without_corr: 1/2\n",
+		"permission_requests_correlated: 2\n", "remedy: ",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("status lacks %q:\n%s", want, got)
+		}
+	}
+}

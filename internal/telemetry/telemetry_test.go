@@ -669,6 +669,23 @@ func TestDataFilesListsTheObserverCounter(t *testing.T) {
 	}
 }
 
+// TestIncrementObserverCountCreatesNothingWithoutATracker is write's own
+// "no tracker here means no journal here" rule, held against the observer
+// counter too: a directory with no `.selftracked` gets no journal directory
+// created under it just because a PermissionRequest was observed there.
+func TestIncrementObserverCountCreatesNothingWithoutATracker(t *testing.T) {
+	t.Chdir(t.TempDir())
+
+	IncrementObserverCount()
+
+	if _, err := os.Stat(instanceDirName); !os.IsNotExist(err) {
+		t.Fatalf("stat %s: %v; want the tracker directory absent", instanceDirName, err)
+	}
+	if ObserverCount() != 0 {
+		t.Fatalf("ObserverCount = %d; want 0 with no tracker here", ObserverCount())
+	}
+}
+
 // pinClock pins the package clock an hour ahead of the wall clock and
 // returns the pinned instant. A planted file carries a wall-clock
 // modification time, so at the pinned instant it is already past the close
