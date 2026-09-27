@@ -192,3 +192,32 @@ arms.
 
 Editing that file is the owner's act; this document records the verdict
 the pre-registered rule produced, not the edit.
+
+## 8. After the results (2026-09-27)
+
+Added 2026-09-27. Nothing above this section changed.
+
+- **Post-results checks, run at the owner's request on 2026-09-26** (their
+  figures are in #280's note, `strk show 280`, as of dump 3e7ba1472852):
+  - with the main loop re-priced as Fable 5.1, R is about 0.98. The
+    experiment's orchestrator was Opus 5.5, so the saving measured here
+    does not transfer as it stands to a Fable orchestrator;
+  - output quality shows no measurable difference: 193 of 204 rubric items
+    met in arm A against 192 of 204 in arm B;
+  - of 13 main-loop re-edits made after a fixer in arm A, 6 corrected the
+    subagent's error, and none of the subagents' errors survived.
+- **Adoption.** The owner adopted arm B on 2026-09-27. The user-level
+  instruction file was rewritten after an independent critic round on the
+  draft and verified again after the edit; the change lives outside this
+  repository.
+- **Where the adopted rules go beyond arm B's block** — none of these was
+  tested here:
+  - independent verification is widened from the reviews a project
+    requires to every finished unit of work;
+  - a single large read the main loop will not reopen may go to a
+    subagent, above an estimated break-even that is not measured;
+  - the regime is re-opened when the orchestrator model is not Opus 5.5 or
+    the work is unlike this battery, and the task statement is re-read
+    after a compaction.
+- **Not done:** a re-run with a Fable orchestrator, and a per-spawn payback
+  analysis. The limits of section 6 and of the protocol stand.
