@@ -67,7 +67,7 @@ func Run(r *Registry, e *Env, args []string) (status int) { //nolint:nonamedretu
 	// §11.4's hidden --x-corr is stripped before anything else sees args, so
 	// it never reaches cmd.argv's pre-clip copy below, verb/subverb
 	// resolution, or any sub's own FlagSet.
-	args, xc := extractXCorr(args)
+	args, xc := extractXCorr(r, args)
 	rec := telemetry.Begin()
 	rec.Argv = clipAll(args)
 	// The dispatcher installs the absent sentinel before any verb runs, so

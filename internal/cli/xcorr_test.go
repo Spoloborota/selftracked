@@ -198,6 +198,43 @@ func TestXCorrDoubleDashStillBehavesAsToday(t *testing.T) {
 	}
 }
 
+// TestXCorrAsAnotherFlagsValueIsThatValue: a token a value-taking flag given
+// without `=` reads as its own value is that flag's value, however it is
+// spelled — it reaches the flag as typed and forges no `corr` group — while
+// beside a boolean flag, which takes no value, the same token is still the
+// hidden flag.
+func TestXCorrAsAnotherFlagsValueIsThatValue(t *testing.T) {
+	const tok = "--x-corr=call=aaaaaaaaaaaa"
+
+	t.Run("value of a value-taking flag", func(t *testing.T) {
+		code, doc, _ := runJournalledDoc(t, []string{"probe", "a", "b", "--note", tok})
+		if code != 0 {
+			t.Fatalf("exit %d; want 0", code)
+		}
+		if _, ok := doc["corr"]; ok {
+			t.Fatal("another flag's value forged a corr group")
+		}
+		var cmd struct {
+			Flags map[string]string `json:"flags"`
+		}
+		if err := json.Unmarshal(doc["cmd"], &cmd); err != nil {
+			t.Fatal(err)
+		}
+		if cmd.Flags["note"] != tok {
+			t.Fatalf("--note did not receive its value as typed: %+v", cmd.Flags)
+		}
+	})
+	t.Run("beside a boolean flag", func(t *testing.T) {
+		code, doc, _ := runJournalledDoc(t, []string{"probe", "a", "b", "--json", tok})
+		if code != 0 {
+			t.Fatalf("exit %d; want 0", code)
+		}
+		if _, ok := doc["corr"]; !ok {
+			t.Fatal("after a boolean flag the token is the hidden flag, yet the record carries no corr group")
+		}
+	})
+}
+
 // TestXCorrValidationMatrix pins §11.4's shape rule pair by pair: the closed
 // key set, at-most-once, the closed role vocabulary, role_key's gate on
 // role, and the 12-lowercase-hex shape every other value takes.

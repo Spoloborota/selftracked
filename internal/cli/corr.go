@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"flag"
 	"regexp"
 	"slices"
 	"strings"
@@ -47,8 +48,22 @@ func isXCorrBare(tok string) bool {
 // appeared more than once (each key is at most once, but the token itself
 // is too — §11.4). Scanning stops at a bare `--`: a caller's end-of-options
 // marker still behaves exactly as it does today, so nothing past it is ever
-// treated as the flag.
-func extractXCorr(args []string) ([]string, xCorrArg) {
+// treated as the flag. A token a preceding value-taking flag reads as its
+// own value — that flag given without `=`, as in `--title VALUE` — is that
+// flag's value and never the hidden flag, exactly as the sub's FlagSet would
+// read it: a first pass sets the hidden flag aside only to resolve the sub
+// args name against r, and the second pass, which knows that sub's flags, is
+// the one returned. r is nil where no registry is at hand, and then no token
+// is read as another flag's value.
+func extractXCorr(r *Registry, args []string) ([]string, xCorrArg) {
+	tentative, _ := scanXCorr(args, nil)
+
+	return scanXCorr(args, subFlagSet(r, tentative))
+}
+
+// scanXCorr is one pass of extractXCorr over args; fs is the resolved sub's
+// FlagSet, or nil when none resolved.
+func scanXCorr(args []string, fs *flag.FlagSet) ([]string, xCorrArg) {
 	var xc xCorrArg
 	rest := make([]string, 0, len(args))
 	ended := false
@@ -56,6 +71,11 @@ func extractXCorr(args []string) ([]string, xCorrArg) {
 		tok := args[i]
 		if ended {
 			rest = append(rest, tok)
+			continue
+		}
+		if takesNextAsValue(fs, args[i:]) {
+			rest = append(rest, tok, args[i+1])
+			i++
 			continue
 		}
 		if tok == "--" {
@@ -87,6 +107,53 @@ func extractXCorr(args []string) ([]string, xCorrArg) {
 	return rest, xc
 }
 
+// boolFlag is the flag package's own test for a flag that takes no value,
+// which it applies through an unexported interface of this same shape.
+type boolFlag interface{ IsBoolFlag() bool }
+
+// takesNextAsValue reports whether Go's flag package, parsing fs, would read
+// args[1] as the value of the flag args[0] names: one dash or two, no `=`, a
+// flag fs defines that is not a boolean one, and a next token to take. fs is
+// nil when no sub resolved, and then it never would.
+func takesNextAsValue(fs *flag.FlagSet, args []string) bool {
+	if fs == nil || len(args) < 2 || !strings.HasPrefix(args[0], "-") || strings.Contains(args[0], "=") {
+		return false
+	}
+	f := fs.Lookup(strings.TrimPrefix(args[0][1:], "-"))
+	if f == nil {
+		return false
+	}
+	b, isBool := f.Value.(boolFlag)
+
+	return !isBool || !b.IsBoolFlag()
+}
+
+// subFlagSet builds the FlagSet of the sub args name in r — the verb, then
+// the subverb on a two-level verb, resolved the way PositionalsEnd resolves
+// them — or nil when r is nil or args name no sub. It builds, never parses
+// and never runs.
+func subFlagSet(r *Registry, args []string) *flag.FlagSet {
+	if r == nil || len(args) == 0 {
+		return nil
+	}
+	verb, known := r.verbs[args[0]]
+	if !known {
+		return nil
+	}
+	rest, sub := args[1:], &verb.Subs[0]
+	if sub.Name != "" {
+		if len(rest) == 0 {
+			return nil
+		}
+		if sub = findSub(verb, rest[0]); sub == nil {
+			return nil
+		}
+	}
+	var jsonOut bool
+
+	return flagSet(verb.Name, sub.Name, sub, &jsonOut)
+}
+
 // xCorrArg is what extractXCorr pulled out of argv: the raw value last
 // given, whether the flag appeared at all, and whether it appeared more
 // than once.
@@ -99,10 +166,11 @@ type xCorrArg struct {
 // StripXCorr removes every spelling of --x-corr from args, exported for
 // §11.4's `telemetry hook` (internal/verb), which must remove any
 // caller-typed --x-corr from a command before inserting its own — the same
-// recognition extractXCorr itself uses for the dispatcher, exported once for
-// that one caller.
-func StripXCorr(args []string) []string {
-	rest, _ := extractXCorr(args)
+// recognition extractXCorr itself uses for the dispatcher, against the same
+// registry, exported once for that one caller. An Env the dispatcher never
+// ran has no registry, and then no token is read as another flag's value.
+func (e *Env) StripXCorr(args []string) []string {
+	rest, _ := extractXCorr(e.registry, args)
 
 	return rest
 }

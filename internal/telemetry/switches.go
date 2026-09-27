@@ -109,10 +109,14 @@ func CorrelationEnabled() bool {
 // no second gitignore line and no template change.
 func correlationMarkerPath() string { return filepath.Join(Dir(), correlationMarkerName) }
 
+// correlationMarkerPresent reads the marker without following a link, as
+// ObserverCount reads the counter beside it: only a regular file under the
+// marker's name is the switch, so a link planted there — to any file at
+// all — never turns correlation on.
 func correlationMarkerPresent() bool {
-	_, err := os.Stat(correlationMarkerPath())
+	fi, err := os.Lstat(correlationMarkerPath())
 
-	return err == nil
+	return err == nil && fi.Mode().IsRegular()
 }
 
 // TurnCorrelationOn writes the marker, creating the journal directory if

@@ -832,6 +832,60 @@ func TestTelemetryHookObservesOnlyRewrittenCommands(t *testing.T) {
 	}
 }
 
+// TestTelemetryHookObservesTheFlagNotTheText: the PermissionRequest half
+// counts only a command that carries the flag as hookRewrite writes it — the
+// text `--x-corr=` inside a compound command, inside another token or as
+// another flag's value is not the flag, and is neither counted nor named.
+func TestTelemetryHookObservesTheFlagNotTheText(t *testing.T) {
+	hookHome(t)
+
+	for name, command := range map[string]string{
+		"compound command":     "strk show 12 && echo --x-corr=fake",
+		"inside another token": "strk edit 5 --append-note x--x-corr=call=abcdef012345",
+		"another flag's value": "strk create --title --x-corr=call=abcdef012345",
+	} {
+		if got := runHook(t, permissionRequestPayload(command)); got != "" {
+			t.Errorf("%s: printed %q, want empty stdout", name, got)
+		}
+	}
+	if got := telemetry.ObserverCount(); got != 0 {
+		t.Fatalf("a command that does not carry the flag was counted: %d", got)
+	}
+}
+
+// TestTelemetryHookIgnoresAnOversizedPayload: a payload past hookStdinCap is
+// §11.4's fault — nothing printed, nothing counted — even when the command it
+// carries would otherwise be observed; the same payload under the cap is.
+func TestTelemetryHookIgnoresAnOversizedPayload(t *testing.T) {
+	hookHome(t)
+
+	payload := func(padding int) string {
+		b, err := json.Marshal(map[string]any{
+			"hook_event_name": hookEventPermissionRequest,
+			"tool_name":       hookToolBash,
+			"tool_input": map[string]string{
+				"command":     "strk show 12 --x-corr=call=abcdef012345",
+				"description": strings.Repeat("a", padding),
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return string(b)
+	}
+
+	if got := runHook(t, payload(hookStdinCap)); got != "" {
+		t.Fatalf("an oversized payload printed %q, want empty stdout", got)
+	}
+	if got := telemetry.ObserverCount(); got != 0 {
+		t.Fatalf("an oversized payload was counted: %d", got)
+	}
+	if got := runHook(t, payload(1024)); !strings.Contains(got, "systemMessage") {
+		t.Fatalf("the same payload under the cap was not observed: %q", got)
+	}
+}
+
 // TestTelemetryHookOwnInvocationIsNotJournalled is §6.1's amendment's one
 // named exception (§11.4), run through the real dispatcher: `telemetry
 // hook`'s own invocation leaves no journal record, unlike every other sub
@@ -882,6 +936,33 @@ func TestTelemetryCorrelationOnAndOffMoveTheMarker(t *testing.T) {
 	}
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
 		t.Fatalf("off left the marker behind (stat err: %v)", err)
+	}
+}
+
+// TestTelemetryCorrelationMarkerMustBeARegularFile: a link planted under the
+// marker's name, pointing at any existing file, does not turn correlation
+// on; the regular file `telemetry correlation on` writes does.
+func TestTelemetryCorrelationMarkerMustBeARegularFile(t *testing.T) {
+	dir := journalHome(t)
+	t.Setenv("STRK_CORRELATION", "")
+	marker := filepath.Join(dir, "correlation-on")
+	target := filepath.Join(t.TempDir(), "unrelated")
+	if err := os.WriteFile(target, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, marker); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := runSubverb(t, telemetryStatus); !strings.Contains(got, "correlation: off\n") {
+		t.Fatalf("a linked marker reads as on:\n%s", got)
+	}
+	if err := os.Remove(marker); err != nil {
+		t.Fatal(err)
+	}
+	_ = runSubverb(t, func(e *cli.Env) error { return telemetryCorrelation(e, "on") })
+	if got := runSubverb(t, telemetryStatus); !strings.Contains(got, "correlation: on (marker)\n") {
+		t.Fatalf("the regular marker does not read as on:\n%s", got)
 	}
 }
 

@@ -21,6 +21,14 @@ import (
 // would keep).
 var hookStdin io.Reader = os.Stdin
 
+// hookStdinCap bounds what telemetryHook reads from hookStdin, as
+// readCorpusBytes bounds the corpus door's own read. A payload longer
+// than this cannot decode — the limited reader ends inside the JSON value —
+// so it takes §11.4's fault route, like malformed JSON, and prints nothing,
+// and the memory one call spends stays bounded whatever the harness sends.
+// The bound leaves room for any realistic Bash tool_input.
+const hookStdinCap = 4 << 20 // 4194304 bytes
+
 // The two hook events one settings command answers (§11.4); the tool name
 // the settings template's matcher already restricts to, checked again here
 // because this function is also driven directly by a test, without that
@@ -97,7 +105,7 @@ func telemetryHook(e *cli.Env) error {
 		return nil
 	}
 	var p hookPayload
-	if json.NewDecoder(hookStdin).Decode(&p) != nil {
+	if json.NewDecoder(io.LimitReader(hookStdin, hookStdinCap)).Decode(&p) != nil {
 		return nil //nolint:nilerr // §11.4: on any fault the hook prints nothing and exits 0
 	}
 	switch p.HookEventName {
@@ -129,6 +137,24 @@ func hookCommand(p *hookPayload) (string, bool) {
 	return cmd, true
 }
 
+// hookStrkArgs is §11.4's "simple `strk` command", shared by both halves so
+// the one that counts a rewritten command and the one that rewrites it agree
+// on what such a command is: a received Bash command with no hookMeta
+// character, split by hookSimpleTokens, whose first token is `strk`. It
+// returns the tokens past `strk`.
+func hookStrkArgs(p *hookPayload) ([]string, bool) {
+	raw, ok := hookCommand(p)
+	if !ok || hookMeta.MatchString(raw) {
+		return nil, false
+	}
+	fields, ok := hookSimpleTokens(raw)
+	if !ok || len(fields) == 0 || fields[0] != "strk" {
+		return nil, false
+	}
+
+	return fields[1:], true
+}
+
 // hookRewrite is the PreToolUse half. It rewrites `updatedInput.command` and
 // prints the envelope only when every one of §11.4's conditions holds; any
 // other outcome prints nothing.
@@ -136,15 +162,11 @@ func hookRewrite(e *cli.Env, p *hookPayload) {
 	if !hookStrkIsThisBuild() {
 		return
 	}
-	raw, ok := hookCommand(p)
-	if !ok || hookMeta.MatchString(raw) {
+	strkArgs, ok := hookStrkArgs(p)
+	if !ok {
 		return
 	}
-	fields, ok := hookSimpleTokens(raw)
-	if !ok || len(fields) == 0 || fields[0] != "strk" {
-		return
-	}
-	args := cli.StripXCorr(fields[1:])
+	args := e.StripXCorr(strkArgs)
 	insertAt, ok := e.PositionalsEnd(args)
 	if !ok {
 		return
@@ -274,10 +296,14 @@ func writeHookOutput(e *cli.Env, eventName string, toolInput map[string]json.Raw
 
 // hookObserve is the PermissionRequest half: it decides nothing, only counts
 // a request whose command already carries the flag (§11.4) and names the
-// rewrite in a `systemMessage`, which print mode never shows.
+// rewrite in a `systemMessage`, which print mode never shows. The command
+// carries the flag only as hookRewrite writes it: a simple `strk` command
+// (hookStrkArgs) from which the dispatcher's own recognition (StripXCorr)
+// removes a token — never the text `--x-corr=` merely appearing inside a
+// compound command, inside another token, or as another flag's value.
 func hookObserve(e *cli.Env, p *hookPayload) {
-	raw, ok := hookCommand(p)
-	if !ok || !strings.Contains(raw, "--x-corr=") {
+	args, ok := hookStrkArgs(p)
+	if !ok || len(e.StripXCorr(args)) == len(args) {
 		return
 	}
 	telemetry.IncrementObserverCount()
