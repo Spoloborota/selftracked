@@ -116,6 +116,23 @@ type TouchedID struct {
 	ID string `json:"id"`
 }
 
+// Corr is §6.1's `corr` group, already in the form the record writes it:
+// the harness's own tool-use ("call"), prompt ("turn") and agent ids, each
+// `digest12` of the raw id, and `role` / `role_key` (amendment
+// the-journal-record-carries-correlation). §11.4's `telemetry hook` digests
+// the raw ids before it writes the `--x-corr` flag, and the dispatcher's
+// parser (outside this package) accepts only values already in digest form,
+// so no raw harness id passes through this package. An empty field means the hook did not inject that id — never
+// a fabricated placeholder — so `corrGroup` omits the key rather than
+// recording an empty value for it.
+type Corr struct {
+	Call    string
+	Turn    string
+	Agent   string
+	Role    string
+	RoleKey string
+}
+
 // Record is one invocation as the journal describes it. The dispatcher
 // fills it as the invocation resolves; nothing here is authored by a verb.
 type Record struct {
@@ -150,6 +167,10 @@ type Record struct {
 	WroteFile bool
 	Touched   []TouchedID
 	State     *StateSnapshot
+	// Corr is §11.4's hook-injected correlation: digested by `telemetry
+	// hook`, validated by the dispatcher's `--x-corr` parser (outside this
+	// package) — empty on every invocation no valid flag was given.
+	Corr Corr
 }
 
 // Begin captures what only the START of an invocation knows and hands back
@@ -174,6 +195,7 @@ func Begin() *Record {
 		WroteFile:   false,
 		Touched:     nil,
 		State:       nil,
+		Corr:        Corr{},
 	}
 }
 
@@ -222,24 +244,58 @@ func (r *Record) level() slog.Level {
 // put the dispatcher below the journal that describes it.
 const exitRefusal = 1
 
-// attrs is the record's one top-level scalar, `record_shape`, then its seven
-// groups, in the order §6.1 lists them. The `state` group is omitted when
-// the invocation opened no database; every other group is always present, so
-// a reader never has to distinguish "absent" from "empty" for the fixed ones.
+// attrs is the record's one top-level scalar, `record_shape`, then its eight
+// §6.1 groups, `corr` present only when a hook injected a correlation id.
+// The `state` group is omitted when the invocation opened no database; every
+// other §6.1 group is always present, so a reader never has to distinguish
+// "absent" from "empty" for the fixed ones.
 func (r *Record) attrs() []slog.Attr {
 	out := []slog.Attr{
 		slog.Int("record_shape", RecordShape),
 		r.invGroup(),
 		sessionGroup(),
 		slog.Group("caller", slog.String("kind", callerKind())),
-		r.cmdGroup(),
-		r.resultGroup(),
 	}
+	if corr, ok := r.corrGroup(); ok {
+		out = append(out, corr)
+	}
+	out = append(out, r.cmdGroup(), r.resultGroup())
 	if r.State != nil {
 		out = append(out, r.State.group())
 	}
 
 	return append(out, envGroup())
+}
+
+// corrGroup is §11.4's `corr`: present whenever a valid `--x-corr` was given
+// — Role alone is enough — each present key carrying the value `telemetry
+// hook` digested and the dispatcher's parser validated, never a raw id
+// (§14), and each key simply absent, never written empty, when its own value
+// was not given. `agent` is absent on a main-loop invocation without any
+// code here deciding that: the parser outside this package never sets
+// Corr.Agent for one.
+func (r *Record) corrGroup() (slog.Attr, bool) {
+	var parts []any
+	if r.Corr.Call != "" {
+		parts = append(parts, slog.String("call", r.Corr.Call))
+	}
+	if r.Corr.Turn != "" {
+		parts = append(parts, slog.String("turn", r.Corr.Turn))
+	}
+	if r.Corr.Agent != "" {
+		parts = append(parts, slog.String("agent", r.Corr.Agent))
+	}
+	if r.Corr.Role != "" {
+		parts = append(parts, slog.String("role", r.Corr.Role))
+	}
+	if r.Corr.RoleKey != "" {
+		parts = append(parts, slog.String("role_key", r.Corr.RoleKey))
+	}
+	if len(parts) == 0 {
+		return slog.Attr{}, false
+	}
+
+	return slog.Group("corr", parts...), true
 }
 
 // invGroup is the invocation's own identity: who ran, where, on what build.

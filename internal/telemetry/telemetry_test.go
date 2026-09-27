@@ -80,12 +80,15 @@ func sample() *Record {
 	return r
 }
 
-// TestRecordCarriesTheSevenGroups is §6.1's shape: one wide record, the
-// `record_shape` scalar naming shape 2, seven groups, and nothing outside
-// them but slog's own framing.
-func TestRecordCarriesTheSevenGroups(t *testing.T) {
-	doc := decode(t, marshal(sample()))
-	for _, group := range []string{"inv", "sess", "caller", "cmd", "result", "state", "env"} {
+// TestRecordCarriesTheEightGroups is §6.1's shape: one wide record, the
+// `record_shape` scalar naming shape 2, eight groups — `corr` among them
+// once a hook injected an id — and nothing outside them but slog's own
+// framing.
+func TestRecordCarriesTheEightGroups(t *testing.T) {
+	r := sample()
+	r.Corr.Call = digest12("a-tool-use-id")
+	doc := decode(t, marshal(r))
+	for _, group := range []string{"inv", "sess", "caller", "corr", "cmd", "result", "state", "env"} {
 		if _, ok := doc[group]; !ok {
 			t.Errorf("the record carries no %q group", group)
 		}
@@ -97,10 +100,10 @@ func TestRecordCarriesTheSevenGroups(t *testing.T) {
 	if shape != 2 {
 		t.Fatalf("record_shape = %d; want 2", shape)
 	}
-	// slog's own framing keys are the only others admitted: an eighth group
+	// slog's own framing keys are the only others admitted: a ninth group
 	// would be a field nobody declared.
 	known := map[string]bool{
-		"inv": true, "sess": true, "caller": true, "cmd": true, "result": true,
+		"inv": true, "sess": true, "caller": true, "corr": true, "cmd": true, "result": true,
 		"state": true, "env": true, "time": true, "level": true, "msg": true, "record_shape": true,
 	}
 	for key := range doc {
@@ -510,19 +513,30 @@ func TestRecordCarriesNeitherTheSaltNorAnAbsolutePath(t *testing.T) {
 	}
 	t.Setenv(envClaudeSess, "a-session-id-nobody-may-read")
 
-	sample().Close(1, "constraint", "#1 → DONE needs a closing note")
+	// §11.4's `telemetry hook` is what digests a raw id, and the dispatcher's
+	// parser refuses anything but a digest; by the time Close is reached,
+	// Corr already carries the digest, so this plants that digest, never the
+	// raw form, and checks it lands unchanged — a raw id never reaches the
+	// command in the first place.
+	const rawCorrID = "a-raw-tool-use-id-nobody-may-read"
+	r := sample()
+	r.Corr.Call = digest12(rawCorrID)
+	r.Close(1, "constraint", "#1 → DONE needs a closing note")
 
 	got := records(t)
 	if len(got) != 1 {
 		t.Fatalf("want one record, got %d", len(got))
 	}
-	for _, forbidden := range []string{salt, dir, "a-session-id-nobody-may-read"} {
+	for _, forbidden := range []string{salt, dir, "a-session-id-nobody-may-read", rawCorrID} {
 		if strings.Contains(got[0], forbidden) {
 			t.Fatalf("the record carries %q:\n%s", forbidden, got[0])
 		}
 	}
 	if !strings.Contains(got[0], filepath.Base(dir)) {
 		t.Fatalf("the record carries no repository basename:\n%s", got[0])
+	}
+	if !strings.Contains(got[0], digest12(rawCorrID)) {
+		t.Fatalf("the record carries no digest of the injected correlation id:\n%s", got[0])
 	}
 }
 
@@ -547,6 +561,111 @@ func TestDigestIfSaltedNeverCreatesTheSalt(t *testing.T) {
 	got, ok := instance.DigestIfSalted(instanceDirName)
 	if !ok || got != want {
 		t.Fatalf("DigestIfSalted = %q, %v; want %q, true", got, ok, want)
+	}
+}
+
+// TestCorrGroupIsPresentOnlyWithAnInjectedID is §11.4's `corr`: absent when
+// no hook injected an id, and — once one is — present with only the keys
+// that were actually given, each holding exactly the digest `telemetry
+// hook` already computed, never re-digested here.
+func TestCorrGroupIsPresentOnlyWithAnInjectedID(t *testing.T) {
+	r := sample()
+	if _, ok := decode(t, marshal(r))["corr"]; ok {
+		t.Fatal("the corr group is present with no injected id")
+	}
+
+	r.Corr.Call = digest12("raw-call-id")
+	r.Corr.Turn = digest12("raw-turn-id")
+	corr := groupOf(t, r, "corr")
+	if len(corr) != 2 {
+		t.Fatalf("corr = %v; want exactly call and turn", corr)
+	}
+	var call string
+	if err := json.Unmarshal(corr["call"], &call); err != nil || call != digest12("raw-call-id") {
+		t.Fatalf("corr.call = %s; want the digest the parser already computed, unchanged", corr["call"])
+	}
+	if _, ok := corr["agent"]; ok {
+		t.Fatal("corr.agent is present without an injected agent id — the main-loop case")
+	}
+}
+
+// TestCorrGroupPresentOnRoleAlone is §11.4's presence rule: a valid
+// `--x-corr` that carried only `role` still produces the group, not just an
+// invocation that gave one of `call`/`turn`/`agent`.
+func TestCorrGroupPresentOnRoleAlone(t *testing.T) {
+	r := sample()
+	r.Corr.Role = "Explore"
+	corr := groupOf(t, r, "corr")
+	if len(corr) != 1 {
+		t.Fatalf("corr = %v; want exactly role", corr)
+	}
+	var role string
+	if err := json.Unmarshal(corr["role"], &role); err != nil || role != "Explore" {
+		t.Fatalf("corr.role = %s; want %q", corr["role"], "Explore")
+	}
+}
+
+// TestCorrelationSwitch is §11.4's switch: STRK_CORRELATION=1 or the
+// persisted marker turn correlation on, OR'd, and any §6.1 off switch
+// silences it too.
+func TestCorrelationSwitch(t *testing.T) {
+	tracker(t)
+	if CorrelationEnabled() {
+		t.Fatal("correlation reports enabled with neither the variable nor the marker set")
+	}
+
+	t.Setenv(envCorrelation, "1")
+	if !CorrelationEnabled() {
+		t.Fatal("STRK_CORRELATION=1 did not enable correlation")
+	}
+	t.Setenv(envCorrelation, "")
+	if CorrelationEnabled() {
+		t.Fatal("correlation stayed enabled after the variable was unset")
+	}
+
+	if err := TurnCorrelationOn(); err != nil {
+		t.Fatal(err)
+	}
+	if !CorrelationEnabled() {
+		t.Fatal("the persisted marker did not enable correlation")
+	}
+
+	if err := TurnOff(); err != nil {
+		t.Fatal(err)
+	}
+	if CorrelationEnabled() {
+		t.Fatal("the journal-wide off switch did not silence correlation")
+	}
+	if err := TurnOn(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := TurnCorrelationOff(); err != nil {
+		t.Fatal(err)
+	}
+	if CorrelationEnabled() {
+		t.Fatal("telemetry correlation off did not remove the marker")
+	}
+}
+
+// TestDataFilesListsTheObserverCounter: `telemetry clear` deletes the
+// PermissionRequest observer's own counter file exactly as it deletes every
+// other piece of journal data — unlike the off markers, which persist.
+func TestDataFilesListsTheObserverCounter(t *testing.T) {
+	tracker(t)
+	if err := os.MkdirAll(Dir(), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ObserverCounterPath(), []byte("1"), fileMode); err != nil {
+		t.Fatal(err)
+	}
+
+	files, err := DataFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(files, ObserverCounterPath()) {
+		t.Fatalf("DataFiles = %v; want the observer counter listed", files)
 	}
 }
 
