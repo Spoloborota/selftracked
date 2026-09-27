@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Settings-fence gate — docs/v0-spec.md §16, amendment
-openspec/changes/the-fence-covers-the-sessionstart-command/.
+openspec/changes/the-fence-covers-the-sessionstart-command/, extended to
+§11.4's correlation hooks by amendment
+openspec/changes/the-journal-record-carries-correlation/ (Edit 7).
 
-The SessionStart command exists three times in this repository: §11.1's
-fenced block inside the specification, the scaffold template
+Each guarded hook member exists three times in this repository: its fenced
+block inside the specification (§11.1's SessionStart command, §11.4's
+PreToolUse and PermissionRequest members), the scaffold template
 internal/scaffold/templates/claude_settings.json, and that template's golden
 internal/scaffold/testdata/golden/.claude/settings.json. TestInitGolden holds
 the golden to the template today; nothing held the specification's copy to
@@ -30,19 +33,20 @@ in this order:
      Reaching end of file first is a failure.
 
 Past the extraction this gate DECODES where its sibling compares bytes, and
-the reason is stated rather than left to the reader. §11.1 quotes a
-FRAGMENT — its only top-level member is `hooks`, while the template carries
-`permissions` beside it — at its own indentation, and the specification's
-command line even carries the block's closing braces on the same line. There
-is no byte comparison between them that could exist: not whole-file, and not
-line-wise after stripping indentation. What the three copies genuinely share
-is the decoded `hooks.SessionStart` member, so:
+the reason is stated rather than left to the reader. Each guarded block
+quotes a FRAGMENT — its only top-level member is `hooks`, while the template
+carries `permissions` beside it — at its own indentation, and the
+specification's command line even carries the block's closing braces on the
+same line. There is no byte comparison between them that could exist: not
+whole-file, and not line-wise after stripping indentation. What the three
+copies genuinely share is the decoded member each row names, so:
   4. body, template and golden are decoded as JSON, the member named by the
      row is selected from each by walking its dotted path, and the three
      values are compared with `==`. That member and not the whole `hooks`
      object is the comparison level: §11.1 documents the SessionStart member
-     alone, and a template that later carried a second hook event must not
-     redden a block that never claimed to quote it.
+     alone and §11.4 its PreToolUse and PermissionRequest members, and a
+     template that later carried a second hook event must not redden a
+     block that never claimed to quote it.
 A disagreement names all three paths and the first differing byte of a
 canonical serialization (sorted keys, no spaces), so the offset is a stable
 place in the value rather than an artifact of authoring order or indentation.
@@ -89,7 +93,9 @@ NAME = "check-settings-fence"
 # of this shape carries a pipe. A row whose field count is not five is refused
 # below, so a marker that ever did contain one fails loudly rather than
 # silently comparing the wrong block.
-MEMBERS = """docs/v0-spec.md|### 11.1 SessionStart hook + `prime` contract|hooks.SessionStart|internal/scaffold/templates/claude_settings.json|internal/scaffold/testdata/golden/.claude/settings.json"""
+MEMBERS = """docs/v0-spec.md|### 11.1 SessionStart hook + `prime` contract|hooks.SessionStart|internal/scaffold/templates/claude_settings.json|internal/scaffold/testdata/golden/.claude/settings.json
+docs/v0-spec.md|### 11.4 Correlation hooks|hooks.PreToolUse|internal/scaffold/templates/claude_settings.json|internal/scaffold/testdata/golden/.claude/settings.json
+docs/v0-spec.md|### 11.4 Correlation hooks|hooks.PermissionRequest|internal/scaffold/templates/claude_settings.json|internal/scaffold/testdata/golden/.claude/settings.json"""
 
 # Printed on every run, green or red, for the reason the installed-copy step
 # names .claude/settings.json: "the settings fence is green" must not be read
@@ -97,9 +103,10 @@ MEMBERS = """docs/v0-spec.md|### 11.1 SessionStart hook + `prime` contract|hooks
 NOT_COMPARED = f"""{NAME}: NOT compared — this repository's own .claude/settings.json,
   which check-installed-copies.sh names as the pair that must stay unguarded:
   local configuration an adopter's scaffold has no business receiving. Nor the
-  'permissions' object — §11.1's block quotes the hooks member only, and the
-  deny list is verify R18's subject (§7). Green here means the SessionStart
-  member matches in the three copies above, not that the settings files do."""
+  'permissions' object — each guarded block quotes only the member(s) it
+  names, and the deny list is verify R18's subject (§7). Green here means the
+  guarded members match in the three copies above, not that the settings
+  files do."""
 
 RECONCILE = (
     "  read the difference first, then reconcile deliberately: any of the "

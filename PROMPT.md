@@ -47,6 +47,11 @@ Any script or hook that runs `strk` on an agent's behalf sets
 STRK_CALLER` at its head — so the invocation journal (spec §6.1) records
 that traffic as `hook` and not as the agent's.
 
+Never type `--x-corr` yourself: when correlation is on, the correlation
+hook (spec §11.4) inserts that hidden flag into your `strk` commands, and
+no agent supplies it. If a refused call's text shows that rewrite, report
+it — do not retry.
+
 ## The working loop
 
 **Start every session with `prime`** — the session-start read: active

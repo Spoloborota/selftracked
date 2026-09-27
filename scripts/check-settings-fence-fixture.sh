@@ -1,11 +1,12 @@
 #!/bin/sh
 # Red fixture for the settings-fence gate — docs/v0-spec.md §16, the
 # settings-fence step's property 3: identity exits 0 while a one-byte
-# divergence in the document, a one-byte divergence in the golden, an absent
-# marker, a doubled marker, a marker not followed by a fence, a fence never
-# closed, an undecodable body, an undecodable side, an absent member and a
-# missing side each exit non-zero naming the failure, because a gate that
-# cannot fail is decoration.
+# divergence in the document, a one-byte divergence in a §11.4 member, a
+# one-byte divergence in the golden, an absent marker, a doubled marker, a
+# marker not followed by a fence, a fence never closed, an undecodable body,
+# an undecodable side, an absent member and a missing side each exit
+# non-zero naming the failure, because a gate that cannot fail is
+# decoration.
 #
 # The gate reads a document, a template and a golden that live in the working
 # tree, so proving it fails must not mean corrupting one: a fixture killed
@@ -21,25 +22,41 @@
 # against the real three copies, seconds later in the same make target, is
 # what couples to the tracked files.
 #
-# The scratch tree is built so that the GREEN leg is itself an assertion
-# about the comparison level. The document carries the member alone, compact
-# and unindented, as §11.1's fragment does; the template carries a
-# `permissions` sibling before it, indented; the golden carries the same
-# sibling after it, indented differently again. Identity across those three
-# is green, which is only true of a comparison over the decoded member — the
-# naive design, cmp against the template file, is red on this tree by
-# construction.
+# Several rows of the gate's table can share ONE fenced block in the
+# specification, as §11.4's PreToolUse and PermissionRequest members do
+# (§11.4 quotes both in a single JSON object). The scratch document therefore carries one fenced
+# section per DISTINCT marker, not per row: a marker with several members
+# gets one section whose decoded body merges all of them, mirroring the real
+# §11.4 block. Building the scratch tree from the gate's own table (--list)
+# means a row added later — sharing an existing marker or introducing a new
+# one — needs no change here; the grouping is derived from the table on
+# every run.
 #
-# The scratch member's value is a bare JSON string, so its canonical form is
-# the JSON string literal: byte 0 is the opening quote and byte 1 the first
-# character of the string. The one-byte plants below change that first
-# character, which is why the offset the assertions expect is 1.
+# The scratch tree is built so that the GREEN leg is itself an assertion
+# about the comparison level. The document carries each marker's members
+# alone, compact and unindented, as the specification's fragments do; the
+# template carries a `permissions` sibling before the merged members,
+# indented; the golden carries the same sibling after them, indented
+# differently again. Identity across those three is green, which is only
+# true of a comparison over the decoded member — the naive design, cmp
+# against the template file, is red on this tree by construction.
+#
+# Each member's scratch value is a bare JSON string built from the member's
+# own dotted path ("scratch <member> value"), so its canonical form is the
+# JSON string literal: byte 0 is the opening quote and byte 1 the first
+# character of the string. The one-byte plants below flip that first
+# character's case ('s' -> 'S'), which is why the offset every assertion
+# expects is 1 regardless of which member is under test.
 #
 # Every row of the table is exercised rather than one representative row: a
 # row the gate silently ignored — a typo in a path, a loop that stops at the
 # first row — would show up here as a green run after a planted divergence.
-# Every plant is followed by a restore that must return the gate to green, so
-# no assertion can pass on a previous plant's residue.
+# A plant targets exactly the row under test: a sibling member sharing the
+# same marker, or a sibling row sharing the same document, template or
+# golden, is rebuilt at its default value alongside the plant, so a
+# divergence in one member cannot be masked by, nor accidentally implicate,
+# another. Every plant is followed by a restore that must return the gate to
+# green, so no assertion can pass on a previous plant's residue.
 #
 # Exits 0 when the gate behaves as specified; 1 with the failing assertion.
 set -eu
@@ -95,36 +112,41 @@ split_row() {
   fi
 }
 
-# The scratch member's value, and the one-byte divergence: the first
-# character of the string, lower case against upper case.
-command_ok='scratch SessionStart command'
-command_bad='Scratch SessionStart command'
 byte_ok="0x73 ('s')"
 byte_bad="0x53 ('S')"
 
-# build_object MEMBER VALUE — the nested object a dotted member path names,
-# compact and on one line: `a.b` with value V becomes {"a":{"b":V}}. Built
-# from the row rather than hard-coded, so a second row with a different
-# member path needs no change here.
-build_object() {
-  _m=$1
-  _open=''
-  _close=''
-  while [ -n "$_m" ]; do
-    case "$_m" in
-    *.*)
-      _seg=${_m%%.*}
-      _m=${_m#*.}
-      ;;
-    *)
-      _seg=$_m
-      _m=''
-      ;;
-    esac
-    _open="$_open{\"$_seg\":"
-    _close="$_close}"
-  done
-  printf '%s%s%s' "$_open" "$2" "$_close"
+# Every member's default/divergent scratch value, keyed off its own dotted
+# path so two members never collide and no table changes when a row is
+# added. The first character is always 's'/'S', so byte_ok/byte_bad above
+# hold for every member without change.
+member_value_ok() { printf 'scratch %s value' "$1"; }
+member_value_bad() { printf 'Scratch %s value' "$1"; }
+
+# merge_json PAIR...  — PAIR is "dotted.path=jsonvalue". Builds one compact
+# JSON object holding every pair at its own nested path, merging paths that
+# share a prefix (both of §11.4's members nest under "hooks"). Delegated to
+# python3 rather than hand-built shell string surgery, because two members
+# sharing a parent object is exactly the case string splicing gets wrong.
+merge_json() {
+  python3 -c '
+import json, sys
+
+result = {}
+
+
+def setpath(d, path, value):
+    parts = path.split(".")
+    cur = d
+    for part in parts[:-1]:
+        cur = cur.setdefault(part, {})
+    cur[parts[-1]] = value
+
+
+for pair in sys.argv[1:]:
+    member, value = pair.split("=", 1)
+    setpath(result, member, json.loads(value))
+print(json.dumps(result, separators=(",", ":")))
+' "$@"
 }
 
 # absent_member MEMBER — the same path with its LAST segment renamed, so a
@@ -137,98 +159,207 @@ absent_member() {
   esac
 }
 
-# The fenced body: the member alone, compact, as §11.1's fragment is.
-write_body() {
-  build_object "$2" "$3" >"$1"
-  echo >>"$1"
+# The distinct docs/templates/goldens/markers named by the table, each
+# de-duplicated in first-seen order so a table growing new rows against
+# files or markers already present needs no change here.
+distinct_field() {
+  # $1 the 1-based '|' field index
+  printf '%s\n' "$rows" | awk -F'|' -v f="$1" '{ if (!seen[$f]++) print $f }'
+}
+docs_list() { distinct_field 1; }
+templates_list() { distinct_field 4; }
+goldens_list() { distinct_field 5; }
+
+markers_for_doc() {
+  # $1 doc — every marker occurring in that doc, first-seen order
+  printf '%s\n' "$rows" | awk -F'|' -v d="$1" '$1==d { if (!seen[$2]++) print $2 }'
 }
 
-# The template: a `permissions` sibling BEFORE the member, and the whole
-# object indented. ${_obj#?} drops the object's opening brace so the sibling
-# can be spliced in ahead of it.
-write_template() {
-  _obj=$(build_object "$2" "$3")
-  printf '  {"permissions": {"deny": ["Bash(sqlite3:*)"]}, %s\n' "${_obj#?}" >"$1"
+members_for_marker() {
+  # $1 doc, $2 marker — every member sharing that (doc, marker)
+  printf '%s\n' "$rows" | awk -F'|' -v d="$1" -v mk="$2" '$1==d && $2==mk { print $3 }'
 }
 
-# The golden: the same sibling AFTER the member and indented with a tab, so
-# the green leg also asserts that object order and indentation do not reach
-# the comparison. ${_obj%?} drops the object's closing brace.
-write_golden() {
-  _obj=$(build_object "$2" "$3")
-  printf '\t%s,"permissions":{"deny":["Bash(sqlite3:*)"]}}\n' "${_obj%?}" >"$1"
+all_members() { distinct_field 3; }
+
+# build_marker_body DOC MARKER — the fenced body for one marker, merging
+# every member that shares it. Reads the override globals OV_MEMBER,
+# OV_VALUE, OV_RENAME (any unset/empty means "no override"): when a row's
+# member equals OV_MEMBER, its value becomes OV_VALUE (if set) and/or its
+# path becomes OV_RENAME (if set) — otherwise every member gets its default
+# value at its own path, which is how a sibling member sharing this marker
+# stays well-formed while the one under test is planted.
+build_marker_body() {
+  bmb_doc=$1
+  bmb_marker=$2
+  set --
+  while IFS= read -r bmb_mem; do
+    [ -n "$bmb_mem" ] || continue
+    bmb_key=$bmb_mem
+    bmb_val=$(printf '"%s"' "$(member_value_ok "$bmb_mem")")
+    if [ -n "${OV_MEMBER:-}" ] && [ "$bmb_mem" = "$OV_MEMBER" ]; then
+      [ -n "${OV_RENAME:-}" ] && bmb_key=$OV_RENAME
+      [ -n "${OV_VALUE:-}" ] && bmb_val=$OV_VALUE
+    fi
+    set -- "$@" "$bmb_key=$bmb_val"
+  done <<BMB_MEMBERS
+$(members_for_marker "$bmb_doc" "$bmb_marker")
+BMB_MEMBERS
+  merge_json "$@"
 }
 
-# The scratch document, written WHOLE from this one generator on every plant
-# rather than patched back, so no plant can leave a residue the next
-# assertion reads. $1 out, $2 marker, $3 the file whose bytes the fenced
-# block carries, $4 the shape:
+# build_full_object — the merged object of EVERY guarded member across the
+# whole table, at its own dotted path, honouring the same override globals.
+# This is what a scratch template or golden carries: one file, every member,
+# regardless of which marker or document quotes each one.
+build_full_object() {
+  set --
+  while IFS= read -r bfo_mem; do
+    [ -n "$bfo_mem" ] || continue
+    bfo_key=$bfo_mem
+    bfo_val=$(printf '"%s"' "$(member_value_ok "$bfo_mem")")
+    if [ -n "${OV_MEMBER:-}" ] && [ "$bfo_mem" = "$OV_MEMBER" ]; then
+      [ -n "${OV_RENAME:-}" ] && bfo_key=$OV_RENAME
+      [ -n "${OV_VALUE:-}" ] && bfo_val=$OV_VALUE
+    fi
+    set -- "$@" "$bfo_key=$bfo_val"
+  done <<BFO_MEMBERS
+$(all_members)
+BFO_MEMBERS
+  merge_json "$@"
+}
+
+# write_marker_section OUT MARKER BODY_FILE SHAPE — appends one marker's
+# section to OUT. SHAPE:
 #   full      the guarded block, well formed
-#   nomarker  the same document with the lead-in line removed
+#   nomarker  the lead-in line omitted; the fenced block is still written
+#   nofence   the lead-in line followed by prose instead of a fence
+#   unclosed  the closing fence removed, so the block genuinely reaches end
+#             of file (or the next section's fence) unclosed
 #   doubled   the lead-in line a second time, further down; the FIRST
 #             occurrence still opens a well-formed block, so a gate that
 #             counted occurrences only at extraction time would go green
-#   nofence   the lead-in line followed by prose instead of a fence
-#   unclosed  the closing fence of the guarded block removed, and with it
-#             every later fence delimiter, so the block genuinely reaches end
-#             of file unclosed rather than being closed by the next one
-# Every other shape carries a second, unrelated fenced block after the
-# guarded one, so a rule that scanned for "the next fence anywhere" rather
-# than the fence adjacent to its lead-in is caught here.
-write_doc() {
+write_marker_section() {
+  wms_out=$1
+  wms_marker=$2
+  wms_body=$3
+  wms_shape=$4
+  case "$wms_shape" in
+  nomarker) ;;
+  *) printf '%s\n' "$wms_marker" >>"$wms_out" ;;
+  esac
+  echo >>"$wms_out"
+  case "$wms_shape" in
+  nofence)
+    echo "A paragraph where the fenced block should be." >>"$wms_out"
+    ;;
+  *)
+    echo '```json' >>"$wms_out"
+    cat "$wms_body" >>"$wms_out"
+    case "$wms_shape" in
+    unclosed) ;;
+    *) echo '```' >>"$wms_out" ;;
+    esac
+    ;;
+  esac
+  echo >>"$wms_out"
+  echo "Prose after the block." >>"$wms_out"
+  case "$wms_shape" in
+  doubled)
+    echo >>"$wms_out"
+    printf '%s\n' "$wms_marker" >>"$wms_out"
+    echo >>"$wms_out"
+    echo "More prose, after the second occurrence." >>"$wms_out"
+    ;;
+  esac
+}
+
+# write_doc_multi OUT DOC TARGET_MARKER SHAPE — the scratch document WHOLE,
+# one section per marker occurring in DOC. Every marker other than
+# TARGET_MARKER is written well-formed at its default values, unaffected by
+# the override globals (saved and cleared around that section, then
+# restored) — a plant on one marker's member must not leak into a sibling
+# marker's section. TARGET_MARKER, when non-empty, is written LAST with
+# SHAPE and the active override globals, and the unrelated trailing fence
+# block is appended only when SHAPE is not "unclosed": anything closing a
+# fence after a genuinely unclosed block would close it, defeating the test.
+# RAW_BODY, when set, is used verbatim as the target section's body instead
+# of a merged one — the undecodable-body assertion's hook.
+write_doc_multi() {
+  wdm_out=$1
+  wdm_doc=$2
+  wdm_target=$3
+  wdm_shape=$4
   {
     echo "Prose before the block, mentioning no marker at all."
     echo
-    case "$4" in
-    nomarker) ;;
-    *) printf '%s\n' "$2" ;;
-    esac
-    echo
-    case "$4" in
-    nofence)
-      echo "A paragraph where the fenced block should be."
-      ;;
-    *)
-      echo '```json'
-      cat "$3"
-      case "$4" in
-      unclosed) ;;
-      *) echo '```' ;;
-      esac
-      ;;
-    esac
-    echo
-    echo "Prose after the block."
-    case "$4" in
-    doubled)
-      echo
-      printf '%s\n' "$2"
-      echo
-      echo "More prose, after the second occurrence."
-      ;;
-    esac
-    case "$4" in
-    unclosed) ;;
-    *)
+  } >"$wdm_out"
+  while IFS= read -r wdm_mk; do
+    [ -n "$wdm_mk" ] || continue
+    [ "$wdm_mk" = "$wdm_target" ] && continue
+    wdm_body="$work/.mbody.other"
+    wdm_sm=${OV_MEMBER:-} wdm_sv=${OV_VALUE:-} wdm_sr=${OV_RENAME:-}
+    unset OV_MEMBER OV_VALUE OV_RENAME
+    build_marker_body "$wdm_doc" "$wdm_mk" >"$wdm_body"
+    [ -n "$wdm_sm" ] && OV_MEMBER=$wdm_sm
+    [ -n "$wdm_sv" ] && OV_VALUE=$wdm_sv
+    [ -n "$wdm_sr" ] && OV_RENAME=$wdm_sr
+    write_marker_section "$wdm_out" "$wdm_mk" "$wdm_body" full
+  done <<WDM_MARKERS
+$(markers_for_doc "$wdm_doc")
+WDM_MARKERS
+  if [ -n "$wdm_target" ]; then
+    wdm_body="$work/.mbody.target"
+    if [ -n "${RAW_BODY:-}" ]; then
+      cp "$RAW_BODY" "$wdm_body"
+    else
+      build_marker_body "$wdm_doc" "$wdm_target" >"$wdm_body"
+    fi
+    write_marker_section "$wdm_out" "$wdm_target" "$wdm_body" "$wdm_shape"
+  fi
+  if [ "$wdm_shape" != "unclosed" ]; then
+    {
       echo
       echo '```'
       echo "an unrelated fenced block, which is not the settings block"
       echo '```'
-      ;;
-    esac
-  } >"$1"
+    } >>"$wdm_out"
+  fi
 }
 
-# restore ROW — the whole scratch tree for one row, back to identity.
-restore() {
-  write_body "$work/.body" "$member" "\"$command_ok\""
-  write_doc "$work/$doc" "$marker" "$work/.body" full
-  write_template "$work/$template" "$member" "\"$command_ok\""
-  write_golden "$work/$golden" "$member" "\"$command_ok\""
+write_template() {
+  wt_obj=$(build_full_object)
+  printf '  {"permissions": {"deny": ["Bash(sqlite3:*)"]}, %s\n' "${wt_obj#?}" >"$1"
 }
 
-# Build the scratch tree from the gate's own table, so adding a row to the
-# gate needs no change here.
+# The golden: the same sibling AFTER the members and indented with a tab, so
+# the green leg also asserts that object order and indentation do not reach
+# the comparison.
+write_golden() {
+  wg_obj=$(build_full_object)
+  printf '\t%s,"permissions":{"deny":["Bash(sqlite3:*)"]}}\n' "${wg_obj%?}" >"$1"
+}
+
+# restore_all — the whole scratch tree, every doc/template/golden, back to
+# identity, with no override active.
+restore_all() {
+  unset OV_MEMBER OV_VALUE OV_RENAME RAW_BODY
+  while IFS= read -r ra_d; do
+    [ -n "$ra_d" ] || continue
+    write_doc_multi "$work/$ra_d" "$ra_d" "" full
+  done <<RA_DOCS
+$(docs_list)
+RA_DOCS
+  for ra_t in $(templates_list); do
+    write_template "$work/$ra_t"
+  done
+  for ra_g in $(goldens_list); do
+    write_golden "$work/$ra_g"
+  done
+}
+
+# Build the scratch tree's directories from the gate's own table, so adding
+# a row to the gate needs no change here.
 count=0
 while IFS= read -r row; do
   [ -n "$row" ] || continue
@@ -236,10 +367,10 @@ while IFS= read -r row; do
   count=$((count + 1))
   mkdir -p "$work/$(dirname "$doc")" "$work/$(dirname "$template")" \
     "$work/$(dirname "$golden")"
-  restore
 done <<ROWS
 $rows
 ROWS
+restore_all
 
 # 1. Green: identity exits 0, and the summary names the row count. The tree
 # it is green on carries three different indentations and two different
@@ -272,17 +403,18 @@ while IFS= read -r row; do
   leaf=${member##*.}
   absent=$(absent_member "$member")
 
-  # 3. A one-byte divergence in the DOCUMENT's command string. The DRIFT line
+  # 3. A one-byte divergence in the DOCUMENT's member value. The DRIFT line
   # is matched as a WHOLE LINE: an exit code alone does not prove the gate
   # found this defect, and a bare substring search over the combined output
   # would also be satisfied by the not-compared note printed on every run.
   # The offset line is asserted too, so "names the first differing byte" is a
   # claim about a place and not about a sentence.
-  write_body "$work/.body" "$member" "\"$command_bad\""
-  write_doc "$work/$doc" "$marker" "$work/.body" full
+  OV_MEMBER=$member
+  OV_VALUE=$(printf '"%s"' "$(member_value_bad "$member")")
+  write_doc_multi "$work/$doc" "$doc" "$marker" full
   run_gate
   if [ "$status" -eq 0 ]; then
-    fail "a one-byte divergence in the command string of $doc did not fail the gate"
+    fail "a one-byte divergence in the member value of $doc did not fail the gate"
   fi
   if ! printf '%s\n' "$out" |
     grep -qxF "check-settings-fence: DRIFT $member differs between $doc and $template"; then
@@ -299,7 +431,7 @@ $out"
     fail "the gate reported drift in $doc without naming the third copy:
 $out"
   fi
-  restore
+  restore_all
   run_gate
   if [ "$status" -ne 0 ]; then
     fail "restoring $doc left the gate red ($status):
@@ -308,10 +440,13 @@ $out"
 
   # 4. The same one-byte divergence in the GOLDEN instead — the leg that
   # proves the third copy is compared and not merely printed.
-  write_golden "$work/$golden" "$member" "\"$command_bad\""
+  OV_MEMBER=$member
+  OV_VALUE=$(printf '"%s"' "$(member_value_bad "$member")")
+  write_golden "$work/$golden"
+  unset OV_MEMBER OV_VALUE
   run_gate
   if [ "$status" -eq 0 ]; then
-    fail "a one-byte divergence in the command string of $golden did not fail the gate"
+    fail "a one-byte divergence in the member value of $golden did not fail the gate"
   fi
   if ! printf '%s\n' "$out" |
     grep -qxF "check-settings-fence: DRIFT $member differs between $template and $golden"; then
@@ -328,7 +463,7 @@ $out"
     fail "the gate reported drift in $golden without naming the third copy:
 $out"
   fi
-  restore
+  restore_all
   run_gate
   if [ "$status" -ne 0 ]; then
     fail "restoring $golden left the gate red ($status):
@@ -336,7 +471,8 @@ $out"
   fi
 
   # 5a. An absent marker, named.
-  write_doc "$work/$doc" "$marker" "$work/.body" nomarker
+  unset OV_MEMBER OV_VALUE OV_RENAME RAW_BODY
+  write_doc_multi "$work/$doc" "$doc" "$marker" nomarker
   run_gate
   if [ "$status" -eq 0 ]; then
     fail "an absent lead-in marker in $doc did not fail the gate"
@@ -350,7 +486,7 @@ $out"
   # 5b. A doubled marker, named with its count. Two plants, because a gate
   # that counted occurrences only at extraction time would pass this one by
   # matching the first occurrence and going green.
-  write_doc "$work/$doc" "$marker" "$work/.body" doubled
+  write_doc_multi "$work/$doc" "$doc" "$marker" doubled
   run_gate
   if [ "$status" -eq 0 ]; then
     fail "a doubled lead-in marker in $doc did not fail the gate"
@@ -362,7 +498,7 @@ $out"
   fi
 
   # 5c. A marker not followed by a fenced block.
-  write_doc "$work/$doc" "$marker" "$work/.body" nofence
+  write_doc_multi "$work/$doc" "$doc" "$marker" nofence
   run_gate
   if [ "$status" -eq 0 ]; then
     fail "a lead-in marker not followed by a fence in $doc did not fail the gate"
@@ -374,7 +510,7 @@ $out"
   fi
 
   # 5d. An unclosed fence, naming the document.
-  write_doc "$work/$doc" "$marker" "$work/.body" unclosed
+  write_doc_multi "$work/$doc" "$doc" "$marker" unclosed
   run_gate
   if [ "$status" -eq 0 ]; then
     fail "an unclosed fence in $doc did not fail the gate"
@@ -384,15 +520,17 @@ $out"
     fail "the gate failed without naming the unclosed fence in $doc:
 $out"
   fi
-  restore
+  restore_all
 
   # 6. An undecodable body and an undecodable side, each naming the file and
   # the decoder's position. Matched as a whole line through a pattern rather
   # than a literal: the decoder's own wording is Python's, not this gate's,
   # and pinning it here would make the fixture red on a stdlib reword. The
   # anchors are the gate's own prefix and the position the assertion is about.
-  printf '{not json\n' >"$work/.body"
-  write_doc "$work/$doc" "$marker" "$work/.body" full
+  printf '{not json\n' >"$work/.rawbody"
+  RAW_BODY="$work/.rawbody"
+  write_doc_multi "$work/$doc" "$doc" "$marker" full
+  unset RAW_BODY
   run_gate
   if [ "$status" -eq 0 ]; then
     fail "an undecodable fenced body in $doc did not fail the gate"
@@ -402,7 +540,7 @@ $out"
     fail "the gate failed without naming the undecodable body in $doc and its position:
 $out"
   fi
-  restore
+  restore_all
 
   for side in "$template" "$golden"; do
     printf '{not json\n' >"$work/$side"
@@ -415,13 +553,14 @@ $out"
       fail "the gate failed without naming the undecodable $side and its position:
 $out"
     fi
-    restore
+    restore_all
   done
 
   # 7. The member removed from each of the three copies in turn, naming the
   # copy and the segment that is not there.
-  write_body "$work/.body" "$absent" "\"$command_ok\""
-  write_doc "$work/$doc" "$marker" "$work/.body" full
+  OV_MEMBER=$member
+  OV_RENAME=$absent
+  write_doc_multi "$work/$doc" "$doc" "$marker" full
   run_gate
   if [ "$status" -eq 0 ]; then
     fail "a member absent from $doc did not fail the gate"
@@ -431,9 +570,11 @@ $out"
     fail "the gate failed without naming the absent member in $doc:
 $out"
   fi
-  restore
+  restore_all
 
-  write_template "$work/$template" "$absent" "\"$command_ok\""
+  OV_MEMBER=$member
+  OV_RENAME=$absent
+  write_template "$work/$template"
   run_gate
   if [ "$status" -eq 0 ]; then
     fail "a member absent from $template did not fail the gate"
@@ -443,9 +584,11 @@ $out"
     fail "the gate failed without naming the absent member in $template:
 $out"
   fi
-  restore
+  restore_all
 
-  write_golden "$work/$golden" "$absent" "\"$command_ok\""
+  OV_MEMBER=$member
+  OV_RENAME=$absent
+  write_golden "$work/$golden"
   run_gate
   if [ "$status" -eq 0 ]; then
     fail "a member absent from $golden did not fail the gate"
@@ -455,7 +598,7 @@ $out"
     fail "the gate failed without naming the absent member in $golden:
 $out"
   fi
-  restore
+  restore_all
 
   # 8. Each of the three files removed in turn, named by its role.
   for pair in "document:$doc" "template:$template" "golden:$golden"; do
@@ -474,7 +617,7 @@ $out"
     mv "$work/$side.away" "$work/$side"
   done
 
-  restore
+  restore_all
   run_gate
   if [ "$status" -ne 0 ]; then
     fail "restoring the scratch tree for $doc left the gate red ($status):
@@ -484,4 +627,4 @@ done <<ROWS
 $rows
 ROWS
 
-echo "check-settings-fence-fixture: identity exits 0 across three indentations and two object orders and names its rows; a one-byte difference in the document's command string, the same difference in the golden's, an absent lead-in marker, a doubled lead-in marker, a marker not followed by a fence, an unclosed fence, an undecodable body, an undecodable template, an undecodable golden, the member absent from each of the three copies and each of the three files missing in turn each exit non-zero naming the failure, on each of the $count guarded rows"
+echo "check-settings-fence-fixture: identity exits 0 across three indentations and two object orders and names its rows; a one-byte difference in the document's member value, the same difference in the golden's, an absent lead-in marker, a doubled lead-in marker, a marker not followed by a fence, an unclosed fence, an undecodable body, an undecodable template, an undecodable golden, the member absent from each of the three copies and each of the three files missing in turn each exit non-zero naming the failure, on each of the $count guarded rows"
