@@ -320,8 +320,8 @@ hooks by a marker the generated `pre-commit` declares
 
 Accepted; applied — see the applying commit. Size class: full. Review tier under
 `.claude/critic-lenses.md` §0: FULL — the change reaches a hook and
-scaffold templates ("code, scripts, hooks"); the round is the combined
-FULL round of #337's step 7. Applying it also touches
+scaffold templates; round held:
+`docs/research/2026-09-27-352-critic-round-outcome.md`. Applying it also touches
 `internal/scaffold/templates/claude_settings.json`,
 `internal/scaffold/templates/hooks/pre-commit`, their goldens (by
 `-update-golden`), `internal/scaffold/content_test.go`,

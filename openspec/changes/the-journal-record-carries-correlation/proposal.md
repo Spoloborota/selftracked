@@ -392,8 +392,9 @@ shape 2; `telemetry` gains `correlation on|off` and `hook`
 
 Accepted; applied — see the applying commit. Size class: full. Review tier under
 `.claude/critic-lenses.md` §0: FULL — the change reaches hooks, the
-dispatcher and scaffold templates; the round is the combined FULL round
-of #337's step 7. Implementation waits for M-I (#340) recorded under
+dispatcher and scaffold templates; the combined FULL round of #337's
+step 7 was held: `docs/research/2026-09-27-352-critic-round-outcome.md`.
+Implementation waits for M-I (#340) recorded under
 `docs/research/`. Applying it also touches
 `internal/scaffold/templates/claude_settings.json` and its golden,
 `internal/scaffold/templates/PROMPT.md` and its golden, this
