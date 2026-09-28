@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.157 — for owner review.**
+Status: **DRAFT, revision 3.158 — for owner review.**
 
 ## Revision history
 
@@ -1843,7 +1843,10 @@ never migrates the database inside §11.4's hook
 variable, and the shape moves to 3; `telemetry status` separates the
 hook's coverage from the trace context's
 (`the-journal-record-carries-the-trace-context`, §6.1, §6.2, §14; story
-S9, epic `telemetry`) (rev 3.157) → this revision.
+S9, epic `telemetry`) (rev 3.157) → an allowlisted variable set to the
+empty string reads as absent in `env`, so an empty `TRACEPARENT` is not a
+rejected value (`an-empty-allowlisted-variable-reads-as-absent`, §6.1;
+task **#379**, epic `telemetry`) (rev 3.158) → this revision.
 
 ## Markers and provenance
 
@@ -2924,7 +2927,8 @@ CREATE VIEW v_backlog AS
   the verb already holds, **absent** otherwise, and never the divergence
   check or the git-shelling staleness scan, which `prime` alone records),
   and `env` (a closed allowlist of variable **names** with a boolean
-  presence, never a value). Every field is bounded by the schema, never
+  presence, never a value; a variable set to the empty string reads as
+  absent). Every field is bounded by the schema, never
   by the data: the journal records the *shape* of an output — a count, a
   set of ids, a boolean — never the output, and never the instance salt.
   **The level is derived, never authoritative**: `INFO` on exit 0,
@@ -2946,7 +2950,8 @@ CREATE VIEW v_backlog AS
   the flags two lowercase hex digits, not recorded. `TRACESTATE` is not
   read. A value that fails leaves `trace` and `span` absent and changes
   nothing else; `env`'s allowlist names `TRACEPARENT`, so a rejected
-  value shows as the variable present with no `span`. **Storage** is
+  non-empty value shows as the variable present with no `span`, and an
+  empty one as the variable absent. **Storage** is
   `.selftracked/journal/`, gitignored (§9), one file per UTC day,
   gzipped once the day closes, capped per file, pruned by age, never
   `fsync`ed. **An archived day is never overwritten**: a closing call

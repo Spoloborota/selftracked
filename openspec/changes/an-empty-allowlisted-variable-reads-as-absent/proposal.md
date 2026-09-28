@@ -33,7 +33,7 @@ After:
   absent). Every field is bounded by the schema, never
 ```
 
-### Edit 2 — `docs/v0-spec.md:2947-2949` (§6.1)
+### Edit 2 — `docs/v0-spec.md:2948-2949` (§6.1)
 
 Before:
 
@@ -73,7 +73,7 @@ epic `telemetry`) (rev <next free>) → this revision.
 
 ## Status
 
-Accepted. Drafted 2026-09-28; size class **light** (spec text only).
+Accepted; applied (spec 3.158). Drafted 2026-09-28; size class **light** (spec text only).
 Review tier under `.claude/critic-lenses.md` §0: LIGHT, no round, class =
 a wording clarification that changes no rule.
 
