@@ -51,8 +51,9 @@ var helpTelemetryStatus = cli.Help{
 		"  switch (on (env), on (marker) or off), corr_today, claude_without_corr,\n" +
 		"  claude_without_trace and permission_requests_correlated, one per line; a\n" +
 		"  trace_warning line follows claude_without_trace when the journal is on,\n" +
-		"  this call carries a trace context and none of today's claude records\n" +
-		"  does, and a remedy line follows a non-zero count.\n",
+		"  this call carries a trace context, today's file holds caller=claude\n" +
+		"  records and none of them carries one, and a remedy line follows a\n" +
+		"  non-zero count.\n",
 	Examples: []cli.Example{
 		{Cmd: "strk telemetry status"},
 		{Cmd: "strk telemetry status --json"},
