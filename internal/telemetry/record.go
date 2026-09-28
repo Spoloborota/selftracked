@@ -53,8 +53,9 @@ const (
 	// without the field is shape 1. The name is deliberately not `schema`:
 	// the `state` group already carries `schema_version`, the DATABASE's
 	// version, and two fields of different meaning under almost one name is
-	// the misreading this avoids.
-	RecordShape = 2
+	// the misreading this avoids. Shape 2 is this shape without `corr`'s
+	// `trace` and `span` and `env`'s TRACEPARENT.
+	RecordShape = 3
 
 	// recordMessage is the slog message every record carries. slog's shape
 	// requires one; the payload lives in the groups beside it.
@@ -251,7 +252,8 @@ func (r *Record) level() slog.Level {
 const exitRefusal = 1
 
 // attrs is the record's one top-level scalar, `record_shape`, then its eight
-// §6.1 groups, `corr` present only when a hook injected a correlation id.
+// §6.1 groups, `corr` present only when a hook injected a correlation id or
+// a trace context was inherited.
 // The `state` group is omitted when the invocation opened no database; every
 // other §6.1 group is always present, so a reader never has to distinguish
 // "absent" from "empty" for the fixed ones.
@@ -273,13 +275,16 @@ func (r *Record) attrs() []slog.Attr {
 	return append(out, envGroup())
 }
 
-// corrGroup is §11.4's `corr`: present whenever a valid `--x-corr` was given
-// — Role alone is enough — each present key carrying the value `telemetry
-// hook` digested and the dispatcher's parser validated, never a raw id
-// (§14), and each key simply absent, never written empty, when its own value
-// was not given. `agent` is absent on a main-loop invocation without any
-// code here deciding that: the parser outside this package never sets
-// Corr.Agent for one.
+// corrGroup is §6.1's `corr`: present whenever a valid `--x-corr` was given
+// — Role alone is enough — or a valid trace context was inherited, each
+// present key carrying a digest, never a raw id (§14), and each key simply
+// absent, never written empty, when its own source did not give it. The
+// `--x-corr` keys carry the value `telemetry hook` digested and the
+// dispatcher's parser validated; `trace` and `span` are read here, under
+// the journal's own switches and never §11.4's, whatever the caller kind.
+// `agent` is absent on a main-loop invocation without any code here
+// deciding that: the parser outside this package never sets Corr.Agent for
+// one.
 func (r *Record) corrGroup() (slog.Attr, bool) {
 	var parts []any
 	if r.Corr.Call != "" {
@@ -296,6 +301,9 @@ func (r *Record) corrGroup() (slog.Attr, bool) {
 	}
 	if r.Corr.RoleKey != "" {
 		parts = append(parts, slog.String("role_key", r.Corr.RoleKey))
+	}
+	if trace, span, ok := traceContext(); ok {
+		parts = append(parts, slog.String("trace", trace), slog.String("span", span))
 	}
 	if len(parts) == 0 {
 		return slog.Attr{}, false

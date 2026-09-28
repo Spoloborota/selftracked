@@ -136,12 +136,17 @@ func telemetryStatus(e *cli.Env) error {
 	correlation := telemetry.CorrelationStatus()
 	corr := telemetry.TodayCorrelationSummary()
 	observed := telemetry.ObserverCount()
+	warn := traceCoverageLost(enabled, corr)
 	if e.JSON {
 		doc := map[string]any{
 			"enabled": enabled, "disabled_by": reason, "writable": writable, "capped": capped,
 			subPath: telemetry.Dir(), subCorrelation: correlation,
 			"corr_today": corr.HasCorr, "claude_without_corr": corr.ClaudeWithoutCorr,
-			"claude_total": corr.ClaudeTotal, "permission_requests_correlated": observed,
+			"claude_total": corr.ClaudeTotal, "claude_without_trace": corr.ClaudeWithoutTrace,
+			"permission_requests_correlated": observed,
+		}
+		if warn {
+			doc["trace_warning"] = traceWarning
 		}
 		if observed > 0 {
 			doc["remedy"] = observerRemedy
@@ -151,15 +156,34 @@ func telemetryStatus(e *cli.Env) error {
 	}
 	_, _ = fmt.Fprintf(e.Stdout,
 		"enabled: %t\ndisabled_by: %s\nwritable: %t\ncapped: %t\npath: %s\n"+
-			"correlation: %s\ncorr_today: %t\nclaude_without_corr: %d/%d\npermission_requests_correlated: %d\n",
+			"correlation: %s\ncorr_today: %t\nclaude_without_corr: %d/%d\nclaude_without_trace: %d/%d\n",
 		enabled, reason, writable, capped, telemetry.Dir(),
-		correlation, corr.HasCorr, corr.ClaudeWithoutCorr, corr.ClaudeTotal, observed)
+		correlation, corr.HasCorr, corr.ClaudeWithoutCorr, corr.ClaudeTotal,
+		corr.ClaudeWithoutTrace, corr.ClaudeTotal)
+	if warn {
+		_, _ = fmt.Fprintf(e.Stdout, "trace_warning: %s\n", traceWarning)
+	}
+	_, _ = fmt.Fprintf(e.Stdout, "permission_requests_correlated: %d\n", observed)
 	if observed > 0 {
 		_, _ = fmt.Fprintf(e.Stdout, "remedy: %s\n", observerRemedy)
 	}
 
 	return nil
 }
+
+// traceCoverageLost is §6.2's warning condition: the journal is on, this
+// process carries a valid trace context — the harness running it has
+// tracing on — and yet none of today's `caller=claude` records carries one.
+// A machine with the journal or tracing off never meets the first two
+// halves, so it is never warned; a partial loss is the analysis's to find,
+// not this line's.
+func traceCoverageLost(enabled bool, s telemetry.CorrelationSummary) bool {
+	return enabled && telemetry.TraceContextPresent() && s.ClaudeTotal > 0 && s.ClaudeWithoutTrace == s.ClaudeTotal
+}
+
+// traceWarning is the line §6.2 prints beside a lost trace context.
+const traceWarning = "this call carries a trace context but none of today's caller=claude records does; " +
+	"the binary on PATH may predate it, or the variable is cleared before strk runs"
 
 // observerRemedy is §6.2's "the remedy beside a non-zero count": what the
 // count measures — a PermissionRequest prompted by an exact allow rule that

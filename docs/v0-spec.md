@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.156 — for owner review.**
+Status: **DRAFT, revision 3.157 — for owner review.**
 
 ## Revision history
 
@@ -1837,7 +1837,13 @@ never migrates the database inside §11.4's hook
 `telemetry`) (rev 3.155) → the hook's journal exception states its whole reason:
 `telemetry hook` is never invoked by hand, refused calls included
 (`the-hook-exception-states-its-reason`, §6.1; task **#358**, epic
-`telemetry`) (rev 3.156) → this revision.
+`telemetry`) (rev 3.156) → the journal record carries the trace context:
+§6.1 records `digest12` of `TRACEPARENT`'s trace id and span id as
+`corr.trace` and `corr.span` under a strict W3C reading, `env` names the
+variable, and the shape moves to 3; `telemetry status` separates the
+hook's coverage from the trace context's
+(`the-journal-record-carries-the-trace-context`, §6.1, §6.2, §14; story
+S9, epic `telemetry`) (rev 3.157) → this revision.
 
 ## Markers and provenance
 
@@ -2876,22 +2882,26 @@ CREATE VIEW v_backlog AS
   **one wide `log/slog` JSON record per invocation** at the single
   dispatcher, at the process's own close — never a stream of lines
   inside a verb. The record carries one top-level integer,
-  `record_shape`, naming the shape it follows — **2** for the shape
-  stated here, a record without the field being shape 1 — and then
+  `record_shape`, naming the shape it follows — **3** for the shape
+  stated here, **2** for it without `corr`'s `trace` and `span` and
+  `env`'s `TRACEPARENT`, a record without the field being shape 1 — and then
   carries eight groups, nested two levels except the `flags` map inside `cmd`,
   one level deeper, forced by "flag names with their values" below:
   `inv` (id,
   start, duration, pid/ppid, instance digest, repository basename,
   build, os/arch — never an absolute path), `sess` (session key and its
-  source), `caller` (hook · claude · tty · other), `corr` (present only
-  when a valid `--x-corr` (§11.4) was given, each key absent when not
-  given: `call`, `turn` and `agent`, `digest12` of the harness's
+  source), `caller` (hook · claude · tty · other), `corr` (present when
+  a valid `--x-corr` (§11.4) was given or a valid trace context was
+  inherited, each key absent when its source did not give it: from
+  `--x-corr`, `call`, `turn` and `agent`, `digest12` of the harness's
   tool-use, prompt and agent ids, `agent` absent in the main loop;
   `role`, one of `Explore` · `Plan` · `general-purpose` · `claude` ·
   `statusline-setup` · `claude-code-guide` · `plugin` (a value holding
   `:`) · `custom` · `invalid` (outside §11.4's charset or cap); and
   `role_key`, `digest12` of the raw role, for `plugin` and `custom`
-  only — advisory fields, a caller being able to type the flag),
+  only; from the trace context, `trace` and `span`, `digest12` of its
+  trace id and span id — advisory fields, a caller being able to type
+  the flag or set the variable),
   `cmd` (verb, subverb,
   positionals, flag names **with their values**, a `help` boolean, true
   only when the invocation was answered with a help page — a help or
@@ -2925,7 +2935,18 @@ CREATE VIEW v_backlog AS
   a digest of `CLAUDE_CODE_SESSION_ID` when present, else the parent pid
   and the date, else empty, its source recorded beside it; that variable is
   undocumented and never required, gap-based sessionization being the
-  backstop. **Storage** is
+  backstop. **The trace context** is `TRACEPARENT`, the W3C Trace
+  Context carrier a harness with tracing on sets in the processes of
+  each tool call. It is read under the journal's switches alone, never
+  §11.4's, whatever the caller kind, and validated as written, nothing
+  trimmed or case-folded: at most 256 bytes; the version two lowercase
+  hex digits other than `ff`, version `00` exactly 55 characters in four
+  `-`-separated fields, a higher version at least those four; the trace
+  id 32 and the span id 16 lowercase hex characters, neither all zeros;
+  the flags two lowercase hex digits, not recorded. `TRACESTATE` is not
+  read. A value that fails leaves `trace` and `span` absent and changes
+  nothing else; `env`'s allowlist names `TRACEPARENT`, so a rejected
+  value shows as the variable present with no `span`. **Storage** is
   `.selftracked/journal/`, gitignored (§9), one file per UTC day,
   gzipped once the day closes, capped per file, pruned by age, never
   `fsync`ed. **An archived day is never overwritten**: a closing call
@@ -3097,7 +3118,7 @@ predicate's own definition already draws.
 | `dump` / `load` | `dump [--stdout]` · `load [--force]` | §8. |
 | `verify` | `verify [--quiet] [--fast] [--install]` | §7. `--fast` and `--install` are two **partition selectors** and are alternatives: given together they are a verb-body refusal at exit 1, code `usage` (§6.1), naming the two partitions. |
 | `prime` | `prime` | §11.1 contract. |
-| `telemetry` | `telemetry status` · `on` · `off` · `path` · `clear` · `tail [--since REF] [--verb V] [--limit N]` · `correlation on\|off` · `hook` | The journal's verb family (§6.1; amendment `the-binary-keeps-a-journal-of-every-invocation`; task **#252**). `status` reports whether the writer is enabled, what disabled it (`DO_NOT_TRACK`, `STRK_NO_JOURNAL`, `off`), whether the directory is writable — probed by a zero-length append at the moment of asking, since a broken writer cannot report its own breakage — and whether today's file has reached the per-file cap (`capped`), past which each record is dropped, and §11.4's correlation — `on (env)`, `on (marker)` or `off`, an environment source being seen only by the process it was set for — whether today's file holds a `corr` group, the share of today's `caller=claude` records without one, and the count of permission requests met by rewritten calls, with the remedy beside a non-zero count; under an off switch it never creates the journal directory, and a directory that does not exist reads as not writable; `on`/`off` set the persisted switch; `correlation on`/`off` create or remove §11.4's marker, never the variable, `on` printing §11.4's recipe; `hook` is §11.4's handler, never typed; `path` prints the journal directory; `clear` deletes the journal files after naming them; `tail` prints recent records, filtered — the journal is never read whole — as recorded: the values other invocations typed, refused invocations' included, which exist nowhere else. An archive it cannot fully decode yields every complete record before the damage and one notice line on stderr, at exit 0. Analysis happens in a **separate** SQLite database, never the tracker's own. None writes a tracker row; `on`, `off`, `correlation`, `hook` and `clear` write per-machine gitignored state only. **Not** §17's deferred `stats`: that reports over tracker rows, this over invocations. |
+| `telemetry` | `telemetry status` · `on` · `off` · `path` · `clear` · `tail [--since REF] [--verb V] [--limit N]` · `correlation on\|off` · `hook` | The journal's verb family (§6.1; amendment `the-binary-keeps-a-journal-of-every-invocation`; task **#252**). `status` reports whether the writer is enabled, what disabled it (`DO_NOT_TRACK`, `STRK_NO_JOURNAL`, `off`), whether the directory is writable — probed by a zero-length append at the moment of asking, since a broken writer cannot report its own breakage — and whether today's file has reached the per-file cap (`capped`), past which each record is dropped, and §11.4's correlation — `on (env)`, `on (marker)` or `off`, an environment source being seen only by the process it was set for — whether today's file holds a record carrying §11.4's `corr` keys, the share of today's `caller=claude` records without them, the share of today's `caller=claude` records without `corr.span` (§6.1's trace context) — followed by a warning line when the journal is on, `status`'s own environment carries a valid `TRACEPARENT`, today's file holds `caller=claude` records and none of them carries `span`, so a machine with the journal or tracing off is never warned — and the count of permission requests met by rewritten calls, with the remedy beside a non-zero count; under an off switch it never creates the journal directory, and a directory that does not exist reads as not writable; `on`/`off` set the persisted switch; `correlation on`/`off` create or remove §11.4's marker, never the variable, `on` printing §11.4's recipe; `hook` is §11.4's handler, never typed; `path` prints the journal directory; `clear` deletes the journal files after naming them; `tail` prints recent records, filtered — the journal is never read whole — as recorded: the values other invocations typed, refused invocations' included, which exist nowhere else. An archive it cannot fully decode yields every complete record before the damage and one notice line on stderr, at exit 0. Analysis happens in a **separate** SQLite database, never the tracker's own. None writes a tracker row; `on`, `off`, `correlation`, `hook` and `clear` write per-machine gitignored state only. **Not** §17's deferred `stats`: that reports over tracker rows, this over invocations. |
 | `state` | `state` | Regenerates `STATE.md` (deterministic rendering: fixed sections, fixed ordering, last 10 events; R14 checks it matches the DB). |
 | `log` | `log <ref> [--limit N]` | Events for one entity. **An unknown reference is refused** (amendment `a-trail-reader-refuses-a-reference-that-names-nothing`): the verb resolves the reference against its own owning table — `tasks`, `epics`, `stories`, `artifacts` — before it reads the trail, and refuses the already-shipped `not-found` at exit 1 with nothing on stdout, the message `show` prints for that kind. An **empty trail at exit 0 is reserved for an entity that exists and has no events**, which is a real state: an imported epic that is not terminal, took no worklog rows and took no terminal story rows carries no per-epic events row at all (the `import` row above). The check is **existence, never a count** — an events-count test would refuse exactly that epic. Syntax is still checked first, so a malformed reference keeps its `usage` refusal and never opens the database. |
 | `gate` | `gate skip-mark` | Writes the gitignored `.selftracked/skip-pending` marker (called by the pre-commit skip path; no DB write mid-commit). The next write verb — or `load`, which is what runs after a divergence — converts the marker into a `gate-skip` events row; `verify` (incl. `--fast`, R15) reports a pending marker meanwhile. Honest limit: the marker is per-machine; a skip followed by *nothing* is visible only on the machine that skipped. |
@@ -5014,9 +5035,9 @@ apostrophe).
   carry an absolute path (`inv.repo` is a basename — §6.1), an
   environment variable's value, the instance salt or a verb's output; a
   value the caller typed into a flag or a positional is recorded as
-  typed, redacted only at export (§17), except `--x-corr`, which §6.1
-  records only as `corr`'s bounded values — so the bullet above stays true of
-  it. It is the owner's to read, to delete (`telemetry clear`) and to
+  typed, redacted only at export (§17), except `--x-corr` and
+  `TRACEPARENT`, which §6.1 records only as `corr`'s bounded values — so
+  the bullet above stays true of them. It is the owner's to read, to delete (`telemetry clear`) and to
   export whole; a redaction door is deferred (§17), so an export is
   reviewed by hand as a public dump is.
 

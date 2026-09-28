@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"strconv"
+	"strings"
 )
 
 // The environment this package reads, spelled once. Every name here is also
@@ -13,13 +14,14 @@ import (
 // variable whose PRESENCE the record states, so a caller reading the
 // journal can see the input that produced a field.
 const (
-	envDoNotTrack = "DO_NOT_TRACK"
-	envNoJournal  = "STRK_NO_JOURNAL"
-	envCaller     = "STRK_CALLER"
-	envSkip       = "STRK_SKIP"
-	envClaudeCode = "CLAUDECODE"
-	envClaudeSess = "CLAUDE_CODE_SESSION_ID"
-	envCI         = "CI"
+	envDoNotTrack  = "DO_NOT_TRACK"
+	envNoJournal   = "STRK_NO_JOURNAL"
+	envCaller      = "STRK_CALLER"
+	envSkip        = "STRK_SKIP"
+	envClaudeCode  = "CLAUDECODE"
+	envClaudeSess  = "CLAUDE_CODE_SESSION_ID"
+	envCI          = "CI"
+	envTraceparent = "TRACEPARENT"
 )
 
 // The four §6.1 caller kinds and the two session sources beside `none`.
@@ -45,7 +47,7 @@ const (
 // a set assembled at run time from the environment would be exactly the
 // unbounded leak that rule forbids.
 var allowlist = []string{
-	envDoNotTrack, envNoJournal, envCaller, envSkip, envClaudeCode, envClaudeSess, envCI,
+	envDoNotTrack, envNoJournal, envCaller, envSkip, envClaudeCode, envClaudeSess, envCI, envTraceparent,
 }
 
 // envGroup states which of the allowed variables were set. A value never
@@ -128,3 +130,87 @@ func digest12(in string) string {
 // which digests a raw harness id before it ever reaches the dispatcher's
 // `--x-corr` flag (§14: no raw harness id reaches the command).
 func Digest12(in string) string { return digest12(in) }
+
+// traceparentCap is the most of TRACEPARENT §6.1 reads: a longer value is
+// rejected unread, since an environment value has no bound of its own.
+const traceparentCap = 256
+
+// traceContext is §6.1's trace context: the trace id and the span id of a
+// valid W3C `traceparent` in TRACEPARENT, each `digest12` of the raw id
+// (§14: never an environment variable's value), or ok false when the
+// variable is unset or fails the rule. The rule is the W3C grammar applied
+// as written — nothing trimmed or case-folded: version two lowercase hex
+// digits other than `ff`; version `00` exactly 55 characters in four
+// `-`-separated fields, a higher version at least those four, whatever
+// follows ignored; trace id 32 and span id 16 lowercase hex characters,
+// neither all zeros; flags two lowercase hex digits, never recorded.
+func traceContext() (string, string, bool) {
+	traceID, spanID, ok := parseTraceparent(os.Getenv(envTraceparent))
+	if !ok {
+		return "", "", false
+	}
+
+	return digest12(traceID), digest12(spanID), true
+}
+
+// TraceContextPresent reports whether this process carries a valid trace
+// context: `telemetry status`'s own evidence that the harness running it
+// has tracing on (§6.2), the one signal a process gets, `OTEL_*` variables
+// being withheld from tool calls.
+func TraceContextPresent() bool {
+	_, _, ok := parseTraceparent(os.Getenv(envTraceparent))
+
+	return ok
+}
+
+// traceparentV00Len is a version-00 value's exact length and every
+// version's minimum: `vv-` + 32 + `-` + 16 + `-` + `ff`.
+const traceparentV00Len = 55
+
+// parseTraceparent returns the raw trace id and span id of a valid value.
+func parseTraceparent(v string) (string, string, bool) {
+	if !traceparentFramed(v) {
+		return "", "", false
+	}
+	traceID, spanID := v[3:35], v[36:52]
+	if !lowerHex(v[0:2]) || !lowerHex(traceID) || !lowerHex(spanID) || !lowerHex(v[53:55]) {
+		return "", "", false
+	}
+	if v[0:2] == "ff" || allZero(traceID) || allZero(spanID) {
+		return "", "", false
+	}
+
+	return traceID, spanID, true
+}
+
+// traceparentFramed is the grammar's frame: the length bound, the three
+// dashes of the first four fields, and after them nothing for version 00
+// and a dash before whatever a higher version adds.
+func traceparentFramed(v string) bool {
+	if len(v) < traceparentV00Len || len(v) > traceparentCap {
+		return false
+	}
+	if v[2] != '-' || v[35] != '-' || v[52] != '-' {
+		return false
+	}
+	if len(v) == traceparentV00Len {
+		return true
+	}
+
+	return v[0:2] != "00" && v[traceparentV00Len] == '-'
+}
+
+func lowerHex(s string) bool {
+	for i := range len(s) {
+		c := s[i]
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+
+	return s != ""
+}
+
+func allZero(s string) bool {
+	return strings.Trim(s, "0") == ""
+}

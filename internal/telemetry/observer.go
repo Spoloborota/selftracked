@@ -72,23 +72,59 @@ func ObserverCount() int {
 }
 
 // CorrelationSummary is `telemetry status`'s §6.2 read of TODAY's day file
-// only — the journal is never read whole (§6.2) — for the two correlation
-// facts the row names: whether the file holds a `corr` group at all, and how
-// many of its `caller=claude` records carry none.
+// only — the journal is never read whole (§6.2) — for the correlation facts
+// the row names: whether the file holds a record carrying §11.4's `corr`
+// keys, how many of its `caller=claude` records carry none of them, and how
+// many carry no trace context (§6.1's `corr.span`). The hook's keys and the
+// trace context are counted apart, so one never passes for the other.
 type CorrelationSummary struct {
-	HasCorr           bool
-	ClaudeTotal       int
-	ClaudeWithoutCorr int
+	HasCorr            bool
+	ClaudeTotal        int
+	ClaudeWithoutCorr  int
+	ClaudeWithoutTrace int
 }
 
 // dayRecord is the sliver of one journal line this package reads back for
 // CorrelationSummary: never the full record shape, which belongs to `tail`'s
-// raw pass-through, only the two fields this summary needs.
+// raw pass-through, only the fields this summary needs.
 type dayRecord struct {
 	Caller struct {
 		Kind string `json:"kind"`
 	} `json:"caller"`
-	Corr json.RawMessage `json:"corr"`
+	Corr struct {
+		Call    string `json:"call"`
+		Turn    string `json:"turn"`
+		Agent   string `json:"agent"`
+		Role    string `json:"role"`
+		RoleKey string `json:"role_key"`
+		Span    string `json:"span"`
+	} `json:"corr"`
+}
+
+// hookCorr reports whether the record carries any of §11.4's `--x-corr`
+// keys — the trace context's own keys never count as the hook's.
+func (r *dayRecord) hookCorr() bool {
+	c := r.Corr
+
+	return c.Call != "" || c.Turn != "" || c.Agent != "" || c.Role != "" || c.RoleKey != ""
+}
+
+// add counts one decoded record into the summary.
+func (s *CorrelationSummary) add(r *dayRecord) {
+	hasCorr := r.hookCorr()
+	if hasCorr {
+		s.HasCorr = true
+	}
+	if r.Caller.Kind != callerAgent {
+		return
+	}
+	s.ClaudeTotal++
+	if !hasCorr {
+		s.ClaudeWithoutCorr++
+	}
+	if r.Corr.Span == "" {
+		s.ClaudeWithoutTrace++
+	}
 }
 
 // TodayCorrelationSummary reads today's day file, if any, for the summary
@@ -109,16 +145,7 @@ func TodayCorrelationSummary() CorrelationSummary {
 		if json.Unmarshal([]byte(line), &r) != nil {
 			continue
 		}
-		hasCorr := len(r.Corr) > 0
-		if hasCorr {
-			s.HasCorr = true
-		}
-		if r.Caller.Kind == callerAgent {
-			s.ClaudeTotal++
-			if !hasCorr {
-				s.ClaudeWithoutCorr++
-			}
-		}
+		s.add(&r)
 	}
 
 	return s

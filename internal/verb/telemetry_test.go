@@ -28,6 +28,7 @@ func journalHome(t *testing.T) string {
 	seedInstance(t, dir)
 	t.Setenv("DO_NOT_TRACK", "")
 	t.Setenv("STRK_NO_JOURNAL", "")
+	t.Setenv("TRACEPARENT", "")
 	if err := os.MkdirAll(telemetry.Dir(), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -1119,11 +1120,70 @@ func TestTelemetryStatusReportsTodaysCorrelationAndTheObserver(t *testing.T) {
 
 	got := runSubverb(t, telemetryStatus)
 	for _, want := range []string{
-		"corr_today: true\n", "claude_without_corr: 1/2\n",
+		"corr_today: true\n", "claude_without_corr: 1/2\n", "claude_without_trace: 2/2\n",
 		"permission_requests_correlated: 2\n", "remedy: ",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("status lacks %q:\n%s", want, got)
 		}
+	}
+	if strings.Contains(got, "trace_warning:") {
+		t.Errorf("a process without a trace context was warned:\n%s", got)
+	}
+}
+
+// TestTelemetryStatusSeparatesTheHookFromTheTraceContext is §6.2's two
+// coverage measures kept apart: a record carrying only the trace context
+// counts for claude_without_trace and never as the hook's corr, and the
+// warning appears only when this process carries a valid trace context and
+// none of today's claude records does.
+func TestTelemetryStatusSeparatesTheHookFromTheTraceContext(t *testing.T) {
+	journalHome(t)
+	day := filepath.Join(telemetry.Dir(), time.Now().UTC().Format("2006-01-02")+".jsonl")
+	traced := `{"caller":{"kind":"claude"},"corr":{"trace":"aaaaaaaaaaaa","span":"bbbbbbbbbbbb"}}` + "\n"
+	untraced := `{"caller":{"kind":"claude"}}` + "\n"
+	valid := "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+
+	if err := os.WriteFile(day, []byte(traced+untraced), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TRACEPARENT", valid)
+	got := runSubverb(t, telemetryStatus)
+	for _, want := range []string{"corr_today: false\n", "claude_without_corr: 2/2\n", "claude_without_trace: 1/2\n"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("status lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "trace_warning:") {
+		t.Errorf("a partly traced day was warned:\n%s", got)
+	}
+
+	if err := os.WriteFile(day, []byte(untraced+untraced), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := runSubverb(t, telemetryStatus); !strings.Contains(got, "claude_without_trace: 2/2\ntrace_warning: ") {
+		t.Errorf("a traced call over an untraced day printed no warning after the line:\n%s", got)
+	}
+	var out strings.Builder
+	if err := telemetryStatus(&cli.Env{Stdout: &out, Stderr: &out, JSON: true}); err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(out.String()), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc["trace_warning"] == nil || doc["claude_without_trace"] != float64(2) {
+		t.Errorf("the JSON form lacks the warning or the count: %v", doc)
+	}
+
+	t.Setenv("TRACEPARENT", strings.ToUpper(valid))
+	if got := runSubverb(t, telemetryStatus); strings.Contains(got, "trace_warning:") {
+		t.Errorf("a rejected trace context counted as evidence:\n%s", got)
+	}
+
+	t.Setenv("TRACEPARENT", valid)
+	t.Setenv("STRK_NO_JOURNAL", "1")
+	if got := runSubverb(t, telemetryStatus); strings.Contains(got, "trace_warning:") {
+		t.Errorf("a machine with the journal off was warned:\n%s", got)
 	}
 }

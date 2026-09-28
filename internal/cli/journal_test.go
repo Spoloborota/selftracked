@@ -57,7 +57,8 @@ func journalRegistry(t *testing.T) *cli.Registry {
 
 // journalTracker makes a scratch tracker the process's working directory
 // and neutralises the two environment switches, so a developer's own
-// DO_NOT_TRACK cannot turn these assertions into no-ops.
+// DO_NOT_TRACK cannot turn these assertions into no-ops, and the trace
+// context a harness hands the test run, so no record gains one unasked.
 func journalTracker(t *testing.T) {
 	t.Helper()
 
@@ -68,6 +69,7 @@ func journalTracker(t *testing.T) {
 	}
 	t.Setenv("DO_NOT_TRACK", "")
 	t.Setenv("STRK_NO_JOURNAL", "")
+	t.Setenv("TRACEPARENT", "")
 }
 
 func journalDir() string { return filepath.Join(".selftracked", "journal") }

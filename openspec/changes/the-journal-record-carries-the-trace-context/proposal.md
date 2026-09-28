@@ -35,10 +35,10 @@ records show whether it still adds anything (#377).
    (Q10); a `status` line, the two existing corr measures narrowed to the
    hook's keys (Q11). The analysis join rule (Q13) belongs to #355, not
    to the spec.
-3. **The coverage warning** (Q12, options section 3) is the owner's
-   call; this draft carries the recommended option C (warn only on
-   evidence that tracing is on). Options A (no warning) and B (a fixed
-   share) would change Edit 3's last clause only.
+3. **The coverage warning** (Q12, options section 3): the owner ruled
+   option C (warn only on evidence that tracing is on) and added that a
+   user with telemetry off must never be warned, so the warning also
+   requires the journal to be on (Edit 4).
 
 ## Inline delta
 
@@ -134,7 +134,7 @@ whether today's file holds a `corr` group, the share of today's `caller=claude` 
 After:
 
 ```
-whether today's file holds a record carrying §11.4's `corr` keys, the share of today's `caller=claude` records without them, the share of today's `caller=claude` records without `corr.span` (§6.1's trace context) — followed by a warning line when `status`'s own environment carries a valid `TRACEPARENT`, today's file holds `caller=claude` records and none of them carries `span` — and the count of permission requests met by rewritten calls,
+whether today's file holds a record carrying §11.4's `corr` keys, the share of today's `caller=claude` records without them, the share of today's `caller=claude` records without `corr.span` (§6.1's trace context) — followed by a warning line when the journal is on, `status`'s own environment carries a valid `TRACEPARENT`, today's file holds `caller=claude` records and none of them carries `span`, so a machine with the journal or tracing off is never warned — and the count of permission requests met by rewritten calls,
 ```
 
 ### Edit 5 — §14, the journal bullet (`docs/v0-spec.md:5017-5019`)
@@ -177,18 +177,20 @@ S9, epic `telemetry`) (rev N) → this revision.
 
 ## Status
 
-Proposed; awaiting the owner's ratification, Q12 included. Size class:
-full. Review tier under `.claude/critic-lenses.md` §0: FULL — the change
-reaches the dispatcher's journal record; the round is #375, over the
-implementation. Applying it touches `internal/telemetry` (the reader and
-validator, the allowlist, `corr`'s two keys, the shape number, the
-day-file counts) and `internal/verb` (`telemetry status` and its help
-page) with their tests (#374). The S8 hook, its flag and §11.4 are
-unchanged (T3); their fate is #377.
+Accepted; applied — see the applying commit. Size class: full. Review
+tier under `.claude/critic-lenses.md` §0: FULL — the change reaches the
+dispatcher's journal record; the round is #375, over the implementation.
+Applying it touches `internal/telemetry` (the reader and validator, the
+allowlist, `corr`'s two keys, the shape number, the day-file counts) and
+`internal/verb` (`telemetry status` and its help page) with their tests
+(#374). The S8 hook, its flag and §11.4 are unchanged (T3); their fate
+is #377.
 
 ## Ratification
 
-Pending.
+2026-09-28 — the owner ratified this proposal and ruled Q12 as the
+recommended option C, adding that a user whose telemetry is not on must
+receive no warning at all (recorded by meaning).
 
 Rulings already given, recorded by meaning: 2026-09-28 — the binary
 records the harness's trace context and the S8 hook stays until the new

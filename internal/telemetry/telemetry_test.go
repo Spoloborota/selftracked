@@ -21,7 +21,9 @@ import (
 // tracker builds a scratch working directory holding an (empty) tracker and
 // makes it the process's own, exactly as every verb test does. The two
 // environment switches are neutralised: a developer who exports DO_NOT_TRACK
-// must not silently turn these assertions into no-ops.
+// must not silently turn these assertions into no-ops. So is the trace
+// context a harness hands the test run: a record gains one only when a test
+// sets it.
 func tracker(t *testing.T) string {
 	t.Helper()
 
@@ -32,6 +34,7 @@ func tracker(t *testing.T) string {
 	}
 	t.Setenv(envDoNotTrack, "")
 	t.Setenv(envNoJournal, "")
+	t.Setenv(envTraceparent, "")
 	t.Cleanup(ResetPublished)
 
 	return dir
@@ -81,10 +84,11 @@ func sample() *Record {
 }
 
 // TestRecordCarriesTheEightGroups is §6.1's shape: one wide record, the
-// `record_shape` scalar naming shape 2, eight groups — `corr` among them
+// `record_shape` scalar naming shape 3, eight groups — `corr` among them
 // once a hook injected an id — and nothing outside them but slog's own
 // framing.
 func TestRecordCarriesTheEightGroups(t *testing.T) {
+	t.Setenv(envTraceparent, "")
 	r := sample()
 	r.Corr.Call = digest12("a-tool-use-id")
 	doc := decode(t, marshal(r))
@@ -97,8 +101,8 @@ func TestRecordCarriesTheEightGroups(t *testing.T) {
 	if err := json.Unmarshal(doc["record_shape"], &shape); err != nil {
 		t.Fatalf("the record carries no integer record_shape: %v", err)
 	}
-	if shape != 2 {
-		t.Fatalf("record_shape = %d; want 2", shape)
+	if shape != 3 {
+		t.Fatalf("record_shape = %d; want 3", shape)
 	}
 	// slog's own framing keys are the only others admitted: a ninth group
 	// would be a field nobody declared.
@@ -541,6 +545,7 @@ func TestRecordCarriesNeitherTheSaltNorAnAbsolutePath(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv(envClaudeSess, "a-session-id-nobody-may-read")
+	t.Setenv(envTraceparent, "00-"+rawTraceID+"-"+rawSpanID+"-01")
 
 	// §11.4's `telemetry hook` is what digests a raw id, and the dispatcher's
 	// parser refuses anything but a digest; by the time Close is reached,
@@ -556,7 +561,7 @@ func TestRecordCarriesNeitherTheSaltNorAnAbsolutePath(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("want one record, got %d", len(got))
 	}
-	for _, forbidden := range []string{salt, dir, "a-session-id-nobody-may-read", rawCorrID} {
+	for _, forbidden := range []string{salt, dir, "a-session-id-nobody-may-read", rawCorrID, rawTraceID, rawSpanID} {
 		if strings.Contains(got[0], forbidden) {
 			t.Fatalf("the record carries %q:\n%s", forbidden, got[0])
 		}
@@ -567,7 +572,17 @@ func TestRecordCarriesNeitherTheSaltNorAnAbsolutePath(t *testing.T) {
 	if !strings.Contains(got[0], digest12(rawCorrID)) {
 		t.Fatalf("the record carries no digest of the injected correlation id:\n%s", got[0])
 	}
+	if !strings.Contains(got[0], digest12(rawSpanID)) {
+		t.Fatalf("the record carries no digest of the inherited span id:\n%s", got[0])
+	}
 }
+
+// The raw W3C ids the privacy test plants in TRACEPARENT: §14 lets only
+// their digests reach the record.
+const (
+	rawTraceID = "4bf92f3577b34da6a3ce929d0e0e4736"
+	rawSpanID  = "00f067aa0ba902b7"
+)
 
 // TestDigestIfSaltedNeverCreatesTheSalt is §11.1's read-without-create
 // accessor, the one the journal writer resolves identity through: absent
@@ -598,6 +613,7 @@ func TestDigestIfSaltedNeverCreatesTheSalt(t *testing.T) {
 // that were actually given, each holding exactly the digest `telemetry
 // hook` already computed, never re-digested here.
 func TestCorrGroupIsPresentOnlyWithAnInjectedID(t *testing.T) {
+	t.Setenv(envTraceparent, "")
 	r := sample()
 	if _, ok := decode(t, marshal(r))["corr"]; ok {
 		t.Fatal("the corr group is present with no injected id")
@@ -622,6 +638,7 @@ func TestCorrGroupIsPresentOnlyWithAnInjectedID(t *testing.T) {
 // `--x-corr` that carried only `role` still produces the group, not just an
 // invocation that gave one of `call`/`turn`/`agent`.
 func TestCorrGroupPresentOnRoleAlone(t *testing.T) {
+	t.Setenv(envTraceparent, "")
 	r := sample()
 	r.Corr.Role = "Explore"
 	corr := groupOf(t, r, "corr")
@@ -1391,4 +1408,94 @@ func TestTheJournalNeverFollowsALink(t *testing.T) {
 
 		unchanged(t, target)
 	})
+}
+
+// TestParseTraceparent is §6.1's reading of TRACEPARENT: the W3C grammar
+// applied as written, nothing trimmed or case-folded, bounded before it is
+// read.
+func TestParseTraceparent(t *testing.T) {
+	const tr, sp = rawTraceID, rawSpanID
+	for _, tc := range []struct {
+		name, in string
+		ok       bool
+	}{
+		{"empty", "", false},
+		{"sampled", "00-" + tr + "-" + sp + "-01", true},
+		{"not sampled", "00-" + tr + "-" + sp + "-00", true},
+		{"other flag bits are not read", "00-" + tr + "-" + sp + "-1c", true},
+		{"version ff", "ff-" + tr + "-" + sp + "-01", false},
+		{"a higher version ignores what follows", "01-" + tr + "-" + sp + "-01-more", true},
+		{"a higher version still needs a dash after the flags", "01-" + tr + "-" + sp + "-01x", false},
+		{"a higher version still needs four fields", "01-" + tr + "-" + sp, false},
+		{"version 00 with a fifth field", "00-" + tr + "-" + sp + "-01-", false},
+		{"upper case", "00-" + strings.ToUpper(tr) + "-" + sp + "-01", false},
+		{"all-zero trace id", "00-" + strings.Repeat("0", 32) + "-" + sp + "-01", false},
+		{"all-zero span id", "00-" + tr + "-" + strings.Repeat("0", 16) + "-01", false},
+		{"a leading space", " 00-" + tr + "-" + sp + "-01", false},
+		{"a trailing newline", "00-" + tr + "-" + sp + "-01\n", false},
+		{"a non-hex byte", "00-" + tr[:31] + "g-" + sp + "-01", false},
+		{"a misplaced dash", "00-" + tr + sp[:1] + "-" + sp[1:] + "-01", false},
+		{"over the cap", "01-" + tr + "-" + sp + "-01-" + strings.Repeat("a", traceparentCap), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gotTrace, gotSpan, ok := parseTraceparent(tc.in)
+			if ok != tc.ok {
+				t.Fatalf("parseTraceparent(%q) ok = %v; want %v", tc.in, ok, tc.ok)
+			}
+			if ok && (gotTrace != tr || gotSpan != sp) {
+				t.Fatalf("parseTraceparent(%q) = %q, %q; want the raw ids", tc.in, gotTrace, gotSpan)
+			}
+		})
+	}
+}
+
+// TestCorrCarriesTheTraceContext is §6.1's `corr.trace` and `corr.span`: the
+// digests of a valid TRACEPARENT's ids beside any `--x-corr` key, absent for
+// a rejected value, and `env` stating the variable's presence either way, so
+// a rejected value shows as present with no span.
+func TestCorrCarriesTheTraceContext(t *testing.T) {
+	valid := "00-" + rawTraceID + "-" + rawSpanID + "-01"
+	for _, tc := range []struct {
+		name, value  string
+		wantSpan     bool
+		wantPresence bool
+	}{
+		{"unset", "", false, false},
+		{"valid", valid, true, true},
+		{"rejected", strings.ToUpper(valid), false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(envTraceparent, tc.value)
+			r := sample()
+			r.Corr.Role = "Explore"
+			corr := groupOf(t, r, "corr")
+			var span, trace string
+			_ = json.Unmarshal(corr["span"], &span)
+			_ = json.Unmarshal(corr["trace"], &trace)
+			if tc.wantSpan && (span != digest12(rawSpanID) || trace != digest12(rawTraceID)) {
+				t.Fatalf("corr = %v; want the digests of the trace and span ids", corr)
+			}
+			if !tc.wantSpan && (corr["span"] != nil || corr["trace"] != nil) {
+				t.Fatalf("corr = %v; want no trace context", corr)
+			}
+			if _, ok := corr["role"]; !ok {
+				t.Fatalf("corr = %v; the --x-corr key was lost beside the trace context", corr)
+			}
+			var present bool
+			if err := json.Unmarshal(groupOf(t, r, "env")[envTraceparent], &present); err != nil || present != tc.wantPresence {
+				t.Fatalf("env.%s = %v (%v); want %v", envTraceparent, present, err, tc.wantPresence)
+			}
+		})
+	}
+}
+
+// TestCorrIsPresentOnTheTraceContextAlone is §6.1's presence rule read the
+// other way: an invocation no hook rewrote still carries `corr` once it
+// inherited a valid trace context, with the two trace keys only.
+func TestCorrIsPresentOnTheTraceContextAlone(t *testing.T) {
+	t.Setenv(envTraceparent, "00-"+rawTraceID+"-"+rawSpanID+"-01")
+	corr := groupOf(t, sample(), "corr")
+	if len(corr) != 2 || corr["trace"] == nil || corr["span"] == nil {
+		t.Fatalf("corr = %v; want exactly trace and span", corr)
+	}
 }
