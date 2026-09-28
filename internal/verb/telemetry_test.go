@@ -1136,7 +1136,7 @@ func TestTelemetryStatusReportsTodaysCorrelationAndTheObserver(t *testing.T) {
 // coverage measures kept apart: a record carrying only the trace context
 // counts for claude_without_trace and never as the hook's corr, and the
 // warning appears only when this process carries a valid trace context and
-// none of today's claude records does.
+// today holds claude records, none of which does.
 func TestTelemetryStatusSeparatesTheHookFromTheTraceContext(t *testing.T) {
 	journalHome(t)
 	day := filepath.Join(telemetry.Dir(), time.Now().UTC().Format("2006-01-02")+".jsonl")
@@ -1156,6 +1156,13 @@ func TestTelemetryStatusSeparatesTheHookFromTheTraceContext(t *testing.T) {
 	}
 	if strings.Contains(got, "trace_warning:") {
 		t.Errorf("a partly traced day was warned:\n%s", got)
+	}
+
+	if err := os.WriteFile(day, []byte(`{"caller":{"kind":"tty"}}`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := runSubverb(t, telemetryStatus); strings.Contains(got, "trace_warning:") {
+		t.Errorf("a day without claude records was warned:\n%s", got)
 	}
 
 	if err := os.WriteFile(day, []byte(untraced+untraced), 0o600); err != nil {

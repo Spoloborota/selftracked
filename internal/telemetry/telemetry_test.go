@@ -1415,6 +1415,9 @@ func TestTheJournalNeverFollowsALink(t *testing.T) {
 // read.
 func TestParseTraceparent(t *testing.T) {
 	const tr, sp = rawTraceID, rawSpanID
+	// atCap is a valid higher-version value padded to exactly the cap.
+	higher := "01-" + tr + "-" + sp + "-01-"
+	atCap := higher + strings.Repeat("a", traceparentCap-len(higher))
 	for _, tc := range []struct {
 		name, in string
 		ok       bool
@@ -1436,6 +1439,13 @@ func TestParseTraceparent(t *testing.T) {
 		{"a non-hex byte", "00-" + tr[:31] + "g-" + sp + "-01", false},
 		{"a misplaced dash", "00-" + tr + sp[:1] + "-" + sp[1:] + "-01", false},
 		{"over the cap", "01-" + tr + "-" + sp + "-01-" + strings.Repeat("a", traceparentCap), false},
+		{"exactly the cap", atCap, true},
+		{"one byte over the cap", atCap + "a", false},
+		{"no dash after the version", "00_" + tr + "-" + sp + "-01", false},
+		{"no dash before the flags", "00-" + tr + "-" + sp + "_01", false},
+		{"a non-hex version", "0g-" + tr + "-" + sp + "-01", false},
+		{"a non-hex span id byte", "00-" + tr + "-" + sp[:15] + "g-01", false},
+		{"a non-hex flags byte", "00-" + tr + "-" + sp + "-0g", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gotTrace, gotSpan, ok := parseTraceparent(tc.in)
