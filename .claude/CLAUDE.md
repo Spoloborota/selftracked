@@ -65,6 +65,15 @@ choice per epic) the surviving forks are put to the owner in one sitting,
 and an amendment counts as accepted when an independent verifier returns
 ACCEPTABLE and the text follows the ruled option.
 
+## Talking to the owner
+
+The owner reads the chat and does not run commands to look things up. A
+tracker record named in a chat message — a task `#NN`, a story, an epic —
+never appears as a bare identifier: each mention carries, in the same
+message, one or two plain sentences on what the record is about and why it
+matters here. The same holds for a document, a rule id or a finding id
+named to the owner.
+
 ## Conventions
 
 - Everything committed — documentation, code, comments, commit messages,
