@@ -117,10 +117,12 @@ type TouchedID struct {
 	ID string `json:"id"`
 }
 
-// Corr is §6.1's `corr` group, already in the form the record writes it:
-// the harness's own tool-use ("call"), prompt ("turn") and agent ids, each
-// `digest12` of the raw id, and `role` / `role_key` (amendment
-// the-journal-record-carries-correlation). §11.4's `telemetry hook` digests
+// Corr is the `--x-corr` part of §6.1's `corr` group, already in the form
+// the record writes it: the harness's own tool-use ("call"), prompt
+// ("turn") and agent ids, each `digest12` of the raw id, and `role` /
+// `role_key` (amendment the-journal-record-carries-correlation). `trace`
+// and `span` join the group from the trace context in `corrGroup`, not
+// from Corr. §11.4's `telemetry hook` digests
 // the raw ids before it writes the `--x-corr` flag, and the dispatcher's
 // parser (outside this package) accepts only values already in digest form,
 // so no raw harness id passes through this package. An empty field means the hook did not inject that id — never
