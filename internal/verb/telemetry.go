@@ -176,7 +176,8 @@ func telemetryStatus(e *cli.Env) error {
 // tracing on — and yet none of today's `caller=claude` records carries one.
 // A machine with the journal or tracing off never meets the first two
 // halves, so it is never warned; a partial loss is the analysis's to find,
-// not this line's.
+// not this line's. The `telemetry status` help Notes restate the four
+// conjuncts, so a change here changes them there too.
 func traceCoverageLost(enabled bool, s telemetry.CorrelationSummary) bool {
 	return enabled && telemetry.TraceContextPresent() && s.ClaudeTotal > 0 && s.ClaudeWithoutTrace == s.ClaudeTotal
 }

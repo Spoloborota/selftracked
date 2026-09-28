@@ -1509,3 +1509,30 @@ func TestCorrIsPresentOnTheTraceContextAlone(t *testing.T) {
 		t.Fatalf("corr = %v; want exactly trace and span", corr)
 	}
 }
+
+// TestTheSummaryReadsTheRecordTheWriterWrites joins the day file's writer to
+// its reader: CorrelationSummary decodes only dayRecord's sliver of the
+// record, and every other test of it plants hand-written lines, so a writer
+// change that renamed or retyped a `corr` key would pass them all while
+// `telemetry status` miscounted or dropped the record. A key the sliver does not
+// name is ignored whatever its type, so a later shape that only adds keys
+// keeps being counted.
+func TestTheSummaryReadsTheRecordTheWriterWrites(t *testing.T) {
+	tracker(t)
+	t.Setenv(envCaller, "")
+	t.Setenv(envClaudeCode, "1")
+	t.Setenv(envTraceparent, "00-"+rawTraceID+"-"+rawSpanID+"-01")
+	r := sample()
+	r.Corr.Call = digest12("a-tool-use-id")
+	added := `{"caller":{"kind":"claude"},"corr":{"call":"aaaaaaaaaaaa","depth":2,"hops":[1]}}` + "\n"
+	if err := os.MkdirAll(Dir(), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	plant(t, dayPath(now().UTC()), string(marshal(r))+added)
+
+	got := TodayCorrelationSummary()
+	want := CorrelationSummary{HasCorr: true, ClaudeTotal: 2, ClaudeWithoutCorr: 0, ClaudeWithoutTrace: 1}
+	if got != want {
+		t.Fatalf("summary = %+v; want %+v", got, want)
+	}
+}
