@@ -142,8 +142,8 @@ case, and a test pins that no `telemetry` sub migrates a database behind
 schema and that a sub opening it and reporting the failure is caught; a
 sub that opened it and swallowed the error would still pass). Review tier
 under `.claude/critic-lenses.md`
-§0: FULL (the dispatcher's gate). The round has not run yet; its dated
-outcome document under `docs/research/` is named here when it closes.
+§0: FULL (the dispatcher's gate). The round, the combined FULL round
+#366, was held: `docs/research/2026-09-28-366-critic-round-outcome.md`.
 The spec text is verified independently before it is applied.
 
 ## Ratification
