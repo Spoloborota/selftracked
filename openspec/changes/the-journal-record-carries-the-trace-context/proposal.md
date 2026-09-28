@@ -179,7 +179,8 @@ S9, epic `telemetry`) (rev N) → this revision.
 
 Accepted; applied — see the applying commit. Size class: full. Review
 tier under `.claude/critic-lenses.md` §0: FULL — the change reaches the
-dispatcher's journal record; the round is #375, over the implementation.
+dispatcher's journal record; the round is #375, over the implementation,
+held: `docs/research/2026-09-28-375-critic-round-outcome.md`.
 Applying it touches `internal/telemetry` (the reader and validator, the
 allowlist, `corr`'s two keys, the shape number, the day-file counts) and
 `internal/verb` (`telemetry status` and its help page) with their tests
