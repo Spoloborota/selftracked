@@ -1,4 +1,4 @@
--- selftracked dump schema_version=2 tasks=377 artifacts=86 body_sha256=567abe64f3fe9ede951af9bdc2d4bfbfb439c8346596ebd69d93bde6cf604838
+-- selftracked dump schema_version=2 tasks=377 artifacts=86 body_sha256=c6787fea8c25cf5a77455cf315b10dc77925ca66cbb78c6bf9a0898a8e71bad1
 -- selftracked schema, version 2.
 --
 -- Verbatim from the specification's §5. This file is the single compiled-in
@@ -1281,6 +1281,7 @@ INSERT INTO task_artifacts (task, artifact, role, note) VALUES (370, 83, 'eviden
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (370, 84, 'evidence', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (371, 85, 'output', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (372, 86, 'output', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (373, 86, 'grounding', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('plugin-distribution', 8, 'evidence', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('plugin-distribution', 10, 'grounding', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('plugin-distribution', 11, 'evidence', '');
@@ -3297,3 +3298,4 @@ INSERT INTO events (seq, at, entity, event, detail) VALUES (1965, '2026-09-28T09
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1966, '2026-09-28T09:32:05Z', '#371', 'link', 'output research:2026-09-28-s9-traceparent-experiments.md');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1967, '2026-09-28T09:32:05Z', '#371', 'set-status', 'Before the S9 amendment is drafted. Section 6 of docs/research/2026-09-28-trace-context-correlation.md lists what was not exercised: only the main loop, one subagent and a nested sh -c were measured on 2026-09-28. Each case is a command run plus a lookup of the printed span id in the local OpenTelemetry stream; cases that need a restart with other settings run headless in a scratch directory, as the M-I kit did. Result: a dated document under docs/research/. --- 2026-09-28 done: docs/research/2026-09-28-s9-traceparent-experiments.md, 17 cases on Claude Code 2.1.283. Hooks get the turn''s interaction span, not the tool call''s; SessionStart none except after /compact; background spans end at backgrounding, so the join is by id only; tracing off or a custom base URL without the propagation switch leaves the variable unset.');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1968, '2026-09-28T09:32:05Z', '#372', 'link', 'output research:2026-09-28-s9-record-shape-options.md');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (1969, '2026-09-28T09:37:18Z', '#373', 'link', 'grounding research:2026-09-28-s9-record-shape-options.md');
