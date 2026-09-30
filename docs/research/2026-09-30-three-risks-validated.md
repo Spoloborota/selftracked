@@ -75,3 +75,49 @@ it needs no edit.
 - The live behaviour of bare skill names; that is #257's work.
 - The #309 classifier's real phrase lists, which are not written yet. The
   measurement used the researcher's approximation of them.
+
+## Follow-up: three more risks named the same day
+
+Checked in the main session as of commit `1a0c1ed2e0a1`; the question for each
+was whether it is fixed now or goes to the backlog.
+
+### Risk 4 — what rides the pre-publication sweep is not listed
+
+**Verdict: partly real; fixed now.** Rule (a) of `.claude/critic-lenses.md`
+§0 lets a MEDIUM rule-home edit ride "the next sweep", a FULL round over
+all changed tracked prose before any publication. The sweep covers
+everything changed by construction, so a list of what rides it is not
+needed for coverage. Four proposals say they ride it (`grep -l 'replaced by
+the sweep' openspec/changes/*/proposal.md`), and rule (b) has each name the
+sweep's outcome document once it has run. That grep finds them. The real
+gap is elsewhere. The release task #226 lays out the order of steps before
+publication (audit, push, adoption, tag) and names only the security
+self-audit. The sweep, which ADR 0004 item 3 places before the owner
+publishes, is not among those steps. **Fix:** #226's note names the sweep,
+its trigger (the owner's word) and the grep.
+
+### Risk 5 — the spec's revision history sits before its body
+
+**Verdict: real; backlog.** The history spans `docs/v0-spec.md:15-1850`:
+1836 of 5436 lines, 129740 of 462650 bytes. Each amendment appends its
+entry at the end of the history, so every line of the body shifts. A
+default read of the file's first 2000 lines is almost all history. The
+living files that the #309 gate will check cite spec lines 32 times, 21 of
+them in the three unapplied proposals. Moving the history reduces the
+shifts without ending them, because body edits shift lines too. It changes
+the spec's structure, the "Revision number" rule of `openspec/README.md`,
+and the history reading of the unapplied #309 proposal. That is a full
+amendment, best decided before #309 is built. **Filed** as a
+process-review task.
+
+### Risk 6 — requirements kept in task notes
+
+**Verdict: real, already in the backlog; mitigated now.** A status change
+or `edit --note` replaces a task's note, and the old text survives only
+in the git history of `.selftracked/dump.sql`. #335 owns this defect, and
+fixing it is an amendment. One loss has already happened: on 2026-09-25 a
+status change wiped a task's 10136-character note, and the note was
+rebuilt from the dump at an earlier commit. The requirements written on
+2026-09-30 into #257, #309 and #385 already exist in this document. #309's
+note cited it; **fix:** #257 and #385 now cite it too, so the requirement
+has a durable home whatever happens to the notes.
