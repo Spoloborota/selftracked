@@ -3,8 +3,8 @@
 A deviation from `docs/v0-spec.md` travels as one directory under
 `changes/<name>/` holding exactly one `proposal.md`; the four parts it
 carries and the flow around it are non-negotiable 1 of `.claude/CLAUDE.md`.
-This file holds the one rule that is read only while a proposal is being
-drafted.
+This file holds the rules read while a proposal is drafted and before
+it is applied.
 
 ## Size class
 
@@ -31,3 +31,12 @@ A proposal's revision-history edit names no number: it writes "the next
 free revision" and the applying commit assigns the number from the spec's
 Status line at that moment, in both places. Two drafts written the same
 day otherwise claim the same number.
+
+## Before text
+
+An accepted proposal can wait while its target moves on. Before its
+review round opens, and again before its applying commit, the applier
+re-finds every Before block at HEAD, byte for byte; a revision-history
+Before block is expected to differ (see "Revision number"). A block that
+no longer matches is rebased in the proposal first, never adapted in the
+target while applying.
