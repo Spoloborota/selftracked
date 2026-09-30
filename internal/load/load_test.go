@@ -5,8 +5,10 @@ package load_test
 
 import (
 	"database/sql"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -19,6 +21,15 @@ import (
 // every terminal state, so the R-rules pass), and serializes it — the
 // loader's happy-path input comes from the actual serializer, never from
 // hand-typed text that could drift.
+
+// extCur and extNext are the compiled-in schema version, as a dump spells
+// it, and the one above it: the version fixtures below are written against
+// the pair so that a schema bump moves nothing here.
+var (
+	extCur  = strconv.Itoa(schema.Version)
+	extNext = schema.Version + 1
+)
+
 func goodDump(t *testing.T) []byte {
 	t.Helper()
 	db, err := schema.Open(filepath.Join(t.TempDir(), "src.sqlite"))
@@ -157,21 +168,22 @@ func TestLoad(t *testing.T) {
 		// mismatch, which proves order. The fixture moved from 2 to 3 when
 		// the binary itself became v2: it names one past the binary, always.
 		text := string(goodDump(t))
-		bumped := strings.Replace(text, "schema_version=2", "schema_version=3", 1)
+		bumped := strings.Replace(text, "schema_version="+extCur, fmt.Sprintf("schema_version=%d", extNext), 1)
 		wantRefused(t, []byte(bumped), "requires a newer binary")
 	})
 
 	t.Run("header-meta-version-mismatch-refused", func(t *testing.T) {
 		t.Parallel()
-		// Header says v2; the meta ROW says v3. Grammar-valid, must refuse.
+		// Header says the current version; the meta ROW says the next one.
+		// Grammar-valid, must refuse.
 		text := string(goodDump(t))
 		mismatched := strings.Replace(text,
-			`INSERT INTO meta (key, value) VALUES ('schema_version', '2');`,
-			`INSERT INTO meta (key, value) VALUES ('schema_version', '3');`, 1)
+			"INSERT INTO meta (key, value) VALUES ('schema_version', '"+extCur+"');",
+			fmt.Sprintf("INSERT INTO meta (key, value) VALUES ('schema_version', '%d');", extNext), 1)
 		if mismatched == text {
 			t.Fatal("meta row not found to tamper")
 		}
-		wantRefused(t, []byte(restamped(mismatched)), "meta row says 3")
+		wantRefused(t, []byte(restamped(mismatched)), fmt.Sprintf("meta row says %d", extNext))
 	})
 
 	t.Run("missing-required-meta-row-refused", func(t *testing.T) {

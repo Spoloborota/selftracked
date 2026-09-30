@@ -49,7 +49,7 @@ grep 'INSERT INTO epic_criteria \(epic, seq, criterion.*VALUES \(.leg., 1, .\$ .
 # `criteria check` is its only judge. Exit 1, and `met` stays 0.
 expectexit 1 strk criteria met leg 1 --evidence 'hand attested'
 stderr '^\{"error":\{"code":"runnable",'
-grep 'VALUES \(.leg., 1, .\$ ., 0, ..\);' .selftracked/dump.sql
+grep 'VALUES \(.leg., 1, .\$ ., 0, .., ..\);' .selftracked/dump.sql
 
 # `criteria check` EXECUTES it instead, and records that it did. The evidence
 # is honest rather than strong: an empty command succeeds, so the row passes —

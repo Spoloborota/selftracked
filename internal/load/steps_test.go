@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -20,24 +21,36 @@ var errBoom = errors.New("boom")
 // therefore never run parallel; every mutation is restored in a Cleanup,
 // which Go runs before the parallel batch starts.
 
-// bumpTo3 installs the synthetic seam on an UNUSED registry key. Steps[1]
-// is REAL from schema v2 on, and its Cleanup here would delete the
-// production entry rather than restore it — every later test in this binary
-// would then run against a registry with no v1 step, failing nowhere near
-// the cause. One version up is the same seam with nothing to shadow.
-func bumpTo3(t *testing.T, step Step) {
+// cur and next are the compiled-in version and the synthetic one above it:
+// every test here is written against the pair, never a literal, so a schema
+// bump moves nothing in this file.
+var (
+	cur  = schema.Version
+	next = schema.Version + 1
+)
+
+// bumpOneUp installs the synthetic seam on an UNUSED registry key: the
+// current version's own. Every key below it is a REAL historical step, and
+// its Cleanup here would delete a production entry rather than restore it —
+// every later test in this binary would then run against a broken chain,
+// failing nowhere near the cause. One version up is the same seam with
+// nothing to shadow.
+func bumpOneUp(t *testing.T, step Step) {
 	t.Helper()
-	current = 3
-	Steps[2] = step
+	current = next
+	Steps[cur] = step
 	t.Cleanup(func() {
 		current = schema.Version
-		delete(Steps, 2)
+		delete(Steps, cur)
 	})
 }
 
+// curVer is cur as the meta row spells it.
+func curVer() string { return strconv.Itoa(cur) }
+
 // metaOnlyStep is the smallest grammar a fresh instance's dump needs: its
-// only data rows are meta rows. It is registered as the synthetic v2 step,
-// one version above the real one.
+// only data rows are meta rows. It is registered as the synthetic step for
+// the current version, migrating to the one above it.
 func metaOnlyStep(ddl string) Step {
 	return Step{
 		DDL: ddl,
@@ -72,24 +85,24 @@ func TestMigrateCorpusRunsTheChainAndPinsTheVersion(t *testing.T) {
 		c.Tables[metaTable] = append(c.Tables[metaTable], []Literal{"transform_probe", "ran"})
 		return nil
 	}
-	bumpTo3(t, step)
+	bumpOneUp(t, step)
 
 	c := &Corpus{Tables: map[string][][]Literal{
-		metaTable: {{metaSchemaVersionKey, "2"}, {"events_archived_through", "0"}},
+		metaTable: {{metaSchemaVersionKey, curVer()}, {"events_archived_through", "0"}},
 	}}
-	d, err := MigrateCorpus(c, 2, 3, dump.TableOrder())
+	d, err := MigrateCorpus(c, cur, next, dump.TableOrder())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Version != 3 {
-		t.Fatalf("Version = %d, want 3", d.Version)
+	if d.Version != next {
+		t.Fatalf("Version = %d, want %d", d.Version, next)
 	}
 	var sawPin, sawProbe bool
 	for _, ins := range d.Inserts {
 		if ins.Table != metaTable {
 			t.Fatalf("unexpected table %q", ins.Table)
 		}
-		if ins.Values[0] == metaSchemaVersionKey && ins.Values[1] == "3" {
+		if ins.Values[0] == metaSchemaVersionKey && ins.Values[1] == strconv.Itoa(next) {
 			sawPin = true
 		}
 		if ins.Values[0] == "transform_probe" {
@@ -103,8 +116,8 @@ func TestMigrateCorpusRunsTheChainAndPinsTheVersion(t *testing.T) {
 
 func TestMigrateCorpusRefusesAMissingChain(t *testing.T) {
 	c := &Corpus{Tables: map[string][][]Literal{}}
-	_, err := MigrateCorpus(c, 2, 3, dump.TableOrder())
-	if !errors.Is(err, ErrRefused) || !strings.Contains(err.Error(), "no transform from schema v2") {
+	_, err := MigrateCorpus(c, cur, next, dump.TableOrder())
+	if !errors.Is(err, ErrRefused) || !strings.Contains(err.Error(), fmt.Sprintf("no transform from schema v%d", cur)) {
 		t.Fatalf("err = %v, want a no-transform refusal", err)
 	}
 }
@@ -112,10 +125,10 @@ func TestMigrateCorpusRefusesAMissingChain(t *testing.T) {
 func TestMigrateCorpusWrapsATransformError(t *testing.T) {
 	step := metaOnlyStep(schema.DDL())
 	step.Transform = func(*Corpus) error { return errBoom }
-	bumpTo3(t, step)
+	bumpOneUp(t, step)
 
-	_, err := MigrateCorpus(&Corpus{Tables: map[string][][]Literal{}}, 2, 3, dump.TableOrder())
-	if !errors.Is(err, ErrRefused) || !strings.Contains(err.Error(), "transform v2→v3: boom") {
+	_, err := MigrateCorpus(&Corpus{Tables: map[string][][]Literal{}}, cur, next, dump.TableOrder())
+	if !errors.Is(err, ErrRefused) || !strings.Contains(err.Error(), fmt.Sprintf("transform v%d→v%d: boom", cur, next)) {
 		t.Fatalf("err = %v, want a wrapped transform refusal", err)
 	}
 }
@@ -126,9 +139,9 @@ func TestMigrateCorpusRefusesATableOutsideTheOrder(t *testing.T) {
 		c.Tables["alien"] = [][]Literal{{"x"}}
 		return nil
 	}
-	bumpTo3(t, step)
+	bumpOneUp(t, step)
 
-	_, err := MigrateCorpus(&Corpus{Tables: map[string][][]Literal{}}, 2, 3, dump.TableOrder())
+	_, err := MigrateCorpus(&Corpus{Tables: map[string][][]Literal{}}, cur, next, dump.TableOrder())
 	if !errors.Is(err, ErrRefused) || !strings.Contains(err.Error(), "outside the serializer order") {
 		t.Fatalf("err = %v, want the stray-table refusal", err)
 	}
@@ -195,22 +208,22 @@ func TestParseSelectsAHistoricalGrammar(t *testing.T) {
 	// compiled-in current one — judged the block. (The current version's
 	// grammar is resolved compiled-in-first by design; the registry is
 	// consulted only for genuinely historical versions.)
-	oldDDL := schema.DDL() + "-- v2 historical tail\n"
-	bumpTo3(t, metaOnlyStep(oldDDL))
+	oldDDL := schema.DDL() + "-- historical tail\n"
+	bumpOneUp(t, metaOnlyStep(oldDDL))
 
-	body := oldDDL + "INSERT INTO meta (key, value) VALUES ('schema_version', '2');\n"
-	text := historicalHeader(2, body) + body
+	body := oldDDL + "INSERT INTO meta (key, value) VALUES ('schema_version', '" + curVer() + "');\n"
+	text := historicalHeader(cur, body) + body
 	d, err := Parse([]byte(text))
 	if err != nil {
 		t.Fatalf("historical grammar not honored: %v", err)
 	}
-	if d.Version != 2 || len(d.Inserts) != 1 {
-		t.Fatalf("parsed %+v, want one v2 insert", d)
+	if d.Version != cur || len(d.Inserts) != 1 {
+		t.Fatalf("parsed %+v, want one v%d insert", d, cur)
 	}
 
 	// The canonical DDL no longer matches the historical grammar —
 	// byte-equality is judged against the REGISTERED text.
-	wrong := historicalHeader(2, schema.DDL()) + schema.DDL()
+	wrong := historicalHeader(cur, schema.DDL()) + schema.DDL()
 	if _, err := Parse([]byte(wrong)); !errors.Is(err, ErrRefused) {
 		t.Fatalf("err = %v, want a DDL refusal against the registered grammar", err)
 	}
@@ -218,7 +231,7 @@ func TestParseSelectsAHistoricalGrammar(t *testing.T) {
 
 func TestLoadDoorMigratesAnOldDump(t *testing.T) {
 	text := freshDumpText(t)
-	bumpTo3(t, metaOnlyStep(schema.DDL()))
+	bumpOneUp(t, metaOnlyStep(schema.DDL()))
 
 	dir := t.TempDir()
 	inst := filepath.Join(dir, instanceDir)
@@ -233,9 +246,9 @@ func TestLoadDoorMigratesAnOldDump(t *testing.T) {
 	var stdout, stderr strings.Builder
 	env := &cli.Env{Stdout: &stdout, Stderr: &stderr}
 	if err := run(env, false, noConvert); err != nil {
-		t.Fatalf("load of a v2 dump under a v3 binary: %v", err)
+		t.Fatalf("load of a v%d dump under a v%d binary: %v", cur, next, err)
 	}
-	if !strings.Contains(stderr.String(), "schema migrated v2→v3") {
+	if !strings.Contains(stderr.String(), fmt.Sprintf("schema migrated v%d→v%d", cur, next)) {
 		t.Fatalf("stderr lacks the migration notice: %q", stderr.String())
 	}
 
@@ -248,12 +261,13 @@ func TestLoadDoorMigratesAnOldDump(t *testing.T) {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&uv); err != nil {
 		t.Fatal(err)
 	}
-	if uv != 3 {
-		t.Fatalf("user_version = %d, want 3", uv)
+	if uv != next {
+		t.Fatalf("user_version = %d, want %d", uv, next)
 	}
 	var v string
-	if err := db.QueryRow(`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&v); err != nil || v != "3" {
-		t.Fatalf("meta schema_version = %q err=%v, want 3", v, err)
+	err = db.QueryRow(`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&v)
+	if err != nil || v != strconv.Itoa(next) {
+		t.Fatalf("meta schema_version = %q err=%v, want %d", v, err, next)
 	}
 	// The tracked dump was deliberately left at its old version with a matching
 	// sidecar — the §8.4 branch-(5) state the next gated verb re-dumps.
@@ -267,10 +281,10 @@ func TestLoadDoorMigratesAnOldDump(t *testing.T) {
 // so a corpus whose worklog seq is not contiguous per epic aborts the
 // rebuild on the schema's own worklog_seq_contiguous trigger.
 func TestBuildAbortsOnNonContiguousWorklog(t *testing.T) {
-	bumpTo3(t, metaOnlyStep(schema.DDL()))
+	bumpOneUp(t, metaOnlyStep(schema.DDL()))
 	c := &Corpus{Tables: map[string][][]Literal{
 		metaTable: {
-			{metaSchemaVersionKey, "2"},
+			{metaSchemaVersionKey, curVer()},
 			{"events_archived_through", "0"},
 		},
 		"epics": {
@@ -281,7 +295,7 @@ func TestBuildAbortsOnNonContiguousWorklog(t *testing.T) {
 			{"e1", int64(2), "S1", "2026-07-24", "DONE", "", "", "", nil, ""},
 		},
 	}}
-	d, err := MigrateCorpus(c, 2, 3, dump.TableOrder())
+	d, err := MigrateCorpus(c, cur, next, dump.TableOrder())
 	if err != nil {
 		t.Fatalf("chain: %v", err)
 	}

@@ -322,7 +322,7 @@ proposal does not bump the version by itself and must not be applied
 outside that migration: its column is one obligation of `T_2`, not a
 migration of its own.
 
-**ACCEPTED 2026-09-08; applied in part** (spec 3.150). Corrected by R5
+**ACCEPTED 2026-09-08; applied** (spec 3.150, schema 3). Corrected by R5
 on 2026-09-16 under that ratification.
 
 ## Ratification

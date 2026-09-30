@@ -110,9 +110,12 @@ func TestMetaDoorRefusesKeysOutsideTheClosedSet(t *testing.T) {
 	for _, tc := range []struct {
 		name, key, value, want string
 	}{
-		{"active_verb", "active_verb", "epic-close", `meta key "active_verb" is outside the closed schema-v2 set`},
-		{"unknown", "salt", "deadbeef", `meta key "salt" is outside the closed schema-v2 set`},
-		{"empty", "", "x", `meta key "" is outside the closed schema-v2 set`},
+		{
+			"active_verb", "active_verb", "epic-close",
+			`meta key "active_verb" is outside the closed schema-v` + extCur + ` set`,
+		},
+		{"unknown", "salt", "deadbeef", `meta key "salt" is outside the closed schema-v` + extCur + ` set`},
+		{"empty", "", "x", `meta key "" is outside the closed schema-v` + extCur + ` set`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

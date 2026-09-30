@@ -13,7 +13,7 @@ grep 'salt' .selftracked/dump.sql
 
 expectexit 2 strk load --force
 stderr '"code":"refused"'
-stderr 'meta key .*salt.* is outside the closed schema-v2 set'
+stderr 'meta key .*salt.* is outside the closed schema-v[0-9]+ set'
 
 # Nothing was built from the crafted dump: the incumbent database is the
 # one init seeded, untouched.

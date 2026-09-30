@@ -75,7 +75,7 @@ var textScans = []textScan{
 		{name: "created_at", quote: textrules.SlugMax, ident: canonTimeDefect},
 	}},
 	{table: "epic_criteria", keys: []string{"epic", colSeq}, label: "epic %q criterion %s", cols: []textCol{
-		{name: "epic"}, {name: "criterion"}, {name: "evidence"},
+		{name: "epic"}, {name: "criterion"}, {name: "evidence"}, {name: "commits"},
 	}},
 	{table: "tasks", keys: []string{"id"}, label: "task #%s", cols: []textCol{
 		{name: "title"},
@@ -83,6 +83,7 @@ var textScans = []textScan{
 		{name: "status_note"},
 		{name: "parked"},
 		{name: "epic"},
+		{name: "story"},
 		{name: "created_at", quote: textrules.SlugMax, ident: canonTimeDefect},
 		{name: "updated_at", quote: textrules.SlugMax, ident: canonTimeDefect},
 	}},
@@ -98,8 +99,6 @@ var textScans = []textScan{
 		{name: "title"},
 		{name: "status"},
 		{name: "dod"},
-		{name: "consumes"},
-		{name: "produces"},
 		{name: "blocked"},
 	}},
 	{table: "worklog", keys: []string{"epic", colSeq}, label: "worklog %q/%s", cols: []textCol{
@@ -128,6 +127,12 @@ var textScans = []textScan{
 		table: "epic_artifacts", keys: []string{"epic", "artifact"},
 		label: "epic %q ↔ artifact %s", cols: []textCol{
 			{name: "epic"}, {name: "role"}, {name: "note"},
+		},
+	},
+	{
+		table: "story_artifacts", keys: []string{"epic", "story", "artifact"},
+		label: "story %q/%q ↔ artifact %s", cols: []textCol{
+			{name: "epic"}, {name: "story"}, {name: "role"}, {name: "note"},
 		},
 	},
 	{table: "events", keys: []string{colSeq}, label: "events seq %s", cols: []textCol{
@@ -331,8 +336,8 @@ func bound(what string, limit int) func(string) (string, bool) {
 
 // asText renders one scanned column. TEXT arrives as a string (or bytes,
 // depending on the driver's mood); the INTEGER keys that locate a row are
-// rendered decimal, and a NULL column — `tasks.epic` is the only text one —
-// is the empty string, which breaks no rule.
+// rendered decimal, and a NULL column — `tasks.epic` and `tasks.story` are the
+// text ones — is the empty string, which breaks no rule.
 func asText(v any) string {
 	switch t := v.(type) {
 	case nil:

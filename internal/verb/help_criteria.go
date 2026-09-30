@@ -28,9 +28,10 @@ var helpCriteriaMet = cli.Help{
 	Summary: "attest a non-runnable criterion met, with evidence",
 	Group:   cli.GroupWrite,
 	Writes:  cli.WritesYes,
-	What:    "the criterion's met flag and evidence",
+	What:    "the criterion's met flag, evidence and cited commits",
 	Args:    criterionPairArgs,
-	Notes:   "  A runnable criterion is refused: criteria check is its only judge.\n",
+	Notes: "  A runnable criterion is refused: criteria check is its only judge.\n" +
+		"  --commits is optional and takes the RANGE forms story done takes.\n",
 	Examples: []cli.Example{
 		{Cmd: `strk criteria met my-epic 2 --evidence "signed in the review"`, Out: "criterion 2 met"},
 	},

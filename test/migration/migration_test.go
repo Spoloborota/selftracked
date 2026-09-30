@@ -14,11 +14,20 @@
 // byte and the five-key schema-v1 `meta`; it is never regenerated, because
 // regenerating it would replace the historical artefact with a rendering of
 // today's code, which is the one thing the corpus exists to prevent.
+//
+// The expected file is named for the binary's version, `expected-v<N>.sql`:
+// when the version moves, every historical version gains the file for the
+// new N, produced once by the new chain and reviewed by hand, and the
+// superseded one stays as the fossil of the step it froze. `v2/old.sql` is
+// `v1/expected-v2.sql` plus the story rows T_2 has to carry (a story with
+// both `consumes` and `produces`, one with `produces` alone beside a
+// non-empty `dod`, one with neither), re-stamped with its body digest.
 package migration_test
 
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -37,7 +46,7 @@ import (
 // corpusVersions is the corpus's own enumeration of historical versions. It
 // is a list rather than a directory walk so that a version whose files were
 // deleted fails here instead of shortening the run silently.
-var corpusVersions = []int{1}
+var corpusVersions = []int{1, 2}
 
 const (
 	instanceDir = ".selftracked"
@@ -66,7 +75,8 @@ func TestGoldenCorpusMigratesToTheFrozenExpectedDump(t *testing.T) {
 			require.NoError(t, os.WriteFile(trackedDump, []byte(old), 0o600))
 
 			res := i.MustRun("load", "--force")
-			require.Contains(t, res.Stderr, "schema migrated v1→v2", "load did not report the migration")
+			require.Contains(t, res.Stderr, fmt.Sprintf("schema migrated v%d→v%d", version, schema.Version),
+				"load did not report the migration")
 
 			// Re-serialize through the shipped verb, then compare to the
 			// frozen expectation byte for byte.
@@ -131,13 +141,22 @@ func TestTransformLandsTheAdoptRowsInKeyOrder(t *testing.T) {
 // the live database and via the dump must reach the same bytes, asserted at
 // `events_archived_through = 0`, the only v0 state (D7 revisits).
 func TestMigrationCommutesAcrossTheCorpus(t *testing.T) {
-	old, expected := corpusPair(t, 1)
+	for _, version := range corpusVersions {
+		t.Run(versionName(version), func(t *testing.T) {
+			migrationCommutes(t, version)
+		})
+	}
+}
+
+func migrationCommutes(t *testing.T, version int) {
+	t.Helper()
+	old, expected := corpusPair(t, version)
 
 	// Source A: the dump, through the parse → chain → build engine the load
 	// door runs.
 	parsed, err := load.Parse([]byte(old))
 	require.NoError(t, err)
-	viaDump := buildAndSerialize(t, mustMigrate(t, load.CorpusFromDump(parsed)))
+	viaDump := buildAndSerialize(t, mustMigrate(t, load.CorpusFromDump(parsed), version))
 
 	// Source B: the same state hydrated from a LIVE database standing at the
 	// OLD version — DDL(1) plus the frozen rows, no transform run — which is
@@ -152,10 +171,10 @@ func TestMigrationCommutesAcrossTheCorpus(t *testing.T) {
 	// them would seed the live database from a half-migrated corpus.
 	reparsed, err := load.Parse([]byte(old))
 	require.NoError(t, err)
-	oldDB := buildOldDatabase(t, reparsed)
-	hydrated, err := load.HydrateCorpus(t.Context(), oldDB, load.Steps[1].Tables)
+	oldDB := buildOldDatabase(t, reparsed, version)
+	hydrated, err := load.HydrateCorpus(t.Context(), oldDB, load.Steps[version].Tables)
 	require.NoError(t, err)
-	viaDB := buildAndSerialize(t, mustMigrate(t, hydrated))
+	viaDB := buildAndSerialize(t, mustMigrate(t, hydrated, version))
 
 	require.Equal(t, viaDump, viaDB, "the migration does not commute across its two sources")
 	require.Equal(t, expected, viaDump, "neither source reproduces the frozen expected dump")
@@ -174,11 +193,10 @@ func TestOneVersionPastTheBinaryIsRefused(t *testing.T) {
 	require.Contains(t, err.Error(), "requires a newer binary")
 }
 
-// mustMigrate runs the chain from the corpus's oldest version to this
-// binary's.
-func mustMigrate(t *testing.T, c *load.Corpus) *load.Dump {
+// mustMigrate runs the chain from a corpus version to this binary's.
+func mustMigrate(t *testing.T, c *load.Corpus, from int) *load.Dump {
 	t.Helper()
-	d, err := load.MigrateCorpus(c, corpusVersions[0], schema.Version, dump.TableOrder())
+	d, err := load.MigrateCorpus(c, from, schema.Version, dump.TableOrder())
 	require.NoError(t, err)
 
 	return d
@@ -211,15 +229,14 @@ func buildAndSerialize(t *testing.T, d *load.Dump) string {
 // commutation assertion descended from one transformed corpus — a comparison
 // no transform regression could separate.
 //
-// Here the database is created from the FROZEN DDL(1)
-// (internal/load/ddl_v1.sql, reached as `load.Steps[1].DDL`) and the frozen
-// dump's own rows are inserted verbatim through schema v1's own column
-// lists. Nothing in this function knows what a transform does; the migration
+// Here the database is created from the version's FROZEN DDL
+// (internal/load/ddl_v<k>.sql, reached as `load.Steps[k].DDL`) and the
+// frozen dump's own rows are inserted verbatim through that version's own
+// column lists. Nothing in this function knows what a transform does; the migration
 // under test runs exactly once, in the caller, on the corpus hydrated from
 // this database.
-func buildOldDatabase(t *testing.T, parsed *load.Dump) *sql.DB {
+func buildOldDatabase(t *testing.T, parsed *load.Dump, oldest int) *sql.DB {
 	t.Helper()
-	oldest := corpusVersions[0]
 	step, registered := load.Steps[oldest]
 	require.True(t, registered, "schema v%d carries no registered Step", oldest)
 	columns := make(map[string]string, len(step.Tables))
@@ -255,20 +272,25 @@ func buildOldDatabase(t *testing.T, parsed *load.Dump) *sql.DB {
 
 // requireDatabaseIsAtTheOldVersion keeps the live-DB leg honest against a
 // future edit: the database hydration reads must still be the OLD version —
-// its `schema_version` row unmoved and none of the `adopt.*` rows T_1
-// introduces present. Without this guard the leg could quietly go back to
-// hydrating an already-migrated database, and the commutation assertion
-// would go back to comparing a corpus with itself.
+// its `schema_version` row unmoved and none of what that version's transform
+// introduces present: T_1's `adopt.*` rows, T_2's `story_artifacts` table.
+// Without this guard the leg could quietly go back to hydrating an
+// already-migrated database, and the commutation assertion would go back to
+// comparing a corpus with itself.
 func requireDatabaseIsAtTheOldVersion(t *testing.T, db *sql.DB, version int) {
 	t.Helper()
 	var stamped string
 	require.NoError(t, db.QueryRowContext(t.Context(),
 		`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&stamped))
 	require.Equal(t, strconv.Itoa(version), stamped, "the live-DB source is not at the old version")
-	var adopt int
-	require.NoError(t, db.QueryRowContext(t.Context(),
-		`SELECT count(*) FROM meta WHERE key LIKE 'adopt.%'`).Scan(&adopt))
-	require.Zero(t, adopt, "the live-DB source already carries the rows T_%d is supposed to add", version)
+	probe := map[int]string{
+		1: `SELECT count(*) FROM meta WHERE key LIKE 'adopt.%'`,
+		2: `SELECT count(*) FROM sqlite_schema WHERE name = 'story_artifacts'`,
+	}[version]
+	require.NotEmpty(t, probe, "schema v%d has no old-version probe; add one beside its corpus", version)
+	var n int
+	require.NoError(t, db.QueryRowContext(t.Context(), probe).Scan(&n))
+	require.Zero(t, n, "the live-DB source already carries what T_%d is supposed to add", version)
 }
 
 // corpusPair reads one version's two frozen files.
@@ -277,7 +299,7 @@ func corpusPair(t *testing.T, version int) (string, string) {
 	dir := filepath.Join("testdata", versionName(version))
 
 	return readCorpusFile(t, filepath.Join(dir, "old.sql")),
-		readCorpusFile(t, filepath.Join(dir, "expected-v2.sql"))
+		readCorpusFile(t, filepath.Join(dir, "expected-"+versionName(schema.Version)+".sql"))
 }
 
 // readCorpusFile reads a frozen corpus file, failing loudly when it is

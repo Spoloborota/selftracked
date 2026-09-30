@@ -746,6 +746,15 @@ func TestR17GreenOnThisRepositorysOwnDump(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the tracked dump must parse: %v", err)
 	}
+	// Between a schema bump landing in code and the first verb migrating the
+	// tracker, the tracked dump is one version behind; build it the way the
+	// load door would, through the §8.6 chain.
+	if parsed.Version < schema.Version {
+		parsed, err = load.MigrateCorpus(load.CorpusFromDump(parsed), parsed.Version, schema.Version, dump.TableOrder())
+		if err != nil {
+			t.Fatalf("the tracked dump must migrate: %v", err)
+		}
+	}
 	path, err := load.Build(context.Background(), t.TempDir(), parsed)
 	if err != nil {
 		t.Fatalf("the tracked dump must build: %v", err)

@@ -47,8 +47,7 @@ byte-determinism there — a stated limitation (spec §9).
 
 - Epics: slug, goal, status (including terminal states), status note,
   close sweep, acceptance criteria with met/evidence.
-- Stories per epic: id (`S1`, `S2`, …), title, status, DoD,
-  consumes/produces.
+- Stories per epic: id (`S1`, `S2`, …), title, status, DoD.
 - Tasks: title, status (including `DONE`, `WONT-DO`, `DUPLICATE` with
   its canonical, `IN-REVIEW`, `NEEDS-TRIAGE`), a free-text note, an
   optional owning epic, an optional explicit date. A task slated as a
@@ -212,7 +211,7 @@ names:
 |---|---|
 | `## paths` | class, scope, root, ephemeral, note |
 | `## epics` | slug, goal, status, status_note, close_sweep, created_at |
-| `## stories` | epic, id, title, status, dod, consumes, produces |
+| `## stories` | epic, id, title, status, dod |
 | `## tasks` | title, status, note, epic, date, dup_of, future_increment, pointer_note, owner_steer |
 | `## worklog` | epic, story, state, commits, gate, review, date, note, legacy_reason |
 

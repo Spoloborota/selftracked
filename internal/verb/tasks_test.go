@@ -304,9 +304,9 @@ func duplicateEdges(t *testing.T, tx *sql.Tx, from int64) []int64 {
 }
 
 // storyDB is a fresh schema holding one BACKLOG epic and one story whose
-// three editable fields all carry a prior value — the state the events
-// trail has to be able to point back into.
-func storyDB(t *testing.T, dod, consumes, produces string) *sql.DB {
+// `dod` carries a prior value — the state the events trail has to be able to
+// point back into.
+func storyDB(t *testing.T, dod string) *sql.DB {
 	t.Helper()
 
 	db := taskDB(t)
@@ -315,8 +315,7 @@ func storyDB(t *testing.T, dod, consumes, produces string) *sql.DB {
 		t.Fatal(err)
 	}
 	if _, err := db.ExecContext(t.Context(),
-		`INSERT INTO stories (epic, id, title, dod, consumes, produces) VALUES ('e', 'S1', 't', ?, ?, ?)`,
-		dod, consumes, produces); err != nil {
+		`INSERT INTO stories (epic, id, title, dod) VALUES ('e', 'S1', 't', ?)`, dod); err != nil {
 		t.Fatal(err)
 	}
 
@@ -333,20 +332,18 @@ func storyDB(t *testing.T, dod, consumes, produces string) *sql.DB {
 // overwrites.
 //
 // `title` rides the same assertion since `story-titles-are-editable` (task
-// #95): it is the fourth field of the same list and is recorded the same way.
+// #95), recorded the same way; `consumes`/`produces` left the list with their
+// columns (amendment `stories-link-their-artifacts`).
 func TestEditStoryLogsBothOperands(t *testing.T) {
 	t.Parallel()
 
-	db := storyDB(t, "first dod", "first consumes", "first produces")
+	db := storyDB(t, "first dod")
 	r := ref.Ref{Kind: ref.Story, Epic: "e", Story: "S1"}
 
 	var events []Event
 	err := inTx(t, db, func(tx *sql.Tx) error {
 		var editErr error
-		events, editErr = editStory(t.Context(), tx, r, editFields{
-			title: "second title", dod: "second dod",
-			consumes: "second consumes", produces: "second produces",
-		})
+		events, editErr = editStory(t.Context(), tx, r, editFields{title: "second title", dod: "second dod"})
 
 		return editErr
 	})
@@ -359,10 +356,7 @@ func TestEditStoryLogsBothOperands(t *testing.T) {
 	if got, want := events[0].Entity, "epic:e/S1"; got != want {
 		t.Errorf("entity is %q, want %q", got, want)
 	}
-	want := "title: t→second title; " +
-		"dod: first dod→second dod; " +
-		"consumes: first consumes→second consumes; " +
-		"produces: first produces→second produces"
+	want := "title: t→second title; dod: first dod→second dod"
 	if events[0].Detail != want {
 		t.Errorf("detail is\n %q\nwant\n %q", events[0].Detail, want)
 	}
@@ -376,7 +370,7 @@ func TestEditStoryBoundsBothOperands(t *testing.T) {
 	t.Parallel()
 
 	long := strings.Repeat("x", editPrefix+5)
-	db := storyDB(t, long, "", "")
+	db := storyDB(t, long)
 	r := ref.Ref{Kind: ref.Story, Epic: "e", Story: "S1"}
 
 	var events []Event
@@ -402,7 +396,7 @@ func TestEditStoryBoundsBothOperands(t *testing.T) {
 func TestEditStoryLeavesTheEmptyOldSideEmpty(t *testing.T) {
 	t.Parallel()
 
-	db := storyDB(t, "", "", "")
+	db := storyDB(t, "")
 	r := ref.Ref{Kind: ref.Story, Epic: "e", Story: "S1"}
 
 	var events []Event
@@ -426,7 +420,7 @@ func TestEditStoryLeavesTheEmptyOldSideEmpty(t *testing.T) {
 func TestEditStoryRefusesAnAbsentStory(t *testing.T) {
 	t.Parallel()
 
-	db := storyDB(t, "", "", "")
+	db := storyDB(t, "")
 	r := ref.Ref{Kind: ref.Story, Epic: "e", Story: "S9"}
 
 	err := inTx(t, db, func(tx *sql.Tx) error {
@@ -771,7 +765,7 @@ func TestEditAppendNoteGrowsTheStoredNote(t *testing.T) {
 			db := noteTaskDB(t, tc.stored)
 			var got string
 			err := inTx(t, db, func(tx *sql.Tx) error {
-				if _, editErr := editTask(tx, 1, "", "", tc.appended, "", false); editErr != nil {
+				if _, editErr := editTask(tx, 1, editFields{appendNote: tc.appended}); editErr != nil {
 					return editErr
 				}
 				got = storedNote(t, tx)
@@ -794,7 +788,7 @@ func TestEditAppendNoteGrowsTheStoredNote(t *testing.T) {
 		var got string
 		err := inTx(t, db, func(tx *sql.Tx) error {
 			for _, text := range []string{"second", "third"} {
-				if _, editErr := editTask(tx, 1, "", "", text, "", false); editErr != nil {
+				if _, editErr := editTask(tx, 1, editFields{appendNote: text}); editErr != nil {
 					return editErr
 				}
 			}
@@ -825,7 +819,7 @@ func TestEditAppendNoteGrowsTheStoredNote(t *testing.T) {
 		var got string
 		err := inTx(t, db, func(tx *sql.Tx) error {
 			var editErr error
-			events, editErr = editTask(tx, 1, "", "", strings.Repeat("y", editPrefix+5), "", false)
+			events, editErr = editTask(tx, 1, editFields{appendNote: strings.Repeat("y", editPrefix+5)})
 			if editErr != nil {
 				return editErr
 			}
@@ -882,7 +876,7 @@ func TestEditAppendNoteRefusals(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := validateEdit("", tc.note, tc.appendNote, "", false)
+			err := validateEdit("", tc.note, tc.appendNote, "", "", false)
 			if err == nil {
 				t.Fatalf("validateEdit accepted %q/%q, want a refusal", tc.note, tc.appendNote)
 			}

@@ -1,17 +1,20 @@
 # TC-OBS-115, TC-OBS-116, TC-OBS-117, TC-OBS-118, TC-OBS-119 (#42; this
-# reference §9 / `show <ref>`): `show` on a story reference prints `dod`,
-# `consumes` and `produces` when non-empty, in text and in `--json`, an empty
-# field printing no line and carrying no key; the values are not clipped; and
-# the field lines ride ABOVE the episode list.
+# reference §9 / `show <ref>`): `show` on a story reference prints `dod` when
+# non-empty, in text and in `--json`, an empty field printing no line and
+# carrying no key; the value is not clipped; and the field line rides ABOVE
+# the episode list.
 #
 # Before this, `showStory` selected title and status alone and `epic show`'s
 # stories section prints a one-line summary, so the only `SELECT` naming the
-# three columns anywhere outside the tests was `editStory`'s — a WRITE verb.
-# The events trail is no substitute: the `edit` event clips both operands at
-# 40 runes by design (§5.9), so for every real DoD the `log` rendering is a
-# stub and the tracked dump was the sole readback. §11.1 already names `show`
-# as where this text is fetched per entity; this landing makes that true
-# (amendment `show-surfaces-what-the-row-stores`).
+# story's prose columns anywhere outside the tests was `editStory`'s — a WRITE
+# verb. The events trail is no substitute: the `edit` event clips both
+# operands at 40 runes by design (§5.9), so for every real DoD the `log`
+# rendering is a stub and the tracked dump was the sole readback. §11.1
+# already names `show` as where this text is fetched per entity; this landing
+# makes that true (amendment `show-surfaces-what-the-row-stores`). Schema v3
+# dropped `consumes` and `produces` (amendment `stories-link-their-artifacts`):
+# `dod` is the one stored prose field left, and the two flags are the
+# foreign-flag refusal on a story reference.
 
 exec git init
 expectexit 0 strk init
@@ -21,32 +24,32 @@ expectexit 0 strk story add demo --title 'the first story'
 expectexit 0 strk story add demo --title 'second story'
 expectexit 0 strk story add demo --title 'third story'
 
-# (1) TC-OBS-115: all three fields set → three lines in the schema's own column
-# order, and three keys.
-expectexit 0 strk edit epic:demo/S1 --dod 'go test ./... && make gates' --consumes 'docs/v0-spec.md 6.2' --produces 'internal/verb/tasks.go show branch'
+# (1) TC-OBS-115: `dod` set → one line and one key; the retired fields print
+# nothing.
+expectexit 0 strk edit epic:demo/S1 --dod 'go test ./... && make gates'
 expectexit 0 strk show 'epic:demo/S1'
 stdout '^epic:demo/S1 \[PLANNED\] the first story$'
 stdout '^  dod: go test \./\.\.\. && make gates$'
-stdout '^  consumes: docs/v0-spec\.md 6\.2$'
-stdout '^  produces: internal/verb/tasks\.go show branch$'
-stdout '(?s)dod:.*consumes:.*produces:'
+! stdout '  consumes:'
+! stdout '  produces:'
 expectexit 0 strk show 'epic:demo/S1' --json
 stdout '"dod":"go test \./\.\.\. \\u0026\\u0026 make gates"'
-stdout '"consumes":"docs/v0-spec.md 6.2"'
-stdout '"produces":"internal/verb/tasks.go show branch"'
-
-# (2) TC-OBS-116: one field only — the live shape, since the three columns are
-# populated on different rows. Exactly one line and exactly one key; the other
-# two ABSENT, not present-and-empty.
-expectexit 0 strk edit epic:demo/S2 --consumes 'docs/v0-spec.md 11.1'
-expectexit 0 strk show 'epic:demo/S2'
-stdout '^  consumes: docs/v0-spec\.md 11\.1$'
-! stdout '  dod:'
-! stdout '  produces:'
-expectexit 0 strk show 'epic:demo/S2' --json
-stdout '"consumes":"docs/v0-spec.md 11.1"'
-! stdout '"dod"'
+! stdout '"consumes"'
 ! stdout '"produces"'
+
+# (2) TC-OBS-116: `--consumes` and `--produces` are refused on a story
+# reference before any write, and the story keeps printing no field line.
+expectexit 1 strk edit epic:demo/S2 --consumes 'docs/v0-spec.md 11.1'
+stderr '"code":"usage"'
+stderr 'do not apply to a story'
+expectexit 1 strk edit epic:demo/S2 --produces 'a report'
+stderr 'do not apply to a story'
+expectexit 0 strk show 'epic:demo/S2'
+! stdout '  dod:'
+! stdout '  consumes:'
+expectexit 0 strk show 'epic:demo/S2' --json
+! stdout '"dod"'
+! stdout '"consumes"'
 
 # (3) TC-OBS-118: a `dod` past §11.1's 1024-rune prose bound rides WHOLE
 # through both modes — the bound governs the channels that render
@@ -73,7 +76,7 @@ stdout 'edit dod: →x{40}…'
 expectexit 0 strk story ready demo S1
 expectexit 0 strk story start demo S1
 expectexit 0 strk show 'epic:demo/S1'
-stdout '(?s)  dod: .*  consumes: .*  produces: .*\n  1 .* IN-PROGRESS'
+stdout '(?s)  dod: .*\n  1 .* IN-PROGRESS'
 
 # (5) TC-OBS-117: what a bare `story add` writes — no lines, no keys, and the
 # episodes still render. This is the case that proves the change is invisible

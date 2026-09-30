@@ -174,6 +174,11 @@ func parseEpicOrStory(s, rest string) (Ref, error) {
 	return Ref{Kind: Story, Epic: slug, Story: sid}, nil
 }
 
+// ValidStoryID reports whether a bare story id has the §4 S<number> form —
+// for the doors that take a story id without its epic prefix, `create
+// --story` and `edit --story` (amendment `tasks-carry-their-story`).
+func ValidStoryID(id string) bool { return validStoryID(id) }
+
 // validStoryID accepts S<number> — the §4 story-id form. V-<n> rows are
 // worklog records, not addressable stories, so they are not references.
 func validStoryID(id string) bool {

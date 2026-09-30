@@ -56,10 +56,11 @@ expectexit 0 strk criteria edit ev 3 --text '$ true'
 grep 'edit 1: neither met nor evidenced→corrected a' .selftracked/dump.sql
 grep 'edit 2 \(was met; evidence cleared\): the owner attests this→corrected b' .selftracked/dump.sql
 grep 'edit 3 \(evidence cleared\): \$ false→\$ true' .selftracked/dump.sql
-# All three rows are back at the state `criteria add` creates.
-grep '\(.ev., 1, .corrected a., 0, ..\)' .selftracked/dump.sql
-grep '\(.ev., 2, .corrected b., 0, ..\)' .selftracked/dump.sql
-grep '\(.ev., 3, .\$ true., 0, ..\)' .selftracked/dump.sql
+# All three rows are back at the state `criteria add` creates, `commits`
+# included (amendment `criteria-carry-their-commits`).
+grep '\(.ev., 1, .corrected a., 0, .., ..\)' .selftracked/dump.sql
+grep '\(.ev., 2, .corrected b., 0, .., ..\)' .selftracked/dump.sql
+grep '\(.ev., 3, .\$ true., 0, .., ..\)' .selftracked/dump.sql
 
 # --- the kind flip, both directions ---
 # Kind is carried in the text and no column holds it, so each direction is
@@ -87,7 +88,7 @@ stdout '^\{"action":"edit","epic":"ev","met":false,"seq":1\}$'
 expectexit 0 strk criteria met ev 1 --evidence 'attested after the correction'
 expectexit 1 strk criteria edit ev 1 --text 'a further correction'
 stderr '"code":"no-change"'
-grep '\(.ev., 1, .a further correction., 1, .attested after the correction.\)' .selftracked/dump.sql
+grep '\(.ev., 1, .a further correction., 1, .attested after the correction., ..\)' .selftracked/dump.sql
 
 expectexit 1 strk criteria edit ev 9 --text x
 stderr '"code":"not-found"'
@@ -112,7 +113,7 @@ expectexit 1 strk criteria edit ev 1 --text '$ '
 stderr 'runnable but names no command'
 expectexit 1 strk criteria edit ev 1 --text '$    '
 stderr 'runnable but names no command'
-grep '\(.ev., 1, .same value., 0, ..\)' .selftracked/dump.sql
+grep '\(.ev., 1, .same value., 0, .., ..\)' .selftracked/dump.sql
 
 # The arity is the dispatcher's, not the verb's: a missing positional is
 # exit 2 and never reaches the body (§6.1).

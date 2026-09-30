@@ -22,12 +22,12 @@ expectexit 0 strk epic create door-b --goal g
 # pass those.
 expectexit 0 strk criteria add door-a --text 'the same criterion'
 expectexit 0 strk criteria add door-b --criterion 'the same criterion'
-grep 'VALUES \(.door-a., 1, .the same criterion., 0, ..\);' .selftracked/dump.sql
-grep 'VALUES \(.door-b., 1, .the same criterion., 0, ..\);' .selftracked/dump.sql
+grep 'VALUES \(.door-a., 1, .the same criterion., 0, .., ..\);' .selftracked/dump.sql
+grep 'VALUES \(.door-b., 1, .the same criterion., 0, .., ..\);' .selftracked/dump.sql
 
 # Both flags with the SAME value: redundant, not contradictory, so it lands.
 expectexit 0 strk criteria add door-a --text 'twice over' --criterion 'twice over'
-grep 'VALUES \(.door-a., 2, .twice over., 0, ..\);' .selftracked/dump.sql
+grep 'VALUES \(.door-a., 2, .twice over., 0, .., ..\);' .selftracked/dump.sql
 
 # Both flags with DIFFERENT values: two claims about one field and no rule
 # picks between them, so it is a `usage` refusal (§6.2) and NOTHING lands.

@@ -37,7 +37,7 @@ func v1DumpText(t *testing.T) string {
 	}
 	data = strings.Join(kept, "\n")
 	data = strings.Replace(data,
-		metaLinePrefixV1+"'schema_version', '2');",
+		metaLinePrefixV1+"'schema_version', '"+curVer()+"');",
 		metaLinePrefixV1+"'schema_version', '1');", 1)
 	if !strings.Contains(data, "'schema_version', '1'") {
 		t.Fatal("the fixture did not downgrade the schema_version row")
@@ -51,7 +51,7 @@ func v1DumpText(t *testing.T) string {
 		switch {
 		case strings.HasPrefix(f, dump.BodyDigestField+"="):
 			continue
-		case f == "schema_version=2":
+		case f == "schema_version="+curVer():
 			v1Fields = append(v1Fields, "schema_version=1")
 		default:
 			v1Fields = append(v1Fields, f)

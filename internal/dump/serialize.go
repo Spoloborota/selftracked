@@ -55,11 +55,11 @@ var tables = []table{
 		orderBy: "slug",
 	},
 	{
-		name: "epic_criteria", columns: "epic seq criterion met evidence",
+		name: "epic_criteria", columns: "epic seq criterion met evidence commits",
 		orderBy: "epic, seq",
 	},
 	{
-		name: "tasks", columns: "id title status status_note parked dup_of epic created_at updated_at",
+		name: "tasks", columns: "id title status status_note parked dup_of epic story created_at updated_at",
 		orderBy: "id",
 	},
 	{
@@ -67,7 +67,7 @@ var tables = []table{
 		orderBy: "from_task, to_task, type",
 	},
 	{
-		name: "stories", columns: "epic id title status dod consumes produces blocked",
+		name: "stories", columns: "epic id title status dod blocked",
 		orderBy: "epic, id",
 	},
 	{
@@ -85,6 +85,10 @@ var tables = []table{
 	{
 		name: "epic_artifacts", columns: "epic artifact role note",
 		orderBy: "epic, artifact",
+	},
+	{
+		name: "story_artifacts", columns: "epic story artifact role note",
+		orderBy: "epic, story, artifact",
 	},
 	// events last, bounded below by the archive boundary (§8.2), so
 	// activating `events archive` later changes no dump grammar.

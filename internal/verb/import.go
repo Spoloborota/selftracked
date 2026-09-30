@@ -152,14 +152,15 @@ type epicRow struct {
 	Criteria   []criterionRow `json:"criteria"`
 }
 
+// storyRow lost `consumes`/`produces` with their columns in schema v3
+// (amendment `stories-link-their-artifacts`); a corpus still carrying them
+// is refused as an unknown field, as any other stray key is.
 type storyRow struct {
-	Epic     string `json:"epic"`
-	ID       string `json:"id"`
-	Title    string `json:"title"`
-	Status   string `json:"status"`
-	Dod      string `json:"dod"`
-	Consumes string `json:"consumes"`
-	Produces string `json:"produces"`
+	Epic   string `json:"epic"`
+	ID     string `json:"id"`
+	Title  string `json:"title"`
+	Status string `json:"status"`
+	Dod    string `json:"dod"`
 }
 
 type taskRowIn struct {

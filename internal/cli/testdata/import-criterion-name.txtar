@@ -15,17 +15,17 @@ expectexit 0 strk init
 
 # The tool-wide name imports.
 expectexit 0 strk import --legacy --file by-text.json
-grep 'VALUES \(.by-text., 1, .the criterion text., 1, .owner noted.\);' .selftracked/dump.sql
+grep 'VALUES \(.by-text., 1, .the criterion text., 1, .owner noted., ..\);' .selftracked/dump.sql
 
 # So does the corpus's historical spelling, into the same column, with the
 # same row shape — the alias is not a second field that lands elsewhere.
 expectexit 0 strk import --legacy --file by-criterion.json
-grep 'VALUES \(.by-criterion., 1, .the criterion text., 1, .owner noted.\);' .selftracked/dump.sql
+grep 'VALUES \(.by-criterion., 1, .the criterion text., 1, .owner noted., ..\);' .selftracked/dump.sql
 
 # Both keys carrying the SAME value: redundant, not contradictory. It lands,
 # once, under the one column both spellings name.
 expectexit 0 strk import --legacy --file both-same.json
-grep 'VALUES \(.both-same., 1, .the criterion text., 1, .owner noted.\);' .selftracked/dump.sql
+grep 'VALUES \(.both-same., 1, .the criterion text., 1, .owner noted., ..\);' .selftracked/dump.sql
 
 # Both keys with DIFFERENT values: a `usage` refusal (§6.2). This is the case
 # that obliges the decoded fields to tell absent from present — see

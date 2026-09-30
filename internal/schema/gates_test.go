@@ -268,6 +268,22 @@ func gateCases() []gateCase {
 			wantSub: "CHECK",
 		},
 		{
+			name: "tasks-story-without-epic-rejected",
+			stmt: `INSERT INTO tasks (title, status, story, created_at, updated_at)
+			       VALUES ('t', 'OPEN', 'S1', 'd', 'd')`,
+			wantSub: "CHECK",
+		},
+		{
+			name: "tasks-story-orphan-rejected",
+			setup: func(t *testing.T, db *sql.DB) {
+				t.Helper()
+				addEpic(t, db, "e", "ACTIVE")
+			},
+			stmt: `INSERT INTO tasks (title, status, epic, story, created_at, updated_at)
+			       VALUES ('t', 'OPEN', 'e', 'S9', 'd', 'd')`,
+			wantSub: "FOREIGN KEY",
+		},
+		{
 			name: "tasks-dup_of-orphan-rejected",
 			stmt: `INSERT INTO tasks (title, status, dup_of, created_at, updated_at)
 			       VALUES ('t', 'DUPLICATE', 999, 'd', 'd')`,
@@ -477,6 +493,29 @@ func gateCases() []gateCase {
 			},
 			stmt:    `INSERT INTO epic_artifacts (epic, artifact, role) VALUES ('e', 1, 'muse')`,
 			wantSub: "CHECK",
+		},
+		{
+			name: "story_artifacts-role-enum-rejects-unknown-value",
+			setup: func(t *testing.T, db *sql.DB) {
+				t.Helper()
+				seedPathDict(t, db)
+				addEpic(t, db, "e", "ACTIVE")
+				addStory(t, db, "PLANNED")
+				addArtifact(t, db, "x.md")
+			},
+			stmt:    `INSERT INTO story_artifacts (epic, story, artifact, role) VALUES ('e', 'S1', 1, 'muse')`,
+			wantSub: "CHECK",
+		},
+		{
+			name: "story_artifacts-orphan-story-rejected",
+			setup: func(t *testing.T, db *sql.DB) {
+				t.Helper()
+				seedPathDict(t, db)
+				addEpic(t, db, "e", "ACTIVE")
+				addArtifact(t, db, "x.md")
+			},
+			stmt:    `INSERT INTO story_artifacts (epic, story, artifact, role) VALUES ('e', 'S1', 1, 'output')`,
+			wantSub: "FOREIGN KEY",
 		},
 		{
 			name: "epic_artifacts-duplicate-epic-artifact-rejected",

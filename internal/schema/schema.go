@@ -25,7 +25,7 @@ var ddl string
 
 // Version is the schema version this binary compiles in. A dump declaring a
 // higher version is refused rather than guessed at.
-const Version = 2
+const Version = 3
 
 // ApplicationID is the file-identity magic ("STRK"); §8.5's loader stamps
 // it onto a rebuilt database, since dumps carry no PRAGMAs.
@@ -37,7 +37,7 @@ const ApplicationID = 1398035019
 // rather than silently used. Both numbers are literal because PRAGMA takes no
 // placeholders and a constant string cannot carry injection;
 // TestStampMatchesTheConstants is what keeps the literal from going stale.
-const stampSQL = "PRAGMA application_id = 1398035019; PRAGMA user_version = 2;"
+const stampSQL = "PRAGMA application_id = 1398035019; PRAGMA user_version = 3;"
 
 // ErrNotEmpty is returned when Create is given a database that already
 // carries schema objects — overwriting one silently would destroy data.

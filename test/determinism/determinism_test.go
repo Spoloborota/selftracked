@@ -167,16 +167,16 @@ func TestDumpCarriesNothingTheHostChose(t *testing.T) {
 		// tasks are inserted 2, 1, 3 and emitted by id; the criteria are
 		// inserted seq 2 then seq 1.
 		requireOrder(t, text,
-			"INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, "+
+			"INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, story, "+
 				"created_at, updated_at) VALUES (1,",
-			"INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, "+
+			"INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, story, "+
 				"created_at, updated_at) VALUES (2,",
-			"INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, "+
+			"INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, story, "+
 				"created_at, updated_at) VALUES (3,",
 		)
 		requireOrder(t, text,
-			"INSERT INTO epic_criteria (epic, seq, criterion, met, evidence) VALUES ('alpha', 1,",
-			"INSERT INTO epic_criteria (epic, seq, criterion, met, evidence) VALUES ('alpha', 2,",
+			"INSERT INTO epic_criteria (epic, seq, criterion, met, evidence, commits) VALUES ('alpha', 1,",
+			"INSERT INTO epic_criteria (epic, seq, criterion, met, evidence, commits) VALUES ('alpha', 2,",
 		)
 	})
 

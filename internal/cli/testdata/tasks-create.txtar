@@ -36,4 +36,4 @@ stderr 'usage'
 
 # The write landed in the dump and the events tail (INV-330/331 shape).
 grep 'from the CLI' .selftracked/dump.sql
-grep 'selftracked dump schema_version=2 tasks=4' .selftracked/dump.sql
+grep 'selftracked dump schema_version=[0-9]+ tasks=4' .selftracked/dump.sql

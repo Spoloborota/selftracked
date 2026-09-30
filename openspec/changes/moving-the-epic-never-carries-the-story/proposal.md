@@ -91,7 +91,7 @@ are `usage` refusals, the stored id being scoped to its old epic
 
 ## Status
 
-Accepted; Edits 1 and 3 applied (spec 3.160), Edit 2 with the code. Drafted
+Accepted; applied (spec 3.160; Edit 2 with schema 3). Drafted
 2026-09-30; size class **full** (a refusal is a rule; under the
 16,384-byte cap). Review tier per `.claude/critic-lenses.md` §0: MEDIUM,
 round replaced by the sweep of rule (a); class = normative contract text

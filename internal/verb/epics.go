@@ -324,10 +324,9 @@ func drainStrings(rows *sql.Rows, out []string, format string) ([]string, error)
 
 func epicShowFull(e *cli.Env, slug string) error {
 	return Read(context.Background(), func(ctx context.Context, db *sql.DB) error {
-		sections := []struct{ header, q string }{
+		sections := []epicSection{
 			{"stories", `SELECT id || ' [' || status || '] ' || title FROM stories WHERE epic = ? ORDER BY id`},
-			{"criteria", `SELECT seq || ' [' || CASE met WHEN 1 THEN 'met' ELSE 'open' END || '] ' || criterion
-			              FROM epic_criteria WHERE epic = ? ORDER BY seq`},
+			{secCriteria, criteriaSectionSQL},
 			// The forward artifact lookup (amendment
 			// `show-verbs-print-linked-artifacts`): R3's on-disk guarantee
 			// needs a reader, or a linked ADR is invisible.
@@ -338,45 +337,137 @@ func epicShowFull(e *cli.Env, slug string) error {
 			             FROM worklog WHERE epic = ? ORDER BY seq`},
 		}
 		if e.JSON {
-			// One JSON document (§6.1: --json on every verb means machine-
-			// readable output, not a JSON line followed by plain text —
-			// found by the S10 dogfood as task #6).
-			goal, status, createdAt, err := epicHeader(ctx, db, slug)
-			if err != nil {
-				return err
-			}
-			doc := map[string]any{
-				jsonEpicKey: slug, jsonGoalKey: goal, jsonStatusKey: status,
-				jsonCreatedAtKey: createdAt,
-			}
-			for _, sec := range sections {
-				lines, err := sectionLines(ctx, db, sec.q, slug)
-				if err != nil {
-					return err
-				}
-				doc[sec.header] = lines
-			}
-			return printJSON(e, doc)
+			return epicShowJSON(ctx, e, db, slug, sections)
 		}
-		// The header alone: this verb prints its own `artifacts` section
-		// below, so showEpic's forward listing (task #110) would double it.
-		goal, status, createdAt, err := epicHeader(ctx, db, slug)
+		return epicShowText(ctx, e, db, slug, sections)
+	})
+}
+
+// epicSection is one `epic show` section: its header and its query.
+type epicSection struct{ header, q string }
+
+// epicShowJSON is one JSON document (§6.1: --json on every verb means
+// machine-readable output, not a JSON line followed by plain text — found by
+// the S10 dogfood as task #6).
+func epicShowJSON(ctx context.Context, e *cli.Env, db *sql.DB, slug string, sections []epicSection) error {
+	goal, status, createdAt, err := epicHeader(ctx, db, slug)
+	if err != nil {
+		return err
+	}
+	doc := map[string]any{
+		jsonEpicKey: slug, jsonGoalKey: goal, jsonStatusKey: status,
+		jsonCreatedAtKey: createdAt,
+	}
+	for _, sec := range sections {
+		if sec.header == secCriteria {
+			continue // two columns; composed below
+		}
+		lines, err := sectionLines(ctx, db, sec.q, slug)
 		if err != nil {
 			return err
 		}
-		printEpicHeadline(e, slug, status, goal)
-		printEpicCreatedAt(e, createdAt)
-		for _, sec := range sections {
-			lines, err := sectionLines(ctx, db, sec.q, slug)
-			if err != nil {
+		doc[sec.header] = lines
+	}
+	crit, err := criterionRows(ctx, db, slug)
+	if err != nil {
+		return err
+	}
+	doc[secCriteria] = crit.composed(" commits: ")
+	return printJSON(e, doc)
+}
+
+// epicShowText prints the header alone — this verb prints its own
+// `artifacts` section below, so showEpic's forward listing (task #110) would
+// double it — then every section in order.
+func epicShowText(ctx context.Context, e *cli.Env, db *sql.DB, slug string, sections []epicSection) error {
+	goal, status, createdAt, err := epicHeader(ctx, db, slug)
+	if err != nil {
+		return err
+	}
+	printEpicHeadline(e, slug, status, goal)
+	printEpicCreatedAt(e, createdAt)
+	for _, sec := range sections {
+		if sec.header == secCriteria {
+			if err := printCriteriaSection(ctx, e, db, slug); err != nil {
 				return err
 			}
-			for _, l := range lines {
-				_, _ = fmt.Fprintf(e.Stdout, "  %s: %s\n", sec.header, textrules.EscapeInvisible(l))
-			}
+			continue
 		}
-		return nil
-	})
+		lines, err := sectionLines(ctx, db, sec.q, slug)
+		if err != nil {
+			return err
+		}
+		for _, l := range lines {
+			_, _ = fmt.Fprintf(e.Stdout, "  %s: %s\n", sec.header, textrules.EscapeInvisible(l))
+		}
+	}
+	return nil
+}
+
+// secCriteria is `epic show`'s criteria section, the one section whose rows
+// carry a conditional second field (amendment `criteria-carry-their-commits`).
+const secCriteria = "criteria"
+
+// criteriaSectionSQL composes a criterion line and selects the row's
+// `commits` beside it; the generic section drain reads the first column only.
+const criteriaSectionSQL = `SELECT seq || ' [' || CASE met WHEN 1 THEN 'met' ELSE 'open' END || '] ' || criterion,
+	commits FROM epic_criteria WHERE epic = ? ORDER BY seq`
+
+// criterionLine is one composed criterion line and its cited range.
+type criterionLine struct{ line, commits string }
+
+type criterionLines []criterionLine
+
+// composed renders the section as `--json` carries it: the composed line,
+// the range appended behind sep when one is cited — the section's
+// composed-line convention (§6.2, amendment `show-prints-the-gate-and-the-block`).
+func (c criterionLines) composed(sep string) []string {
+	out := make([]string, 0, len(c))
+	for _, r := range c {
+		l := r.line
+		if r.commits != "" {
+			l += sep + r.commits
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+func criterionRows(ctx context.Context, db *sql.DB, slug string) (criterionLines, error) {
+	rows, err := db.QueryContext(ctx, criteriaSectionSQL, slug)
+	if err != nil {
+		return nil, fmt.Errorf("epic show: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out criterionLines
+	for rows.Next() {
+		var r criterionLine
+		if err := rows.Scan(&r.line, &r.commits); err != nil {
+			return nil, fmt.Errorf("epic show: %w", err)
+		}
+		out = append(out, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("epic show: %w", err)
+	}
+	return out, nil
+}
+
+// printCriteriaSection prints each criterion line and, when the row cites a
+// range, `  commits: <value>` under it — nothing when the column is empty
+// (§6.2's `criteria` row).
+func printCriteriaSection(ctx context.Context, e *cli.Env, db *sql.DB, slug string) error {
+	crit, err := criterionRows(ctx, db, slug)
+	if err != nil {
+		return err
+	}
+	for _, r := range crit {
+		_, _ = fmt.Fprintf(e.Stdout, "  %s: %s\n", secCriteria, textrules.EscapeInvisible(r.line))
+		if r.commits != "" {
+			_, _ = fmt.Fprintf(e.Stdout, "  commits: %s\n", textrules.EscapeInvisible(r.commits))
+		}
+	}
+	return nil
 }
 
 // sectionLines drains one epic-show section; an empty section marshals

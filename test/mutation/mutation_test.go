@@ -47,6 +47,7 @@ package mutation_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -70,11 +71,15 @@ const (
 	// fact T_1's re-sort exists for, visible here as an anchor that moved.
 	firstInsertPrefix = "INSERT INTO meta (key, value) VALUES ('adopt.binary_channel'"
 	linkPrefix        = "INSERT INTO task_links ("
-	tasksPrefix       = "INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, " +
+	tasksPrefix       = "INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, story, " +
 		"created_at, updated_at) "
 	worklogPrefix = "INSERT INTO worklog (epic, seq, story, date, state, commits, gate, review, " +
 		"corrects, note) "
 )
+
+// headerVersion is the header's version field as the fixture dump spells it
+// — the compiled-in version, so a schema bump moves no anchor here.
+var headerVersion = fmt.Sprintf("schema_version=%d ", schema.Version)
 
 // expectation is what a mutation class claims about the load door.
 type expectation int
@@ -174,7 +179,7 @@ func mutationClasses() []class {
 			name: "header-schema-version-field-removed",
 			why:  "§8.1: the header's version selects the parser before any data is read",
 			mutate: func(f fixture, valid string) string {
-				return f.replaceOnce(valid, "schema_version=2 ", "")
+				return f.replaceOnce(valid, headerVersion, "")
 			},
 			want: refused, wantMsg: "missing or malformed header line",
 		},
@@ -182,7 +187,7 @@ func mutationClasses() []class {
 			name: "header-schema-version-newer-than-this-binary",
 			why:  "§8.6 is forward-only: a newer dump is refused, never guessed at",
 			mutate: func(f fixture, valid string) string {
-				return f.replaceOnce(valid, "schema_version=2 ", "schema_version=99 ")
+				return f.replaceOnce(valid, headerVersion, "schema_version=99 ")
 			},
 			want: refused, wantMsg: "requires a newer binary",
 		},
@@ -190,7 +195,7 @@ func mutationClasses() []class {
 			name: "header-schema-version-unparseable",
 			why:  "§8.5: the version is an integer or the dump is refused",
 			mutate: func(f fixture, valid string) string {
-				return f.replaceOnce(valid, "schema_version=2 ", "schema_version=x ")
+				return f.replaceOnce(valid, headerVersion, "schema_version=x ")
 			},
 			want: refused, wantMsg: "unparseable schema_version",
 		},
@@ -399,9 +404,10 @@ func mutationClasses() []class {
 			why:  "§8.5 step 4a: the meta row must agree with the header that steered the parser",
 			mutate: func(f fixture, valid string) string {
 				return f.replaceOnce(valid,
-					"VALUES ('schema_version', '2')", "VALUES ('schema_version', '3')")
+					fmt.Sprintf("VALUES ('schema_version', '%d')", schema.Version),
+					fmt.Sprintf("VALUES ('schema_version', '%d')", schema.Version+1))
 			},
-			want: refused, wantMsg: "meta row says 3",
+			want: refused, wantMsg: fmt.Sprintf("meta row says %d", schema.Version+1),
 		},
 		{
 			name: "meta-config-value-outside-its-domain",
@@ -436,7 +442,7 @@ func mutationClasses() []class {
 			name: "header-version-with-a-leading-zero",
 			why:  "the header's version is read with Atoi and re-emitted from the meta row",
 			mutate: func(f fixture, valid string) string {
-				return f.replaceOnce(valid, "schema_version=2 ", "schema_version=02 ")
+				return f.replaceOnce(valid, headerVersion, fmt.Sprintf("schema_version=0%d ", schema.Version))
 			},
 			want: acceptedIdentical,
 		},

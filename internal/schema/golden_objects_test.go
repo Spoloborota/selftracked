@@ -30,6 +30,7 @@ var wantObjects = []string{
 	"stories",
 	"stories_no_delete",
 	"stories_transition",
+	"story_artifacts",
 	"task_artifacts",
 	"task_links",
 	"tasks",
@@ -58,7 +59,7 @@ var wantObjects = []string{
 //
 // Updating this constant is how a schema change is declared deliberate. If
 // it moved and you did not mean to change the schema, the change is the bug.
-const wantDDLDigest = "7b6f6b2e7ba1ec55fa9a01a4a88e752fd2dc924c3341c94f383728f478668695"
+const wantDDLDigest = "5f9048de4e0d7db64df4cc654d11b5f665e10162df58c939fe2f94b25f307ccc"
 
 // wantColumns is every table's column list, in declaration order, written
 // out rather than derived — the same fixed-point discipline as wantObjects,
@@ -74,17 +75,18 @@ const wantDDLDigest = "7b6f6b2e7ba1ec55fa9a01a4a88e752fd2dc924c3341c94f383728f47
 var wantColumns = map[string][]string{
 	"artifacts":       {"id", "class", "scope", "relpath", "archived", "note"},
 	"epic_artifacts":  {"epic", "artifact", "role", "note"},
-	"epic_criteria":   {"epic", "seq", "criterion", "met", "evidence"},
+	"epic_criteria":   {"epic", "seq", "criterion", "met", "evidence", "commits"},
 	"epics":           {"slug", "goal", "status", "status_note", "close_sweep", "created_at"},
 	"events":          {"seq", "at", "entity", "event", "detail"},
 	"meta":            {"key", "value"},
 	"path_dictionary": {"class", "scope", "root", "ephemeral", "note"},
-	"stories":         {"epic", "id", "title", "status", "dod", "consumes", "produces", "blocked"},
+	"stories":         {"epic", "id", "title", "status", "dod", "blocked"},
+	"story_artifacts": {"epic", "story", "artifact", "role", "note"},
 	"task_artifacts":  {"task", "artifact", "role", "note"},
 	"task_links":      {"from_task", "to_task", "type", "note"},
 	"tasks": {
 		"id", "title", "status", "status_note", "parked",
-		"dup_of", "epic", "created_at", "updated_at",
+		"dup_of", "epic", "story", "created_at", "updated_at",
 	},
 	"worklog": {
 		"epic", "seq", "story", "date", "state",

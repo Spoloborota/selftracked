@@ -49,7 +49,7 @@ INSERT INTO epics (slug, goal, status, status_note, close_sweep, created_at) VAL
 INSERT INTO epics (slug, goal, status, status_note, close_sweep, created_at) VALUES ('Beta', 'uppercase sorts before lowercase in byte order', 'PAUSED', 'paused on purpose', '', '2026-01-03T00:00:00Z');
 INSERT INTO epics (slug, goal, status, status_note, close_sweep, created_at) VALUES ('Alpha', 'the uppercase twin', 'CLOSED', '', '2026-01-05', '2026-01-04T00:00:00Z');
 
-INSERT INTO epic_criteria (epic, seq, criterion, met, evidence) VALUES ('alpha', 2, '$ make gates', 1, 'exit 0 on 2026-01-06');
+INSERT INTO epic_criteria (epic, seq, criterion, met, evidence, commits) VALUES ('alpha', 2, '$ make gates', 1, 'exit 0 on 2026-01-06', 'a1b2c3d..e4f5a6b');
 INSERT INTO epic_criteria (epic, seq, criterion, met, evidence) VALUES ('alpha', 1, 'an owner-attested criterion', 0, '');
 
 INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, created_at, updated_at) VALUES (2, 'a title with an '' escaped quote', 'DONE', 'closed by the fixture', '', NULL, 'Beta', '2026-01-02T00:00:00Z', '2026-01-02T00:00:00Z');
@@ -60,9 +60,10 @@ INSERT INTO task_links (from_task, to_task, type, note) VALUES (3, 1, 'duplicate
 INSERT INTO task_links (from_task, to_task, type, note) VALUES (1, 2, 'relates', 'a note');
 INSERT INTO task_links (from_task, to_task, type, note) VALUES (1, 2, 'depends', '');
 
-INSERT INTO stories (epic, id, title, status, dod, consumes, produces, blocked) VALUES ('alpha', 'S2', 'the second story', 'PLANNED', '', '', '', '');
-INSERT INTO stories (epic, id, title, status, dod, consumes, produces, blocked) VALUES ('Alpha', 'S1', 'the case twin''s story', 'DONE', 'a definition of done', 'docs/research/in.md', 'docs/research/out.md', '');
-INSERT INTO stories (epic, id, title, status, dod, consumes, produces, blocked) VALUES ('alpha', 'S1', 'the first story', 'IN-PROGRESS', '', '', '', '');
+INSERT INTO stories (epic, id, title, status, dod, blocked) VALUES ('alpha', 'S2', 'the second story', 'PLANNED', '', '');
+INSERT INTO stories (epic, id, title, status, dod, blocked) VALUES ('Alpha', 'S1', 'the case twin''s story', 'DONE', 'a definition of done --- inputs: docs/research/in.md; outputs: docs/research/out.md', '');
+INSERT INTO stories (epic, id, title, status, dod, blocked) VALUES ('alpha', 'S1', 'the first story', 'IN-PROGRESS', '', '');
+UPDATE tasks SET story = 'S1' WHERE id = 3;
 
 INSERT INTO worklog (epic, seq, story, date, state, commits, gate, review, corrects, note) VALUES ('alpha', 1, 'S1', '2026-01-02', 'IN-PROGRESS', '', '', '', NULL, '');
 INSERT INTO worklog (epic, seq, story, date, state, commits, gate, review, corrects, note) VALUES ('alpha', 2, 'S1', '2026-01-03', 'DONE', 'legacy: no commit range in the fixture', 'make gates', 'reviewed', NULL, 'a note');
@@ -79,3 +80,6 @@ INSERT INTO task_artifacts (task, artifact, role, note) VALUES (1, 1, 'home', ''
 
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('alpha', 2, 'workdir', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('Alpha', 1, 'home', '');
+
+INSERT INTO story_artifacts (epic, story, artifact, role, note) VALUES ('alpha', 'S1', 3, 'output', '');
+INSERT INTO story_artifacts (epic, story, artifact, role, note) VALUES ('alpha', 'S1', 1, 'grounding', 'the case twin sorts first');

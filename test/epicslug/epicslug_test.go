@@ -217,7 +217,7 @@ func TestBothSpellingsAreOneInvocation(t *testing.T) {
 	assert.Contains(t, prefixedDump, "INSERT INTO epics (slug, goal, status, status_note, close_sweep, created_at)"+
 		" VALUES ('"+slugMain+"',")
 	assert.NotContains(t, prefixedDump, "VALUES ('"+epicPrefix+slugMain+"',")
-	assert.Contains(t, prefixedDump, "INSERT INTO stories (epic, id, title, status, dod, consumes, produces, blocked)"+
+	assert.Contains(t, prefixedDump, "INSERT INTO stories (epic, id, title, status, dod, blocked)"+
 		" VALUES ('"+slugMain+"', 'S1'")
 	assert.Contains(t, prefixedDump, "'"+epicPrefix+slugMain+"/S1', 'story', 'add: first story'")
 

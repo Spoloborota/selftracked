@@ -242,7 +242,7 @@ func TestSeededMetaRowsArePresent(t *testing.T) {
 	db := fresh(t)
 
 	for key, want := range map[string]string{
-		"schema_version":          "2",
+		"schema_version":          "3",
 		"events_archived_through": "0",
 		"idle_days":               "14",
 		"prime_cap":               "20",

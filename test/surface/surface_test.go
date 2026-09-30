@@ -612,6 +612,12 @@ func TestEditRefusesCrossDomainFlags(t *testing.T) {
 			{"--note", "a note"},
 			{"--epic", "other"},
 			{"--detach"},
+			// `--story` is a task flag (amendment `tasks-carry-their-story`);
+			// `--consumes`/`--produces` lost their columns in schema v3
+			// (amendment `stories-link-their-artifacts`).
+			{"--story", "S1"},
+			{"--consumes", "input"},
+			{"--produces", "output"},
 		} {
 			args := append([]string{"edit", "epic:demo/S1", "--dod", "a dod"}, flag...)
 			r := inst.Run(args...)
@@ -631,6 +637,7 @@ func TestEditRefusesCrossDomainFlags(t *testing.T) {
 			{"--produces", "output"},
 			{"--epic", "other"},
 			{"--detach"},
+			{"--story", "S1"},
 		} {
 			args := append([]string{"edit", "epic:demo", "--goal", "a new goal"}, flag...)
 			r := inst.Run(args...)
@@ -852,16 +859,6 @@ func TestWhitespaceOnlyFreeTextFlagsRefused(t *testing.T) {
 			"edit --dod",
 			[]string{"edit", "epic:demo/S1", "--dod", "  "},
 			"usage", "--dod carries no text",
-		},
-		{
-			"edit --consumes",
-			[]string{"edit", "epic:demo/S1", "--consumes", "   "},
-			"usage", "--consumes carries no text",
-		},
-		{
-			"edit --produces",
-			[]string{"edit", "epic:demo/S1", "--produces", "  "},
-			"usage", "--produces carries no text",
 		},
 		// The second class (#172): doors that tested emptiness not at all.
 		{

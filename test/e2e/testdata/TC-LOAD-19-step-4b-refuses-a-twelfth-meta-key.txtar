@@ -13,7 +13,7 @@ metaline active_verb epic-close
 
 expectexit 2 strk load --force
 stderr '"code":"refused"'
-stderr 'meta key .*active_verb.* is outside the closed schema-v2 set'
+stderr 'meta key .*active_verb.* is outside the closed schema-v[0-9]+ set'
 stderr 'adopt.binary_channel, adopt.gitignore, adopt.hooks_mode, adopt.instruction_host, adopt.session_delivery, adopt.sql_denial, events_archived_through, idle_days, prime_cap, production_globs, schema_version'
 
 # Bounded: the whole diagnostic is one short line, not a transcript of the

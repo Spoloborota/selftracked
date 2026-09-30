@@ -401,7 +401,7 @@ func (c *corpus) appendRow(kind string, cells map[string]string) error {
 	case secStories:
 		c.Stories = append(c.Stories, storyRow{
 			Epic: cells["epic"], ID: cells["id"], Title: cells["title"], Status: cells["status"],
-			Dod: cells["dod"], Consumes: cells["consumes"], Produces: cells["produces"],
+			Dod: cells["dod"],
 		})
 	case secTasks:
 		return c.appendTask(cells)
@@ -472,7 +472,7 @@ func truthy(s string) bool { return strings.EqualFold(strings.TrimSpace(s), "tru
 var knownColumns = map[string]map[string]struct{}{
 	secPaths:   columnSet("class", "scope", "root", "ephemeral", "note"),
 	secEpics:   columnSet("slug", "goal", "status", "status_note", "close_sweep", "created_at"),
-	secStories: columnSet("epic", "id", "title", "status", "dod", "consumes", "produces"),
+	secStories: columnSet("epic", "id", "title", "status", "dod"),
 	secTasks: columnSet("title", "status", "note", "epic", "date", "dup_of",
 		"future_increment", "pointer_note", "owner_steer"),
 	secWorklog: columnSet("epic", "story", "state", "commits", "gate", "review", "date", "note", "legacy_reason"),

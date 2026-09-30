@@ -329,7 +329,7 @@ func (c *corpus) validateText() error {
 		return err
 	}
 	for _, s := range c.Stories {
-		if err := validateAll("story", s.Epic, s.ID, s.Title, s.Status, s.Dod, s.Consumes, s.Produces); err != nil {
+		if err := validateAll("story", s.Epic, s.ID, s.Title, s.Status, s.Dod); err != nil {
 			return err
 		}
 	}
@@ -874,8 +874,8 @@ func (im *importer) insertExplicitStories(ctx context.Context, tx *sql.Tx,
 			return nil, err
 		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO stories (epic, id, title, status, dod, consumes, produces) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			s.Epic, s.ID, s.Title, status, s.Dod, s.Consumes, s.Produces); err != nil {
+			`INSERT INTO stories (epic, id, title, status, dod) VALUES (?, ?, ?, ?, ?)`,
+			s.Epic, s.ID, s.Title, status, s.Dod); err != nil {
 			return nil, err //nolint:wrapcheck // the story id-shape and status CHECKs speak through the mapper
 		}
 		im.storiesInserted++

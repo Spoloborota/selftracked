@@ -13,7 +13,7 @@ import (
 // ---- create ----
 
 func createVerb() cli.Verb {
-	var title, status, note, epic string
+	var title, status, note, epic, story string
 	var label bool
 	return cli.Verb{Name: "create", Subs: []cli.Sub{{
 		Arity: 0, EpicFlags: []string{flagEpic},
@@ -22,16 +22,17 @@ func createVerb() cli.Verb {
 		// as if the first were the default, and it is not — bare `create`
 		// lands NEEDS-TRIAGE.
 		Usage: "create --title T [--status OPEN|IN-REVIEW|NEEDS-TRIAGE (default NEEDS-TRIAGE)]" +
-			" [--note N] [--epic SLUG] [--label] [--json]",
+			" [--note N] [--epic SLUG] [--story SID] [--label] [--json]",
 		Flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&title, "title", "", "the task title (required, must carry text)")
 			fs.StringVar(&status, "status", "", "initial status: OPEN, IN-REVIEW or NEEDS-TRIAGE; absent lands NEEDS-TRIAGE")
 			fs.StringVar(&note, flagNote, "", "the status note; it also reaches the event trail verbatim")
 			fs.StringVar(&epic, "epic", "", "home epic slug")
+			fs.StringVar(&story, "story", "", "the story of --epic this task belongs to")
 			fs.BoolVar(&label, "label", false, "create a LABEL marker row")
 		},
 		Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
-			target, err := createTarget(title, note, epic, status, label)
+			target, err := createTarget(title, note, epic, story, status, label)
 			if err != nil {
 				return err
 			}
@@ -45,10 +46,17 @@ func createVerb() cli.Verb {
 					}
 					epicVal = epic
 				}
+				var storyVal any
+				if story != "" {
+					if err := refuseMissingStory(context.Background(), tx, epic, story); err != nil {
+						return nil, err
+					}
+					storyVal = story
+				}
 				err := tx.QueryRowContext(context.Background(),
-					`INSERT INTO tasks (title, status, status_note, epic, created_at, updated_at)
-					 VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
-					title, target, note, epicVal, stamp, stamp).Scan(&id)
+					`INSERT INTO tasks (title, status, status_note, epic, story, created_at, updated_at)
+					 VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+					title, target, note, epicVal, storyVal, stamp, stamp).Scan(&id)
 				if err != nil {
 					return nil, fmt.Errorf("create: %w", err)
 				}
@@ -99,22 +107,31 @@ func createDetail(title, note string) string {
 	return title + "; note: " + note
 }
 
-// createTarget validates create's flags and resolves the initial status.
-// Terminal statuses at creation exist only via import (§6.2): the flag's
-// domain is the three non-terminal states, and LABEL has its own flag.
-func createTarget(title, note, epic, status string, label bool) (string, error) {
-	for _, f := range [][2]string{{flagTitleArg, title}, {flagNoteArg, note}, {flagEpicArg, epic}} {
+// screenCreateText runs create's text doors: §8.1's gates on every free-text
+// flag, the `--story` screen, and the two given-but-blank refusals.
+func screenCreateText(title, note, epic, story string) error {
+	for _, f := range [][2]string{{flagTitleArg, title}, {flagNoteArg, note}, {flagEpicArg, epic}, {flagStoryArg, story}} {
 		if err := validateText(f[0], f[1]); err != nil {
-			return "", err
+			return err
 		}
 	}
+	if err := screenStoryFlag(story, epic != ""); err != nil {
+		return err
+	}
 	if blankText(title) {
-		return "", refuse("usage", "create requires --title carrying text")
+		return refuse("usage", "create requires --title carrying text")
 	}
 	// `--title` keeps its own message: it is REQUIRED, so "requires --title
 	// carrying text" is the true sentence there. `--note` is optional, so
 	// its refusal names omission as the repair instead.
-	if err := refuseBlankGiven("create", flagNoteArg, note); err != nil {
+	return refuseBlankGiven("create", flagNoteArg, note)
+}
+
+// createTarget validates create's flags and resolves the initial status.
+// Terminal statuses at creation exist only via import (§6.2): the flag's
+// domain is the three non-terminal states, and LABEL has its own flag.
+func createTarget(title, note, epic, story, status string, label bool) (string, error) {
+	if err := screenCreateText(title, note, epic, story); err != nil {
 		return "", err
 	}
 	switch {

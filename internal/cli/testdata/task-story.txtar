@@ -1,0 +1,111 @@
+# A task carries its story (amendment `tasks-carry-their-story`): the
+# nullable `tasks.story` column, written by `create --story` and
+# `edit --story`, cleared with the epic by `--detach`, and printed by `show`
+# only when set.
+
+seeddb
+
+# seeddb seeds task #1 in epic `e`; the tasks below are #2 onward.
+
+expectexit 0 strk epic create home --goal 'the home epic'
+expectexit 0 strk story add home --title 'first story'
+expectexit 0 strk story add home --title 'second story'
+expectexit 0 strk epic create other --goal 'another epic'
+expectexit 0 strk story add other --title 'other first story'
+
+# --- create --story: the pair is stored and show prints it ---
+expectexit 0 strk create --title 'attributed' --epic home --story S1
+expectexit 0 strk show 2
+stdout '^#2 attributed \[NEEDS-TRIAGE\] epic:home story:S1'
+expectexit 0 strk show 2 --json
+stdout '"story":"S1"'
+grep '^INSERT INTO tasks .* VALUES \(2, .attributed., .NEEDS-TRIAGE., .., .., NULL, .home., .S1., ' .selftracked/dump.sql
+
+# An unattributed task prints no story token and carries no story key: the
+# key is conditional on the `dup_of` model, not an always-present empty one.
+expectexit 0 strk create --title 'unattributed' --epic home
+expectexit 0 strk show 3
+! stdout 'story:'
+expectexit 0 strk show 3 --json
+! stdout '"story"'
+
+# --- create --story refusals: each writes nothing ---
+# No epic on the same command: the story id is scoped to its epic.
+expectexit 1 strk create --title 'refusedA' --story S1
+stderr '"code":"usage"'
+stderr 'needs an epic'
+# A value that is not S<number>.
+expectexit 1 strk create --title 'refusedB' --epic home --story story1
+stderr '"code":"usage"'
+stderr 'a story id is S\\u003cnumber\\u003e'
+# A story the epic does not hold is `not-found`, not a foreign-key failure.
+expectexit 1 strk create --title 'refusedC' --epic home --story S9
+stderr '"code":"not-found"'
+stderr 'no story S9 in epic'
+! grep 'refused[ABC]' .selftracked/dump.sql
+
+# --- edit --story re-homes the task inside its epic, logged old→new ---
+expectexit 0 strk edit 2 --story S2
+expectexit 0 strk show 2
+stdout 'epic:home story:S2'
+grep 'story: S1→S2' .selftracked/dump.sql
+# Attributing an unattributed task logs an empty old side.
+expectexit 0 strk edit 3 --story S1
+grep 'story: →S1' .selftracked/dump.sql
+# The same story again is no change.
+expectexit 1 strk edit 2 --story S2
+stderr '"code":"no-change"'
+
+# --- edit --story needs an epic, stored or given on the same command ---
+expectexit 0 strk create --title 'epicless'
+expectexit 1 strk edit 4 --story S1
+stderr '"code":"usage"'
+stderr 'needs an epic'
+expectexit 1 strk edit 2 --story S9
+stderr '"code":"not-found"'
+# A story the epic given on the same command does not hold is `not-found`.
+expectexit 1 strk edit 4 --epic other --story S9
+stderr '"code":"not-found"'
+stderr 'no story S9 in epic'
+# Given on the same command, the pair lands together.
+expectexit 0 strk edit 4 --epic other --story S1
+expectexit 0 strk show 4
+stdout 'epic:other story:S1'
+
+# --- moving the epic under a kept story is refused, naming both spellings ---
+expectexit 1 strk edit 4 --epic home
+stderr '"code":"usage"'
+stderr 'carries story S1 of epic'
+stderr 'move it with --epic SLUG --story SID'
+stderr 'or clear both with --detach'
+expectexit 0 strk show 4
+stdout 'epic:other story:S1'
+# Moving the pair together is the re-home.
+expectexit 0 strk edit 4 --epic home --story S2
+expectexit 0 strk show 4
+stdout 'epic:home story:S2'
+
+# --- --detach clears the story with the epic ---
+exec cp .selftracked/dump.sql before-detach.sql
+expectexit 1 strk edit 4 --story S1 --detach
+stderr '"code":"usage"'
+stderr 'mutually exclusive'
+cmp .selftracked/dump.sql before-detach.sql
+expectexit 0 strk edit 4 --detach
+expectexit 0 strk show 4
+! stdout 'epic:'
+! stdout 'story:'
+expectexit 0 strk show 4 --json
+! stdout '"story"'
+grep 'epic: home→; story: S2→' .selftracked/dump.sql
+
+# --- a story or an epic reference refuses --story as foreign ---
+expectexit 1 strk edit epic:home/S1 --story S2
+stderr '"code":"usage"'
+stderr 'do not apply to a story'
+expectexit 1 strk edit epic:home --story S2
+stderr '"code":"usage"'
+stderr 'do not apply to an epic'
+
+# --- the dump carries the column, and an unattributed row carries NULL ---
+grep '^INSERT INTO tasks \(id, title, status, status_note, parked, dup_of, epic, story, ' .selftracked/dump.sql

@@ -189,7 +189,8 @@ easier path).
 
 **PO (product-owner) decisions are never answered by an agent.** When a
 choice belongs to the owner, raise it: move the question task to
-`IN-REVIEW` and `story block --reason` the affected story. `story block
+`IN-REVIEW` with `--story SID` naming the story it blocks, and `story block
+--reason` the affected story naming that task's `#NN` in the reason. `story block
 --reason` is the tool for *any* blocker, not only owner questions. One
 waiting question then shows in three status surfaces the verbs keep in step
 — the IN-REVIEW task, the story at `BLOCKED`, and its `BLOCKED-ON-OWNER`
@@ -217,9 +218,14 @@ The catalog, with signatures:
 
 - **Tasks:**
   - `create --title T [--status OPEN|IN-REVIEW|NEEDS-TRIAGE (default
-    NEEDS-TRIAGE)] [--note N] [--epic SLUG] [--label]`
+    NEEDS-TRIAGE)] [--note N] [--epic SLUG] [--story SID] [--label]` —
+    `--story` attributes the task to a story of its epic and needs that
+    epic; write the attribution here, never as `S<n>` in the title or note
   - `edit <ref> [--title T] [--note N] [--append-note N] [--goal G]
-    [--dod D] [--consumes C] [--produces P] [--epic SLUG|--detach]` —
+    [--dod D] [--epic SLUG|--detach]
+    [--story SID]` — `--detach` clears the story with the epic, and
+    `--epic` alone on a task carrying a story is refused: move the pair
+    with `--epic SLUG --story SID`;
     `--note` REPLACES the stored note; `--append-note` appends to it after
     a ` --- ` separator. The two are mutually exclusive.
   - `set-status <id> <STATUS> [--note N] [--dup-of <id>]` — targets are the
@@ -247,7 +253,8 @@ The catalog, with signatures:
   - `worklog add SLUG --story SID|V-N --state ST [--corrects N]
     [--commits] [--gate] [--review] [--note]`
   - `criteria add SLUG --text|--criterion T` ·
-    `criteria met SLUG SEQ --evidence E` · `criteria check SLUG` ·
+    `criteria met SLUG SEQ --evidence E [--commits RANGE]` ·
+    `criteria check SLUG` ·
     `criteria edit SLUG SEQ --text|--criterion T` (corrects one stored
     criterion in place at the same `seq` and clears its `met`/`evidence`:
     an attestation attests a wording, so the correction is re-checked or
@@ -329,8 +336,8 @@ A goal that revives becomes a new epic; the closed one keeps its record.
 
 ## The language of what you write
 
-Tracker content — titles, notes, epic goals, story DoD, `consumes` /
-`produces`, worklog notes, resolutions, criteria text — is written in
+Tracker content — titles, notes, epic goals, story DoD, artifact-link
+notes, worklog notes, resolutions, criteria text — is written in
 **one language, chosen once per repository**, and **English is the
 default this contract ships with**. The reasons are properties of this
 artifact, not general advocacy:
@@ -411,7 +418,8 @@ authoring. Guidance is what a disciplined crew follows anyway:
 `dump.sql` and `STATE.md` publish task titles, notes, PO decisions, and
 worklog text — including `events.detail` payloads (verdicts, resolutions,
 and `edit` old/new-value prefixes that accumulate append-only across every
-historical edit) and user-authored fields (criteria commands, DoD,
+historical edit) and user-authored fields (criteria commands,
+`epic_criteria.commits`'s `legacy:` text, DoD,
 consumes/produces) that may contain local paths if written carelessly —
 whenever the repo is public. Append-only history plus git make this
 permanent; redaction tooling is deferred. Review `git diff --staged` before

@@ -35,7 +35,7 @@ const (
 	// from, surfaced by the two epic show arms as one text line and one
 	// JSON key under the column's own spelling (amendment
 	// the-idle-anchor-has-a-reader). The label and the key are the same
-	// string, as storyFields already spells dod/consumes/produces.
+	// string, as storyFields already spells dod.
 	jsonCreatedAtKey = "created_at"
 	// jsonActionKey names what a verb DID, for the subs whose text success
 	// is a bare confirmation line and whose document would otherwise be an
@@ -84,12 +84,19 @@ const (
 	flagEpic = "epic"
 	// The remaining `edit` field flags, spelled once: each is named both by
 	// the text screen and by a branch's cross-domain refusal.
-	flagTitleArg    = "--title"
-	flagGoalArg     = "--goal"
-	flagDodArg      = "--dod"
+	flagTitleArg = "--title"
+	flagGoalArg  = "--goal"
+	flagDodArg   = "--dod"
+	// `--consumes`/`--produces` lost their `stories` columns with schema v3
+	// (amendment `stories-link-their-artifacts`). They stay declared so that
+	// either one is the foreign-flag refusal §6.2's `edit` row contracts on
+	// every reference kind, rather than an unknown-flag parse error.
 	flagConsumesArg = "--consumes"
 	flagProducesArg = "--produces"
 	flagDetachArg   = "--detach"
+	// flagStoryArg attributes a task to a story of its epic, on `create` and
+	// on `edit`'s task branch (amendment `tasks-carry-their-story`).
+	flagStoryArg = "--story"
 	// The two worklog-cell flags `story done` and `worklog add` share, each
 	// named by both verbs' text screens and by the given-but-blank screen
 	// the amendment `a-given-flag-carries-text` added beside them.
@@ -165,14 +172,54 @@ func printJSON(e *cli.Env, v any) error {
 // `list` has its own item struct (amendment
 // `show-surfaces-what-the-row-stores`).
 type taskRow struct {
-	ID       int64  `json:"ref"`
-	Title    string `json:"title"`
-	Status   string `json:"status"`
-	Note     string `json:"note,omitempty"`
-	Parked   string `json:"parked,omitempty"`
-	Epic     string `json:"epic,omitempty"`
-	dupOf    sql.NullInt64
+	ID     int64  `json:"ref"`
+	Title  string `json:"title"`
+	Status string `json:"status"`
+	Note   string `json:"note,omitempty"`
+	Parked string `json:"parked,omitempty"`
+	Epic   string `json:"epic,omitempty"`
+	dupOf  sql.NullInt64
+	// story is unexported for dupOf's reason: `show` renders it literally
+	// and `list` has its own item struct (amendment `tasks-carry-their-story`).
+	story    string
 	renderID string
+}
+
+// screenStoryFlag is the door check `create --story` and `edit --story`
+// share: a given value must have §4's S<number> form, and — a story id
+// being scoped to its epic — a caller that has no epic to scope it by is
+// refused `usage` before any write (§6.2, amendment
+// `tasks-carry-their-story`). hasEpic is whether the command itself names
+// one; `edit` passes the row's epic too, since `--story` re-homes the task
+// inside the epic it already has.
+func screenStoryFlag(story string, hasEpic bool) error {
+	if story == "" {
+		return nil
+	}
+	// The shape test also refuses a blank value, which is no S<number>.
+	if !ref.ValidStoryID(story) {
+		return refuse("usage", "%s %q — a story id is S<number>", flagStoryArg, bounded(story))
+	}
+	if !hasEpic {
+		return refuse("usage", "%s needs an epic: a story id is scoped to its epic, so give %s SLUG on the same command",
+			flagStoryArg, flagEpicArg)
+	}
+	return nil
+}
+
+// refuseMissingStory names a story the epic does not hold as `not-found`,
+// in the words the story `edit` branch already uses, rather than letting
+// the (epic, story) foreign key fail inside the write.
+func refuseMissingStory(ctx context.Context, tx *sql.Tx, epic, story string) error {
+	var one int
+	err := tx.QueryRowContext(ctx, `SELECT 1 FROM stories WHERE epic = ? AND id = ?`, epic, story).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return refuse("not-found", "no story %s in epic %q", bounded(story), bounded(epic))
+	}
+	if err != nil {
+		return fmt.Errorf("read story: %w", err)
+	}
+	return nil
 }
 
 func scanTask(ctx context.Context, q interface {
@@ -182,8 +229,9 @@ func scanTask(ctx context.Context, q interface {
 	var t taskRow
 	var epic sql.NullString
 	err := q.QueryRowContext(ctx,
-		`SELECT id, title, status, status_note, parked, COALESCE(epic, ''), dup_of FROM tasks WHERE id = ?`, id).
-		Scan(&t.ID, &t.Title, &t.Status, &t.Note, &t.Parked, &epic.String, &t.dupOf)
+		`SELECT id, title, status, status_note, parked, COALESCE(epic, ''), COALESCE(story, ''), dup_of
+		 FROM tasks WHERE id = ?`, id).
+		Scan(&t.ID, &t.Title, &t.Status, &t.Note, &t.Parked, &epic.String, &t.story, &t.dupOf)
 	if errors.Is(err, sql.ErrNoRows) {
 		return t, refuse("not-found", "no task %s", ref.TaskRef(id))
 	}

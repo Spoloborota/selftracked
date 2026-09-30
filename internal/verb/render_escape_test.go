@@ -56,9 +56,9 @@ var escSeed = []string{
 		`('` + escEpic + `', 'goal ` + rtlOverride + ` x', 'ACTIVE', '2026-01-02T00:00:00Z` + escControl + `')`,
 	`INSERT INTO epic_criteria (epic, seq, criterion) VALUES ` +
 		`('` + escEpic + `', 1, 'criterion ` + rtlOverride + ` text')`,
-	`INSERT INTO stories (epic, id, title, status, dod, consumes, produces) VALUES ` +
+	`INSERT INTO stories (epic, id, title, status, dod) VALUES ` +
 		`('` + escEpic + `', 'S1', 'story ` + rtlOverride + ` title', 'PLANNED', ` +
-		`'dod ` + escControl + ` d', 'consumes ` + rtlOverride + ` c', 'produces ` + delControl + ` p')`,
+		`'dod ` + escControl + ` d ` + delControl + ` e')`,
 	`INSERT INTO worklog (epic, seq, story, date, state, commits, note) VALUES ` +
 		`('` + escEpic + `', 1, 'S1', '2026-01-02', 'IN-PROGRESS', ` +
 		`'abc` + escControl + `def', 'worklog ` + rtlOverride + ` note')`,
@@ -264,17 +264,16 @@ func TestEpicShowEscapesEverySection(t *testing.T) {
 }
 
 // TestShowStoryEscapesItsFieldsAndEpisodes (TC-STORY-113) is sites 5, 6 and
-// 7: the headline title, the three `LABEL: VALUE` field lines, and the
-// episode row's commits and note.
+// 7: the headline title, the `dod` field line — the one `LABEL: VALUE` field
+// schema v3 left the story, carrying the `U+007F` leg `produces` used to —
+// and the episode row's commits and note.
 func TestShowStoryEscapesItsFieldsAndEpisodes(t *testing.T) {
 	escTracker(t, escSeed...)
 	argv := []string{"show", "epic:" + escEpic + "/S1"}
 	got := escRun(t, argv...)
 	escWants(t, argv, got,
 		`epic:`+escEpic+`/S1 [PLANNED] story \u{202E} title`,
-		`dod: dod \u{1B} d`,
-		`consumes: consumes \u{202E} c`,
-		`produces: produces \u{7F} p`,
+		`dod: dod \u{1B} d \u{7F} e`,
 		`1 2026-01-02 IN-PROGRESS abc\u{1B}def worklog \u{202E} note`)
 	escNoRaw(t, argv, got)
 }

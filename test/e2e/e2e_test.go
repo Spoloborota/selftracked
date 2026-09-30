@@ -430,7 +430,7 @@ func storyRow(ts *testscript.TestScript, neg bool, args []string) {
 		ts.Fatalf("usage: storyrow <epic> <id> <title> <status>")
 	}
 	head := storyInsertHead + sqlQuote(args[0]) + ", " + sqlQuote(args[1]) + ", "
-	line := head + sqlQuote(args[2]) + ", " + sqlQuote(args[3]) + ", '', '', '', '');"
+	line := head + sqlQuote(args[2]) + ", " + sqlQuote(args[3]) + ", '', '');"
 
 	path := ts.MkAbs(filepath.Join(".selftracked", "dump.sql"))
 	text, err := os.ReadFile(path)
@@ -477,7 +477,7 @@ const metaInsertHead = "INSERT INTO meta (key, value) VALUES ("
 const pathInsertHead = "INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ("
 
 // storyInsertHead is the same for `stories`.
-const storyInsertHead = "INSERT INTO stories (epic, id, title, status, dod, consumes, produces, blocked) VALUES ("
+const storyInsertHead = "INSERT INTO stories (epic, id, title, status, dod, blocked) VALUES ("
 
 func sqlQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", "''") + "'"

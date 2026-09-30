@@ -58,19 +58,22 @@ func editVerb() cli.Verb {
 	var f editFields
 	return cli.Verb{Name: nameEdit, Subs: []cli.Sub{{
 		Arity: 1, EpicFlags: []string{flagEpic},
-		Usage: "edit <ref> [--title T] [--note N] [--append-note N] [--goal G] [--dod D] [--consumes C]" +
-			" [--produces P] [--epic SLUG|--detach] [--json]",
+		Usage: "edit <ref> [--title T] [--note N] [--append-note N] [--goal G] [--dod D]" +
+			" [--epic SLUG|--detach] [--story SID] [--json]",
 		Flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&f.title, "title", "", "new title (tasks, stories)")
 			fs.StringVar(&f.note, flagNote, "", "new status note — REPLACES the stored note (tasks)")
 			fs.StringVar(&f.appendNote, flagAppendNote, "",
 				"append to the status note after a ` --- ` separator (tasks)")
 			fs.StringVar(&f.epic, "epic", "", "re-home to this epic (tasks)")
-			fs.BoolVar(&f.detach, "detach", false, "detach the task from its epic (tasks)")
+			fs.BoolVar(&f.detach, "detach", false, "detach the task from its epic, clearing its story (tasks)")
+			fs.StringVar(&f.story, "story", "", "attribute the task to this story of its epic (tasks)")
 			fs.StringVar(&f.goal, "goal", "", "new goal (epics)")
 			fs.StringVar(&f.dod, "dod", "", "new DoD — a command or invariant, never prose (stories)")
-			fs.StringVar(&f.consumes, "consumes", "", "what the story consumes (stories)")
-			fs.StringVar(&f.produces, "produces", "", "what the story produces (stories)")
+			fs.StringVar(&f.consumes, "consumes", "",
+				"retired with its column in schema v3; refused on every reference — link the story's artifacts")
+			fs.StringVar(&f.produces, "produces", "",
+				"retired with its column in schema v3; refused on every reference — link the story's artifacts")
 		},
 		Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 			r, err := ref.Parse(pos[0])
@@ -87,7 +90,7 @@ func editVerb() cli.Verb {
 // subset and refuses the others' (§6.2 — fields and re-homing, never
 // statuses).
 type editFields struct {
-	title, note, epic             string
+	title, note, epic, story      string
 	appendNote                    string
 	detach                        bool
 	goal, dod, consumes, produces string
@@ -193,11 +196,17 @@ func (f editFields) crossDomainForTask() crossDomain {
 	}
 }
 
+// A story reference lost `--consumes`/`--produces` with their columns
+// (amendment `stories-link-their-artifacts`), so both joined its foreign set.
 func (f editFields) crossDomainForStory() crossDomain {
 	return crossDomain{
-		kind:  "a story",
-		flags: []string{flagGoalArg, flagNoteArg, flagAppendNoteArg, flagEpicArg, flagDetachArg},
-		given: f.goal != "" || f.note != "" || f.appendNote != "" || f.epic != "" || f.detach,
+		kind: "a story",
+		flags: []string{
+			flagGoalArg, flagNoteArg, flagAppendNoteArg, flagEpicArg, flagDetachArg, flagStoryArg,
+			flagConsumesArg, flagProducesArg,
+		},
+		given: f.goal != "" || f.note != "" || f.appendNote != "" || f.epic != "" || f.detach ||
+			f.story != "" || f.consumes != "" || f.produces != "",
 	}
 }
 
@@ -206,10 +215,10 @@ func (f editFields) crossDomainForEpic() crossDomain {
 		kind: "an epic",
 		flags: []string{
 			flagTitleArg, flagNoteArg, flagAppendNoteArg, flagDodArg,
-			flagConsumesArg, flagProducesArg, flagEpicArg, flagDetachArg,
+			flagConsumesArg, flagProducesArg, flagEpicArg, flagDetachArg, flagStoryArg,
 		},
 		given: f.title != "" || f.note != "" || f.appendNote != "" || f.dod != "" || f.consumes != "" ||
-			f.produces != "" || f.epic != "" || f.detach,
+			f.produces != "" || f.epic != "" || f.detach || f.story != "",
 	}
 }
 
@@ -217,11 +226,11 @@ func editTaskBranch(e *cli.Env, r ref.Ref, f editFields) error {
 	if err := refuseCrossDomain(f.crossDomainForTask()); err != nil {
 		return err
 	}
-	if err := validateEdit(f.title, f.note, f.appendNote, f.epic, f.detach); err != nil {
+	if err := validateEdit(f.title, f.note, f.appendNote, f.epic, f.story, f.detach); err != nil {
 		return err
 	}
 	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
-		return editTask(tx, r.Task, f.title, f.note, f.appendNote, f.epic, f.detach)
+		return editTask(tx, r.Task, f)
 	})
 	if err != nil {
 		return err
@@ -266,18 +275,19 @@ func editEpicGoal(e *cli.Env, slug, goal string) error {
 //
 // `--title` is a story flag as well as a task one (amendment
 // `story-titles-are-editable`, task #95). It used to be accepted and then
-// never read: a call that also carried one of the other three exited 0 having
-// changed everything but the title, and one that carried `--title` alone was
-// refused as if no field flag had been given — so a story title had no
-// correction path at any door. The refusal names all four flags for the same
-// reason it named three before: it is what the caller's next command needs.
+// never read: a call that also carried one of the other field flags exited 0
+// having changed everything but the title, and one that carried `--title`
+// alone was refused as if no field flag had been given — so a story title
+// had no correction path at any door. The refusal names every flag the
+// branch takes, because it is what the caller's next command needs; since
+// schema v3 that is `--title` and `--dod` (amendment
+// `stories-link-their-artifacts`).
 func editStoryFields(e *cli.Env, r ref.Ref, f editFields) error {
 	if err := refuseCrossDomain(f.crossDomainForStory()); err != nil {
 		return err
 	}
-	if f.title == "" && f.dod == "" && f.consumes == "" && f.produces == "" {
-		return refuse("usage", "editing a story takes %s",
-			strings.Join([]string{flagTitleArg, flagDodArg, flagConsumesArg, flagProducesArg}, "/"))
+	if f.title == "" && f.dod == "" {
+		return refuse("usage", "editing a story takes %s", strings.Join([]string{flagTitleArg, flagDodArg}, "/"))
 	}
 	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
 		return editStory(context.Background(), tx, r, f)
@@ -294,7 +304,7 @@ func editStoryFields(e *cli.Env, r ref.Ref, f editFields) error {
 	return nil
 }
 
-// editStory rewrites a story's `title`/`dod`/`consumes`/`produces` and logs
+// editStory rewrites a story's `title`/`dod` and logs
 // each change as `col: old→new`, BOTH operands bounded — §5.9's `detail`
 // contract, which the epic-goal and task paths already keep and this one
 // did not (task #102). The prior value is read inside the same
@@ -306,17 +316,17 @@ func editStoryFields(e *cli.Env, r ref.Ref, f editFields) error {
 // (task #95) and is the same kind of field to this function: a value flag
 // that counts as given only when non-empty (§6.1 flag presence), applied
 // where given, and recorded old→new. It takes NO per-field equality test,
-// exactly as the other three do not: a `no-change` refusal on this branch
+// exactly as `dod` does not: a `no-change` refusal on this branch
 // would be a second contract to write, and the branch either has one for
 // every field or for none.
 func editStory(ctx context.Context, tx *sql.Tx, r ref.Ref, f editFields) ([]Event, error) {
 	if err := refuseTerminalEpic(ctx, tx, r.Epic, "editing a story"); err != nil {
 		return nil, err
 	}
-	var was struct{ title, dod, consumes, produces string }
+	var was struct{ title, dod string }
 	err := tx.QueryRowContext(ctx,
-		`SELECT title, dod, consumes, produces FROM stories WHERE epic = ? AND id = ?`,
-		r.Epic, r.Story).Scan(&was.title, &was.dod, &was.consumes, &was.produces)
+		`SELECT title, dod FROM stories WHERE epic = ? AND id = ?`,
+		r.Epic, r.Story).Scan(&was.title, &was.dod)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, refuse("not-found", "no story %s in epic %q", bounded(r.Story), bounded(r.Epic))
 	}
@@ -327,8 +337,6 @@ func editStory(ctx context.Context, tx *sql.Tx, r ref.Ref, f editFields) ([]Even
 	for _, fld := range []struct{ col, old, val string }{
 		{jsonTitleKey, was.title, f.title},
 		{"dod", was.dod, f.dod},
-		{"consumes", was.consumes, f.consumes},
-		{"produces", was.produces, f.produces},
 	} {
 		if fld.val == "" {
 			continue
@@ -380,23 +388,45 @@ func screenEditNotes(note, appendNote string) error {
 
 // validateEdit gates the task half's flag combinations. `--title`'s text is
 // screened by editFields.validate, which runs ahead of every branch.
-func validateEdit(title, note, appendNote, epic string, detach bool) error {
+//
+// `--story` and `--detach` are exclusive for `--epic`'s reason: `--detach`
+// clears the story with the epic (amendment `tasks-carry-their-story`), so
+// the pair asks for a story and for none in one command. Whether the task
+// has an epic to scope `--story` by is only known from its row, so that
+// half of the story screen runs inside the write.
+func validateEdit(title, note, appendNote, epic, story string, detach bool) error {
 	if err := screenEditNotes(note, appendNote); err != nil {
 		return err
 	}
-	if err := validateText(flagEpicArg, epic); err != nil {
+	if err := screenEditHome(epic, story, detach); err != nil {
 		return err
 	}
-	if epic != "" && detach {
-		return refuse("usage", "--epic and --detach are mutually exclusive")
-	}
-	if title == "" && note == "" && appendNote == "" && epic == "" && !detach {
+	if title == "" && note == "" && appendNote == "" && epic == "" && story == "" && !detach {
 		return refuse("usage", "edit needs at least one field flag")
 	}
 	return nil
 }
 
-func editTask(tx *sql.Tx, id int64, title, note, appendNote, epic string, detach bool) ([]Event, error) {
+// screenEditHome gates the task branch's three home flags: the text of the
+// two values and the two exclusive pairs.
+func screenEditHome(epic, story string, detach bool) error {
+	if err := validateText(flagEpicArg, epic); err != nil {
+		return err
+	}
+	if err := validateText(flagStoryArg, story); err != nil {
+		return err
+	}
+	if epic != "" && detach {
+		return refuse("usage", "--epic and --detach are mutually exclusive")
+	}
+	if story != "" && detach {
+		return refuse("usage", "%s and %s are mutually exclusive: %s clears the story", flagStoryArg,
+			flagDetachArg, flagDetachArg)
+	}
+	return nil
+}
+
+func editTask(tx *sql.Tx, id int64, f editFields) ([]Event, error) {
 	ctx := context.Background()
 	cur, err := scanTask(ctx, tx, id)
 	if err != nil {
@@ -404,12 +434,15 @@ func editTask(tx *sql.Tx, id int64, title, note, appendNote, epic string, detach
 	}
 	// Attaching to a terminal epic re-opens close condition (4); detaching
 	// is the repair and stays open.
-	if epic != "" {
-		if err := refuseTerminalEpic(ctx, tx, epic, "edit --epic"); err != nil {
+	if f.epic != "" {
+		if err := refuseTerminalEpic(ctx, tx, f.epic, "edit --epic"); err != nil {
 			return nil, err
 		}
 	}
-	set, args, changes := editSet(cur, title, note, appendNote, epic, detach)
+	if err := screenStoryEdit(ctx, tx, cur, f); err != nil {
+		return nil, err
+	}
+	set, args, changes := editSet(cur, f)
 	if len(set) == 0 {
 		return nil, refuse("no-change", "nothing to edit on %s", ref.TaskRef(id))
 	}
@@ -439,7 +472,8 @@ const noteSeparator = " --- "
 // the new text, or the new text alone when the column is empty — before the
 // note branch below runs, so the events row's `note: old→new` shape and its
 // 40-rune LOG bound are untouched by a growing column.
-func editSet(cur taskRow, title, note, appendNote, epic string, detach bool) ([]string, []any, []string) {
+func editSet(cur taskRow, f editFields) ([]string, []any, []string) {
+	title, note, appendNote, epic, detach := f.title, f.note, f.appendNote, f.epic, f.detach
 	var set []string
 	var args []any
 	var changes []string
@@ -457,15 +491,66 @@ func editSet(cur taskRow, title, note, appendNote, epic string, detach bool) ([]
 		set, args = append(set, "status_note = ?"), append(args, note)
 		changes = append(changes, fmt.Sprintf("note: %s→%s", bounded(cur.Note), bounded(note)))
 	}
+	hSet, hArgs, hChanges := editHomeSet(cur, epic, f.story, detach)
+	return append(set, hSet...), append(args, hArgs...), append(changes, hChanges...)
+}
+
+// editHomeSet is editSet's home half: `--detach` clears the epic and, with
+// it, the story (amendment `tasks-carry-their-story`); `--epic` moves the
+// epic; `--story` writes the story when it differs or when the epic moves
+// under it.
+func editHomeSet(cur taskRow, epic, story string, detach bool) ([]string, []any, []string) {
+	var set []string
+	var args []any
+	var changes []string
 	switch {
 	case detach:
 		set = append(set, "epic = NULL")
 		changes = append(changes, fmt.Sprintf("epic: %s→", bounded(cur.Epic)))
+		if cur.story != "" {
+			set = append(set, "story = NULL")
+			changes = append(changes, fmt.Sprintf("story: %s→", bounded(cur.story)))
+		}
 	case epic != "" && epic != cur.Epic:
 		set, args = append(set, "epic = ?"), append(args, epic)
 		changes = append(changes, fmt.Sprintf("epic: %s→%s", bounded(cur.Epic), bounded(epic)))
 	}
+	if story != "" && (story != cur.story || (epic != "" && epic != cur.Epic)) {
+		set, args = append(set, "story = ?"), append(args, story)
+		changes = append(changes, fmt.Sprintf("story: %s→%s", bounded(cur.story), bounded(story)))
+	}
 	return set, args, changes
+}
+
+// screenStoryEdit is the half of the `--story` screen that needs the row
+// (amendment `tasks-carry-their-story`): `--story` re-homes the task inside
+// the epic it has or is given on the same command, so a task with neither
+// is refused `usage`, and a story that epic does not hold is `not-found`.
+//
+// It also refuses `--epic` alone on a task that carries a story (amendment
+// `moving-the-epic-never-carries-the-story`): the stored id is scoped to
+// the old epic, so keeping it would point at another epic's story of the
+// same number or fail the (epic, story) foreign key, and dropping it would
+// lose the attribution unannounced. The refusal names the two spellings
+// that do say what happens to the story.
+func screenStoryEdit(ctx context.Context, tx *sql.Tx, cur taskRow, f editFields) error {
+	epic := cur.Epic
+	if f.epic != "" {
+		epic = f.epic
+	}
+	if f.story == "" {
+		if f.epic != "" && f.epic != cur.Epic && cur.story != "" {
+			return refuse("usage",
+				"%s carries story %s of epic %q; move it with %s SLUG %s SID, or clear both with %s",
+				ref.TaskRef(cur.ID), storedStoryID(cur.story), storedSlug(cur.Epic),
+				flagEpicArg, flagStoryArg, flagDetachArg)
+		}
+		return nil
+	}
+	if err := screenStoryFlag(f.story, epic != ""); err != nil {
+		return err
+	}
+	return refuseMissingStory(ctx, tx, epic, f.story)
 }
 
 // taskID composes its own refusal rather than quoting ref.Parse's error,

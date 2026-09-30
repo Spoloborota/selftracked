@@ -36,24 +36,25 @@ const headerPrefix = "-- selftracked dump schema_version="
 
 // expectedColumns mirrors the serializer's per-table column lists — the
 // parser accepts EXACTLY these, in exactly this order, nothing else.
-// The CURRENT whitelist and the frozen historical one in steps_v1.go are
-// deliberately separate literals: a shared constant edited for a new version
-// would silently rewrite an old version's grammar, which is the one thing
-// §8.5's byte-equal gate must never let happen.
+// The CURRENT whitelist and the frozen historical ones in steps_v1.go and
+// steps_v2.go are deliberately separate literals: a shared constant edited
+// for a new version would silently rewrite an old version's grammar, which
+// is the one thing §8.5's byte-equal gate must never let happen.
 //
 //nolint:goconst // deliberate duplication — see the paragraph above
 var expectedColumns = map[string]string{
 	metaTable:         "key, value",
 	"path_dictionary": "class, scope, root, ephemeral, note",
 	"epics":           "slug, goal, status, status_note, close_sweep, created_at",
-	"epic_criteria":   "epic, seq, criterion, met, evidence",
-	"tasks":           "id, title, status, status_note, parked, dup_of, epic, created_at, updated_at",
+	"epic_criteria":   "epic, seq, criterion, met, evidence, commits",
+	"tasks":           "id, title, status, status_note, parked, dup_of, epic, story, created_at, updated_at",
 	"task_links":      "from_task, to_task, type, note",
-	"stories":         "epic, id, title, status, dod, consumes, produces, blocked",
+	"stories":         "epic, id, title, status, dod, blocked",
 	"worklog":         "epic, seq, story, date, state, commits, gate, review, corrects, note",
 	"artifacts":       "id, class, scope, relpath, archived, note",
 	"task_artifacts":  "task, artifact, role, note",
 	"epic_artifacts":  "epic, artifact, role, note",
+	"story_artifacts": "epic, story, artifact, role, note",
 	"events":          "seq, at, entity, event, detail",
 }
 

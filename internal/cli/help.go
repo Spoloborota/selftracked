@@ -414,16 +414,14 @@ R                    in link: the link role, a closed vocabulary; in story
 E                    criteria met: the evidence that the criterion is met.
 D                    edit --dod: a story's definition of done, a command or
                      an invariant.
-C, P                 edit --consumes and --produces: what a story consumes
-                     and what it produces.
 F                    import --file: the corpus file.
 md-table|json        import --format: the corpus format, inferred from the
                      file when absent.
 V                    telemetry tail --verb: a verb name.
 RANGE                a git commit range, a1b2c3d..e4f5a6b, one commit, or
-                     legacy: <why>. story done checks its shape only;
-                     strk verify checks that every commit named is reachable
-                     in this repository.
+                     legacy: <why>. story done and criteria met check its
+                     shape only; strk verify checks that every commit a
+                     worklog row names is reachable in this repository.
 REF                  in stale --since: a git revision to diff against; in
                      telemetry tail --since: an RFC3339 timestamp or a
                      YYYY-MM-DD date.

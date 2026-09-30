@@ -380,12 +380,13 @@ func TestPrivacyContentPublishesToDumpAndState(t *testing.T) {
 	}
 }
 
-// TestTaskStoryCorrelationNotSchematic covers INV-475: the task↔story
-// correspondence is conventional (shared epic + prose), not a schema link —
-// the tasks table carries no story reference, so with several blocked
-// stories and several IN-REVIEW tasks in one epic nothing in the data model
-// says which task answers which story.
-func TestTaskStoryCorrelationNotSchematic(t *testing.T) {
+// TestTaskStoryCorrelationIsSchematic covers INV-475 as schema v3 turned
+// it: the task↔story correspondence was conventional (shared epic + prose)
+// until amendment `tasks-carry-their-story` gave `tasks` a `story` column
+// bound to `stories(epic, id)` together with `epic`. A fresh instance must
+// carry that column and that pair foreign key, so a task's story is a fact
+// of the data model rather than of its note.
+func TestTaskStoryCorrelationIsSchematic(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	if _, err := writeScaffold(context.Background(), root, false); err != nil {
@@ -396,22 +397,22 @@ func TestTaskStoryCorrelationNotSchematic(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	rows, err := db.QueryContext(context.Background(), `SELECT name FROM pragma_table_info('tasks')`)
-	if err != nil {
+	var col int
+	if err := db.QueryRowContext(context.Background(),
+		`SELECT COUNT(*) FROM pragma_table_info('tasks') WHERE name = 'story'`).Scan(&col); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			t.Fatal(err)
-		}
-		if name == "story" {
-			t.Fatal("INV-475: tasks has a 'story' column — the correlation would be schematic, not conventional")
-		}
+	if col != 1 {
+		t.Fatal("INV-475: tasks has no 'story' column — the task↔story link is not schematic")
 	}
-	if err := rows.Err(); err != nil {
+	var fk int
+	if err := db.QueryRowContext(context.Background(),
+		`SELECT COUNT(*) FROM pragma_foreign_key_list('tasks')
+		 WHERE "table" = 'stories' AND "from" = 'story' AND "to" = 'id'`).Scan(&fk); err != nil {
 		t.Fatal(err)
+	}
+	if fk != 1 {
+		t.Fatal("INV-475: tasks.story is not bound to stories(epic, id)")
 	}
 }
 

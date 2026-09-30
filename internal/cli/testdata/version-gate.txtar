@@ -1,5 +1,5 @@
 # S11: the §8.6 version gate at the dispatcher — forward-only, every verb.
-# The binary compiles schema version 2; a tracked dump whose header claims
+# The binary compiles some schema version; a tracked dump whose header claims
 # a newer version must refuse EVERY verb with exit 2 before any verb code
 # runs. prime alone surfaces the condition non-fatally in healthy JSON
 # (§11.1), and load's own parser owns the same refusal.
@@ -11,7 +11,7 @@ expectexit 0 strk list
 
 # Forge a newer header onto the tracked dump.
 exec cp .selftracked/dump.sql v1.sql
-exec sed '1s/schema_version=2/schema_version=99/' v1.sql
+exec sed '1s/schema_version=[0-9]*/schema_version=99/' v1.sql
 cp stdout .selftracked/dump.sql
 
 # A read verb refuses at the gate.

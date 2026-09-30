@@ -24,10 +24,11 @@ var roleCheck = regexp.MustCompile(`role TEXT NOT NULL CHECK \(role IN\s*\(([^)]
 // roleToken is one quoted role inside that list.
 var roleToken = regexp.MustCompile(`'([^']*)'`)
 
-// linkTables is how many tables carry the role vocabulary: task_artifacts
-// and epic_artifacts (§5.8). A third would need a third caller of
-// checkLinkRole, so the count is asserted rather than assumed.
-const linkTables = 2
+// linkTables is how many tables carry the role vocabulary: task_artifacts,
+// epic_artifacts and — since schema v3, amendment
+// `stories-link-their-artifacts` — story_artifacts (§5.8). The count is
+// asserted rather than assumed, so a fourth is noticed here.
+const linkTables = 3
 
 // TestLinkRolesMatchTheSchema keeps `linkRoles` honest against ddl.sql.
 // The list exists so a refusal can NAME the vocabulary (task #113), and a

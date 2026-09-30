@@ -1,0 +1,70 @@
+# A criterion carries its commits (amendment `criteria-carry-their-commits`):
+# `criteria met --commits` writes `epic_criteria.commits` under the same
+# grammar-only shape gate the worklog doors run, `criteria edit` clears it
+# with `met` and `evidence`, `criteria check` never touches it, and
+# `epic show` prints it under the criterion line only when it is non-empty.
+
+seeddb
+
+expectexit 0 strk epic create demo --goal 'the goal'
+expectexit 0 strk epic activate demo
+expectexit 0 strk criteria add demo --text 'the owner attests one'
+expectexit 0 strk criteria add demo --text 'the owner attests two'
+expectexit 0 strk criteria add demo --text 'the owner attests three'
+expectexit 0 strk criteria add demo --text 'the owner attests four'
+expectexit 0 strk criteria add demo --text '$ true'
+
+# --- the three forms are accepted and stored ---
+expectexit 0 strk criteria met demo 1 --evidence 'read in review' --commits 1234567
+expectexit 0 strk criteria met demo 2 --evidence 'read in review' --commits 1234567..89abcde
+expectexit 0 strk criteria met demo 3 --evidence 'read in review' --commits 'legacy: attested before the column'
+grep '\(.demo., 1, .the owner attests one., 1, .read in review., .1234567.\)' .selftracked/dump.sql
+grep '\(.demo., 2, .the owner attests two., 1, .read in review., .1234567\.\.89abcde.\)' .selftracked/dump.sql
+grep '\(.demo., 3, .the owner attests three., 1, .read in review., .legacy: attested before the column.\)' .selftracked/dump.sql
+
+# The event names the cited value only when one was given.
+grep 'met 1: read in review; commits: 1234567' .selftracked/dump.sql
+expectexit 0 strk criteria met demo 4 --evidence 'no range cited'
+grep 'met 4: no range cited''\)' .selftracked/dump.sql
+grep '\(.demo., 4, .the owner attests four., 1, .no range cited., ..\)' .selftracked/dump.sql
+
+# --- a fourth shape is a usage refusal that writes nothing ---
+exec cp .selftracked/dump.sql before.sql
+expectexit 1 strk criteria met demo 4 --evidence 'again' --commits 'not a range'
+stderr '"code":"usage"'
+stderr 'matches none of the three forms'
+cmp .selftracked/dump.sql before.sql
+
+# --- epic show prints the line under a criterion that carries a value ---
+expectexit 0 strk epic show demo
+stdout '^  criteria: 1 \[met\] the owner attests one\n  commits: 1234567$'
+stdout '^  criteria: 2 \[met\] the owner attests two\n  commits: 1234567\.\.89abcde$'
+# Criterion 4, met without --commits, prints no commits line: criterion 5
+# follows it directly.
+stdout '^  criteria: 4 \[met\] the owner attests four\n  criteria: 5 '
+stdout '^  criteria: 3 \[met\] the owner attests three\n  commits: legacy: attested before the column$'
+# `show epic:SLUG` shares only the header reader with `epic show`: it prints
+# no criterion line, so it has no line to print a value under (amendment
+# `show-epic-prints-no-criterion-line`).
+expectexit 0 strk show epic:demo
+! stdout 'criteria:'
+! stdout 'commits:'
+expectexit 0 strk epic show demo --json
+stdout '"1 \[met\] the owner attests one commits: 1234567"'
+stdout '"4 \[met\] the owner attests four"'
+
+# --- criteria check never writes the column ---
+expectexit 0 strk criteria check demo
+grep '\(.demo., 1, .the owner attests one., 1, .read in review., .1234567.\)' .selftracked/dump.sql
+
+# --- criteria edit clears it with met and evidence ---
+expectexit 0 strk criteria edit demo 1 --text 'the owner attests one, reworded'
+stdout 'criterion 1 edited; met and evidence cleared'
+grep '\(.demo., 1, .the owner attests one, reworded., 0, .., ..\)' .selftracked/dump.sql
+
+# --- a value past §5.9's 40-rune bound is stored whole and cut in the event ---
+expectexit 0 strk criteria add demo --text 'the owner attests six'
+expectexit 0 strk criteria met demo 6 --evidence 'a long citation' --commits 'legacy: 0123456789012345678901234567890123456789 tail'
+grep '\(.demo., 6, .the owner attests six., 1, .a long citation., .legacy: 0123456789012345678901234567890123456789 tail.\)' .selftracked/dump.sql
+grep 'met 6: a long citation; commits: legacy: 01234567890123456789012345678901…''\)' .selftracked/dump.sql
+! grep 'commits: legacy: 0123456789012345678901234567890123456789 tail' .selftracked/dump.sql

@@ -63,23 +63,15 @@ func showTask(ctx context.Context, e *cli.Env, db *sql.DB, id int64) error {
 		return err
 	}
 	if e.JSON {
-		doc := map[string]any{
-			jsonRefKey: t.renderID, jsonTitleKey: t.Title,
-			jsonStatusKey: t.Status, "note": t.Note, jsonParkedKey: t.Parked, jsonEpicKey: t.Epic,
-			jsonArtifactsKey: arts,
-		}
-		// Conditional, unlike the three always-present empty keys above: a
-		// non-duplicate carries no `dup_of` key at all (§6.2, amendment
-		// `show-surfaces-what-the-row-stores`). The value is the `#NN` ref
-		// string §4 fixes for JSON, not the integer.
-		if t.dupOf.Valid {
-			doc["dup_of"] = ref.TaskRef(t.dupOf.Int64)
-		}
-		return printJSON(e, doc)
+		return printJSON(e, taskShowDoc(t, arts))
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s %s [%s]", t.renderID, textrules.EscapeInvisible(t.Title), t.Status)
 	if t.Epic != "" {
 		_, _ = fmt.Fprintf(e.Stdout, " %s%s", epicPrefix, t.Epic)
+	}
+	// Beside its epic, in the same token slot (§6.2's landed spellings).
+	if t.story != "" {
+		_, _ = fmt.Fprintf(e.Stdout, " story:%s", t.story)
 	}
 	// The predicate is the column, not the status: the CHECK at
 	// internal/schema/ddl.sql:86 makes the two one, so testing `dup_of`
@@ -101,6 +93,29 @@ func showTask(ctx context.Context, e *cli.Env, db *sql.DB, id int64) error {
 		_, _ = fmt.Fprintf(e.Stdout, "  artifacts: %s\n", a)
 	}
 	return nil
+}
+
+// taskShowDoc is `show`'s `--json` document for a task.
+func taskShowDoc(t taskRow, arts []string) map[string]any {
+	doc := map[string]any{
+		jsonRefKey: t.renderID, jsonTitleKey: t.Title,
+		jsonStatusKey: t.Status, "note": t.Note, jsonParkedKey: t.Parked, jsonEpicKey: t.Epic,
+		jsonArtifactsKey: arts,
+	}
+	// Conditional, unlike the three always-present empty keys above: a
+	// non-duplicate carries no `dup_of` key at all (§6.2, amendment
+	// `show-surfaces-what-the-row-stores`). The value is the `#NN` ref
+	// string §4 fixes for JSON, not the integer.
+	if t.dupOf.Valid {
+		doc["dup_of"] = ref.TaskRef(t.dupOf.Int64)
+	}
+	// Conditional on the same model (amendment `tasks-carry-their-story`):
+	// an unattributed task carries no `story` key, so absence reads as
+	// absence rather than as an empty attribution.
+	if t.story != "" {
+		doc[jsonStoryKey] = t.story
+	}
+	return doc
 }
 
 // taskArtifactLines drains a task's linked artifacts, ordered class →
@@ -205,10 +220,10 @@ func epicArtifactLines(ctx context.Context, db *sql.DB, slug string) ([]string, 
 }
 
 func showStory(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error {
-	var title, status, dod, consumes, produces string
+	var title, status, dod string
 	err := db.QueryRowContext(ctx,
-		`SELECT title, status, dod, consumes, produces FROM stories WHERE epic = ? AND id = ?`,
-		r.Epic, r.Story).Scan(&title, &status, &dod, &consumes, &produces)
+		`SELECT title, status, dod FROM stories WHERE epic = ? AND id = ?`,
+		r.Epic, r.Story).Scan(&title, &status, &dod)
 	if errors.Is(err, sql.ErrNoRows) {
 		return refuse("not-found", "no story %s in epic %q", bounded(r.Story), bounded(r.Epic))
 	}
@@ -219,7 +234,7 @@ func showStory(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error {
 	if err != nil {
 		return err
 	}
-	fields := storyFields(dod, consumes, produces)
+	fields := storyFields(dod)
 	if e.JSON {
 		doc := map[string]any{
 			jsonEpicKey: r.Epic, jsonStoryKey: r.Story, jsonTitleKey: title, jsonStatusKey: status, "episodes": episodes,
@@ -282,16 +297,18 @@ func storyEpisodes(ctx context.Context, db *sql.DB, r ref.Ref) ([]storyEpisode, 
 	return episodes, nil
 }
 
-// storyFields is a story's three prose columns in the schema's own column
-// order, kept only where non-empty (§6.2, amendment
+// storyFields is a story's stored prose fields in the schema's own column
+// order — `dod` alone since schema v3 dropped `consumes`/`produces`
+// (amendment `stories-link-their-artifacts`) — kept only where non-empty
+// (§6.2, amendment
 // `show-surfaces-what-the-row-stores`): an absent field prints no line and
 // carries no key, so a story with none renders as it did before the
 // amendment. The values ride UNCLIPPED — §11.1's render bound sits on the
 // channels that render automatically and in aggregate (`prime`, `STATE.md`,
 // quoted values), and §11.1 itself names `show` as where this text is
 // fetched per entity.
-func storyFields(dod, consumes, produces string) [][2]string {
-	all := [][2]string{{"dod", dod}, {"consumes", consumes}, {"produces", produces}}
+func storyFields(dod string) [][2]string {
+	all := [][2]string{{"dod", dod}}
 	out := make([][2]string, 0, len(all))
 	for _, f := range all {
 		if f[1] != "" {

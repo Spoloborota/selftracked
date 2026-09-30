@@ -6,6 +6,7 @@ package dump_test
 import (
 	"database/sql"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -116,7 +117,7 @@ func TestSerializer(t *testing.T) {
 		db := fresh(t)
 		seed(t, db)
 		before, _, _ := strings.Cut(serialize(t, db), "\n")
-		if !strings.Contains(before, "schema_version=2") ||
+		if !strings.Contains(before, "schema_version="+strconv.Itoa(schema.Version)) ||
 			!strings.Contains(before, "tasks=2") || !strings.Contains(before, "artifacts=1") {
 			t.Fatalf("header %q lacks version or high-water fields", before)
 		}

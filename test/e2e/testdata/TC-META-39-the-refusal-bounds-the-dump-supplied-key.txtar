@@ -12,7 +12,7 @@ metaline -repeat 512 '_key''; DROP TABLE tasks; --' x
 
 expectexit 2 strk load --force
 stderr '"code":"refused"'
-stderr 'is outside the closed schema-v2 set'
+stderr 'is outside the closed schema-v[0-9]+ set'
 
 # The key is named — but clipped: thirty bytes of it reach the message and
 # the four hundred and eighty-two that follow do not.

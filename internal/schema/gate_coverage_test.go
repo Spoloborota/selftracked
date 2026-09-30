@@ -120,6 +120,7 @@ func gateFixtures() []coverage {
 			gate:    `tasks CHECK (parked = '' OR status IN ('OPEN','NEEDS-TRIAGE'))`,
 			fixture: "tasks-parked-on-illegal-status-rejected",
 		},
+		{gate: `tasks CHECK (story IS NULL OR epic IS NOT NULL)`, fixture: "tasks-story-without-epic-rejected"},
 		{
 			gate:    `task_links CHECK (type IN ('depends','relates','supersedes','duplicates'))`,
 			fixture: "task_links-type-enum-rejects-unknown-value",
@@ -149,6 +150,11 @@ func gateFixtures() []coverage {
 			gate: `epic_artifacts CHECK (role IN ('home','origin-research','evidence','grounding',` +
 				`'decision-package','adr', 'workdir','output','report','run'))`,
 			fixture: "epic_artifacts-role-enum-rejects-unknown-value",
+		},
+		{
+			gate: `story_artifacts CHECK (role IN ('home','origin-research','evidence','grounding',` +
+				`'decision-package','adr', 'workdir','output','report','run'))`,
+			fixture: "story_artifacts-role-enum-rejects-unknown-value",
 		},
 		{
 			gate: `events CHECK (event IN ('create','edit','set-status','reopen','park','unpark','rel','link',` +

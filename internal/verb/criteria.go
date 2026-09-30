@@ -94,7 +94,7 @@ func firstLine(s string) string {
 
 // CriteriaVerbs returns the S6 `criteria` catalog entry.
 func CriteriaVerbs() []cli.Verb {
-	var text, criterion, evidence string
+	var text, criterion, evidence, commits string
 	return []cli.Verb{{Name: "criteria", Subs: []cli.Sub{
 		{
 			Name: subAdd, Arity: 1, EpicSlug: true, Usage: "criteria add SLUG --text|--criterion T [--json]",
@@ -113,10 +113,14 @@ func CriteriaVerbs() []cli.Verb {
 			Help: helpCriteriaAdd,
 		},
 		{
-			Name: metName, Arity: pairArity, EpicSlug: true, Usage: "criteria met SLUG SEQ --evidence E [--json]",
-			Flags: func(fs *flag.FlagSet) { fs.StringVar(&evidence, "evidence", "", "why it is met (required)") },
+			Name: metName, Arity: pairArity, EpicSlug: true,
+			Usage: "criteria met SLUG SEQ --evidence E [--commits RANGE] [--json]",
+			Flags: func(fs *flag.FlagSet) {
+				fs.StringVar(&evidence, "evidence", "", "why it is met (required)")
+				fs.StringVar(&commits, "commits", "", "the commit range the attestation cites (optional)")
+			},
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
-				return criteriaMet(e, pos[0], pos[1], evidence)
+				return criteriaMet(e, pos[0], pos[1], evidence, commits)
 			},
 			Help: helpCriteriaMet,
 		},
@@ -354,8 +358,11 @@ func criteriaEdit(e *cli.Env, slug, seqTok, text, flagName string) error {
 		if row.criterion == text {
 			return nil, refuse("no-change", "criterion %d on epic %q already reads that", seq, bounded(slug))
 		}
+		// `commits` resets with the other two (amendment
+		// `criteria-carry-their-commits`): a cited range attests the same
+		// wording the evidence does.
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE epic_criteria SET criterion = ?, met = 0, evidence = '' WHERE epic = ? AND seq = ?`,
+			`UPDATE epic_criteria SET criterion = ?, met = 0, evidence = '', commits = '' WHERE epic = ? AND seq = ?`,
 			text, slug, seq); err != nil {
 			return nil, err //nolint:wrapcheck // constraint codes ride to the mapper
 		}
@@ -382,17 +389,33 @@ func criteriaEdit(e *cli.Env, slug, seqTok, text, flagName string) error {
 	return nil
 }
 
-// criteriaMet is for owner-attested (non-runnable) criteria only —
-// recorded prose is never presented as a machine-verified pass (§5.4).
-func criteriaMet(e *cli.Env, slug, seqTok, evidence string) error {
-	seq, err := strconv.ParseInt(seqTok, 10, 64)
-	if err != nil {
-		return refuse("usage", "%q is not a criterion seq", bounded(seqTok))
-	}
+// screenMetFlags runs `criteria met`'s two text doors: `--evidence` is
+// required and carries text, `--commits` is optional and shape-gated.
+func screenMetFlags(evidence, commits string) error {
 	if blankText(evidence) {
 		return refuse("usage", "criteria met requires --evidence carrying text")
 	}
 	if err := validateText("--evidence", evidence); err != nil {
+		return err
+	}
+	if err := validateText("--commits", commits); err != nil {
+		return err
+	}
+	return checkCommitsShape(commits)
+}
+
+// criteriaMet is for owner-attested (non-runnable) criteria only —
+// recorded prose is never presented as a machine-verified pass (§5.4).
+//
+// `--commits` is the attestation's optional provenance cell (amendment
+// `criteria-carry-their-commits`): §5.7's three forms, gated by the same
+// grammar-only check the worklog doors run, and never resolved here.
+func criteriaMet(e *cli.Env, slug, seqTok, evidence, commits string) error {
+	seq, err := strconv.ParseInt(seqTok, 10, 64)
+	if err != nil {
+		return refuse("usage", "%q is not a criterion seq", bounded(seqTok))
+	}
+	if err := screenMetFlags(evidence, commits); err != nil {
 		return err
 	}
 	err = Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
@@ -408,14 +431,15 @@ func criteriaMet(e *cli.Env, slug, seqTok, evidence string) error {
 			return nil, refuse("runnable", "criterion %d is runnable; `criteria check` is its only judge", seq)
 		}
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE epic_criteria SET met = 1, evidence = ? WHERE epic = ? AND seq = ?`,
-			evidence, slug, seq); err != nil {
+			`UPDATE epic_criteria SET met = 1, evidence = ?, commits = ? WHERE epic = ? AND seq = ?`,
+			evidence, commits, slug, seq); err != nil {
 			return nil, err //nolint:wrapcheck // constraint codes ride to the mapper
 		}
-		return []Event{{
-			Entity: epicPrefix + slug, Event: evCriteria,
-			Detail: fmt.Sprintf("met %d: %s", seq, evidence),
-		}}, nil
+		detail := fmt.Sprintf("met %d: %s", seq, evidence)
+		if commits != "" {
+			detail += "; commits: " + bounded(commits)
+		}
+		return []Event{{Entity: epicPrefix + slug, Event: evCriteria, Detail: detail}}, nil
 	})
 	if err != nil {
 		return err

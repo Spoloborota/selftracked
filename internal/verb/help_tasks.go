@@ -115,8 +115,10 @@ var helpEdit = cli.Help{
 		Gloss: "a task 14, an epic epic:SLUG or a story epic:SLUG/SID; an artifact has no fields",
 	}},
 	Notes: "  Each kind takes its own flags and refuses the others: a task --title,\n" +
-		"  --note or --append-note, --epic or --detach; an epic --goal; a story\n" +
-		"  --title, --dod, --consumes, --produces. Statuses are never edited here.\n",
+		"  --note or --append-note, --epic or --detach, --story; an epic --goal; a\n" +
+		"  story --title, --dod. --detach clears the task's story with its epic.\n" +
+		"  --consumes and --produces are refused everywhere: a story's inputs and\n" +
+		"  outputs are linked artifacts. Statuses are never edited here.\n",
 	Examples: []cli.Example{
 		{Cmd: `strk edit 14 --title "Audit the help pages"`, Out: "#14 edited"},
 		{Cmd: `strk edit epic:my-epic --goal "every sub has a page"`, Out: "epic:my-epic edited"},
