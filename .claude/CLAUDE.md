@@ -32,8 +32,8 @@ each document states its own.
    in the change directory. A proposal declares its size class before the
    edit and names it in the applying commit's title; the two classes and
    their caps are in `openspec/README.md`, read when a proposal is
-   drafted. Evidence lives under `docs/research/` and is cited, never
-   restated.
+   drafted, before its review round opens and before it is applied.
+   Evidence lives under `docs/research/` and is cited, never restated.
 2. **Every obligation is accounted for.** Added scope needs a tracker record
    (story, task or criteria row) and, if the spec did not ask for it, an
    amendment whose applier re-walks the affected obligations.

@@ -67,6 +67,9 @@ and `adopt`. The shape ruling follows the published plugin, whose skill
 directory carries the plugin's name. The working-loop skill keeps the
 name `selftracked`, which this repository's installed skill already
 carries; the adoption skill is `adopt`. **Dissolved; reversible.**
+*Superseded 2026-09-30* by the owner's ruling on #388: the adoption skill
+is `init-tracker`, and the working-loop skill keeps `selftracked`
+(`docs/research/2026-09-30-three-owner-questions-verified.md`).
 
 **F5 — who writes the root `.gitignore` lines.** This one survives.
 Edit 3 keeps `init` writing "the `.gitignore` entries the staging
