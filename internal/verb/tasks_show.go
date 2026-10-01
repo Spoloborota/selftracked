@@ -73,16 +73,18 @@ func showTask(ctx context.Context, e *cli.Env, db *sql.DB, id int64) error {
 	if t.Epic != "" {
 		_, _ = fmt.Fprintf(e.Stdout, " %s%s", epicPrefix, t.Epic)
 	}
-	// Beside its epic, in the same token slot (§6.2's landed spellings).
+	// Beside its epic, in the same token slot (§6.2's landed spellings),
+	// escaped: the stories CHECK bounds only the id's prefix.
 	if t.story != "" {
-		_, _ = fmt.Fprintf(e.Stdout, " story:%s", t.story)
+		_, _ = fmt.Fprintf(e.Stdout, " story:%s", textrules.EscapeInvisible(t.story))
 	}
-	// The predicate is the column, not the status: the CHECK at
-	// internal/schema/ddl.sql:86 makes the two one, so testing `dup_of`
-	// reports the fact R7 watches rather than the status meant to accompany
-	// it. A parked DUPLICATE is impossible (the `parked` CHECK), so the
-	// order against the token below is unobservable and is fixed here for
-	// the code's reader alone.
+	// The predicate is the column, not the status: the tasks CHECK in
+	// internal/schema/ddl.sql that pairs status DUPLICATE with a non-NULL
+	// `dup_of` makes the two one, so testing `dup_of` reports the fact R7
+	// watches rather than the status meant to accompany it. A parked
+	// DUPLICATE is impossible (the `parked` CHECK), so the order against the
+	// token below is unobservable and is fixed here for the code's reader
+	// alone.
 	if t.dupOf.Valid {
 		_, _ = fmt.Fprintf(e.Stdout, " dup-of:%s", ref.TaskRef(t.dupOf.Int64))
 	}
@@ -375,7 +377,11 @@ func showArtifact(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error 
 			jsonArtifactKey: pos0(r), secTasks: tasks, secEpics: epics, secStories: stories,
 		})
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "%s\n  linked: %s\n", pos0(r), strings.Join(slices.Concat(tasks, epics, stories), " "))
+	// The joined line is escaped whole, as printArtifactLines escapes the
+	// forward lines: the epic and story ids are stored values a direct write
+	// can carry past every door (§11.1).
+	_, _ = fmt.Fprintf(e.Stdout, "%s\n  linked: %s\n", pos0(r),
+		textrules.EscapeInvisible(strings.Join(slices.Concat(tasks, epics, stories), " ")))
 	return nil
 }
 

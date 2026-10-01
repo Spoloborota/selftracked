@@ -30,17 +30,23 @@ var roleToken = regexp.MustCompile(`'([^']*)'`)
 // asserted rather than assumed, so a fourth is noticed here.
 const linkTables = 3
 
-// linkReaders names every reader that enumerates the link tables by hand,
-// each selecting differently (owner status, role, reference spelling). A
-// missed one fails silently — story_artifacts reached two of them only
-// through amendment `a-story-link-is-read-where-its-siblings-are` — so the
-// count check above prints this list when a fourth table appears.
+// linkReaders names every place that enumerates the link tables by hand,
+// each selecting differently (owner status, role, reference spelling, column
+// list). A missed one fails silently, so the count check above prints this
+// list when a fourth table appears, as the checklist of the places that
+// table needs an arm in.
 var linkReaders = []string{
-	"sideOf (internal/verb/artifacts.go): link, unlink, the show and epic show forward lines",
+	"sideOf (internal/verb/artifacts.go): link, unlink, show's forward lines for a task, an epic and a story," +
+		" and epic show's per-story artifact lines",
+	"epicLinkLines (internal/verb/artifacts.go): epic show's own artifacts section, read by epicShowFull" +
+		" (internal/verb/epics.go) directly rather than through sideOf",
 	"liveHomeCount (internal/verb/artifacts.go): link archive's live-home guard",
 	"activeArtifactPaths (internal/verb/stale.go): stale and prime's stale[]",
 	"showArtifact (internal/verb/tasks_show.go): show <artifact>'s reverse lookup",
 	"r13 (internal/verify/rules_fs.go): the homes of a task with no epic only, by the spec — confirm it stays so",
+	"textScans (internal/rules/r17.go): R17's scan of every stored text column, one entry per link table",
+	"tables (internal/dump/serialize.go): the dump's table list, its column lists and row order",
+	"expectedColumns (internal/load/parse.go): the loader's whitelist of each table's columns",
 }
 
 // TestLinkRolesMatchTheSchema keeps `linkRoles` honest against ddl.sql.

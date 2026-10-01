@@ -303,6 +303,37 @@ func TestShowStoryEscapesItsFieldsAndEpisodes(t *testing.T) {
 	escNoRaw(t, argv, got)
 }
 
+// TestShowEscapesAStoryIdentifier covers the two text-mode sinks a stored
+// story id reaches: the `story:` token of `show <task>`'s headline and the
+// `linked:` line of `show <artifact>`'s reverse lookup. The stories CHECK
+// bounds only the id's prefix, so an id carrying a control byte is storable;
+// no write door admits one, so it is planted by raw SQL, every other stored
+// value lawful.
+func TestShowEscapesAStoryIdentifier(t *testing.T) {
+	hostile := "S1" + escControl + "[31m"
+	escTracker(t,
+		`INSERT INTO path_dictionary (class, scope, root, ephemeral) VALUES ('`+escClass+`', '', 'work/zz', 1)`,
+		`INSERT INTO epics (slug, goal, status, created_at) VALUES `+
+			`('`+escEpic+`', 'a lawful goal', 'ACTIVE', '2026-01-02T00:00:00Z')`,
+		`INSERT INTO stories (epic, id, title) VALUES ('`+escEpic+`', '`+hostile+`', 'a lawful story')`,
+		`INSERT INTO tasks (id, title, status, epic, story, created_at, updated_at) VALUES `+
+			`(1, 'a lawful title', 'OPEN', '`+escEpic+`', '`+hostile+`', `+
+			`'2026-01-02T00:00:00Z', '2026-01-02T00:00:00Z')`,
+		`INSERT INTO artifacts (class, scope, relpath) VALUES ('`+escClass+`', '', 'zz-story.md')`,
+		`INSERT INTO story_artifacts (epic, story, artifact, role) VALUES `+
+			`('`+escEpic+`', '`+hostile+`', 1, 'grounding')`)
+
+	argv := []string{"show", "#1"}
+	got := escRun(t, argv...)
+	escWants(t, argv, got, `#1 a lawful title [OPEN] epic:`+escEpic+` story:S1\u{1B}[31m`)
+	escNoRaw(t, argv, got)
+
+	argv = []string{"show", escClass + ":zz-story.md"}
+	got = escRun(t, argv...)
+	escWants(t, argv, got, `linked: epic:`+escEpic+`/S1\u{1B}[31m:grounding`)
+	escNoRaw(t, argv, got)
+}
+
 // TestLogEscapesTheEventDetail (TC-EVENT-50) is site 11.
 func TestLogEscapesTheEventDetail(t *testing.T) {
 	escTracker(t, escSeed...)

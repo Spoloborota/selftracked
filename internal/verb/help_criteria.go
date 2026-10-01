@@ -54,7 +54,7 @@ var helpCriteriaEdit = cli.Help{
 	Summary: "replace a criterion's text and clear its attestation",
 	Group:   cli.GroupWrite,
 	Writes:  cli.WritesYes,
-	What:    "the criterion's text; its met flag and evidence are cleared",
+	What:    "the criterion's text; its met flag, evidence and commits are cleared",
 	Args:    criterionPairArgs,
 	Examples: []cli.Example{
 		{

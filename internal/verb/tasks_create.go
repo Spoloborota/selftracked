@@ -30,7 +30,7 @@ func createVerb() cli.Verb {
 			fs.StringVar(&epic, "epic", "", "home epic slug")
 			fs.StringVar(&story, "story", "", "the story of --epic this task belongs to")
 			fs.BoolVar(&label, "label", false, "create a LABEL marker row")
-			fs.StringVar(&home, "home", "", "an existing artifact linked to the new task with role home")
+			fs.StringVar(&home, "home", "", "linked with role home under link's own rules; its row need not exist first")
 		},
 		Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 			target, err := createTarget(title, note, epic, story, status, label)
