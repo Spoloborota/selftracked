@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.161 — for owner review.**
+Status: **DRAFT, revision 3.162 — for owner review.**
 
 ## Revision history
 
@@ -1859,7 +1859,14 @@ task **#344**, epic `schema-review`) (rev 3.160) → a story's artifact link is 
 guard take the story's links, and `epic show` fixes the per-story form, a
 `story_artifacts` array in `--json`
 (`a-story-link-is-read-where-its-siblings-are`, §6.2; task **#344**, epic
-`schema-review`) (rev 3.161) → this revision.
+`schema-review`) (rev 3.161) → the schema section is gated: nothing held the SQL §5 quotes to
+`internal/schema/ddl.sql`, the file that calls itself verbatim from it,
+and the two were reconciled by a reviewer's diff. §16 gains a
+**schema-fence step** that compares them line by line with comments
+removed, and §5 writes out the eight refusal triggers it abbreviated, so
+the comparison carries no exception
+(`the-schema-section-is-gated`, §5, §16; task **#345**, epic
+`schema-review`) (rev 3.162) → this revision.
 
 ## Markers and provenance
 
@@ -2566,7 +2573,8 @@ CREATE INDEX events_entity ON events(entity);
 -- tables (tasks, epics, stories, epic_criteria, artifacts,
 -- path_dictionary): no DELETE ("history is moved, never deleted" is
 -- schema-enforced; import only INSERTs, so no conflict). The LINK tables
--- (task_links, task_artifacts, epic_artifacts) carry no delete trigger:
+-- (task_links, task_artifacts, epic_artifacts, story_artifacts) carry no
+-- delete trigger:
 -- link rows are current relations whose audit history is the events trail
 -- (rel/link/unlink events), and their sanctioned deleters — `rel rm`,
 -- `unlink`, `reopen` for the duplicates link — could not exist otherwise
@@ -2575,7 +2583,22 @@ CREATE TRIGGER worklog_no_update BEFORE UPDATE ON worklog
   BEGIN SELECT RAISE(ABORT,'worklog is append-only'); END;
 CREATE TRIGGER worklog_no_delete BEFORE DELETE ON worklog
   BEGIN SELECT RAISE(ABORT,'worklog is append-only'); END;
--- (events: same pair; every other table: a BEFORE DELETE refusal trigger)
+CREATE TRIGGER events_no_update BEFORE UPDATE ON events
+  BEGIN SELECT RAISE(ABORT,'events is append-only'); END;
+CREATE TRIGGER events_no_delete BEFORE DELETE ON events
+  BEGIN SELECT RAISE(ABORT,'events is append-only'); END;
+CREATE TRIGGER tasks_no_delete BEFORE DELETE ON tasks
+  BEGIN SELECT RAISE(ABORT,'tasks: history is moved, never deleted'); END;
+CREATE TRIGGER epics_no_delete BEFORE DELETE ON epics
+  BEGIN SELECT RAISE(ABORT,'epics: history is moved, never deleted'); END;
+CREATE TRIGGER stories_no_delete BEFORE DELETE ON stories
+  BEGIN SELECT RAISE(ABORT,'stories: history is moved, never deleted'); END;
+CREATE TRIGGER epic_criteria_no_delete BEFORE DELETE ON epic_criteria
+  BEGIN SELECT RAISE(ABORT,'epic_criteria: history is moved, never deleted'); END;
+CREATE TRIGGER artifacts_no_delete BEFORE DELETE ON artifacts
+  BEGIN SELECT RAISE(ABORT,'artifacts: history is moved, never deleted'); END;
+CREATE TRIGGER path_dictionary_no_delete BEFORE DELETE ON path_dictionary
+  BEGIN SELECT RAISE(ABORT,'path_dictionary: history is moved, never deleted'); END;
 
 CREATE TRIGGER worklog_seq_contiguous BEFORE INSERT ON worklog
   WHEN NEW.seq <> (SELECT COALESCE(MAX(seq),0)+1 FROM worklog WHERE epic = NEW.epic)
@@ -5373,6 +5396,55 @@ Open: none.
   able to be the right one. Like the steps above it this judges *this
   repository's* discipline rather than the tool's behaviour, and it ships no
   sync command.
+- **Schema-fence step** (amendment `the-schema-section-is-gated`; task
+  **#345**): `make gates` fails when the SQL §5 quotes differs from
+  `internal/schema/ddl.sql`, the file the binary compiles in and every
+  dump carries. It runs inside `gates`, this section's standing rule
+  applying here as it does above. Four properties are normative. (1) The
+  **section is the unit**. The heading line `## 5. Data model` must occur
+  in the specification **exactly once**; the section runs from it to the
+  next line beginning `## `; every fenced block in the section whose
+  opening line is exactly three backticks followed by `sql` is taken, in
+  document order, its body being every line strictly between that fence
+  and the next closing one — a line of three backticks alone, trailing
+  spaces and tabs tolerated on it; a block opened by any other fence line
+  is walked to its own closing fence and left out; the bodies are
+  concatenated. The file is
+  compared **whole**: it claims to be verbatim from §5, so a statement in
+  it that §5 does not quote is a difference, not an extra. (2) The
+  comparison is **over lines, comments removed, and tolerates nothing
+  else**. In each text a `--` comment is dropped from the two dashes to
+  the end of its line, in **one left-to-right pass over the whole text
+  that tracks single-quoted string literals**, a literal open at a line's
+  end continuing on the next — a `--` inside a literal is content, a
+  doubled quote inside a literal is an escaped quote, and an apostrophe
+  inside a comment opens nothing; trailing whitespace is then trimmed and
+  a line left empty is dropped. The lines that remain must be equal, **in
+  order and with their indentation**. Comments are the one thing left out
+  because they differ by design — the file is frozen with its schema
+  version while this section's comments take every amendment's reasons —
+  and the step **says on every run** that comments are not compared.
+  Line structure is not normalised: the file's header forbids reformatting
+  it, and the text that quotes it is held to the same lines. A difference
+  names both paths and the first differing line of each, with its line
+  number in its own file. (3) The step **fails closed**. An absent
+  heading, a heading occurring more than once, a section holding no such
+  block, a fence never closed, a string literal never closed and an
+  absent file are each a **separate named failure** — never a skip. (4) A
+  **red fixture proves it fails**: on a scratch tree it synthesizes under
+  its own temporary directory, identity exits 0 and so does a difference
+  in comments alone, while a one-character difference in a statement, a
+  difference after a `--` inside a string literal, a statement present on
+  one side only, two statements exchanged, a changed indentation, a
+  string literal never closed, an absent heading, a doubled heading, a
+  section with no block, an unclosed fence and a missing file each exit
+  non-zero **naming the failure**. The
+  recovery direction is fixed by the file's own rule: editing
+  `internal/schema/ddl.sql` is a schema version change, so a drift that
+  is not one is reconciled in this section. The step reads the current
+  version's file only; the frozen per-version copies the migration chain
+  loads are history. Like the steps above it this judges *this
+  repository's* discipline rather than the tool's behaviour.
 - Implementation-phase re-verification of research-pass findings before
   reliance (each currently documented, with method, in
   `docs/research/2026-07-18-sqlite-advanced-features.md`): driver
