@@ -238,9 +238,38 @@ restore
 rm "$ddl"
 expect_red "a missing DDL file" "internal/schema/ddl.sql is missing"
 
+# 13. A line that is exactly the sql opener, inside a block of another kind:
+#     that block is walked to its own closing fence, so the line opens
+#     nothing and the decoy statement under it is not taken.
+restore
+plant_doc 's/^```sql is how a block opens$/```sql/'
+expect_green "an exact sql opener inside a block of another kind"
+
+# 14. Trailing spaces and a tab on the closing fence of an sql block: that
+#     delimiter line still closes the block.
+restore
+trailing="$(printf '  \t')"
+awk -v trailing="$trailing" 'BEGIN { seen = 0 }
+     /^```$/ { seen++; if (seen == 2) $0 = $0 trailing }
+     { print }' "$doc" > "$work/planted" && mv "$work/planted" "$doc"
+expect_green "a closing fence with trailing spaces and a tab"
+
+# 15. The DDL file with CRLF line ends: the carriage return is trimmed from
+#     each compared line, so the two texts still agree.
+restore
+cr="$(printf '\r')"
+plant_ddl "s/\$/$cr/"
+expect_green "a DDL file with CRLF line ends"
+
+# 16. A block whose opener only begins with the sql one (`sqlite`): it is
+#     not taken, so the SQL-looking lines inside it are not compared.
+restore
+plant_doc 's/^```text$/```sqlite/'
+expect_green "a block whose opener only begins with the sql one"
+
 # The untouched pair is green again: the cases above planted, they did not
 # leave the gate red for a reason of their own.
 restore
 expect_green "the restored scratch tree"
 
-echo "$name: identity exits 0 and so does a difference in comments alone; a one-character difference in a statement, a difference after -- inside a string literal, a statement on one side only (each direction), two statements exchanged, a changed indentation, an unclosed string literal, an absent heading, a doubled heading, a section with no sql block, an unclosed fence and each file missing in turn each exit non-zero naming the failure"
+echo "$name: identity exits 0 and so do a difference in comments alone, an exact sql opener inside a block of another kind, a closing fence with trailing spaces and a tab, a DDL file with CRLF line ends and a block whose opener only begins with the sql one; a one-character difference in a statement, a difference after -- inside a string literal, a statement on one side only (each direction), two statements exchanged, a changed indentation, an unclosed string literal, an absent heading, a doubled heading, a section with no sql block, an unclosed fence and each file missing in turn each exit non-zero naming the failure"

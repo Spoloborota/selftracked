@@ -8,12 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	// Aliased: catalog is a function of this package.
+	shipped "github.com/Spoloborota/selftracked/internal/catalog"
 	"github.com/Spoloborota/selftracked/internal/cli"
-	"github.com/Spoloborota/selftracked/internal/dump"
-	"github.com/Spoloborota/selftracked/internal/load"
-	"github.com/Spoloborota/selftracked/internal/scaffold"
-	"github.com/Spoloborota/selftracked/internal/verb"
-	"github.com/Spoloborota/selftracked/internal/verify"
 )
 
 // TestGeneratedPromptListsEveryVerb keeps the generated PROMPT.md honest
@@ -41,11 +38,12 @@ func TestGeneratedPromptListsEveryVerb(t *testing.T) {
 // TestGeneratedPromptListsEverySubAndFlag carries the same comparison one
 // level down: every registered subverb opens a code span of the generated
 // PROMPT.md, and every flag its FlagSet declares stands in a span that the
-// subverb opens. The verb-name check above could not see what a measurement
-// of 2026-10-01 found — `verify --install`, `stale --quiet` and `init
-// --force` absent from the catalog, the first for four weeks, and two
-// `telemetry` subverbs absent altogether — because a verb listed without one
-// of its flags still lists the verb.
+// subverb opens. The verb-name check above could not see what the measurement
+// in docs/research/2026-10-01-three-risks-after-345-validated.md found —
+// `verify --install`, `stale --quiet` and `init --force` absent from the
+// catalog, the first for four weeks, and two `telemetry` subverbs absent
+// altogether — because a verb listed without one of its flags still lists
+// the verb.
 //
 // It compares the SET of subverbs and flags, not the spelling of a
 // signature: a placeholder's name and the order of the flags are the
@@ -128,10 +126,7 @@ func generatedPrompt(t *testing.T) (string, []cli.Verb) {
 	dir := t.TempDir()
 	t.Chdir(dir)
 
-	base := []cli.Verb{dump.Verb(), load.Verb(verb.ConvertSkipMarker), verify.Verb(), scaffold.Verb()}
-	catalog := make([]cli.Verb, 0, len(base)+len(verb.Verbs()))
-	catalog = append(catalog, base...)
-	catalog = append(catalog, verb.Verbs()...)
+	catalog := shipped.Verbs()
 
 	reg := &cli.Registry{}
 	for _, v := range catalog {

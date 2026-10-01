@@ -95,9 +95,12 @@ def read_lines(root, rel):
         raise Refusal(f"{rel} is missing") from None
     except (OSError, UnicodeDecodeError) as err:
         raise Refusal(f"{rel} cannot be read: {err}") from None
-    # A line ends at LF alone. A carriage return before it is not a line
-    # end; it is trailing whitespace, trimmed with the rest as §16 words the
-    # rule, so a CRLF copy of either text compares equal to an LF one.
+    # A line ends at LF alone; a carriage return before it stays on the
+    # line. A carriage return is trimmed from a compared line with the rest
+    # of the trailing whitespace, so a CRLF copy of the DDL file compares
+    # equal to its LF copy. The heading and fence lines of the specification
+    # are matched carriage return included, so a CRLF specification is
+    # refused at the heading, which none of its lines then equals.
     lines = text.split("\n")
     if lines and lines[-1] == "":
         lines.pop()
@@ -191,7 +194,12 @@ def without_comments(numbered, rel):
 def describe(rel, lines, index):
     if index < len(lines):
         number, text = lines[index]
-        return f"  {rel}:{number}: {text}"
+        # The line is file content echoed to a terminal or a log: a rune
+        # that is not printable — a control, a line or paragraph separator,
+        # a bidirectional override — is shown as its escape, never raw.
+        shown = "".join(ch if ch.isprintable() else ascii(ch)[1:-1]
+                        for ch in text)
+        return f"  {rel}:{number}: {shown}"
     return f"  {rel}: no further line"
 
 
