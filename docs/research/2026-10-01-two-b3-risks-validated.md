@@ -9,7 +9,7 @@ and serious.
 
 ## Risk 1: the gate, review and blocked suffixes are built in two places
 
-**Verdict: real, but minor. Tracked; not fixed.**
+**Verdict: real, but minor. Tracked as task #393; not fixed.**
 
 - **What is duplicated.** Only three labels and their order: ` gate:`,
   ` review:` and ` blocked:`.
@@ -79,6 +79,7 @@ until a field-level consumer appears.**
 
 ## Outcome
 
-No code, spec or tracker change. Risk 1 is left for the next amendment that
-adds a field to both `show` and `epic show`. Risk 2 is reopened only when a
+No code or spec change. Risk 1 is task #393, filed on the owner's word;
+it rides the next amendment that adds a field to both `show` and
+`epic show`. Risk 2 is reopened only when a
 field-level consumer of `epic show --json` appears.
