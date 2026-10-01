@@ -238,9 +238,13 @@ The catalog, with signatures:
 - **Relations & artifacts:**
   - `rel add <id> <depends|relates|supersedes> <id> [--note N]` ·
     `rel rm <id> <type> <id>` · `rel tree <id>` · `rel cycles`
-  - `link <id|epic:SLUG> <class[@scope]:relpath> --role R [--note N]` ·
+  - `link <id|epic:SLUG|epic:SLUG/SID> <class[@scope]:relpath> --role R
+    [--note N]` ·
     `link archive|unarchive <artifact-ref> [--force]` ·
-    `unlink <id|epic:SLUG> <class[@scope]:relpath>`
+    `unlink <id|epic:SLUG|epic:SLUG/SID> <class[@scope]:relpath>` — a
+    story's inputs and outputs are links on the story (`epic:SLUG/SID`):
+    inputs `grounding`/`origin-research`/`evidence`, outputs
+    `output`/`report`/`adr`, never prose in its DoD
 - **Epics & stories:**
   - `epic create SLUG --goal G` · `epic activate SLUG` ·
     `epic pause SLUG --why TEXT` · `epic dissolve SLUG --why TEXT` ·

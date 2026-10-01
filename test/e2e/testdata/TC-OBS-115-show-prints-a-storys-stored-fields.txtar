@@ -25,15 +25,19 @@ expectexit 0 strk story add demo --title 'second story'
 expectexit 0 strk story add demo --title 'third story'
 
 # (1) TC-OBS-115: `dod` set → one line and one key; the retired fields print
-# nothing.
+# nothing, and the story's inputs and outputs print as its linked artifacts
+# below the field (amendment `link-and-show-take-a-story-reference`).
 expectexit 0 strk edit epic:demo/S1 --dod 'go test ./... && make gates'
+expectexit 0 strk paths set run work/runs --ephemeral
+expectexit 0 strk link epic:demo/S1 run:report.txt --role output
 expectexit 0 strk show 'epic:demo/S1'
 stdout '^epic:demo/S1 \[PLANNED\] the first story$'
-stdout '^  dod: go test \./\.\.\. && make gates$'
+stdout '(?m)^  dod: go test \./\.\.\. && make gates\n  artifacts: run:report\.txt \(output\)$'
 ! stdout '  consumes:'
 ! stdout '  produces:'
 expectexit 0 strk show 'epic:demo/S1' --json
 stdout '"dod":"go test \./\.\.\. \\u0026\\u0026 make gates"'
+stdout '"artifacts":\["run:report\.txt \(output\)"\]'
 ! stdout '"consumes"'
 ! stdout '"produces"'
 
@@ -50,6 +54,7 @@ expectexit 0 strk show 'epic:demo/S2'
 expectexit 0 strk show 'epic:demo/S2' --json
 ! stdout '"dod"'
 ! stdout '"consumes"'
+! stdout '"artifacts"'
 
 # (3) TC-OBS-118: a `dod` past §11.1's 1024-rune prose bound rides WHOLE
 # through both modes — the bound governs the channels that render

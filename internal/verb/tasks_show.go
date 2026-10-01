@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
@@ -61,7 +62,7 @@ func showTask(ctx context.Context, e *cli.Env, db *sql.DB, id int64) error {
 	// The forward artifact lookup (amendment
 	// `show-verbs-print-linked-artifacts`): R3's on-disk guarantee needs a
 	// reader, or a linked ADR is invisible.
-	arts, err := taskArtifactLines(ctx, db, id)
+	arts, err := artifactLines(ctx, db, ref.Ref{Kind: ref.Task, Task: id})
 	if err != nil {
 		return err
 	}
@@ -92,9 +93,7 @@ func showTask(ctx context.Context, e *cli.Env, db *sql.DB, id int64) error {
 		_, _ = fmt.Fprintf(e.Stdout, "\n  note: %s", textrules.EscapeInvisible(t.Note))
 	}
 	_, _ = fmt.Fprintln(e.Stdout)
-	for _, a := range arts {
-		_, _ = fmt.Fprintf(e.Stdout, "  artifacts: %s\n", a)
-	}
+	printArtifactLines(e, arts)
 	return nil
 }
 
@@ -121,13 +120,14 @@ func taskShowDoc(t taskRow, arts []string) map[string]any {
 	return doc
 }
 
-// taskArtifactLines drains a task's linked artifacts, ordered class →
-// scope → relpath (deterministic); empty slice, never nil, so --json
-// marshals [] (the §6.1 posture of epic show's sections).
-func taskArtifactLines(ctx context.Context, db *sql.DB, id int64) ([]string, error) {
-	rows, err := db.QueryContext(ctx, `SELECT `+artifactLineSQL+`
-		FROM task_artifacts l JOIN artifacts a ON a.id = l.artifact
-		WHERE l.task = ? ORDER BY a.class, a.scope, a.relpath`, id)
+// artifactLines drains the artifacts linked to a task, an epic or a story
+// — one reader over the three link tables, so the three `show` arms print
+// the same form in the same class → scope → relpath order (§6.2; amendment
+// `link-and-show-take-a-story-reference`). Empty slice, never nil, so
+// --json marshals [] (the §6.1 posture of epic show's sections).
+func artifactLines(ctx context.Context, db *sql.DB, target ref.Ref) ([]string, error) {
+	side := sideOf(target)
+	rows, err := db.QueryContext(ctx, side.lines, side.keys...)
 	if err != nil {
 		return nil, fmt.Errorf("artifacts: %w", err)
 	}
@@ -136,6 +136,17 @@ func taskArtifactLines(ctx context.Context, db *sql.DB, id int64) ([]string, err
 		return nil, err
 	}
 	return lines, nil
+}
+
+// printArtifactLines prints `show`'s forward artifact lines under the
+// `  artifacts:` heading, each through §11.1's text-mode escape: since
+// amendment `link-carries-a-note` the line carries the link's stored prose
+// note, and the whole line is escaped, its identifier halves riding along,
+// as `epic show`'s composed artifact line already is.
+func printArtifactLines(e *cli.Env, arts []string) {
+	for _, a := range arts {
+		_, _ = fmt.Fprintf(e.Stdout, "  artifacts: %s\n", textrules.EscapeInvisible(a))
+	}
 }
 
 // epicHeader reads the fields §6.2's epic header carries, with the not-found
@@ -187,7 +198,7 @@ func showEpic(ctx context.Context, e *cli.Env, db *sql.DB, slug string) error {
 	// invisible. The document below is map[string]any, not map[string]string,
 	// because the previous type could not have carried the slice at all —
 	// which is why the key was missing rather than empty.
-	arts, err := epicArtifactLines(ctx, db, slug)
+	arts, err := artifactLines(ctx, db, ref.Ref{Kind: ref.Epic, Epic: slug})
 	if err != nil {
 		return err
 	}
@@ -199,27 +210,8 @@ func showEpic(ctx context.Context, e *cli.Env, db *sql.DB, slug string) error {
 	}
 	printEpicHeadline(e, slug, status, goal)
 	printEpicCreatedAt(e, createdAt)
-	for _, a := range arts {
-		_, _ = fmt.Fprintf(e.Stdout, "  artifacts: %s\n", a)
-	}
+	printArtifactLines(e, arts)
 	return nil
-}
-
-// epicArtifactLines is taskArtifactLines against `epic_artifacts`: the same
-// rendering, the same class → scope → relpath order, and the same empty
-// slice rather than nil so `--json` marshals [] (the §6.1 posture).
-func epicArtifactLines(ctx context.Context, db *sql.DB, slug string) ([]string, error) {
-	rows, err := db.QueryContext(ctx, `SELECT `+artifactLineSQL+`
-		FROM epic_artifacts l JOIN artifacts a ON a.id = l.artifact
-		WHERE l.epic = ? ORDER BY a.class, a.scope, a.relpath`, slug)
-	if err != nil {
-		return nil, fmt.Errorf("artifacts: %w", err)
-	}
-	lines, err := drainStrings(rows, []string{}, "%s")
-	if err != nil {
-		return nil, err
-	}
-	return lines, nil
 }
 
 func showStory(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error {
@@ -237,6 +229,10 @@ func showStory(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error {
 	if err != nil {
 		return err
 	}
+	arts, err := artifactLines(ctx, db, r)
+	if err != nil {
+		return err
+	}
 	fields := storyFields(dod, blocked)
 	if e.JSON {
 		doc := map[string]any{
@@ -244,6 +240,11 @@ func showStory(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error {
 		}
 		for _, f := range fields {
 			doc[f[0]] = f[1]
+		}
+		// Carried only when the story has a link, the conditional model of
+		// the story's other keys (§6.2's landed spellings).
+		if len(arts) > 0 {
+			doc[jsonArtifactsKey] = arts
 		}
 		return printJSON(e, doc)
 	}
@@ -254,6 +255,9 @@ func showStory(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error {
 	for _, f := range fields {
 		_, _ = fmt.Fprintf(e.Stdout, "  %s: %s\n", f[0], textrules.EscapeInvisible(f[1]))
 	}
+	// Between the fields and the episodes, for the reason the fields sit
+	// above them (§6.2).
+	printArtifactLines(e, arts)
 	for _, ep := range episodes {
 		_, _ = fmt.Fprintf(e.Stdout, "  %d %s %s %s %s%s\n", ep.Seq, ep.Date, ep.State,
 			textrules.EscapeInvisible(ep.Commits), textrules.EscapeInvisible(ep.Note), episodeSuffix(ep))
@@ -349,7 +353,8 @@ func showArtifact(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error 
 	if err != nil {
 		return fmt.Errorf("read artifact: %w", err)
 	}
-	// Reverse lookup: the tasks and epics linked to it (§6.2).
+	// Reverse lookup: the tasks, epics and stories linked to it (§6.2;
+	// amendment `a-story-link-is-read-where-its-siblings-are`).
 	tasks, err := linkedRefs(ctx, db,
 		`SELECT '#' || task, role FROM task_artifacts WHERE artifact = ? ORDER BY task`, id)
 	if err != nil {
@@ -360,21 +365,30 @@ func showArtifact(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error 
 	if err != nil {
 		return err
 	}
-	if e.JSON {
-		return printJSON(e, map[string]any{jsonArtifactKey: pos0(r), secTasks: tasks, secEpics: epics})
+	stories, err := linkedRefs(ctx, db,
+		`SELECT 'epic:' || epic || '/' || story, role FROM story_artifacts WHERE artifact = ? ORDER BY epic, story`, id)
+	if err != nil {
+		return err
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "%s\n  linked: %s\n", pos0(r), strings.Join(append(tasks, epics...), " "))
+	if e.JSON {
+		return printJSON(e, map[string]any{
+			jsonArtifactKey: pos0(r), secTasks: tasks, secEpics: epics, secStories: stories,
+		})
+	}
+	_, _ = fmt.Fprintf(e.Stdout, "%s\n  linked: %s\n", pos0(r), strings.Join(slices.Concat(tasks, epics, stories), " "))
 	return nil
 }
 
-// linkedRefs drains a (ref, role) reverse-lookup query.
+// linkedRefs drains a (ref, role) reverse-lookup query. Empty slice, never
+// nil: §6.1 marshals an empty collection as [], never null, and the three
+// keys this reader fills used to print null for an unlinked side.
 func linkedRefs(ctx context.Context, db *sql.DB, q string, id int64) ([]string, error) {
 	rows, err := db.QueryContext(ctx, q, id)
 	if err != nil {
 		return nil, fmt.Errorf("reverse lookup: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	var out []string
+	out := []string{}
 	for rows.Next() {
 		var r, role string
 		if err := rows.Scan(&r, &role); err != nil {

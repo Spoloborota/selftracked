@@ -360,7 +360,9 @@ REFERENCES
                      Reference doors (show, edit, log, link, unlink) do not
                      accept a bare slug: write epic:my-slug.
 <id>                 a task id: 14 or #14.
-<id|epic:SLUG>       a task id, or an epic written epic:SLUG.
+<id|epic:SLUG|epic:SLUG/SID>
+                     a task id, an epic written epic:SLUG, or a story
+                     written epic:SLUG/SID.
 SLUG                 an epic slug, lowercase kebab-case: plugin-distribution.
                      Every SLUG door, positional or --epic, also accepts the
                      epic:SLUG spelling and strips the prefix once. The bare

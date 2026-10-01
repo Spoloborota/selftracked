@@ -20,8 +20,8 @@ const (
 	glossRelTo   = "the task the relation points at: 14 or #14"
 
 	// argTarget and glossTarget are the link and unlink target positional.
-	argTarget   = "<id|epic:SLUG>"
-	glossTarget = "the task (14 or #14) or the epic (epic:SLUG) the link belongs to"
+	argTarget   = "<id|epic:SLUG|epic:SLUG/SID>"
+	glossTarget = "the task (14 or #14), the epic (epic:SLUG) or the story (epic:SLUG/SID) the link belongs to"
 
 	// argArtifact and glossArtifact are the artifact positional.
 	argArtifact   = "<class[@scope]:relpath>"

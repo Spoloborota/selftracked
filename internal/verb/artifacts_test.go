@@ -190,7 +190,7 @@ func TestLinkDoorRefusalsBoundTheirRemainingEchoes(t *testing.T) {
 		tok := "run:" + long + ".txt"
 		_, err := linkTarget(tok)
 		assertBoundedEcho(t, err,
-			"links attach to tasks or epics; \""+boundedCut(tok)+"\" is neither")
+			"links attach to tasks, epics or stories; \""+boundedCut(tok)+"\" is none of them")
 	})
 
 	t.Run("an unregistered class bounds the class and the scope", func(t *testing.T) {

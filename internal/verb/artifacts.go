@@ -50,7 +50,7 @@ func linkVerb() cli.Verb {
 	var force bool
 	return cli.Verb{Name: "link", Subs: []cli.Sub{{
 		Arity: linkArity,
-		Usage: "link <id|epic:SLUG> <class[@scope]:relpath> --role R [--note N] | " +
+		Usage: "link <id|epic:SLUG|epic:SLUG/SID> <class[@scope]:relpath> --role R [--note N] | " +
 			"link archive|unarchive <artifact-ref> [--force] [--json]",
 		Flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&role, "role", "", "the link role (closed vocabulary)")
@@ -82,7 +82,7 @@ func linkVerb() cli.Verb {
 func unlinkVerb() cli.Verb {
 	return cli.Verb{Name: "unlink", Subs: []cli.Sub{{
 		Arity: linkArity,
-		Usage: "unlink <id|epic:SLUG> <class[@scope]:relpath> [--json]",
+		Usage: "unlink <id|epic:SLUG|epic:SLUG/SID> <class[@scope]:relpath> [--json]",
 		Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 			return unlinkArtifact(e, pos[0], pos[1])
 		},
@@ -90,7 +90,8 @@ func unlinkVerb() cli.Verb {
 	}}}
 }
 
-// linkTarget resolves the first positional to a task id or epic slug.
+// linkTarget resolves the first positional to a task id, an epic slug or a
+// story reference (amendment `link-and-show-take-a-story-reference`).
 //
 // Both refusals echo the caller's token BOUNDED (#112's discipline, task
 // #160), keeping the `%q` each already carried: the token arrives in argv and
@@ -107,10 +108,69 @@ func linkTarget(tok string) (ref.Ref, error) {
 		// limitation doing its job (INV-133).
 		return r, refuseHint("usage", hintRefs, "%q is not a linkable target: %v", bounded(tok), err)
 	}
-	if r.Kind != ref.Task && r.Kind != ref.Epic {
-		return r, refuse("usage", "links attach to tasks or epics; %q is neither", bounded(tok))
+	if r.Kind != ref.Task && r.Kind != ref.Epic && r.Kind != ref.Story {
+		return r, refuse("usage", "links attach to tasks, epics or stories; %q is none of them", bounded(tok))
 	}
 	return r, nil
+}
+
+// linkSide is the link table a target's kind writes, as the four
+// statements every link door runs against it, each taking the target's key
+// first: `task_artifacts`, `epic_artifacts`, or `story_artifacts` for a
+// story reference (§5.8; amendment `stories-link-their-artifacts`). The three
+// tables share their (artifact, role, note) half, so the doors read and
+// write them through this one mapping.
+type linkSide struct {
+	insert, role, del, lines string
+	keys                     []any
+}
+
+const (
+	taskLinkLines = `SELECT ` + artifactLineSQL + `
+		FROM task_artifacts l JOIN artifacts a ON a.id = l.artifact
+		WHERE l.task = ? ORDER BY a.class, a.scope, a.relpath`
+	epicLinkLines = `SELECT ` + artifactLineSQL + `
+		FROM epic_artifacts l JOIN artifacts a ON a.id = l.artifact
+		WHERE l.epic = ? ORDER BY a.class, a.scope, a.relpath`
+	storyLinkLines = `SELECT ` + artifactLineSQL + `
+		FROM story_artifacts l JOIN artifacts a ON a.id = l.artifact
+		WHERE l.epic = ? AND l.story = ? ORDER BY a.class, a.scope, a.relpath`
+)
+
+func sideOf(target ref.Ref) linkSide {
+	switch target.Kind {
+	case ref.Epic:
+		return linkSide{
+			insert: `INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES (?, ?, ?, ?)`,
+			role:   `SELECT role FROM epic_artifacts WHERE epic = ? AND artifact = ?`,
+			del:    `DELETE FROM epic_artifacts WHERE epic = ? AND artifact = ?`,
+			lines:  epicLinkLines,
+			keys:   []any{target.Epic},
+		}
+	case ref.Story:
+		return linkSide{
+			insert: `INSERT INTO story_artifacts (epic, story, artifact, role, note) VALUES (?, ?, ?, ?, ?)`,
+			role:   `SELECT role FROM story_artifacts WHERE epic = ? AND story = ? AND artifact = ?`,
+			del:    `DELETE FROM story_artifacts WHERE epic = ? AND story = ? AND artifact = ?`,
+			lines:  storyLinkLines,
+			keys:   []any{target.Epic, target.Story},
+		}
+	case ref.Task, ref.Artifact:
+		// An artifact reference never reaches here: linkTarget refuses it.
+	}
+	return linkSide{
+		insert: `INSERT INTO task_artifacts (task, artifact, role, note) VALUES (?, ?, ?, ?)`,
+		role:   `SELECT role FROM task_artifacts WHERE task = ? AND artifact = ?`,
+		del:    `DELETE FROM task_artifacts WHERE task = ? AND artifact = ?`,
+		lines:  taskLinkLines,
+		keys:   []any{target.Task},
+	}
+}
+
+// keyArgs is the side's key followed by extra arguments, in placeholder
+// order.
+func (s linkSide) keyArgs(extra ...any) []any {
+	return append(slices.Clone(s.keys), extra...)
 }
 
 // artifactRef parses the `class[@scope]:relpath` positional every artifact
@@ -278,22 +338,18 @@ func insertLink(ctx context.Context, tx *sql.Tx, target, art ref.Ref, role, note
 	if err := refuseExistingLink(ctx, tx, target, artID, entity, art); err != nil {
 		return nil, err
 	}
-	q := `INSERT INTO task_artifacts (task, artifact, role, note) VALUES (?, ?, ?, ?)`
-	args := []any{target.Task, artID, role, note}
-	if target.Kind == ref.Epic {
-		q = `INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES (?, ?, ?, ?)`
-		args = []any{target.Epic, artID, role, note}
-	}
-	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+	side := sideOf(target)
+	if _, err := tx.ExecContext(ctx, side.insert, side.keyArgs(artID, role, note)...); err != nil {
 		return nil, err //nolint:wrapcheck // the schema stays the backstop for every other writer
 	}
 	return []Event{{Entity: entity, Event: evLink, Detail: role + " " + pos0(art)}}, nil
 }
 
-// linkRoles is the closed role vocabulary the `task_artifacts` and
-// `epic_artifacts` CHECKs hold (§5.8). It is restated here so a refusal can
-// NAME it: the CHECK's own abort echoes the DDL predicate's source text —
-// newlines and indentation included — and never says which role was passed.
+// linkRoles is the closed role vocabulary the `task_artifacts`,
+// `epic_artifacts` and `story_artifacts` CHECKs hold (§5.8). It is restated
+// here so a refusal can NAME it: the CHECK's own abort echoes the DDL
+// predicate's source text — newlines and indentation included — and never
+// says which role was passed.
 // TestLinkRolesMatchTheSchema keeps the restatement honest against ddl.sql.
 var linkRoles = []string{
 	roleHome, "origin-research", "evidence", "grounding", "decision-package",
@@ -331,7 +387,25 @@ func checkLinkRole(role string) error {
 // reasoning: an unresolvable reference is exactly the case an arbitrary
 // payload arrives on, and a diagnostic an agent reads must not become the
 // payload. A task reference needs no bound — it is rendered from an int64.
+//
+// A story reference naming no story is `not-found`, with the message every
+// other door resolving a story reference gives (§6.2's `link` row). The
+// task and epic sides keep the `constraint` code: it is the foreign-key
+// abort's, which §6.1 froze when it obliged the message to be composed, and
+// a new reference kind has no frozen code to keep.
 func linkEntity(ctx context.Context, tx *sql.Tx, target, art ref.Ref) (string, error) {
+	if target.Kind == ref.Story {
+		var one int
+		err := tx.QueryRowContext(ctx, `SELECT 1 FROM stories WHERE epic = ? AND id = ?`,
+			target.Epic, target.Story).Scan(&one)
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", refuse("not-found", "no story %s in epic %q", bounded(target.Story), bounded(target.Epic))
+		}
+		if err != nil {
+			return "", fmt.Errorf("resolve story: %w", err)
+		}
+		return storyEntity(target.Epic, target.Story), nil
+	}
 	if target.Kind == ref.Task {
 		var one int
 		err := tx.QueryRowContext(ctx, `SELECT 1 FROM tasks WHERE id = ?`, target.Task).Scan(&one)
@@ -369,14 +443,9 @@ func linkEntity(ctx context.Context, tx *sql.Tx, target, art ref.Ref) (string, e
 func refuseExistingLink(ctx context.Context, tx *sql.Tx, target ref.Ref, artID int64,
 	entity string, art ref.Ref,
 ) error {
-	q := `SELECT role FROM task_artifacts WHERE task = ? AND artifact = ?`
-	key := any(target.Task)
-	if target.Kind == ref.Epic {
-		q = `SELECT role FROM epic_artifacts WHERE epic = ? AND artifact = ?`
-		key = target.Epic
-	}
+	side := sideOf(target)
 	var have string
-	err := tx.QueryRowContext(ctx, q, key, artID).Scan(&have)
+	err := tx.QueryRowContext(ctx, side.role, side.keyArgs(artID)...).Scan(&have)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -540,17 +609,8 @@ func unlinkArtifact(e *cli.Env, targetTok, artTok string) error {
 		if err != nil {
 			return nil, err
 		}
-		var res sql.Result
-		var entity string
-		if target.Kind == ref.Task {
-			res, err = tx.ExecContext(ctx,
-				`DELETE FROM task_artifacts WHERE task = ? AND artifact = ?`, target.Task, artID)
-			entity = ref.TaskRef(target.Task)
-		} else {
-			res, err = tx.ExecContext(ctx,
-				`DELETE FROM epic_artifacts WHERE epic = ? AND artifact = ?`, target.Epic, artID)
-			entity = epicPrefix + target.Epic
-		}
+		side := sideOf(target)
+		res, err := tx.ExecContext(ctx, side.del, side.keyArgs(artID)...)
 		if err != nil {
 			return nil, err //nolint:wrapcheck // constraint codes ride to the mapper
 		}
@@ -562,7 +622,7 @@ func unlinkArtifact(e *cli.Env, targetTok, artTok string) error {
 			return nil, refuse("not-found", "no link between %s and %s",
 				bounded(targetTok), bounded(pos0(art)))
 		}
-		return []Event{{Entity: entity, Event: evUnlink, Detail: pos0(art)}}, nil
+		return []Event{{Entity: canonicalEntity(target), Event: evUnlink, Detail: pos0(art)}}, nil
 	})
 	if err != nil {
 		return err
@@ -696,9 +756,12 @@ func isArchived(ctx context.Context, tx *sql.Tx, artID int64) (bool, error) {
 
 func liveHomeCount(ctx context.Context, tx *sql.Tx, artID int64) (int64, error) {
 	var n int64
+	// A story's `home` counts as a task's and an epic's do (amendment
+	// `a-story-link-is-read-where-its-siblings-are`).
 	err := tx.QueryRowContext(ctx, `
 		SELECT (SELECT COUNT(*) FROM task_artifacts WHERE artifact = ?1 AND role = ?2)
-		     + (SELECT COUNT(*) FROM epic_artifacts WHERE artifact = ?1 AND role = ?2)`,
+		     + (SELECT COUNT(*) FROM epic_artifacts WHERE artifact = ?1 AND role = ?2)
+		     + (SELECT COUNT(*) FROM story_artifacts WHERE artifact = ?1 AND role = ?2)`,
 		artID, roleHome).Scan(&n)
 	if err != nil {
 		return 0, fmt.Errorf("live-home count: %w", err)

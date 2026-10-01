@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/ref"
 	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
@@ -328,16 +329,12 @@ func epicShowFull(e *cli.Env, slug string) error {
 			// A story's blocked reason and an episode's gate and review ride
 			// their composed lines when non-empty, as show prints them (§6.2,
 			// amendment `show-prints-the-gate-and-the-block`).
-			{"stories", `SELECT id || ' [' || status || '] ' || title
-			             || CASE WHEN blocked <> '' THEN ' blocked: ' || blocked ELSE '' END
-			             FROM stories WHERE epic = ? ORDER BY id`},
+			{secStories, storiesSectionSQL},
 			{secCriteria, criteriaSectionSQL},
 			// The forward artifact lookup (amendment
 			// `show-verbs-print-linked-artifacts`): R3's on-disk guarantee
 			// needs a reader, or a linked ADR is invisible.
-			{jsonArtifactsKey, `SELECT ` + artifactLineSQL + `
-			               FROM epic_artifacts l JOIN artifacts a ON a.id = l.artifact
-			               WHERE l.epic = ? ORDER BY a.class, a.scope, a.relpath`},
+			{jsonArtifactsKey, epicLinkLines},
 			{secWorklog, `SELECT seq || ' ' || story || ' ' || state || ' ' || commits || ' ' || note
 			             || CASE WHEN gate <> '' THEN ' gate: ' || gate ELSE '' END
 			             || CASE WHEN review <> '' THEN ' review: ' || review ELSE '' END
@@ -366,7 +363,7 @@ func epicShowJSON(ctx context.Context, e *cli.Env, db *sql.DB, slug string, sect
 		jsonCreatedAtKey: createdAt,
 	}
 	for _, sec := range sections {
-		if sec.header == secCriteria {
+		if sec.header == secCriteria || sec.header == secStories {
 			continue // two columns; composed below
 		}
 		lines, err := sectionLines(ctx, db, sec.q, slug)
@@ -375,6 +372,12 @@ func epicShowJSON(ctx context.Context, e *cli.Env, db *sql.DB, slug string, sect
 		}
 		doc[sec.header] = lines
 	}
+	stories, err := storyRows(ctx, db, slug)
+	if err != nil {
+		return err
+	}
+	doc[secStories] = stories.lines()
+	doc[jsonStoryArtifactsKey] = stories.artifactLines()
 	crit, err := criterionRows(ctx, db, slug)
 	if err != nil {
 		return err
@@ -400,6 +403,12 @@ func epicShowText(ctx context.Context, e *cli.Env, db *sql.DB, slug string, sect
 			}
 			continue
 		}
+		if sec.header == secStories {
+			if err := printStoriesSection(ctx, e, db, slug); err != nil {
+				return err
+			}
+			continue
+		}
 		lines, err := sectionLines(ctx, db, sec.q, slug)
 		if err != nil {
 			return err
@@ -407,6 +416,93 @@ func epicShowText(ctx context.Context, e *cli.Env, db *sql.DB, slug string, sect
 		for _, l := range lines {
 			_, _ = fmt.Fprintf(e.Stdout, "  %s: %s\n", sec.header, textrules.EscapeInvisible(l))
 		}
+	}
+	return nil
+}
+
+// storiesSectionSQL selects a story's id beside its composed line. A
+// story's blocked reason rides the line when non-empty, as show prints it
+// (§6.2, amendment `show-prints-the-gate-and-the-block`).
+const storiesSectionSQL = `SELECT id, id || ' [' || status || '] ' || title
+	|| CASE WHEN blocked <> '' THEN ' blocked: ' || blocked ELSE '' END
+	FROM stories WHERE epic = ? ORDER BY id`
+
+// jsonStoryArtifactsKey is `epic show --json`'s array of the epic's story
+// links, each `SID <line>` (amendment
+// `a-story-link-is-read-where-its-siblings-are`): a story carries any number
+// of links, each with free prose, so appending them to the story's composed
+// line could not be read back, and interleaving them into `stories` would
+// break one element per story. A story id carries no space, so each element
+// splits at its first.
+const jsonStoryArtifactsKey = "story_artifacts"
+
+// storyLine is one story of `epic show`'s stories section: its composed
+// line and the artifact lines of its links, class → scope → relpath.
+type storyLine struct {
+	id, line string
+	arts     []string
+}
+
+type storyLines []storyLine
+
+func (s storyLines) lines() []string {
+	out := make([]string, 0, len(s))
+	for _, r := range s {
+		out = append(out, r.line)
+	}
+	return out
+}
+
+func (s storyLines) artifactLines() []string {
+	out := []string{}
+	for _, r := range s {
+		for _, a := range r.arts {
+			out = append(out, r.id+" "+a)
+		}
+	}
+	return out
+}
+
+// storyRows reads the stories section and each story's links, in the
+// stories' own order.
+func storyRows(ctx context.Context, db *sql.DB, slug string) (storyLines, error) {
+	rows, err := db.QueryContext(ctx, storiesSectionSQL, slug)
+	if err != nil {
+		return nil, fmt.Errorf("epic show: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out storyLines
+	for rows.Next() {
+		var r storyLine
+		if err := rows.Scan(&r.id, &r.line); err != nil {
+			return nil, fmt.Errorf("epic show: %w", err)
+		}
+		out = append(out, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("epic show: %w", err)
+	}
+	for i := range out {
+		out[i].arts, err = artifactLines(ctx, db, ref.Ref{Kind: ref.Story, Epic: slug, Story: out[i].id})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// printStoriesSection prints each story's line and, immediately below it,
+// one `  artifacts:` line per link — under the story the way the epic's own
+// are printed (§6.2's `link` row). Each line is escaped on its own, never
+// derived from the JSON composition.
+func printStoriesSection(ctx context.Context, e *cli.Env, db *sql.DB, slug string) error {
+	stories, err := storyRows(ctx, db, slug)
+	if err != nil {
+		return err
+	}
+	for _, r := range stories {
+		_, _ = fmt.Fprintf(e.Stdout, "  %s: %s\n", secStories, textrules.EscapeInvisible(r.line))
+		printArtifactLines(e, r.arts)
 	}
 	return nil
 }

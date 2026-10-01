@@ -382,7 +382,9 @@ to 3, so it lands only after that proposal. The spec's revision-history
 entry covering both halves is that proposal's Edit 4; this change adds no
 entry of its own.
 
-**ACCEPTED 2026-09-08; applied in part** (spec 3.153). Corrected by R5
+**ACCEPTED 2026-09-08; applied** (spec 3.153; the code in batch B4 of
+task #344, 2026-10-01, beside amendment
+`a-story-link-is-read-where-its-siblings-are`). Corrected by R5
 on 2026-09-16 under that ratification.
 
 ## Ratification

@@ -1,0 +1,136 @@
+# TC-ART-51..TC-ART-56 (#344 B4; amendments
+# `link-and-show-take-a-story-reference` and
+# `a-story-link-is-read-where-its-siblings-are`): a story's inputs and
+# outputs are `story_artifacts` rows written by `link epic:SLUG/SID` and
+# removed by `unlink`, and every reader that reads a task's or an epic's
+# links reads the story's too — `show` on the story, `epic show` under the
+# story, `show <artifact>`'s reverse lookup, `stale` and `link archive`'s
+# live-home guard.
+#
+# Before this, the table existed from schema version 3 and no verb wrote or
+# read it: `link` refused a story reference as "neither" a task nor an epic.
+
+exec git init -q .
+expectexit 0 strk init
+exec mkdir -p docs/research
+exec touch docs/research/ground.md docs/research/out.md docs/research/home.md docs/research/done.md
+expectexit 0 strk paths set research docs/research
+expectexit 0 strk paths set run work/runs --ephemeral
+
+expectexit 0 strk epic create demo --goal 'a demo epic'
+expectexit 0 strk story add demo --title 'linked story'
+expectexit 0 strk story add demo --title 'bare story'
+expectexit 0 strk story add demo --title 'finished story'
+expectexit 0 strk create --title 'a task'
+
+# (1) TC-ART-51: link on a story reference writes the story_artifacts row,
+# the note by link-carries-a-note's rule, and an events row whose entity is
+# the story's own §4 token; the existence, containment and duplicate-pair
+# refusals apply as on a task; a reference naming no story is `not-found`.
+expectexit 0 strk link epic:demo/S1 research:ground.md --role grounding --note 'why it grounds'
+stdout '^linked epic:demo/S1 research:ground.md \(grounding\)$'
+expectexit 0 strk link epic:demo/S1 run:x.txt --role output
+grep 'INSERT INTO story_artifacts \(epic, story, artifact, role, note\) VALUES \(.demo., .S1., 1, .grounding., .why it grounds.\);' .selftracked/dump.sql
+grep '.epic:demo/S1., .link., .grounding research:ground.md.' .selftracked/dump.sql
+grep 'INSERT INTO artifacts .* VALUES \(1, .research., .., .ground.md., 0, .why it grounds.\);' .selftracked/dump.sql
+expectexit 1 strk link epic:demo/S1 research:ground.md --role evidence
+stderr '"code":"constraint"'
+stderr 'epic:demo/S1 is already linked to research:ground.md with role \\"grounding\\"'
+expectexit 1 strk link epic:demo/S1 research:ghost.md --role evidence
+stderr '"code":"not-found"'
+expectexit 1 strk link epic:demo/S1 research:../escape.md --role evidence
+stderr '"code":"containment"'
+expectexit 1 strk link epic:demo/S9 research:out.md --role output
+stderr '"code":"not-found"'
+stderr 'no story S9 in epic \\"demo\\"'
+expectexit 1 strk link epic:nope/S1 research:out.md --role output
+stderr '"code":"not-found"'
+! grep 'story_artifacts .* .S9.' .selftracked/dump.sql
+
+# unlink deletes the row and records the event; a second unlink, or one
+# naming no story, finds no pair.
+expectexit 0 strk unlink epic:demo/S1 run:x.txt
+stdout '^unlinked epic:demo/S1 run:x.txt$'
+! grep 'story_artifacts .* VALUES \(.demo., .S1., 2,' .selftracked/dump.sql
+grep '.epic:demo/S1., .unlink., .run:x.txt.' .selftracked/dump.sql
+expectexit 1 strk unlink epic:demo/S1 run:x.txt
+stderr '"code":"not-found"'
+expectexit 1 strk unlink epic:demo/S9 research:ground.md
+stderr '"code":"not-found"'
+
+# (2) TC-ART-52: show on the story prints its artifacts between the stored
+# fields and the episodes, under the task and epic lookups' `  artifacts:`
+# heading, form and order; the JSON `artifacts` key is carried only when the
+# story has a link.
+expectexit 0 strk link epic:demo/S1 research:out.md --role output
+expectexit 0 strk edit epic:demo/S1 --dod 'the report exists'
+expectexit 0 strk story ready demo S1
+expectexit 0 strk story start demo S1
+expectexit 0 strk show epic:demo/S1
+stdout '(?s)  dod: the report exists\n  artifacts: research:ground\.md \(grounding\) — why it grounds\n  artifacts: research:out\.md \(output\)\n  \d+ \S+ IN-PROGRESS'
+expectexit 0 strk show epic:demo/S1 --json
+stdout '"artifacts":\["research:ground\.md \(grounding\) — why it grounds","research:out\.md \(output\)"\]'
+expectexit 0 strk show epic:demo/S2
+! stdout 'artifacts:'
+expectexit 0 strk show epic:demo/S2 --json
+! stdout '"artifacts"'
+
+# (3) TC-ART-53: epic show prints each story's links right below that
+# story's line, and the epic's own after the criteria as before; --json
+# carries them as a `story_artifacts` array of `SID <line>` strings, the
+# `stories` array keeping one element per story.
+expectexit 0 strk link epic:demo research:home.md --role evidence
+expectexit 0 strk epic show demo
+stdout '(?s)  stories: S1 \[IN-PROGRESS\] linked story\n  artifacts: research:ground\.md \(grounding\) — why it grounds\n  artifacts: research:out\.md \(output\)\n  stories: S2 \[PLANNED\] bare story\n  stories: S3'
+stdout '^  artifacts: research:home\.md \(evidence\)$'
+expectexit 0 strk epic show demo --json
+stdout '"story_artifacts":\["S1 research:ground\.md \(grounding\) — why it grounds","S1 research:out\.md \(output\)"\]'
+stdout '"stories":\["S1 \[IN-PROGRESS\] linked story","S2 \[PLANNED\] bare story","S3 \[PLANNED\] finished story"\]'
+expectexit 0 strk epic create empty --goal 'no stories'
+expectexit 0 strk epic show empty --json
+stdout '"story_artifacts":\[\]'
+
+# (4) TC-ART-54: the reverse lookup names the story after the tasks and
+# epics, and --json carries a `stories` key; an unlinked side is `[]`, never
+# null (§6.1), which `tasks` and `epics` printed as null before.
+expectexit 0 strk link 1 research:out.md --role evidence
+expectexit 0 strk show research:out.md
+stdout '^  linked: #1:evidence epic:demo/S1:output$'
+expectexit 0 strk show research:out.md --json
+stdout '"stories":\["epic:demo/S1:output"\]'
+expectexit 0 strk show research:home.md --json
+stdout '"stories":\[\]'
+stdout '"tasks":\[\]'
+! stdout 'null'
+
+# (5) TC-ART-55: a story's `home` link is a live home to `link archive`.
+expectexit 0 strk link epic:demo/S2 research:done.md --role home
+expectexit 1 strk link archive research:done.md
+stderr 'live home for 1 entities'
+expectexit 0 strk link archive research:done.md --force
+expectexit 0 strk link unarchive research:done.md
+
+# (6) TC-ART-56: stale reads a story's links while the story is not DONE
+# or DISSOLVED, and prime's stale[] with it.
+expectexit 0 strk link epic:demo/S3 research:done.md --role output
+exec git add .
+exec git commit -q -m base
+exec cp .selftracked/dump.sql docs/research/ground.md
+exec cp .selftracked/dump.sql docs/research/done.md
+expectexit 0 strk stale
+stdout '^docs/research/ground\.md$'
+stdout '^docs/research/done\.md$'
+expectexit 0 strk prime --json
+stdout '"stale":\[[^]]*"docs/research/ground\.md"'
+stdout '"stale":\[[^]]*"docs/research/done\.md"'
+expectexit 0 strk unlink epic:demo/S2 research:done.md
+expectexit 0 strk story done demo S1 --commits 'legacy: fixture' --gate 'go test'
+expectexit 0 strk stale
+! stdout 'ground\.md'
+stdout '^docs/research/done\.md$'
+expectexit 0 strk story dissolve demo S3 --why 'superseded'
+expectexit 0 strk stale
+! stdout 'done\.md'
+
+expectexit 0 strk verify
+stdout '0 violation'

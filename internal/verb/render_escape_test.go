@@ -64,12 +64,17 @@ var escSeed = []string{
 		`'abc` + escControl + `def', 'worklog ` + rtlOverride + ` note')`,
 	`INSERT INTO artifacts (class, scope, relpath) VALUES ` +
 		`('` + escClass + `', '', 'zz` + rtlOverride + `-art.md')`,
-	`INSERT INTO epic_artifacts (epic, artifact, role) VALUES ('` + escEpic + `', 1, 'evidence')`,
+	`INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('` + escEpic + `', 1, 'evidence', ` +
+		`'epic ` + delControl + ` link')`,
+	`INSERT INTO story_artifacts (epic, story, artifact, role, note) VALUES ('` + escEpic + `', 'S1', 1, ` +
+		`'grounding', 'story ` + rtlOverride + ` link')`,
 	`INSERT INTO tasks (id, title, status, status_note, created_at, updated_at) VALUES ` +
 		`(1, 'fix` + rtlOverride + `gpj.exe', 'OPEN', 'note ` + escControl + ` here', ` +
 		`'2026-01-02T00:00:00Z', '2026-01-02T00:00:00Z')`,
 	`INSERT INTO tasks (id, title, status, created_at, updated_at) VALUES ` +
 		`(2, 'a lawful title > here', 'OPEN', '2026-01-02T00:00:00Z', '2026-01-02T00:00:00Z')`,
+	`INSERT INTO task_artifacts (task, artifact, role, note) VALUES (1, 1, 'evidence', ` +
+		`'task ` + escControl + ` link')`,
 	`INSERT INTO task_links (from_task, to_task, type, note) VALUES ` +
 		`(1, 2, 'relates', 'link ` + escControl + ` note')`,
 	`INSERT INTO events (at, entity, event, detail) VALUES ` +
@@ -160,9 +165,7 @@ func escWants(t *testing.T, argv []string, got string, want ...string) {
 
 // escNoRaw is the assertion the substrings cannot make: not one member of
 // the escaped set survived anywhere in the render. It is called only on
-// surfaces whose every stored span is in the rule's class — `show
-// epic:SLUG` composes its own `artifacts:` line in Go and is fork 2's
-// stated residue, so it is not one of them.
+// surfaces whose every stored span is in the rule's class.
 func escNoRaw(t *testing.T, argv []string, got string) {
 	t.Helper()
 
@@ -246,16 +249,15 @@ func TestEpicShowEscapesEverySection(t *testing.T) {
 	escWants(t, argv, got,
 		`epic:`+escEpic+` [ACTIVE] goal \u{202E} x`,
 		`created_at: 2026-01-02T00:00:00Z\u{1B}`,
-		`stories: S1 [PLANNED] story \u{202E} title`,
+		`stories: S1 [PLANNED] story \u{202E} title`+"\n"+
+			`  artifacts: `+escClass+`:zz\u{202E}-art.md (grounding) — story \u{202E} link`,
 		`criteria: 1 [open] criterion \u{202E} text`,
 		`artifacts: `+escClass+`:zz\u{202E}-art.md (evidence)`,
 		`worklog: 1 S1 IN-PROGRESS abc\u{1B}def worklog \u{202E} note`)
 	escNoRaw(t, argv, got)
 
-	// `show epic:SLUG` and `epic list` inherit sites 3 and 4 and nothing
-	// else: the artifacts list `show` prints is composed in Go by a
-	// different reader, which fork 2 leaves outside the rule and files as
-	// residue, so no blanket assertion runs on that surface.
+	// `show epic:SLUG` and `epic list` inherit sites 3 and 4; `show
+	// epic:SLUG`'s artifact lines are TestShowEscapesTheArtifactLines'.
 	for _, a := range [][]string{{"show", "epic:" + escEpic}, {"epic", "list"}} {
 		escWants(t, a, escRun(t, a...), `epic:`+escEpic+` [ACTIVE] goal \u{202E} x`)
 	}
@@ -263,10 +265,32 @@ func TestEpicShowEscapesEverySection(t *testing.T) {
 	escWants(t, argv, escRun(t, argv...), `created_at: 2026-01-02T00:00:00Z\u{1B}`)
 }
 
+// TestShowEscapesTheArtifactLines (TC-ART-57): the `artifacts:` lines `show`
+// prints for a task and an epic pass the text-mode escape whole, identifier
+// and link note alike. The text-mode amendment left this Go-composed list as
+// its residue while it carried identifiers only; `link-carries-a-note` then
+// appended the link's stored prose note, which §11.1 obliges to escape.
+func TestShowEscapesTheArtifactLines(t *testing.T) {
+	escTracker(t, escSeed...)
+	for _, c := range []struct {
+		argv []string
+		want string
+	}{
+		{[]string{"show", "#1"}, `artifacts: ` + escClass + `:zz\u{202E}-art.md (evidence) — task \u{1B} link`},
+		{[]string{"show", "epic:" + escEpic}, `artifacts: ` + escClass + `:zz\u{202E}-art.md (evidence) — epic \u{7F} link`},
+	} {
+		got := escRun(t, c.argv...)
+		escWants(t, c.argv, got, c.want)
+		escNoRaw(t, c.argv, got)
+	}
+}
+
 // TestShowStoryEscapesItsFieldsAndEpisodes (TC-STORY-113) is sites 5, 6 and
 // 7: the headline title, the `dod` field line — the one `LABEL: VALUE` field
 // schema v3 left the story, carrying the `U+007F` leg `produces` used to —
-// and the episode row's commits and note.
+// the story's artifact line with its link note (amendment
+// `link-and-show-take-a-story-reference`), and the episode row's commits and
+// note.
 func TestShowStoryEscapesItsFieldsAndEpisodes(t *testing.T) {
 	escTracker(t, escSeed...)
 	argv := []string{"show", "epic:" + escEpic + "/S1"}
@@ -274,6 +298,7 @@ func TestShowStoryEscapesItsFieldsAndEpisodes(t *testing.T) {
 	escWants(t, argv, got,
 		`epic:`+escEpic+`/S1 [PLANNED] story \u{202E} title`,
 		`dod: dod \u{1B} d \u{7F} e`,
+		`artifacts: `+escClass+`:zz\u{202E}-art.md (grounding) — story \u{202E} link`,
 		`1 2026-01-02 IN-PROGRESS abc\u{1B}def worklog \u{202E} note`)
 	escNoRaw(t, argv, got)
 }

@@ -153,7 +153,10 @@ func gitFailure(args []string, err error) error {
 }
 
 // activeArtifactPaths resolves every non-ephemeral, non-archived artifact
-// linked to non-terminal work to its repo-relative path.
+// linked to non-terminal work to its repo-relative path — a task not DONE,
+// WONT-DO or DUPLICATE, an epic not CLOSED or DISSOLVED, a story not DONE or
+// DISSOLVED (§6.2's `stale` row; amendment
+// `a-story-link-is-read-where-its-siblings-are`).
 //
 // The join happens in Go, through `rootedAtRepo` — the one base every
 // consumer of `path_dictionary.root` shares (§5.2, §7 R2) — rather than as
@@ -176,7 +179,9 @@ func activeArtifactPaths(ctx context.Context, db *sql.DB) (map[string]bool, erro
 			EXISTS (SELECT 1 FROM task_artifacts ta JOIN tasks t ON t.id = ta.task
 			        WHERE ta.artifact = a.id AND t.status NOT IN ('DONE','WONT-DO','DUPLICATE'))
 			OR EXISTS (SELECT 1 FROM epic_artifacts ea JOIN epics ep ON ep.slug = ea.epic
-			        WHERE ea.artifact = a.id AND ep.status NOT IN ('CLOSED','DISSOLVED')))`)
+			        WHERE ea.artifact = a.id AND ep.status NOT IN ('CLOSED','DISSOLVED'))
+			OR EXISTS (SELECT 1 FROM story_artifacts sa JOIN stories s ON s.epic = sa.epic AND s.id = sa.story
+			        WHERE sa.artifact = a.id AND s.status NOT IN ('DONE','DISSOLVED')))`)
 	if err != nil {
 		return nil, fmt.Errorf("stale: %w", err)
 	}

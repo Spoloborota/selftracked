@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 96, 2026-10-01.
+Revision 97, 2026-10-01.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1446,6 +1446,19 @@ show`'s composed lines agreeing with `show`. One e2e fixture carries all
 four, named for the lead id. No row is edited, deleted or reclassified.
 §13's totals move to 1918 cases across 29 section prefixes.
 
+Revision 97 carries the test obligations of batch B4 of task #344,
+amendments `link-and-show-take-a-story-reference` and
+`a-story-link-is-read-where-its-siblings-are`: seven `contract` rows,
+`TC-ART-51`..`TC-ART-57` — `link` and `unlink` on a story reference, the
+story's artifacts in `show` and under the story in `epic show`, the reverse
+lookup naming the story, the live-home guard and `stale` reading the story's
+links, and the text-mode escape of every `show` artifact line. Four rows
+are amended in place: `TC-OBS-115` gains the artifacts section beside
+`dod`, `TC-STORY-113` the story's artifact line among its escaped spans,
+and `TC-OBS-37` and `TC-ART-45` re-record `stale`'s selection with the
+story arm the amendment states. No row is deleted or reclassified. §13's totals move to 1925 cases across
+29 section prefixes.
+
 
 ## 1. How to read this document
 
@@ -2169,7 +2182,7 @@ flags naming a `stories` column get their own class representatives.
 | TC-STORY-110 | this reference §5.3.3 / default listings | char | cli | epic holding a DISSOLVED story → `list`, `epic list`, `epic show SLUG` → pin whether the DISSOLVED story appears | SS-21 |
 | TC-STORY-111 | E-STORY / Creation × the story-id ceiling | contract | unit | epic whose highest story number is already `S9223372036854775807` → `story add SLUG --title T` → exit 1, JSON code `ceiling`, and a composed message naming the epic, the saturated id, and that there is deliberately no big-integer story id; never the driver's account of `ddl.sql`'s `CHECK (id GLOB 'S[0-9]*')`, which the wrapped successor used to reach | spec:§4, §6.1 |
 | TC-STORY-112 | E-STORY / Attributes × `id` inside §4's int64 ceiling | contract | unit | the shared id predicate against the schema's own `CHECK (id GLOB 'S[0-9]*')`, whose `*` constrains nothing after the first digit: `S1` and `S9223372036854775807` accepted; `S1x` and `S1.5` — both admitted by the GLOB — refused, with `S0`, `S9223372036854775808`, a longer run of digits, a bare `S`, `V-1` and the empty string | spec:§4 |
-| TC-STORY-113 | E-STORY / `show <story-ref>` — sites 5, 6 and 7 | contract | cli | `title`, `dod` and an episode row's `commits` and `note` each render escaped across the four spans — `U+202E`, `U+001B` and `U+007F` between them, the `U+007F` leg riding in `dod` since schema v3 dropped `consumes`/`produces` (amendment `stories-link-their-artifacts`) — the labels, the story ref, the seq, the date and the state beside them byte-identical, and no member of the set surviving into the render | `#183`, `#198`, `spec:§11.1`, `spec:§6.2` |
+| TC-STORY-113 | E-STORY / `show <story-ref>` — sites 5, 6 and 7 | contract | cli | `title`, `dod`, an artifact line with its link note (amendment `link-and-show-take-a-story-reference`) and an episode row's `commits` and `note` each render escaped across the five spans — `U+202E`, `U+001B` and `U+007F` between them, the `U+007F` leg riding in `dod` since schema v3 dropped `consumes`/`produces` (amendment `stories-link-their-artifacts`) — the labels, the story ref, the seq, the date and the state beside them byte-identical, and no member of the set surviving into the render | `#183`, `#198`, `spec:§11.1`, `spec:§6.2` |
 | TC-STORY-114 | this reference §5.3.3 / `prime.epics_active[].stories.next` | contract | cli | ACTIVE epic with one READY story → `prime --json` → `stories.next` is `{"id":"S1","status":"READY"}`, and the digest's per-epic line carries the same id and status | spec:§11.1 |
 | TC-STORY-115 | this reference §5.3.3 / `stories.next` × no workable story | contract | cli | ACTIVE epic whose only stories are DONE and DISSOLVED → `prime --json` → the `stories` object carries **no `next` key at all** (absent, not `null`) and `notices[]` carries `no-workable-story` for that epic | spec:§11.1 |
 | TC-STORY-116 | this reference §5.3.3 / `stories.next` × the other direction | contract | cli | the same epic gains one PLANNED story → `prime --json` → the notice is gone **and** `next` is `{"id":"S…","status":"PLANNED"}`; two rows and never one, since one direction alone passes against a second, divergent predicate | spec:§11.1 |
@@ -2714,12 +2727,19 @@ time, R3 checks it) versus ephemeral (existence-exempt, `stale` ignores).
 | TC-ART-42 | this reference §6.1.2 / `show <ref>` | contract | cli | epic with linked artifacts → `epic show SLUG` and `epic show SLUG --json` → both carry the forward list in the same order | spec:§6.2 |
 | TC-ART-43 | this reference §6.1.2 / `stale` | contract | cli | git-changed files overlapping resolved non-ephemeral links of non-terminal work → `stale --since REF` → exactly the intersection, ordered path ASC, deterministic across runs | spec:§6.2 |
 | TC-ART-44 | this reference §6.1.2 / `stale` | contract | cli | git-changed file linked only through an ephemeral-class row → `stale --since REF` → not listed | spec:§6.2 |
-| TC-ART-45 | this reference §6.1.2 / `stale` | char | cli | one changed file linked from work in each terminal and non-terminal status of all three vocabularies → `stale` → pin which statuses the predicate selects | SS-50 |
+| TC-ART-45 | this reference §6.1.2 / `stale` | char | cli | one changed file linked from work in each terminal and non-terminal status of all three vocabularies — task, epic and story, the last selecting since amendment `a-story-link-is-read-where-its-siblings-are` → `stale` → pin which statuses the predicate selects; the story arm's statuses are asserted by `TC-ART-56` | SS-50 |
 | TC-ART-46 | this reference §6.1.2 / `stale` | char | cli | `stale` invoked bare → pin the `--since` default the verb applies | SS-42 |
 | TC-ART-47 | this reference §6.1.2 / `stale` | char | cli | `stale --quiet` with a non-empty and with an empty result → pin output and exit code | SS-29 |
 | TC-ART-48 | this reference §6.1.2 / `stale` | contract | cli | stale set larger than `prime_cap` → `prime` → `prime.stale[]` carries the same set, capped | spec:§11.1 |
 | TC-ART-49 | E-ART / Creation | contract | cli | registered class, file present → `link` over the full 2 × 3 matrix of the two glyphs §11.1 escapes (`<`, `&`) in a relpath, in a `class` and in a `scope` → the six exit 1 with a `usage` refusal naming **which** of the three fields carries the glyph, and each leaves the door's own trail empty — no `artifacts` row **and** no `events` row, the check running ahead of the write transaction; a plain dotted relpath in the same test still exits 0 and inserts its row (the control that keeps the refusal from becoming a grammar); and a glyph-bearing `artifacts` row planted through a crafted-dump `load` — §8.5's own door, the fixture route R17's rows use — is still `unlink`-able at exit 0, `unlink`, `link archive` and `link unarchive` getting past the shared parse so a legacy row stays removable by its own token | spec:§4, spec:§6.2, spec:§11.1, #208 |
 | TC-ART-50 | E-ART / Creation | contract | cli | `link --note` (amendment `link-carries-a-note`): two tasks link one ephemeral artifact with different notes, an epic links one artifact with the flag omitted and another with a note, and a task links one with `--note ""` → each `task_artifacts.note` and `epic_artifacts.note` holds its own call's text, empty for the omitted flag and for the empty value (the absent-flag sentinel); `artifacts.note` holds the **creating** call's text and is not rewritten by the second link, and is empty when created without one; the `link` event detail stays `role artifact`, the note absent; `show` text and `--json` print the noted line as `run:a.txt (run) — NOTE`, `epic show` prints its noted line the same way in text and `--json` and the un-noted lines bare; a whitespace-only `--note` is the given-but-blank `usage` refusal and a C0 character the control-character refusal, both at exit 1 with no `artifacts`, `task_artifacts` or `events` row written. Fail-before: on the tree of 283da1f `--note` is an undefined flag (exit 2) | spec:§6.2 `link` row, spec:§6.2 `show` row; #292, #344 |
+| TC-ART-51 | E-ART / Creation | contract | cli | `link epic:SLUG/SID` (amendment `link-and-show-take-a-story-reference`): the call writes a `story_artifacts` row carrying the role and the `--note` by `link-carries-a-note`'s rule, `artifacts.note` taken from the creating call, and an `events` row whose entity is the story's §4 token `epic:SLUG/SID` and whose detail is `role artifact`; a second link of the pair is the composed `constraint` refusal naming the story and the incumbent role; a missing file is `not-found` and an escaping relpath `containment`, as on a task; a reference naming no story, in a real or an absent epic, is `not-found` (`no story SID in epic "SLUG"`) and writes nothing; `unlink` deletes the row with its `unlink` event, and a repeat, or one naming no story, is `not-found`. Fail-before: on the tree of 2a5d8ec the first `link` is the `usage` refusal "links attach to tasks or epics" | spec:§6.2 `link` row; #292, #344 |
+| TC-ART-52 | E-ART / Creation | contract | cli | story with a `dod`, two links (one noted) and an episode → `show epic:SLUG/SID` prints the `dod` line, then one `  artifacts:` line per link in class → scope → relpath order in the task and epic lookups' form, then the episodes; `--json` carries the `artifacts` array; a story with no link prints no `artifacts:` line and carries no `artifacts` key | spec:§6.2 `show` row; #344 |
+| TC-ART-53 | E-ART / Creation | contract | cli | epic with a linked story, two unlinked stories and an epic-level link → `epic show` prints each of the story's links as `  artifacts: <line>` immediately below that story's `  stories:` line, and the epic's own link in its section after the criteria; `--json` carries `story_artifacts` as `SID <line>` strings in story then class → scope → relpath order, while `stories` keeps one element per story; an epic with no story link carries `"story_artifacts":[]` | spec:§6.2 `link` row (amendment `a-story-link-is-read-where-its-siblings-are`); #344 |
+| TC-ART-54 | E-ART / Creation | contract | cli | artifact linked to a task and a story, another to an epic alone → `show <artifact ref>` prints `linked: #N:role epic:SLUG/SID:role`, the story after the tasks and epics; `--json` carries a `stories` key, and every unlinked side — `stories`, `tasks` or `epics` — is `[]`, never `null` (§6.1) | spec:§6.2 `show` row, spec:§6.1; #344 |
+| TC-ART-55 | E-ART / live (`archived=0`), a `home` × `link archive <ref>` | contract | cli | artifact that is a story's `home` and no task's or epic's → `link archive <ref>` → the `live-home` refusal counting one entity; with `--force` → archived | spec:§6.2 `link` row (amendment `a-story-link-is-read-where-its-siblings-are`); #344 |
+| TC-ART-56 | this reference §6.1.2 / `stale` | contract | cli | one changed file linked from an IN-PROGRESS story, another from a PLANNED story → `stale` lists both and `prime --json`'s `stale[]` carries both; the IN-PROGRESS story closed DONE → its file drops out; the PLANNED story DISSOLVED → its file drops out | spec:§6.2 `stale` row; #344 |
+| TC-ART-57 | this reference §6.1.2 / `show <ref>` | contract | cli | a task, an epic and a story each linked with a link note carrying a member of §11.1's rendered-invisible set, and an artifact relpath carrying one → `show` on each prints its `artifacts:` line escaped whole, identifier and note alike, and no member survives raw; the `--json` arms of `show #1` and `show epic:SLUG/SID` carry the stored bytes (`TestJSONArmsCarryTheStoredBytes`). Fail-before: on the tree of 2a5d8ec the escaped `artifacts:` line is absent from `show #1`, `show epic:SLUG` and `show epic:SLUG/SID` | spec:§11.1, spec:§6.2 `show` row; #344 |
 
 ### 4.2 TC-ALINK — E-ALINK (the reference §6.2)
 
@@ -4072,7 +4092,7 @@ stated.
 | TC-OBS-112 | this reference §9 / `show <ref>` | contract | cli | task in status DUPLICATE → `show` names its canonical: the inline `dup-of:#NN` token in text and the `dup_of` key in `--json`, whose value is the `"#NN"` **string** §4 fixes for output and never the integer the import corpus takes as input | `spec:§4`, `spec:§6.2` (rev 3.86), #30 |
 | TC-OBS-113 | this reference §9 / `show <ref>` | contract | cli | a task in any non-DUPLICATE status → no `dup-of` token in text and **no `dup_of` key** in `--json`: the negative control without which the suite cannot tell a correct conditional from an unconditional one | `spec:§6.2` (rev 3.86), #30 |
 | TC-OBS-114 | this reference §9 / `show <ref>` | contract | cli | DUPLICATE task → `reopen`, which clears `dup_of` → the following `show` loses both the token and the key: the absence is as contractual as the presence, and this is the only path that produces it | `spec:§6.2` (rev 3.86), #30 |
-| TC-OBS-115 | this reference §9 / `show <ref>` | contract | cli | story carrying a `dod` → one `dod: VALUE` line and one `dod` key, text and `--json`, and no `consumes`/`produces` line or key: schema v3 dropped both columns (amendment `stories-link-their-artifacts`) | `spec:§6.2` (rev 3.86), #42 |
+| TC-OBS-115 | this reference §9 / `show <ref>` | contract | cli | story carrying a `dod` and one link → one `dod: VALUE` line and one `dod` key, then the story's `  artifacts:` section and its `artifacts` key, text and `--json`, and no `consumes`/`produces` line or key: schema v3 dropped both columns (amendment `stories-link-their-artifacts`) and a story's inputs and outputs are its links (amendment `link-and-show-take-a-story-reference`); a story with no link carries no `artifacts` key | `spec:§6.2` (rev 3.86), #42 |
 | TC-OBS-116 | this reference §9 / `show <ref>` | contract | cli | story with an empty `dod` → `edit … --consumes C` and `edit … --produces P` each refused `usage` before any write (`do not apply to a story`), and `show` then prints no field line and carries no field key — **absent** rather than present-and-empty (amendment `stories-link-their-artifacts`) | `spec:§6.2` (rev 3.86), #42 |
 | TC-OBS-117 | this reference §9 / `show <ref>` | contract | cli | story as a bare `story add` leaves it → no field lines, no field keys, and the episodes still render: the row that proves the change is byte-invisible on the common path, `TC-OBS-15` being its neighbour | `spec:§6.2` (rev 3.86), #42 |
 | TC-OBS-118 | this reference §9 / `show <ref>` | contract | cli | `dod` longer than §11.1's 1024-rune prose bound → `show` emits it whole in both modes, asserted on the FULL length and on the absence of the `…` clip marker; the `edit` event beside it still clips both operands at 40 runes | `spec:§6.2` (rev 3.86), `spec:§11.1`, #42 |
@@ -4115,7 +4135,7 @@ tracker and then verified — rather than by driving a verb.
 |---|---|---|---|---|---|
 | TC-OBS-35 | this reference §9 / `stale [--since REF] [--quiet]` | contract | cli | git-changed files ∩ resolved non-ephemeral artifact links of non-terminal work → only files satisfying **both** halves are reported | spec:§6.2 |
 | TC-OBS-36 | this reference §9 / `stale [--since REF] [--quiet]` | contract | cli | output ordered path ASC, deterministic across two runs on the same fixture | spec:§6.2 |
-| TC-OBS-37 | this reference §9 / `stale [--since REF] [--quiet]` | char | cli | which statuses "non-terminal work" selects is unstated across three vocabularies, LABEL included — pin the recorded selection: tasks NOT IN (DONE, WONT-DO, DUPLICATE) OR epics NOT IN (CLOSED, DISSOLVED), LABEL not excluded and stories playing no role, the whole predicate conjoined with `a.archived = 0` and shared verbatim by `prime`'s `stale[]` | SS-50, audit:second-pass §3 |
+| TC-OBS-37 | this reference §9 / `stale [--since REF] [--quiet]` | char | cli | which statuses "non-terminal work" selects is unstated across three vocabularies, LABEL included — pin the recorded selection: tasks NOT IN (DONE, WONT-DO, DUPLICATE) OR epics NOT IN (CLOSED, DISSOLVED) OR stories NOT IN (DONE, DISSOLVED), LABEL not excluded, the whole predicate conjoined with `a.archived = 0` and shared verbatim by `prime`'s `stale[]`; the story arm, asserted for IN-PROGRESS, PLANNED, DONE and DISSOLVED by `TC-ART-56`, is the one amendment `a-story-link-is-read-where-its-siblings-are` states in the `stale` row, re-recorded here from "stories playing no role", which held while no story could carry a link | SS-50, audit:second-pass §3 |
 | TC-OBS-38 | this reference §9 / `stale [--since REF] [--quiet]` | char | cli | the `--since` default when `stale` is invoked bare is unstated (the hook passes `--since HEAD` explicitly, which states the hook's choice) — pin the verb's, recorded as the same literal `HEAD`, the diff being `git diff --name-only HEAD` | SS-42, audit:first-pass §4 |
 | TC-OBS-39 | this reference §9 / `stale [--since REF] [--quiet]` | char | cli | `stale --quiet` semantics are stated only for `verify` — pin what `--quiet` suppresses and what it still prints | SS-29 |
 | TC-OBS-40 | this reference §9 / `criteria check SLUG` | contract | cli | epic with two runnable criteria, the first failing → the run **stops at the first failure** and the second is not executed | spec:§6.2 |
@@ -4738,8 +4758,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 96: **1918 cases** across 29 section prefixes —
-`contract` 1690, `char` 175, `regression` 53, and no `pending` row left.
+As of revision 97: **1925 cases** across 29 section prefixes —
+`contract` 1697, `char` 175, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4749,7 +4769,7 @@ As of revision 96: **1918 cases** across 29 section prefixes —
 | TC-WLOG | 54 | TC-SKIP | 23 |
 | TC-TASK | 209 | TC-HOOKS | 59 |
 | TC-TLINK | 46 | TC-SCAF | 63 |
-| TC-ART | 50 | TC-PAIR | 56 |
+| TC-ART | 57 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
 | TC-META | 63 | TC-OBS | 170 |

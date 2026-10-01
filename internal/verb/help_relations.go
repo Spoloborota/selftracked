@@ -75,28 +75,34 @@ var helpLink = cli.Help{
 	Args: []cli.Arg{
 		{
 			Name:  argTarget + " | archive | unarchive",
-			Gloss: "the task or epic to attach to, or the word that picks the archive form",
+			Gloss: "the task, epic or story to attach to, or the word that picks the archive form",
 		},
 		{Name: argArtifact, Gloss: glossArtifact},
 	},
 	Synopses: []string{
-		"link <id|epic:SLUG> <class[@scope]:relpath> --role R [--note N] [--json]",
+		"link <id|epic:SLUG|epic:SLUG/SID> <class[@scope]:relpath> --role R [--note N] [--json]",
 		"link archive <artifact-ref> [--force] [--json]",
 		"link unarchive <artifact-ref> [--json]",
 	},
 	Notes: "  The first argument decides the form: the words archive and unarchive are\n" +
 		"  never a reference. --role is required by the first form and refused by\n" +
 		"  the other two; --force is accepted only by link archive, where it archives\n" +
-		"  an artifact that is still a task's or an epic's home.\n" +
+		"  an artifact that is still a task's, an epic's or a story's home.\n" +
 		"  --note is optional on the first form and refused by the other two: free\n" +
 		"  prose about the link, which show prints after the role. It is also kept\n" +
 		"  on the artifact when this call registers it; an artifact already\n" +
 		"  registered keeps its own note.\n" +
+		"  A story's inputs and outputs are links on the story (epic:SLUG/SID):\n" +
+		"  inputs grounding, origin-research, evidence; outputs output, report, adr.\n" +
 		"  roles: " + strings.Join(linkRoles, ", ") + "\n",
 	Examples: []cli.Example{
 		{
 			Cmd: "strk link 14 " + exampleArtifact + " --role evidence",
 			Out: "linked 14 " + exampleArtifact + " (evidence)",
+		},
+		{
+			Cmd: "strk link epic:plugin-distribution/S3 " + exampleArtifact + " --role grounding",
+			Out: "linked epic:plugin-distribution/S3 " + exampleArtifact + " (grounding)",
 		},
 		{
 			Cmd: "strk link archive research:2026-01-01-superseded.md --force",
@@ -110,7 +116,7 @@ var helpLink = cli.Help{
 }
 
 var helpUnlink = cli.Help{
-	Summary: "detach an artifact from a task or epic",
+	Summary: "detach an artifact from a task, epic or story",
 	Group:   cli.GroupWrite,
 	Writes:  cli.WritesYes,
 	What:    "removes the link row; the artifact row stays",
