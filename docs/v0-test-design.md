@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 99, 2026-10-01.
+Revision 100, 2026-10-01.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1479,6 +1479,17 @@ amendment `the-contract-says-when-a-link-is-made`: two `contract` rows —
 unchanged signature; `TC-SCAF-64`, the generated skill file pointing at
 the contract's two lines that carry the rule. No row is edited, deleted or
 reclassified. §13's totals move to 1931 cases across 29 section prefixes.
+
+Revision 100 carries the test obligations of task #345, amendment
+`the-schema-section-is-gated`: four `contract` rows, `TC-OBS-171`..
+`TC-OBS-174` — the schema-fence step's section-scoped extraction, its
+line comparison with comments removed, its literal-tracking comment pass,
+and its fail-closed refusals with the not-compared note — all driven by
+the step's own red fixture, `scripts/check-schema-fence-fixture.sh`, which
+`make gates` runs before the step. One row is amended in place:
+`TC-META-42` says which wording it pins against, that wording having left
+§5 with this amendment. No row is deleted or reclassified. §13's totals
+move to 1935 cases across 29 section prefixes.
 
 
 ## 1. How to read this document
@@ -2982,7 +2993,7 @@ produces.
 | TC-META-39 | E-META / Creation | contract | cli | dump carrying an unknown key whose name is long and hostile → `load` → the refusal bounds the dump-supplied text, this door being the stated security boundary | spec:§8.5, #129 |
 | TC-META-40 | E-META / Lifetime | contract | cli | crafted dump carrying an `active_verb` row → `load` → refused at the door, the incumbent database untouched and no row admitted to outlive a transaction; the security-posture half of the pair, re-pointed at the amended contract when #129 landed — and on the length dimension the unknown-key text the door echoes is now bounded by the refusal itself, no longer only by §8.5's step-3 caps, the capped `sqlite3_limit` values of the load posture this reference §10.2 step 3 tabulates | #129, spec:§8.5, audit:second-pass §2.4 |
 | TC-META-41 | E-META / Creation | contract | cli | older database → migration to DDL(N) → `PRAGMA user_version` is N and `meta.schema_version` mirrors it | spec:§3.1, spec:§8.6 |
-| TC-META-42 | E-META / Deletion | char | unit | ACTIVE epic meeting the close gate → `epic close` → `active_verb` is deleted inside the transaction; pin that no BEFORE DELETE trigger covers `meta`, against the literal "every other table" reading | T-1 |
+| TC-META-42 | E-META / Deletion | char | unit | ACTIVE epic meeting the close gate → `epic close` → `active_verb` is deleted inside the transaction; pin that no BEFORE DELETE trigger covers `meta`, against the literal "every other table" reading of the shorthand §5 carried until amendment `the-schema-section-is-gated` wrote the triggers out | T-1 |
 | TC-META-43 | E-META / `active_verb` absent × `epic close` begins | contract | unit | no `active_verb` row → `epic close` starts → the key is present with value `'epic-close'` inside the transaction | spec:§5, spec:§5.1 |
 | TC-META-44 | E-META / `active_verb` absent × `epic close` commits | contract | unit | no `active_verb` row → no close transaction commits without having written the key first; the cell is `n/a` by construction | spec:§5.1 |
 | TC-META-45 | E-META / `active_verb` absent × crash mid-close | contract | cli | no `active_verb` row → process killed before any close began → the key is still absent, nothing to roll back | spec:§5.1 |
@@ -4268,6 +4279,10 @@ cases assert determinism and diff shape.
 | TC-OBS-162 | this reference §16 / `make gates` — the settings-fence step | contract | cli | the step **fails closed**: an absent marker, a marker occurring more than once, a marker not followed by a fence, a fence never closed, a body that is not valid JSON, a template or golden that is not valid JSON, the member absent from any of the three copies, an absent file and an **empty table** are each a separate named failure at exit 1 — never a skip and never a silent match | spec:§16, `#262` |
 | TC-OBS-163 | this reference §16 / `make gates` — the settings-fence step | contract | cli | the step **names what it does not compare**: this repository's own `.claude/settings.json`, which the installed-copy step names as the pair that must stay unguarded, and the `permissions` object, whose contract is §7's R18 — the note printed on every run, green or red; the step is **one step inside** `make gates`, so the target's exit code is not a fence verdict | spec:§16, `#262` |
 | TC-OBS-164 | this reference §9 / a write verb — the pre-write divergence check's read transaction, amendment `the-pre-write-divergence-check-reads-from-one-instant` | contract | unit | the cost bound that keeps the amendment off every ordinary write's hot path: with a sidecar that MATCHES the tracked dump's hash — the common case of every write verb — `divergenceCore` returns after two file reads and a hash compare, touching no database at all, so no `BEGIN` is taken and a second process's `OpenWrite` commit runs to completion during the whole check without waiting and without BUSY. The row exists so a later refactor cannot hoist the transaction out of the mismatch branch and put a SHARED lock ahead of every write, which is the one place §3.1's read-side rule would cost something at this repository's scale | spec:§3.1, spec:§8.4; #217 |
+| TC-OBS-171 | this reference §16 / `make gates` — the schema-fence step | contract | cli | the heading `## 5. Data model` occurring exactly once opens the section, which ends at the next line beginning `## `; every fenced block in it opened by a line that is exactly three backticks and `sql` is taken in document order, a block opened by another fence line being walked to its closing fence and left out, as is a block standing past the section; the bodies concatenated are compared with the **whole** of `internal/schema/ddl.sql`; identity exits 0 naming the number of blocks taken (amendment `the-schema-section-is-gated`) | spec:§16, `#345` |
+| TC-OBS-172 | this reference §16 / `make gates` — the schema-fence step | contract | cli | the comparison is **over lines with comments removed, and tolerates nothing else**: a difference in `--` comments alone, on either side, exits 0; a one-character difference in a statement, a statement present on one side only (each direction), two statements exchanged and a changed indentation each exit non-zero naming both paths and the first differing line of each with its line number, or that one side has no further line | spec:§16, `#345` |
+| TC-OBS-173 | this reference §16 / `make gates` — the schema-fence step | contract | cli | the comment pass is **one pass that tracks single-quoted literals**: a difference standing after a `--` inside a string literal exits non-zero — the literal is content, so cutting the line at the dashes would miss it — while an apostrophe inside a comment and a doubled quote inside a literal leave identity green; a literal never closed is a named failure | spec:§16, `#345` |
+| TC-OBS-174 | this reference §16 / `make gates` — the schema-fence step | contract | cli | the step **fails closed and names what it does not compare**: an absent heading, a heading occurring twice, a section holding no `sql` block, a fence never closed inside the section and each of the two files missing in turn are each a separate named failure at a non-zero exit; every run, green or red, prints that comments are not compared | spec:§16, `#345` |
 
 ### 8.5 TC-OBS — the reading rules (the reference §9.1)
 
@@ -4785,8 +4800,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 99: **1931 cases** across 29 section prefixes —
-`contract` 1703, `char` 175, `regression` 53, and no `pending` row left.
+As of revision 100: **1935 cases** across 29 section prefixes —
+`contract` 1707, `char` 175, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4799,7 +4814,7 @@ As of revision 99: **1931 cases** across 29 section prefixes —
 | TC-ART | 57 | TC-PAIR | 56 |
 | TC-ALINK | 24 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
-| TC-META | 63 | TC-OBS | 170 |
+| TC-META | 63 | TC-OBS | 174 |
 | TC-EVENT | 50 | TC-IMP | 132 |
 | TC-SEQ | 14 | TC-LOAD | 39 |
 | TC-INST | 33 | TC-MIG | 16 |

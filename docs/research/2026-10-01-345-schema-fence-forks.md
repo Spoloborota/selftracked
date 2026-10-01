@@ -184,3 +184,30 @@ over lines narrows the registered "normalised statement comparison"; the
 fence line is walked and left out, and says the literal-tracking pass runs
 over the whole text; the follow-up for task #394 names the two narrative
 passages beside the two register entries.
+
+## Verification of the gate
+
+An independent fresh-context verifier checked the uncommitted gate — the
+script, its fixture, the `Makefile` target and the test-design rows —
+against the §16 bullet clause by clause: PASS with two minor findings.
+Twelve mutations on scratch copies of the two real texts behaved as the
+bullet states: a changed character, a deleted trigger, two triggers
+exchanged, one extra space of indentation, a change after `--` inside the
+literal, a block added inside the section, an absent or doubled heading,
+an unclosed fence and a missing file each turned the gate red naming the
+place; a changed comment and a block added past the section left it green.
+Against the specification as it stood one commit before the amendment the
+gate is red, naming the first abbreviated trigger. Four sabotaged copies
+of the gate — always green, blind to literals, trimming indentation,
+blind to the section's end — each failed the fixture at the case written
+for it.
+
+The findings, both taken: a comment in the script said a CRLF copy goes
+red while the code trims a carriage return as trailing whitespace, which
+is what the bullet's words decide — the comment now says so; and the
+fixture now asserts the not-compared note on every red run, which
+`TC-OBS-174` claims.
+
+One reading goes to the later FULL round: a CRLF copy of either text
+compares equal to an LF one, where the two sibling gates, comparing bytes,
+turn red.

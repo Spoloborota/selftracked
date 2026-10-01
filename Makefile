@@ -144,6 +144,18 @@ check-settings-fence: ## Fail when a settings member section 11.1 or 11.4 quotes
 	./scripts/check-settings-fence-fixture.sh
 	python3 scripts/check-settings-fence.py
 
+# The fixture first, then the check, for the reason above. This gate holds
+# the SQL section 5 quotes to internal/schema/ddl.sql, the file that calls
+# itself verbatim from it: comments are removed, because the file's are
+# frozen with its schema version while the section's take every amendment's
+# reasons, and what remains is compared line by line. The fixture
+# synthesizes its own scratch tree — no tracked file is read, written or
+# diffed, and the gate itself writes no file at all.
+.PHONY: check-schema-fence
+check-schema-fence: ## Fail when the SQL section 5 quotes differs from internal/schema/ddl.sql
+	./scripts/check-schema-fence-fixture.sh
+	python3 scripts/check-schema-fence.py
+
 # The fixture first, then the check, for the reason above: a check nobody is
 # obliged to run is not a gate, and this one was exactly that until it joined
 # the target. The fixture builds its own scratch git work tree — no tracked
@@ -178,7 +190,7 @@ probe-gofix: ## Re-prove the undocumented `go fix -diff` exit-code behaviour
 # SessionStart hook run bin/strk off PATH, and a gates run is the
 # natural moment the working binary must match the code it just proved.
 .PHONY: gates
-gates: build vet test lint fix-check vuln check-pins check-copies check-hook-fence check-settings-fence check-doc-links check-test-design test-e2e binaries ## Everything a stage close needs
+gates: build vet test lint fix-check vuln check-pins check-copies check-hook-fence check-settings-fence check-schema-fence check-doc-links check-test-design test-e2e binaries ## Everything a stage close needs
 
 .PHONY: clean
 clean: ## Remove build output
