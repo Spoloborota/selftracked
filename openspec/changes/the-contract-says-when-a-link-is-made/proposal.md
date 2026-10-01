@@ -179,7 +179,9 @@ the skill, so every Before is the text those files carry today. This
 proposal rides **no** schema version: the pack's bump to 3 carries no edit
 from it.
 
-**ACCEPTED 2026-09-08; not yet applied**. Corrected by R5
+**ACCEPTED 2026-09-08; applied** (the code in batch B6 of task #344,
+2026-10-01; the when-rule clauses sit in the two help pages' notes, the
+usage string being the §6.2 signature since spec 3.146). Corrected by R5
 on 2026-09-16 under that ratification.
 
 ## Ratification

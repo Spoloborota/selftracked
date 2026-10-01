@@ -179,6 +179,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		{"#55", "SKILL.md", "the branch names the drift rule", "is the drift rule below"},
 		{"#55", "SKILL.md", "the drift rule is scoped to work in progress", "discovered while a story is in progress"},
 		{"#55", "SKILL.md", "the drift rule names the branch", "step 3's classification"},
+		{"#344", "SKILL.md", "the skill points at the when-rule", "`rel` and `set-status` lines say WHEN"},
 		{"INV-415", "AGENTS.md", "AGENTS points at prime", "strk prime --json"},
 		{"INV-415", "AGENTS.md", "AGENTS points at the rule/verbs", "Change state only through verbs"},
 		{"INV-404", "work/README.md", "opt-in class runbook", "`runbook`"},

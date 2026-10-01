@@ -38,7 +38,9 @@ description: The selftracked working loop — how to prime, refine the backlog, 
    refuse with `{"code":"terminal"}`, exit 1. Do not re-shape the write
    until you have read PROMPT.md's "When a verb refuses because the epic
    is closed": it holds the closed list of what stays open after a close,
-   and that list has one home.
+   and that list has one home. The contract's `rel` and `set-status`
+   lines say WHEN a link or a DUPLICATE is recorded; read them before
+   writing "after #NNN" or "same as #N" into a note.
 4. **Execute:** `story start` → do the work → commit with `#NN` and/or the
    epic slug in the message → `story done --commits … --gate …`. Run the
    gate, read its exit code, and only then — in a separate command — run

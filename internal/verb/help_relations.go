@@ -21,6 +21,13 @@ var helpRelAdd = cli.Help{
 		},
 		{Name: argID, Gloss: glossRelTo},
 	},
+	// The when-rule (amendment `the-contract-says-when-a-link-is-made`): the
+	// page says when the edge is the thing to write, where PROMPT.md's `rel`
+	// line says it for the contract.
+	Notes: "  depends is ordering: the first id stays off ready until the second is\n" +
+		"  finished. Record ordering between tasks as this edge, never as\n" +
+		"  \"after #14\" prose in a note. relates is context with no ordering;\n" +
+		"  supersedes means the newer task replaces the older one's intent.\n",
 	Examples: []cli.Example{
 		{Cmd: `strk rel add 15 depends 14 --note "needs the audit first"`, Out: "#15 depends #14"},
 	},

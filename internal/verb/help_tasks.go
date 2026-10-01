@@ -65,13 +65,18 @@ var helpSetStatus = cli.Help{
 		{Name: argID, Gloss: glossID},
 		{Name: "<STATUS>", Gloss: "the status to move to; PROMPT.md holds the legal transitions"},
 	},
+	// The last sentence is the when-rule (amendment
+	// `the-contract-says-when-a-link-is-made`), where PROMPT.md's `set-status`
+	// line says it for the contract.
 	Notes: "  DONE and WONT-DO need --note, and so does leaving IN-REVIEW (the owner's\n" +
 		"  verdict). DUPLICATE needs --dup-of naming an older task. A terminal task\n" +
-		"  goes back to OPEN through reopen, not set-status.\n",
+		"  goes back to OPEN through reopen, not set-status. A task that restates an\n" +
+		"  older open task is DUPLICATE --dup-of <older>, recorded when it is found,\n" +
+		"  never a note reading \"same as #14\".\n",
 	Examples: []cli.Example{
 		{Cmd: "strk set-status 14 OPEN", Out: "#14 NEEDS-TRIAGE -> OPEN"},
 		{Cmd: `strk set-status 14 DONE --note "shipped in a1b2c3d"`, Out: "#14 OPEN -> DONE"},
-		{Cmd: `strk set-status 16 DUPLICATE --dup-of 14 --note "same as #14"`, Out: "#16 OPEN -> DUPLICATE"},
+		{Cmd: "strk set-status 16 DUPLICATE --dup-of 14", Out: "#16 OPEN -> DUPLICATE"},
 	},
 }
 

@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 98, 2026-10-01.
+Revision 99, 2026-10-01.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1471,6 +1471,14 @@ task carries no epic and nothing else: `TC-TASK-199`, `TC-TASK-200`,
 `TC-ART-12`, `TC-ALINK-19`, `TC-ALINK-20`, `TC-DIM-26`, `TC-DIM-36` and
 `TC-DIM-37`. No row is deleted or reclassified. §13's totals move to 1929
 cases across 29 section prefixes.
+
+Revision 99 carries the test obligations of batch B6 of task #344,
+amendment `the-contract-says-when-a-link-is-made`: two `contract` rows —
+`TC-HELP-13`, the `rel add` and `set-status` help pages stating when a
+`depends` edge and a `DUPLICATE` are recorded, as page prose under an
+unchanged signature; `TC-SCAF-64`, the generated skill file pointing at
+the contract's two lines that carry the rule. No row is edited, deleted or
+reclassified. §13's totals move to 1931 cases across 29 section prefixes.
 
 
 ## 1. How to read this document
@@ -3624,6 +3632,7 @@ one-byte difference, the comparison having no tolerance.
 | TC-SCAF-61 | `E-SCAFFOLD / .claude/settings.json × SessionStart — no state starts the stream with a brace` | contract | cli | the first byte of stdout across six states — gate active and gate inactive × healthy `prime`, missing DB, and irreconcilable — is never `{`. The one row that pins the delivery contract itself rather than a branch's wording, and the one that goes red if a future branch reintroduces a JSON object | spec:§11.1, `#233` |
 | TC-SCAF-62 | `E-SCAFFOLD / .claude/settings.json × SessionStart — a refusal never reaches stdout` | contract | cli | the tracker's database and dump both removed so `prime` refuses with its coded error object → that object appears on **stderr** and stdout carries no `{`; the hook's `2>/dev/null` is what keeps it there. Without this row the brace-free guarantee holds only for the digest and not for the refusal path that shares the same branch; driven by a direct `strk prime` in the fixture, not by `sessionstart`, whose `2>/dev/null` is the very redirection under test | spec:§6.1, spec:§11.1, `#233` |
 | TC-SCAF-63 | `E-SCAFFOLD / .claude/settings.json × SessionStart — divergence survives the channel change` | contract | cli | a present database whose tracked dump has moved under it → exit 0, the digest's `dump_divergence: stop and reconcile before working` line **and** its `recoveries:` and `selecting test:` lines, and no fall through to `load` or the failure branch (INV-455). The JSON flag was one boolean; the row exists because the digest states it in prose and a channel change must not lose §8.4's two-direction recipe | spec:§8.4, spec:§11.1, `#233` |
+| TC-SCAF-64 | `E-SCAFFOLD / field 2 (skill file)` | contract | unit | the generated skill file's step 3 sends the reader to the contract's `rel` and `set-status` lines for WHEN a link or a DUPLICATE is recorded, before `after #NNN` or `same as #N` goes into a note — asserted on the whitespace-normalised fragment, so a paraphrase cannot ride a regenerated golden (amendment `the-contract-says-when-a-link-is-made`) | `spec:§11.3`, `#344` |
 
 ### 5.8 TC-PAIR — the derived pair (the reference §7.8)
 
@@ -3871,6 +3880,7 @@ with a §6.2 `Summary` cell.
 | TC-HELP-10 | spec §6.1 / the help surface | contract | cli | `strk help epic`, `strk epic help` and `strk epic --help` print the epic subverb index, exit 0; `strk epic` with no subverb prints the same index to stdout and is a `usage` refusal at exit 2 | spec:§6.1 |
 | TC-HELP-11 | spec §6.1 / the help surface | contract | unit | every dispatcher `usage` refusal carries a hint; every hint is at most 120 bytes, one `strk` command or one repository-relative filename, and echoes no token that resolved to no registered name | spec:§6.1 |
 | TC-HELP-12 | spec §6.1 / the help surface | contract | unit | the root page's summary for every sub equals the summary the registry declares for it | spec:§6.1 |
+| TC-HELP-13 | `#344` — the `rel add` and `set-status` pages / the when-rule | contract | unit | `strk help rel add` names `depends` as ordering and the `after #NN` prose it replaces; `strk help set-status` names `DUPLICATE --dup-of <older>` as the answer to a restated task and the `same as #NN` note it replaces; on both the signature line stays the §6.2 signature, the rule being page prose, and no example writes the prose the rule names (amendment `the-contract-says-when-a-link-is-made`) | `spec:§6.1`, `#344` |
 
 ## 7. Orthogonal dimensions — the pairwise plan
 
@@ -4775,8 +4785,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 98: **1929 cases** across 29 section prefixes —
-`contract` 1701, `char` 175, `regression` 53, and no `pending` row left.
+As of revision 99: **1931 cases** across 29 section prefixes —
+`contract` 1703, `char` 175, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4785,7 +4795,7 @@ As of revision 98: **1929 cases** across 29 section prefixes —
 | TC-STORY | 121 | TC-SIDE | 55 |
 | TC-WLOG | 54 | TC-SKIP | 23 |
 | TC-TASK | 212 | TC-HOOKS | 59 |
-| TC-TLINK | 46 | TC-SCAF | 63 |
+| TC-TLINK | 46 | TC-SCAF | 64 |
 | TC-ART | 57 | TC-PAIR | 56 |
 | TC-ALINK | 24 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
@@ -4794,7 +4804,7 @@ As of revision 98: **1929 cases** across 29 section prefixes —
 | TC-SEQ | 14 | TC-LOAD | 39 |
 | TC-INST | 33 | TC-MIG | 16 |
 | TC-REG | 53 | TC-SW | 21 |
-| TC-HELP | 12 | | |
+| TC-HELP | 13 | | |
 
 The `pending` class is EMPTY as of revision 16: every routed amendment task
 it traced to has landed (#132 landed, its five rows now `contract`; #133

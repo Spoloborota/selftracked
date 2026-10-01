@@ -236,13 +236,22 @@ The catalog, with signatures:
   - `set-status <id> <STATUS> [--note N] [--dup-of <id>]` — targets are the
     task statuses below; every `set-status` call REWRITES the status
     note, so pass `--note` (superseded notes survive in the events
-    trail).
+    trail). When a task turns out to restate an OLDER open task, say so
+    at the moment of discovery — `set-status <newer> DUPLICATE --dup-of
+    <older>`, never a note reading `same as #N`. The canonical is
+    always the older task; `reopen` clears the status and the link.
   - `reopen <id> --why TEXT` · `park <id> --why TEXT` · `unpark <id>`
   - `ready [--epic SLUG]` · `show <ref>` (exactly one reference) ·
     `list [--status S] [--epic SLUG] [--parked] [--labels]`
 - **Relations & artifacts:**
   - `rel add <id> <depends|relates|supersedes> <id> [--note N]` ·
-    `rel rm <id> <type> <id>` · `rel tree <id>` · `rel cycles`
+    `rel rm <id> <type> <id>` · `rel tree <id>` · `rel cycles` — the
+    type says which fact is recorded. `depends` is ORDERING: the first
+    id cannot start until the second closes, and `v_ready` honours it,
+    so ordering between tasks is this edge and never `after #NNN` prose
+    in a note. `relates` is context with no ordering. `supersedes`
+    means the newer task replaces the older one's intent; the older is
+    then closed `WONT-DO` or `DONE` in the same pass.
   - `link <id|epic:SLUG|epic:SLUG/SID> <class[@scope]:relpath> --role R
     [--note N]` ·
     `link archive|unarchive <artifact-ref> [--force]` ·
@@ -298,7 +307,7 @@ no config file.
   the triage queue) · `DONE` (note = what closed it) · `WONT-DO` (note =
   the reopen trigger) · `DUPLICATE` (requires `--dup-of` naming the
   canonical, which must be an OLDER task — a duplicate never points
-  forward) · `LABEL` (reserved marker; no lifecycle). Transitions are
+  forward; when to reach for it is on the `set-status` line above) · `LABEL` (reserved marker; no lifecycle). Transitions are
   matrix-checked: terminal→OPEN is `reopen`'s job, any transition clears
   `parked`, and any exit from `IN-REVIEW` requires `--note` carrying the
   owner's verdict.
