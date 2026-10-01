@@ -69,6 +69,9 @@ terminal, 4 open, 1 awaiting signature.
 | awaiting the owner's signature (nominated residue) | 1 | V2-3 |
 | open, waiting for the owner's word | 4 | S-3, S-8, NB-1, NB-2 |
 
+The last two lines are the state at the closure commit; the five rows
+were signed on 2026-10-01 (see State of the round).
+
 ## The fix batches
 
 Each was committed by the orchestrator after `make gates` and
@@ -237,7 +240,8 @@ Fixed and verified:
 - S-7: a comment narrating a measurement now cites the document that
   holds it (B3).
 
-Waiting for the owner:
+Waiting for the owner at the closure commit (signed 2026-10-01, see
+State of the round):
 
 - S-3 — refuted, waiting. First upheld, with a fix narrowing the gate's
   trim of trailing whitespace to space, tab and carriage return. The
@@ -417,9 +421,27 @@ document. Gate K-1 was re-run after every batch and on the final tree.
 
 ## State of the round
 
-The ledger stays open. Five rows wait for the owner: S-3, S-8, NB-1 and
-NB-2 (the owner's word) and V2-3 (the owner's signature on a nominated
-residue). Everything else is terminal. Exit family: pending those five.
+At the closure commit the ledger stayed open: five rows waited for the
+owner, S-3, S-8, NB-1 and NB-2 (the owner's word) and V2-3 (the owner's
+signature on a nominated residue), everything else terminal.
+
+**Signed 2026-10-01.** The owner ruled on each waiting row separately,
+after a fresh researcher had attacked the session's recommendation on
+each (`docs/research/2026-10-01-397-waiting-rows-rulings.md`):
+
+- S-3 — refused, signed: the code is not changed; what section 16 means
+  by whitespace stays a spec-delta candidate.
+- S-8 — out of scope, signed: the line joins task #396's list.
+- NB-1, NB-2 — out of scope, signed: the `epic:` token needs no change;
+  task #399 is filed for the `parked:` text and for the path root
+  `paths ls` prints raw, a site the attack found.
+- V2-3 — accepted residue, signed, and fixed outside the round by task
+  #398 (`c149976`): case 17 of the gate's fixture; a gate whose echo is
+  reverted to raw makes the fixture exit 1.
+
+The recount: 83 rows, 83 terminal. The ledger is closed. Exit family:
+residual-risk close — the stop rule's limits were reached with the
+verdict streak met, and the one nominated row was ratified.
 
 ## Limits of this round
 
