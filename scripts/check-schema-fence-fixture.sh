@@ -267,9 +267,27 @@ restore
 plant_doc 's/^```text$/```sqlite/'
 expect_green "a block whose opener only begins with the sql one"
 
+# 17. A differing line that carries an escape character and a bidirectional
+#     override: the gate echoes that line to a terminal or a log, so it
+#     shows each such rune as its escape and never raw. The two runes come
+#     from printf, so this file holds neither.
+restore
+esc="$(printf '\033')"
+rlo="$(printf '\342\200\256')"
+plant_doc "s/id INTEGER PRIMARY KEY/id INTEGER PRIMARY KEY ${esc}[31m${rlo}/"
+expect_red "a differing line carrying non-printable runes" "differ; first differing line"
+case "$out" in
+  *'\x1b[31m\u202e'*) ;;
+  *) fail "the echoed line must show an escape character and a bidirectional override as their escapes:
+$out" ;;
+esac
+case "$out" in
+  *"$esc"* | *"$rlo"*) fail "the echoed line must not carry a non-printable rune raw" ;;
+esac
+
 # The untouched pair is green again: the cases above planted, they did not
 # leave the gate red for a reason of their own.
 restore
 expect_green "the restored scratch tree"
 
-echo "$name: identity exits 0 and so do a difference in comments alone, an exact sql opener inside a block of another kind, a closing fence with trailing spaces and a tab, a DDL file with CRLF line ends and a block whose opener only begins with the sql one; a one-character difference in a statement, a difference after -- inside a string literal, a statement on one side only (each direction), two statements exchanged, a changed indentation, an unclosed string literal, an absent heading, a doubled heading, a section with no sql block, an unclosed fence and each file missing in turn each exit non-zero naming the failure"
+echo "$name: identity exits 0 and so do a difference in comments alone, an exact sql opener inside a block of another kind, a closing fence with trailing spaces and a tab, a DDL file with CRLF line ends and a block whose opener only begins with the sql one; a one-character difference in a statement, a difference after -- inside a string literal, a statement on one side only (each direction), two statements exchanged, a changed indentation, an unclosed string literal, an absent heading, a doubled heading, a section with no sql block, an unclosed fence and each file missing in turn each exit non-zero naming the failure; a differing line carrying non-printable runes is echoed with each shown as its escape"
