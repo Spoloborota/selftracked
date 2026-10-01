@@ -49,7 +49,9 @@ const binaryName = "strk"
 // naive "is it printable" test would refuse with them — U+0080 is a C1
 // control that §8.1 does not name, and U+2028 is a line separator that the
 // one-line dump grammar tolerates because SQLite's parser does not treat it
-// as one.
+// as one. U+202E sits outside that boundary on purpose: a bidi override every
+// write door admits, carried here so a scenario can assert a render escape
+// without the override itself sitting in a tracked fixture.
 //
 // Every byte is written as an ESCAPE rather than pasted in: a control
 // character sitting in a tracked source file is invisible to the reader and
@@ -63,6 +65,7 @@ var runeVars = []string{
 	"OK_TILDE=~",    // 0x7e \u2014 stored, the last rune below DEL
 	"OK_C1=\u0080",  // U+0080 \u2014 stored: \u00a78.1 names 0x7f, not the C1 block
 	"OK_LS=\u2028",  // U+2028 \u2014 stored: not a byte the dump grammar breaks on
+	"OK_RLO=\u202e", // U+202E \u2014 stored: a bidi override, text to every write door
 }
 
 func TestMain(m *testing.M) {

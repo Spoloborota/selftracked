@@ -624,7 +624,9 @@ func TestEditRefusesCrossDomainFlags(t *testing.T) {
 			require.Equalf(t, 1, r.Code, "%v: a flag a story has no field for must refuse, not be dropped", args)
 			code, msg := errorMessage(t, r.Stderr)
 			assert.Equal(t, "usage", code)
-			assert.Contains(t, msg, "do not apply to a story")
+			assert.Contains(t, msg,
+				"--goal/--note/--append-note/--epic/--detach/--story/--consumes/--produces do not apply to a story",
+				"the message names the kind's whole foreign set, not the one flag supplied")
 		}
 	})
 
@@ -644,7 +646,9 @@ func TestEditRefusesCrossDomainFlags(t *testing.T) {
 			require.Equalf(t, 1, r.Code, "%v: an epic takes --goal and nothing else", args)
 			code, msg := errorMessage(t, r.Stderr)
 			assert.Equal(t, "usage", code)
-			assert.Contains(t, msg, "do not apply to an epic")
+			assert.Contains(t, msg,
+				"--title/--note/--append-note/--dod/--consumes/--produces/--epic/--detach/--story do not apply to an epic",
+				"the message names the kind's whole foreign set, not the one flag supplied")
 		}
 	})
 

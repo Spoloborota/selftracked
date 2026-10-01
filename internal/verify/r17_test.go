@@ -317,6 +317,77 @@ func TestR17RedOnePerClause(t *testing.T) {
 	}
 }
 
+// r17V3Seed is r17Seed plus lawful rows carrying four of the values R17
+// scans: a task's story and a criterion's commits, both columns of schema
+// version 3, a story link's note, in the table version 3 added, and a task
+// link's note beside it. The commits and note anchors are distinct literals,
+// so a mutation of one seats its defect in exactly one row.
+var r17V3Seed = []string{
+	r17Seed[0],
+	r17Seed[1],
+	r17Seed[2],
+	r17Seed[3],
+	`INSERT INTO epic_criteria (epic, seq, criterion, commits) ` +
+		`VALUES ('zz-epic', 1, 'a lawful criterion', 'legacy: a lawful why')`,
+	`INSERT INTO tasks (title, status, epic, story, created_at, updated_at) ` +
+		`VALUES ('a lawful task', 'OPEN', 'zz-epic', 'S1', '2026-03-02T00:00:00Z', '2026-03-03T00:00:00Z')`,
+	`INSERT INTO events (at, entity, event, detail) ` +
+		`VALUES ('2026-03-06T00:00:00Z', '#1', 'create', 'a lawful task')`,
+	`INSERT INTO task_artifacts (task, artifact, role, note) VALUES (1, 1, 'evidence', 'a lawful task link')`,
+	`INSERT INTO story_artifacts (epic, story, artifact, role, note) ` +
+		`VALUES ('zz-epic', 'S1', 1, 'grounding', 'a lawful story link')`,
+}
+
+// TestR17ScansTheVersion3Columns plants a control byte in each of those four
+// values and asserts the finding names the row by its table's label, keys and
+// all. The story_artifacts leg is the one that pins that label's artifact half.
+//
+// tasks.story can hold the byte: its only CHECK ties a story to an epic, and
+// the (epic, story) foreign key is satisfied because the mutation rewrites
+// every `'S1'` literal, the stories row's id included — whose GLOB constrains
+// nothing after the first digit.
+func TestR17ScansTheVersion3Columns(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct{ old, replacement, want string }{
+		"a control byte in a task's story": {
+			old: `'S1'`, replacement: "'S1\x01'",
+			want: `task #1: story holds a control character (0x01) at rune 2`,
+		},
+		"a control byte in a criterion's commits": {
+			old: `'legacy: a lawful why'`, replacement: "'legacy: a lawful\x01why'",
+			want: `epic "zz-epic" criterion 1: commits holds a control character (0x01) at rune 16`,
+		},
+		"a control byte in a task link's note": {
+			old: `'a lawful task link'`, replacement: "'a lawful\x01task link'",
+			want: `task #1 ↔ artifact 1: note holds a control character (0x01) at rune 8`,
+		},
+		"a control byte in a story link's note": {
+			old: `'a lawful story link'`, replacement: "'a lawful\x01story link'",
+			want: `story "zz-epic"/"S1" ↔ artifact 1: note holds a control character (0x01) at rune 8`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			requireR17(t, craftSeed(t, r17V3Seed, tc.old, tc.replacement), tc.want)
+		})
+	}
+
+	// The negative control: the lawful seed itself gives R17 nothing to say,
+	// so every finding above comes from the planted byte.
+	t.Run("the lawful seed is green", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t)
+		for _, stmt := range r17V3Seed {
+			h.exec(stmt)
+		}
+		h.regen()
+		rep := h.verify(false)
+		if got := r17Findings(append(rep.Red, rep.Advisory...)); len(got) != 0 {
+			t.Errorf("R17 fired on the lawful version 3 seed: %v", got)
+		}
+	})
+}
+
 // TestR17SeesWhatSQLCannot pins the reason §7 excludes a pure-SQL predicate:
 // on this project's driver a stored value prefixed with 0x00 measures as
 // EMPTY to SQLite's text functions while the bytes are genuinely stored. The

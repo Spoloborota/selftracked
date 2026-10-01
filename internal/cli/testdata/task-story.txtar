@@ -80,10 +80,21 @@ stderr 'move it with --epic SLUG --story SID'
 stderr 'or clear both with --detach'
 expectexit 0 strk show 4
 stdout 'epic:other story:S1'
+# Naming the epic the task already has moves nothing: `no-change`, not the
+# refusal of a move under a kept story.
+expectexit 1 strk edit 4 --epic other
+stderr '"code":"no-change"'
+stderr 'nothing to edit on #4'
 # Moving the pair together is the re-home.
 expectexit 0 strk edit 4 --epic home --story S2
 expectexit 0 strk show 4
 stdout 'epic:home story:S2'
+# Moving the pair onto the same story id of another epic is a move of the
+# story too: the stored id named the old epic's story, so the event says so.
+expectexit 0 strk edit 3 --epic other --story S1
+expectexit 0 strk show 3
+stdout 'epic:other story:S1'
+grep 'epic: home→other; story: S1→S1' .selftracked/dump.sql
 
 # --- --detach clears the story with the epic ---
 exec cp .selftracked/dump.sql before-detach.sql

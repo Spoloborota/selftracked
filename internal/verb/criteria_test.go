@@ -153,6 +153,44 @@ func TestCriteriaAddUsageNamesBothSpellings(t *testing.T) {
 	}
 }
 
+// TestCriteriaMetScreensTheCommitsText pins §8.1's text screen on `criteria
+// met --commits`: a `legacy: <why>` value passes the grammar-only shape gate
+// whatever a non-blank why holds, so a control byte or an invalid UTF-8 byte
+// is refused by the text screen every other text flag runs, under that
+// screen's code and with the flag named — not stored, and not answered as a
+// shape mismatch.
+func TestCriteriaMetScreensTheCommitsText(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, commits, code, wantIn string
+	}{
+		{
+			name: "a control character", commits: "legacy: a\x1fb",
+			code: codeControlChars, wantIn: "--commits contains a control character (0x1f)",
+		},
+		{
+			name: "an invalid UTF-8 byte", commits: "legacy: a\xffb",
+			code: codeInvalidUTF8, wantIn: "--commits is not valid UTF-8",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := screenMetFlags("read in review", tc.commits)
+			if err == nil {
+				t.Fatalf("screenMetFlags accepted --commits %q, want a refusal", tc.commits)
+			}
+			if got := refusalCode(err); got != tc.code {
+				t.Errorf("refused with %q, want %q", got, tc.code)
+			}
+			if !strings.Contains(err.Error(), tc.wantIn) {
+				t.Errorf("message is %q, want it to contain %q", err.Error(), tc.wantIn)
+			}
+		})
+	}
+}
+
 // TC-REG-26 (#120): the criterion lookup tells a MISSING ROW from a driver
 // failure. Both used to leave through the same `not-found` refusal, so a
 // busy or corrupt database was reported at exit 1 — §6.1's "understood and

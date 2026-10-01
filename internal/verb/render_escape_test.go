@@ -54,8 +54,8 @@ var escSeed = []string{
 		`('` + escClass + `', '', 'work/zz', 1, 'dict ` + escControl + ` note')`,
 	`INSERT INTO epics (slug, goal, status, created_at) VALUES ` +
 		`('` + escEpic + `', 'goal ` + rtlOverride + ` x', 'ACTIVE', '2026-01-02T00:00:00Z` + escControl + `')`,
-	`INSERT INTO epic_criteria (epic, seq, criterion) VALUES ` +
-		`('` + escEpic + `', 1, 'criterion ` + rtlOverride + ` text')`,
+	`INSERT INTO epic_criteria (epic, seq, criterion, commits) VALUES ` +
+		`('` + escEpic + `', 1, 'criterion ` + rtlOverride + ` text', 'legacy: why ` + rtlOverride + ` here')`,
 	`INSERT INTO stories (epic, id, title, status, dod) VALUES ` +
 		`('` + escEpic + `', 'S1', 'story ` + rtlOverride + ` title', 'PLANNED', ` +
 		`'dod ` + escControl + ` d ` + delControl + ` e')`,
@@ -241,7 +241,9 @@ func TestListEscapesTheTitleAndLeavesLawfulRowsAlone(t *testing.T) {
 // headline goal, the `created_at` anchor, and the four SQL-composed section
 // lines `epic show` prints. The artifacts sub-row is the leg that proves the
 // composed-line reading of site 9: the relpath is an identifier half of an
-// in-class line and is escaped along with the prose.
+// in-class line and is escaped along with the prose. The `commits:` line
+// printed under a criterion is escaped on its own: a `legacy: <why>` value is
+// free text, and the `--commits` door admits a bidi override in it.
 func TestEpicShowEscapesEverySection(t *testing.T) {
 	escTracker(t, escSeed...)
 	argv := []string{"epic", "show", escEpic}
@@ -251,7 +253,8 @@ func TestEpicShowEscapesEverySection(t *testing.T) {
 		`created_at: 2026-01-02T00:00:00Z\u{1B}`,
 		`stories: S1 [PLANNED] story \u{202E} title`+"\n"+
 			`  artifacts: `+escClass+`:zz\u{202E}-art.md (grounding) — story \u{202E} link`,
-		`criteria: 1 [open] criterion \u{202E} text`,
+		`criteria: 1 [open] criterion \u{202E} text`+"\n"+
+			`  commits: legacy: why \u{202E} here`,
 		`artifacts: `+escClass+`:zz\u{202E}-art.md (evidence)`,
 		`worklog: 1 S1 IN-PROGRESS abc\u{1B}def worklog \u{202E} note`)
 	escNoRaw(t, argv, got)

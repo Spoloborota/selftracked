@@ -150,6 +150,28 @@ func catalogSub(t *testing.T, r *cli.Registry, verbName, subName string) *cli.Su
 	return nil
 }
 
+// TestCatalogUsageLinesCarryTheirOptionalFlags pins four §6.2 signatures on
+// the usage line each sub declares: the story a task belongs to on `create`
+// and `edit`, the link note on `link`, and the cited range on `criteria met`.
+// Each token is asserted on the declared line itself: it is the line a usage
+// refusal quotes, and the sub's page prints it unless synopses replace it.
+func TestCatalogUsageLinesCarryTheirOptionalFlags(t *testing.T) {
+	t.Parallel()
+
+	r := catalogRegistry(t)
+	for _, tc := range []struct{ verb, sub, token string }{
+		{"create", "", "[--story SID]"},
+		{"edit", "", "[--story SID]"},
+		{"link", "", "[--note N]"},
+		{"criteria", "met", "[--commits RANGE]"},
+	} {
+		if s := catalogSub(t, r, tc.verb, tc.sub); !strings.Contains(s.Usage, tc.token) {
+			t.Errorf("%s: the usage line %q does not carry %s",
+				strings.TrimSpace(tc.verb+" "+tc.sub), s.Usage, tc.token)
+		}
+	}
+}
+
 // TestCatalogPagesListEveryFlag (TC-HELP-06): every flag the dispatcher parses
 // a sub with, --json included, is on that sub's page with its description.
 func TestCatalogPagesListEveryFlag(t *testing.T) {

@@ -46,6 +46,9 @@ stderr 'no story S9 in epic \\"demo\\"'
 expectexit 1 strk link epic:nope/S1 research:out.md --role output
 stderr '"code":"not-found"'
 ! grep 'story_artifacts .* .S9.' .selftracked/dump.sql
+# Neither refused call registered out.md nor recorded an event naming it.
+! grep 'INSERT INTO artifacts .*.out\.md.' .selftracked/dump.sql
+! grep 'INSERT INTO events .*out\.md' .selftracked/dump.sql
 
 # unlink deletes the row and records the event; a second unlink, or one
 # naming no story, finds no pair.
@@ -94,8 +97,9 @@ stdout '"story_artifacts":\[\]'
 # epics, and --json carries a `stories` key; an unlinked side is `[]`, never
 # null (§6.1), which `tasks` and `epics` printed as null before.
 expectexit 0 strk link 1 research:out.md --role evidence
+expectexit 0 strk link epic:demo research:out.md --role evidence
 expectexit 0 strk show research:out.md
-stdout '^  linked: #1:evidence epic:demo/S1:output$'
+stdout '^  linked: #1:evidence epic:demo:evidence epic:demo/S1:output$'
 expectexit 0 strk show research:out.md --json
 stdout '"stories":\["epic:demo/S1:output"\]'
 expectexit 0 strk show research:home.md --json
