@@ -58,13 +58,15 @@ func TestCreateHomeSeatsTheLinkInTheSameWrite(t *testing.T) {
 			`SELECT group_concat(event, ',') FROM (SELECT event FROM events WHERE entity = '#1' ORDER BY seq)`,
 			"create,link",
 		},
-		{"R13 on the homed task", r13Query, "0"},
 	} {
 		if got := queryString(t, db, c.q); got != c.want {
 			t.Errorf("%s: %q; want %q", c.what, got, c.want)
 		}
 	}
 	assertDBGreen(t, db)
+	if n := r13Count(t, dir); n != 0 {
+		t.Errorf("R13 on the homed standalone task: %d advisories; want none", n)
+	}
 
 	runVerb(t, verbCreate, "--title", "no flag value", "--status", "OPEN", "--home", "")
 	runVerb(t, verbEpic, verbCreate, "host", "--goal", "g")
@@ -76,11 +78,13 @@ func TestCreateHomeSeatsTheLinkInTheSameWrite(t *testing.T) {
 		{"an empty --home still creates", `SELECT title FROM tasks WHERE id = 2`, "no flag value"},
 		{"an epic-scoped task takes a home", `SELECT role FROM task_artifacts WHERE task = 3`, "home"},
 		{"a LABEL row takes a home", `SELECT role FROM task_artifacts WHERE task = 4`, "home"},
-		{"R13 asks of the unhomed standalone task alone", r13Query, "1"},
 	} {
 		if got := queryString(t, db, c.q); got != c.want {
 			t.Errorf("%s: %q; want %q", c.what, got, c.want)
 		}
+	}
+	if n := r13Count(t, dir); n != 1 {
+		t.Errorf("R13 asks of the unhomed standalone task alone: %d advisories; want 1", n)
 	}
 }
 

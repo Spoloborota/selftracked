@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/verify"
 )
 
 // A JSON task row carries `links[]` and `artifacts[]` (§6.2, §10.1; amendment
@@ -17,14 +18,24 @@ import (
 // or a task-to-artifact link — `tasks.epic`, the one field that existed, is
 // never read by R13 at all.
 
-// r13Query is R13's own SQL (internal/verify/rules_fs.go), restated so this
-// package can ask the advisory's exact question without importing the rule
-// package: standalone OPEN tasks with no LIVE `home` artifact link.
-const r13Query = `
-	SELECT COUNT(*) FROM tasks t
-	WHERE t.status = 'OPEN' AND t.epic IS NULL AND NOT EXISTS (
-		SELECT 1 FROM task_artifacts ta JOIN artifacts a ON a.id = ta.artifact
-		WHERE ta.task = t.id AND ta.role = 'home' AND a.archived = 0)`
+// r13Count is how many advisories R13 raises on the tracker under dir. It
+// runs the rule itself through `verify`'s own entry point rather than a copy
+// of its SQL: a restated query keeps passing when the rule's predicate moves,
+// which is how the copy this replaced outlived two changes of that predicate.
+func r13Count(t *testing.T, dir string) int {
+	t.Helper()
+	rep, err := verify.Run(t.Context(), filepath.Join(dir, instanceDir), verify.Full)
+	if err != nil {
+		t.Fatalf("verify: %v", err)
+	}
+	n := 0
+	for _, v := range rep.Advisory {
+		if v.Rule == "R13" {
+			n++
+		}
+	}
+	return n
+}
 
 // artifactRoot and artifactFile are the one dictionary root and the one real
 // file these fixtures register: a non-ephemeral class demands the file exist
@@ -80,8 +91,8 @@ func wantNothingWritten(t *testing.T, dir string) {
 // TC-IMP-124: a task whose corpus row names a `role: "home"` artifact clears
 // R13, and an otherwise identical corpus without `artifacts[]` still trips it.
 // The sibling is what makes the assertion about THIS amendment rather than
-// about the fixture: that amendment left R13's query alone and changed only
-// what import writes.
+// about the fixture: that amendment left R13 alone and changed only what
+// import writes.
 func TestImportTaskArtifactClearsR13(t *testing.T) {
 	t.Run("a-home-artifact-clears-the-advisory", func(t *testing.T) {
 		dir := gitRepo(t)
@@ -97,8 +108,8 @@ func TestImportTaskArtifactClearsR13(t *testing.T) {
 			`SELECT COUNT(*) FROM task_artifacts WHERE role = 'home'`); n != "1" {
 			t.Fatalf("want exactly one home link written by import, got %s", n)
 		}
-		if n := queryString(t, db, r13Query); n != "0" {
-			t.Fatalf("a corpus-declared home must clear R13; %s OPEN task(s) still unhomed", n)
+		if n := r13Count(t, dir); n != 0 {
+			t.Fatalf("a corpus-declared home must clear R13; %d OPEN task(s) still unhomed", n)
 		}
 		assertDBGreen(t, db)
 	})
@@ -109,9 +120,8 @@ func TestImportTaskArtifactClearsR13(t *testing.T) {
 			`{"tasks":[{"title":"homed","status":"OPEN"}]}`, true); err != nil {
 			t.Fatalf("import: %v", err)
 		}
-		db := openInstance(t, dir)
-		if n := queryString(t, db, r13Query); n != "1" {
-			t.Fatalf("an OPEN task naming no home must stay advisory, got %s", n)
+		if n := r13Count(t, dir); n != 1 {
+			t.Fatalf("an OPEN task naming no home must stay advisory, got %d", n)
 		}
 	})
 }
