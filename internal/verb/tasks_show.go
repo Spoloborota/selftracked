@@ -223,10 +223,10 @@ func epicArtifactLines(ctx context.Context, db *sql.DB, slug string) ([]string, 
 }
 
 func showStory(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error {
-	var title, status, dod string
+	var title, status, dod, blocked string
 	err := db.QueryRowContext(ctx,
-		`SELECT title, status, dod FROM stories WHERE epic = ? AND id = ?`,
-		r.Epic, r.Story).Scan(&title, &status, &dod)
+		`SELECT title, status, dod, blocked FROM stories WHERE epic = ? AND id = ?`,
+		r.Epic, r.Story).Scan(&title, &status, &dod, &blocked)
 	if errors.Is(err, sql.ErrNoRows) {
 		return refuse("not-found", "no story %s in epic %q", bounded(r.Story), bounded(r.Epic))
 	}
@@ -237,7 +237,7 @@ func showStory(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error {
 	if err != nil {
 		return err
 	}
-	fields := storyFields(dod)
+	fields := storyFields(dod, blocked)
 	if e.JSON {
 		doc := map[string]any{
 			jsonEpicKey: r.Epic, jsonStoryKey: r.Story, jsonTitleKey: title, jsonStatusKey: status, "episodes": episodes,
@@ -255,8 +255,8 @@ func showStory(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error {
 		_, _ = fmt.Fprintf(e.Stdout, "  %s: %s\n", f[0], textrules.EscapeInvisible(f[1]))
 	}
 	for _, ep := range episodes {
-		_, _ = fmt.Fprintf(e.Stdout, "  %d %s %s %s %s\n", ep.Seq, ep.Date, ep.State,
-			textrules.EscapeInvisible(ep.Commits), textrules.EscapeInvisible(ep.Note))
+		_, _ = fmt.Fprintf(e.Stdout, "  %d %s %s %s %s%s\n", ep.Seq, ep.Date, ep.State,
+			textrules.EscapeInvisible(ep.Commits), textrules.EscapeInvisible(ep.Note), episodeSuffix(ep))
 	}
 	return nil
 }
@@ -271,6 +271,22 @@ type storyEpisode struct {
 	State   string `json:"state"`
 	Commits string `json:"commits,omitempty"`
 	Note    string `json:"note,omitempty"`
+	Gate    string `json:"gate,omitempty"`
+	Review  string `json:"review,omitempty"`
+}
+
+// episodeSuffix renders an episode's gate and review after its note, each
+// as ` LABEL: value` and only when non-empty, gate first (§6.2, amendment
+// `show-prints-the-gate-and-the-block`): the evidence pointer a story close
+// records had no reader before it.
+func episodeSuffix(ep storyEpisode) string {
+	var b strings.Builder
+	for _, f := range [][2]string{{"gate", ep.Gate}, {"review", ep.Review}} {
+		if f[1] != "" {
+			b.WriteString(" " + f[0] + ": " + textrules.EscapeInvisible(f[1]))
+		}
+	}
+	return b.String()
 }
 
 // storyEpisodes drains a story's worklog rows in seq order — stories show
@@ -280,7 +296,7 @@ type storyEpisode struct {
 // section null).
 func storyEpisodes(ctx context.Context, db *sql.DB, r ref.Ref) ([]storyEpisode, error) {
 	rows, err := db.QueryContext(ctx,
-		`SELECT seq, date, state, commits, note FROM worklog
+		`SELECT seq, date, state, commits, note, gate, review FROM worklog
 		 WHERE epic = ? AND story = ? ORDER BY seq`, r.Epic, r.Story)
 	if err != nil {
 		return nil, fmt.Errorf("read episodes: %w", err)
@@ -289,7 +305,7 @@ func storyEpisodes(ctx context.Context, db *sql.DB, r ref.Ref) ([]storyEpisode, 
 	episodes := []storyEpisode{}
 	for rows.Next() {
 		var ep storyEpisode
-		if err := rows.Scan(&ep.Seq, &ep.Date, &ep.State, &ep.Commits, &ep.Note); err != nil {
+		if err := rows.Scan(&ep.Seq, &ep.Date, &ep.State, &ep.Commits, &ep.Note, &ep.Gate, &ep.Review); err != nil {
 			return nil, fmt.Errorf("read episodes: %w", err)
 		}
 		episodes = append(episodes, ep)
@@ -301,8 +317,9 @@ func storyEpisodes(ctx context.Context, db *sql.DB, r ref.Ref) ([]storyEpisode, 
 }
 
 // storyFields is a story's stored prose fields in the schema's own column
-// order — `dod` alone since schema v3 dropped `consumes`/`produces`
-// (amendment `stories-link-their-artifacts`) — kept only where non-empty
+// order — `dod` and `blocked` since schema v3 dropped `consumes`/`produces`
+// (amendments `stories-link-their-artifacts`,
+// `show-prints-the-gate-and-the-block`) — kept only where non-empty
 // (§6.2, amendment
 // `show-surfaces-what-the-row-stores`): an absent field prints no line and
 // carries no key, so a story with none renders as it did before the
@@ -310,8 +327,8 @@ func storyEpisodes(ctx context.Context, db *sql.DB, r ref.Ref) ([]storyEpisode, 
 // channels that render automatically and in aggregate (`prime`, `STATE.md`,
 // quoted values), and §11.1 itself names `show` as where this text is
 // fetched per entity.
-func storyFields(dod string) [][2]string {
-	all := [][2]string{{"dod", dod}}
+func storyFields(dod, blocked string) [][2]string {
+	all := [][2]string{{"dod", dod}, {"blocked", blocked}}
 	out := make([][2]string, 0, len(all))
 	for _, f := range all {
 		if f[1] != "" {

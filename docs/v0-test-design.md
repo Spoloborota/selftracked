@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 95, 2026-10-01.
+Revision 96, 2026-10-01.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1437,6 +1437,14 @@ creating call, the unchanged event detail, `show`'s ` — NOTE` suffix in
 text and `--json` and its absence for an empty note, and the two text
 refusals. No row is edited, deleted or reclassified. §13's totals move to
 1914 cases across 29 section prefixes.
+
+Revision 96 carries the test obligations of batch B3 of task #344,
+amendment `show-prints-the-gate-and-the-block`: four `contract` rows,
+`TC-OBS-167`..`TC-OBS-170` — `show`'s episode gate and review suffixes with
+and without a review, a story's `blocked` line and its absence, and `epic
+show`'s composed lines agreeing with `show`. One e2e fixture carries all
+four, named for the lead id. No row is edited, deleted or reclassified.
+§13's totals move to 1918 cases across 29 section prefixes.
 
 
 ## 1. How to read this document
@@ -4070,6 +4078,10 @@ stated.
 | TC-OBS-118 | this reference §9 / `show <ref>` | contract | cli | `dod` longer than §11.1's 1024-rune prose bound → `show` emits it whole in both modes, asserted on the FULL length and on the absence of the `…` clip marker; the `edit` event beside it still clips both operands at 40 runes | `spec:§6.2` (rev 3.86), `spec:§11.1`, #42 |
 | TC-OBS-119 | this reference §9 / `show <ref>` | contract | cli | story with `dod` set AND episodes present → the `dod` line precedes the episode lines: the episode list grows without bound, and a field printed after it walks off the screen at exactly the age when the story is worth reading | `spec:§6.2` (rev 3.86), #42 |
 | TC-OBS-165 | this reference §9 / `show <ref>` × a task's story | contract | cli | a task carrying a story → text prints `story:SID` in the inline token slot right after `epic:SLUG`, and `--json` carries the key `story` holding the bare id; an unattributed task prints no `story:` token and carries no `story` key — **absent**, never present-and-empty, on `dup_of`'s model | `spec:§6.2`, `#292` |
+| TC-OBS-167 | this reference §9 / `show <ref>` × an episode's gate and review | contract | cli | a story closed with `--gate` and `--review` → its `DONE` episode line ends ` gate: <G> review: <R>`, after the note and gate first, and the `--json` episode object carries `gate` and `review` (amendment `show-prints-the-gate-and-the-block`) | `spec:§6.2` `show` and `epic` rows; #292, #344 |
+| TC-OBS-168 | this reference §9 / `show <ref>` × an episode's gate and review | contract | cli | a story closed with `--gate` and no review → the gate suffix alone; no ` review:` token in the text and **no** `review` key in the episode object — absent, never present-and-empty | `spec:§6.2` `show` and `epic` rows; #292, #344 |
+| TC-OBS-169 | this reference §9 / `show <ref>` × a story's blocked reason | contract | cli | a story blocked with `--reason` → a `  blocked: <reason>` line with the whole text, among the story fields **above** the episode list, and the `blocked` key; a story never blocked prints no such line and carries no such key; a 1200-rune reason prints whole, past §11.1's prose bound, with no clip marker; and a render-hostile rune (U+202E) in a gate prints escaped as `\u{202E}` in `show` and `epic show` text | `spec:§6.2` `show` and `epic` rows; #292, #344 |
+| TC-OBS-170 | this reference §9 / `epic show` × the same rows | contract | cli | `epic show` over the fixture of TC-OBS-167..169 → the `worklog:` lines carry the same gate and review suffixes, the blocked story's `stories:` line ends ` blocked: <reason>`, an unblocked story's line carries none, and `--json` carries the same composed lines — the two verbs agreeing on which values are legible | `spec:§6.2` `show` and `epic` rows; #292, #344 |
 | TC-OBS-18 | this reference §9 / `list` / `ready` | contract | cli | `ready` is `v_ready`: OPEN, unparked, every `depends` target terminal → a task with one non-terminal `depends` target is absent; with all targets terminal it appears | spec:§5, §6.2 |
 | TC-OBS-19 | this reference §9 / `list` / `ready` | contract | cli | `ready` emits id order, stated for the view and restated in the verb's row | spec:§5, §6.2 |
 | TC-OBS-20 | this reference §9 / `list` / `ready` | char | cli | `list`'s own ordering is stated nowhere — `v_backlog`'s `ORDER BY id` is the view's property and no section ties the verb to it; pin what `list` emits | SS-48 |
@@ -4726,8 +4738,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 95: **1914 cases** across 29 section prefixes —
-`contract` 1686, `char` 175, `regression` 53, and no `pending` row left.
+As of revision 96: **1918 cases** across 29 section prefixes —
+`contract` 1690, `char` 175, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4740,7 +4752,7 @@ As of revision 95: **1914 cases** across 29 section prefixes —
 | TC-ART | 50 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
-| TC-META | 63 | TC-OBS | 166 |
+| TC-META | 63 | TC-OBS | 170 |
 | TC-EVENT | 50 | TC-IMP | 132 |
 | TC-SEQ | 14 | TC-LOAD | 39 |
 | TC-INST | 33 | TC-MIG | 16 |

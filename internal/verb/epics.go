@@ -325,7 +325,12 @@ func drainStrings(rows *sql.Rows, out []string, format string) ([]string, error)
 func epicShowFull(e *cli.Env, slug string) error {
 	return Read(context.Background(), func(ctx context.Context, db *sql.DB) error {
 		sections := []epicSection{
-			{"stories", `SELECT id || ' [' || status || '] ' || title FROM stories WHERE epic = ? ORDER BY id`},
+			// A story's blocked reason and an episode's gate and review ride
+			// their composed lines when non-empty, as show prints them (§6.2,
+			// amendment `show-prints-the-gate-and-the-block`).
+			{"stories", `SELECT id || ' [' || status || '] ' || title
+			             || CASE WHEN blocked <> '' THEN ' blocked: ' || blocked ELSE '' END
+			             FROM stories WHERE epic = ? ORDER BY id`},
 			{secCriteria, criteriaSectionSQL},
 			// The forward artifact lookup (amendment
 			// `show-verbs-print-linked-artifacts`): R3's on-disk guarantee
@@ -334,6 +339,8 @@ func epicShowFull(e *cli.Env, slug string) error {
 			               FROM epic_artifacts l JOIN artifacts a ON a.id = l.artifact
 			               WHERE l.epic = ? ORDER BY a.class, a.scope, a.relpath`},
 			{secWorklog, `SELECT seq || ' ' || story || ' ' || state || ' ' || commits || ' ' || note
+			             || CASE WHEN gate <> '' THEN ' gate: ' || gate ELSE '' END
+			             || CASE WHEN review <> '' THEN ' review: ' || review ELSE '' END
 			             FROM worklog WHERE epic = ? ORDER BY seq`},
 		}
 		if e.JSON {

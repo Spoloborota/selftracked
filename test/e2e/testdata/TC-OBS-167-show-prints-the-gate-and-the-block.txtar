@@ -1,0 +1,97 @@
+# TC-OBS-167, TC-OBS-168, TC-OBS-169, TC-OBS-170 (#344 B3; this reference
+# §9 / `show <ref>` and `epic show`): an episode's `worklog.gate` and
+# `worklog.review` and a story's `stories.blocked` print when non-empty and
+# not at all when empty — in `show`'s text and `--json`, and in `epic show`'s
+# composed `worklog:` and `stories:` lines (amendment
+# `show-prints-the-gate-and-the-block`).
+#
+# Before this, `story done` required a gate and `story block` required a
+# reason, and no verb printed either: the evidence pointer a close records and
+# the text of the question a blocked story waits on were readable only by raw
+# SQL against the private database.
+
+exec git init
+expectexit 0 strk init
+
+expectexit 0 strk epic create demo --goal 'a demo epic'
+expectexit 0 strk story add demo --title 'gated story'
+expectexit 0 strk story add demo --title 'gate only'
+expectexit 0 strk story add demo --title 'blocked story'
+expectexit 0 strk story add demo --title 'never blocked'
+expectexit 0 strk story ready demo S1
+expectexit 0 strk story start demo S1
+expectexit 0 strk story done demo S1 --commits 'legacy: fixture' --gate 'make gates' --review 'docs/research/r.md'
+expectexit 0 strk story ready demo S2
+expectexit 0 strk story start demo S2
+expectexit 0 strk story done demo S2 --commits 'legacy: fixture' --gate 'go test ./...'
+expectexit 0 strk story ready demo S3
+expectexit 0 strk story start demo S3
+expectexit 0 strk story block demo S3 --reason 'which option, A or B?'
+expectexit 0 strk story ready demo S4
+expectexit 0 strk story start demo S4
+
+# (1) TC-OBS-167: a gate and a review → both suffixes after the note, gate
+# first; the `--json` episode object carries both keys.
+expectexit 0 strk show 'epic:demo/S1'
+stdout '^  \d+ \S+ DONE legacy: fixture +gate: make gates review: docs/research/r\.md$'
+expectexit 0 strk show 'epic:demo/S1' --json
+stdout '"gate":"make gates","review":"docs/research/r.md"'
+
+# (2) TC-OBS-168: a gate and no review → the gate suffix alone; no review
+# token in the text and no review key in the JSON.
+expectexit 0 strk show 'epic:demo/S2'
+stdout '^  \d+ \S+ DONE legacy: fixture +gate: go test \./\.\.\.$'
+! stdout 'review:'
+expectexit 0 strk show 'epic:demo/S2' --json
+stdout '"gate":"go test ./..."'
+! stdout '"review"'
+
+# (3) TC-OBS-169: a blocked story → the `blocked` line with the whole reason,
+# above the episode list, and the `blocked` key; a story never blocked prints
+# no such line and carries no such key.
+expectexit 0 strk show 'epic:demo/S3'
+stdout '^  blocked: which option, A or B\?$'
+stdout '(?s)  blocked: .*\n  \d+ \S+ IN-PROGRESS'
+expectexit 0 strk show 'epic:demo/S3' --json
+stdout '"blocked":"which option, A or B\?"'
+expectexit 0 strk show 'epic:demo/S4'
+! stdout '^  blocked:'
+expectexit 0 strk show 'epic:demo/S4' --json
+! stdout '"blocked"'
+
+# (4) TC-OBS-170: `epic show` over the same rows agrees with `show` — the
+# worklog lines carry the suffixes, the blocked story's line its reason, and
+# the composed lines are what `--json` carries.
+# (3b) TC-OBS-169's terms, continued: the reason rides WHOLE past §11.1's
+# 1024-rune prose bound (Go's regexp caps one repeat at 1000, hence the two
+# halves), and a render-hostile rune in a gate is escaped on the text
+# channel — §11.1 names `show` among the escaping sinks.
+expectexit 0 strk epic create long --goal 'long and hostile values'
+expectexit 0 strk story add long --title 'long reason'
+expectexit 0 strk story add long --title 'hostile gate'
+expectexit 0 strk story ready long S1
+expectexit 0 strk story start long S1
+repeat REASON 1200 x
+expectexit 0 strk story block long S1 --reason $REASON
+expectexit 0 strk show 'epic:long/S1'
+stdout '^  blocked: x{600}x{600}$'
+! stdout '…'
+expectexit 0 strk story ready long S2
+expectexit 0 strk story start long S2
+expectexit 0 strk story done long S2 --commits 'legacy: fixture' --gate a${OK_RLO}b
+expectexit 0 strk show 'epic:long/S2'
+stdout 'gate: a\\u\{202E\}b$'
+expectexit 0 strk epic show long
+stdout 'S2 DONE legacy: fixture +gate: a\\u\{202E\}b$'
+
+expectexit 0 strk epic show demo
+stdout '^  worklog: \d+ S1 DONE legacy: fixture +gate: make gates review: docs/research/r\.md$'
+stdout '^  worklog: \d+ S2 DONE legacy: fixture +gate: go test \./\.\.\.$'
+stdout '^  stories: S3 \[\S+\] blocked story blocked: which option, A or B\?$'
+stdout '^  stories: S4 \[IN-PROGRESS\] never blocked$'
+expectexit 0 strk epic show demo --json
+stdout 'S1 DONE legacy: fixture +gate: make gates review: docs/research/r\.md"'
+stdout 'blocked story blocked: which option, A or B\?"'
+
+expectexit 0 strk verify
+stdout '0 violation'
