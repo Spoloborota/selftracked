@@ -1409,7 +1409,7 @@ func resolveTaskArtifacts(ctx context.Context, tx *sql.Tx,
 					"%s: artifacts[%d] path %q is not a CLASS[@SCOPE]:RELPATH artifact reference",
 					where, j, bounded(a.Path))
 			}
-			id, err := ensureArtifact(ctx, tx, art)
+			id, err := ensureArtifact(ctx, tx, art, "")
 			if err != nil {
 				return nil, err
 			}

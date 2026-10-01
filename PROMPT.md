@@ -238,7 +238,7 @@ The catalog, with signatures:
 - **Relations & artifacts:**
   - `rel add <id> <depends|relates|supersedes> <id> [--note N]` ·
     `rel rm <id> <type> <id>` · `rel tree <id>` · `rel cycles`
-  - `link <id|epic:SLUG> <class[@scope]:relpath> --role R` ·
+  - `link <id|epic:SLUG> <class[@scope]:relpath> --role R [--note N]` ·
     `link archive|unarchive <artifact-ref> [--force]` ·
     `unlink <id|epic:SLUG> <class[@scope]:relpath>`
 - **Epics & stories:**
@@ -419,8 +419,8 @@ authoring. Guidance is what a disciplined crew follows anyway:
 worklog text — including `events.detail` payloads (verdicts, resolutions,
 and `edit` old/new-value prefixes that accumulate append-only across every
 historical edit) and user-authored fields (criteria commands,
-`epic_criteria.commits`'s `legacy:` text, DoD,
-consumes/produces) that may contain local paths if written carelessly —
+`epic_criteria.commits`'s `legacy:` text, artifact-link notes, DoD)
+that may contain local paths if written carelessly —
 whenever the repo is public. Append-only history plus git make this
 permanent; redaction tooling is deferred. Review `git diff --staged` before
 pushing a sensitive repo. selftracked's own verbs never write hostnames,

@@ -198,7 +198,7 @@ func TestLinkDoorRefusalsBoundTheirRemainingEchoes(t *testing.T) {
 		// package's fresh-schema helper.
 		db := freshEpicDB(t)
 		err := inTx(t, db, func(tx *sql.Tx) error {
-			_, err := ensureArtifact(context.Background(), tx, ref.Ref{Class: long, Scope: long, Rel: "x.md"})
+			_, err := ensureArtifact(context.Background(), tx, ref.Ref{Class: long, Scope: long, Rel: "x.md"}, "")
 
 			return err
 		})
@@ -239,7 +239,7 @@ func TestLinkDoorRefusalsBoundTheirRemainingEchoes(t *testing.T) {
 			t.Fatalf("seed: %v", err)
 		}
 		artTok := "run:" + long + ".txt"
-		if err := linkArtifact(env, "#1", artTok, roleRun); err != nil {
+		if err := linkArtifact(env, "#1", artTok, roleRun, ""); err != nil {
 			t.Fatalf("link: %v", err)
 		}
 		// The artifact exists and the epic side carries no link to it, which

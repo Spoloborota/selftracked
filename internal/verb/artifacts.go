@@ -46,33 +46,34 @@ func ArtifactVerbs() []cli.Verb {
 // unambiguous by construction: the §4 grammar cannot produce the bare
 // tokens `archive`/`unarchive` (INV-187), so the first positional decides.
 func linkVerb() cli.Verb {
-	var role string
+	var role, note string
 	var force bool
 	return cli.Verb{Name: "link", Subs: []cli.Sub{{
 		Arity: linkArity,
-		Usage: "link <id|epic:SLUG> <class[@scope]:relpath> --role R | " +
+		Usage: "link <id|epic:SLUG> <class[@scope]:relpath> --role R [--note N] | " +
 			"link archive|unarchive <artifact-ref> [--force] [--json]",
 		Flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&role, "role", "", "the link role (closed vocabulary)")
+			fs.StringVar(&note, flagNote, "", "free prose about the link")
 			fs.BoolVar(&force, "force", false, "archive even a live home")
 		},
 		Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 			switch pos[0] {
 			case evArchive:
-				if role != "" {
-					return refuse("usage", "--role does not apply to link archive")
+				if role != "" || note != "" {
+					return refuse("usage", "--role/--note do not apply to link archive")
 				}
 				return archiveArtifact(e, pos[1], true, force)
 			case evUnarchive:
-				if role != "" || force {
-					return refuse("usage", "--role/--force do not apply to link unarchive")
+				if role != "" || note != "" || force {
+					return refuse("usage", "--role/--note/--force do not apply to link unarchive")
 				}
 				return archiveArtifact(e, pos[1], false, false)
 			}
 			if force {
 				return refuse("usage", "--force applies only to link archive")
 			}
-			return linkArtifact(e, pos[0], pos[1], role)
+			return linkArtifact(e, pos[0], pos[1], role, note)
 		},
 		Help: helpLink,
 	}}}
@@ -199,7 +200,7 @@ func refuseArtifactGlyphs(r ref.Ref) error {
 	return nil
 }
 
-func linkArtifact(e *cli.Env, targetTok, artTok, role string) error {
+func linkArtifact(e *cli.Env, targetTok, artTok, role, note string) error {
 	target, err := linkTarget(targetTok)
 	if err != nil {
 		return err
@@ -220,8 +221,18 @@ func linkArtifact(e *cli.Env, targetTok, artTok, role string) error {
 	if role == "" {
 		return refuse("usage", "link requires --role from the closed vocabulary")
 	}
+	// The note is free prose with no vocabulary, so the role's model above
+	// does not apply: empty is lawful (the absent-flag sentinel), and only
+	// §8.1's text rules and the given-but-blank refusal screen it (amendments
+	// `link-carries-a-note`, `a-given-flag-carries-text`).
+	if err := validateText(flagNoteArg, note); err != nil {
+		return err
+	}
+	if err := refuseBlankGiven("link", flagNoteArg, note); err != nil {
+		return err
+	}
 	err = Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
-		return insertLink(context.Background(), tx, target, art, role)
+		return insertLink(context.Background(), tx, target, art, role, note)
 	})
 	if err != nil {
 		return err
@@ -248,8 +259,12 @@ func linkArtifact(e *cli.Env, targetTok, artTok, role string) error {
 // wrong in two ways at once — an unregistered class AND an out-of-vocabulary
 // role — met the artifact door first and answered `not-found`, and it still
 // does. Among the three themselves the order is free, all being `constraint`.
-func insertLink(ctx context.Context, tx *sql.Tx, target, art ref.Ref, role string) ([]Event, error) {
-	artID, err := ensureArtifact(ctx, tx, art)
+//
+// The note is written to the link row always and handed to ensureArtifact,
+// which seats it on the artifacts row only when this call creates that row
+// (amendment `link-carries-a-note`). The event detail does not carry it.
+func insertLink(ctx context.Context, tx *sql.Tx, target, art ref.Ref, role, note string) ([]Event, error) {
+	artID, err := ensureArtifact(ctx, tx, art, note)
 	if err != nil {
 		return nil, err
 	}
@@ -263,11 +278,11 @@ func insertLink(ctx context.Context, tx *sql.Tx, target, art ref.Ref, role strin
 	if err := refuseExistingLink(ctx, tx, target, artID, entity, art); err != nil {
 		return nil, err
 	}
-	q := `INSERT INTO task_artifacts (task, artifact, role) VALUES (?, ?, ?)`
-	args := []any{target.Task, artID, role}
+	q := `INSERT INTO task_artifacts (task, artifact, role, note) VALUES (?, ?, ?, ?)`
+	args := []any{target.Task, artID, role, note}
 	if target.Kind == ref.Epic {
-		q = `INSERT INTO epic_artifacts (epic, artifact, role) VALUES (?, ?, ?)`
-		args = []any{target.Epic, artID, role}
+		q = `INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES (?, ?, ?, ?)`
+		args = []any{target.Epic, artID, role, note}
 	}
 	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
 		return nil, err //nolint:wrapcheck // the schema stays the backstop for every other writer
@@ -373,8 +388,11 @@ func refuseExistingLink(ctx context.Context, tx *sql.Tx, target ref.Ref, artID i
 }
 
 // ensureArtifact resolves or creates the artifacts row, enforcing the
-// §6.2 containment and existence rules.
-func ensureArtifact(ctx context.Context, tx *sql.Tx, art ref.Ref) (int64, error) {
+// §6.2 containment and existence rules. note is written only by the INSERT
+// that creates the row: an artifact already registered keeps the note it has,
+// so a later link from another task cannot rewrite the first caller's prose
+// (amendment `link-carries-a-note`).
+func ensureArtifact(ctx context.Context, tx *sql.Tx, art ref.Ref, note string) (int64, error) {
 	var root string
 	var ephemeral int64
 	err := tx.QueryRowContext(ctx,
@@ -405,8 +423,8 @@ func ensureArtifact(ctx context.Context, tx *sql.Tx, art ref.Ref) (int64, error)
 		return 0, fmt.Errorf("resolve artifact: %w", err)
 	}
 	err = tx.QueryRowContext(ctx,
-		`INSERT INTO artifacts (class, scope, relpath) VALUES (?, ?, ?) RETURNING id`,
-		art.Class, art.Scope, clean).Scan(&id)
+		`INSERT INTO artifacts (class, scope, relpath, note) VALUES (?, ?, ?, ?) RETURNING id`,
+		art.Class, art.Scope, clean, note).Scan(&id)
 	if err != nil {
 		return 0, err //nolint:wrapcheck // constraint codes ride to the mapper
 	}

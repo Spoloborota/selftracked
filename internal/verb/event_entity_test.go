@@ -62,7 +62,7 @@ func TestEventEntitiesCarryTheCanonicalToken(t *testing.T) {
 	// The link is spelled canonically and the archive is not: the two
 	// spellings resolve to ONE artifacts row, which is exactly how the
 	// unresolvable entity used to be born.
-	if err := linkArtifact(env, "epic:e", "run:out/log.txt", "evidence"); err != nil {
+	if err := linkArtifact(env, "epic:e", "run:out/log.txt", "evidence", ""); err != nil {
 		t.Fatalf("link: %v", err)
 	}
 	if err := archiveArtifact(env, "run:./out/log.txt", true, false); err != nil {

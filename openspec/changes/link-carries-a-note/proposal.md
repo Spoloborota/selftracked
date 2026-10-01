@@ -305,7 +305,7 @@ the pack index; this one adds, drops and alters no column and therefore
 neither needs nor blocks that migration, and can be applied before or after
 it.
 
-**ACCEPTED 2026-09-08; applied in part** (spec 3.151). Corrected by R5
+**ACCEPTED 2026-09-08; applied** (spec 3.151). Corrected by R5
 on 2026-09-16 under that ratification.
 
 ## Ratification

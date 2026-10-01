@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 94, 2026-10-01.
+Revision 95, 2026-10-01.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1430,6 +1430,14 @@ task carrying its story loads and that a dangling story reference is still
 refused at its own insert. No row is edited, deleted or reclassified.
 §13's totals move to 1913 cases across 29 section prefixes.
 
+Revision 95 carries the test obligation of batch B2 of task #344, amendment
+`link-carries-a-note`: one `contract` row, `TC-ART-50`, covering the
+flag's legs — the link-row note, the artifact-row note written only by the
+creating call, the unchanged event detail, `show`'s ` — NOTE` suffix in
+text and `--json` and its absence for an empty note, and the two text
+refusals. No row is edited, deleted or reclassified. §13's totals move to
+1914 cases across 29 section prefixes.
+
 
 ## 1. How to read this document
 
@@ -2703,6 +2711,7 @@ time, R3 checks it) versus ephemeral (existence-exempt, `stale` ignores).
 | TC-ART-47 | this reference §6.1.2 / `stale` | char | cli | `stale --quiet` with a non-empty and with an empty result → pin output and exit code | SS-29 |
 | TC-ART-48 | this reference §6.1.2 / `stale` | contract | cli | stale set larger than `prime_cap` → `prime` → `prime.stale[]` carries the same set, capped | spec:§11.1 |
 | TC-ART-49 | E-ART / Creation | contract | cli | registered class, file present → `link` over the full 2 × 3 matrix of the two glyphs §11.1 escapes (`<`, `&`) in a relpath, in a `class` and in a `scope` → the six exit 1 with a `usage` refusal naming **which** of the three fields carries the glyph, and each leaves the door's own trail empty — no `artifacts` row **and** no `events` row, the check running ahead of the write transaction; a plain dotted relpath in the same test still exits 0 and inserts its row (the control that keeps the refusal from becoming a grammar); and a glyph-bearing `artifacts` row planted through a crafted-dump `load` — §8.5's own door, the fixture route R17's rows use — is still `unlink`-able at exit 0, `unlink`, `link archive` and `link unarchive` getting past the shared parse so a legacy row stays removable by its own token | spec:§4, spec:§6.2, spec:§11.1, #208 |
+| TC-ART-50 | E-ART / Creation | contract | cli | `link --note` (amendment `link-carries-a-note`): two tasks link one ephemeral artifact with different notes, an epic links one artifact with the flag omitted and another with a note, and a task links one with `--note ""` → each `task_artifacts.note` and `epic_artifacts.note` holds its own call's text, empty for the omitted flag and for the empty value (the absent-flag sentinel); `artifacts.note` holds the **creating** call's text and is not rewritten by the second link, and is empty when created without one; the `link` event detail stays `role artifact`, the note absent; `show` text and `--json` print the noted line as `run:a.txt (run) — NOTE`, `epic show` prints its noted line the same way in text and `--json` and the un-noted lines bare; a whitespace-only `--note` is the given-but-blank `usage` refusal and a C0 character the control-character refusal, both at exit 1 with no `artifacts`, `task_artifacts` or `events` row written. Fail-before: on the tree of 283da1f `--note` is an undefined flag (exit 2) | spec:§6.2 `link` row, spec:§6.2 `show` row; #292, #344 |
 
 ### 4.2 TC-ALINK — E-ALINK (the reference §6.2)
 
@@ -4717,8 +4726,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 94: **1913 cases** across 29 section prefixes —
-`contract` 1685, `char` 175, `regression` 53, and no `pending` row left.
+As of revision 95: **1914 cases** across 29 section prefixes —
+`contract` 1686, `char` 175, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4728,7 +4737,7 @@ As of revision 94: **1913 cases** across 29 section prefixes —
 | TC-WLOG | 54 | TC-SKIP | 23 |
 | TC-TASK | 209 | TC-HOOKS | 59 |
 | TC-TLINK | 46 | TC-SCAF | 63 |
-| TC-ART | 49 | TC-PAIR | 56 |
+| TC-ART | 50 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
 | TC-META | 63 | TC-OBS | 166 |

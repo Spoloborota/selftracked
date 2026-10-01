@@ -80,7 +80,7 @@ var helpLink = cli.Help{
 		{Name: argArtifact, Gloss: glossArtifact},
 	},
 	Synopses: []string{
-		"link <id|epic:SLUG> <class[@scope]:relpath> --role R [--json]",
+		"link <id|epic:SLUG> <class[@scope]:relpath> --role R [--note N] [--json]",
 		"link archive <artifact-ref> [--force] [--json]",
 		"link unarchive <artifact-ref> [--json]",
 	},
@@ -88,6 +88,10 @@ var helpLink = cli.Help{
 		"  never a reference. --role is required by the first form and refused by\n" +
 		"  the other two; --force is accepted only by link archive, where it archives\n" +
 		"  an artifact that is still a task's or an epic's home.\n" +
+		"  --note is optional on the first form and refused by the other two: free\n" +
+		"  prose about the link, which show prints after the role. It is also kept\n" +
+		"  on the artifact when this call registers it; an artifact already\n" +
+		"  registered keeps its own note.\n" +
 		"  roles: " + strings.Join(linkRoles, ", ") + "\n",
 	Examples: []cli.Example{
 		{

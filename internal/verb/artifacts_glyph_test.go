@@ -102,7 +102,7 @@ func TestLinkRefusesTheGlyphsTheProjectionEscapes(t *testing.T) {
 		want: `the scope "c&d" contains "&"`,
 	}} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := linkArtifact(env, "epic:e", tc.tok, "evidence")
+			err := linkArtifact(env, "epic:e", tc.tok, "evidence", "")
 			if err == nil {
 				t.Fatalf("link %q must be refused", tc.tok)
 			}
@@ -130,7 +130,7 @@ func TestLinkRefusesTheGlyphsTheProjectionEscapes(t *testing.T) {
 	}
 
 	t.Run("the regression control still links", func(t *testing.T) {
-		if err := linkArtifact(env, "epic:e", "run:notes.md", "evidence"); err != nil {
+		if err := linkArtifact(env, "epic:e", "run:notes.md", "evidence", ""); err != nil {
 			t.Fatalf("a plain dotted relpath must still link: %v", err)
 		}
 		artifacts, events := glyphRowCounts(t)

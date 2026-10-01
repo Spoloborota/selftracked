@@ -49,7 +49,11 @@ stderr 'symlink escape'
 expectexit 1 strk link 1 research:note.md --role evidence --force
 stderr 'only to link archive'
 expectexit 1 strk link archive research:note.md --role evidence
-stderr 'does not apply'
+stderr 'do not apply to link archive'
+expectexit 1 strk link archive research:note.md --note why
+stderr 'do not apply to link archive'
+expectexit 1 strk link unarchive research:note.md --note why
+stderr 'do not apply to link unarchive'
 
 # Epic targets ride epic_artifacts (INV-155): link, then unlink deletes
 # the row and records the event.

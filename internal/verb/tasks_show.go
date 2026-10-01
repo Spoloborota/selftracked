@@ -44,11 +44,14 @@ func showVerb() cli.Verb {
 
 // artifactLineSQL renders one linked artifact as the spec's
 // `class[@scope]:relpath (role)` line, `(role, archived)` when archived
-// (§6.2, amendment `show-verbs-print-linked-artifacts`). The joined link
-// table is aliased l in both callers.
+// (§6.2, amendment `show-verbs-print-linked-artifacts`), followed by
+// ` — NOTE` when the link's note is non-empty and by nothing when it is
+// empty (amendment `link-carries-a-note`). The joined link table is aliased
+// l in every caller.
 const artifactLineSQL = `a.class || CASE WHEN a.scope <> '' THEN '@' || a.scope ELSE '' END
 	|| ':' || a.relpath || ' (' || l.role
-	|| CASE WHEN a.archived = 1 THEN ', archived' ELSE '' END || ')'`
+	|| CASE WHEN a.archived = 1 THEN ', archived' ELSE '' END || ')'
+	|| CASE WHEN l.note <> '' THEN ' — ' || l.note ELSE '' END`
 
 func showTask(ctx context.Context, e *cli.Env, db *sql.DB, id int64) error {
 	t, err := scanTask(ctx, db, id)
