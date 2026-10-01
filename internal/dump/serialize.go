@@ -58,6 +58,13 @@ var tables = []table{
 		name: "epic_criteria", columns: "epic seq criterion met evidence commits",
 		orderBy: "epic, seq",
 	},
+	// stories precede tasks from schema version 3: tasks.story references
+	// stories(epic, id), and a task row ahead of its story would refuse at
+	// the loader's insert (TestTableOrderIsParentsBeforeChildren).
+	{
+		name: "stories", columns: "epic id title status dod blocked",
+		orderBy: "epic, id",
+	},
 	{
 		name: "tasks", columns: "id title status status_note parked dup_of epic story created_at updated_at",
 		orderBy: "id",
@@ -65,10 +72,6 @@ var tables = []table{
 	{
 		name: "task_links", columns: "from_task to_task type note",
 		orderBy: "from_task, to_task, type",
-	},
-	{
-		name: "stories", columns: "epic id title status dod blocked",
-		orderBy: "epic, id",
 	},
 	{
 		name: "worklog", columns: "epic seq story date state commits gate review corrects note",

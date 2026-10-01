@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 93, 2026-09-30.
+Revision 94, 2026-10-01.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1418,6 +1418,17 @@ which now run per corpus version against the frozen `expected-v3.sql`.
 flags refused; `TC-STORY-98` is deleted. The `story_artifacts` rows of
 `link`/`unlink`/`show` wait for that door's code. §13's totals move to 1911
 cases across 29 section prefixes.
+
+Revision 94 adds two `contract` rows for a defect schema version 3 brought
+to the dump (task #344): `tasks.story` references `stories`, but the
+serializer still emitted `tasks` first, so once a task carried its story
+every task row carrying one was checked against a stories row not yet
+loaded and the tracked dump stopped rebuilding. The serializer now emits
+`stories` ahead of `tasks`. `TC-OBS-166` pins the parents-before-children
+order against every foreign key the DDL declares; `TC-LOAD-39` pins that a
+task carrying its story loads and that a dangling story reference is still
+refused at its own insert. No row is edited, deleted or reclassified.
+§13's totals move to 1913 cases across 29 section prefixes.
 
 
 ## 1. How to read this document
@@ -4155,6 +4166,7 @@ cases assert determinism and diff shape.
 | TC-OBS-59 | this reference §9 / `state` / `STATE.md` | contract | cli | event-window boundary: exactly 10 events → all 10 rendered; 11 events → the **last 10** only | spec:§6.2 |
 | TC-OBS-60 | this reference §9 / `state` / `STATE.md` | contract | cli | R1's third conjunct: a hand-edited `STATE.md` no longer byte-equals its render → `verify` red, and this conjunct runs even when conjunct 2 is gated shut | spec:§7 R1 |
 | TC-OBS-61 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | unit | fixed table order with `events` **last**, and rows `ORDER BY` the full primary key — asserted against a fixture inserted in a different order | spec:§8.1 |
+| TC-OBS-166 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | unit | the serializer's table order is **parents before children** over every foreign key the compiled-in DDL declares — each referenced table emitted before the table that references it, a self-reference exempt — read from `pragma_foreign_key_list` rather than restated, so a schema change that adds a reference to a later table fails here instead of in the first dump that holds the reference. Fail-before: the order of 2d426c1 emits `tasks` before `stories` | spec:§8.1, spec:§6.2; #344 |
 | TC-OBS-62 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | cli | a status flip diffs as **two** lines against the previous dump | spec:§8.2 |
 | TC-OBS-63 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | cli | `story done` diffs as **three** lines | spec:§8.2 |
 | TC-OBS-64 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | cli | `story unblock` diffs as the **two-line** shape, its resolution prose riding in the events line rather than in a third line | spec:§8.2 |
@@ -4464,6 +4476,7 @@ and E-DB and are not restated here.
 | TC-LOAD-36 | this reference §10.2 / step 1 — the v2 header digest | contract | unit | a v2 dump whose body was mutated by ONE byte is refused in the door's own hard-refusal class at exit 2, the message naming BOTH digests and the recompute recipe. `load --force` refuses it exactly as plain `load` does: `--force` governs what happens to the destination (§8.3's discard floor) and never what this door accepts, and the destructive path is the one where an accidentally truncated dump costs everything | spec:§8.5, spec:§8.1; #169 |
 | TC-LOAD-37 | this reference §10.2 / step 1 — the v2 header digest | contract | unit | the serializer's own output loads, and the digest the header carries is re-derived here from the body rather than read back from the field it is checking — a check that trusted the header would be asserting the writer against itself | spec:§8.1, spec:§8.5; #169 |
 | TC-LOAD-38 | this reference §10.2 / step 1 — the v1 header grammar | contract | unit | a v1 dump carries NO digest field and is never asked for one, and loads under `Steps[1]`'s registered grammar — which is what keeps §8.6's own old-dump hydration source loadable, and the reason the check could arrive only with a version | spec:§8.1, spec:§8.5, spec:§8.6; #169 |
+| TC-LOAD-39 | this reference §10.2 / step 3 — the loading posture | contract | unit | a dump holding a task that carries its story loads and re-dumps byte-equal, the serializer emitting `stories` ahead of `tasks` so the loader's file-order replay with foreign keys on meets the parent first; a task naming a story the dump does not hold is refused at its own insert, the `tasks` row named. Fail-before: on the tree of 2d426c1 the first leg is refused at the `tasks` row | spec:§8.1, spec:§8.5; #344 |
 
 ### 9.3 TC-MIG — the schema migration (the reference §10 row 3)
 
@@ -4704,8 +4717,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 93: **1911 cases** across 29 section prefixes —
-`contract` 1683, `char` 175, `regression` 53, and no `pending` row left.
+As of revision 94: **1913 cases** across 29 section prefixes —
+`contract` 1685, `char` 175, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4718,9 +4731,9 @@ As of revision 93: **1911 cases** across 29 section prefixes —
 | TC-ART | 49 | TC-PAIR | 56 |
 | TC-ALINK | 23 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
-| TC-META | 63 | TC-OBS | 165 |
+| TC-META | 63 | TC-OBS | 166 |
 | TC-EVENT | 50 | TC-IMP | 132 |
-| TC-SEQ | 14 | TC-LOAD | 38 |
+| TC-SEQ | 14 | TC-LOAD | 39 |
 | TC-INST | 33 | TC-MIG | 16 |
 | TC-REG | 53 | TC-SW | 21 |
 | TC-HELP | 12 | | |

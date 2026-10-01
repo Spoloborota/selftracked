@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -232,10 +233,11 @@ func TestPrimeDivergencePoolControlTears(t *testing.T) {
 
 	// The header's three statements and the archive boundary are
 	// QueryRowContext; every table read is QueryContext, in the serializer's
-	// table order (meta, path_dictionary, epics, epic_criteria, tasks, …).
-	// Landing the write before the SIXTH table read puts it after the tasks
-	// rows were read and before the header takes the high-water.
-	const afterTasks = 6
+	// table order (dump.TableOrder). Landing the write before the read that
+	// follows the tasks table puts it after the tasks rows were read and
+	// before the header takes the high-water; the position is derived, not
+	// counted by hand, so a reordered table list moves it with the order.
+	afterTasks := slices.Index(dump.TableOrder(), "tasks") + 2
 	q := &writeAtQuery{inner: db, at: afterTasks, dbPath: dbPath, t: t}
 	regen, err := dump.Serialize(context.Background(), q)
 	if err != nil {

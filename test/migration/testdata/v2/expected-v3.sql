@@ -1,4 +1,4 @@
--- selftracked dump schema_version=3 tasks=2 artifacts=0 body_sha256=0f9d95bfe2bfb99b2c9bc481491756880fa445427a806f61780f07ea181b83dc
+-- selftracked dump schema_version=3 tasks=2 artifacts=0 body_sha256=a1f2d3e689e2cd73799bbf93535cdd0d7d33fd15ea11eac5cdd250f99a79de0a
 -- selftracked schema, version 3.
 --
 -- Verbatim from the specification's §5. This file is the single compiled-in
@@ -368,12 +368,12 @@ INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('run',
 INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('workdir', '', 'work', 1, '');
 INSERT INTO epics (slug, goal, status, status_note, close_sweep, created_at) VALUES ('corpus', 'the golden migration corpus fixture', 'ACTIVE', '', '', '2026-09-04T00:06:37Z');
 INSERT INTO epic_criteria (epic, seq, criterion, met, evidence, commits) VALUES ('corpus', 1, 'an owner-attested criterion', 0, '', '');
-INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, story, created_at, updated_at) VALUES (1, 'an open task', 'OPEN', '', '', NULL, NULL, NULL, '2026-09-04T00:06:37Z', '2026-09-04T00:06:37Z');
-INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, story, created_at, updated_at) VALUES (2, 'a triage task', 'DONE', 'closed by the fixture', '', NULL, NULL, NULL, '2026-09-04T00:06:37Z', '2026-09-04T00:06:37Z');
-INSERT INTO task_links (from_task, to_task, type, note) VALUES (1, 2, 'relates', '');
 INSERT INTO stories (epic, id, title, status, dod, blocked) VALUES ('corpus', 'S1', 'the first story', 'READY', 'inputs: docs/research/in.md; outputs: docs/research/out.md', '');
 INSERT INTO stories (epic, id, title, status, dod, blocked) VALUES ('corpus', 'S2', 'the second story', 'PLANNED', '$ make gates --- outputs: a report', '');
 INSERT INTO stories (epic, id, title, status, dod, blocked) VALUES ('corpus', 'S3', 'the third story', 'PLANNED', 'a plain definition of done', '');
+INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, story, created_at, updated_at) VALUES (1, 'an open task', 'OPEN', '', '', NULL, NULL, NULL, '2026-09-04T00:06:37Z', '2026-09-04T00:06:37Z');
+INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, story, created_at, updated_at) VALUES (2, 'a triage task', 'DONE', 'closed by the fixture', '', NULL, NULL, NULL, '2026-09-04T00:06:37Z', '2026-09-04T00:06:37Z');
+INSERT INTO task_links (from_task, to_task, type, note) VALUES (1, 2, 'relates', '');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1, '2026-09-04T00:06:37Z', 'epic:corpus', 'epic', 'create: the golden migration corpus fixture');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (2, '2026-09-04T00:06:37Z', 'epic:corpus', 'epic', 'active');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (3, '2026-09-04T00:06:37Z', 'epic:corpus/S1', 'story', 'add: the first story');
