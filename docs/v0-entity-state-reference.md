@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 47, 2026-09-15.
+Revision 48, 2026-10-01.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -800,6 +800,65 @@ closes, no card, state or invariant moves, and no state machine changes;
 the specification this document is read against is now **revision
 3.146**.
 
+**Revision 48** applies task **#394**, a consequential pass and not a new
+derivation: the eleven amendments of the schema-version-3 pack, which
+named this document's cells as going stale and left them for one pass
+(`stories-link-their-artifacts`, the bullet saying this document "is not
+edited by this proposal or by any other member of the pack"). The
+amendments, by specification revision:
+`tasks-carry-their-story` (3.149), `criteria-carry-their-commits` (3.150),
+`link-carries-a-note` (3.151), `show-prints-the-gate-and-the-block`
+(3.152), `stories-link-their-artifacts` with
+`link-and-show-take-a-story-reference` (3.153),
+`r13-watches-the-standalone-task` (3.154),
+`show-epic-prints-no-criterion-line` (3.159),
+`moving-the-epic-never-carries-the-story` (3.160),
+`a-story-link-is-read-where-its-siblings-are` (3.161),
+`the-schema-section-is-gated` (3.162) and `four-columns-store-null`
+(3.163). The cells changed: **§3**'s table count, thirteen, and the
+E-ALINK row; **E-CRIT** — the `commits` column, its door, invariant (e),
+the three-column reset of `criteria edit`, and what `epic show` and
+`show epic:SLUG` print of it; **E-STORY** — `consumes` and `produces`
+gone, the story's `edit` branch at two flags, the task↔story correlation
+**schematic** where this document recorded it as conventional, and the
+Observation field; **E-WORKLOG** — `gate` and `review` on an episode
+line, and the NULL-column count; **E-TASK** — the `story` column with its
+CHECK and composite foreign key, `create --story` and `create --home`,
+the `edit` flag domains, the two re-homing columns of §5.5.2, and R13's
+population, **standalone** OPEN tasks; **E-ART** and **E-ALINK** — the
+third link table `story_artifacts`, the `--note` door, the story
+reference at `link`, the reverse lookup and the live-home guard taking a
+story's link; **E-META** and **E-SEQ** — their Deletion fields, §5 now
+writing its triggers out — with **E-EVENT**'s invariant (a), which gains
+the `events` pair's message; **E-EPIC** — what `epic show` prints, in its
+Observation field; **E-DB** — the schema version, 3, and the count of
+`WITHOUT ROWID` tables, ten of thirteen; **§8** — the `tasks.epic`, `role = 'home'` and
+`commits = 'legacy: …'` rows; **§9** — the `show`, `epic show` and `stale`
+rows and a new row for the schema-fence step of `make gates`; **§11** —
+two deferrals lifted. Three register entries leave by the registers' own
+devices: `SS-50` and `SS-51` **withdrawn — answered** (§6.2, rev 3.161 and
+3.151) and `T-1` **withdrawn — answered** (§5, rev 3.162); `SS-17` loses
+the literal reading that tension shared with it and stays live on its
+silence, `SS-26` is narrowed to its CHECK-abort half, `SS-11` records
+that the `link` row now presupposes its answer and stays live, and
+`SS-60`, already withdrawn, records how two of the three
+flag domains moved. **No `SS-n` or `T-n` id is added, deleted or
+renumbered**, and no state machine changes: the pack adds columns, a link
+table and readers, not a state. The specification this document is read
+against is now **revision 3.163 for those eleven amendments**. The six
+other amendments of the same span — `the-journal-record-names-its-shape`
+(3.147), `the-journal-record-carries-correlation` (3.148),
+`the-telemetry-verb-never-migrates` (3.155),
+`the-hook-exception-states-its-reason` (3.156),
+`the-journal-record-carries-the-trace-context` (3.157) and
+`an-empty-allowlisted-variable-reads-as-absent` (3.158) — are **not
+carried by this pass**: they concern the invocation journal and the
+`telemetry` verb, for which this document holds no card and no row at any
+revision, and two of them touch text a card here does model (the
+generated `pre-commit` and the SessionStart guard at 3.147, the version
+gate at 3.155). A reader comparing those cards against the specification
+reads them as of revision 3.146.
+
 ## Provenance grammar, section references, and contents
 
 **Provenance grammar.** Every row of every table carries a mark, and a
@@ -1167,9 +1226,10 @@ Both are referenced again where they bite hardest: E-EVENT's attributes
 
 ## 3. Entity inventory
 
-Nineteen cards follow. **Eleven** are backed by the twelve tables the
-schema declares — E-ALINK covering two of them, `task_artifacts` and
-`epic_artifacts`. **One** (E-SEQ) rides the store's own bookkeeping table
+Nineteen cards follow. **Eleven** are backed by the thirteen tables the
+schema declares — E-ALINK covering three of them, `task_artifacts`,
+`epic_artifacts` and, from schema version 3, `story_artifacts`. **One**
+(E-SEQ) rides the store's own bookkeeping table
 `sqlite_sequence`, which the schema does not declare at all. The remaining
 **seven** are first-class in the specification without a table: the
 instance itself, the database file, three further local files, the
@@ -1195,7 +1255,7 @@ reference §7's fileborne ones.
 | E-TASK | Task | this reference §5.5 | `tasks` | yes | OPEN/IN-REVIEW/NEEDS-TRIAGE/DONE/WONT-DO/DUPLICATE/LABEL — seven statuses, no more (`parked` is an orthogonal flag, this reference §8) | spec:§5.5, §6.2 |
 | E-TLINK | Task link | this reference §5.6 | `task_links` | no | — (not stateful) | spec:§5.6, §6.2 |
 | E-ART | Artifact | this reference §6.1 | `artifacts` | yes | live / archived — the transition table splits `live` on whether the artifact is a live `home` of some work item, which is a property of an E-ALINK row rather than a state of this one; the split is declared in that table's preamble (this reference §6.1.1) | spec:§5.8, §6.2 |
-| E-ALINK | Task↔artifact and epic↔artifact link | this reference §6.2 | `task_artifacts`, `epic_artifacts` | no | — (not stateful) | spec:§5.8 |
+| E-ALINK | Task↔artifact, epic↔artifact and story↔artifact link | this reference §6.2 | `task_artifacts`, `epic_artifacts`, `story_artifacts` | no | — (not stateful) | spec:§5.8 |
 | E-PATH | Path-dictionary row | this reference §6.3 | `path_dictionary` | no | — (not stateful) | spec:§5.2, §6.2 |
 | E-META | `meta` row | this reference §6.4 | `meta` | yes — for the `active_verb` row; the other keys are stateless configuration and instance facts | `active_verb`: absent / present | spec:§5.1, §6.2 |
 | E-EVENT | Event row | this reference §6.5 | `events` | no (immutable) | — (not stateful) | spec:§5.9 |
@@ -1534,7 +1594,12 @@ dump was its only readback `spec:§6.2`. `epic show SLUG` also prints the
 epic's linked artifacts — **ordered class → scope → relpath**, archived
 ones marked `(role, archived)`, in text and `--json` alike; §6.2 states
 that ordering for `epic show` in the same clause that states it for `show`
-`spec:§6.2`. `epic list` states neither an ordering nor a cap: `SS-48`.
+`spec:§6.2`. Since rev 3.150–3.161 its sections also carry, each only
+when the stored value is non-empty, a criterion's `commits` line, a
+worklog line's `gate` and `review`, a story line's `blocked` reason and
+each story's own artifact lines — stated where each column lives (E-CRIT,
+E-WORKLOG and E-STORY's Observation fields, and this reference §9's
+`epic show` row) `spec:§6.2`. `epic list` states neither an ordering nor a cap: `SS-48`.
 `prime` exposes epic state as three
 disjoint lists — `epics_active[]` (slug, goal, story tally
 {done, in_progress, planned, ready[], blocked[], next}, `criteria_unmet` as a
@@ -1625,7 +1690,8 @@ prints and no commit ever fails on `spec:§7 R16`.
    status claims `spec:§5.4`, `spec:§6.4`.
 3. **Attributes & constraints** — `epic`, a **foreign key** to
    `epics(slug)`; `seq`; `criterion` (non-empty, CHECK); `met` ∈
-   {0,1} default 0; `evidence`, with CHECK `met = 0 OR evidence <> ''`
+   {0,1} default 0; `evidence`, with CHECK `met = 0 OR evidence <> ''`;
+   `commits`, default `''` (below)
    `spec:§5.4`, `spec:§5`. **One column, two provenances, one guarantee**
    (amendment `the-evidence-sink-normalizes-what-it-captures`): on the
    `criteria met` path `evidence` is operator text that passed §8.1's
@@ -1636,7 +1702,16 @@ prints and no commit ever fails on `spec:§7 R16`.
    asserted over the assembled value before the write — so a value stored
    by either path satisfies the same rule, and R17, which scans this
    column, can raise no finding a verb produced `spec:§8.1`, `spec:§6.2`,
-   `spec:§7`. The FK is worth naming because it sits one
+   `spec:§7`. **`commits` is the criterion's optional provenance cell**
+   (rev 3.150, amendment `criteria-carry-their-commits`): it mirrors
+   `worklog.commits` — §5.7's three forms, `'<sha>..<sha>'` | `'<sha>'` |
+   `'legacy: <why>'` — carries **no CHECK**, and is shape-gated at its one
+   writing door, `criteria met --commits`, by the same grammar-only check
+   the worklog verbs run: a non-empty value matching none of the three
+   forms is a `usage` refusal at exit 1, with no git resolution at write
+   time. **R5 does not read this column** — resolution and reachability
+   obligations stay on `worklog.commits` `spec:§5.4`, `spec:§6.2`. The FK
+   is worth naming because it sits one
    enforcement tier below the CHECKs: FK enforcement is per-connection and
    off by default in SQLite, so the DSN pragma turns it on for every driver
    connection and `verify` re-checks the whole graph with
@@ -1650,8 +1725,10 @@ prints and no commit ever fails on `spec:§7 R16`.
    accepted as an alias on both, while the column stays
    `epic_criteria.criterion` `spec:§6.2`.
    **Publication note (§14):** `criterion` is one of the user-authored
-   structured fields §14 names — "criteria commands, DoD,
-   consumes/produces … that may contain local paths if written carelessly"
+   structured fields §14 names, and since rev 3.150 `commits` is another
+   through its free-text `legacy:` form — "criteria commands,
+   `epic_criteria.commits`'s `legacy:` text, artifact-link notes, DoD)
+   that may contain local paths if written carelessly"
    — published by `dump.sql`/`STATE.md` when the repository is public, and
    made permanent by append-only storage plus git history `spec:§14`.
 4. **Invariants** — (a) `met=1` always carries evidence (CHECK, binds any
@@ -1661,9 +1738,13 @@ prints and no commit ever fails on `spec:§7 R16`.
    regressions cannot stay green `spec:§6.2`; (d) on a terminal epic
    nothing is recorded, because persisting would overwrite the acceptance
    record the epic was closed on, which no verb can restore and the events
-   trail does not copy `spec:§6.2`, `spec:§6.4`.
+   trail does not copy `spec:§6.2`, `spec:§6.4`; (e) **`criteria check`
+   never writes `commits`** — it records a verdict its own subprocess
+   produced, and no commit is part of that verdict, so a `check` following
+   a `met` leaves the cited range standing beside the evidence it rewrites
+   `spec:§6.2`.
 5. **Creation** — `criteria add SLUG --text T` (alias `--criterion`) →
-   `met=0`, `evidence=''` `spec:§5.4`, `spec:§6.2`. Three refusals and one
+   `met=0`, `evidence=''`, `commits=''` `spec:§5.4`, `spec:§6.2`. Three refusals and one
    decoding obligation ride the two spellings, and §6.2 states all four.
    (1) Supplying **both** flags with different values is a `usage`
    refusal — an ordinary `X:verb` cell at **exit 1**. Revision 1 read
@@ -1696,13 +1777,15 @@ prints and no commit ever fails on `spec:§7 R16`.
    and a criterion added by mistake stays. Its TEXT is not: since
    `a-criterion-can-be-corrected` (spec rev 3.84) a fourth `criteria`
    subverb, `criteria edit SLUG SEQ --text|--criterion T`, rewrites one
-   stored criterion in place at the same `seq` and **resets `met` to 0 and
-   `evidence` to empty** on the edited row, under every text gate
-   `criteria add` carries plus a `no-change` refusal, and refused on a
-   terminal epic `spec:§5`, `spec:§6.2`, `spec:§6.4`. The generic `edit`
+   stored criterion in place at the same `seq` and **resets `met` to 0,
+   `evidence` to empty and `commits` to empty** on the edited row — the
+   third column joined the reset at rev 3.150 — under every
+   text gate `criteria add` carries plus a `no-change` refusal, and
+   refused on a terminal epic `spec:§5`, `spec:§6.2`, `spec:§6.4`. The
+   success line still reads `criterion N edited; met and evidence
+   cleared`, naming two of the three `spec:§6.2`. The generic `edit`
    verb is still not that door — its flag set is `--title`, `--goal`,
-   `--note`, `--append-note`, `--dod`, `--consumes`, `--produces`,
-   `--epic|--detach`
+   `--note`, `--append-note`, `--dod`, `--epic|--detach`, `--story`
    `spec:§6.2` — and the correction lives on the `criteria` family, where
    the epic slug and the `seq` already are. That answers `T-7` and the
    second half of `SS-12`.
@@ -1728,9 +1811,9 @@ point at.
 | From \ Event | `criteria met SEQ --evidence` | `criteria check` — the criterion passes | `criteria check` — the criterion fails | `epic close` gate | Provenance |
 |---|---|---|---|---|---|
 | unmet, runnable (`$ ` prefix) | `X:verb` — "`met` is for owner-attested (non-runnable) criteria only"; refusal shape `SS-12` | the pass and its timestamp are **recorded as evidence**; whether the record also flips `met` `0→1` is not stated in as many words — §6.2 states the `1→0` flip only, and the register weighs the counter-reading: `SS-46` | the failure and its timestamp are **recorded as evidence** too — §6.2's "records pass/fail + timestamp as evidence" governs both outcomes; the criterion stays unmet; `check` **stops at the first failure**, so later criteria are not evaluated, and exits 1 | close condition (3) reads a runnable criterion through a `criteria check` run **at close time**, not through the stored value: the close re-executes the check and is blocked **iff** that run fails, the failure listed among the blockers. Whether the gate's own run **persists** what the verb persists — the evidence, and any `met` write — is `SS-53`; §6.4 names writes for the success path only | spec:§5.4, §6.2, §6.4 |
-| unmet, attested | `→ met`, evidence required by CHECK | `n/a` — `check` executes only `$ `-prefixed criteria | `n/a`, as above | blocks the close: condition (3) requires `met=1` for every non-runnable criterion | spec:§5.4, §6.2, §6.4 |
+| unmet, attested | `→ met`, evidence required by CHECK; `--commits`, when given, is stored after the door's shape gate (`usage`, exit 1, on a value in none of §5.7's three forms), and "an omitted one leaves the column empty" | `n/a` — `check` executes only `$ `-prefixed criteria | `n/a`, as above | blocks the close: condition (3) requires `met=1` for every non-runnable criterion | spec:§5.4, §6.2, §6.4 |
 | met, runnable | `X:verb` as above | stays met; evidence rewritten with the new pass + timestamp | **`→ unmet`** (`met` `1→0`), the failing run and its timestamp **recorded as evidence** exactly as a pass is — §6.2 records pass/fail on both outcomes; `check` exits 1 | the same re-execution: a stored `met = 1` does not carry a runnable criterion through condition (3), so the close's own run decides — a failure blocks, a pass does not. Whether that run **persists** anything, the `1→0` flip included, is `SS-53`: §6.2 states the flip for the *verb*, §6.4 states the gate's writes for the success path only, and §6.4's "no partial close" reading (this reference §5.1.1) cuts against a failed close leaving a flipped `met` behind | spec:§6.2, §6.4 |
-| met, attested | a repeat whose effect already holds; whether evidence is overwritten is `SS-35` | `n/a` — `check` executes only `$ `-prefixed criteria | `n/a`, as above | satisfies condition (3) | spec:§5.4, §6.4 |
+| met, attested | a repeat whose effect already holds; whether evidence is overwritten is `SS-35`, and what a repeat does to a stored `commits` rides the same question — §6.2 states the omitted flag for the call ("leaves the column empty") and not for a repeat over a stored range | `n/a` — `check` executes only `$ `-prefixed criteria | `n/a`, as above | satisfies condition (3) | spec:§5.4, §6.4 |
 | any state, epic terminal | `X:terminal`; on a **runnable** criterion the refusal the two runnable rows carry applies as well (`met` is for owner-attested criteria only, `X:verb`), and which of the two layers speaks first is `SS-57` | runs and **records nothing**, printing that it did not | runs, records nothing, prints that it did not — and **still exits 1**: §6.2's "exits 1 on any failure" is a clause of the verb's own contract, while the terminal carve-out is scoped by its own reasoning to *persistence* ("records NOTHING … because persisting would overwrite the acceptance record"), so it does not reach the exit code. `SS-13` is the neighbouring silence and is **not** this: it is `check` on an epic with no runnable criterion at all | not `n/a`: from a DISSOLVED epic `epic close` is `X:matrix`, and from a CLOSED one it is `X:verb`, §6.2's admissible sources being ACTIVE or PAUSED — the refusal's shape is `SS-14` (this reference §5.1.1). Were a re-close to run, the gate's six conditions would re-execute, condition (3) reading this criterion through a fresh `criteria check` run as the rows above describe — while the terminal-epic rule in this row's other columns still governs what that run may record | spec:§5, §6.2, §6.4 |
 
 `criteria check` runs with cwd = repo root, inherited env, a per-command
@@ -1753,7 +1836,13 @@ document. Behaviour on an epic with no runnable criterion at all is
 
 #### 5.2.2 Observation
 
-`epic show SLUG` `spec:§6.2`; `criteria check SLUG` output;
+`epic show SLUG` `spec:§6.2`, which prints `  commits: <value>` under the
+criterion line **when the column is non-empty** and nothing when it is
+empty; `show epic:SLUG` prints **no criterion line** — it shares only the
+header reader with `epic show` — and so no commits line either (rev 3.150
+and 3.159, amendments `criteria-carry-their-commits` and
+`show-epic-prints-no-criterion-line`) `spec:§6.2`; `criteria check SLUG`
+output;
 `prime.epics_active[].criteria_unmet` — a **count**, never criterion text,
 and only for ACTIVE epics `spec:§11.1`. R16 reports a verb-closed epic
 whose stored `met` has gone to 0, and says that no verb writes that state
@@ -1782,7 +1871,9 @@ document's `spec:§6.2`, `spec:§6.4`, `spec:§7`.
    the combined `epic:SLUG/SID` is never admitted as a single positional —
    the strip removes one leading `epic:` and what is left carries a `/`,
    which is not a lawful slug. The six transitions and `story add` PRINT
-   `epic:SLUG/SID`, the reference form `show` takes `spec:§6.2`.
+   `epic:SLUG/SID`, the reference form `show` takes — and, since rev
+   3.153, the form `link` and `unlink` take for a story's artifact link
+   `spec:§6.2`.
 2. **Purpose** — one increment of an epic; its DoD is a command or
    invariant rather than prose — an authoring discipline, not a schema or
    verb gate, since no check distinguishes a command from prose
@@ -1792,15 +1883,21 @@ document's `spec:§6.2`, `spec:§6.4`, `spec:§7`.
    `foreign_key_check` — see E-CRIT) `spec:§5`, `spec:§1.1`, `spec:§7`;
    `id`; `title` (non-empty, CHECK); `status` ∈
    {PLANNED, READY, BLOCKED, IN-PROGRESS, DONE, DISSOLVED}, default
-   PLANNED; `dod`; `consumes`; `produces`; `blocked` (reason text). CHECK
+   PLANNED; `dod`; `blocked` (reason text). CHECK
    `NOT (status = 'IN-PROGRESS' AND blocked <> '')`. Partial unique index
    `wip_one_per_epic ON stories(epic) WHERE status = 'IN-PROGRESS'`
-   `spec:§5.7`.
-   **Publication note (§14):** `dod`, `consumes` and `produces` are the
-   user-authored structured fields §14 names alongside criteria commands —
-   they "may contain local paths if written carelessly", they are
-   published by `dump.sql`/`STATE.md` when the repository is public, and
-   append-only storage plus git history make that permanent `spec:§14`.
+   `spec:§5.7`. The two free-text columns earlier revisions listed here,
+   `consumes` and `produces`, are **gone with schema version 3** (rev
+   3.153, amendment `stories-link-their-artifacts`): a story's inputs and
+   outputs are `story_artifacts` rows — E-ALINK, this reference §6.2 —
+   and `(epic, id)` is the pair two other tables now reference, that link
+   table and `tasks(epic, story)` (E-TASK) `spec:§5.7`, `spec:§5.8`,
+   `spec:§5.5`.
+   **Publication note (§14):** `dod` is one of the user-authored
+   structured fields §14 names alongside criteria commands — it "may
+   contain local paths if written carelessly", it is published by
+   `dump.sql`/`STATE.md` when the repository is public, and append-only
+   storage plus git history make that permanent `spec:§14`.
 4. **Invariants** — (a) **WIP = 1 per epic**, enforced by the index, so it
    binds any process — "a schema index, not a rule"; the limit is
    deliberately per-epic `spec:§2`, `spec:§5.7`; (b) DoR: a story starts
@@ -1919,10 +2016,16 @@ locale-fixed for greppability.
 > `tasks.status='IN-REVIEW'`, the story at `stories.status='BLOCKED'` with
 > the reason in `stories.blocked`, and the episode row at
 > `worklog.state='BLOCKED-ON-OWNER'`. "One waiting state, three
-> vocabularies by design" — and the task↔story correlation is
-> **conventional** (shared epic plus matching prose), not schematic:
-> nothing in the data model says which task answers which story
-> `spec:§11.2`.
+> vocabularies by design" — and since rev 3.149 the task↔story
+> correlation is **schematic**, where earlier revisions of this document
+> recorded it as conventional: the question task carries `tasks.story`,
+> the blocked story's id with that story's epic, so "which task answers
+> which story" is a query over the `(epic, story)` pair, not a reading of
+> prose. The column is the whole mechanism — no column on `stories`
+> points back — and a question task left without a story "is not an
+> illegal state": it falls back to the old convention, shared epic plus
+> prose, as a working-contract lapse (amendment
+> `tasks-carry-their-story`) `spec:§11.2`.
 
 #### 5.3.2 Status-preserving events
 
@@ -1932,14 +2035,18 @@ field rewrite with the status left where it was — the story-side mirror of
 E-TASK's own status-preserving table. §6.2 states **one** `edit` row for
 every reference form, and since the amendment
 `each-edit-branch-refuses-the-flags-it-does-not-read` that row does split its
-flag set per entity type: a story reference takes `--title`, `--dod`,
-`--consumes` and `--produces`, and a flag of another kind's domain is refused
-`usage` at exit 1 before any write `spec:§6.2`. Those four are the flags that
-name a column the `stories` table declares `spec:§6.2`, `spec:§5.7`. Rows are
+flag set per entity type: a story reference takes `--title` and `--dod`,
+and a flag of another kind's domain is refused
+`usage` at exit 1 before any write `spec:§6.2`. Those two are the flags that
+name a column the `stories` table declares `spec:§6.2`, `spec:§5.7`. The
+branch **lost `--consumes` and `--produces` with the columns** (rev 3.153,
+amendment `stories-link-their-artifacts`): a story's inputs and outputs are
+`link`ed artifacts, and either flag on a story reference is now the same
+foreign-flag `usage` refusal `spec:§6.2`. Rows are
 the story's status; the guard that decides every cell lives on the *epic*,
 not on the story.
 
-| Story status | `edit epic:SLUG/SID --title/--dod/--consumes/--produces`, epic non-terminal | the same `edit`, epic terminal (CLOSED by verb, CLOSED by import, or DISSOLVED) | Provenance |
+| Story status | `edit epic:SLUG/SID --title/--dod`, epic non-terminal | the same `edit`, epic terminal (CLOSED by verb, CLOSED by import, or DISSOLVED) | Provenance |
 |---|---|---|---|
 | PLANNED | fields rewritten, old and new values logged; status untouched | `X:terminal` — §6.4 names "`edit` … of a story's fields" in the closed list of writes a terminal epic refuses, `{"code":"terminal"}`, exit 1 | spec:§6.2, §6.4 |
 | READY | as above | `X:terminal`, as above | spec:§6.2, §6.4 |
@@ -1950,13 +2057,32 @@ not on the story.
 
 `--epic`/`--detach` are absent from this table on purpose: they re-home a
 **task**, and a story's epic is half its primary key `spec:§5.7`,
-`spec:§6.2`. `--goal`, `--note` and `--append-note` name no `stories`
-column either `spec:§5.7`.
+`spec:§6.2`; `--story`, which attributes a task to a story, is a task flag
+for the same reason. `--goal`, `--note` and `--append-note` name no
+`stories` column either `spec:§5.7`.
 
 #### 5.3.3 Observation
 
-`show epic:SLUG/SID` — stories show their episodes `spec:§6.2`;
-`epic show SLUG`; `prime.epics_active[].stories{done, in_progress,
+`show epic:SLUG/SID` — stories show their episodes, and the reference
+prints what the row and its links store: `dod` (since rev 3.86) and
+`blocked` (since rev 3.152), each **when non-empty**, as two
+`  LABEL: VALUE` lines above the episode list — the reason text being "the only one of the three
+status-bearing columns §11.2 pairs that says *what* the owner was asked" —
+and the story's linked artifacts between those lines and the episodes,
+under the same `  artifacts:` heading, form and ordering a task's and an
+epic's use; the `--json` keys are `dod`, `blocked` and `artifacts`, the
+last carried only when the story has a link, an empty field printing no
+line and carrying no key; neither field is clipped (rev 3.152 and 3.153,
+amendments `show-prints-the-gate-and-the-block` and
+`stories-link-their-artifacts`) `spec:§6.2`;
+`epic show SLUG`, whose `stories:` line gains ` blocked: <value>` when
+non-empty and which prints each story's artifacts as one `  artifacts:
+<line>` line per link immediately below that story's `  stories:` line —
+in `--json` a `story_artifacts` array of strings, each `SID <line>`,
+ordered by story and then class → scope → relpath, `[]` when no story of
+the epic has a link (rev 3.161, amendment
+`a-story-link-is-read-where-its-siblings-are`) `spec:§6.2`;
+`prime.epics_active[].stories{done, in_progress,
 planned, ready[], blocked[], next}` — `planned` is part of the tally
 deliberately, so that an epic holding three PLANNED stories and an empty
 epic do not render identically, and `next` is the one story
@@ -2010,8 +2136,10 @@ in default listings is `SS-21`.
    non-emptiness and §8.1's control-character gate `spec:§5.7`,
    `spec:§6.2`, rev 3.69, amendment `worklog-commits-shape-is-gated`);
    `gate`; `review`;
-   `corrects` (NULL normally — one of the three columns in the whole
-   schema permitted to store NULL); `note` `spec:§5`, `spec:§5.7`.
+   `corrects` (NULL normally — one of the four columns in the whole
+   schema permitted to store NULL, `tasks.story` having joined the list
+   with schema version 3; rev 3.163, amendment `four-columns-store-null`);
+   `note` `spec:§5`, `spec:§5.7`.
    **Publication note (§14):** `commits` carries a de-anonymization
    property no other column here has — the SHAs it records "resolve, in
    any clone, to git objects carrying author name/email/timestamps",
@@ -2140,7 +2268,13 @@ the row's `note` as content `spec:§6.2`.
 
 #### 5.4.2 Observation
 
-`show epic:SLUG/SID` (stories show episodes) `spec:§6.2`; the dump, where
+`show epic:SLUG/SID` (stories show episodes) `spec:§6.2` — each episode
+line carrying its `gate` and `review` values, each **when non-empty**, as
+` gate: <value>` and ` review: <value>` appended after the note in that
+order, and in `--json` as the `gate` and `review` keys of the episode
+object, absent when empty; `epic show`'s `worklog:` lines carry the same
+two additions, the two verbs reading the same rows (rev 3.152, amendment
+`show-prints-the-gate-and-the-block`) `spec:§6.2`; the dump, where
 a `story done` is a three-line diff (story, worklog, events) `spec:§8.2`.
 `log` is the **events** trail, not the worklog `spec:§6.2`. R4, R5 and R6
 are the integrity readers `spec:§7`.
@@ -2159,23 +2293,32 @@ are the integrity readers `spec:§7`.
    {OPEN, IN-REVIEW, NEEDS-TRIAGE, DONE, WONT-DO, DUPLICATE, LABEL},
    default NEEDS-TRIAGE; `status_note`; `parked` (non-empty = deferred
    with this reason); `dup_of` (nullable FK to `tasks(id)`); `epic`
-   (nullable FK to `epics(slug)`); `created_at`; `updated_at` — since
+   (nullable FK to `epics(slug)`); `story` (nullable — "the story this
+   task belongs to, inside `epic`; NULL = unattributed", held by the
+   composite FK `(epic, story) → stories(epic, id)`; schema version 3,
+   rev 3.149, amendment `tasks-carry-their-story`); `created_at`;
+   `updated_at` — since
    amendment
    `the-timestamp-form-is-judged-in-every-column-that-holds-it` both carry a
    **form guard**: each holds §5's one stored timestamp form,
    `2006-01-02T15:04:05Z`, judged by §7's R17 at both partitions. There is no
    range guard here and the asymmetry with E-EPIC's `created_at` is the
    model's, not an omission: no corpus field reaches either column, the
-   importer binding a date it resolved and already bounded. Four
+   importer binding a date it resolved and already bounded. Five
    cross-field CHECKs: `(status='DUPLICATE') = (dup_of IS NOT NULL)`;
    `status NOT IN ('DONE','WONT-DO') OR status_note <> ''`;
    `dup_of IS NULL OR dup_of <> id`;
    `parked = '' OR status IN ('OPEN','NEEDS-TRIAGE')` `spec:§5.5` — whose
    write door, `park`, now composes the refusal itself, the CHECK staying
    the backstop that binds every other writer (amendment
-   `three-doors-compose-the-refusal-the-driver-used-to-print`, task #28).
-   `dup_of` and `epic` are two of the only three columns in the schema
-   permitted to store NULL, where absence is the meaning `spec:§5`.
+   `three-doors-compose-the-refusal-the-driver-used-to-print`, task #28)
+   — and, the fifth, `story IS NULL OR epic IS NOT NULL`: a story id
+   without its epic names no row, so the pair travels together
+   `spec:§5.5`.
+   `dup_of`, `epic` and `story` are three of the only four columns in the
+   schema permitted to store NULL, where absence is the meaning — no
+   duplicate, no epic, no story `spec:§5` (rev 3.163, amendment
+   `four-columns-store-null`).
    **Publication note (§14):** `title`, `status_note` and `parked` are
    task text, and §14 names task titles, notes and PO decisions among what
    `dump.sql`/`STATE.md` publish when the repository is public — permanent
@@ -2231,13 +2374,28 @@ are the integrity readers `spec:§7`.
    be indistinguishable from a genuine old one `spec:§10` (rev 3.53,
    amendment `import-events-obligations-match-the-writer`).
 5. **Creation** — `create --title T [--status OPEN|IN-REVIEW|NEEDS-TRIAGE
-   (default NEEDS-TRIAGE)] [--note N] [--epic SLUG] [--label]`, printing
+   (default NEEDS-TRIAGE)] [--note N] [--epic SLUG] [--story SID] [--label]
+   [--home CLASS[@SCOPE]:RELPATH]`, printing
    `#NN`. The default is normative and stated in the signature: bare
    `create` lands **NEEDS-TRIAGE** deliberately — "an untriaged item's
    status is unknown and unknown is data" `spec:§6.2`. `--label` creates
    the LABEL marker row. Where `--note`'s text lands is `SS-52`: the
    signature carries the flag and no section says which column receives
    it, `status_note` being the only candidate the table declares.
+   **`--story SID` attributes the task to a story of its epic** (rev
+   3.149, amendment `tasks-carry-their-story`): `SID` is epic-scoped, so
+   `--story` without an epic on the same command is a `usage` refusal at
+   exit 1, checked before the insert, and the pair is stored as `(epic,
+   story)` against `stories(epic, id)` `spec:§6.2`. **`--home` seats the
+   new task's `home` link in the same transaction** (rev 3.154, amendment
+   `r13-watches-the-standalone-task`): the flag "is exactly `link <new id>
+   <ref> --role home` run inside `create`'s own write" — the same door,
+   the same existence check, the same refusals in the same order — so an
+   unregistered class, a dangling non-ephemeral path or a glyph the
+   projection escapes refuses the **whole** `create` and no task row
+   lands; the transaction writes both events, the `create` row and the
+   `link` row. It exists for the class R13 still watches, a task with no
+   epic `spec:§6.2`, `spec:§7`.
    **Terminal statuses at creation exist only via `import`** `spec:§6.2`,
    and the two whole-database producers — `load` and the §8.6 migration
    rebuild — reach `tasks` without walking the verb at all, bounded by
@@ -2306,20 +2464,30 @@ one of the paired operations no status guard at all, the cell says so
 rather than inheriting its sibling's description. The `parked`/`updated_at`
 notes printed beneath the table are declared here per this reference §2:
 coverage derivation reads them. The `edit` field column
-covers §6.2's single `edit` row, whose six field flags — `--title`,
-`--goal`, `--note`, `--dod`, `--consumes`, `--produces` — carry **one**
+covers §6.2's single `edit` row, whose four field flags — `--title`,
+`--goal`, `--note`, `--dod`; six until `--consumes` and `--produces` left
+the row with the story columns at rev 3.153 — carry **one**
 description between them: "Corrections/re-homing; old→new logged. Never
 statuses" `spec:§6.2`. The description therefore holds identically for
 each flag; which flags name a column a *task* declares is enumerated per
 entity type since the amendment
 `each-edit-branch-refuses-the-flags-it-does-not-read` — a task reference
-takes `--title`, `--note`, `--epic` and `--detach`, and `--goal`, `--dod`,
-`--consumes` and `--produces` are refused `usage` at exit 1 before any write
-`spec:§6.2`.
+takes `--title`, `--note`, `--epic`, `--story` and `--detach`, and a flag
+of another kind's domain is refused `usage` at exit 1 before any write,
+the message naming the whole foreign set in the form §6.2 still prints,
+`--goal/--dod/--consumes/--produces do not apply to a task`
+`spec:§6.2`. The two re-homing columns carry what schema version 3 added
+to them: `--detach` **clears the story with the epic**, and `--epic`
+alone over a stored story of another epic is refused (rev 3.149 and
+3.160, amendments `tasks-carry-their-story` and
+`moving-the-epic-never-carries-the-story`). The field column's header
+keeps its label, `(all six)`, although the flags it covers are now the
+four above: the label is the column's address (this reference §14), and
+the test design cites it verbatim.
 
 | State | `park --why` | `unpark` | `edit` field flags (all six) | `edit --epic SLUG` | `edit --detach` | `rel add` (as target of depends/supersedes) | `rel rm` (removing such an edge) | `link` | `unlink` | Provenance |
 |---|---|---|---|---|---|---|---|---|---|---|
-| OPEN | sets `parked` = reason; the task leaves `ready` **and** `prime`'s triage queue but keeps its status | clears `parked` | fields rewritten, old and new values logged; `edit` never touches statuses | re-homes; `X:terminal` if the target epic is terminal | clears `epic`; allowed even when the epic is terminal | allowed; `rel add` refuses cycles in `depends`/`supersedes` and targets in LABEL or DUPLICATE | that `rel rm` carries no status guard at any status, and what it does when the named edge does not exist, are both `SS-38` | allowed; the file must exist unless the class is ephemeral, else `X:verb` per §6.3 (`file not found: …`, exit 1) | that `unlink` carries no status guard at any status, and what it does when the named link does not exist, are both `SS-38` | spec:§5.5, §5.6, §6.2, §6.3, §6.4 |
+| OPEN | sets `parked` = reason; the task leaves `ready` **and** `prime`'s triage queue but keeps its status | clears `parked` | fields rewritten, old and new values logged; `edit` never touches statuses | re-homes; `X:terminal` if the target epic is terminal. On a task whose stored `story` belongs to another epic, `--epic SLUG` **without `--story`** is `X:verb` — `usage`, exit 1, the row unchanged, naming `--epic SLUG --story SID` (re-home the pair) and `--detach` (clear both): the stored id is scoped to its old epic and is never kept, guessed or cleared silently. `--story SID` re-homes the task inside its epic, and is `usage` at exit 1 when the row has no epic and none is supplied in the same command | clears `epic` **and the `story` with it**; allowed even when the epic is terminal; `--story` beside `--detach` is `X:verb`, `usage`, exit 1 — `--detach` leaves no epic to scope the story by — and clearing the story alone has no flag in v0 | allowed; `rel add` refuses cycles in `depends`/`supersedes` and targets in LABEL or DUPLICATE | that `rel rm` carries no status guard at any status, and what it does when the named edge does not exist, are both `SS-38` | allowed; the file must exist unless the class is ephemeral, else `X:verb` per §6.3 (`file not found: …`, exit 1) | that `unlink` carries no status guard at any status, and what it does when the named link does not exist, are both `SS-38` | spec:§5.5, §5.6, §6.2, §6.3, §6.4 |
 | IN-REVIEW | `X:verb` — `park` reads the row before it writes and refuses with the composed message `#NN is IN-REVIEW and cannot be parked: a task carries a parked reason only while it is OPEN or NEEDS-TRIAGE`, code `constraint`, exit 1 (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, task #28). The CHECK `parked = '' OR status IN ('OPEN','NEEDS-TRIAGE')` stays the backstop that binds every other writer | the CHECK forbids parking here, so the effect already holds; `SS-35` | as above | as above | as above | allowed (an IN-REVIEW target is in neither refused status) | as above — no guard, `SS-38` | as above | as above — no guard, `SS-38` | spec:§5.5, §5.6, §6.2, §6.3, §6.4 |
 | NEEDS-TRIAGE | sets `parked`; the task leaves the triage queue while keeping NEEDS-TRIAGE | clears `parked` | as above | as above | as above | allowed | as above — no guard, `SS-38` | as above | as above — no guard, `SS-38` | spec:§5.5, §5.6, §6.2, §6.3, §6.4 |
 | DONE | `X:verb` — `park` reads the row before it writes and refuses with the composed message `#NN is DONE and cannot be parked: a task carries a parked reason only while it is OPEN or NEEDS-TRIAGE`, code `constraint`, exit 1 (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`, task #28). The CHECK `parked = '' OR status IN ('OPEN','NEEDS-TRIAGE')` stays the backstop that binds every other writer | the CHECK forbids parking here, so the effect already holds; `SS-35` | as above | as above | as above | **allowed** — `rel add` refuses depends/supersedes targets in DUPLICATE or LABEL only, so DONE is an accepted target | as above — no guard, `SS-38` | as above | as above — no guard, `SS-38` | spec:§5.5, §5.6, §6.2, §6.3, §6.4 |
@@ -2362,10 +2530,15 @@ Whether `parked` survives an `edit` or a re-homing is `SS-8` — only
 
 `list [--status S] [--epic SLUG] [--parked] [--labels]`; `ready [--epic
 SLUG]` = the `v_ready` view (OPEN, unparked, every `depends` target in
-DONE/WONT-DO/DUPLICATE, id ASC); `show <ref>`, which also lists a task's
-or an epic's linked artifacts as `class[@scope]:relpath (role)`, archived
-marked `(role, archived)`, ordered class → scope → relpath (the epic arm
-landed with task #110); `log <ref> [--limit
+DONE/WONT-DO/DUPLICATE, id ASC); `show <ref>`, which also lists a task's,
+an epic's or a story's linked artifacts as `class[@scope]:relpath (role)`,
+archived marked `(role, archived)`, the link's `note` appended after the
+parenthesis as ` — NOTE` when non-empty, ordered class → scope → relpath
+(the epic arm landed with task #110, the note at rev 3.151, the story arm
+at rev 3.153), and which prints a task's attribution as `story:SID` in
+the headline slot `epic:SLUG` and `parked:REASON` occupy, with a `story`
+key in `--json` — an unattributed task printing no token and carrying no
+key (rev 3.149); `log <ref> [--limit
 N]` `spec:§5`, `spec:§6.2`. LABEL rows are **hidden from `list` and
 `ready`** — that clause and no more; `v_backlog` excludes them by its own
 `WHERE status <> 'LABEL'` `spec:§5`, `spec:§5.5`. One of `list`'s four
@@ -2392,9 +2565,12 @@ the **task** queue and is a different thing from
 never capped: a tracker with an ACTIVE epic holding a READY story and no
 OPEN task reports `"ready":[]` at the top level, which is not a statement
 that there is nothing to do — the distinction §11.3's pick step relies on
-`spec:§11.3`. R13 (advisory) reports OPEN
-tasks with no **live** `home` link, an archived home not counting
-`spec:§7`.
+`spec:§11.3`. R13 (advisory) reports **standalone** OPEN
+tasks — tasks whose `epic` is NULL — with no **live** `home` link, an
+archived home not counting; an epic-scoped task is outside the rule, its
+narrative living in its epic's own worklog, stories and artifact links
+(rev 3.154, amendment `r13-watches-the-standalone-task`; revisions before
+48 recorded the rule over every OPEN task) `spec:§7`.
 
 Note one consequence of the `v_ready` definition worth recording for a
 later audit: LABEL is **not** in the terminal set the view accepts
@@ -2504,9 +2680,13 @@ only stated property of the traversal (queried undirected): `SS-48`.
    move a one-row update `spec:§1`.
 3. **Attributes & constraints** — `class`, `scope` (default `''`),
    `relpath`, `archived` ∈ {0,1} default 0 (CHECK), `note`; composite FK
-   `(class, scope) → path_dictionary(class, scope)` `spec:§5.8`. Which
-   door writes `artifacts.note` is `SS-51`: `link` is the row's only
-   candidate producer and its signature carries no `--note` flag. Beyond
+   `(class, scope) → path_dictionary(class, scope)` `spec:§5.8`. The door
+   that writes `artifacts.note` is `link --note`, and **only when that
+   same call creates the artifact row** — an artifact already registered
+   keeps the note it has, a later link from another work item never
+   rewriting the first caller's prose (rev 3.151, amendment
+   `link-carries-a-note`; the question was `SS-51`, now withdrawn —
+   answered) `spec:§6.2`. Beyond
    §4's rune bounds the three identifier columns carry one character
    constraint: `class`, `scope` and `relpath` refuse `<` and `&` — the two
    glyphs the `STATE.md` sink escapes, and no wider a set, a relpath being
@@ -2557,10 +2737,14 @@ only stated property of the traversal (queried undirected): `SS-48`.
    class/`epic:`-prefixed — and this is stated as an invariant the grammar
    must preserve, not as an accident of today's token set `spec:§6.2`,
    `spec:§4`.
-5. **Creation** — implicitly, by `link <id|epic:SLUG>
-   <class[@scope]:relpath> --role R`: no `artifact` verb exists in the
-   catalog, so `link` is the only candidate producer, and the
-   specification does not say so in as many words (`SS-11`). The file must
+5. **Creation** — implicitly, by `link <id|epic:SLUG|epic:SLUG/SID>
+   <class[@scope]:relpath> --role R [--note]`: no `artifact` verb exists
+   in the catalog, so `link` is the only candidate producer, and the
+   specification does not say so in as many words (`SS-11`) — though the
+   `link` row now presupposes it, `--note` reaching `artifacts.note` "only
+   when this same call creates the artifact row". `create --home` is the
+   same door reached from `create`'s own write, not a second producer
+   `spec:§6.2`. The file must
    exist at link time — exit 1 otherwise, message shape per §6.3 — unless
    the class is ephemeral, in which case links are existence-exempt by
    design and `stale` ignores them `spec:§6.2`. What `link` does when the
@@ -2588,7 +2772,7 @@ non-verb column to be declared where it appears.
 | From \ Event | `link archive <ref>` | `link archive --force` | `link unarchive <ref>` | `unlink` | `paths move` re-roots the class | file deleted on disk | Provenance |
 |---|---|---|---|---|---|---|---|
 | live (`archived=0`), not a `home` | `→ archived` | `→ archived` | a repeat whose effect already holds; `SS-35` | link row removed; the artifact row stays live | stays live — the row stores a class-relative `relpath` against a `(class, scope)` whose **root** moved, so what changes is where the relpath resolves, not the row's state. Whether any artifact-side record changes at all is `SS-39` | R3 red while the artifact is live and its class non-ephemeral | spec:§5.8, §6.2, §7 |
-| live, is a **live `home`** of a task or epic | `X:verb` — warns and requires `--force` | `→ archived` | a repeat whose effect already holds; `SS-35` | link row removed | stays live, as above; `SS-39` | R3 red, as above. **R13 stays silent**: its population is OPEN tasks with no *live* `home` link, and deleting a file removes no link row and flips no `archived` flag, so the home is still live by R13's own definition — the rule cannot see the deletion | spec:§6.2, §7 |
+| live, is a **live `home`** of a task or epic | `X:verb` — warns and requires `--force`; the row's label is kept as its address, and the guard it names is wider than the label since rev 3.161: it "counts a story's `home` link as it counts a task's or an epic's" | `→ archived` | a repeat whose effect already holds; `SS-35` | link row removed | stays live, as above; `SS-39` | R3 red, as above. **R13 stays silent**: its population is standalone OPEN tasks with no *live* `home` link, and deleting a file removes no link row and flips no `archived` flag, so the home is still live by R13's own definition — the rule cannot see the deletion | spec:§6.2, §7 |
 | archived (`archived=1`) | **role-dependent, not a uniform repeat.** The `--force` guard keys on the **links'** liveness, not on the artifact's current state, so `link archive` here is a no-op success **unless the artifact still carries a live `home` link**, in which case it re-refuses `X:verb` `live-home` exactly as the live row does. §6.2's "warns and requires `--force` when the artifact is a live `home`" is satisfiable on that reading, so this is a decided instance of `SS-35` rather than a defect — revision 1's uniform "a repeat whose effect already holds" was the over-commitment `spec:§6.2`; `audit:first-pass §2.3 (D-1)` | a repeat whose effect already holds; `SS-35` | `→ live`; that this direction carries no guard at all — no `--force`, no live-`home` warning, no status condition — is `SS-47` | link row removed | stays archived, as above; `SS-39` | **not checked**: R3 stops checking an archived artifact's existence, which is exactly why R13 counts live homes only | spec:§6.2, §7 |
 
 `paths move CLASS[@SCOPE] NEWROOT [--with-files]` is in the table because
@@ -2627,57 +2811,93 @@ options — the same `--` boundary at both calls `adr:0001`.
 #### 6.1.2 Observation
 
 `show <ref>` in both directions: an artifact lists its
-linked tasks and epics (reverse lookup), a task or epic lists its linked
+linked tasks, epics and stories (reverse lookup — a story as
+`epic:SLUG/SID:role` after the epics, and under a `stories` key in
+`--json`, present and `[]` when none like `tasks` and `epics`; rev 3.161),
+a task, an epic or a story lists its linked
 artifacts (forward lookup, also in `epic show`, text and `--json`), ordered
-class → scope → relpath, with archived ones marked `(role, archived)`
+class → scope → relpath, with archived ones marked `(role, archived)` and
+a non-empty link `note` appended as ` — NOTE` (rev 3.151)
 `spec:§6.2`. `stale [--since REF] [--quiet]` computes "git-changed files ∩
-resolved non-ephemeral artifact links of **non-terminal** work", output
-ordered path ASC and deterministic — that clause is the verb's whole
-specified content `spec:§6.2`; `prime.stale[]` carries it, capped
-`spec:§11.1`. Which statuses "non-terminal work" selects is stated
-nowhere, across three status vocabularies this document models separately:
-`SS-50`. `stale`'s `--since` default when the verb is invoked bare is
+resolved non-ephemeral artifact links of non-terminal work", output
+ordered path ASC and deterministic `spec:§6.2`; `prime.stale[]` carries
+it, capped `spec:§11.1`. Which statuses "non-terminal work" selects was
+`SS-50`, and the row now names them across the three vocabularies this
+document models separately: a task's link counts while the task is not
+DONE, WONT-DO or DUPLICATE, an epic's while it is not CLOSED or
+DISSOLVED, a story's while it is not DONE or DISSOLVED, and an archived
+artifact never (rev 3.161, amendment
+`a-story-link-is-read-where-its-siblings-are`) `spec:§6.2`. `stale`'s `--since` default when the verb is invoked bare is
 `SS-42`; the one stated caller is the generated pre-commit, whose last
 line invokes it as `strk stale --since HEAD`, which states the
 hook's choice and not the verb's `spec:§9`. `--quiet`'s semantics for this
 verb are stated only for `verify` (`SS-29`).
 
-### 6.2 E-ALINK — Task↔artifact and epic↔artifact link
+### 6.2 E-ALINK — Task↔artifact, epic↔artifact and story↔artifact link
 
-1. **Identity** — `(task, artifact)` and `(epic, artifact)` respectively;
-   one role per pair `spec:§5.8`.
+1. **Identity** — `(task, artifact)`, `(epic, artifact)` and, for the
+   story link schema version 3 adds, `(epic, story, artifact)`
+   respectively; one role per key `spec:§5.8`.
 2. **Purpose** — attribution: which artifact plays which role for which
    work item.
 3. **Attributes & constraints** — `role` from a **closed vocabulary**
    (CHECK): `home`, `origin-research`, `evidence`, `grounding`,
    `decision-package`, `adr`, `workdir`, `output`, `report`, `run`; plus a
-   free-prose `note` `spec:§5.8`. Both tables are wholly foreign-keyed:
+   free-prose `note` `spec:§5.8`. All three tables are wholly
+   foreign-keyed:
    `task_artifacts.task → tasks(id)` and `.artifact → artifacts(id)`;
-   `epic_artifacts.epic → epics(slug)` and `.artifact → artifacts(id)`
+   `epic_artifacts.epic → epics(slug)` and `.artifact → artifacts(id)`;
+   `story_artifacts (epic, story) → stories(epic, id)` and `.artifact →
+   artifacts(id)`
    `spec:§5`. As everywhere, FKs are the per-connection tier — DSN pragma
-   on, `foreign_key_check` in Stage 0 `spec:§1.1`, `spec:§7`. Which door
-   writes either table's `note` is `SS-51`: `link` is the rows' only
-   stated producer and its signature carries no `--note` flag, `unlink`
-   removing rather than writing.
+   on, `foreign_key_check` in Stage 0 `spec:§1.1`, `spec:§7`. The door
+   that writes each table's `note` is `link --note` (rev 3.151, amendment
+   `link-carries-a-note`; the question was `SS-51`, now withdrawn —
+   answered): the flag's text is written to the link row always, as an
+   ordinary §6.1 value flag — an empty value is the absent-flag sentinel,
+   so `--note ""` writes nothing and clears nothing — after §8.1's
+   write-time text rules at the door; omitting it stores `''`, and the
+   `link` **event** detail is unchanged, naming the role and the artifact
+   and not the note `spec:§6.2`. **Publication note (§14):** the note is
+   free prose the dump publishes, and §14's inventory of user-authored
+   fields names "artifact-link notes" `spec:§14`.
 4. **Invariants** — (a) several `home` roles are legal for one work item;
    (b) a dangling home is unrecordable, the artifact having to exist to be
    linked — a claim qualified by the ephemeral-class exemption, see `T-4`;
-   (c) story-level attribution does not exist in v0: it rides in worklog
-   and note text, and `story_artifacts` is a named deferral
-   `spec:§5.8`, `spec:§17`; (d) pointers to non-file targets (a worklog
+   (c) **story-level attribution is a row here** (rev 3.153, amendment
+   `stories-link-their-artifacts`; revisions before 48 recorded it as a
+   named deferral riding in worklog and note text): a story's inputs and
+   outputs are its own `story_artifacts` rows — inputs
+   `grounding`/`origin-research`/`evidence`, outputs
+   `output`/`report`/`adr` — "from the one closed role vocabulary with no
+   story-specific roles" `spec:§5.8`, `spec:§6.2`; (d) pointers to
+   non-file targets (a worklog
    row, a prose section) are notes, not links — a documented limitation
    `spec:§5.8`.
-5. **Creation** — `link <id|epic:SLUG> <class[@scope]:relpath> --role R`
-   `spec:§6.2`. The primary key is `(task, artifact)` / `(epic, artifact)`
-   with `role` an ordinary column, so a pair can hold exactly one role;
+5. **Creation** — `link <id|epic:SLUG|epic:SLUG/SID>
+   <class[@scope]:relpath> --role R [--note]`
+   `spec:§6.2`. A **story** reference is the §4 form `epic:SLUG/SID`,
+   already this door's reference grammar; one naming no story takes the
+   door's existing `not-found` refusal at exit 1, and every other clause
+   of the `link` row — existence, the containment rule, the glyph
+   refusal, archival — "applies to the story form verbatim, because they
+   are properties of the artifact half of the pair" `spec:§6.2`. A second
+   way into the same door is `create --home`, which runs `link <new id>
+   <ref> --role home` inside `create`'s own transaction (E-TASK, this
+   reference §5.5) `spec:§6.2`. The primary key is `(task, artifact)` /
+   `(epic, artifact)` / `(epic, story, artifact)`
+   with `role` an ordinary column, so a key can hold exactly one role;
    what `link` does when the pair already exists and the new `--role`
    differs is `SS-38` `spec:§5.8`. Whether `import` can create artifact
    links is `SS-18`, which governs artifacts, artifact links and task
-   links alike. `load` and the §8.6 migration rebuild reach both tables as
+   links alike. `load` and the §8.6 migration rebuild reach all three
+   tables as
    whole-database producers, bounded by this reference §10 `spec:§8.5`,
    `spec:§8.6`.
 6. **Deletion** — `unlink`; the link tables carry no delete trigger, by
-   the same reasoning as E-TLINK `spec:§5`. What `unlink` does when the
+   the same reasoning as E-TLINK, and §5's comment names all four of them
+   — `task_links`, `task_artifacts`, `epic_artifacts`, `story_artifacts`
+   `spec:§5`. What `unlink` does when the
    named link does not exist is `SS-38`.
 7. **Lifetime** — until unlinked; unaffected by the linked work item
    reaching a terminal state, and explicitly still creatable on a terminal
@@ -2687,9 +2907,18 @@ Not stateful: a link row exists or does not.
 
 #### 6.2.1 Observation
 
-`show`, `epic show`, `stale` — the three surfaces that print a link row.
-Among the integrity rules only **R13** reads one: it counts an OPEN task's
-live `home` links. **R3 is artifact-scoped**, not link-scoped — "every
+`show`, `epic show`, `stale` — the three surfaces that print a link row,
+each reading all three tables since rev 3.161: `show` in both directions
+(E-ART, this reference §6.1.2), `epic show` with each story's links under
+that story's line (E-STORY, this reference §5.3.3), `stale` over the
+links of non-terminal tasks, epics and stories. A fourth reader prints no
+row: `link archive`'s live-home guard, which counts a story's `home` link
+as it counts a task's or an epic's `spec:§6.2`.
+Among the integrity rules only **R13** reads one, and it reads **task
+homes alone**: it counts the live `home` links of a standalone OPEN task —
+one whose `epic` is NULL — so neither an epic's nor a story's `home` link
+enters the rule (rev 3.154 and 3.161) `spec:§7`, `spec:§6.2`. **R3 is
+artifact-scoped**, not link-scoped — "every
 non-archived artifact of a non-ephemeral class resolves" reads the
 `artifacts` table — so it is a reader of E-ART and appears here only as
 the rule whose silence on archived rows R13's live-home wording is aligned
@@ -2928,15 +3157,17 @@ the dictionary rows: `SS-48`. R2 in `verify` `spec:§7`.
    carry a no-delete trigger (`tasks`, `epics`, `stories`,
    `epic_criteria`, `artifacts`, `path_dictionary`), which is what lets
    `epic close` delete `active_verb` inside its transaction `spec:§5`,
-   `spec:§5.1` — but the same comment ends "every other table: a BEFORE
-   DELETE refusal trigger", which read literally covers `meta` and would
-   make that deletion impossible: `T-1`. That literal reading reaches
-   further than `meta`: `sqlite_sequence` is also a table the schema does
-   not name, so the same clause would declare a trigger over it, which is
-   what `SS-17` records the schema as saying nothing about (this reference
-   §6.6). The two entries are one reading applied to two tables — `T-1`
-   because a *stated* deletion contradicts it, `SS-17` because nothing is
-   stated either way `spec:§5`.
+   `spec:§5.1`. Through revision 47 this field carried a tension, `T-1`:
+   the comment then closed on an abbreviation — "every other table: a
+   BEFORE DELETE refusal trigger" — which read literally covered `meta`
+   and would have made that deletion impossible. The abbreviation is gone:
+   since rev 3.162 §5 **writes out the eight triggers it had abbreviated**,
+   so ten statements stand there — the update/delete pair on `worklog`
+   and on `events`, and one `…_no_delete` each for the six entity tables
+   named above — and none of them is over `meta` (amendment `the-schema-section-is-gated`). `T-1` is **withdrawn —
+   answered**; the same literal reading had reached `sqlite_sequence`,
+   which `SS-17` records, and that entry keeps only its silence (this
+   reference §6.6) `spec:§5`.
 7. **Lifetime** — the tracker's lifetime, except `active_verb`, whose
    lifetime is one `epic close` transaction — **through every door, the
    load door included since #129 landed.** §8.5's
@@ -3009,8 +3240,9 @@ dump header and `prime.migrated`, `events_archived_through` through R9,
    reaches it. `detail` inherits the
    second: control characters are refused at write time `spec:§8.1`.
 4. **Invariants** — (a) **no UPDATE, no DELETE** (the same trigger pair as
-   `worklog`; the message text for the events pair is not given —
-   `SS-26`) `spec:§5`; (b) every `events.entity` must resolve, grammar and
+   `worklog`, and since rev 3.162 §5 writes the pair out with its message,
+   `events is append-only` on both triggers — the half of `SS-26` that
+   asked for it is answered) `spec:§5`; (b) every `events.entity` must resolve, grammar and
    existence — R8 — **except** the instance-scoped `paths`, `config` and
    `gate-skip` events, whose entity carries the affected token verbatim (a
    dictionary row or a configuration key has no §4 form; a gate skip has
@@ -3112,13 +3344,15 @@ R8 and R12 in `verify` `spec:§7`.
    data `spec:§8.1`. The §8.6 migration rebuild reaches it the same way,
    its fresh DB being built through the `load` path `spec:§8.6`.
 6. **Deletion** — not addressed; no trigger is declared over it
-   `spec-silent: inferred, needs ratification` (`SS-17`). One reading
-   would reach it: §5's schema-gates comment ends "every other table: a
-   BEFORE DELETE refusal trigger", and read literally that covers every
-   table the enumeration omits, `sqlite_sequence` among them. This
-   document files the same reading twice for two subjects — as `T-1` over
-   `meta`, where a *stated* deletion contradicts it, and as `SS-17` here,
-   where nothing is stated either way (this reference §6.4) `spec:§5`.
+   `spec-silent: inferred, needs ratification` (`SS-17`). Through
+   revision 47 one reading reached it: §5's schema-gates comment then
+   closed on "every other table: a BEFORE DELETE refusal trigger", which
+   read literally covered every table the enumeration omits,
+   `sqlite_sequence` among them — the reading this document also filed as
+   `T-1` over `meta`. Since rev 3.162 §5 writes its triggers out and none
+   names this table (amendment `the-schema-section-is-gated`), so the
+   reading has no text left to stand on and what remains is the plain
+   silence: nothing is stated either way (this reference §6.4) `spec:§5`.
 7. **Lifetime** — the database file's lifetime; it does **not** survive
    into the dump — "`sqlite_sequence` is not serialized at all" `spec:§8.1`.
 
@@ -3303,7 +3537,10 @@ visible `spec:§11.1`.
 1. **Identity** — the file `.selftracked/db.sqlite`, gitignored; stamped
    with `application_id` = the project magic and `user_version` = the
    schema version, the latter mirrored in `meta` `spec:§3.1`, `spec:§9`.
-   The schema version is **2** from rev 3.132 (amendment
+   The schema version is **3**: §5 restates no number since rev 3.163 —
+   it is "the `schema_version` row of `meta` and the header of every dump"
+   — and names the version only where `tasks.story` "joined the list with
+   schema version 3" `spec:§5`. It was **2** from rev 3.132 (amendment
    `verify-gains-an-install-partition-and-the-schema-moves-to-2`), which is
    the first entry in this document's life where a HISTORICAL version exists
    at all: §8.6's registry now carries a real `Steps[1]`, so an old dump is
@@ -3314,13 +3551,14 @@ visible `spec:§11.1`.
 2. **Purpose** — the local truth. "The DB is the local truth; a crash
    between steps leaves derived files stale, and the next write (or
    pre-commit hook) regenerates them" `spec:§8.3`.
-3. **Attributes & constraints** — all tables `STRICT`, and **nine of the
-   twelve the schema declares are additionally `WITHOUT ROWID`**: `meta`,
+3. **Attributes & constraints** — all tables `STRICT`, and **ten of the
+   thirteen the schema declares are additionally `WITHOUT ROWID`**: `meta`,
    `path_dictionary`, `epics`, `epic_criteria`, `task_links`, `stories`,
-   `worklog`, `task_artifacts`, `epic_artifacts`. The three that keep a
+   `worklog`, `task_artifacts`, `epic_artifacts` and, from schema version
+   3, `story_artifacts`. The three that keep a
    rowid are exactly the three declaring `id`/`seq INTEGER PRIMARY KEY
    AUTOINCREMENT` — `tasks`, `artifacts`, `events` — which is what
-   populates E-SEQ and why E-SEQ has three rows and not twelve `spec:§5`.
+   populates E-SEQ and why E-SEQ has three rows and not thirteen `spec:§5`.
    DSN pragmas on every
    pooled connection (`foreign_keys(1)`, `recursive_triggers(1)`,
    `trusted_schema(0)`, `busy_timeout(5000)`, `_dqs=0`); write connections
@@ -4111,9 +4349,9 @@ and not all of them are columns on the entity named.
 | key family | E-META | configuration vs system | configuration keys are the only ones `config set` writes; system keys are written solely by their owning verbs and machinery | `active_verb` is additionally transaction-scoped and serializer-excluded | spec:§5.1, §6.2 |
 | `--legacy` | `import` (input mode) | flag | admits synthesized timestamps (events-marked) and `commits='legacy: …'` | terminal states are insertable **on any import** because the matrices gate the UPDATE path only, so `--legacy` is not what unlocks them — but §6.2 lists terminal-state insertion among `--legacy`'s relaxations: `T-13`. A **worklog-implied terminal story** is explicitly outside the relaxation (rev 3.69, amendment `import-prose-matches-the-landed-door`): its evidence rides its own episodes, whose commits R5 checks against real git history, so a DONE episode citing no resolvable range is refused `legacy-required` exactly as a live one would be — the relaxation reaches the cell, never the derived status | spec:§5, §6.2, §10 |
 | ephemeral-class link exemption | E-ALINK | derived from the class | suspends the write-time file-existence check | crosses the "a dangling home is unrecordable" claim: `T-4` | spec:§5.8, §6.2 |
-| `commits = 'legacy: …'` | E-WORKLOG (a value regime of one column) | the `legacy: <why>` form, alongside `'<sha>'` and `'<sha>..<sha>'` — the three-form domain §5.7 declares in the column's own schema comment | records done work whose commit range is unrecoverable — what `import --legacy` writes where a historical record cites no resolvable sha | it never blocks closure: close condition (5) accepts it **visibly** ("`legacy:` passes, visibly"), and R5 skips it by name, checking only non-`legacy:` commits through `git cat-file`. The stated design intent is that such rows are "visible and accepted by R6/close rather than blocking closure forever" | spec:§5.7, §6.4, §7, §10 |
-| `tasks.epic` (homing) | E-TASK | a nullable FK to `epics(slug)`; **absence is the meaning** — one of the three columns §5 permits to store NULL | which epic's gates a task passes through, and whether it counts against them at all | six stated consequences, all keyed on the epic rather than on the task's own status: it gates `epic close` condition (4) — no task in OPEN / IN-REVIEW / NEEDS-TRIAGE homed to the epic — and `epic dissolve`'s matching precondition; a **terminal** epic refuses `create --epic`, `edit --epic` and `reopen` of a task homed there, `{"code":"terminal"}`, exit 1, while `edit --detach` stays open as the named repair; R16 reports a homed non-terminal task on a verb-closed epic, with `edit --detach` **or** setting the task terminal as its two repairs; and `list --epic SLUG` / `ready --epic SLUG` filter on it | spec:§5, §5.5, §6.2, §6.4, §7 R16 |
-| `role = 'home'` | E-ALINK | one value of the closed `role` vocabulary | marks a work item's narrative home; several are legal for one item. Two behaviours key off it: `link archive` **warns and requires `--force`** when the artifact is a live home, and R13 (advisory) reports OPEN tasks with no live home | no section states an interaction with a work item's status machine, so none is claimed. The stated interaction is with `archived`: "an archived home is history, not a home", and R13 counts live homes only. A future `gc` excludes artifacts whose **role** marks them durable — that list being `report`/`output`/`evidence`/`decision-package`/`adr`, **not** `home` — which §17 states as role and class being independent axes | spec:§5.8, §6.2, §7, §17 |
+| `commits = 'legacy: …'` | E-WORKLOG (a value regime of one column); since rev 3.150 `epic_criteria.commits` (E-CRIT) mirrors the same three forms behind the same grammar-only door gate, and nothing in this row's last two columns reaches it — R5 does not read that column and no close condition does | the `legacy: <why>` form, alongside `'<sha>'` and `'<sha>..<sha>'` — the three-form domain §5.7 declares in the column's own schema comment | records done work whose commit range is unrecoverable — what `import --legacy` writes where a historical record cites no resolvable sha | it never blocks closure: close condition (5) accepts it **visibly** ("`legacy:` passes, visibly"), and R5 skips it by name, checking only non-`legacy:` commits through `git cat-file`. The stated design intent is that such rows are "visible and accepted by R6/close rather than blocking closure forever" | spec:§5.7, §6.4, §7, §10 |
+| `tasks.epic` (homing) | E-TASK | a nullable FK to `epics(slug)`; **absence is the meaning** — one of the four columns §5 permits to store NULL, `tasks.story` being another and never set without it (CHECK `story IS NULL OR epic IS NOT NULL`; `edit --detach` clears both, and `edit --epic` alone over a stored story of another epic is refused) | which epic's gates a task passes through, and whether it counts against them at all | seven stated consequences, six keyed on the epic rather than on the task's own status and, since rev 3.154, a seventh keyed on its absence — R13 asks a `home` only of an OPEN task whose `epic` is NULL. The six: it gates `epic close` condition (4) — no task in OPEN / IN-REVIEW / NEEDS-TRIAGE homed to the epic — and `epic dissolve`'s matching precondition; a **terminal** epic refuses `create --epic`, `edit --epic` and `reopen` of a task homed there, `{"code":"terminal"}`, exit 1, while `edit --detach` stays open as the named repair; R16 reports a homed non-terminal task on a verb-closed epic, with `edit --detach` **or** setting the task terminal as its two repairs; and `list --epic SLUG` / `ready --epic SLUG` filter on it | spec:§5, §5.5, §6.2, §6.4, §7 R16 |
+| `role = 'home'` | E-ALINK | one value of the closed `role` vocabulary | marks a work item's narrative home; several are legal for one item. Two behaviours key off it: `link archive` **warns and requires `--force`** when the artifact is a live home, and R13 (advisory) reports standalone OPEN tasks — no epic — with no live home, reading task homes alone; the `--force` guard counts a story's `home` link as it counts a task's or an epic's (rev 3.154, 3.161) | no section states an interaction with a work item's status machine, so none is claimed. The stated interaction is with `archived`: "an archived home is history, not a home", and R13 counts live homes only. A future `gc` excludes artifacts whose **role** marks them durable — that list being `report`/`output`/`evidence`/`decision-package`/`adr`, **not** `home` — which §17 states as role and class being independent axes | spec:§5.8, §6.2, §7, §17 |
 | `STRK_SKIP=1` | the environment of a commit (E-SKIP, E-HOOKS) | set or unset | bypasses **only** selftracked's own gate in the generated pre-commit; the incumbent hook's own skip conventions are untouched | it does not suppress the record: the skip path **still writes the R15 marker**, which the next write verb or `load` converts into a `gate-skip` events row. It is one of a **three-member** bypass set, and the only member that leaves a marker: `git commit -n` skips the whole chain and writes none, and a commit made while the **binary is absent** exits 0 at the generated pre-commit's first branch, writing none either (this reference §7.5) | spec:§6.2, §7 R15, §9 |
 
 > **Not to be confused.** A status column can carry a non-status. `LABEL`
@@ -4143,19 +4381,20 @@ rather than an error at all `spec:§6.1`, `spec:§3.2`.
 |---|---|---|---|
 | `prime` | The session-start digest, fourteen fields: `instance`, `epics_active[]`, `epics_paused[]`, `epics_backlog[]`, `ready[]`, `triage[]`, `in_review[]`, `stale[]`, `dump_divergence`, `dump_requires_newer_binary`, `migrated` (**present only when this invocation migrated**), `sprint_goals[]`, `notices[]`, `totals{}` — listed in an order honouring the two adjacencies §11.1 pins: `instance` is the **first field of the payload struct, immediately before `epics_active[]`**, and `notices[]` sits **immediately after `sprint_goals[]` and before `totals{}`** It is **not** escaped: §11.1's text-mode render escape reaches human surfaces only, and this payload's contract is round-trip fidelity, so an agent that needs the stored bytes reads them here. `encoding/json` renders `U+001B` and `U+0000` as `\u001b`/`\u0000` and emits DEL and the bidi and format runes RAW — measured, and a gap this amendment corrects in prose rather than in code (amendment `text-mode-shows-the-rune-instead-of-obeying-it`, spec rev 3.108). | Backlog-type lists capped at `prime_cap` (default 20): id ASC, `stale[]` path ASC, slug ASC for epic lists. `sprint_goals[]`, `epics_active[]` and `notices[]` are **never capped**. Field order is contractual, and the two adjacencies above are pinned outright; what is stated by reference to the payload struct rather than by the section's own enumeration is the order of everything else: `T-8` | spec:§11.1 |
 | `prime` human digest | The same content rendered for a human; **explicitly outside the stable contract**, and the place each notice becomes a sentence before its counter line **Every stored prose value this surface prints is escaped**: §11.1's text-mode render rule replaces every member of the rendered-invisible set — an invalid UTF-8 byte, the C0 controls and DEL, §6.1's enumerated invisible set, and `U+2028`/`U+2029` — with `\u{HHHH}` or `\x{HH}`, uppercase and brace-delimited. The escape is a property of what this surface PRINTS: the stored value, the dump and every `--json` payload are unaltered by it (amendment `text-mode-shows-the-rune-instead-of-obeying-it`, spec rev 3.108, tasks #183 and #198). | `instance` is the first token of the first line, before `active epics:` | spec:§11.1 |
-| `show <ref>` | One entity, both link directions: a task or epic lists its linked artifacts (forward), an artifact lists its linked tasks and epics (reverse), a story shows its episodes. It also exposes four columns the schema fills and no other reader prints (amendment `show-surfaces-what-the-row-stores`, spec rev 3.86): a **DUPLICATE** task names its canonical as `dup-of:#NN` / the `dup_of` key, read from `tasks.dup_of` directly — a second, independent reader beside `rel tree`'s reading of the `duplicates` link R7 pairs it with — and a **story** prints `dod`, `consumes` and `produces` when non-empty. Absence is contractual on all four: a non-duplicate and an empty field print no line and carry no key **Every stored prose value this surface prints is escaped**: §11.1's text-mode render rule replaces every member of the rendered-invisible set — an invalid UTF-8 byte, the C0 controls and DEL, §6.1's enumerated invisible set, and `U+2028`/`U+2029` — with `\u{HHHH}` or `\x{HH}`, uppercase and brace-delimited. The escape is a property of what this surface PRINTS: the stored value, the dump and every `--json` payload are unaltered by it (amendment `text-mode-shows-the-rune-instead-of-obeying-it`, spec rev 3.108, tasks #183 and #198). | Artifacts ordered class → scope → relpath; archived marked `(role, archived)`. The story's three fields ride **above** the episode list; none of the four fields is clipped — §11.1's render bound governs the channels that render automatically and in aggregate, not this one-entity pull surface | spec:§6.2 |
+| `show <ref>` | One entity, both link directions: a task, an epic or a story lists its linked artifacts (forward), an artifact lists its linked tasks, epics and stories (reverse — a story as `epic:SLUG/SID:role` after the epics, under a `stories` key in `--json`; rev 3.161), a story shows its episodes. It also exposes columns the schema fills and no other reader prints (amendment `show-surfaces-what-the-row-stores`, spec rev 3.86, and the schema-version-3 amendments after it): a **DUPLICATE** task names its canonical as `dup-of:#NN` / the `dup_of` key, read from `tasks.dup_of` directly — a second, independent reader beside `rel tree`'s reading of the `duplicates` link R7 pairs it with; a task carrying a story prints `story:SID` in the same headline slot and the `story` key (rev 3.149); a **story** prints `dod` and `blocked` when non-empty (rev 3.152; `consumes` and `produces` left with their columns at rev 3.153); and each episode line carries ` gate: <value>` and ` review: <value>`, each when non-empty, after the note, with `gate` and `review` keys on the episode object (rev 3.152). Absence is contractual on every one of them: a non-duplicate, an unattributed task and an empty field print no line and carry no key **Every stored prose value this surface prints is escaped**: §11.1's text-mode render rule replaces every member of the rendered-invisible set — an invalid UTF-8 byte, the C0 controls and DEL, §6.1's enumerated invisible set, and `U+2028`/`U+2029` — with `\u{HHHH}` or `\x{HH}`, uppercase and brace-delimited. The escape is a property of what this surface PRINTS: the stored value, the dump and every `--json` payload are unaltered by it (amendment `text-mode-shows-the-rune-instead-of-obeying-it`, spec rev 3.108, tasks #183 and #198). | Artifacts ordered class → scope → relpath; archived marked `(role, archived)`, a non-empty link `note` appended after the parenthesis as ` — NOTE` (rev 3.151). The story's two fields ride **above** the episode list and its artifacts between them and the episodes; `dod` and `blocked` are unclipped — §11.1's render bound governs the channels that render automatically and in aggregate, not this one-entity pull surface | spec:§6.2 |
 | `list` / `ready` | The backlog and the ready frontier; `ready` is `v_ready` (OPEN, unparked, every `depends` target terminal). Both `--epic` filters **refuse** a slug that names no epic — `not-found`, exit 1, nothing on stdout — rather than answering it with an empty listing at exit 0, which reads as "this epic has no tasks"; the rule is existence alone, so a malformed slug takes the same refusal, and `--epic ""` stays the absent-flag sentinel. `list` carries a second, cheaper refusal on the same argument: **`--status LABEL` without `--labels`** is `usage` at exit 1, the default LABEL hide and the `--status` equality test being unsatisfiable together (amendment `a-status-filter-reaches-the-rows-it-names`, spec rev 3.90, task #31). It costs no query, the combination being compile-time, and it stands after the status-vocabulary check and before the database opens — so a typo takes the vocabulary refusal, and an unknown `--epic` given beside `--status LABEL` is never looked up. `ready` has neither `--status` nor `--labels` and gains nothing here **Every stored prose value this surface prints is escaped**: §11.1's text-mode render rule replaces every member of the rendered-invisible set — an invalid UTF-8 byte, the C0 controls and DEL, §6.1's enumerated invisible set, and `U+2028`/`U+2029` — with `\u{HHHH}` or `\x{HH}`, uppercase and brace-delimited. The escape is a property of what this surface PRINTS: the stored value, the dump and every `--json` payload are unaltered by it (amendment `text-mode-shows-the-rune-instead-of-obeying-it`, spec rev 3.108, tasks #183 and #198). | `ready`: id order, stated for the view itself and in the verb's own row; `list`'s ordering is stated nowhere (`SS-48`) — `v_backlog` carries `ORDER BY id`, but no section ties the verb to the view. v0 has no priority or rank ordering either (a named deferral) | spec:§5, §6.2, §17 |
-| `epic list [--active]` / `epic show SLUG` | Epics, and one epic with its criteria, stories, linked artifacts and stored `created_at` **Every stored prose value this surface prints is escaped**: §11.1's text-mode render rule replaces every member of the rendered-invisible set — an invalid UTF-8 byte, the C0 controls and DEL, §6.1's enumerated invisible set, and `U+2028`/`U+2029` — with `\u{HHHH}` or `\x{HH}`, uppercase and brace-delimited. The escape is a property of what this surface PRINTS: the stored value, the dump and every `--json` payload are unaltered by it (amendment `text-mode-shows-the-rune-instead-of-obeying-it`, spec rev 3.108, tasks #183 and #198). | `epic show SLUG` prints `created_at` — the R10(b) idle anchor — as a `  created_at: <timestamp>` line above the sections and as a `--json` key, verbatim and unclipped; `show epic:SLUG` inherits both, `epic list` carries neither (amendment `the-idle-anchor-has-a-reader`, task #204). Whether terminal epics appear by default is `SS-21`. `epic show`'s **artifact ordering is stated** — class → scope → relpath, archived marked `(role, archived)` — in the same §6.2 clause that states it for `show`; what is stated for neither surface is an ordering over epics, criteria or stories, or any cap: `SS-48` | spec:§6.2 |
+| `epic list [--active]` / `epic show SLUG` | Epics, and one epic with its criteria, stories, linked artifacts and stored `created_at` **Every stored prose value this surface prints is escaped**: §11.1's text-mode render rule replaces every member of the rendered-invisible set — an invalid UTF-8 byte, the C0 controls and DEL, §6.1's enumerated invisible set, and `U+2028`/`U+2029` — with `\u{HHHH}` or `\x{HH}`, uppercase and brace-delimited. The escape is a property of what this surface PRINTS: the stored value, the dump and every `--json` payload are unaltered by it (amendment `text-mode-shows-the-rune-instead-of-obeying-it`, spec rev 3.108, tasks #183 and #198). | `epic show SLUG` prints `created_at` — the R10(b) idle anchor — as a `  created_at: <timestamp>` line above the sections and as a `--json` key, verbatim and unclipped; `show epic:SLUG` inherits both, `epic list` carries neither (amendment `the-idle-anchor-has-a-reader`, task #204). Schema version 3 added four things to `epic show`, each conditional on a non-empty value: `  commits: <value>` under a criterion line (rev 3.150 — and `show epic:SLUG`, sharing only the header reader, prints no criterion line and so none of this, rev 3.159); ` gate: <value>` and ` review: <value>` on a `worklog:` line and ` blocked: <value>` on a `stories:` line (rev 3.152), "the section's composed line" being what `--json` carries there, that arm being an array of strings; and each story's artifacts, one `  artifacts: <line>` line per link immediately below that story's `  stories:` line, in `--json` a `story_artifacts` array of strings, each `SID <line>`, ordered by story and then class → scope → relpath, `[]` when no story of the epic has a link (rev 3.161). Whether terminal epics appear by default is `SS-21`. `epic show`'s **artifact ordering is stated** — class → scope → relpath, archived marked `(role, archived)` — in the same §6.2 clause that states it for `show`; what is stated for neither surface is an ordering over epics, criteria or stories, or any cap: `SS-48` | spec:§6.2 |
 | `log <ref> [--limit N]` | The events trail for one entity — the ratification record, where superseded verdicts survive **Every stored prose value this surface prints is escaped**: §11.1's text-mode render rule replaces every member of the rendered-invisible set — an invalid UTF-8 byte, the C0 controls and DEL, §6.1's enumerated invisible set, and `U+2028`/`U+2029` — with `\u{HHHH}` or `\x{HH}`, uppercase and brace-delimited. The escape is a property of what this surface PRINTS: the stored value, the dump and every `--json` payload are unaltered by it (amendment `text-mode-shows-the-rune-instead-of-obeying-it`, spec rev 3.108, tasks #183 and #198). | Filtered by the `events_entity` index; beyond that filter no ordering is stated for the output (`SS-48`), and `--limit`'s value when the flag is omitted is `SS-41`. **The reference is resolved against its own owning table — `tasks`, `epics`, `stories`, `artifacts` — before the trail is read** (amendment `a-trail-reader-refuses-a-reference-that-names-nothing`): an entity that does not exist is refused `not-found` at exit 1 with the message `show <ref>` prints for that kind, and an **empty trail at exit 0 means an entity that exists and has no events** — a real state, since an imported epic that is neither terminal nor worklogged and took no terminal story rows carries no per-epic `import` events row. The check is existence and never a count, and syntax still precedes it | spec:§5.9, §6.2 |
 | `state` / `STATE.md` | The generated project state: fixed sections, fixed ordering, **last 10 events** **The three embedded spans are escaped twice, in a pinned order**: clipped, then Markdown-escaped for `<` and `&`, and then — LAST — written through §11.1's text-mode render escape, which replaces every member of the rendered-invisible set (an invalid UTF-8 byte, C0 plus DEL, §6.1's invisible set, `U+2028`/`U+2029`) with `\u{HHHH}` or `\x{HH}`. The order is a tested property, not a comment: both orders agree today only because the escape form carries neither `<` nor `&` (amendment `text-mode-shows-the-rune-instead-of-obeying-it`, spec rev 3.108, tasks #183 and #198). | Deterministic by contract; R1 checks it byte-equals its render — one of R1's three conjuncts and one of the two that **always run**, the other being the dump against its regeneration; the third, the tracked dump's own in-memory round trip, is gated behind a clean DB-only set (the `verify` row above) | spec:§6.2, §7 (rev 3.59) |
 | `paths ls` / `config ls` | The dictionary rows; the configuration keys **Every stored prose value this surface prints is escaped**: §11.1's text-mode render rule replaces every member of the rendered-invisible set — an invalid UTF-8 byte, the C0 controls and DEL, §6.1's enumerated invisible set, and `U+2028`/`U+2029` — with `\u{HHHH}` or `\x{HH}`, uppercase and brace-delimited. The escape is a property of what this surface PRINTS: the stored value, the dump and every `--json` payload are unaltered by it (amendment `text-mode-shows-the-rune-instead-of-obeying-it`, spec rev 3.108, tasks #183 and #198). | neither an ordering nor a cap is stated for either listing (`SS-48`), and whether `config ls` lists the **system** keys too is `SS-58` — §6.2 constrains `config set` ("System meta keys (§5.1) are not settable here") and says nothing about what `ls` prints | spec:§6.2 |
-| `stale [--since REF] [--quiet]` | git-changed files ∩ resolved non-ephemeral artifact links of **non-terminal** work — which statuses that predicate selects is `SS-50` | path ASC (deterministic); `--quiet` semantics stated only for `verify` (`SS-29`); the `--since` default when the verb is invoked bare is `SS-42` | spec:§6.2 |
+| `stale [--since REF] [--quiet]` | git-changed files ∩ resolved non-ephemeral artifact links of **non-terminal** work — a task's while it is not DONE, WONT-DO or DUPLICATE, an epic's while it is not CLOSED or DISSOLVED, a story's while it is not DONE or DISSOLVED, an archived artifact never (rev 3.161, amendment `a-story-link-is-read-where-its-siblings-are`; the question was `SS-50`, now withdrawn — answered) | path ASC (deterministic); `--quiet` semantics stated only for `verify` (`SS-29`); the `--since` default when the verb is invoked bare is `SS-42` | spec:§6.2 |
 | `criteria check SLUG` | Executes every `$ `-prefixed criterion and reports; **records** unless the epic is terminal, where it prints that it did not **Every stored prose value this surface prints is escaped**: §11.1's text-mode render rule replaces every member of the rendered-invisible set — an invalid UTF-8 byte, the C0 controls and DEL, §6.1's enumerated invisible set, and `U+2028`/`U+2029` — with `\u{HHHH}` or `\x{HH}`, uppercase and brace-delimited. The escape is a property of what this surface PRINTS: the stored value, the dump and every `--json` payload are unaltered by it (amendment `text-mode-shows-the-rune-instead-of-obeying-it`, spec rev 3.108, tasks #183 and #198). | Stops at the first failure; **exits 1 on any failure** — a clause of the verb's contract, which the terminal carve-out does not reach, that carve-out being scoped by its own reasoning to persistence. `SS-13` is the neighbouring silence: behaviour on an epic with no runnable criterion at all | spec:§6.2 |
 | `verify [--quiet] [--fast] [--install]` | Stage 0 (`integrity_check` + `foreign_key_check`) and Stage 1 (R1–R13, R15, R16); R1 itself is three conjuncts — regenerated dump ≡ tracked file, **tracked file loaded in memory via the driver's Serialize/Deserialize re-dumps byte-equally**, `STATE.md` ≡ its render (R14 folded in) — of which the **second is gated** and revision 1 stated it unconditionally: it "is skipped entirely — parse step included — while any DB-only rule (R6–R9, R12) reports a violation", because the loader re-runs those rules and would re-name the same violation as an unhelpful "does not rebuild"; conjuncts 1 and 3 always run. The named consequence is accepted, not a defect: a tracked dump that violates the load grammar goes **unreported for exactly as long as a DB-only violation stands** — `verify` is already red on that violation, so detection is delayed to the next clean run, never lost `spec:§7 R1` (rev 3.59, amendment `r1s-second-conjunct-gate-is-stated`) | `--fast` = `quick_check` + `foreign_key_check` + **every pure-SQL Stage-1 rule** + R15, and it "skips **only**" the serialization-bound R1 (R14 folded in) and the filesystem/git-bound R2, R3, R5, R11, R13. R16 is named in neither list — the exhaustive skip clause leaves it running, while §7's parenthetical enumeration of the pure-SQL rules the partition admits (R4, R6–R10, R12) leaves it out: `T-16`. Separately, the `--quiet` example line names R13 among fast advisories: `T-6`. `--quiet`'s one stderr line is printed when the run is **red-free but advisory findings exist**. What that partition means at the commit boundary is now stated: **a red only full `verify` can see does not fail a commit**, and the gate's own RED message names the partition it ran and the classes it skips. Of the four red-capable rules outside the fast set — R1, R2, R3, R5 — R1 is healed by the hook itself, whose `dump` / `state` / `git add` tail runs immediately after the gate, so the commit object carries a fresh pair; R2, R3 and R5 commit cleanly and stay red, and what re-checks them is a CI step running full `verify` against the **tracked tracker**, on a full-history checkout and after a `load`, the database being gitignored `spec:§7`, `spec:§9`, `spec:§16` (rev 3.88, amendment `the-gate-names-its-partition`). **`--install` is the third partition** (rev 3.132, amendment `verify-gains-an-install-partition-and-the-schema-moves-to-2`, task #232), symmetric with `--fast` and a superset of nothing: `quick_check` + `foreign_key_check` + **R11, R18 and R19 and no data rule at all**, so a green `--install` is a claim about the installation and never about tracker integrity. The two selectors given together are a verb-body refusal at exit 1 carrying `usage` (`spec:§6.1`), naming the two partitions. It is the one place R11 is **red** — its severity is partition-dependent and it is the only rule whose is — and a recorded `adopt.hooks_mode = none` silences it in both partitions that run it. The partition prints one line per `adopt.*` key in §6.2's order for what it FOUND and not only for what failed, and `--quiet` composes with it unchanged | spec:§7 |
 | `dump [--stdout]` and the tracked dump | The review surface and the only sync channel; a status flip diffs as two lines, `story done` as three, and **`story unblock` as the two-line shape with its resolution prose riding in the events line** It is **not** escaped: the dump is the faithful channel and carries every stored byte as the row holds it, §11.1's text-mode render escape reaching human surfaces only (amendment `text-mode-shows-the-rune-instead-of-obeying-it`, spec rev 3.108). | Fixed table order with `events` last; rows ORDER BY full PK | spec:§8.1, §8.2 |
 | `make gates` — the **installed-copy drift step** (this repository only) | Whether an installed generated file still byte-equals the template it ships, over a **five-pair** data list — `PROMPT.md`, the skill file, the rule file and, since the amendment `the-hook-copies-are-gated` (spec rev 3.118, task **#199**), the tracked `.selftracked/hooks/` pre-commit and post-commit, the installed side being the location `core.hooksPath` activates and never `.git/hooks/`; the comparison is over **content**, the executable bit being R11's business (`spec:§7`) rather than this step's. It names what it does not compare (`.claude/settings.json`) and why. Scope, which revision 1 left out: this is **one step inside** `make gates`, which §16 also loads with build/vet/test, the per-rule and per-gate red fixtures, lint, govulncheck and the testscript e2e suite — so the target's exit code is not a drift verdict | Byte-for-byte, no tolerance; a red fixture proves it can fail. It runs on no adopted repository, and what it does when one side is **missing** is `SS-44` | spec:§16 |
 | `make gates` — the **doc-links step** (this repository only) | Whether every relative markdown link in a **tracked** file resolves — the file list is `git ls-files '*.md'`, not a directory walk, so an untracked scratch document is nobody's contract and is not read, and a listed file the work tree no longer holds (an unstaged deletion) is skipped. The check states its own ceiling: external URLs and `mailto:` are out of scope (gates run without network), anchors are stripped, and reference-style links (`[text][ref]`) are not matched. It is **one step inside** `make gates`, so the target's exit code is not a link verdict | A root that is not a git work tree makes the gate **refuse** rather than report success; a red fixture on a scratch git work tree proves it can fail — identity exits 0, a broken link exits non-zero naming the file, an untracked file's broken link stays green — and it runs on no adopted repository | spec:§16 |
 | `make gates` — the **spec-fence step** (this repository only) | Whether the body of §9's verbatim generated `pre-commit` block still byte-equals `internal/scaffold/templates/hooks/pre-commit`, the file `init` installs — the fourth copy of that script, the golden being held by `TestInitGolden` and the installed copy by the drift step above. The block is located by a stated extraction rule: the lead-in line "Generated `pre-commit`:" occurring **exactly once**, the first non-blank line after it opening a fenced block, the body every line strictly between that fence and the next closing one. It is **one step inside** `make gates`, so the target's exit code is not a fence verdict (amendment `the-hook-copies-are-gated`, spec rev 3.118, task **#199**) | `cmp` past the extraction, with no normalization — no trimmed trailing whitespace, no folded indentation, no tolerated missing final newline, and a CRLF line is a byte it sees. It **fails closed** on every way the extraction can fail: an absent marker, a marker occurring more than once, a marker not followed by a fence, a fence never closed, a missing document and a missing template are each a separate named failure at exit 1, never a skip. What it does not compare is `post-commit`, which §9 describes in narrative prose and quotes in no verbatim block, and it says so on every run. A red fixture over a synthesized scratch tree proves it can fail; the step writes no file at all | spec:§16 |
+| `make gates` — the **schema-fence step** (this repository only) | Whether the SQL §5 quotes still equals `internal/schema/ddl.sql`, the file the binary compiles in and every dump carries (rev 3.162, amendment `the-schema-section-is-gated`, task **#345**). **The section is the unit**: the heading line `## 5. Data model` must occur **exactly once**, the section runs from it to the next line beginning `## `, every fenced block in it opened by exactly three backticks followed by `sql` is taken in document order and the bodies concatenated; the file is compared **whole**, so a statement in it that §5 does not quote is a difference. It is **one step inside** `make gates`, and it reads the current version's file only — the frozen per-version copies the migration chain loads are history | Over **lines, comments removed, and nothing else tolerated**: a `--` comment is dropped to the end of its line in one left-to-right pass that tracks single-quoted string literals, trailing whitespace is then trimmed and a line left empty is dropped, and the lines that remain must be equal in order and with their indentation; the step says on every run that comments are not compared. It **fails closed**: an absent heading, a heading occurring more than once, a section holding no such block, a fence never closed, a string literal never closed and an absent file are each a separate named failure, never a skip. A red fixture over a scratch tree it synthesizes proves it can fail. The recovery direction is fixed: editing the file is a schema version change, so a drift that is not one is reconciled in §5 | spec:§16 |
 | the migration's stderr notice | That this invocation migrated, `vK→vN` — the one surface for a state no verb prints | Always to stderr; **no output-limiting flag suppresses it**, and `prime` reports the same fact as its `migrated` field | spec:§8.6, §11.1 |
 | the post-commit hook's sidecar comparison | The just-committed `dump.sql` blob against the sidecar hash: a mismatch right after a commit means the commit carried a stale dump — "the only in-repo trace" a `git commit -n` bypass leaves | Warn-only; it never fails a commit, the commit having already happened | spec:§9 |
 | `git log -p .selftracked/dump.sql` | The full history of every state change, on any clone | git's own ordering | spec:§12 |
@@ -4254,7 +4493,7 @@ text could ground them.
 |---|---|---|
 | Test design — switch coverage, pairwise sampling across entity-state factors | Phase 3's job; this document is the oracle those tests are derived from, not the tests | — (scope of this document) |
 | Any claim about the implementation | The artifact's value is that it was written without reading it | — (scope of this document) |
-| Deferred **verbs** and their machinery: `search`, `stats`, `events archive`, `gc`, `redact`, `story move`/`split`, priority/rank ordering, MCP, preupdate-hook auto-events, story-level artifact links, a schematic task↔story blocked-question link, and the **`external` path class** | Named deferrals: the verbs and the retention machinery have no v0 state. Two qualifications, because a card documents each and this reference §11 must not deny what a card records. The **`external` class**: what is deferred is the class *with its indirection* (`spec:§15 D1`); the bare *name* ships in v0 as one of the five documented opt-in classes an adopter may register with `paths set` (E-PATH, this reference §6.3). And **`gc`'s durable-role exclusion** names a `role` property that already binds v0 through `link archive`'s live-`home` guard and R13 (this reference §6.1, §6.2). Two reserved boundaries **do** bind v0 and are modeled: the events-archive dump boundary (`meta.events_archived_through` = 0, R9) and the D7-era `load` high-water guard | spec:§8.2, §9, §17 |
+| Deferred **verbs** and their machinery: `search`, `stats`, `events archive`, `gc`, `redact`, `story move`/`split`, priority/rank ordering, MCP, preupdate-hook auto-events, and the **`external` path class**. Two entries left this list with schema version 3, their deferrals lifted in §17: story-level artifact links (`story_artifacts`, E-ALINK; rev 3.153) and the schematic task↔story blocked-question link (`tasks.story`, E-TASK; rev 3.149) | Named deferrals: the verbs and the retention machinery have no v0 state. Two qualifications, because a card documents each and this reference §11 must not deny what a card records. The **`external` class**: what is deferred is the class *with its indirection* (`spec:§15 D1`); the bare *name* ships in v0 as one of the five documented opt-in classes an adopter may register with `paths set` (E-PATH, this reference §6.3). And **`gc`'s durable-role exclusion** names a `role` property that already binds v0 through `link archive`'s live-`home` guard and R13 (this reference §6.1, §6.2). Two reserved boundaries **do** bind v0 and are modeled: the events-archive dump boundary (`meta.events_archived_through` = 0, R9) and the D7-era `load` high-water guard | spec:§8.2, §9, §17 |
 | `epic reopen` | Not deferred — **never**. Post-close work is V-rows; a revived goal is a new epic | spec:§5, §17 |
 | Web UI; multi-writer merge; doc-lint for prose files; editing prose documents | Stated v0 non-goals; multi-writer is refused "never, by thesis" | spec:§1.1, §17 |
 | The prose/authoring layer: the three durable-doc rules, the `PO:` prefix convention, DoD-as-a-command | Authoring conventions, prompt-enforced, explicitly **not** schema or verb gates — "no check distinguishes a command from prose" | spec:§2, §6.2, §9 |
@@ -4312,13 +4551,13 @@ register by either.
 | SS-8 | Whether `parked` survives an `edit`, including `--epic` and `--detach`; only *status transitions* are stated to clear it. **The code's answer** (`audit:first-pass §4`): `parked` survives every `edit`, `--epic` and `--detach` included; only status transitions clear it | §5.5, §6.2 |
 | SS-9 | Which operations bump `tasks.updated_at`. Still a silence, and revision 2 records the one part of it the amendment flow has since settled: `edit`'s **flag-presence and repeat semantics** are now stated — an optional string flag counts as *given* only when its value is non-empty, so an explicit `--flag ""` neither sets nor clears (clearing travels a dedicated route), and a value flag whose supplied value equals the stored one refuses `no-change` — with **`--detach` as the stated exemption**, the idempotent repair that writes and logs its event even when the task is already unhomed `spec:§6.1`, `spec:§6.2` (rev 3.50, amendment `edit-flag-presence-and-no-change-are-stated`). The consequence for this entry: `edit` bumps `updated_at` only on a real change, and `--detach` is the instance that bumps without one. What no section still states is the mapping for every other operation. **The code's answer** (`audit:first-pass §4`): the observed bump map — `create`, `set-status` (self-edges included), `reopen`, `park` and `unpark` (idempotent repeats included) all bump `updated_at`; `rel add` and `rel rm` never touch it; and `edit`'s real-change-only rule is the one this row already states | §5.5, §6.1, §6.2 |
 | SS-10 | How `story add` allocates the S-id — the verb takes `SLUG` and `--title` only. **The code's answer** (`audit:first-pass §4`): `story add` allocates `MAX(CAST(substr(id,2) AS INTEGER))+1` per epic and renders it `S%d` — max plus one, gaps ignored | §6.2 |
-| SS-11 | Which operation inserts the `artifacts` row; `link` is the only candidate producer in the catalog and the specification never says it inserts. **The code's answer** (`audit:first-pass §4`): `link` is the sole production inserter of `artifacts` rows; no `import` and no `load` path touches the table | §5.8, §6.2 |
+| SS-11 | Which operation inserts the `artifacts` row; `link` is the only candidate producer in the catalog and the specification never says it inserts — though since rev 3.151 the `link` row presupposes it, `--note` reaching `artifacts.note` "only when this same call creates the artifact row"; the entry stays live, a presupposition not being the statement. **The code's answer** (`audit:first-pass §4`): `link` is the sole production inserter of `artifacts` rows; no `import` and no `load` path touches the table | §5.8, §6.2 |
 | SS-12 | The refusal shape of `criteria met` on a runnable criterion, and whether any path can correct a criterion's text (no `edit` flag; no delete). **The code's answer** (`audit:first-pass §4`): `criteria met` on a runnable criterion refuses `runnable`, "criterion N is runnable; `criteria check` is its only judge", exit 1; and no path corrects a criterion's text (`T-7`). **The second half is now answered by a landed amendment** (rev 3.83→3.84, `a-criterion-can-be-corrected`, task **#65**): `criteria edit SLUG SEQ --text|--criterion T` corrects the text in place at the same `seq`, resetting `met` and `evidence` on the edited row and refusing `no-change` when the new text equals the stored one; the first half is unchanged — the runnable refusal stands, and this door gives the operator a way to fix the *command*, never a way to attest it by hand | §5.4, §6.2 |
 | SS-13 | `criteria check` on an epic with **no** runnable criterion at all: §6.2 states what `check` does with the criteria it finds and never what it does with none. **Not** the exit code on the terminal-epic path — that is stated: "exits 1 on any failure" is a clause of the verb's contract, and the terminal carve-out is scoped by its own reasoning to persistence ("records NOTHING … because persisting would overwrite the acceptance record"), so it does not reach the exit code. **The code's answer** (`audit:first-pass §4`): exit 0, silent, and it still writes its `criteria` events row, `check: 0 line(s), failed=false`. The terminal-epic branch is not a ratification candidate: it resolved as defect **#122** — that run records an events row and regenerates the derived pair while printing that it recorded nothing — so the branch travels as a task (`audit:second-pass §2.1`) | §6.2 |
 | SS-14 | The **shape** of `epic close`'s refusal on an already-CLOSED epic — its message, its JSON code, and whether it reads like the BACKLOG refusal. **Not** whether it refuses: §6.2 names the verb's admissible sources exhaustively, "`close` works from ACTIVE or PAUSED", excluding BACKLOG with a reason, so CLOSED is outside the set and the refusal is verb-level. What no section supplies is a mechanism, and the *schema* supplies none: the matrix permits the self-edge and the close gate's `active_verb` condition is satisfied by the verb itself. **The code's answer** (`audit:first-pass §4`): the re-close of a CLOSED epic refuses `blocked`, "epic:S is CLOSED; close works from ACTIVE or PAUSED", exit 1. The second pass corrects the first pass's superset reading: the BACKLOG refusal is not that message with a clause added — it reads only "epic:S is BACKLOG — it never ran; dissolve it instead" and drops the admissible-source half entirely; the two are exclusive branches (`epics.go:447-452`) (`audit:second-pass §3`) | §5, §6.2, §6.4 |
 | SS-15 | How close condition (2) reads a story with **no** worklog row at all. **The code's answer** (`audit:first-pass §4`): such a story is invisible to condition (2) — never selected, never a blocker; a DONE story in that state is caught by condition (5) instead | §6.4 |
 | SS-16 | `paths set` against an existing (class, scope) — re-root, refuse, or duplicate `paths move`; whether `ephemeral`/`note` stay mutable; whether `paths set` creates the root directory the way `init` does. **The code's answer** (`audit:first-pass §4`): it upserts — re-roots the row and overwrites `ephemeral` and `note` — and it does not create the root directory. The second pass names the consequence: `pathsSet` calls no `MkdirAll` anywhere, so registering a class turns R2 red on the very next `verify` — "path root %q (%s) does not exist" — R2 stating every dictionary row and carrying no ephemeral exemption, unlike R3 (`audit:second-pass §3`). **The upsert half is now ratified** (revision 8; rev 3.72→3.73, amendment `paths-set-is-the-upsert`, task **#118**): `paths set` on an existing (class, scope) **is** the upsert — it re-roots the row and rewrites `ephemeral` and `note` **from the flags as given**, so an omitted flag clears the value the row held, the invocation stating the whole row; re-setting is therefore also the repair route for a mistyped `--note` or a wrongly-`--ephemeral` row, the dictionary having no delete. The `paths` event now records the re-root as `old→new`, both roots bounded. That answers two of this entry's three questions. **The third is now answered too, and this entry closes** (revision 16; rev 3.84→3.85, amendment `paths-set-does-not-create-the-root`, joint ruling on tasks **#171** and **#37**): `paths set` does **not** create the root directory — neither arm of the fork is taken, a `MkdirAll` greening only the machine that ran the verb (an empty directory is tracked by nothing, while `init` writes a tracked README into each seeded root) and a refusal repealing §6.2's sanctioned no-`--with-files` red window and locking the ratified re-set repair route. Instead the door **warns on STDERR** when the root does not exist — same stream, same exit 0, row written, the predicate and the base R2's own — and R2 keeps reporting the row until the directory exists. That a freshly registered class turns R2 red is therefore the stated contract, announced at the moment it is created rather than met at the next `verify` | §5.2, §6.2 |
-| SS-17 | `sqlite_sequence` constraints and deletion semantics; the schema declares nothing over it. One reading would reach it — §5's schema-gates comment ends "every other table: a BEFORE DELETE refusal trigger", and read literally that covers every table the enumeration omits, this one included. That is the same literal reading `T-1` applies to `meta`; the two differ only in what the reading meets — a *stated* deletion in `meta`'s case, nothing at all here — which is why one is a tension and this is a silence. **The code's answer** (`audit:first-pass §4`): nothing is declared over `sqlite_sequence` in code either — no CHECK, no trigger; only `load`'s seeding and R9's read touch it. The silence is mirrored, not resolved | §5, §8.1 |
+| SS-17 | `sqlite_sequence` constraints and deletion semantics; the schema declares nothing over it. Through revision 47 one reading reached it — §5's schema-gates comment then closed on "every other table: a BEFORE DELETE refusal trigger", which read literally covered every table the enumeration omits, this one included, the same literal reading `T-1` applied to `meta`. Since rev 3.162 §5 writes its triggers out and none names this table (amendment `the-schema-section-is-gated`), so that reading is gone and the entry is the plain silence it always held beside it. **The code's answer** (`audit:first-pass §4`): nothing is declared over `sqlite_sequence` in code either — no CHECK, no trigger; only `load`'s seeding and R9's read touch it. The silence is mirrored, not resolved | §5, §8.1 |
 | SS-18 | Whether `import` can create artifacts, artifact links or task links. `--format md-table`'s five sections are enumerated exactly and write none of the three; `--format json` is described only as carrying "every section the importer writes", an open set the specification never enumerates — so for the JSON reader the exclusion could not be read off the text at all. **The code's answer** (`audit:first-pass §4`), true until rev 3.130: `import` created none of the three under either reader — the corpus struct lacked the fields and the JSON decoder uses `DisallowUnknownFields`, so a stray `"artifacts"` key was refused — and the only `task_links` row it ever wrote was the `duplicates` pair riding `dup_of`. **CLOSED for the JSON reader at rev 3.130** (amendment `corpus-tasks-carry-links-and-artifacts`, task **#242**): a JSON task row's `artifacts[]` creates `artifacts` and `task_artifacts` rows and its `links[]` creates `task_links` rows of type `depends`/`relates`/`supersedes`, both resolved and refused exactly as a live `link`/`rel add` call is; `duplicates` stays `dup_of`'s alone and `epic_artifacts` gains no corpus-time writer. The **md-table** half of the answer is unchanged and is what remains of this silence: its struct still lacks both fields and `knownColumns` defines no heading for either, by the same nested-array limit that keeps an epic's `criteria` JSON-only | §6.2, §10 |
 | SS-19 | Whether any verb other than `prime` reports the `instance` field. **The code's answer** (`audit:first-pass §4`): no verb but `prime` reports `instance` — it holds the only `instance.Digest` call site | §11.1 |
 | SS-20 | Whether the close-**provenance** scoping reaches `--corrects` rows on an epic that arrived CLOSED through `import`. **The code's answer** (`audit:first-pass §4`): moot as scoped — no epic-status check and no provenance check exists on the `--corrects` path at all | §6.4 |
@@ -4327,7 +4566,7 @@ register by either.
 | SS-23 | **Withdrawn — answered: §16 with §6.1.** The question was what `init` does to an existing `instance.salt`. §16 states the general property outright — "it does not make `init` overwrite anything (the non-overwrite property is what makes `init` safe to re-run on a live repository)" — and §6.1 removes the case from `init`'s reach in the first place, salt generation at `init` having been considered and **rejected** by name, so the file is `prime`'s alone to create. The citing cell in E-SALT (this reference §7.2.1) states the answer with those anchors instead of citing a silence. The id is kept for numbering stability; nothing cites it as live | (formerly §6.1, §9 — answered at §16) |
 | SS-24 | Whether a **verb-level** IN-PROGRESS requirement exists on `story done` at all. The question is the rule's *existence*, and what turns on it differs by row: where the matrix already refuses the transition — PLANNED, READY, BLOCKED, DISSOLVED — the only open part is which layer speaks first, and the outcome is a refusal either way; on the IN-PROGRESS row the matrix permits the edge, so nothing in that row turns on the answer. No row's outcome changes with it, which is why this is one entry and not five. **The code's answer** (`audit:first-pass §4`): effectively yes at the verb layer — `story done`'s `sources=[IN-PROGRESS]` refuses every other source `wrong-state` before the matrix would speak | §6.2 |
 | SS-25 | **Withdrawn — answered: §6.1 with §11.2.** The question was whether `story block`'s status flip and its worklog row are one transaction, on the premise that atomicity is stated for `done` only. §6.1's write-verb sequence states it generally — "transaction (mutate + events)" for every write verb — and §11.2's parenthetical, "`story block` writes the story-side pair; the task moves by its own verb — no transaction spans both", is coherent only if that story-side pair is itself inside one transaction. The premise was false. The citing text in E-STORY (this reference §5.3.1) states the answer with those anchors. The id is kept for numbering stability; nothing cites it as live | (formerly §6.2 — answered at §6.1, §11.2) |
-| SS-26 | The message shape of CHECK aborts generally, and of the `events` no-update/no-delete trigger pair. **The code's answer** (`audit:first-pass §4`), in three parts. (1) The `events` pair's message is `'events is append-only'` for both triggers. (2) The generic CHECK-abort shape, answered empirically: the driver's own text rides to the caller verbatim — `constraint failed: CHECK constraint failed: <predicate source text> (<extended code>)` — with JSON code `constraint` and exit 1, the multi-line predicate source echoed newlines and indentation included (probed on the `epic_artifacts` role CHECK) (`audit:second-pass §3`). (3) The story DoR CHECK's abort, the first pass's one stated unfilled gap, was captured: `constraint failed: CHECK constraint failed: NOT (status = 'IN-PROGRESS' AND blocked <> '') (275)`, code `constraint`, exit 1 — and, correcting the first pass, the state **is** reachable: not through the verbs and not through either import reader, but through the §8.5 `load` door, whose whitelist admits a `stories` row carrying a non-empty `blocked` alongside a non-IN-PROGRESS status (`audit:second-pass §3` — whose compressed line says "alongside IN-PROGRESS", a slip its own underlying finding corrects, the CHECK forbidding exactly that pair; the reconciliation is recorded in the fold-in record the revision note names). From a BLOCKED source the matrix trigger speaks first instead — `illegal story transition BLOCKED -> IN-PROGRESS (1811)`. **The contract half is now ratified** (rev 3.69, amendment `constraint-refusals-compose-their-messages`, owner ruling on task **#113**): a constraint-class refusal carries a message **composed by the tool**, naming the entities and the conflict, and the driver's raw text is not surfaced — exit codes and JSON codes unchanged. **The artifact-link class has since landed** (revision 8; tasks **#113**/**#156**, hardening S6 batch B5-L2): `link`'s out-of-vocabulary `--role`, its duplicate `(task, artifact)` pair and its dangling task/artifact FK each carry a message the tool composes, naming the entities and the conflict, with no driver text, no embedded DDL and no extended code — `internal/verb/artifacts.go`, pinned by `TC-REG-19`. The observations above stay recorded as what the binary does at the **remaining** pass-through sites, which land as their batches touch them; the entry stays live on that narrowed gap alone. **The three sites task #28 named have since landed too** (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`): `park` on a non-parkable status, `set-status` into and out of LABEL, and each of `import`'s five INSERT sites now compose their own message, naming the task or the corpus row, with no driver text and no extended code — pinned by `TC-REG-41`, `TC-REG-42` and `TC-REG-43`. **`set-status`'s out-of-vocabulary target has since landed too** (amendment `set-status-refuses-a-status-outside-the-vocabulary`, task **#285**): a positional the closed task-status set does not contain is screened by the verb, its refusal naming the task, the token and the vocabulary, with no driver text and no extended code — pinned by `TC-REG-52`. The gap this entry stays live on is now the **residue the §8.5 `load` door reaches**: part (3) above, the `stories.blocked` CHECK, which no pre-check touches and which `TC-STORY-25` and `TC-DIM-10` keep pinned as the proof that the backstop still speaks | §5, §6.1 |
+| SS-26 | The message shape of CHECK aborts generally, and of the `events` no-update/no-delete trigger pair. **The trigger-pair half is answered: §5 (rev 3.162, amendment `the-schema-section-is-gated`)** — the section writes out `events_no_update` and `events_no_delete`, each raising `events is append-only`, where it had abbreviated them as "events: same pair"; the entry is narrowed to the CHECK-abort half. **The code's answer** (`audit:first-pass §4`), in three parts. (1) The `events` pair's message is `'events is append-only'` for both triggers. (2) The generic CHECK-abort shape, answered empirically: the driver's own text rides to the caller verbatim — `constraint failed: CHECK constraint failed: <predicate source text> (<extended code>)` — with JSON code `constraint` and exit 1, the multi-line predicate source echoed newlines and indentation included (probed on the `epic_artifacts` role CHECK) (`audit:second-pass §3`). (3) The story DoR CHECK's abort, the first pass's one stated unfilled gap, was captured: `constraint failed: CHECK constraint failed: NOT (status = 'IN-PROGRESS' AND blocked <> '') (275)`, code `constraint`, exit 1 — and, correcting the first pass, the state **is** reachable: not through the verbs and not through either import reader, but through the §8.5 `load` door, whose whitelist admits a `stories` row carrying a non-empty `blocked` alongside a non-IN-PROGRESS status (`audit:second-pass §3` — whose compressed line says "alongside IN-PROGRESS", a slip its own underlying finding corrects, the CHECK forbidding exactly that pair; the reconciliation is recorded in the fold-in record the revision note names). From a BLOCKED source the matrix trigger speaks first instead — `illegal story transition BLOCKED -> IN-PROGRESS (1811)`. **The contract half is now ratified** (rev 3.69, amendment `constraint-refusals-compose-their-messages`, owner ruling on task **#113**): a constraint-class refusal carries a message **composed by the tool**, naming the entities and the conflict, and the driver's raw text is not surfaced — exit codes and JSON codes unchanged. **The artifact-link class has since landed** (revision 8; tasks **#113**/**#156**, hardening S6 batch B5-L2): `link`'s out-of-vocabulary `--role`, its duplicate `(task, artifact)` pair and its dangling task/artifact FK each carry a message the tool composes, naming the entities and the conflict, with no driver text, no embedded DDL and no extended code — `internal/verb/artifacts.go`, pinned by `TC-REG-19`. The observations above stay recorded as what the binary does at the **remaining** pass-through sites, which land as their batches touch them; the entry stays live on that narrowed gap alone. **The three sites task #28 named have since landed too** (amendment `three-doors-compose-the-refusal-the-driver-used-to-print`): `park` on a non-parkable status, `set-status` into and out of LABEL, and each of `import`'s five INSERT sites now compose their own message, naming the task or the corpus row, with no driver text and no extended code — pinned by `TC-REG-41`, `TC-REG-42` and `TC-REG-43`. **`set-status`'s out-of-vocabulary target has since landed too** (amendment `set-status-refuses-a-status-outside-the-vocabulary`, task **#285**): a positional the closed task-status set does not contain is screened by the verb, its refusal naming the task, the token and the vocabulary, with no driver text and no extended code — pinned by `TC-REG-52`. The gap this entry stays live on is now the **residue the §8.5 `load` door reaches**: part (3) above, the `stories.blocked` CHECK, which no pre-check touches and which `TC-STORY-25` and `TC-DIM-10` keep pinned as the proof that the backstop still speaks | §5, §6.1 |
 | SS-27 | Whether `dump` also rewrites `STATE.md`; the hook invokes `dump` and `state` separately while a write verb's tail regenerates both. **The code's answer** (`audit:first-pass §4`): no — `dump` writes `dump.sql` and its sidecar only, and `STATE.md` is `state`'s alone; the write-verb tail regenerates both, but the two verbs do not cross | §6.1, §6.2, §9 |
 | SS-28 | The exit code and JSON code of **two** refusals this document meets as bare "refuses": the §8.4 divergence refusal, and plain `load`'s refusal of an existing database ("it builds the DB when none exists and refuses any existing one" — §11.1, stated with no code and no exit). §6.1's classes place both at exit 1 by inference only, and neither carries a named token, so both fall into `SS-1`'s complement. **The code's answer** (`audit:first-pass §4`): both exit 1 — the divergence refusal carries `diverged`, and plain `load` against an existing database carries `exists` | §6.1, §8.4, §11.1 |
 | SS-29 | `stale --quiet` semantics; only `verify --quiet` is specified. **The code's answer** (`audit:first-pass §4`): `stale --quiet` is silent at exit 0 when the tree is clean, and prints `{"code":"stale","message":"N stale artifact(s)"}` at exit 1 when it is not | §6.2, §7 |
@@ -4351,8 +4590,8 @@ register by either.
 | SS-47 | Whether `link unarchive` carries any guard. `link archive` has one — it warns and requires `--force` against a live `home` — and §6.2 states nothing at all for the reverse direction: no `--force`, no warning, no condition on the artifact, its links or their roles. **The code's answer** (`audit:first-pass §4`): none of any kind — `link unarchive` carries no flag, no live-home check and no condition | §6.2 |
 | SS-48 | The ordering and any cap of the listing surfaces that state neither. Several **do** state one, which is what makes the rest a silence rather than a convention: `stale` is "ordered path ASC (deterministic)"; the two views carry `ORDER BY id` in their own DDL, and §6.2's `ready` row restates it as "id order"; `state` renders "fixed sections, fixed ordering, last 10 events"; and `prime` caps its backlog-type lists at `prime_cap` in stated orders — id ASC, `stale[]` path ASC, slug ASC for epic lists — while `sprint_goals[]`, `epics_active[]` and `notices[]` are never capped. The surfaces stating neither are `paths ls`, `config ls`, `epic list [--active]`, `log` beyond the entity filter its index serves, and `rel tree` / `rel cycles` — and `list`, whose §6.2 row states nothing: `v_backlog`'s `ORDER BY id` is the **view's** property and no section ties the verb to the view. `epic show` is **not** in that set for its artifact list: §6.2 states "ordered class → scope → relpath" for `epic show` in the same clause that states it for `show`. What `epic show` states no order over is its criteria and stories, and no cap over anything. A dictionary, a key set, an epic list, an events trail or a link graph large enough to need an order or a cap is excluded nowhere. **The code's answer** (`audit:first-pass §4`): every surface named here as silent resolves deterministic and uncapped — `list` and `ready` by id ASC; `paths ls` by class then scope; `config ls` by key; `epic list` by slug; `epic show` its stories by id, its criteria by seq and its worklog by seq; `log` by seq ASC, the limited form re-sorted ASC; `rel tree` by type then by rendered ref lexicographically, so `#10` precedes `#2`; and `rel cycles` by numeric id per type, over the types `[depends, supersedes]`. The second pass names the mechanism behind one of them: `ready`'s id ASC is **inherited** from `v_ready`'s own `ORDER BY` surviving view flattening — the verb states none — where `list` appends an `ORDER BY id` of its own; a gap in the stated guarantee rather than a wrong answer today (`audit:second-pass §3`) | §5, §6.2, §11.1 |
 | SS-49 | Whether `state` — the projection re-renderer — runs or refuses while the tracked dump is externally changed. §8.4 states the divergence refusal for a **write verb** and has `dump` running in that very state as the local-DB-is-good recovery; `state` is placed in neither class, and the generated pre-commit used to invoke it there unconditionally (this reference §7.8). **The code's answer** (`audit:first-pass §4`): `state` runs in the externally-changed state — the read pipeline never divergence-checks — rewriting `STATE.md` and leaving the changed dump alone. Since spec rev 3.114 (`the-hook-refuses-to-overwrite-a-pulled-dump`) the generated pre-commit refuses before it reaches `state`, so this silence is no longer reachable through the hook; it stays reachable through a bare `strk state`, which is what this entry asks about, and the entry stays **open** | §6.2, §8.4, §9 |
-| SS-50 | Which statuses `stale`'s predicate **"non-terminal work"** selects. §6.2's `stale` row is the verb's only definition and names no vocabulary, while this document models three separately — tasks (DONE / WONT-DO / DUPLICATE terminal, plus LABEL, which is a marker rather than a lifecycle state), epics (CLOSED / DISSOLVED) and stories (DONE / DISSOLVED). Whether all three are in the predicate's domain, and where LABEL falls, decides the verb's entire selection set. **The code's answer** (`audit:first-pass §4`, corrected by the second pass): the predicate selects tasks NOT IN (DONE, WONT-DO, DUPLICATE) OR epics NOT IN (CLOSED, DISSOLVED); LABEL is **not** excluded, so a LABEL-homed artifact counts as active; and stories play no role. Correcting the first pass's published answer, the predicate **also** requires `a.archived = 0` — an archived artifact is excluded from staleness whatever its tasks' statuses, and `prime`'s `stale[]` shares the same query; three zones found the conjunct independently (`audit:second-pass §3`) | §6.2 |
-| SS-51 | Which door writes the three declared `note` columns on the artifact side — `artifacts.note`, `task_artifacts.note` and `epic_artifacts.note`, the last two commented "free prose describing the link". The only stated producer of those rows is `link`, whose signature is `link <id\|epic:SLUG> <class[@scope]:relpath> --role R` with **no `--note` flag** anywhere in the catalog; `unlink` removes rather than writes. The analogous case, `path_dictionary.note`, has a flag on `paths set` and is registered separately as `SS-16`. **The code's answer** (`audit:first-pass §4`): no door writes any of the three — `link` inserts without the column, and nothing else references them | §5.8, §6.2 |
+| SS-50 | **Withdrawn — answered: §6.2 (rev 3.161, amendment `a-story-link-is-read-where-its-siblings-are`).** The `stale` row now names the statuses: a task's link counts while the task is not DONE, WONT-DO or DUPLICATE — so a LABEL row's link counts — an epic's while it is not CLOSED or DISSOLVED, a story's while it is not DONE or DISSOLVED, and an archived artifact never. The story arm is new with the answer: the audits' observed predicate, kept below as history, had stories playing no role. The id is kept for numbering stability; nothing cites it as live. The question as filed: which statuses `stale`'s predicate **"non-terminal work"** selects. §6.2's `stale` row was the verb's only definition and named no vocabulary, while this document models three separately — tasks (DONE / WONT-DO / DUPLICATE terminal, plus LABEL, which is a marker rather than a lifecycle state), epics (CLOSED / DISSOLVED) and stories (DONE / DISSOLVED). Whether all three are in the predicate's domain, and where LABEL falls, decides the verb's entire selection set. **The code's answer** (`audit:first-pass §4`, corrected by the second pass): the predicate selects tasks NOT IN (DONE, WONT-DO, DUPLICATE) OR epics NOT IN (CLOSED, DISSOLVED); LABEL is **not** excluded, so a LABEL-homed artifact counts as active; and stories play no role. Correcting the first pass's published answer, the predicate **also** requires `a.archived = 0` — an archived artifact is excluded from staleness whatever its tasks' statuses, and `prime`'s `stale[]` shares the same query; three zones found the conjunct independently (`audit:second-pass §3`) | §6.2 |
+| SS-51 | **Withdrawn — answered: §6.2 (rev 3.151, amendment `link-carries-a-note`).** `link` gains an optional `--note`: its text is written to the link row's `note` always, and to `artifacts.note` **only when that same call creates the artifact row**, an artifact already registered keeping the note it has; `show`'s forward artifact line prints a non-empty note after the role. `story_artifacts.note`, the fourth such column, arrived with schema version 3 behind the same door. The id is kept for numbering stability; nothing cites it as live. The question as filed: which door writes the three declared `note` columns on the artifact side — `artifacts.note`, `task_artifacts.note` and `epic_artifacts.note`, the last two commented "free prose describing the link". The only stated producer of those rows was `link`, whose signature was `link <id\|epic:SLUG> <class[@scope]:relpath> --role R` with **no `--note` flag** anywhere in the catalog; `unlink` removes rather than writes. The analogous case, `path_dictionary.note`, has a flag on `paths set` and is registered separately as `SS-16`. **The code's answer** (`audit:first-pass §4`): no door writes any of the three — `link` inserts without the column, and nothing else references them | §5.8, §6.2 |
 | SS-52 | Three flag payloads whose **destination column is unstated**. `story dissolve --why`: `stories` declares no reason column but `blocked`, whose meaning is the DoR gate. `reopen --why`: §5.9's `detail` contract names "for status transitions the `--note` text" and not `--why`, and nothing says whether the terminal `status_note` the CHECK required survives the move to OPEN, where it no longer does. `create --note N`: the signature carries the flag and no section says which column receives it, `status_note` being the only candidate `tasks` declares. Contrast the two cases that *are* stated — `epic pause --why` into `status_note` by CHECK, and `park --why` into `parked`. **The code's answer** (`audit:first-pass §4`): `create --note` lands in `status_note`; `reopen --why` lands in `status_note` as well, overwriting the terminal note, the prior verdict surviving only in `events`; and `story dissolve --why` lands in the worklog row's `note` verbatim plus the `events` detail — never in `stories.blocked` | §5.5, §5.7, §5.9, §6.2 |
 | SS-53 | Whether the `epic close` gate's condition-(3) `criteria check` run **persists** what the verb persists — the pass/fail evidence, and any `met` write including the `1→0` flip. §6.2 states both for the verb; §6.4 states condition (3) as "`criteria check` passes for every runnable criterion" and names the gate's writes for the **success path only** ("On success, one transaction: status→CLOSED, close_sweep→today, events row"). A failed close persisting a flipped `met` would also sit against §6.4's no-partial-close reading (this reference §5.1.1). **The code's answer** (`audit:first-pass §4`): transaction-scoped — the close-gate check runs with persistence on, but a failed close rolls back the whole transaction, so neither the flip nor the evidence survives; a successful close commits both | §6.2, §6.4 |
 | SS-54 | **Withdrawn — answered: §6.1 (rev 3.45).** The question was which exit class a verb-level precondition failure falls into where no sentence names one, and it was sharpened by §6.2 naming two verb-level refusals `usage` by that word while §3.2 put usage errors at exit 2. §6.1 now scopes the word instead of leaving it to be read as a class: the exit-2 `usage` class is a **malformed invocation the dispatcher refuses** — arity, an unknown flag, leftover tokens, a flag value no invocation could make valid — and "a verb-body refusal exits **1** whatever JSON `code` token it carries, and the token `usage` on such a refusal names the caller's mistake, not the exit class" (amendment `usage-names-a-code-not-an-exit-class`). So every `X:verb` cell is exit 1 without exception, the two cells that had rendered exit 2 are corrected (this reference §5.2, §5.4.1), and the `X:verb` token in this reference §2 drops its caveat. The id is kept for numbering stability; nothing cites it as live | (formerly §3.2, §6.1, §6.2 — answered at §6.1) |
@@ -4361,7 +4600,7 @@ register by either.
 | SS-57 | Which layer speaks first where a **verb guard and a schema gate** both refuse the same call — the precedence question, not either rule's existence. Three sites raise it: `epic create` against an existing slug (the verb's own check versus the PRIMARY KEY); `story start` on a READY story with non-empty `blocked` (the verb's DoR test versus the CHECK); and `criteria met` on a runnable criterion of a terminal epic (the runnable refusal versus the terminal-epic guard). The specification states each rule and never their order, and the order is observable: it decides which message and which code a caller sees. **The code's answer** (`audit:first-pass §4`), decided per site: `epic create` against an existing slug lets the PRIMARY KEY speak — `constraint`, no verb pre-check; `criteria met` on a terminal epic's runnable criterion meets the terminal guard first, so the code is `terminal` and not `runnable`; `story start` on a READY story with non-empty `blocked` has no verb DoR test at all, leaving the CHECK the sole gate (the first pass called the state verb-unreachable; the second established it is reachable through the `load` door — `audit:second-pass §3`); and the five `moveStory` verbs answer uniformly — verb precheck first, matrix never. The second pass adds three further sites: `reopen`'s terminal-epic guard precedes its terminal-status check, so a homed non-terminal task refuses `terminal` and the `tasks_transition` trigger is unreachable from `reopen` on any path; `epic close`'s status precheck makes the DISSOLVED matrix cell unreachable, the refusal being `blocked`, "close works from ACTIVE or PAUSED"; and `epic dissolve` on a CLOSED epic **was** child-dependent — with an open homed task the verb refused `blocked` first, otherwise the matrix trigger aborted CLOSED → DISSOLVED (`audit:second-pass §3`) — until task #127 landed §6.4's terminal precheck, which answers `terminal` in both branches, so at this site neither the blocker list nor the matrix speaks any longer | §5, §6.2, §6.4 |
 | SS-58 | The **scope and flag semantics of the two flat listing surfaces**. `config ls`: §6.2 constrains `config set` — "System meta keys (§5.1) are not settable here" — and says nothing about what `ls` prints, so whether the listing covers the system keys is unstated. `list [--status S] [--epic SLUG] [--parked] [--labels]`: §6.2 prints the signature with no note column at all, so what each flag admits is unstated — whether `--labels` is the door back to rows §5.5 hides from `list`, whether `--parked` restricts to parked rows or merely includes them, and whether `--status` accepts more than one value. **One spelling of that last half is now stated**: a *repeated* flag — `--status OPEN --status DONE` — is **last-wins and deliberately not detected** `spec:§3.2` (rev 3.62, amendment `repeated-flags-are-a-stated-shape-rule`, and this reference §2.1's sixth row); what stays unstated is the comma-list spelling and the flags' membership semantics generally. Distinct from `SS-48`, which is about ordering and caps rather than membership. **The code's answer** (`audit:first-pass §4`): `config ls` prints the closed three-key list and never the system keys; `list --labels` **widens**, dropping the LABEL filter; `--parked` restricts to parked rows only; and `--status` takes exactly one literal, a comma list silently matching nothing at exit 0. The second pass names the mechanism: `list` reads the **raw** `tasks` table rather than `v_backlog` and inlines the LABEL exclusion *before* the `--status` clause, which makes `--status LABEL` structurally unreachable; and no filter value is validated against a domain, so a typo returns an empty backlog at exit 0 (`audit:second-pass §3`). **The `--labels` facet is now stated** and leaves this entry: §6.2's `list` row records that `--labels` is the door back to the hidden rows and that `--status LABEL` without it is a `usage` refusal at exit 1, the mechanism this entry's second-pass sentence named being fixed rather than merely documented (`spec:§6.2` rev 3.90, amendment `a-status-filter-reaches-the-rows-it-names`, task #31; the typo half was closed earlier by task #98's vocabulary guard). What stays unstated, and stays this entry's, is `config ls`'s scope, whether `--parked` restricts or merely includes, and whether `--status` accepts a comma list. The `--status DONE --parked` combination — the same matches-nothing-by-construction shape in a third spelling, the `parked` CHECK permitting `parked` only on OPEN and NEEDS-TRIAGE — **is now stated too**: §6.2's `list` row records that `--parked` beside a `--status` outside `OPEN` and `NEEDS-TRIAGE` — the domain §5's `parked` CHECK permits for a non-empty value — is a `usage` refusal at exit 1 naming those two statuses, the fourth matches-nothing-by-construction filter this verb stops answering (`spec:§6.2` rev 3.103, amendment `a-parked-filter-names-only-the-statuses-that-can-be-parked`, task #188); what stays unstated, and stays this entry's, is unchanged by it | §5.5, §6.2 |
 | SS-59 | Whether the `epic-exists` refusal of a re-declaring `import` corpus reaches an epic in **any status other than verb-closed**. The token is stated once, inside R16's parenthetical — "a corpus that re-declares the epic is refused `epic-exists`, so the seam is exactly the children-only shape" — and R16's whole scope is epics this tracker closed. §10's importer obligations do not restate it, and §6.2's `import` row does not name the code. So whether a corpus re-declaring a BACKLOG, ACTIVE, PAUSED, import-CLOSED or DISSOLVED epic is refused, and with what, is unstated. **The code's answer** (`audit:first-pass §4`): `epic-exists` fires for a re-declared epic in **any** status — BACKLOG, ACTIVE and verb-DISSOLVED all confirmed — the refusal being a blanket slug-existence check | §6.2, §7, §10 |
-| SS-60 | The `edit` flag domains per reference form. §6.2 prints **one** flat `edit` row for every reference form and §6.1's flag-presence rules are uniform, but which flags apply to which form — and what becomes of an inapplicable flag that is supplied anyway (refused, silently ignored, or applied) — is stated nowhere: `edit epic:SLUG --title T`, or a story reference given `--title`/`--goal`/`--note`/`--epic`/`--detach`, has no stated outcome. This document's own §5.3.2 reads the story set as the story-column flags; reconciling that cell with the binary is task #140. **Withdrawn — answered: §6.2 (rev 3.115, amendment `each-edit-branch-refuses-the-flags-it-does-not-read`, task #189).** The row states the three domains: a **task** reference takes `--title`/`--note`/`--epic`/`--detach`, a **story** reference `--title`/`--dod`/`--consumes`/`--produces`, an **epic** reference `--goal` alone; an artifact reference, and any other reference form, carries no flag domain and refuses every `edit` outright. A flag of another kind's domain is **refused** — a verb-body refusal, code `usage`, exit 1, **before any write** — and the message names that kind's whole foreign set rather than the one flag supplied (`--goal/--dod/--consumes/--produces do not apply to a task`). The narrower `--title`-on-a-story half was closed earlier by `story-titles-are-editable` (task #140). The id is kept for numbering stability; nothing cites it as live | §6.1, §6.2 |
+| SS-60 | The `edit` flag domains per reference form. §6.2 prints **one** flat `edit` row for every reference form and §6.1's flag-presence rules are uniform, but which flags apply to which form — and what becomes of an inapplicable flag that is supplied anyway (refused, silently ignored, or applied) — is stated nowhere: `edit epic:SLUG --title T`, or a story reference given `--title`/`--goal`/`--note`/`--epic`/`--detach`, has no stated outcome. This document's own §5.3.2 reads the story set as the story-column flags; reconciling that cell with the binary is task #140. **Withdrawn — answered: §6.2 (rev 3.115, amendment `each-edit-branch-refuses-the-flags-it-does-not-read`, task #189).** The row states the three domains: a **task** reference takes `--title`/`--note`/`--epic`/`--detach`, a **story** reference `--title`/`--dod`/`--consumes`/`--produces`, an **epic** reference `--goal` alone; an artifact reference, and any other reference form, carries no flag domain and refuses every `edit` outright. A flag of another kind's domain is **refused** — a verb-body refusal, code `usage`, exit 1, **before any write** — and the message names that kind's whole foreign set rather than the one flag supplied (`--goal/--dod/--consumes/--produces do not apply to a task`). Schema version 3 moved two of the three domains without reopening the question: the task set gained `--story` (rev 3.149) and the story set is `--title`/`--dod` alone, `--consumes`/`--produces` having left with their columns and taking the same foreign-flag refusal on a story reference (rev 3.153). The narrower `--title`-on-a-story half was closed earlier by `story-titles-are-editable` (task #140). The id is kept for numbering stability; nothing cites it as live | §6.1, §6.2 |
 | SS-61 | `criteria add` given `--text` and `--criterion` **both present with identical values**. §6.2 states the refusal for differing values only; whether an equal pair is accepted — and, if so, which spelling the value is attributed to for downstream quoting (the §8.1 control-character refusal names the flag) — is unstated. **Withdrawn — answered: §6.2 (rev 3.40, amendment `one-name-for-the-criterion-field`), with the attribution half at `code:`.** The two spellings are **one flag**, so an equal pair is accepted and only a differing pair is the stated `usage` refusal; the value is attributed to **`--text`** whenever both were supplied, which is the spelling a downstream §8.1 refusal then names, and to `--criterion` only when `--criterion` was the one supplied (`criterionFlag`, `internal/verb/criteria.go`). The id is kept for numbering stability; nothing cites it as live | §6.2 |
 | SS-62 | Which layer refuses `create --status` with a value outside the stated three-value domain (a terminal status, or an unknown one): §6.1's exit-2 dispatcher class ("a flag value no invocation of the verb could make valid") or a verb-body refusal at exit 1. "Terminal statuses at creation exist only via `import`" names no layer, no code and no exit, and the two candidate classes differ in all three. **Withdrawn — answered: §6.1 (rev 3.97, amendment `a-closed-vocabulary-value-is-a-verb-refusal`).** The **verb body** speaks, at exit **1**, code `status` — the owner's Option A of 2026-08-13, which the code has always implemented (`createTarget`) and which §6.1's exit-2 class now excludes in terms: a closed vocabulary or a stated value domain the verb body owns is never the dispatcher's exit-2 class, whatever `code` token the refusal carries and whether or not the value starts with `-`. The id is kept for numbering stability; nothing cites it as live | §6.1, §6.2 |
 | SS-63 | `rel add` of an already-existing `(from, type, to)` edge: verb pre-check or PRIMARY KEY abort — which layer speaks, with what code and message, and whether a differing `--note` re-roots the stored note or is discarded. §5.6's stated refusals are cycles and LABEL/DUPLICATE targets only, and E-TLINK's Identity states the composite key without a re-add clause; the message-shape half belongs to the same raw-driver constraint class #113 resolves for `SS-26`. **Withdrawn — answered: §6.1 (rev 3.69, amendment `constraint-refusals-compose-their-messages`, owner ruling on task **#113**), landed at this site in the B5-L2 batch.** A **verb pre-check** speaks — `refuseExistingEdge`, `internal/verb/relations.go` — with code `constraint` and exit **1**, carrying a message the tool composes that names both endpoints and the type and points at `rel rm`; the composite PRIMARY KEY stays as the backstop and its raw text is not surfaced. A differing `--note` on the repeat is **discarded**, not re-rooted: `rel add` INSERTs and never rewrites, so the stored note is the one the first call wrote (`code:`). The id is kept for numbering stability; nothing cites it as live | §5.6, §6.2 |
@@ -4392,7 +4631,7 @@ the specification's own vocabulary, which needs no pointer to be found.
 
 | Id | The tension | Where it bites | Provenance |
 |---|---|---|---|
-| T-1 | The schema-gates comment lists the entity tables that carry a no-DELETE trigger, exempts the link tables explicitly, and then says "every other table: a BEFORE DELETE refusal trigger" — read literally that covers `meta`, whose `active_verb` key must be **deleted** by `epic close` inside its own transaction. The same literal reading also reaches `sqlite_sequence`, where it meets no stated deletion and is therefore filed as a silence rather than a tension (`SS-17`) | E-META's Deletion field (this reference §6.4); `epic close` | spec:§5, §5.1 |
+| T-1 | **Withdrawn — answered: §5 (rev 3.162).** The tension it raised was real while the text stood: the schema-gates comment listed the entity tables that carry a no-DELETE trigger, exempted the link tables explicitly, and then said "every other table: a BEFORE DELETE refusal trigger" — read literally that covered `meta`, whose `active_verb` key must be **deleted** by `epic close` inside its own transaction. The amendment `the-schema-section-is-gated` replaced the abbreviation with the statements themselves: §5 now writes out the eight triggers it had abbreviated, ten statements with the `worklog` pair that already stood there — the update/delete pair on `worklog` and on `events`, and a `…_no_delete` for each of `tasks`, `epics`, `stories`, `epic_criteria`, `artifacts` and `path_dictionary` — and none is over `meta`, so the stated deletion contradicts nothing. The same literal reading had also reached `sqlite_sequence`; `SS-17` keeps the silence that remains there. The id is kept for numbering stability; nothing cites it as live | E-META's Deletion field (this reference §6.4); `epic close` | spec:§5, §5.1 |
 | T-2 | **Withdrawn — misfiled.** The reading that raised it was that R9's clause — "`meta.events_archived_through` present, a non-negative integer, and **= 0 in schema v1** — no verb can write it, so any other value is the raw-SQL tamper signature … red" — and §8.2's "treated as `0` when the row is absent" answer the absent-row question differently, and therefore describe different populations without saying so. Both govern the **live database**: the serializer reads `meta` from the database it is serializing, so §8.2's tolerance is the serializer refusing to drop events over a row R9 would already have reported red — defence in depth, not two answers. What the specification does leave unreconciled is the **pipeline** those two sections sit in — a rowless database serializing a dump the loader then refuses — which is `T-3`. The id is kept for numbering stability; nothing cites it as live | (formerly R9; the serializer; E-META) | spec:§7, §8.2 |
 | T-3 | A **pipeline** conflict, not two answers to one question: §8.2 has the serializer treat `meta.events_archived_through` as `0` "when the row is absent (a missing row must never drop events)", so a database without the row still serializes a dump; §8.1's serializer contract states no synthesis of a missing `meta` row — it fixes table order, row order by full PK, explicit column lists, one escape form and no PRAGMAs, all over the rows the database holds — so that dump's `meta` lacks the row too; and §8.5 then **refuses** to load a dump whose `meta` lacks it. The tolerance upstream produces output the loader downstream rejects, and no section names the step that would reconcile them | the serializer; `load`; E-META's absent-row invariant (this reference §6.4) | spec:§8.1, §8.2, §8.5 |
 | T-4 | "A dangling home is unrecordable (the artifact must exist to be linked)" versus ephemeral dictionary rows being existence-exempt by design — a `home` role filed under an ephemeral row is both recordable and dangling, and `stale` ignores it. The second pass widens the bite from recordable to **counted**: R13's `NOT EXISTS` clause tests only `role='home' AND archived=0` — never whether the dictionary row exists, never whether it is ephemeral — so the dangling home satisfies it and the OPEN task holding it is suppressed from the exact advisory whose stated rationale is catching that state; R3 and `stale` skip the row as well (`audit:second-pass §3`) | E-ALINK's invariants (this reference §6.2); R3; R13 | spec:§5.8, §6.2 |
