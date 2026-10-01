@@ -254,7 +254,8 @@ The catalog, with signatures:
     then closed `WONT-DO` or `DONE` in the same pass.
   - `link <id|epic:SLUG|epic:SLUG/SID> <class[@scope]:relpath> --role R
     [--note N]` ·
-    `link archive|unarchive <artifact-ref> [--force]` ·
+    `link archive <artifact-ref> [--force]` ·
+    `link unarchive <artifact-ref>` ·
     `unlink <id|epic:SLUG|epic:SLUG/SID> <class[@scope]:relpath>` — a
     story's inputs and outputs are links on the story (`epic:SLUG/SID`):
     inputs `grounding`/`origin-research`/`evidence`, outputs
@@ -288,13 +289,16 @@ The catalog, with signatures:
     `paths move CLASS[@SCOPE] NEWROOT [--with-files]`
   - `config ls` · `config set <production_globs|idle_days|prime_cap|adopt.binary_channel|adopt.gitignore|adopt.instruction_host|adopt.sql_denial|adopt.session_delivery|adopt.hooks_mode> VALUE`
 - **Maintenance & state:** `prime` (the session-start read) ·
-  `verify [--fast] [--quiet]` · `log <ref> [--limit N]` ·
-  `stale [--since REF]` · `dump [--stdout]` · `load [--force]` · `state` ·
+  `verify [--quiet] [--fast] [--install]` · `log <ref> [--limit N]` ·
+  `stale [--since REF] [--quiet]` · `dump [--stdout]` · `load [--force]` ·
+  `state` ·
   `gate skip-mark` · `import --file F [--format md-table|json] [--legacy]`
   · `telemetry status` · `telemetry on` · `telemetry off` ·
   `telemetry path` · `telemetry clear` ·
   `telemetry tail [--since REF] [--verb V] [--limit N]` (prints other
-  invocations' typed values, refused ones included) · `init`.
+  invocations' typed values, refused ones included) ·
+  `telemetry correlation on|off` · `telemetry hook` (the correlation
+  hook's own handler, never typed by hand) · `init [--force]`.
 
 Configuration lives in `meta` rows edited only through `config`; there is
 no config file.

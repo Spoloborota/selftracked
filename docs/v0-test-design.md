@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 100, 2026-10-01.
+Revision 101, 2026-10-01.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1491,6 +1491,15 @@ the step's own red fixture, `scripts/check-schema-fence-fixture.sh`, which
 §5 with this amendment. No row is deleted or reclassified. §13's totals
 move to 1935 cases across 29 section prefixes.
 
+Revision 101 carries two corrections found by the validation of the risks
+named after task #345 (`docs/research/2026-10-01-three-risks-after-345-validated.md`).
+One `contract` row is added: `TC-SCAF-65`, the generated `PROMPT.md`'s
+catalog held to the registry at the level of subverbs and flags, where
+the existing check compared verb names alone. One row is amended in
+place: `TC-WLOG-29` counts four NULL-storing columns, as amendment
+`four-columns-store-null` now states. No row is deleted or reclassified.
+§13's totals move to 1936 cases across 29 section prefixes.
+
 
 ## 1. How to read this document
 
@@ -2287,7 +2296,7 @@ refusals the same subsection declares.**
 | TC-WLOG-26 | E-WORKLOG / Attributes × `story` (existing S-id) | contract | unit | row naming an existing story of the same epic → accepted, R4 green | spec:§5.7, §7 |
 | TC-WLOG-27 | E-WORKLOG / Attributes × `story` (dangling S-id) | contract | unit | row naming an S-id with no story row → INSERT accepted, the column being FK-free by design → `verify` → R4 red, the guard that replaces the FK | spec:§5, §5.7, §7 |
 | TC-WLOG-28 | E-WORKLOG / Attributes × `story` (`V-<n>` mark) | contract | unit | row on a CLOSED epic naming `V-1` → accepted with no story row present, V-rows having none by definition | spec:§5.7 |
-| TC-WLOG-29 | E-WORKLOG / Attributes × `corrects` (NULL) | contract | unit | ordinary episode row → `corrects` stores NULL, one of the three columns in the whole schema permitted to | spec:§5, §5.7 |
+| TC-WLOG-29 | E-WORKLOG / Attributes × `corrects` (NULL) | contract | unit | ordinary episode row → `corrects` stores NULL, one of the four columns in the whole schema permitted to | spec:§5, §5.7 |
 | TC-WLOG-30 | E-WORKLOG / Invariant (c) × `corrects` (valid) | contract | cli | original DONE row at seq 2 of story S1 → `worklog add … --story S1 --state DONE --corrects 2` → exit 0, correction stored | spec:§5.7 |
 | TC-WLOG-31 | E-WORKLOG / Invariant (c) × `corrects` (other story) | contract | cli | original row of story S1 → `worklog add … --story S2 --corrects <that seq>` → exit 1; the target must be a row of the same story | spec:§5.7 |
 | TC-WLOG-32 | E-WORKLOG / Invariant (c) × `corrects` (seq boundary, above) | contract | cli | `--corrects` naming a row whose seq is **greater** than the new row's would-be seq → exit 1 | spec:§5.7 |
@@ -3644,6 +3653,7 @@ one-byte difference, the comparison having no tolerance.
 | TC-SCAF-62 | `E-SCAFFOLD / .claude/settings.json × SessionStart — a refusal never reaches stdout` | contract | cli | the tracker's database and dump both removed so `prime` refuses with its coded error object → that object appears on **stderr** and stdout carries no `{`; the hook's `2>/dev/null` is what keeps it there. Without this row the brace-free guarantee holds only for the digest and not for the refusal path that shares the same branch; driven by a direct `strk prime` in the fixture, not by `sessionstart`, whose `2>/dev/null` is the very redirection under test | spec:§6.1, spec:§11.1, `#233` |
 | TC-SCAF-63 | `E-SCAFFOLD / .claude/settings.json × SessionStart — divergence survives the channel change` | contract | cli | a present database whose tracked dump has moved under it → exit 0, the digest's `dump_divergence: stop and reconcile before working` line **and** its `recoveries:` and `selecting test:` lines, and no fall through to `load` or the failure branch (INV-455). The JSON flag was one boolean; the row exists because the digest states it in prose and a channel change must not lose §8.4's two-direction recipe | spec:§8.4, spec:§11.1, `#233` |
 | TC-SCAF-64 | `E-SCAFFOLD / field 2 (skill file)` | contract | unit | the generated skill file's step 3 sends the reader to the contract's `rel` and `set-status` lines for WHEN a link or a DUPLICATE is recorded, before `after #NNN` or `same as #N` goes into a note — asserted on the whitespace-normalised fragment, so a paraphrase cannot ride a regenerated golden (amendment `the-contract-says-when-a-link-is-made`) | `spec:§11.3`, `#344` |
+| TC-SCAF-65 | `E-SCAFFOLD / PROMPT.md` — the verb catalog against the registry | contract | unit | `init` → the generated `PROMPT.md` → every registered subverb opens a code span of the catalog, and every flag its FlagSet declares stands in a span that subverb opens; `--json` is not looked for and a flag declared only to be refused (its description opening `retired`) is skipped. The set is compared, not the spelling: the check that found `verify --install`, `stale --quiet`, `init --force` and two `telemetry` subverbs missing | `spec:§6.2`, `#395` |
 
 ### 5.8 TC-PAIR — the derived pair (the reference §7.8)
 
@@ -4800,8 +4810,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 100: **1935 cases** across 29 section prefixes —
-`contract` 1707, `char` 175, `regression` 53, and no `pending` row left.
+As of revision 101: **1936 cases** across 29 section prefixes —
+`contract` 1708, `char` 175, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4810,7 +4820,7 @@ As of revision 100: **1935 cases** across 29 section prefixes —
 | TC-STORY | 121 | TC-SIDE | 55 |
 | TC-WLOG | 54 | TC-SKIP | 23 |
 | TC-TASK | 212 | TC-HOOKS | 59 |
-| TC-TLINK | 46 | TC-SCAF | 64 |
+| TC-TLINK | 46 | TC-SCAF | 65 |
 | TC-ART | 57 | TC-PAIR | 56 |
 | TC-ALINK | 24 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |

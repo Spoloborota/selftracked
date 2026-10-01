@@ -340,7 +340,7 @@ var errUnserializable = errors.New("unserializable value type")
 
 // writeLiteral emits one value in the serializer's closed literal grammar:
 // decimal integers, single-quoted strings with quote doubling as the ONLY
-// escape (§8.1), and the bare NULL that §5 permits in exactly three
+// escape (§8.1), and the bare NULL that §5 permits in exactly four
 // columns. Everything the schema can store is one of these — STRICT tables
 // and text columns guarantee it — so any other driver type is a serializer
 // error, not a value to improvise a spelling for.
