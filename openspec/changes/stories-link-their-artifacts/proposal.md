@@ -235,7 +235,13 @@ Schema version: this change rides the S2 pack's shared bump of
 it defines no version of its own.
 
 **ACCEPTED 2026-09-08; applied** (spec 3.153, schema 3). Corrected by R5
-on 2026-09-16 under that ratification.
+on 2026-09-16 under that ratification. Corrected by round #397 on
+2026-10-01 under the same ratification: `T_2` reads a blank `dod` and an
+empty half as the empty string — a whitespace-only `dod` is kept, with the
+folded line appended behind the ` --- ` separator, and a whitespace-only
+`consumes` or `produces` half is folded, not omitted — the reading
+`docs/research/2026-09-30-b1-fork-blank-dod-fold.md` recommends (option
+A) for `dod` and notes for the halves.
 
 ## Ratification
 

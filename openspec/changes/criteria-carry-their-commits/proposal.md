@@ -272,8 +272,10 @@ and no Go is written in this proposal.
   bounded per §5.9, only when non-empty.
 - `internal/verb/criteria.go:354` — `criteriaEdit`'s `UPDATE` clears
   `commits` alongside `met` and `evidence`; `lookupCriterion` (`:268-272`)
-  and `storedCriterion` (`:283-291`) carry the column so the cleared-state
-  detail (`clearedNote`, `:302`) stays derived from what the row held.
+  and `storedCriterion` (`:283-291`) do not carry the column, so the
+  `criteria edit` event's cleared-state detail (`clearedNote`, `:302`)
+  keeps §6.2's two cleared texts, `(was met; evidence cleared)` and
+  `(evidence cleared)`, and names no range.
 - `internal/verb/criteria.go:466` — `criteriaCheck` is unchanged and must
   stay unchanged; a regression test pins that a `check` after a
   `met --commits` leaves the column standing.
@@ -323,7 +325,9 @@ outside that migration: its column is one obligation of `T_2`, not a
 migration of its own.
 
 **ACCEPTED 2026-09-08; applied** (spec 3.150, schema 3). Corrected by R5
-on 2026-09-16 under that ratification.
+on 2026-09-16 under that ratification. Corrected by round #397 on
+2026-10-01 under the same ratification: the `criteriaEdit` obligation
+states that the two readers do not carry `commits`.
 
 ## Ratification
 

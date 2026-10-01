@@ -330,8 +330,10 @@ Named, not written; the implementation task derives the code.
 - `internal/verb/tasks_edit.go:61-62,72-73,93,140-141,191-192,209-212`, the
   story branch (`editStoryFields`, `editStory`) at `:274-351` and the flag
   names at `internal/verb/tasks.go:90-91` — `--consumes`/`--produces` leave the
-  flag set, the usage string, the story branch's given-set and its event
-  detail; `--title`/`--dod` remain.
+  usage string, the story branch's given-set and its event detail, and stay
+  declared in the flag set, refused as foreign on every reference kind — the
+  foreign-flag `usage` refusal the §6.2 `edit` row contracts; `--title`/`--dod`
+  remain.
 - `internal/verb/tasks_show.go:207-244` and `storyFields` at `:293-302` —
   `show` prints `dod` alone plus the story's artifacts, reusing the artifact
   reader the task/epic branch uses.
@@ -384,8 +386,12 @@ entry of its own.
 
 **ACCEPTED 2026-09-08; applied** (spec 3.153; the code in batch B4 of
 task #344, 2026-10-01, beside amendment
-`a-story-link-is-read-where-its-siblings-are`). Corrected by R5
-on 2026-09-16 under that ratification.
+`a-story-link-is-read-where-its-siblings-are`; the removal of the story's
+`consumes`/`produces` from `edit`, the importer and the migration guide in
+batch B1, `eb04e9a`). Corrected by R5
+on 2026-09-16 under that ratification. Corrected by round #397 on
+2026-10-01 under the same ratification: batch B1 named, and the
+`--consumes`/`--produces` obligation states that both stay declared.
 
 ## Ratification
 

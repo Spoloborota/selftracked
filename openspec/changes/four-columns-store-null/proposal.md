@@ -125,7 +125,9 @@ applying commit touches a code comment, which `openspec/README.md` rules
 out of the light class (under the 16,384-byte cap). Review tier per
 `.claude/critic-lenses.md` §0: MEDIUM, round replaced by the sweep of rule
 (a); class = normative contract text. The code comment is FULL class by
-its file and rides the implementation round of story S2.
+its file; it landed in commit `1f2a8e7` and rides the implementation round
+of story S2. Corrected by round #397 on 2026-10-01 under the same
+ratification: the comment's landing commit named.
 
 ## Ratification
 

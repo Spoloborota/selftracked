@@ -211,9 +211,9 @@ authorized until ratification, and no Go is written here.
   section query at `:327` appends ` blocked: ' || blocked` for a
   non-empty `blocked`. The composed string is escaped once at the print
   site (`internal/verb/epics.go:374`), which already covers it.
-- Tests: unit coverage beside the existing `show`-story cases in
-  `internal/verb`, plus e2e `.txtar` fixtures under `test/e2e/testdata/`
-  named for their lead `TC-OBS` ids, mirroring the fixtures
+- Tests: one e2e `.txtar` fixture under `test/e2e/testdata/` and no unit
+  test — `TC-OBS-167-show-prints-the-gate-and-the-block.txtar`, named for
+  its lead `TC-OBS` id and carrying all four cases, mirroring the fixtures
   `show-surfaces-what-the-row-stores` landed. Each new case must **fail**
   on the pre-fix tree — a test green before the change pins nothing.
 - Gates to re-run after applying: `make build`, `make vet`, `make test`,
@@ -242,7 +242,9 @@ bump to 3 through the shared migration `T_2`, coordinated by the pack
 index, and this one is independent of it.
 
 **ACCEPTED 2026-09-08; applied** (spec 3.152). Corrected by R5
-on 2026-09-16 under that ratification.
+on 2026-09-16 under that ratification. Corrected by round #397 on
+2026-10-01 under the same ratification: the Tests obligation names the one
+e2e fixture that landed and no unit test.
 
 ## Ratification
 

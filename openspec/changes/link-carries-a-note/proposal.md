@@ -233,7 +233,8 @@ Not part of the delta above and not authorized until ratification; recorded
 so the implementing task does not re-derive them. No Go is written here.
 
 - `internal/verb/artifacts.go:48-77` — `linkVerb()` gains a `--note`
-  string flag beside `--role`, and its `Usage` line gains `[--note]`. The
+  string flag beside `--role`, and its `Usage` line carries `[--note N]`,
+  `PROMPT.md`'s house spelling, beside `--role R`. The
   flag is refused on the `link archive` and `link unarchive` arms by the
   two guards already standing there (`:63`, `:68`), whose messages name
   the flags that do not apply — `--note` joins those messages rather than
@@ -306,7 +307,9 @@ neither needs nor blocks that migration, and can be applied before or after
 it.
 
 **ACCEPTED 2026-09-08; applied** (spec 3.151). Corrected by R5
-on 2026-09-16 under that ratification.
+on 2026-09-16 under that ratification. Corrected by round #397 on
+2026-10-01 under the same ratification: the `Usage` obligation names the
+`[--note N]` the usage line carries.
 
 ## Ratification
 
