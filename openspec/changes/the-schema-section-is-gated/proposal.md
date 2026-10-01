@@ -211,8 +211,8 @@ Accepted; applied (spec 3.162; the gate itself landed in commit
 the 16,384-byte cap). Review tier per `.claude/critic-lenses.md` §0: the
 spec text is normative contract text — MEDIUM, round replaced by the sweep
 of rule (a); the script, the fixture and the `Makefile` target are FULL
-class and ride the implementation round of story S2, which starts on the
-owner's word. Corrected by round #397 on 2026-10-01 under the same
+class and ride the implementation round of story S2.
+Corrected by round #397 on 2026-10-01 under the same
 ratification: the gate's landing commit named.
 
 ## Ratification
