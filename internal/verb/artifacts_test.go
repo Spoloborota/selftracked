@@ -30,6 +30,19 @@ var roleToken = regexp.MustCompile(`'([^']*)'`)
 // asserted rather than assumed, so a fourth is noticed here.
 const linkTables = 3
 
+// linkReaders names every reader that enumerates the link tables by hand,
+// each selecting differently (owner status, role, reference spelling). A
+// missed one fails silently — story_artifacts reached two of them only
+// through amendment `a-story-link-is-read-where-its-siblings-are` — so the
+// count check above prints this list when a fourth table appears.
+var linkReaders = []string{
+	"sideOf (internal/verb/artifacts.go): link, unlink, the show and epic show forward lines",
+	"liveHomeCount (internal/verb/artifacts.go): link archive's live-home guard",
+	"activeArtifactPaths (internal/verb/stale.go): stale and prime's stale[]",
+	"showArtifact (internal/verb/tasks_show.go): show <artifact>'s reverse lookup",
+	"r13 (internal/verify/rules_fs.go): task homes only, by the spec — confirm it stays so",
+}
+
 // TestLinkRolesMatchTheSchema keeps `linkRoles` honest against ddl.sql.
 // The list exists so a refusal can NAME the vocabulary (task #113), and a
 // restated vocabulary is one that can drift: a role added to the CHECK and
@@ -39,7 +52,8 @@ const linkTables = 3
 func TestLinkRolesMatchTheSchema(t *testing.T) {
 	matches := roleCheck.FindAllStringSubmatch(schema.DDL(), -1)
 	if len(matches) != linkTables {
-		t.Fatalf("ddl.sql declares %d role vocabularies, want %d", len(matches), linkTables)
+		t.Fatalf("ddl.sql declares %d role vocabularies, want %d; a new link table needs its arm in:\n  %s",
+			len(matches), linkTables, strings.Join(linkReaders, "\n  "))
 	}
 	for i, m := range matches {
 		var got []string
