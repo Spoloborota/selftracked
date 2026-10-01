@@ -150,9 +150,9 @@ func catalogSub(t *testing.T, r *cli.Registry, verbName, subName string) *cli.Su
 	return nil
 }
 
-// TestCatalogUsageLinesCarryTheirOptionalFlags pins four §6.2 signatures on
-// the usage line each sub declares: the story a task belongs to on `create`
-// and `edit`, the link note on `link`, and the cited range on `criteria met`.
+// TestCatalogUsageLinesCarryTheirOptionalFlags pins the optional flag each of
+// four usage lines carries: the story a task belongs to on `create` and
+// `edit`, the link note on `link`, and the cited range on `criteria met`.
 // Each token is asserted on the declared line itself: it is the line a usage
 // refusal quotes, and the sub's page prints it unless synopses replace it.
 func TestCatalogUsageLinesCarryTheirOptionalFlags(t *testing.T) {
