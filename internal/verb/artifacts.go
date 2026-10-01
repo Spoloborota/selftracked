@@ -234,8 +234,9 @@ const refusedGlyphs = "<&"
 // allowed-character set tight enough to exclude markup would refuse lawful
 // filenames.
 //
-// It is called from linkArtifact alone — the door that CREATES an artifacts
-// row — and deliberately NOT from artifactBounds. That function is reached
+// It is called through creatingArtifactRef alone — by the two doors that
+// CREATE an artifacts row, `link` and `create --home` — and deliberately NOT
+// from artifactBounds. That function is reached
 // through artifactRef, hence also from unlinkArtifact and archiveArtifact,
 // and in those two the parse runs before lookupArtifactID resolves the row;
 // there is no numeric-id alternative for the artifact positional. A refusal
@@ -260,16 +261,29 @@ func refuseArtifactGlyphs(r ref.Ref) error {
 	return nil
 }
 
+// creatingArtifactRef parses the artifact reference of a door that may
+// CREATE the artifacts row: artifactRef's screen, then the glyph refusal the
+// resolving doors are deliberately left without. `link` and `create --home`
+// share it, so the second door's argv refusals are the first's, in its order
+// (§6.2's `create` row).
+func creatingArtifactRef(tok string) (ref.Ref, error) {
+	art, err := artifactRef(tok)
+	if err != nil {
+		return ref.Ref{}, err
+	}
+	if err := refuseArtifactGlyphs(art); err != nil {
+		return ref.Ref{}, err
+	}
+	return art, nil
+}
+
 func linkArtifact(e *cli.Env, targetTok, artTok, role, note string) error {
 	target, err := linkTarget(targetTok)
 	if err != nil {
 		return err
 	}
-	art, err := artifactRef(artTok)
+	art, err := creatingArtifactRef(artTok)
 	if err != nil {
-		return err
-	}
-	if err := refuseArtifactGlyphs(art); err != nil {
 		return err
 	}
 	// Bare `== ""`, deliberately (task #163): `--role` is not free text but a

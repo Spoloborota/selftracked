@@ -40,7 +40,7 @@ var linkReaders = []string{
 	"liveHomeCount (internal/verb/artifacts.go): link archive's live-home guard",
 	"activeArtifactPaths (internal/verb/stale.go): stale and prime's stale[]",
 	"showArtifact (internal/verb/tasks_show.go): show <artifact>'s reverse lookup",
-	"r13 (internal/verify/rules_fs.go): task homes only, by the spec — confirm it stays so",
+	"r13 (internal/verify/rules_fs.go): the homes of a task with no epic only, by the spec — confirm it stays so",
 }
 
 // TestLinkRolesMatchTheSchema keeps `linkRoles` honest against ddl.sql.

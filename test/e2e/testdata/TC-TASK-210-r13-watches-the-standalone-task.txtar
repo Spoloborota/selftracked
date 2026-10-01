@@ -1,0 +1,75 @@
+# TC-TASK-210..TC-TASK-212 and TC-ALINK-24 (#344 B5; amendment
+# `r13-watches-the-standalone-task`): R13 asks for a home only of an OPEN
+# task with no epic, and `create --home` seats that home in create's own
+# write — `link <new id> <ref> --role home` run inside it, refusing the
+# whole create on any refusal `link` would raise.
+#
+# Before this, R13 reported every OPEN task with no home, epic-scoped or
+# not, and `create` had no `--home` flag: the dispatcher refused it.
+
+exec git init -q .
+expectexit 0 strk init
+exec mkdir -p docs/research
+exec touch docs/research/home.md
+expectexit 0 strk paths set research docs/research
+expectexit 0 strk epic create demo --goal 'a demo epic'
+
+# (1) TC-TASK-210: two OPEN tasks, neither with a home. The one carrying an
+# epic is silent, the one with no epic is reported; detaching the first puts
+# it in the rule's population.
+expectexit 0 strk create --title 'scoped' --status OPEN --epic demo
+expectexit 0 strk create --title 'standalone' --status OPEN
+expectexit 0 strk verify
+stdout '^warn R13: standalone OPEN task #2 has no home link$'
+! stdout 'task #1 has no home link'
+expectexit 0 strk edit 1 --detach
+expectexit 0 strk verify
+stdout '^warn R13: standalone OPEN task #1 has no home link$'
+stdout '^warn R13: standalone OPEN task #2 has no home link$'
+
+# (2) TC-TASK-211: create --home lands one task and one live home link with
+# an empty note, logs a create and a link event on the task, prints the new
+# id alone in text and in --json, and leaves R13 silent on the task.
+expectexit 0 strk create --title 'homed' --status OPEN --home research:home.md
+stdout '^#3$'
+! stdout 'linked'
+grep 'INSERT INTO task_artifacts \(task, artifact, role, note\) VALUES \(3, 1, .home., ..\);' .selftracked/dump.sql
+grep '.#3., .create., .homed.' .selftracked/dump.sql
+grep '.#3., .link., .home research:home.md.' .selftracked/dump.sql
+expectexit 0 strk show 3
+stdout '^  artifacts: research:home\.md \(home\)$'
+expectexit 0 strk verify
+! stdout 'task #3 has no home link'
+expectexit 0 strk create --title 'homed too' --status OPEN --home research:home.md --json
+stdout '^\{"ref":"#4"\}$'
+grep 'INSERT INTO task_artifacts \(task, artifact, role, note\) VALUES \(4, 1, .home., ..\);' .selftracked/dump.sql
+
+# (3) TC-TASK-212: a reference that refuses, refuses the whole create in
+# link's own code, and no task row lands.
+expectexit 1 strk create --title 'never lands' --status OPEN --home ghost:home.md
+stderr '"code":"not-found"'
+stderr 'no registered root for class \\"ghost\\"'
+expectexit 1 strk create --title 'never lands' --status OPEN --home research:absent.md
+stderr '"code":"not-found"'
+stderr 'file not found'
+expectexit 1 strk create --title 'never lands' --status OPEN --home 'research:a<b.md'
+stderr '"code":"usage"'
+stderr 'the relpath .* §4 refuses .* in an artifact class, scope and relpath'
+expectexit 1 strk create --title 'never lands' --status OPEN --home home.md
+stderr '"code":"usage"'
+stderr 'is not a class\[@scope\]:relpath artifact reference'
+! grep 'never lands' .selftracked/dump.sql
+! grep 'INSERT INTO tasks .* VALUES \(5, ' .selftracked/dump.sql
+
+# (4) TC-ALINK-24: the pair create --home seated is the existing pair a
+# later link meets, the two doors sharing one order of refusals.
+expectexit 1 strk link 3 research:home.md --role home
+stderr '"code":"constraint"'
+stderr '#3 is already linked to research:home.md with role \\"home\\"'
+
+# The usage line carries the flag as the spec's create row spells it.
+expectexit 0 strk help create
+stdout '\[--label\] \[--home CLASS\[@SCOPE\]:RELPATH\] \[--json\]'
+
+expectexit 0 strk verify
+stdout '0 violation\(s\)'

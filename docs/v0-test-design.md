@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 97, 2026-10-01.
+Revision 98, 2026-10-01.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1459,6 +1459,19 @@ and `TC-OBS-37` and `TC-ART-45` re-record `stale`'s selection with the
 story arm the amendment states. No row is deleted or reclassified. §13's totals move to 1925 cases across
 29 section prefixes.
 
+Revision 98 carries the test obligations of batch B5 of task #344,
+amendment `r13-watches-the-standalone-task`: four `contract` rows —
+`TC-TASK-210`, R13 silent on an epic-scoped OPEN task and reporting it once
+detached; `TC-TASK-211` and `TC-TASK-212`, `create --home` seating the
+`home` link in create's own write and a refusing reference landing nothing;
+`TC-ALINK-24`, the pair `create --home` seated met by a later `link`. One
+e2e fixture carries all four, named for the lead id, beside unit tests.
+Eight rows are amended in place, each gaining the qualifier that its OPEN
+task carries no epic and nothing else: `TC-TASK-199`, `TC-TASK-200`,
+`TC-ART-12`, `TC-ALINK-19`, `TC-ALINK-20`, `TC-DIM-26`, `TC-DIM-36` and
+`TC-DIM-37`. No row is deleted or reclassified. §13's totals move to 1929
+cases across 29 section prefixes.
+
 
 ## 1. How to read this document
 
@@ -2568,8 +2581,11 @@ P4 boundaries are `prime_cap` at the cap and cap+1.
 | TC-TASK-196 | E-TASK / §5.5.3 — `prime_cap` at cap+1 | contract | cli | 21 ready tasks → `prime` → `ready[]` holds 20, `totals` reports 21, and `totals{}` is the authoritative count | `spec:§11.1` |
 | TC-TASK-197 | E-TASK / §5.5.3 — capped-list order | contract | cli | 21 ready tasks created out of id order → `prime` → the capped list is the first 20 in id ASC | `spec:§11.1` |
 | TC-TASK-198 | E-TASK / §5.5.3 — `totals.parked` | contract | cli | three parked tasks → `prime` → `totals` carries a `parked` count of 3 | `spec:§11.1` |
-| TC-TASK-199 | E-TASK / §5.5.3 — R13 | contract | cli | OPEN task with no `home` link → `verify` → R13 reports it, advisory | `spec:§7` |
-| TC-TASK-200 | E-TASK / §5.5.3 — R13, archived home | contract | cli | OPEN task whose only `home` link is archived → `verify` → R13 still reports it; an archived home does not count | `spec:§7` |
+| TC-TASK-199 | E-TASK / §5.5.3 — R13 | contract | cli | OPEN task with no epic and no `home` link → `verify` → R13 reports it, advisory | `spec:§7` |
+| TC-TASK-200 | E-TASK / §5.5.3 — R13, archived home | contract | cli | OPEN task with no epic whose only `home` link is archived → `verify` → R13 still reports it; an archived home does not count | `spec:§7` |
+| TC-TASK-210 | `#344` — E-TASK / §5.5.3 — R13 asks only of the standalone task | contract | cli | two OPEN tasks, neither with a `home` link, one carrying an epic → `verify` → R13 silent on the epic-scoped one and reporting the other as `standalone OPEN task #NN has no home link`; `edit <id> --detach` on the first → `verify` → R13 reports both (amendment `r13-watches-the-standalone-task`) | `spec:§7`, `#344` |
+| TC-TASK-211 | `#344` — E-TASK / `create --home` | contract | cli | `create --title T --status OPEN --home CLASS:RELPATH` naming a registered class and an existing file → exit 0, stdout the new id alone (`{"ref":"#NN"}` under `--json`); one task, one live `home` link whose note is empty, a `create` and then a `link` event on the task, `show` listing the artifact, R13 silent on it. An empty `--home` is the absent flag; an epic-scoped task and a LABEL row take a home as `link` would give them one | `spec:§6.2`, `spec:§7`, `#344` |
+| TC-TASK-212 | `#344` — E-TASK / `create --home` — a reference that refuses | contract | cli | `create --title T --home <ref>` with an unregistered class, a dangling non-ephemeral path, a path escaping its root, a `<` glyph, a token that is no artifact reference, a blank value, a control character → each exit 1 in `link`'s own §6.1 code and message, and **no** task row, artifact row or event lands: the transaction is one. A call also wrong in a flag `create` itself owns answers for that flag; an ephemeral class is existence-exempt as at `link` | `spec:§6.2`, `spec:§6.1`, `#344` |
 
 ### 3.6 TC-TLINK — E-TLINK (the reference §5.6)
 
@@ -2694,7 +2710,7 @@ time, R3 checks it) versus ephemeral (existence-exempt, `stale` ignores).
 | TC-ART-09 | E-ART / live, is a live `home` of a task or epic × `link unarchive <ref>` | char | cli | live artifact carrying a live `home` link → `link unarchive <ref>` → pin the repeat's outcome; the `home` role makes no stated difference in this direction | SS-35 |
 | TC-ART-10 | E-ART / live, is a live `home` of a task or epic × `unlink` | contract | cli | task with a `home` link to a live artifact → `unlink` → link row removed, artifact row untouched and still live | spec:§5.8, spec:§6.2 |
 | TC-ART-11 | E-ART / live, is a live `home` of a task or epic × `paths move` re-roots the class | contract | unit | live `home` artifact → `paths move CLASS NEWROOT` → row stays live, relpath resolves under NEWROOT | spec:§6.2 |
-| TC-ART-12 | E-ART / live, is a live `home` of a task or epic × file deleted on disk | contract | cli | live `home` of an OPEN task, non-ephemeral class, file removed → `verify` → R3 red and R13 silent, the home still counting as live | spec:§7 |
+| TC-ART-12 | E-ART / live, is a live `home` of a task or epic × file deleted on disk | contract | cli | live `home` of an OPEN task with no epic, non-ephemeral class, file removed → `verify` → R3 red and R13 silent, the home still counting as live | spec:§7 |
 | TC-ART-13 | E-ART / archived (`archived=1`) × `link archive <ref>` | contract | cli | archived artifact carrying no live `home` link → `link archive <ref>` → no-op success, exit 0, `archived` stays 1 | spec:§6.2, audit:first-pass §2.3 (D-1) |
 | TC-ART-14 | E-ART / archived (`archived=1`) × `link archive <ref>` | contract | cli | archived artifact that still carries a live `home` link → `link archive <ref>` → re-refuses `live-home`, exit 1; the guard keys on the links, not on the artifact's state | spec:§6.2, audit:first-pass §2.3 (D-1) |
 | TC-ART-15 | E-ART / archived (`archived=1`) × `link archive --force` | char | cli | archived artifact → `link archive --force` → pin the repeat's exit code and whether an events row is written | SS-35 |
@@ -2775,11 +2791,12 @@ TC-ART-39.
 | TC-ALINK-16 | E-ALINK / Lifetime | contract | cli | CLOSED epic → `link epic:SLUG research:doc.md --role report` → accepted, exit 0 | spec:§6.4 |
 | TC-ALINK-17 | E-ALINK / Lifetime | contract | cli | task with links → move it to DONE → link rows unchanged and still readable through `show` | spec:§6.4 |
 | TC-ALINK-18 | E-ALINK / Creation | contract | cli | dump carrying `task_artifacts` and `epic_artifacts` rows → `load` → both tables restored; the producer enumeration defers to the reference §10 | spec:§8.5, spec:§8.6 |
-| TC-ALINK-19 | this reference §6.2.1 / R13 | contract | cli | OPEN task with one live `home` link → `verify` → R13 green | spec:§7 |
-| TC-ALINK-20 | this reference §6.2.1 / R13 | contract | cli | OPEN task whose only `home` link points at an archived artifact → `verify` → R13 counts it home-less and reports | spec:§7 |
+| TC-ALINK-19 | this reference §6.2.1 / R13 | contract | cli | OPEN task with no epic and one live `home` link → `verify` → R13 green | spec:§7 |
+| TC-ALINK-20 | this reference §6.2.1 / R13 | contract | cli | OPEN task with no epic whose only `home` link points at an archived artifact → `verify` → R13 counts it home-less and reports | spec:§7 |
 | TC-ALINK-21 | this reference §6.2.1 / `show` | contract | cli | link created with a role → `show <id>` and `epic show SLUG` → the role is printed on the link row | spec:§6.2 |
 | TC-ALINK-22 | E-ALINK / Creation, the relpath bound | contract | unit | `link <id> CLASS:RELPATH --role home` with a 513-rune relpath → exit 1, code `usage`, the message naming 513 runes and §4's 512-rune bound | spec:§4, §6.1 |
 | TC-ALINK-23 | E-ALINK / Creation, the class bound | contract | unit | the same door with a 65-rune CLASS and a lawful relpath → exit 1, code `usage`, "is 65 runes; §4 bounds it to 64": a class and a relpath are separately bounded because they are separately shaped, one token-sized and one path-sized | spec:§4, §6.1 |
+| TC-ALINK-24 | E-ALINK / Creation — `create --home` then `link` on the same pair | contract | cli | task created with `--home CLASS:RELPATH` → `link <id> CLASS:RELPATH --role home` → exit 1, code `constraint`, the existing-link refusal naming the pair and the role `home`: the two doors share one order of refusals (amendment `r13-watches-the-standalone-task`) | spec:§6.2, #344 |
 
 ### 4.3 TC-PATH — E-PATH (the reference §6.3)
 
@@ -3953,7 +3970,7 @@ are pruned by P5, the reference declining to claim them (see §12).
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
 | TC-DIM-25 | this reference §8 / `archived` | contract | cli | artifact whose file is deleted, then archived → `verify` → R3 stops checking its existence, no finding | spec:§5.8, §7 |
-| TC-DIM-26 | this reference §8 / `archived` | contract | cli | OPEN task whose only `home` artifact is archived → `verify` → R13 reports it as having no live home | spec:§7 |
+| TC-DIM-26 | this reference §8 / `archived` | contract | cli | OPEN task with no epic whose only `home` artifact is archived → `verify` → R13 reports it as having no live home | spec:§7 |
 | TC-DIM-27 | this reference §8 / `archived` | contract | cli | archived artifact → `show` on the task that links it → the artifact is still listed and still linked, marked `(role, archived)` | spec:§6.2 |
 | TC-DIM-28 | this reference §8 / `archived` × `role='home'` × `link archive` | contract | cli | 3-wise (B): artifact carrying a **live `home`** link → `link archive <ref>` without `--force` → warns and refuses, exit 1 | spec:§5.8, §6.2 |
 | TC-DIM-29 | this reference §8 / `archived` × `role='home'` × `link archive` | contract | cli | 3-wise (B): the same artifact → `link archive <ref> --force` → archived; the `home` link survives, and R13 stops counting it as a home | spec:§6.2, §7 |
@@ -3963,8 +3980,8 @@ are pruned by P5, the reference declining to claim them (see §12).
 | TC-DIM-33 | this reference §8 / `ephemeral` | contract | cli | the same link, file present and git-changed → `stale` → ignored, ephemeral links being outside the intersection | spec:§6.2 |
 | TC-DIM-34 | this reference §8 / `ephemeral` | contract | unit | one class, two scopes: `research@a` ephemeral, `research@b` not → the exemption applies to `@a` only, the property being the `(class, scope)` row's | spec:§5.2 |
 | TC-DIM-35 | this reference §8 / ephemeral-class link exemption | char | cli | `home` role filed under an ephemeral row → recordable **and** dangling, against the "a dangling home is unrecordable" claim; pin what R3, R13 and `stale` each report | T-4 |
-| TC-DIM-36 | this reference §8 / `role = 'home'` | contract | cli | OPEN task with no `home` link at all → `verify` → R13 reports it (advisory); adding a live `home` clears the finding | spec:§5.8, §7 |
-| TC-DIM-37 | this reference §8 / `role = 'home'` | contract | cli | several `home` links on one work item → all legal, none refused; R13 counts live ones only | spec:§5.8, §7 |
+| TC-DIM-36 | this reference §8 / `role = 'home'` | contract | cli | OPEN task with no epic and no `home` link at all → `verify` → R13 reports it (advisory); adding a live `home` clears the finding | spec:§5.8, §7 |
+| TC-DIM-37 | this reference §8 / `role = 'home'` | contract | cli | several `home` links on one work item, an OPEN task with no epic → all legal, none refused; R13 counts live ones only | spec:§5.8, §7 |
 
 ### 7.3 TC-DIM — worklog and criteria dimensions (the reference §8)
 
@@ -4758,8 +4775,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 97: **1925 cases** across 29 section prefixes —
-`contract` 1697, `char` 175, `regression` 53, and no `pending` row left.
+As of revision 98: **1929 cases** across 29 section prefixes —
+`contract` 1701, `char` 175, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4767,10 +4784,10 @@ As of revision 97: **1925 cases** across 29 section prefixes —
 | TC-CRIT | 93 | TC-DB | 78 |
 | TC-STORY | 121 | TC-SIDE | 55 |
 | TC-WLOG | 54 | TC-SKIP | 23 |
-| TC-TASK | 209 | TC-HOOKS | 59 |
+| TC-TASK | 212 | TC-HOOKS | 59 |
 | TC-TLINK | 46 | TC-SCAF | 63 |
 | TC-ART | 57 | TC-PAIR | 56 |
-| TC-ALINK | 23 | TC-DISP | 52 |
+| TC-ALINK | 24 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
 | TC-META | 63 | TC-OBS | 170 |
 | TC-EVENT | 50 | TC-IMP | 132 |

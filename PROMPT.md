@@ -218,9 +218,14 @@ The catalog, with signatures:
 
 - **Tasks:**
   - `create --title T [--status OPEN|IN-REVIEW|NEEDS-TRIAGE (default
-    NEEDS-TRIAGE)] [--note N] [--epic SLUG] [--story SID] [--label]` —
-    `--story` attributes the task to a story of its epic and needs that
-    epic; write the attribution here, never as `S<n>` in the title or note
+    NEEDS-TRIAGE)] [--note N] [--epic SLUG] [--story SID] [--label]
+    [--home CLASS[@SCOPE]:RELPATH]` — `--story` attributes the task to a
+    story of its epic and needs that epic; write the attribution here,
+    never as `S<n>` in the title or note. `--home` links the new task to
+    an existing artifact with role `home` in the same write, refusing the
+    whole `create` on any refusal `link` would raise. R13 asks for a home
+    only on a task with **no** epic; an epic-scoped task's narrative lives
+    in its epic's trail.
   - `edit <ref> [--title T] [--note N] [--append-note N] [--goal G]
     [--dod D] [--epic SLUG|--detach]
     [--story SID]` — `--detach` clears the story with the epic, and

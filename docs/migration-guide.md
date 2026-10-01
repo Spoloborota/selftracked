@@ -437,8 +437,10 @@ class@scope root`) describe each subproject's real doc roots, epics carry
 a subproject prefix in their slugs, and a subproject that is no longer
 active imports as terminal records (`park --why` for what remains). Imported
 backlog rows reference their prose homes as text, which `verify` surfaces
-as R13 advisories; `link <id> class@scope:relpath --role home` retires
-them row by row. Both are safely deferred until after the import lands.
+as R13 advisories for the imported rows that carry **no** epic — a row
+homed to a subproject epic is not flagged, its narrative living in that
+epic's trail; `link <id> class@scope:relpath --role home` retires the
+flagged ones row by row. Both are safely deferred until after the import lands.
 
 ## 9. Definition of Done for an import round
 

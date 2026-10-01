@@ -1138,9 +1138,10 @@ func validateDupTarget(ctx context.Context, tx *sql.Tx, t taskRowIn) error {
 // Amendment `corpus-tasks-carry-links-and-artifacts` (task #242, §6.2, §10.1).
 // A rehearsal import left 17 R13 advisories ("OPEN tasks with no live `home`
 // link") because the corpus format had no field on a task row for either a
-// task-to-task relation or a task-to-artifact link: R13 reads a
+// task-to-task relation or a task-to-artifact link: R13 then read a
 // `task_artifacts` row of role `home` and never `tasks.epic`, the one field
-// that did exist.
+// that did exist (it has since narrowed to the task with no epic, amendment
+// `r13-watches-the-standalone-task`).
 
 // absoluteLinkTarget and positionalLinkTarget are the two — and only two —
 // spellings a `links[].target` may take. They name DISJOINT id spaces: `#id`

@@ -929,6 +929,32 @@ func TestR13OpenTaskNoHome(t *testing.T) {
 	mustAdvisory(t, h.verify(false), "R13")
 }
 
+// TC-TASK-210: R13 asks only of the standalone task (amendment
+// `r13-watches-the-standalone-task`). Two OPEN tasks, neither with a home:
+// the one carrying an epic is silent — its narrative has the epic's trail —
+// and the one with no epic is reported, in the message that says why it was
+// picked. Clearing the epic of the first puts it in the rule's population.
+func TestR13AsksOnlyOfTheStandaloneTask(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.exec(`INSERT INTO epics (slug, goal, status, created_at) VALUES ('e', 'g', 'ACTIVE', '2020-01-01T00:00:00Z')`)
+	h.exec(`INSERT INTO tasks (id, title, status, epic, created_at, updated_at) VALUES (1,'scoped','OPEN','e','d','d')`)
+	h.exec(`INSERT INTO tasks (id, title, status, created_at, updated_at) VALUES (2,'standalone','OPEN','d','d')`)
+	h.regen()
+	got := rulesNamed(h.verify(false).Advisory, "R13")
+	if want := []string{"standalone OPEN task #2 has no home link"}; !slices.Equal(got, want) {
+		t.Fatalf("R13 must report the task with no epic alone; got %v, want %v", got, want)
+	}
+
+	h.exec(`UPDATE tasks SET epic = NULL WHERE id = 1`)
+	h.regen()
+	got = rulesNamed(h.verify(false).Advisory, "R13")
+	want := []string{"standalone OPEN task #1 has no home link", "standalone OPEN task #2 has no home link"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("a detached task joins R13's population; got %v, want %v", got, want)
+	}
+}
+
 // --- R15 advisory: a pending skip marker (INV-278/312) ---
 
 func TestR15SkipMarker(t *testing.T) {

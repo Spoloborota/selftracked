@@ -571,15 +571,18 @@ func r10Findings(homeless, idle []string, idleDays int) []rules.Violation {
 	return out
 }
 
-// r13 (advisory): OPEN tasks with no LIVE `home` artifact link (§5.8;
-// amendment `r13-counts-live-homes`). An archived home is history, not a
-// home: R3 stops checking an archived artifact's existence, so counting
-// one here would let an OPEN task hold a home that points at a deleted
-// file with no signal from any surface.
+// r13 (advisory): STANDALONE OPEN tasks — `epic` NULL — with no LIVE `home`
+// artifact link (§5.8; amendments `r13-watches-the-standalone-task`,
+// `r13-counts-live-homes`). An epic-scoped task's narrative already has a
+// container, its epic's own worklog, stories and artifact links, so the
+// rule asks only of the task that has none. An archived home is history,
+// not a home: R3 stops checking an archived artifact's existence, so
+// counting one here would let an OPEN task hold a home that points at a
+// deleted file with no signal from any surface.
 func r13(ctx context.Context, db schema.Queryer) ([]rules.Violation, error) {
 	rows, err := db.QueryContext(ctx, `
 		SELECT t.id FROM tasks t
-		WHERE t.status = 'OPEN' AND NOT EXISTS (
+		WHERE t.status = 'OPEN' AND t.epic IS NULL AND NOT EXISTS (
 			SELECT 1 FROM task_artifacts ta JOIN artifacts a ON a.id = ta.artifact
 			WHERE ta.task = t.id AND ta.role = 'home' AND a.archived = 0)
 		ORDER BY t.id`)
@@ -587,7 +590,7 @@ func r13(ctx context.Context, db schema.Queryer) ([]rules.Violation, error) {
 		return nil, fmt.Errorf("R13: %w", err)
 	}
 	var out []rules.Violation
-	out, err = drain(rows, out, "R13", "OPEN task #%v has no home link")
+	out, err = drain(rows, out, "R13", "standalone OPEN task #%v has no home link")
 	return out, err
 }
 

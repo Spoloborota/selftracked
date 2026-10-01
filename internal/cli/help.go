@@ -387,7 +387,7 @@ CLASS[@SCOPE]        a path-dictionary class, optionally scoped:
                        research@cli        the class in one scope
 ROOT, NEWROOT        a repository-relative directory: a class's root, and
                      the root paths move gives it.
-<class[@scope]:relpath>, <artifact-ref>
+<class[@scope]:relpath>, <artifact-ref>, CLASS[@SCOPE]:RELPATH
                      an artifact reference: a class, an optional scope, then
                      a path relative to that class's root, as in
                      research:2026-09-03-help-surface.md. "strk paths ls"

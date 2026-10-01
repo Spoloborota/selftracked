@@ -9,13 +9,17 @@ var helpCreate = cli.Help{
 	Summary: "open a task",
 	Group:   cli.GroupWrite,
 	Writes:  cli.WritesYes,
-	What:    "one tasks row and one events row",
+	What:    "one tasks row and one events row; with --home, the task's home link and its events row",
 	Examples: []cli.Example{
 		{Cmd: `strk create --title "Audit the help surface"`, Out: "#14"},
 		{
 			Cmd: `strk create --title "Rename the binary" --status OPEN --epic my-epic` +
 				` --note "unblocks the release"`,
 			Out: "#15",
+		},
+		{
+			Cmd: `strk create --title "Survey the importers" --status OPEN --home research:importers.md`,
+			Out: "#16",
 		},
 	},
 }

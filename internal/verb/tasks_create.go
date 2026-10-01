@@ -13,7 +13,7 @@ import (
 // ---- create ----
 
 func createVerb() cli.Verb {
-	var title, status, note, epic, story string
+	var title, status, note, epic, story, home string
 	var label bool
 	return cli.Verb{Name: "create", Subs: []cli.Sub{{
 		Arity: 0, EpicFlags: []string{flagEpic},
@@ -22,7 +22,7 @@ func createVerb() cli.Verb {
 		// as if the first were the default, and it is not — bare `create`
 		// lands NEEDS-TRIAGE.
 		Usage: "create --title T [--status OPEN|IN-REVIEW|NEEDS-TRIAGE (default NEEDS-TRIAGE)]" +
-			" [--note N] [--epic SLUG] [--story SID] [--label] [--json]",
+			" [--note N] [--epic SLUG] [--story SID] [--label] [--home CLASS[@SCOPE]:RELPATH] [--json]",
 		Flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&title, "title", "", "the task title (required, must carry text)")
 			fs.StringVar(&status, "status", "", "initial status: OPEN, IN-REVIEW or NEEDS-TRIAGE; absent lands NEEDS-TRIAGE")
@@ -30,9 +30,14 @@ func createVerb() cli.Verb {
 			fs.StringVar(&epic, "epic", "", "home epic slug")
 			fs.StringVar(&story, "story", "", "the story of --epic this task belongs to")
 			fs.BoolVar(&label, "label", false, "create a LABEL marker row")
+			fs.StringVar(&home, "home", "", "an existing artifact linked to the new task with role home")
 		},
 		Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 			target, err := createTarget(title, note, epic, story, status, label)
+			if err != nil {
+				return err
+			}
+			homeArt, err := createHomeRef(home)
 			if err != nil {
 				return err
 			}
@@ -60,19 +65,56 @@ func createVerb() cli.Verb {
 				if err != nil {
 					return nil, fmt.Errorf("create: %w", err)
 				}
-				return []Event{{Entity: ref.TaskRef(id), Event: evCreate, Detail: createDetail(title, note)}}, nil
+				created := Event{Entity: ref.TaskRef(id), Event: evCreate, Detail: createDetail(title, note)}
+				return seatHome(context.Background(), tx, id, home != "", homeArt, created)
 			})
 			if err != nil {
 				return err
 			}
-			if e.JSON {
-				return printJSON(e, map[string]string{jsonRefKey: ref.TaskRef(id)})
-			}
-			_, _ = fmt.Fprintln(e.Stdout, ref.TaskRef(id))
-			return nil
+			return printCreated(e, id)
 		},
 		Help: helpCreate,
 	}}}
+}
+
+// printCreated prints create's whole success output, the new id (§6.2:
+// "Prints `#NN`"). `--home` adds nothing to it in either form: the link is
+// read where every link is, through `show` and the trail.
+func printCreated(e *cli.Env, id int64) error {
+	if e.JSON {
+		return printJSON(e, map[string]string{jsonRefKey: ref.TaskRef(id)})
+	}
+	_, _ = fmt.Fprintln(e.Stdout, ref.TaskRef(id))
+	return nil
+}
+
+// createHomeRef parses `--home`, which is `link <new id> <ref> --role home`
+// run inside create's own write (§6.2, amendment
+// `r13-watches-the-standalone-task`). Its argv refusals are raised where
+// `link` raises its own — before the instance is opened — and behind
+// create's own screens; the empty string is §6.1's absent flag.
+func createHomeRef(home string) (ref.Ref, error) {
+	if home == "" {
+		return ref.Ref{}, nil
+	}
+	return creatingArtifactRef(home)
+}
+
+// seatHome links the task this transaction just inserted to its home through
+// `link`'s own door, when `--home` was given, and returns the `create` event
+// followed by the `link` event that door composed — the trail the two-step
+// door produces. The link carries no note: the two-step call has no `--note`,
+// and create's own is the status note. A refusal here aborts the
+// transaction, so no task row lands.
+func seatHome(ctx context.Context, tx *sql.Tx, id int64, given bool, home ref.Ref, created Event) ([]Event, error) {
+	if !given {
+		return []Event{created}, nil
+	}
+	linked, err := insertLink(ctx, tx, ref.Ref{Kind: ref.Task, Task: id}, home, roleHome, "")
+	if err != nil {
+		return nil, err
+	}
+	return append([]Event{created}, linked...), nil
 }
 
 // createDetail composes the `create` event's payload: the title, and the

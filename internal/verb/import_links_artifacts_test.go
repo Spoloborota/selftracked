@@ -19,10 +19,10 @@ import (
 
 // r13Query is R13's own SQL (internal/verify/rules_fs.go), restated so this
 // package can ask the advisory's exact question without importing the rule
-// package: OPEN tasks with no LIVE `home` artifact link.
+// package: standalone OPEN tasks with no LIVE `home` artifact link.
 const r13Query = `
 	SELECT COUNT(*) FROM tasks t
-	WHERE t.status = 'OPEN' AND NOT EXISTS (
+	WHERE t.status = 'OPEN' AND t.epic IS NULL AND NOT EXISTS (
 		SELECT 1 FROM task_artifacts ta JOIN artifacts a ON a.id = ta.artifact
 		WHERE ta.task = t.id AND ta.role = 'home' AND a.archived = 0)`
 
@@ -80,7 +80,8 @@ func wantNothingWritten(t *testing.T, dir string) {
 // TC-IMP-124: a task whose corpus row names a `role: "home"` artifact clears
 // R13, and an otherwise identical corpus without `artifacts[]` still trips it.
 // The sibling is what makes the assertion about THIS amendment rather than
-// about the fixture: R13's query is unchanged, only what import writes is.
+// about the fixture: that amendment left R13's query alone and changed only
+// what import writes.
 func TestImportTaskArtifactClearsR13(t *testing.T) {
 	t.Run("a-home-artifact-clears-the-advisory", func(t *testing.T) {
 		dir := gitRepo(t)
