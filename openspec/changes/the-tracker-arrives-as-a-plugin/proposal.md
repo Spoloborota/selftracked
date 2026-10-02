@@ -1,22 +1,25 @@
 # Change: the tracker arrives as a plugin
 
-Target: `docs/v0-spec.md` §6.1's binary-name bullet (`docs/v0-spec.md:2228-2230`)
-and the D3 ratification line that backs it (`docs/v0-spec.md:4118-4120`); §9's
-repository-layout diagram (`docs/v0-spec.md:3153-3165`, the `PROMPT.md` row at
-`:3164`), §9's statement of what `init` creates (`docs/v0-spec.md:3189-3193`),
-§9's PROMPT.md operating sections (`docs/v0-spec.md:3237-3323`, the "Running the
-tool" bullet at `:3241-3252`), §9's preserved-settings paragraph
-(`docs/v0-spec.md:3355-3378`) and the generated `pre-commit`'s binary probe
-(`docs/v0-spec.md:3379`); §6.2's `init` catalogue row (`docs/v0-spec.md:2504`);
-§11's SessionStart hook block (`docs/v0-spec.md:3621-3627`), §11.2's rule
-(`docs/v0-spec.md:3904`) and §11.3's skill (`docs/v0-spec.md:3928`); §12's T0
-adoption line (`docs/v0-spec.md:3989`); and §16's installed-copy drift step,
-whose pair list names the scaffolded instruction files
-(`docs/v0-spec.md:4136-4176`, the pair list at `:4143-4149`). Revision bump:
-**revision next** at application time (revision 3.128 is current in the working
-tree at drafting, `docs/v0-spec.md:13`; the history's last line is
-"(rev 3.128) → this revision." at `docs/v0-spec.md:1459`) — stated as "next"
-rather than 3.129 because sibling `pilot-rework` amendments may land first.
+Target (Before blocks and line citations rebased to revision 3.165 on
+2026-10-02 under `openspec/README.md` "Before text"; Edit 1 and Edit 6 landed at
+3.142 and are not re-cited): `docs/v0-spec.md` §9's repository-layout diagram
+(`docs/v0-spec.md:3940-3954`, the `STATE.md` and `PROMPT.md` rows at
+`:3952-3953`), §9's statement of what `init` creates
+(`docs/v0-spec.md:4014-4019`), §9's PROMPT.md operating sections
+(`docs/v0-spec.md:4072-4159`, the "Running the tool" bullet at `:4076-4088`),
+§9's `--force` paragraph (`docs/v0-spec.md:4052-4070`) and preserved-settings
+paragraph (`docs/v0-spec.md:4200-4220`); §6.2's `init` catalogue row
+(`docs/v0-spec.md:3162`); §11's opening (`docs/v0-spec.md:4502`), its
+SessionStart hook block (`docs/v0-spec.md:4506-4509`) and the paragraph that
+follows it (`:4510-4572`), §11.2's rule (`docs/v0-spec.md:4857`) and §11.3's
+skill (`docs/v0-spec.md:4887`); §12's T0 adoption line
+(`docs/v0-spec.md:5005-5006`); and §16's CI bullet (`docs/v0-spec.md:5157-5176`)
+and installed-copy drift step, whose pair list names the scaffolded instruction
+files (`docs/v0-spec.md:5177-5213`, the pair list at `:5185-5190`). Revision
+bump: **revision next** at application time (revision 3.165 is current in the
+working tree at the rebase, `docs/v0-spec.md:13`; the history's last line is
+"(rev 3.165) → this revision." at `docs/v0-spec.md:1886`) — stated as "next"
+rather than a number because sibling amendments may land first.
 
 Riders: `README.md:69-72`, `Makefile:14,30-32,167`,
 `.github/workflows/ci.yml:189,197,204`, `internal/scaffold/templates/`
@@ -36,9 +39,18 @@ part of this proposal as that part lands.
 Applied in part 2026-09-07 (#255, epic plugin-implementation S1): Edit 1, Edit 6 and the rename riders (README, Makefile, ci.yml, hook templates, goldens, test transcripts); Edits 2-5, 7-11 and the staged-adoption riders remain unapplied. The FULL round for Edit 1, Edit 6 and their rename riders was held on 2026-09-14 as critic round R4 (task **#306**, run 2026-09-14-005117-r4-binary-rename); its outcome is recorded in `docs/research/2026-09-14-r4-critic-round-outcome.md`. Edits 2-5 and 7-11 get their own round when they land. Edit 8 corrected
 by `the-journal-record-names-its-shape` (#338) on 2026-09-24 under this
 ratification. Edit 7 corrected by `the-journal-record-carries-correlation`
-on 2026-09-24 under this ratification.
+on 2026-09-24 under this ratification. Before blocks and line citations of
+Edits 2-5 and 7-11 rebased to revision 3.165 on 2026-10-02 under
+`openspec/README.md` "Before text" (task **#381**, step 1): Edit 5's rename
+clauses had already landed with Edit 1's riders at 3.142; Edit 3's and Edit
+10's quotes carry 3.164's and 3.142's wording; Edit 8's Before is bounded
+against the guard clause 3.130 added to its paragraph.
 
 ## Why the spec is incomplete as written
+
+(The line numbers cited in this section and in "Owner rulings this proposal
+encodes" are those of revision 3.128, the drafting revision; the Before blocks
+of the delta below carry the current numbers.)
 
 **The spec knows exactly one delivery channel, and it is `init` writing into
 the adopter's root.** §9 says `init` "creates every seeded root … class-contract
@@ -181,7 +193,7 @@ name, not an alias to one".
 
 ### 2. §9 — the layout diagram loses the root-level generated documents
 
-`docs/v0-spec.md:3153-3165`'s diagram currently ends:
+`docs/v0-spec.md:3940-3954`'s diagram currently ends (`:3951-3953`):
 
 > ```
 > ├── docs/decisions/  docs/research/  work/  work/runs/  work/reports/
@@ -204,13 +216,18 @@ choice recorded in the path dictionary; the diagram shows the default."
 
 ### 3. §9 — what `init` creates
 
-`docs/v0-spec.md:3189-3193` currently reads:
+`docs/v0-spec.md:4014-4019` currently reads (the ignore-file clause is 3.164's,
+amendment `the-ignore-file-lives-in-the-instance`; the opening sentence
+"No config file: …" stays and the After text follows it; the paragraph's
+remainder from "so a configuration key is never absent" onward, `:4022-4050`,
+is unchanged):
 
-> `init` creates every seeded root (fresh `init` ⇒ `verify` green), class-contract
+> No config file: configuration is `meta` rows edited via `config`. `init`
+> creates every seeded root (fresh `init` ⇒ `verify` green), class-contract
 > READMEs, ADR `_template.md`, `PROMPT.md`, `STATE.md`, `AGENTS.md` (a short
 > harness-agnostic pointer: the verbs, the rule, `prime`; content specified in
-> the implementation plan), `.claude/` files (§11), hooks, and `.gitignore`
-> entries, and seeds the `meta` system rows …
+> the implementation plan), `.claude/` files (§11), hooks, and the instance's
+> ignore file (`.selftracked/.gitignore`), and seeds the `meta` system rows …
 
 becomes:
 
@@ -232,11 +249,11 @@ becomes:
 > instruction and settings stages below decide what, if anything, the repository
 > itself records.
 
-The `--force` paragraph (`docs/v0-spec.md:3222-3236`) keeps its rule and loses
+The `--force` paragraph (`docs/v0-spec.md:4052-4070`) keeps its rule and loses
 its scope: "Generated scaffold documents keep `init`'s never-overwrite rule" now
 governs the documents the adoption stages write, not documents `init` writes,
 and the sentence is re-worded to say so; the hook-scripts exception is unchanged.
-The `init-names-what-it-preserved` contract (`docs/v0-spec.md:3355-3378`) is
+The `init-names-what-it-preserved` contract (`docs/v0-spec.md:4200-4220`) is
 **retained in full and re-homed**: its subject becomes the adoption stages'
 writes, and its `.claude/settings.json` clause becomes the settings stage's
 refusal-to-clobber. [The exact re-homed text is written at application; the
@@ -244,8 +261,9 @@ design fixed here is that no preservation reporting is lost.]
 
 ### 4. §9 — a new subsection: staged adoption
 
-Inserted after the `init` paragraph, before the hook-activation paragraph
-(`docs/v0-spec.md:3324`):
+Inserted after the `init` paragraphs and the operating sections they are
+followed by since 3.128, before the hook-activation paragraph
+(`docs/v0-spec.md:4161`, "It prints the per-machine activation"):
 
 > **Adoption is staged and interactive** (amendment
 > `the-tracker-arrives-as-a-plugin`; task **#234**). `init` is the mechanical
@@ -299,21 +317,21 @@ Inserted after the `init` paragraph, before the hook-activation paragraph
 > and the `meta` keys are the implementing story's to fix within §6.1's
 > conventions and §7's rule table.
 
-`docs/v0-spec.md:2504`'s catalogue row is unchanged in shape: `init` keeps its
+`docs/v0-spec.md:3162`'s catalogue row is unchanged in shape: `init` keeps its
 row with its subject narrowed (delta 3); no row is added.
 
 ### 5. §9 — the PROMPT.md operating sections move into the plugin
 
-`docs/v0-spec.md:3237-3323` (the three operating sections and the three
+`docs/v0-spec.md:4072-4159` (the three operating sections and the three
 durable-doc authoring rules) is **retained verbatim as normative content and
 re-homed**: its opening sentence "PROMPT.md also carries three **operating
-sections** …" (`:3237`) becomes "The **agent contract** — shipped in the plugin
+sections** …" (`:4072`) becomes "The **agent contract** — shipped in the plugin
 as the working-loop skill's reference document, no longer generated into the
 adopter's root (amendment `the-tracker-arrives-as-a-plugin`) — carries three
 operating sections …". Inside the "Running the tool" bullet
-(`docs/v0-spec.md:3241-3252`), "the binary is `selftracked` (alias `strk`,
-§6.1)" becomes "the binary is `strk` (§6.1)", and the one-line check
-"`selftracked prime`" becomes "`strk prime`". §14's no-absolute-paths reasoning
+(`docs/v0-spec.md:4076-4088`) the binary already reads `strk` (§6.1) and the
+one-line check already reads `strk prime`: Edit 1's rename riders applied both
+at 3.142, so nothing of the rename remains for this edit. §14's no-absolute-paths reasoning
 in that bullet is unchanged in force and re-worded from "`init` is a verb and
 `PROMPT.md` is what it writes" to "the contract ships identically to every
 adopter, so a path from one machine is wrong on every other".
@@ -334,7 +352,7 @@ unchanged. A new sentence follows the listing:
 
 ### 7. §11 — the plugin is the integration layer
 
-§11's opening (`docs/v0-spec.md:3619`) gains a preamble before §11.1:
+§11's opening (`docs/v0-spec.md:4502`) gains a preamble before §11.1:
 
 > **The integration layer is delivered as a Claude Code plugin** (amendment
 > `the-tracker-arrives-as-a-plugin`; epic `plugin-distribution`, evidence in
@@ -374,8 +392,13 @@ unchanged. A new sentence follows the listing:
 
 ### 8. §11.1 — the hook emits text, not JSON
 
-`docs/v0-spec.md:3621-3627`'s JSON block and the three-branch paragraph that
-follows are replaced. The hook now ships in the plugin's `hooks.json` and its
+`docs/v0-spec.md:4506-4509`'s JSON block is replaced, and so is the
+three-branch text of the paragraph that follows it (`:4510-4572`) from its
+sentence "**Every branch writes plain text, and that is what makes the hook
+deliver**" (`:4540`; amendment `the-hook-speaks-plain-text`, 3.133) to the
+paragraph's end; the guard-clause sentences that open that paragraph
+(`:4510-4540`; amendment `the-hook-warns-when-it-is-not-active`, 3.130) are
+not part of this edit's Before text and stay. The hook now ships in the plugin's `hooks.json` and its
 command emits **plain text**:
 
 > ```sh
@@ -420,21 +443,22 @@ reader infers a payload change from a channel change.
 
 ### 9. §11.2 and §11.3 — the rule and the skill
 
-§11.2 (`docs/v0-spec.md:3904`) keeps its content and gains its new home in one
+§11.2 (`docs/v0-spec.md:4857`) keeps its content and gains its new home in one
 sentence: the rule is no longer scaffolded as `.claude/rules/selftracked.md`; it
 is stated by the plugin's session hook every session — rule text plus state, in
 a tracked repository only (owner ruling 2026-09-06, forks P-D1 and P-D2) — and,
 when the adopter
 chooses an instruction host at §9's stage 5, recorded there in the adopter's own
-file. §11.3 (`docs/v0-spec.md:3928`) keeps the working loop verbatim and gains:
+file. §11.3 (`docs/v0-spec.md:4887`) keeps the working loop verbatim and gains:
 the loop ships as the plugin's working-loop skill; a second, separate skill
 conducts §9's adoption stages and is the only thing an unadopted repository's
 session hook points at.
 
 ### 10. §12 — the trace's T0
 
-`docs/v0-spec.md:3989` currently opens "**T0 — adoption.** `selftracked init` →
-seeded roots created, hooks offered, `verify` green by construction." It becomes
+`docs/v0-spec.md:5005-5006` currently opens "**T0 — adoption.** `strk init` →
+seeded roots created, hooks offered, `verify` green by construction." (the
+binary's name there is Edit 1's, 3.142) It becomes
 a two-step T0: the plugin is installed from the marketplace, then the adoption
 skill runs §9's stages — binary obtained, `strk init` writing `.selftracked/`
 only, layout and instruction choices made explicitly, hooks activated or chained
@@ -442,7 +466,7 @@ only, layout and instruction choices made explicitly, hooks activated or chained
 
 ### 11. §16 — the drift gate's pair list shrinks
 
-`docs/v0-spec.md:4143-4149`'s pair list ("`PROMPT.md`,
+`docs/v0-spec.md:5185-5190`'s pair list ("`PROMPT.md`,
 `.claude/skills/selftracked/SKILL.md`, `.claude/rules/selftracked.md` and the
 generated hook pair … **five pairs**") loses its first three rows: with the
 contract, the skill and the rule shipped by the plugin, this repository's copies
@@ -450,7 +474,7 @@ contract, the skill and the rule shipped by the plugin, this repository's copies
 remains, over the **two** hook pairs, with its three normative properties
 (byte-for-byte, pair-list-as-data, red fixture) untouched, and its
 "names what it does not compare and why" sentence keeps `.claude/settings.json`.
-§16's CI bullet (`docs/v0-spec.md:4126-4136`) gains the plugin's own gates: the
+§16's CI bullet (`docs/v0-spec.md:5157-5176`) gains the plugin's own gates: the
 marketplace manifest and the plugin manifest parse, the shim is executable and
 fail-open (it exits 0 and prints the install instruction when no binary
 resolves), and the plugin version is bumped whenever the binary's version is —
