@@ -22,8 +22,13 @@ FUZZTIME := 10s
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z][a-z0-9-]*:.*## / {printf "  \033[1m%-13s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
+# build and test both refresh bin/strk first (owner ruling 2026-10-02): the
+# generated hooks, the SessionStart hook and the session's own calls all run
+# the strk on PATH, which in this checkout is bin/strk, so a compile or a
+# test run that left it stale let the old behaviour be observed as the new.
+# The refresh is a Makefile dependency, never a step an agent remembers.
 .PHONY: build
-build: ## Compile every package
+build: binaries ## Compile every package (and refresh bin/strk)
 	$(GO) build -trimpath $(PKGS)
 
 .PHONY: binaries
@@ -31,7 +36,7 @@ binaries: ## Build bin/strk, the one binary, from the one main
 	$(GO) build -trimpath -o bin/strk ./cmd/strk
 
 .PHONY: test
-test: ## Run the tests (race detector needs cgo; repo is otherwise cgo-free)
+test: binaries ## Run the tests (race detector needs cgo; repo is otherwise cgo-free)
 	CGO_ENABLED=1 $(GO) test -race -timeout=20m $(PKGS)
 
 .PHONY: test-e2e
