@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.163 — for owner review.**
+Status: **DRAFT, revision 3.164 — for owner review.**
 
 ## Revision history
 
@@ -1872,7 +1872,14 @@ a dump this tracker's own dump contradicted; both now name the four, and
 §5's opening no longer restates a schema version number it had carried
 unchanged since version 1
 (`four-columns-store-null`, §5, §8.1; epic `schema-review`)
-(rev 3.163) → this revision.
+(rev 3.163) → the ignore file lives in the instance: `init` writes
+`.selftracked/.gitignore` whole and no longer touches the repository-root
+`.gitignore`, the state renderer stages inside the instance, R18 reads
+the instance's file, and an existing tracker's repair route is
+`init --force`
+(`the-ignore-file-lives-in-the-instance`, §7 R18, §9; epic
+`plugin-implementation`)
+(rev 3.164) → this revision.
 
 ## Markers and provenance
 
@@ -3381,7 +3388,7 @@ Stage 1:
 | R15 | Advisory: pending `.selftracked/skip-pending` marker (unconverted gate skip) |
 | R16 | Advisory: a CLOSED epic no longer satisfies the conditions it was closed on — a non-terminal story, a task in OPEN/IN-REVIEW/NEEDS-TRIAGE homed to it, or a criterion with stored `met = 0`. Scoped to epics THIS tracker closed (an `epic` event carrying the close stamp): one that arrived CLOSED through `import` never passed the gate, so there is no claim to re-check. It re-executes nothing — `met` is read as stored, because reusing close condition (3)'s engine would run repo-state shell commands inside `verify`, which its read-only connection forbids and whose execution surface `verify` must not own (amendment `terminal-epic-conditions-stay-true`). **Every finding names its repair** (amendment `r16-reports-only-what-a-verb-can-clear`): the homed task → `edit <id> --detach` or set it terminal; the non-terminal story → `story dissolve <slug> <sid> --why …`, the carve-out §6.4 opens for exactly this; the unmet criterion → **no verb writes that state** on a verb-closed epic (`criteria add`/`met`/`edit` refuse, `criteria check` is report-only, `import` refuses to re-declare an existing epic), so the clause is a raw-SQL signature of R12's family and says so. The condition's **ordinary producer is a repeat or delta `import`** (amendment `guide-documents-the-format-and-the-remote`): a corpus that omits an epic from its `epics` list and merely references the slug from a story or a task inserts those children under an epic a verb has closed (a corpus that re-declares the epic is refused `epic-exists`, so the seam is exactly the children-only shape) — and because R16 is **advisory**, the operator's only notice is a line `verify` prints and no commit ever fails on. The migration guide states this where an operator meets it |
 | R17 | Every **stored** value satisfies the write-time text rule it was written under (§8.1): no text column holds a C0 control character or DEL — NUL (`0x00`) is a member of that checked set, and it is deliberately that set and not the wider Unicode `Cc` category, amendment `the-control-character-gate-names-its-set` — **and every text column holds valid UTF-8** (amendment `invalid-utf8-is-refused-at-every-text-door`), and every identifier matches §4's grammar **and** its bound: the epic slug's kebab shape and 64-rune bound, the story id's `S<decimal>` inside the int64 ceiling, the artifact class/scope/relpath and the path-dictionary root inside theirs — **and `epics.created_at`, `tasks.created_at`, `tasks.updated_at`, `worklog.date` and `events.at` are in the one stored timestamp form** (amendments `epics-created-at-is-bounded-and-shaped` and `the-timestamp-form-is-judged-in-every-column-that-holds-it`): the form `now()` writes and the importer normalises to, `2006-01-02T15:04:05Z` — RFC3339 in UTC, a literal `Z`, seconds precision, no fractional part (§5). The judgement is a **parse and a reformat**, not a regexp: Go's seconds element accepts a fractional part the layout does not carry, so the round trip is what rejects a value `time.Parse` tolerates but no verb writes — a fractional second, a numeric offset, a lowercase spelling and a day-only value are each **red**, the finding naming the column in R17's existing message shape. `epics.created_at` was checked first because R10's trigger (b) now anchors on it (amendment `the-idle-clock-starts-when-the-epic-does`): a value no verb could have written silences that trigger for the epic's whole life. The other four are checked because they hold the **same** form from the **same** writer, and a value no verb could have written is R17's subject wherever it is stored — a permanence argument for `events.at` in particular, whose append-only triggers make a stored value final. It is a **shape** check and not a range check — R17 asks whether a verb could have written the value, not whether the value is plausible, so a correctly shaped far-future stamp stays green here and is the **import door's** business instead (§10). **and `epics.close_sweep` is in the one stored day form, or empty** (amendment `close-sweep-is-canonicalized-at-the-door-and-shaped-in-the-store`): the form `epic close` writes and the importer now canonicalizes a corpus value to, `2006-01-02` — a calendar day in UTC, no time part at all. The judgement is the same **parse and reformat** the timestamp clause above uses, against that layout instead. An **empty** value is exempt and the exemption is the schema's, not a tolerance: §5.3's cross-field `CHECK ((close_sweep <> '') = (status = 'CLOSED'))` makes the column empty on every non-CLOSED epic, so an unconditional check would red every BACKLOG epic in existence. A non-empty value in any other form — a full timestamp, a day carrying a zone, a word — is **red**, the finding naming the column in R17's existing message shape. **Every ungated date column is now covered** (amendment `the-timestamp-form-is-judged-in-every-column-that-holds-it`): the five above by this timestamp predicate, and `epics.close_sweep` by the day-only one. No date column in the schema is left outside R17's date-shape check, and the two forms stay two forms on purpose — a timestamp for the five, a calendar day for the sweep — because unifying them is a schema change, not a rule change. **R17's placement is unchanged** by this clause: still red, still in full `verify` and in `--fast`, still **not** in `DBOnly`, so `load` accepts such a dump and the next `verify` — either partition — is what reports it. The rule **fetches raw values in SQL and judges them in Go**: SQL selects each text column, and the verdict is computed by the same predicate family the write-time gate uses — UTF-8 validity first, judged over BYTES because an invalid sequence is no codepoint, then control-set membership, §4's grammar regexp and rune-count bounds, those three rune-wise — so the grammar re-check is the write door's own predicate rather than a second, weaker one. A **pure-SQL** predicate is excluded and the reason is stated so it is not re-invented: on this project's driver SQLite's text functions (`LENGTH`, `GLOB`, `LIKE`, `substr`) treat a stored TEXT value as NUL-terminated, so a value prefixed with `0x00` reads as empty to all of them while the bytes are genuinely stored — a SQL scan would report neither its control bytes nor its length. The same choice closes the story-id tail: the shape is re-checked in Go and not by `ddl.sql`'s `CHECK (id GLOB 'S[0-9]*')`, whose `*` constrains nothing after the first digit. **Red.** Runs in full `verify` **and** in `--fast` — a scan of the text columns — but is **not** in the `DBOnly` set, which is R4's placement exactly (`internal/rules/rules.go:24-29,48-50`) and is load-bearing in both directions: `load` runs `DBOnly` alone (§8.5), and §8.5's door is bounded to grammar and execution posture by ratified decision, so R17 must not enter it; and R1's second conjunct is gated on the `DBOnly` members (amendment `r1s-second-conjunct-gate-is-stated`), whose loader re-run would re-name a precisely named violation as an unhelpful "does not rebuild". **No verb can produce a finding here** — that is the rule's subject, and the R9 precedent it is built on: the state arrived through `load` or through raw SQL. Each finding says so and names the repair **at the source**, per R16's convention that a finding states what can and cannot clear it: re-write the value through its owning verb where one exists; where none does — a slug is permanent (§4) — repair the corpus and re-import, or repair the dump and `load --force`. A tracker that already carries such a value therefore goes **red on its first `verify` after this rule ships**, with the finding stating that no verb wrote it. The finding **bounds and escapes what it quotes**: the offending value is clipped to §11.1's identifier bound and a control byte is rendered as `0x%02x`, never emitted raw — a report that reproduced the flood it detects, or that pushed a control byte into the operator's terminal, would be the defect's second copy |
-| R18 | A recorded **per-repository** `adopt.*` choice is contradicted by the working tree (amendment `verify-gains-an-install-partition-and-the-schema-moves-to-2`). Evidence: the `meta` row, plus the one file its value names — `adopt.gitignore = merged` ⇒ the tracked `.gitignore` carries the template's anchored entries; `adopt.instruction_host` ⇒ the file its value names exists and carries the selftracked section; `adopt.sql_denial = settings` ⇒ `.claude/settings.json` parses and its `permissions.deny` array holds `Bash(sqlite3:*)`; `adopt.session_delivery = settings_hook` ⇒ that file's `hooks.SessionStart` member exists. **Two keys carry no predicate and R18 never fires on them, stated rather than left to be discovered**: `adopt.binary_channel`, because how a binary was obtained leaves no repository evidence — a lookup from inside the running binary is tautological, and the key exists so the record is complete and the report can print it; and `adopt.hooks_mode`, because its evidence is per-clone and belongs to R11 by the distinction above. Each finding names its repair in the §7 convention: re-run the stage, or record the choice actually made (`config set adopt.<key> …`). **Red in full `verify` and in `--install`; not in `--fast`** — it reads the filesystem, the same reason R2, R3, R5, R11 and R13 sit out of the fast set, so no commit can newly fail on it. It is silent by construction on a tracker that recorded no choice: the empty seed is a claim about nothing, and R18 judges only claims the repository itself made — which is what makes a red here safe, since `verify` never asserts that an installation *should* exist |
+| R18 | A recorded **per-repository** `adopt.*` choice is contradicted by the working tree (amendment `verify-gains-an-install-partition-and-the-schema-moves-to-2`). Evidence: the `meta` row, plus the one file its value names — `adopt.gitignore = merged` ⇒ the instance's ignore file, `.selftracked/.gitignore`, carries every entry of the template (amendment `the-ignore-file-lives-in-the-instance`: the repository-root `.gitignore` is not read, and a tracker initialised before that amendment is red here until `init --force` writes the file); `adopt.instruction_host` ⇒ the file its value names exists and carries the selftracked section; `adopt.sql_denial = settings` ⇒ `.claude/settings.json` parses and its `permissions.deny` array holds `Bash(sqlite3:*)`; `adopt.session_delivery = settings_hook` ⇒ that file's `hooks.SessionStart` member exists. **Two keys carry no predicate and R18 never fires on them, stated rather than left to be discovered**: `adopt.binary_channel`, because how a binary was obtained leaves no repository evidence — a lookup from inside the running binary is tautological, and the key exists so the record is complete and the report can print it; and `adopt.hooks_mode`, because its evidence is per-clone and belongs to R11 by the distinction above. Each finding names its repair in the §7 convention: re-run the stage, or record the choice actually made (`config set adopt.<key> …`). **Red in full `verify` and in `--install`; not in `--fast`** — it reads the filesystem, the same reason R2, R3, R5, R11 and R13 sit out of the fast set, so no commit can newly fail on it. It is silent by construction on a tracker that recorded no choice: the empty seed is a claim about nothing, and R18 judges only claims the repository itself made — which is what makes a red here safe, since `verify` never asserts that an installation *should* exist |
 | R19 | The adoption record is **incomplete**: a key of the closed `adopt.*` set still holds the empty seed (amendment `verify-gains-an-install-partition-and-the-schema-moves-to-2`). Evidence: the `meta` rows alone — no filesystem, no git. **Red in `--install` only**: it is not run in full `verify` and is not in `--fast`, because "no adoption stage has run here" is the ordinary state of a repository that installed the tool the plain way, and reporting it outside the partition that asks about installation would make every such tracker permanently red for a true statement nobody asked for. Inside `--install` it is the partition's primary verdict, and it takes precedence over R18 on the same key: an unrecorded choice is reported as unrecorded, never as contradicted. The rule's element list is **the key set and not a rule-id list**, which is the whole reason two ids cover six elements and a later adoption stage costs a key and a predicate rather than a rule and a fixture |
 
 Every rule ships with a red fixture; a gate that cannot fail is decoration.
@@ -3935,20 +3942,35 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
 │   ├── skip-pending    # gitignored — gate-skip marker (transient)
 │   ├── instance.salt   # gitignored — per-tracker identity salt (§11.1)
 │   ├── journal/        # gitignored — invocation journal (§6.1; daily JSONL, gzipped when closed)
+│   ├── .gitignore      # tracked — the instance's ignore file: every "gitignored" row above
 │   └── hooks/          # tracked — generated git hooks
 ├── docs/decisions/  docs/research/  work/  work/runs/  work/reports/
 ├── STATE.md            # GENERATED (deterministic; R14)
 └── PROMPT.md           # agent instruction generated by init
 ```
 
-Four atomic-rename producers additionally write **staging files** beside
-their targets, named here so the ignore set can be audited against them
+Four atomic-rename producers additionally write **staging files**, named
+here so the ignore set can be audited against them
 (amendment `staging-files-are-gitignored`, closing SS-43):
 `.selftracked/db.sqlite.load-*` (`load`/migration rebuild),
 `.selftracked/dump.sql.tmp-*` (the dump serializer),
-`STATE.md.tmp-*` at the repository root (the state renderer), and
+`.selftracked/STATE.md.tmp-*` (the state renderer), and
 `.selftracked/instance.salt.tmp-*` (the salt producer — a call site the
-prose had not counted). The generated `.gitignore` is **required to cover
+prose had not counted). Three sit beside their targets. The state
+renderer's sits **inside the instance** and is renamed to `STATE.md` at
+the repository root — one filesystem, the instance being a directory of
+the checkout, so the rename stays atomic — so that nothing the tool must
+hide lies outside `.selftracked/` (amendment
+`the-ignore-file-lives-in-the-instance`; a rename that fails is the state
+stage's ordinary write error and leaves the previous `STATE.md` in place).
+
+**The ignore file is the instance's own**: `.selftracked/.gitignore`,
+tracked, written whole by every `init` that proceeds, as the hooks are,
+and merged into nothing. Its patterns are anchored to the instance
+directory (`/db.sqlite*`, `/journal/`). The repository-root `.gitignore`
+is the adopter's file: `init` neither reads nor writes it, so the safety
+lines are not something an adopter is asked about or can decline by
+omission. The instance's ignore file is **required to cover
 every staging pattern**, not to catch some by prefix accident (the
 template update landed — amendment `landed-code-clears-its-riders`). A crash orphan under these names is inert —
 gitignored, read by nothing, swept by no verb — and its removal is
@@ -3961,17 +3983,22 @@ rather than left to the process umask (amendment
 `the-tracker-database-is-created-owner-only`).
 
 The **journal directory is covered by one anchored directory pattern**,
-`/.selftracked/journal/`, carried by the generated `.gitignore` for the
+`/journal/` in the instance's ignore file, for the
 reason the staging patterns are listed one by one: a coverage that holds
 by prefix accident is one a later rename silently drops. It covers the
 daily files, their gzipped predecessors, the claim, lock and temporary
 files a close leaves behind, the prune stamp and any analysis database
 placed there. **The repair route for an existing
-tracker is stated rather than discovered**: the merge appends only
-absent lines and the hooks are rewritten unconditionally on any `init`
-that proceeds, so a repository initialised before this amendment gains
-both by running `init --force` — until it does, its journal shows as
-untracked work. This repository is the first affected.
+tracker is stated rather than discovered**: the ignore file and the hooks
+are written unconditionally on any `init` that proceeds, so a repository
+initialised before the ignore file moved into the instance gains it by
+running `init --force`. Until it does, a recorded `adopt.gitignore =
+merged` is red under R18 (§7) and a crash orphan of the state renderer
+would show as untracked work; nothing else is exposed, because the lines
+an earlier `init` merged into the root `.gitignore` still match every
+other name. Those root lines are redundant after the repair and harmless;
+removing them is the adopter's edit. This repository is the first
+affected.
 
 The tree's `<repo>/` is the **process's working directory** — the
 precondition the diagram has always implied and never stated (amendment
@@ -3984,8 +4011,8 @@ No config file: configuration is `meta` rows edited via `config`. `init`
 creates every seeded root (fresh `init` ⇒ `verify` green), class-contract
 READMEs, ADR `_template.md`, `PROMPT.md`, `STATE.md`, `AGENTS.md` (a short
 harness-agnostic pointer: the verbs, the rule, `prime`; content specified in
-the implementation plan), `.claude/` files (§11), hooks, and `.gitignore`
-entries, and seeds the `meta` system rows (`schema_version`,
+the implementation plan), `.claude/` files (§11), hooks, and the instance's
+ignore file (`.selftracked/.gitignore`), and seeds the `meta` system rows (`schema_version`,
 `events_archived_through` = `0` — §8.2) **and the three configuration keys
 at their §5.1 defaults** (`production_globs`, `idle_days`, `prime_cap`) —
 so a configuration key is never absent in a database `init` produced, and
