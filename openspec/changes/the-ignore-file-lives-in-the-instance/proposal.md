@@ -10,10 +10,10 @@ Line numbers cited from `docs/v0-spec.md` are those of revision 3.163.
 ## Rationale
 
 `init` merges nine root-anchored lines into the repository-root
-`.gitignore` (`internal/scaffold/scaffold.go:403`), a file that belongs to
+`.gitignore` (`internal/scaffold/scaffold.go@3d9513a^:403`), a file that belongs to
 the adopter. Every path those lines hide sits under `.selftracked/`
 except one: the state renderer's staging file, created beside `STATE.md`
-(`internal/derived/derived.go:261`). The accepted plugin decision narrows
+(`internal/derived/derived.go@3d9513a^:261`). The accepted plugin decision narrows
 `init` to its own namespace, and its staged adoption says the root ignore
 section "is proposed as a diff and applied on confirmation"; the later
 install-partition amendment admits `adopt.gitignore = declined`, an
