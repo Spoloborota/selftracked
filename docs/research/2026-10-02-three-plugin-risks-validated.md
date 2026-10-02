@@ -51,10 +51,12 @@ superseded in part before application. The repository's own precedent
 is the status section: this proposal's status already records "Applied
 in part 2026-09-07", "Edit 8 corrected by …" and "Edit 7 corrected by …"
 (`proposal.md:36-40`), and commit `f878618` wrote the R4 round's pointer
-into the same section. The convention is therefore: the later
-amendment's applying commit writes a pointer into the earlier proposal's
-status, and the corrected text lives in the later proposal's inline
-delta.
+into the same section. The convention is therefore: a later
+amendment edits the accepted proposal's own After text in place, with
+Before blocks quoting `proposal.md` at HEAD — `the-journal-record-names-its-shape`
+(its Edit 7) and `the-journal-record-carries-correlation` (its Edit 9) did
+exactly that to this proposal's Edits 8 and 7 — and writes a "corrected
+by … under this ratification" line into the status.
 
 **Options.** (a) #408 before #381 conflicts with #408's recorded base
 (its note: "#381's Edit 8 and 11 text is the base"); its Before blocks
@@ -67,11 +69,37 @@ scope. A fourth form is already sanctioned by #381's own note for Edit 8:
 and recording that in the status section, so #408 adds their
 replacements as insertions and no known-false sentence enters the spec.
 
-**Recommendation.** Keep "#408 right after #381"; apply #381 in part
-(the four clauses stay out, the status says so and names #408); and
-write the status pointer of (b) in #381's applying commit. The order is
-forced by #408's base, the partial application by the owner's wish that
-the text is not rewritten twice.
+**Recommendation as first written.** Keep "#408 right after #381" and
+apply #381 in part (the four clauses stay out, the status says so and
+names #408).
+
+**Decision (2026-10-02, by the session on the owner's delegation, after
+a fresh-context critic attacked the recommendation above).** The partial
+application is beaten. Withholding is not a clean cut at three of the
+four places: `:344` and `:347` sit mid-sentence, so leaving them out
+rewrites the sentence without ratified text behind it — variant (c) at a
+smaller scale; and stage 1 is not replaced but preceded, since #408's own
+items 20 and 23 keep Detect (`adjudicated-b.md:33,36`), so the closed
+stage list would be renumbered in #381 and again in #408 — the double
+rewrite the owner asked to avoid. The list of four was also short:
+`proposal.md:431` (Edit 9, "the only thing an unadopted repository's
+session hook points at") and `:391` (Edit 8, "common case for an
+installed plugin") assert the user-scope model too. And #408's recorded
+base — "#381's Edit 8 and 11 text" — cannot be in the spec when #408 is
+drafted, because #381 defers Edit 8 to #382's commit; its Before blocks
+can only quote `proposal.md`. The precedent above resolves all of it:
+**#408 lands before #381 and targets the accepted proposal's After text
+in place**, under the 2026-09-06 ratification plus the 2026-10-02
+rulings — the corrections to Edits 4, 7, 8, 9 and 11 and the new
+lifecycle clauses in one full-class proposal (split in two if the 16 KB
+cap demands); #381 then applies the corrected proposal whole, each
+sentence entering the spec once, and the FULL round diffs the spec
+against one corrected proposal. The order recorded in #381 and #408 on
+2026-10-02 is reversed accordingly; the Before-text rebase of the
+proposal to 3.165 precedes both, since it is the applier's duty either
+way. The count "five things and no sixth" (`:344`) becomes a member list
+that #406's later amendment extends by one row, so that sentence too is
+written once.
 
 ## Risk 2: the version gate relies on a version stamp that does not exist
 
@@ -157,8 +185,8 @@ surface that restates the rule every session).
 
 ## What the owner is asked
 
-- Risk 1 — a word on applying #381 in part (the four superseded clauses
-  left to #408) with a status pointer; no new record needed, #408 exists.
+- Risk 1 — decided by delegation (above): #408 before #381, targeting
+  the proposal's After text; #381 and #408 carry the reversed order.
 - Risk 2 — nothing; dropped as a sequencing concern that #382's evidence
   closes.
 - Risk 3 — nothing; already filed as item 17 under #257.
