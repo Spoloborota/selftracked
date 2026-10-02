@@ -23,13 +23,20 @@ exists .claude/settings.json
 exists .selftracked/hooks/pre-commit
 exists .selftracked/hooks/post-commit
 
-# .gitignore covers the local files and NOT the tracked dump or the tracked
-# hooks (INV-397/398/401/417).
-grep '\.selftracked/db\.sqlite' .gitignore
-grep '\.selftracked/dump\.hash' .gitignore
-grep '\.selftracked/skip-pending' .gitignore
-! grep 'dump\.sql$' .gitignore
-! grep 'hooks' .gitignore
+# The instance's own ignore file covers the local files and NOT the tracked
+# dump or the tracked hooks (INV-397/398/401/417), and init writes no
+# .gitignore at the repository root: that file is the adopter's (§9,
+# amendment `the-ignore-file-lives-in-the-instance`).
+grep '^/db\.sqlite\*$' .selftracked/.gitignore
+grep '^/dump\.hash$' .selftracked/.gitignore
+grep '^/skip-pending$' .selftracked/.gitignore
+! grep 'dump\.sql$' .selftracked/.gitignore
+! grep 'hooks' .selftracked/.gitignore
+! exists .gitignore
+exec git check-ignore -q .selftracked/db.sqlite
+! exec git check-ignore -q .selftracked/dump.sql
+! exec git check-ignore -q .selftracked/hooks/pre-commit
+! exec git check-ignore -q .selftracked/.gitignore
 
 # No config file exists — configuration lives in meta (INV-545).
 ! exists selftracked.toml
@@ -56,22 +63,32 @@ expectexit 1 strk init --force
 grep 'tracked state to keep' .selftracked/dump.sql
 cd ..
 
-# The four staging names the atomic-rename producers write beside their
-# targets are each covered EXPLICITLY, not caught by a prefix accident
-# (§9, amendment `staging-files-are-gitignored`; TC-PAIR-47..50). A crash
-# orphan under any of them is inert and must never surface as untracked
-# work, so both the pattern and a planted file are asserted.
+# The four staging names the atomic-rename producers write are each covered
+# EXPLICITLY, not caught by a prefix accident (§9, amendment
+# `staging-files-are-gitignored`; TC-PAIR-47..50). All four sit inside the
+# instance: the state renderer stages there too and is renamed to STATE.md
+# (amendment `the-ignore-file-lives-in-the-instance`), so a same-named file
+# at the repository root is NOT covered. A crash orphan under any of the
+# four is inert and must never surface as untracked work, so both the
+# pattern and a planted file are asserted.
 exec git check-ignore -q .selftracked/db.sqlite.load-abc123
 exec git check-ignore -q .selftracked/dump.sql.tmp-abc123
 exec git check-ignore -q .selftracked/instance.salt.tmp-abc123
-exec git check-ignore -q STATE.md.tmp-abc123
+exec git check-ignore -q .selftracked/STATE.md.tmp-abc123
+! exec git check-ignore -q STATE.md.tmp-abc123
 cp clonedump.txt .selftracked/db.sqlite.load-abc123
 cp clonedump.txt .selftracked/dump.sql.tmp-abc123
 cp clonedump.txt .selftracked/instance.salt.tmp-abc123
-cp clonedump.txt STATE.md.tmp-abc123
+cp clonedump.txt .selftracked/STATE.md.tmp-abc123
 exec git status --porcelain --untracked-files=all
 ! stdout 'load-abc123'
 ! stdout 'tmp-abc123'
+
+# A write verb's state stage leaves no staging file behind in either place.
+expectexit 0 strk state
+! exists STATE.md.tmp-abc123
+exec sh -c 'ls .selftracked | grep -c "^STATE.md.tmp-" | grep -qx 1'
+exec sh -c 'ls | grep -c "^STATE.md.tmp-" | grep -qx 0'
 
 -- clonedump.txt --
 -- tracked state to keep

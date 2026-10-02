@@ -24,16 +24,4 @@ __pycache__/
 # Editor state
 /.vscode/
 
-# Per-machine tracker artifacts (anchored on purpose; kept in step with
-# internal/scaffold/templates/gitignore)
-/.selftracked/db.sqlite*
-/.selftracked/dump.hash
-/.selftracked/skip-pending
-/.selftracked/instance.salt*
-/.selftracked/journal/
-/.selftracked/db.sqlite.load-*
-/.selftracked/dump.sql.tmp-*
-/.selftracked/instance.salt.tmp-*
-/STATE.md.tmp-*
-
 .critic-ledger/

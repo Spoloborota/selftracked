@@ -205,23 +205,17 @@ document is still theirs to keep.
    - `.claude/rules/selftracked.md`
    - `.claude/skills/selftracked/` (the whole directory)
 
-5. Remove the `# selftracked` block `init` appended to `.gitignore`. The
-   lines it adds are exactly:
-
-   ```
-   /.selftracked/db.sqlite*
-   /.selftracked/dump.hash
-   /.selftracked/skip-pending
-   /.selftracked/instance.salt*
-   /.selftracked/db.sqlite.load-*
-   /.selftracked/dump.sql.tmp-*
-   /.selftracked/instance.salt.tmp-*
-   /STATE.md.tmp-*
-   ```
+5. Your root `.gitignore` needs no edit: `init` never touches it. The
+   tracker's ignore lines live in `.selftracked/.gitignore`, which step 2
+   removed with the directory. Only a tracker initialised by an earlier
+   release has a `# selftracked` block in the root `.gitignore`; remove
+   that block if you find one. Its lines all start with `/.selftracked/`,
+   plus one `/STATE.md.tmp-*`.
 
 6. Stage and commit the tracked-file cleanup in one commit: whichever of the
    files above were tracked (the generated docs, the `.claude/` pieces,
-   `.selftracked/dump.sql`) plus the edited `.gitignore`.
+   `.selftracked/dump.sql`, `.selftracked/.gitignore`), plus the root
+   `.gitignore` if you edited it.
 
 7. Optional: remove the binary itself — `rm "$(command -v strk)"` or
    `go clean -i`.

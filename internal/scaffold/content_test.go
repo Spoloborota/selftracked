@@ -56,8 +56,9 @@ var settingsRel = filepath.Join(".claude", "settings.json")
 //
 //   - `.selftracked/hooks/pre-commit` and `post-commit` — a generated shell
 //     hook may legitimately carry an interpreter path;
-//   - `.gitignore` — its lines are ignore patterns, and a leading slash
-//     there means "repository root", not "filesystem root";
+//   - `.selftracked/.gitignore` — its lines are ignore patterns, and a
+//     leading slash there means "the instance directory", not "filesystem
+//     root";
 //   - `.selftracked/dump.sql`, `dump.hash`, `db.sqlite` — derived database
 //     surfaces, not authored text: what they may contain is governed by the
 //     verbs that write the rows, not by a template review.
@@ -637,7 +638,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 
 	// #254 (amendment `the-binary-keeps-a-journal-of-every-invocation`,
 	// §6.1/§9): both generated hooks mark themselves as the caller before
-	// their first call to the binary, and the generated `.gitignore`
+	// their first call to the binary, and the instance's ignore file
 	// carries the journal directory. The hooks and the ignore file are
 	// outside the `docs` map above — neither is a generated markdown
 	// document — so they are read here directly.
@@ -666,19 +667,19 @@ func TestGeneratedContentAssertions(t *testing.T) {
 				"(the assignment and its export) — one head, never a per-call prefix list", rel, n)
 		}
 	}
-	ignore, err := os.ReadFile(filepath.Join(root, ".gitignore"))
+	ignore, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(IgnoreFile)))
 	if err != nil {
-		t.Fatalf("read .gitignore: %v", err)
+		t.Fatalf("read %s: %v", IgnoreFile, err)
 	}
 	journalIgnored := false
 	for line := range strings.SplitSeq(string(ignore), "\n") {
-		if strings.TrimSpace(line) == "/.selftracked/journal/" {
+		if strings.TrimSpace(line) == "/journal/" {
 			journalIgnored = true
 		}
 	}
 	if !journalIgnored {
-		t.Error("#254: the generated .gitignore must carry the anchored directory pattern " +
-			"`/.selftracked/journal/` (§6.1's journal, §9's ignore requirement)")
+		t.Error("#254: the instance's ignore file must carry the anchored directory pattern " +
+			"`/journal/` (§6.1's journal, §9's ignore requirement)")
 	}
 
 	// Each seeded class README documents its class contract (INV-403), not

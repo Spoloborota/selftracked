@@ -446,13 +446,50 @@ func renderJSON(h *harness, p verify.Partition) string {
 	return b.String()
 }
 
+// TestR18ReadsTheInstanceIgnoreFileNotTheRoot: a tracker initialised before
+// the ignore file moved into the instance carries the lines in its root
+// .gitignore and has no instance file (§9, amendment
+// `the-ignore-file-lives-in-the-instance`). The root file is not evidence:
+// a recorded `merged` is red, the finding names the route that writes the
+// file, and the instance file alone turns it green.
+func TestR18ReadsTheInstanceIgnoreFileNotTheRoot(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.setAdopt("adopt.gitignore", "merged")
+	entries := scaffold.GitignoreEntries()
+	rootLines := make([]string, 0, len(entries))
+	for _, e := range entries {
+		rootLines = append(rootLines, "/.selftracked"+e)
+	}
+	writeRepoFile(h, ".gitignore", strings.Join(rootLines, "\n")+"\n")
+	rep := h.verify(false)
+	if !hasRule(rep.Red, "R18") {
+		t.Fatalf("root ignore lines must not satisfy R18; red = %v", rep.Red)
+	}
+	named := false
+	for _, v := range rep.Red {
+		if v.Rule == "R18" && strings.Contains(v.Message, scaffold.IgnoreFile) &&
+			strings.Contains(v.Message, "strk init --force") {
+			named = true
+		}
+	}
+	if !named {
+		t.Fatalf("the R18 finding must name %s and `strk init --force`; red = %v", scaffold.IgnoreFile, rep.Red)
+	}
+	writeGitignore(h)
+	if rep := h.verify(false); hasRule(rep.Red, "R18") {
+		t.Fatalf("the instance's ignore file must satisfy R18; red = %v", rep.Red)
+	}
+}
+
 // writeGitignore drops the template's anchored entries into the harness
-// repository, which is the evidence `adopt.gitignore = merged` claims. The
-// entries come from internal/scaffold, so the fixture cannot fall behind a
-// template that grew a line.
+// repository's instance ignore file, which is the evidence
+// `adopt.gitignore = merged` claims. The path and the entries come from
+// internal/scaffold, so the fixture cannot fall behind a template that grew
+// a line.
 func writeGitignore(h *harness) {
 	h.t.Helper()
-	writeRepoFile(h, ".gitignore", strings.Join(scaffold.GitignoreEntries(), "\n")+"\n")
+	writeRepoFile(h, scaffold.IgnoreFile, strings.Join(scaffold.GitignoreEntries(), "\n")+"\n")
 }
 
 func writeRepoFile(h *harness, rel, content string) {

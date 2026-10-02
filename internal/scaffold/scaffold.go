@@ -3,7 +3,7 @@
 // default path dictionary), writes the deterministic dump and STATE.md, and
 // generates every documentation artifact §9/§11 mandate — READMEs, the ADR
 // template, PROMPT.md, AGENTS.md, the `.claude/` rule and skill, and the
-// .gitignore entries. Hooks are S8b's; the SessionStart settings file ships
+// instance's ignore file. Hooks are S8b's; the SessionStart settings file ships
 // here as static text (it names verbs, not code).
 package scaffold
 
@@ -121,7 +121,7 @@ func writeScaffold(ctx context.Context, root string, force bool) ([]string, erro
 	if err := writeHooks(root); err != nil {
 		return nil, err
 	}
-	if err := mergeGitignore(root); err != nil {
+	if err := writeIgnoreFile(root); err != nil {
 		return nil, err
 	}
 	return preserved, nil
@@ -398,46 +398,29 @@ func settingsRecipe() string {
 		`    "SessionStart": ` + indented.String()
 }
 
-// mergeGitignore appends the selftracked entries to any existing
-// .gitignore (or creates it), never duplicating a line already present.
-func mergeGitignore(root string) error {
+// IgnoreFile is the instance's ignore file, relative to the repository
+// root (§9, amendment `the-ignore-file-lives-in-the-instance`). §7's R18
+// reads the path from here, so the installer and the rule name one file.
+const IgnoreFile = instanceDir + "/.gitignore"
+
+// writeIgnoreFile writes the instance's ignore file whole, on every init
+// that proceeds, as the hooks are written: the file is the tool's own, so
+// there is nothing of an adopter's to merge into. The repository-root
+// .gitignore is the adopter's file and is neither read nor written.
+func writeIgnoreFile(root string) error {
 	want, err := templates.ReadFile("templates/gitignore")
 	if err != nil {
 		return fmt.Errorf("init: read gitignore template: %w", err)
 	}
-	target := filepath.Join(root, ".gitignore")
-	//nolint:gosec // init reads/writes the target repo's own .gitignore by design
-	existing, err := os.ReadFile(target)
-	if err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("init: read .gitignore: %w", err)
-	}
-	if len(existing) == 0 {
-		if err := writeAt(target, want); err != nil {
-			return fmt.Errorf("init: write .gitignore: %w", err)
-		}
-		return nil
-	}
-	add := gitignoreAdditions(existing, want)
-	if add == "" {
-		return nil
-	}
-	merged := string(existing)
-	if !strings.HasSuffix(merged, "\n") {
-		merged += "\n"
-	}
-	merged += "\n# selftracked\n" + add
-	if err := writeAt(target, []byte(merged)); err != nil {
-		return fmt.Errorf("init: merge .gitignore: %w", err)
-	}
-	return nil
+	return writeAt(filepath.Join(root, filepath.FromSlash(IgnoreFile)), want)
 }
 
 // GitignoreEntries returns the template's anchored entries — exactly the
-// non-comment lines mergeGitignore adds, in template order. §7's R18 reads
-// the set from here rather than restating it, so the installer and the rule
-// that judges `adopt.gitignore = merged` can never describe two different
-// sets: a line added to the template is a line R18 starts requiring, with no
-// second edit anywhere.
+// non-comment lines of the file writeIgnoreFile writes, in template order.
+// §7's R18 reads the set from here rather than restating it, so the
+// installer and the rule that judges `adopt.gitignore = merged` can never
+// describe two different sets: a line added to the template is a line R18
+// starts requiring, with no second edit anywhere.
 func GitignoreEntries() []string {
 	want, err := templates.ReadFile("templates/gitignore")
 	if err != nil {
@@ -455,27 +438,8 @@ func GitignoreEntries() []string {
 	return out
 }
 
-// gitignoreAdditions returns the non-comment lines of want not already
-// present in existing, each newline-terminated (empty if nothing to add).
-func gitignoreAdditions(existing, want []byte) string {
-	present := map[string]bool{}
-	for line := range strings.SplitSeq(string(existing), "\n") {
-		present[strings.TrimSpace(line)] = true
-	}
-	var add strings.Builder
-	for line := range strings.SplitSeq(string(want), "\n") {
-		t := strings.TrimSpace(line)
-		if t == "" || strings.HasPrefix(t, "#") || present[t] {
-			continue
-		}
-		add.WriteString(line + "\n")
-	}
-	return add.String()
-}
-
 // writeAt writes b to path with the standard file mode.
 func writeAt(path string, b []byte) error {
-	//nolint:gosec // init writes files at the target repo root by design
 	if err := os.WriteFile(path, b, fileMode); err != nil {
 		return fmt.Errorf("init: write %s: %w", path, err)
 	}

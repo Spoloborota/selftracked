@@ -15,7 +15,8 @@ stated below so nothing is lost by surprise.
 
 selftracked colocates: it never replaces your project's existing gates or
 layout. `init` scaffolds `.selftracked/` plus a handful of generated
-documents, appends (never rewrites) `.gitignore` entries, and **never
+documents, keeps its ignore lines in its own `.selftracked/.gitignore`
+(your root `.gitignore` is not touched), and **never
 overwrites a file that already exists**. If your repository already runs
 git hooks — a set `core.hooksPath` or a live pre/post-commit — `init`
 detects that and prints a chaining recipe instead of the takeover

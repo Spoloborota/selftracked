@@ -160,6 +160,41 @@ func TestStateWriteFailureCleansItsTemp(t *testing.T) {
 	assert.Contains(t, err.Error(), "write "+filepath.Join(root, stateFile))
 	assert.Equal(t, []derived.Stage{derived.StageState}, stages)
 	assert.Empty(t, residue(t, root))
+	assert.Empty(t, residue(t, filepath.Join(root, instanceDir)))
+}
+
+// TestStateStagesInsideTheInstance pins where STATE.md's staging file is
+// created (§9, amendment `the-ignore-file-lives-in-the-instance`): in the
+// instance directory, which the instance's ignore file covers, never beside
+// STATE.md at the repository root. With the root made unwritable a new file
+// cannot be created there, so a staging file beside the target would fail
+// at creation; staged in the instance, the write fails only at the rename,
+// names the target, leaves the previous STATE.md byte for byte, and removes
+// its staging file.
+func TestStateStagesInsideTheInstance(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("directory permissions do not bind the superuser")
+	}
+	root, db := tracker(t)
+	instance := filepath.Join(root, instanceDir)
+	w := derived.New(instance, derived.Options{})
+	require.NoError(t, w.State(t.Context(), db))
+	before, err := os.ReadFile(filepath.Join(root, stateFile))
+	require.NoError(t, err)
+
+	require.NoError(t, os.Chmod(root, 0o500))
+	t.Cleanup(func() { _ = os.Chmod(root, 0o700) })
+
+	err = w.State(t.Context(), db)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "rename")
+	assert.Contains(t, err.Error(), "write "+filepath.Join(root, stateFile))
+
+	after, err := os.ReadFile(filepath.Join(root, stateFile))
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+	assert.Empty(t, residue(t, instance))
 }
 
 // TestDumpAndSidecarSkipsState is the migration's combination: the §8.6

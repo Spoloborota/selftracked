@@ -1,25 +1,28 @@
 # selftracked — local, per-machine files (the tracked surface is dump.sql).
-# Anchored to the repo root: unanchored patterns would also match nested
-# copies (a test fixture, a vendored tree).
-/.selftracked/db.sqlite*
-/.selftracked/dump.hash
-/.selftracked/skip-pending
-/.selftracked/instance.salt*
+# This file is the instance's own: init writes it whole and merges it into
+# nothing. Every pattern is anchored to this directory by its leading slash,
+# so a nested copy of a tracker (a test fixture, a vendored tree) is not
+# matched from here.
+/db.sqlite*
+/dump.hash
+/skip-pending
+/instance.salt*
 
 # The invocation journal (spec section 6.1): daily files, their gzipped
 # predecessors, the prune stamp and any analysis database placed there.
 # One anchored DIRECTORY pattern, listed explicitly for the reason the
 # staging patterns below are — a coverage that holds by prefix accident is
 # one a later rename silently drops.
-/.selftracked/journal/
+/journal/
 
-# The four staging files the atomic-rename producers write beside their
-# targets (spec section 9). Each is listed EXPLICITLY: two of them already
-# fell under a prefix above, and a coverage that holds by accident is one
-# a rename of the ignore lines silently drops. A crash orphan under these
-# names is inert — read by nothing, swept by no verb — and must never
-# surface as untracked work.
-/.selftracked/db.sqlite.load-*
-/.selftracked/dump.sql.tmp-*
-/.selftracked/instance.salt.tmp-*
+# The four staging files the atomic-rename producers write (spec section
+# 9), the state renderer's among them: it stages here and is renamed to
+# STATE.md at the repository root. Each is listed EXPLICITLY: two of them
+# already fell under a prefix above, and a coverage that holds by accident
+# is one a rename of the ignore lines silently drops. A crash orphan under
+# these names is inert — read by nothing, swept by no verb — and must
+# never surface as untracked work.
+/db.sqlite.load-*
+/dump.sql.tmp-*
+/instance.salt.tmp-*
 /STATE.md.tmp-*

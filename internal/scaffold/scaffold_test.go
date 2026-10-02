@@ -301,13 +301,27 @@ func TestInitDoesNotClobberAdopterFiles(t *testing.T) {
 	if got := readFile(t, root, ".claude/settings.json"); got != "{\"mine\":true}\n" {
 		t.Fatalf("init clobbered the adopter's .claude/settings.json: %q", got)
 	}
-	gi := readFile(t, root, ".gitignore")
-	if !strings.Contains(gi, "node_modules/") || !strings.Contains(gi, ".selftracked/db.sqlite") {
-		t.Fatalf(".gitignore merge dropped a line: %q", gi)
+	// The repository-root .gitignore is the adopter's file: init neither
+	// reads nor writes it (§9, amendment
+	// `the-ignore-file-lives-in-the-instance`). The safety lines live in the
+	// instance's own ignore file, written whole from the template.
+	const adopterIgnore = "node_modules/\n"
+	if got := readFile(t, root, ".gitignore"); got != adopterIgnore {
+		t.Fatalf("init touched the adopter's root .gitignore: %q", got)
 	}
-	// Idempotent merge: a second (forced) init adds no duplicate entries.
-	// By now every generated document exists, so --force preserves them all
-	// — the rule is the same rule on both paths.
+	tmpl, err := templates.ReadFile("templates/gitignore")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, root, IgnoreFile); got != string(tmpl) {
+		t.Fatalf("%s is not the template, byte for byte:\n%q", IgnoreFile, got)
+	}
+	// The instance's file is the tool's own, as the hooks are: a forced
+	// init writes it whole again, so a hand edit does not survive, and the
+	// root file stays untouched on that path too. By now every generated
+	// document exists, so --force preserves them all — the rule is the same
+	// rule on both paths.
+	writeFile(t, root, IgnoreFile, "hand edit\n")
 	again2, err := writeScaffold(context.Background(), root, true)
 	if err != nil {
 		t.Fatal(err)
@@ -315,23 +329,24 @@ func TestInitDoesNotClobberAdopterFiles(t *testing.T) {
 	if len(again2) != len(staticFiles) {
 		t.Fatalf("forced re-init preserved %d of %d generated documents: %q", len(again2), len(staticFiles), again2)
 	}
-	again := readFile(t, root, ".gitignore")
-	if again != gi {
-		t.Fatalf("re-init rewrote .gitignore; the merge is not idempotent:\nbefore %q\nafter  %q", gi, again)
+	if got := readFile(t, root, IgnoreFile); got != string(tmpl) {
+		t.Fatalf("forced re-init did not rewrite %s whole: %q", IgnoreFile, got)
 	}
-	// Duplication is asserted per WHOLE LINE, not by substring: since the
-	// four staging patterns landed (amendment `staging-files-are-gitignored`)
-	// `.selftracked/db.sqlite` is a substring of two different entries, and a
-	// substring count reads that as a duplicate of one.
-	seen := make(map[string]int)
-	for line := range strings.SplitSeq(again, "\n") {
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		seen[line]++
-		if seen[line] > 1 {
-			t.Fatalf("gitignore entry duplicated on re-init: %q", line)
-		}
+	if got := readFile(t, root, ".gitignore"); got != adopterIgnore {
+		t.Fatalf("forced re-init touched the adopter's root .gitignore: %q", got)
+	}
+}
+
+// TestInitWritesNoRootIgnoreFile: in a repository that has no .gitignore,
+// init creates none — nothing it must hide lies outside the instance.
+func TestInitWritesNoRootIgnoreFile(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	if _, err := writeScaffold(context.Background(), root, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".gitignore")); !os.IsNotExist(err) {
+		t.Fatalf("init created a root .gitignore (stat err = %v)", err)
 	}
 }
 

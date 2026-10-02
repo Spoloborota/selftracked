@@ -170,15 +170,18 @@ func adoptPredicate(root, key, value string) (bool, string) {
 // settingsPath is the harness settings file two predicates read.
 const settingsPath = ".claude/settings.json"
 
-// gitignoreMerged is `adopt.gitignore = merged`: the tracked .gitignore must
-// carry every anchored entry the template ships. The entry list comes from
+// gitignoreMerged is `adopt.gitignore = merged`: the instance's ignore file
+// must carry every anchored entry the template ships (amendment
+// `the-ignore-file-lives-in-the-instance`; the repository-root .gitignore is
+// the adopter's file and is not read). The path and the entry list come from
 // internal/scaffold, the installer's own copy, so the rule cannot fall
-// behind a template that grew a line.
+// behind a template that grew a line. A tracker initialised before the file
+// moved has none, and the detail names the route that writes it.
 func gitignoreMerged(root string) (bool, string) {
-	//nolint:gosec // the repository's own .gitignore, at a fixed relative path
-	body, err := os.ReadFile(filepath.Join(root, ".gitignore"))
+	//nolint:gosec // the instance's own ignore file, at a fixed relative path
+	body, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(scaffold.IgnoreFile)))
 	if err != nil {
-		return false, "no readable .gitignore at the repository root"
+		return false, "no readable " + scaffold.IgnoreFile + " (strk init --force writes it)"
 	}
 	present := map[string]bool{}
 	for line := range strings.SplitSeq(string(body), "\n") {
@@ -191,10 +194,10 @@ func gitignoreMerged(root string) (bool, string) {
 		}
 	}
 	if len(missing) > 0 {
-		return false, fmt.Sprintf(".gitignore is missing %d of the template's anchored entries (%s)",
-			len(missing), clipList(missing))
+		return false, fmt.Sprintf("%s is missing %d of the template's anchored entries (%s)",
+			scaffold.IgnoreFile, len(missing), clipList(missing))
 	}
-	return true, ".gitignore carries the template's anchored entries"
+	return true, scaffold.IgnoreFile + " carries the template's anchored entries"
 }
 
 // instructionHostFiles maps each recorded host to the ONE file it names.

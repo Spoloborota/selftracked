@@ -231,7 +231,7 @@ func (w *Writer) landState(text []byte) error {
 		telemetry.PublishWroteFile()
 		return nil
 	}
-	if err := atomicWrite(target, text); err != nil {
+	if err := atomicWrite(w.instance, target, text); err != nil {
 		return w.wrap(StageState, err)
 	}
 	telemetry.PublishWroteFile()
@@ -254,11 +254,14 @@ func (w *Writer) observe(stage Stage) {
 	}
 }
 
-// atomicWrite lands bytes at target via a temp file in the same directory
-// and a rename — the rename is atomic on the local filesystems v0 targets.
-func atomicWrite(target string, text []byte) error {
-	dir := filepath.Dir(target)
-	tmp, err := os.CreateTemp(dir, filepath.Base(target)+".tmp-*")
+// atomicWrite lands bytes at target via a temp file in stagingDir and a
+// rename — the rename is atomic on the local filesystems v0 targets.
+// stagingDir is the instance directory, not the target's own (§9, amendment
+// `the-ignore-file-lives-in-the-instance`): STATE.md's staging file sits
+// where the instance's ignore file covers it, and the instance is a
+// directory of the checkout, so the rename stays on one filesystem.
+func atomicWrite(stagingDir, target string, text []byte) error {
+	tmp, err := os.CreateTemp(stagingDir, filepath.Base(target)+".tmp-*")
 	if err != nil {
 		return fmt.Errorf("write %s: %w", target, err)
 	}
