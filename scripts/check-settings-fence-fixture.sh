@@ -439,7 +439,11 @@ $out"
   fi
 
   # 4. The same one-byte divergence in the GOLDEN instead — the leg that
-  # proves the third copy is compared and not merely printed.
+  # proves the third copy is compared and not merely printed. A row whose
+  # template and golden are ONE file (§11.1's since the plugin amendment:
+  # the plugin's hooks.json carries the only JSON copy of its command) has
+  # no third copy to plant; the plant then lands in the template, and the
+  # drift is between the document and that file.
   OV_MEMBER=$member
   OV_VALUE=$(printf '"%s"' "$(member_value_bad "$member")")
   write_golden "$work/$golden"
@@ -448,20 +452,33 @@ $out"
   if [ "$status" -eq 0 ]; then
     fail "a one-byte divergence in the member value of $golden did not fail the gate"
   fi
-  if ! printf '%s\n' "$out" |
-    grep -qxF "check-settings-fence: DRIFT $member differs between $template and $golden"; then
-    fail "the gate failed without reporting drift between $template and $golden:
+  if [ "$template" = "$golden" ]; then
+    if ! printf '%s\n' "$out" |
+      grep -qxF "check-settings-fence: DRIFT $member differs between $doc and $template"; then
+      fail "the gate failed without reporting drift between $doc and $template (one-file row):
 $out"
-  fi
-  if ! printf '%s\n' "$out" |
-    grep -qxF "  first difference at byte 1 of the canonical form; $template has $byte_ok, $golden has $byte_bad"; then
-    fail "the gate reported drift in $golden without naming the planted byte:
+    fi
+    if ! printf '%s\n' "$out" |
+      grep -qxF "  first difference at byte 1 of the canonical form; $doc has $byte_ok, $template has $byte_bad"; then
+      fail "the gate reported drift in $template without naming the planted byte:
 $out"
-  fi
-  if ! printf '%s\n' "$out" |
-    grep -qxF "  the third copy is $doc"; then
-    fail "the gate reported drift in $golden without naming the third copy:
+    fi
+  else
+    if ! printf '%s\n' "$out" |
+      grep -qxF "check-settings-fence: DRIFT $member differs between $template and $golden"; then
+      fail "the gate failed without reporting drift between $template and $golden:
 $out"
+    fi
+    if ! printf '%s\n' "$out" |
+      grep -qxF "  first difference at byte 1 of the canonical form; $template has $byte_ok, $golden has $byte_bad"; then
+      fail "the gate reported drift in $golden without naming the planted byte:
+$out"
+    fi
+    if ! printf '%s\n' "$out" |
+      grep -qxF "  the third copy is $doc"; then
+      fail "the gate reported drift in $golden without naming the third copy:
+$out"
+    fi
   fi
   restore_all
   run_gate

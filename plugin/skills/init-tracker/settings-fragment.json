@@ -1,0 +1,57 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(sqlite3 *.selftracked/*)"
+    ],
+    "allow": [
+      "Bash(strk list*)",
+      "Bash(strk show*)",
+      "Bash(strk log*)",
+      "Bash(strk prime*)",
+      "Bash(strk ready*)",
+      "Bash(strk stale*)",
+      "Bash(strk verify*)",
+      "Bash(strk rel tree*)",
+      "Bash(strk rel cycles*)",
+      "Bash(strk epic list*)",
+      "Bash(strk epic show*)",
+      "Bash(strk paths ls*)",
+      "Bash(strk config ls*)",
+      "Bash(strk telemetry status*)",
+      "Bash(strk create*)",
+      "Bash(strk park*)",
+      "Bash(strk unpark*)",
+      "Bash(strk set-status*)",
+      "Bash(strk story start*)",
+      "Bash(strk story done*)",
+      "Bash(strk story block*)",
+      "Bash(strk story unblock*)",
+      "Bash(strk epic close*)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'STRK_CALLER=hook; export STRK_CALLER; h=$(git rev-parse --git-path hooks 2>/dev/null); if [ -z \"$h\" ] || [ ! -x \"$h/pre-commit\" ] || ! sed \"s/#.*//\" \"$h/pre-commit\" 2>/dev/null | grep -Fq -e \": strk-gate\" -e .selftracked/hooks/; then echo \"strk: WARNING git hooks are NOT active in this clone — the pre-commit gate will not run, and the tracked dump and STATE.md will not be refreshed or staged. If this repository runs no git hooks of its own, activate with: git config core.hooksPath .selftracked/hooks — if it does run its own, chain .selftracked/hooks/pre-commit from them instead, because repointing core.hooksPath would disable them; strk init prints both recipes. (repo-tracked hooks execute on your machine — enable only on repos you trust.)\"; fi; strk prime 2>/dev/null || { strk load >/dev/null 2>&1 && strk prime; } || echo \"strk: state unavailable — run strk load (if load refuses a newer dump, upgrade strk); see .selftracked/dump.sql\"'"
+          }
+        ]
+      }
+    ]
+  },
+  "extraKnownMarketplaces": {
+    "selftracked": {
+      "source": {
+        "source": "github",
+        "repo": "Spoloborota/selftracked",
+        "ref": "stable",
+        "sparsePaths": [".claude-plugin", "plugin"]
+      }
+    }
+  },
+  "enabledPlugins": {
+    "selftracked@selftracked": true
+  }
+}

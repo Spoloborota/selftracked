@@ -20,18 +20,44 @@ import (
 // Comparing the generated file against the registry the binary actually
 // installs is what stops the next omission.
 func TestGeneratedPromptListsEveryVerb(t *testing.T) {
-	text, catalog := generatedPrompt(t)
-	var missing []string
-	for _, v := range catalog {
-		// A verb may appear bare (`prime`) or opening a signature
-		// (`create --title T …`); both start with a backtick + name.
-		if !strings.Contains(text, "`"+v.Name+"`") &&
-			!strings.Contains(text, "`"+v.Name+" ") {
-			missing = append(missing, v.Name)
+	for name, text := range contractCopies(t) {
+		_, catalog := generatedPrompt(t)
+		var missing []string
+		for _, v := range catalog {
+			// A verb may appear bare (`prime`) or opening a signature
+			// (`create --title T …`); both start with a backtick + name.
+			if !strings.Contains(text, "`"+v.Name+"`") &&
+				!strings.Contains(text, "`"+v.Name+" ") {
+				missing = append(missing, v.Name)
+			}
+		}
+		if len(missing) > 0 {
+			t.Fatalf("%s's verb catalog omits %v; fix the text", name, missing)
 		}
 	}
-	if len(missing) > 0 {
-		t.Fatalf("PROMPT.md's verb catalog omits %v; it is generated, so fix the template", missing)
+}
+
+// pluginReference is the plugin's copy of the agent contract, relative to
+// this package's directory: the copy an adopter of the plugin reads (spec
+// §9, "the agent contract"; amendment the-tracker-arrives-as-a-plugin).
+const pluginReference = "../../plugin/skills/selftracked/references/PROMPT.md"
+
+// contractCopies returns every copy of the agent contract this repository
+// ships, by name: the scaffold's generated PROMPT.md (until the scaffold
+// retires it) and the plugin's reference document. Both are held to the
+// registry: a verb missing from either is the omission the pre-publication
+// audit found once. The plugin copy is read BEFORE generatedPrompt chdirs
+// into its temp dir, so the relative path resolves from the package.
+func contractCopies(t *testing.T) map[string]string {
+	t.Helper()
+	data, err := os.ReadFile(pluginReference)
+	if err != nil {
+		t.Fatalf("the plugin's reference copy of the contract is unreadable: %v", err)
+	}
+	generated, _ := generatedPrompt(t)
+	return map[string]string{
+		"the generated PROMPT.md":           generated,
+		"the plugin's references/PROMPT.md": string(data),
 	}
 }
 
@@ -57,7 +83,14 @@ func TestGeneratedPromptListsEveryVerb(t *testing.T) {
 // a longer form it prefixes (`link archive …` under `link`). It proves that
 // nothing is missing, not that each signature is spelled right.
 func TestGeneratedPromptListsEverySubAndFlag(t *testing.T) {
-	text, catalog := generatedPrompt(t)
+	for name, text := range contractCopies(t) {
+		t.Run(name, func(t *testing.T) { checkSubsAndFlags(t, name, text) })
+	}
+}
+
+func checkSubsAndFlags(t *testing.T, name, text string) {
+	t.Helper()
+	_, catalog := generatedPrompt(t)
 
 	// A span is found from its opening: a backtick, the command, then a
 	// space or the closing backtick. Pairing every backtick of the document
@@ -95,7 +128,7 @@ func TestGeneratedPromptListsEverySubAndFlag(t *testing.T) {
 			command := strings.TrimSpace(v.Name + " " + sub.Name)
 			mine := opened(command)
 			if len(mine) == 0 {
-				t.Errorf("PROMPT.md's catalog has no code span opening with %q; it is generated, so fix the template", command)
+				t.Errorf("%s's catalog has no code span opening with %q; fix the text", name, command)
 				continue
 			}
 			listed := map[string]bool{}
@@ -111,7 +144,7 @@ func TestGeneratedPromptListsEverySubAndFlag(t *testing.T) {
 			sub.Flags(fs)
 			fs.VisitAll(func(f *flag.Flag) {
 				if !listed[f.Name] && !strings.HasPrefix(f.Usage, "retired") {
-					t.Errorf("PROMPT.md's catalog lists %q without --%s; it is generated, so fix the template", command, f.Name)
+					t.Errorf("%s's catalog lists %q without --%s; fix the text", name, command, f.Name)
 				}
 			})
 		}

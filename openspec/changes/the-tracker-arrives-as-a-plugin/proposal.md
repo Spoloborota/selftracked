@@ -59,7 +59,11 @@ seeding the class roots, under `.selftracked/`, so a fresh `init` stays
 stage's alternative — and the re-homed preserved-names paragraph drafted at
 application; stage 5's offer of the class documents added by
 `the-layout-stage-offers-the-class-documents` (light) in the same commit.
-Edit 8 and §16's settings-fence step ride task **#382**'s commit.
+Edit 8 and §16's settings-fence step applied 2026-10-03 at revision 3.167
+with the plugin directory (task **#382**): the guard paragraph's closing
+sentences about `init --force` preserving a settings file were re-worded to
+the settings stage, since `init` no longer writes one. Every edit of this
+proposal is now applied.
 
 ## Why the spec is incomplete as written
 

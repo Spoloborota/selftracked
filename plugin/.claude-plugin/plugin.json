@@ -1,0 +1,14 @@
+{
+  "name": "selftracked",
+  "displayName": "selftracked",
+  "version": "0.1.0",
+  "description": "Local-first work tracking for small AI-agent crews: a SQLite tracker with a fixed verb set, a git-tracked deterministic dump, and the working loop its agents follow. Carries the session hook, the working-loop skill and the adoption skill; the strk binary is installed separately and must match the version this plugin pins.",
+  "keywords": ["tracker", "backlog", "agents", "sqlite", "local-first"],
+  "author": {
+    "name": "Spoloborota"
+  },
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/Spoloborota/selftracked",
+  "repository": "https://github.com/Spoloborota/selftracked",
+  "defaultEnabled": false
+}

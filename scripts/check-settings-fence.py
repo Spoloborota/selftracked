@@ -82,6 +82,10 @@ import sys
 
 NAME = "check-settings-fence"
 
+# Marks a body extract() took from a `sh` fence: the caller compares the rest
+# as a string value instead of decoding it.
+SH_BODY = "\0sh:"
+
 # The guarded members, as data: the document, the lead-in marker that locates
 # the block inside it, the dotted member path compared after decoding, then
 # the template and the golden the block must agree with. Guarding one more
@@ -93,7 +97,15 @@ NAME = "check-settings-fence"
 # of this shape carries a pipe. A row whose field count is not five is refused
 # below, so a marker that ever did contain one fails loudly rather than
 # silently comparing the wrong block.
-MEMBERS = """docs/v0-spec.md|### 11.1 SessionStart hook + `prime` contract|hooks.SessionStart|internal/scaffold/templates/claude_settings.json|internal/scaffold/testdata/golden/.claude/settings.json
+# Since amendment the-tracker-arrives-as-a-plugin the copies an adopter runs
+# are the plugin's (plugin/hooks/hooks.json): §11.1 quotes the plugin's
+# SessionStart command as a `sh` fence, compared with the command string at
+# a dotted path that indexes into the member's lists; §11.4's two members are
+# compared plugin<->document and plugin<->scaffold template, the template's
+# own golden leg staying until the scaffold retires the template.
+MEMBERS = """docs/v0-spec.md|### 11.1 SessionStart hook + `prime` contract|hooks.SessionStart.0.hooks.0.command|plugin/hooks/hooks.json|plugin/hooks/hooks.json
+docs/v0-spec.md|### 11.4 Correlation hooks|hooks.PreToolUse|plugin/hooks/hooks.json|internal/scaffold/templates/claude_settings.json
+docs/v0-spec.md|### 11.4 Correlation hooks|hooks.PermissionRequest|plugin/hooks/hooks.json|internal/scaffold/templates/claude_settings.json
 docs/v0-spec.md|### 11.4 Correlation hooks|hooks.PreToolUse|internal/scaffold/templates/claude_settings.json|internal/scaffold/testdata/golden/.claude/settings.json
 docs/v0-spec.md|### 11.4 Correlation hooks|hooks.PermissionRequest|internal/scaffold/templates/claude_settings.json|internal/scaffold/testdata/golden/.claude/settings.json"""
 
@@ -190,20 +202,39 @@ def extract(lines, marker):
         index += 1
     if index >= total or not lines[index].startswith("```"):
         return None, "nofence"
+    language = lines[index][3:].strip()
     index += 1
     body = []
     while index < total:
         if lines[index].rstrip(" \t") == "```":
-            return "".join(line + "\n" for line in body), None
+            text = "".join(line + "\n" for line in body)
+            # A `sh` fence quotes one command line, compared as the string
+            # value the member path selects (§11.1 since the plugin
+            # amendment); every other fence is decoded as JSON by the caller.
+            if language == "sh":
+                return SH_BODY + text.strip(), None
+            return text, None
         body.append(lines[index])
         index += 1
     return None, "unclosed"
 
 
 def select(value, member):
-    """Walk the dotted member path. Returns (found, value, missing segment)."""
+    """Walk the dotted member path. Returns (found, value, missing segment).
+
+    A segment that is all digits indexes a list when the current value is a
+    list (§11.1's row reaches the command string inside the SessionStart
+    member's arrays); on a dict it is an ordinary key, which is what the
+    fixture's synthesized objects carry.
+    """
     current = value
     for segment in member.split("."):
+        if isinstance(current, list) and segment.isdigit():
+            index = int(segment)
+            if index >= len(current):
+                return False, None, segment
+            current = current[index]
+            continue
         if not isinstance(current, dict) or segment not in current:
             return False, None, segment
         current = current[segment]
@@ -299,8 +330,15 @@ def compare_row(root, doc, marker, member, template, golden):
         return False
 
     values = {}
+    doc_is_command = body.startswith(SH_BODY)
     try:
-        values[doc] = json.loads(body)
+        if doc_is_command:
+            # A `sh` fence: the quoted command line IS the value the member
+            # path selects in the other copies (a JSON string there), so the
+            # document's copy is taken as already selected below.
+            values[doc] = body[len(SH_BODY):]
+        else:
+            values[doc] = json.loads(body)
     except json.JSONDecodeError as exc:
         fail(f"the fenced block in {doc} is not valid JSON: {exc}")
         return False
@@ -321,6 +359,9 @@ def compare_row(root, doc, marker, member, template, golden):
     selected = {}
     absent = False
     for relative in (doc, template, golden):
+        if relative == doc and doc_is_command:
+            selected[relative] = values[relative]
+            continue
         found, value, segment = select(values[relative], member)
         if not found:
             fail(f"the member {member} is absent from {relative}: no '{segment}' there")

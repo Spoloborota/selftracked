@@ -1,0 +1,36 @@
+#!/bin/sh
+# strk shim, shipped inside the selftracked Claude Code plugin
+# (specification section 11: the fail-open shim).
+#
+# Reached only by path from the plugin's own hooks and scripts — the plugin
+# has no bin/ directory and nothing is on PATH under this name. It resolves
+# the strk binary on PATH and nowhere else, and it NEVER fails its caller:
+# with no binary it prints one install line on stderr, nothing on stdout,
+# and exits 0, so a hook that runs through it keeps the hook protocol
+# intact.
+set -u
+
+# This file's own physical path, so a `strk` on PATH that IS this shim (a
+# copy someone placed in a PATH directory) cannot re-enter itself forever.
+self=$0
+case $self in
+  */*) ;;
+  *) self=./$self ;;
+esac
+self_dir=$(CDPATH= cd -- "${self%/*}" 2>/dev/null && pwd -P) || self_dir=
+self_real=$self_dir/${self##*/}
+
+real=
+cand=$(command -v strk 2>/dev/null) || cand=
+if [ -n "$cand" ] && [ -f "$cand" ] && [ -x "$cand" ]; then
+  d=$(CDPATH= cd -- "$(dirname -- "$cand")" 2>/dev/null && pwd -P) || d=
+  p=$d/$(basename -- "$cand")
+  [ "$p" = "$self_real" ] || real=$p
+fi
+
+if [ -z "$real" ]; then
+  echo 'selftracked: no strk binary on PATH; run /selftracked:init-tracker and take stage 3 (Binary) to install the version this plugin pins. Command skipped.' >&2
+  exit 0
+fi
+
+exec "$real" "$@"

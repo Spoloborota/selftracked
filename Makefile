@@ -149,6 +149,11 @@ check-settings-fence: ## Fail when a settings member section 11.1 or 11.4 quotes
 	./scripts/check-settings-fence-fixture.sh
 	python3 scripts/check-settings-fence.py
 
+.PHONY: check-plugin
+check-plugin: ## Fail when the plugin's manifests, shim, session script or skill descriptions break section 16's plugin gates
+	./scripts/check-plugin-fixture.sh
+	./scripts/check-plugin.sh
+
 # The fixture first, then the check, for the reason above. This gate holds
 # the SQL section 5 quotes to internal/schema/ddl.sql, the file that calls
 # itself verbatim from it: comments are removed, because the file's are
@@ -195,7 +200,7 @@ probe-gofix: ## Re-prove the undocumented `go fix -diff` exit-code behaviour
 # SessionStart hook run bin/strk off PATH, and a gates run is the
 # natural moment the working binary must match the code it just proved.
 .PHONY: gates
-gates: build vet test lint fix-check vuln check-pins check-copies check-hook-fence check-settings-fence check-schema-fence check-doc-links check-test-design test-e2e binaries ## Everything a stage close needs
+gates: build vet test lint fix-check vuln check-pins check-copies check-hook-fence check-settings-fence check-schema-fence check-plugin check-doc-links check-test-design test-e2e binaries ## Everything a stage close needs
 
 .PHONY: clean
 clean: ## Remove build output

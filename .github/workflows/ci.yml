@@ -53,6 +53,15 @@ jobs:
       # `test` sets CGO_ENABLED=1 inline for the race detector (the repo is
       # otherwise cgo-free), which is why the workflow `env:` above keeps
       # CGO_ENABLED at "0" unchanged.
+      # The plugin gate (`check-plugin`, spec section 16) runs
+      # `claude plugin validate --strict` when the Claude Code CLI is on PATH
+      # and says "NOT run" otherwise; the merge-gating run must have it, so
+      # it is installed here, pinned to the version this repository's gates
+      # were last verified against (2.1.281 is the first that accepts
+      # directory-listing fields under --strict).
+      - name: install the Claude Code CLI for the plugin gate
+        run: npm install -g @anthropic-ai/claude-code@2.1.288
+
       - name: gates
         run: make gates
 

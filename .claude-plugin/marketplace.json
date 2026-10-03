@@ -1,0 +1,16 @@
+{
+  "name": "selftracked",
+  "owner": {
+    "name": "Spoloborota"
+  },
+  "description": "The selftracked marketplace: one plugin, the integration layer of the selftracked tracker for Claude Code.",
+  "plugins": [
+    {
+      "name": "selftracked",
+      "source": "./plugin",
+      "description": "Local-first work tracking for small AI-agent crews: a SQLite tracker with a fixed verb set, a git-tracked deterministic dump, and the working loop its agents follow. Adds /selftracked:init-tracker to adopt a repository and /selftracked:selftracked for the working loop, and prints the tracker's state into every session of a repository that enabled it. The strk binary is installed separately.",
+      "category": "productivity",
+      "tags": ["tracker", "backlog", "agents", "sqlite", "local-first"]
+    }
+  ]
+}
