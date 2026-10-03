@@ -81,7 +81,7 @@ live verification of task **#257**)
 Accepted — a measured fact of the harness, not a design choice; applied
 2026-10-03 as revision 3.171 by the commit that carries this proposal.
 Size class: light. Review tier under `.claude/critic-lenses.md` §0: LIGHT,
-held with story S3's round (task **#386**). An independent verifier
+held with story S3's round (task **#386**) — round held: `docs/research/2026-10-03-386-critic-round-outcome.md`. An independent verifier
 re-derived it on 2026-10-03.
 
 ## Ratification

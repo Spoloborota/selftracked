@@ -295,7 +295,7 @@ gap (`the-plugin-pins-the-binary-it-was-released-with`, §11, §11.1, §11.4,
 Accepted — the rulings it encodes precede the draft (task #406, 2026-10-02);
 applied 2026-10-03 as revision 3.168 — see the applying commit. Size class: full. Review tier under
 `.claude/critic-lenses.md` §0: FULL (a hook on every Bash call is on the
-security boundary), held with story S3's round (task **#386**). An
+security boundary), held with story S3's round (task **#386**) — round held: `docs/research/2026-10-03-386-critic-round-outcome.md`. An
 independent verifier re-derived this text against the rulings and Q-A1 on
 2026-10-03 (FAIL on a first pass, then PASS after its findings were fixed).
 

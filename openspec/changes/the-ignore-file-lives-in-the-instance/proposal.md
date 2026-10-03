@@ -229,7 +229,7 @@ predicate and its applying work touches code, which `openspec/README.md`
 rules out of the light class (under the 16,384-byte cap). Review tier per
 `.claude/critic-lenses.md` §0: MEDIUM, round replaced by the sweep of rule
 (a); class = normative contract text. The code is FULL class and rides
-the implementation round of story S3 (#386).
+the implementation round of story S3 (#386) — round held: `docs/research/2026-10-03-386-critic-round-outcome.md`.
 
 ## Ratification
 

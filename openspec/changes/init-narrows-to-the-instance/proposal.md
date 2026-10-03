@@ -253,7 +253,7 @@ narrowed `init`, 2026-09-06; finding 13's path-scoped deny, 2026-10-03,
 task #424); applied 2026-10-03 as revision 3.169 — see the applying
 commit. Size class: full. Review tier under `.claude/critic-lenses.md` §0:
 MEDIUM (a verify rule's predicate and two gate contracts; no hook text),
-held with story S3's round (task **#386**). An independent verifier
+held with story S3's round (task **#386**) — round held: `docs/research/2026-10-03-386-critic-round-outcome.md`. An independent verifier
 re-derived this text and the code against the rulings on 2026-10-03 (PASS;
 five minor findings on stale prose fixed before the applying commit).
 

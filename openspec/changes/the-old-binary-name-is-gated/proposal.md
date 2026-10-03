@@ -103,7 +103,7 @@ of 2026-09-03 and `the-env-vars-follow-the-binary-rename`) on the plan the
 owner accepted (step 4 of the S3 application plan); applied 2026-10-03 as
 revision 3.170 by the commit that carries this proposal. Size class: full.
 Review tier under `.claude/critic-lenses.md` §0: LIGHT (a repository gate
-over text; no hook, no verb), held with story S3's round (task **#386**).
+over text; no hook, no verb), held with story S3's round (task **#386**) — round held: `docs/research/2026-10-03-386-critic-round-outcome.md`.
 An independent verifier re-derived the gate and this text on 2026-10-03:
 FAIL on the first pass (a code-span and flag-prefix hole), PASS on the
 widened pattern.

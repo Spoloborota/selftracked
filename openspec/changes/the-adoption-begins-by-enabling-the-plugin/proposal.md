@@ -215,7 +215,8 @@ Size class: full. Review tier under
 `.claude/critic-lenses.md` §0: FULL, held with story S3's round (task
 **#386**) as the plugin proposal's own status provides for each part as
 it lands; an independent verifier re-derived every Before block and
-every clause against the rulings before the commit.
+every clause against the rulings before the commit. Round held:
+`docs/research/2026-10-03-386-critic-round-outcome.md`.
 
 ## Ratification
 

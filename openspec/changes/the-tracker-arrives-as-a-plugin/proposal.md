@@ -65,7 +65,7 @@ sentences about `init --force` preserving a settings file were re-worded to
 the settings stage, since `init` no longer writes one. Every edit of this
 proposal is now applied, and so are its riders, the staged-adoption ones
 included (the README, the migration guide and the test design's revision
-102, task **#384**).
+102, task **#384**). Round held for Edits 2-5 and 7-11 and the plugin, init and rider commits (task **#386**): `docs/research/2026-10-03-386-critic-round-outcome.md`.
 
 ## Why the spec is incomplete as written
 
