@@ -61,9 +61,10 @@ that — small, offline, and honest about what it has and has not verified.
   standing rule and `prime`'s state as plain text, and a fail-open shim; it is
   enabled per repository and pins the exact binary version it was released
   with (spec §11). Nothing of yours is written without a question and a diff.
-- **Colocation posture.** `strk init` writes inside `.selftracked/` and
-  nothing else. On a repository with existing hooks the adoption's git-hook
-  stage chains rather than replaces; your gates stay authoritative. Adopting
+- **Colocation posture.** `strk init` writes inside `.selftracked/` and,
+  at this version, `STATE.md` at the repository root, and nothing else. On
+  a repository with existing hooks the adoption's git-hook stage chains
+  rather than replaces; your gates stay authoritative. Adopting
   is a directory; leaving is described under "Uninstall".
 - **Readable on demand, quiet in review.** The dump is a text file a human
   can read in a pull request, but every tracker write rewrites its header

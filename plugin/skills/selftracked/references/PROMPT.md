@@ -21,12 +21,15 @@ Windows the hooks run under Git-for-Windows' `sh` and CI covers only
 the dump's byte-determinism there — a stated limitation (spec §9); the
 plugin's own hooks and scripts are not supported on Windows at all.
 
-When it is not on `PATH`, one invocation still works. It is given
+When it is not on `PATH`, two invocations still work. Each is given
 here **as a shape, never as a literal path**, because this file ships
 identically to every adopter, so a path from one machine is wrong on every
 other — and selftracked's own verbs never write hostnames, usernames, or
 absolute paths into a file the repository tracks:
 
+- **A repo-local build output** — a `strk` that a build inside this
+  repository wrote, called by its path relative to the repository root.
+  It exists only where the repository builds selftracked from source.
 - **An absolute install path** — the binary wherever it was installed,
   called in full. Type it at the call site: it names one machine, so it
   belongs in neither this file, nor a commit message, nor a tracker row.

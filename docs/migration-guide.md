@@ -18,7 +18,8 @@ layout. Adoption is **staged** (spec §9): the Claude Code plugin's
 `/selftracked:init-tracker` skill conducts nine stages — enable, detect,
 binary, `strk init`, layout, instructions, settings, git hooks, verify and
 record — and every write to a file you own is a question, then a diff, then
-a write. `strk init` itself writes inside `.selftracked/` and nothing else:
+a write. `strk init` itself writes inside `.selftracked/` and, at this
+version, `STATE.md` at the repository root, and nothing else:
 the database, the tracked dump, the generated git hooks, the instance's own
 ignore file (your root `.gitignore` is not touched) and the seeded class
 roots, all under the instance; the layout stage maps a root into the

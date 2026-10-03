@@ -63,8 +63,22 @@ binary version it was released with; a mismatch in either direction stops
 - **A fail-open `strk` shim** (`scripts/strk-shim`) — reached by the plugin's
   own hooks by path, never on `PATH`; it resolves the binary on `PATH` and,
   finding none, prints one line naming the adoption skill and exits 0.
+- **A version gate** (`scripts/pre-tool-use.sh`, the specification's section
+  11.5) — on every Bash call in a repository that enabled the plugin and
+  carries `.selftracked/`, it refuses the call while the `strk` on `PATH`
+  reports a release version other than the one this plugin pins (see
+  Limitations).
 - **The correlation hooks** of the specification's section 11.4, inert until
-  their switch is on.
+  their switch is on: `STRK_CORRELATION=1` (exactly `1`) in the environment
+  Claude Code gives its hooks — per machine, in a shell profile or the `env`
+  key of your user settings (a committed project `env` applies once the
+  folder is trusted) — or, per repository, the marker written by
+  `strk telemetry correlation on`, which also prints the full recipe. Two
+  caveats: an exact allow rule such as `Bash(strk list)` stops matching a
+  rewritten command and prompts (or refuses in print mode), while
+  `Bash(strk *)` and `Bash(strk <verb> *)` keep matching; and keep one
+  installed copy of the plugin, since two copies count each permission
+  request twice.
 
 ## What the plugin does not carry
 
@@ -78,7 +92,7 @@ binary version it was released with; a mismatch in either direction stops
 - **`core.hooksPath`.** Git hook activation is per clone; nothing can ship it.
   Every teammate runs stage 8 once.
 - **Any file in your repository.** Only `strk init` writes, and only inside
-  `.selftracked/`.
+  `.selftracked/` — plus, at this version, `STATE.md` at the repository root.
 
 ## What runs on your machine
 
@@ -88,9 +102,10 @@ wait for a workspace-trust dialog once the repository enabled it:
 | Member | Command | When |
 |---|---|---|
 | `SessionStart` | `sh "${CLAUDE_PLUGIN_ROOT}/scripts/session-start.sh"` | every session start, resume, clear and compact |
-| `PreToolUse` (Bash, `if: Bash(strk *)`) | `strk telemetry hook` | before each `strk` command the agent runs; rewrites it only when correlation is on |
+| `PreToolUse` (Bash) | `sh "${CLAUDE_PLUGIN_ROOT}/scripts/pre-tool-use.sh"` | before every Bash call the agent runs: the version gate first, then, for a `strk` command on a passing gate, `strk telemetry hook`, which rewrites it only when correlation is on |
 | `PermissionRequest` (Bash, `if: Bash(strk *)`) | `strk telemetry hook` | on a permission prompt for a `strk` command; counts, decides nothing |
 | the shim | `scripts/strk-shim` | called by the session script; runs the `strk` on your `PATH` |
+| runnable criteria (`$ …`) carried by the tracked dump, changed by whoever commits to the dump | each criterion's command, through `sh -c` | when `strk criteria check` or `strk epic close` runs them |
 
 The session script reads `.claude/settings.json` (to defer to a hook the
 repository committed itself), runs `git rev-parse` and reads the active
