@@ -375,9 +375,11 @@ loses the count. *Recommendation:* (B); full class.
   reference pass after the round (#427, the scaffold card of the
   entity-state reference shrinks to what `init` still writes) is the
   natural place.
-- **The installed plugin copy** was not refreshed by the round (the
-  running session's hooks come from it); `claude plugin update
-  selftracked@selftracked` is the step that follows.
+- **The installed plugin copy** (corrected the same day): this item
+  said the running session's hooks come from the cached copy and named
+  `claude plugin update selftracked@selftracked` as the next step. Both
+  are wrong; the probes are in
+  `docs/research/2026-10-03-plugin-update-needs-a-version-change.md`.
 
 ## Gates
 
