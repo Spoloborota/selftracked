@@ -364,6 +364,51 @@ func TestGateRefusesWithoutATransformChain(t *testing.T) {
 	}
 }
 
+// TestGateNamesTheRepairForAnEmptyDatabase: a database file of zero bytes
+// is what an unfinished init or load leaves. The refusal keeps its code and
+// names the repair — init when there is no dump to rebuild from, and the
+// runnable load --force, as the hint too, when there is one. A file with
+// content keeps the general message: it may be another application's.
+func TestGateNamesTheRepairForAnEmptyDatabase(t *testing.T) {
+	inst := newInstance(t)
+	dbPath := filepath.Join(inst, dbFile)
+	if err := os.Truncate(dbPath, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := Gate(context.Background(), inst, Mode{})
+	var coded *cli.CodedError
+	if !errors.As(err, &coded) {
+		t.Fatalf("expected a CodedError, got %v", err)
+	}
+	if coded.Code != "no-transform" || coded.Status != 2 {
+		t.Fatalf("code=%s status=%d, want no-transform/2", coded.Code, coded.Status)
+	}
+	if !strings.Contains(coded.Message, "is empty (zero bytes)") ||
+		!strings.Contains(coded.Message, "strk load --force") || coded.Hint != "strk load --force" {
+		t.Fatalf("with a dump beside it the refusal must name load --force, as the hint too; got %q, hint %q",
+			coded.Message, coded.Hint)
+	}
+
+	if err := os.Remove(filepath.Join(inst, dumpFile)); err != nil {
+		t.Fatal(err)
+	}
+	_, err = Gate(context.Background(), inst, Mode{})
+	if !errors.As(err, &coded) {
+		t.Fatalf("expected a CodedError, got %v", err)
+	}
+	if coded.Code != "no-transform" || !strings.Contains(coded.Message, "remove the file and run strk init") ||
+		coded.Hint != "" {
+		t.Fatalf("with no dump the refusal must name removing the file and init, with no hint; got %q, hint %q",
+			coded.Message, coded.Hint)
+	}
+
+	// load's mode skips the comparison, so load --force stays reachable.
+	if _, err := Gate(context.Background(), inst, Mode{SkipMigration: true}); err != nil {
+		t.Fatalf("load's mode must pass the gate over an empty database: %v", err)
+	}
+}
+
 func TestGateRefusesAnInterruptedMigration(t *testing.T) {
 	inst := newInstance(t)
 	execOnDB(t, inst, `PRAGMA user_version = -1`)

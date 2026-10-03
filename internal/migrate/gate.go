@@ -72,8 +72,24 @@ type Result struct {
 	Healed   bool
 }
 
-func refuse(code, format string, args ...any) error {
+func refuse(code, format string, args ...any) *cli.CodedError {
 	return &cli.CodedError{Code: code, Message: fmt.Sprintf(format, args...), Status: infra}
+}
+
+// refuseEmpty is the no-transform refusal for a database file of zero
+// bytes: what an init or a load leaves when it stops between creating the
+// file and committing the schema. The file holds nothing, so the message
+// can name the repair, which the general no-transform message cannot: a
+// file with content may be another application's. Which repair depends on
+// whether a tracked dump is there to rebuild from; only that one is a
+// runnable strk command and so a hint (§6.1).
+func refuseEmpty(dir string) error {
+	const empty = "the database file " + dbFile + " is empty (zero bytes), as an unfinished init or load leaves it — "
+	if _, err := os.Stat(filepath.Join(dir, dumpFile)); err == nil {
+		return refuse("no-transform", empty+"strk load --force rebuilds it from the tracked dump").
+			WithHint("strk load --force")
+	}
+	return refuse("no-transform", empty+"remove the file and run strk init")
 }
 
 const interruptedMessage = "a schema migration here was interrupted or is completing in another process — " +
@@ -99,9 +115,13 @@ func Gate(ctx context.Context, dir string, mode Mode) (Result, error) {
 	}
 
 	dbPath := filepath.Join(dir, dbFile)
-	if _, statErr := os.Stat(dbPath); statErr != nil {
+	info, statErr := os.Stat(dbPath)
+	if statErr != nil {
 		//nolint:nilerr // no database to gate is a pass: init and load own that state
 		return Result{}, nil
+	}
+	if info.Mode().IsRegular() && info.Size() == 0 {
+		return Result{}, refuseEmpty(dir)
 	}
 	uv, err := readUserVersion(ctx, dbPath)
 	if err != nil {
