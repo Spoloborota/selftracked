@@ -109,14 +109,15 @@ released with. In the repository you want tracked:
 ```sh
 claude plugin marketplace add Spoloborota/selftracked#stable --sparse .claude-plugin plugin
 claude plugin install selftracked@selftracked --scope project
+claude plugin enable selftracked@selftracked --scope project
 go install github.com/Spoloborota/selftracked/cmd/strk@vX.Y.Z   # the version stable names
 ```
 
 Then, inside a Claude Code session in that repository, run
 `/selftracked:init-tracker`: nine stages — enable, detect, binary, `strk
 init`, layout, instructions, settings, git hooks, verify and record — each
-write to a file you own shown as a diff first. A collaborator runs the same
-install once in their clone, or receives it through the team-enable fragment
+write to a file you own shown as a diff first. A collaborator runs both commands
+once in their clone, or receives the setting through the team-enable fragment
 the adoption offers. The plugin's own README (`plugin/README.md`) carries the
 update order (binary first, then `claude plugin update
 selftracked@selftracked`, then a new session), the rollback limits and the

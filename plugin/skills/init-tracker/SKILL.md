@@ -47,11 +47,13 @@ in a terminal, outside this session:
 ```sh
 claude plugin marketplace add Spoloborota/selftracked#stable --sparse .claude-plugin plugin
 claude plugin install selftracked@selftracked --scope project
+claude plugin enable selftracked@selftracked --scope project
 ```
 
-A user-scope install activates nothing: the plugin's manifest sets
-`defaultEnabled` to false. A collaborator runs the same install once in their
-clone, or receives it through the team-enable fragment of stage 7.
+An install alone activates nothing, at any scope: the plugin's manifest sets
+`defaultEnabled` to false, and the enable is the second command. A
+collaborator runs both once in their clone, or receives the setting through
+the team-enable fragment of stage 7.
 
 ---
 

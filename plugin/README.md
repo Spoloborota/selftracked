@@ -14,20 +14,22 @@ read the repository.
 ## Install
 
 The plugin is enabled **per repository**, never for the user: its manifest
-sets `defaultEnabled` to false, so a user-scope install activates nothing. In
-the repository you want tracked:
+sets `defaultEnabled` to false, so an install alone, at any scope, activates
+nothing — the enable is a second command. In the repository you want
+tracked:
 
 ```sh
 claude plugin marketplace add Spoloborota/selftracked#stable --sparse .claude-plugin plugin
 claude plugin install selftracked@selftracked --scope project
+claude plugin enable selftracked@selftracked --scope project
 go install github.com/Spoloborota/selftracked/cmd/strk@vX.Y.Z   # the version stable names
 ```
 
 Then, inside a Claude Code session in that repository, run
 `/selftracked:init-tracker`: it checks the binary, creates the tracker, and
-asks before touching any file you own. A collaborator runs the same install
-once in their clone, or receives it through the team-enable fragment the
-adoption offers.
+asks before touching any file you own. A collaborator runs both commands
+once in their clone, or receives the setting through the team-enable
+fragment the adoption offers.
 
 **Versions.** The plugin and the binary carry one version. A release is one
 tag `vX.Y.Z`; the `stable` branch is moved to it by hand after the release

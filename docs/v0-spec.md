@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.170 — for owner review.**
+Status: **DRAFT, revision 3.171 — for owner review.**
 
 ## Revision history
 
@@ -1913,7 +1913,10 @@ installed file it leaves unguarded (`init-narrows-to-the-instance`, §7,
 step, the mechanical form of §6.1's rename sentence
 (`the-old-binary-name-is-gated`, §16; epic `plugin-implementation`, story
 S3, task **#320**)
-(rev 3.170) → this revision.
+(rev 3.170) → enabling takes two commands: stage 1 names the `enable` that
+follows the project-scope install (`enabling-takes-two-commands`, §9, §11;
+live verification of task **#257**)
+(rev 3.171) → this revision.
 
 ## Markers and provenance
 
@@ -4235,10 +4238,13 @@ The stages are a **closed set**, in this order:
 
 1. **Enable** — the adopter enables the plugin in this repository and
    nowhere else: `claude plugin install selftracked@selftracked --scope
+   project`, then `claude plugin enable selftracked@selftracked --scope
    project` (or the `/plugin` menu), the marketplace having been added at
    its `stable` ref (§11). The manifest sets `defaultEnabled` to false, so
-   a user-scope install activates nothing; a collaborator runs the same
-   install once in their clone. This is the one stage the adoption skill
+   an install alone, at any scope, activates nothing — the enable is the
+   second command, and the team-enable fragment (stage 7) carries the
+   same setting for collaborators; a collaborator without it runs both
+   commands once in their clone. This is the one stage the adoption skill
    does not conduct, because the skill arrives with it; every later stage
    presupposes it.
 2. **Detect** — `strk verify`'s install partition (task **#232**) plus the
@@ -4654,7 +4660,8 @@ project's own repository is a single-plugin marketplace: a
 `.claude-plugin/marketplace.json` at its root names one plugin, whose source
 is the `plugin/` directory. **The plugin is enabled per repository, never
 for the user**: its manifest sets `defaultEnabled` to false, adoption begins
-with a project-scope install (§9, stage 1), and its hooks therefore never
+with a project-scope install and enable (§9, stage 1), and its hooks
+therefore never
 run in a repository that did not enable them; the session hook's silence in
 an untracked repository (§11.1) is the guard behind that rule, not the rule.
 **The plugin's members are a closed list**, extended only by amendment: the
