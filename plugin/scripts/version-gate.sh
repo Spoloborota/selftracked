@@ -1,25 +1,33 @@
 #!/bin/sh
 # The version gate of the selftracked plugin (specification section 11.5).
 #
-# Sourced by the plugin's own scripts; never run by the agent. It sets:
+# Sourced by the plugin's own scripts; never run by the agent. They call
+# `gate_eval "$root"` with the plugin directory they resolved
+# (CLAUDE_PLUGIN_ROOT, or their own location when it is unset), whose
+# manifest holds the pin; the working directory is never read for it.
+# gate_eval sets:
 #   GATE_PIN    the version the plugin manifest declares (the pin)
 #   GATE_BIN    the version the strk on PATH reports, without "strk " and a leading v
+#               (empty when that line fails the character test)
 #   GATE_PATH   where that strk is
 #   GATE_STATE  absent | green | red | unstamped
 # and prints nothing. String equality decides; there is no ordering.
 gate_eval() {
-  GATE_PIN=$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' "${CLAUDE_PLUGIN_ROOT:-.}/.claude-plugin/plugin.json" 2>/dev/null | head -n 1)
+  GATE_PIN=$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' "${1:-}/.claude-plugin/plugin.json" 2>/dev/null | head -n 1)
   GATE_PATH=$(command -v strk 2>/dev/null) || GATE_PATH=
   GATE_BIN=
   GATE_STATE=absent
   # A pin that cannot be read is a fault of the gate: it refuses nothing.
   [ -n "$GATE_PIN" ] || return 0
   [ -n "$GATE_PATH" ] || return 0
-  GATE_BIN=$(strk --version 2>/dev/null | head -n 1) || GATE_BIN=
+  # The gate's own call is hook traffic (section 6.1), journalled as such.
+  GATE_BIN=$(STRK_CALLER=hook strk --version 2>/dev/null | head -n 1) || GATE_BIN=
   GATE_BIN=${GATE_BIN#strk }
   GATE_BIN=${GATE_BIN#v}
+  # A line that fails the character test is no version: it is dropped, so
+  # it never reaches the notice, which then says the binary reports none.
   case $GATE_BIN in
-    *[!0-9A-Za-z.+-]*|"") GATE_STATE=unstamped; return 0 ;;
+    *[!0-9A-Za-z.+-]*|"") GATE_BIN=; GATE_STATE=unstamped; return 0 ;;
   esac
   # release-shaped: X.Y.Z or X.Y.Z-rc.N (digits only in X, Y, Z, N)
   if printf '%s' "$GATE_BIN" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$'; then

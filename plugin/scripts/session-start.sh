@@ -34,9 +34,12 @@ fi
 
 # --- 2. The version gate (section 11.5): on red, the refusal and nothing
 #        else; an unstamped build gets its one notice line and goes on.
-[ -f "$root/scripts/version-gate.sh" ] || exit 0
+# `.` of a missing, unreadable or unparsable file ends a POSIX shell with a
+# non-zero status, which drops this hook's output; the library is sourced in
+# a subshell first, and a fault there is the gate's: exit 0.
+( . "$root/scripts/version-gate.sh" ) >/dev/null 2>&1 || exit 0
 . "$root/scripts/version-gate.sh"
-gate_eval
+gate_eval "$root"
 case $GATE_STATE in
   red) gate_refusal; exit 0 ;;
   unstamped) gate_notice ;;
@@ -50,8 +53,31 @@ strk() { sh "$shim" "$@"; }
 # adoption's, or the plugin-free hook committed for cloud sessions) already
 # prints the rule and the state; printing them twice is noise.
 # The member, not the file: an allow rule such as Bash(strk prime*) also
-# mentions the words, so the match is anchored on a hook command string.
-if [ -f .claude/settings.json ] && grep -q '"command":[[:space:]]*"\([^"\\]\|\\.\)*strk prime' .claude/settings.json 2>/dev/null; then
+# mentions the words, and a statusLine or another event's hook may run strk
+# prime too, so only a "command" string inside the value of a "SessionStart"
+# member counts, found by a small JSON scan (awk; JSON whitespace may stand
+# on either side of a colon).
+if [ -f .claude/settings.json ] && awk '
+  { s = s $0 "\n" }
+  END {
+    n = length(s); depth = 0; ss = -1; kv = 0; hk = 0; found = 0
+    for (k = 1; k <= n; k++) {
+      c = substr(s, k, 1)
+      if (c == "\"") {
+        st = k + 1
+        for (k++; k <= n; k++) { c = substr(s, k, 1); if (c == "\\") k++; else if (c == "\"") break }
+        t = substr(s, st, k - st)
+        if (kv) { if (ss >= 0 && pk == "command" && index(t, "strk prime")) found = 1; kv = 0; hk = 0 }
+        else { hk = 1; lk = t }
+      } else if (c == ":") { kv = hk; pk = lk; hk = 0 }
+      else if (c == "{" || c == "[") {
+        if (kv && ss < 0 && pk == "SessionStart") ss = depth
+        depth++; kv = 0; hk = 0
+      } else if (c == "}" || c == "]") { depth--; if (depth == ss) ss = -1; kv = 0; hk = 0 }
+      else if (c != " " && c != "\t" && c != "\n" && c != "\r") { kv = 0; hk = 0 }
+    }
+    exit (found ? 0 : 1)
+  }' .claude/settings.json 2>/dev/null; then
   exit 0
 fi
 
@@ -69,7 +95,10 @@ STRK_CALLER=hook; export STRK_CALLER
 while IFS= read -r line || [ -n "$line" ]; do printf '%s\n' "$line"; done < "$root/hooks/rule.txt"
 
 # --- 6. Binary absent ----------------------------------------------------
-if ! command -v strk >/dev/null 2>&1 || ! strk --version >/dev/null 2>&1; then
+# The gate's lookup decides (GATE_PATH, made before the strk function
+# existed): `command -v strk` here finds that function, and the shim exits 0
+# with no binary, so neither can tell an absent binary.
+if [ -z "$GATE_PATH" ] || ! strk --version >/dev/null 2>&1; then
   echo "strk: this repository is tracked (.selftracked/ is present) but no strk binary is on PATH. Run /selftracked:init-tracker and take stage 3 (Binary) to install the version this plugin pins; the tracker's state is unavailable until then."
   exit 0
 fi
