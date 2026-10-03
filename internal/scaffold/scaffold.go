@@ -394,11 +394,18 @@ func (e *existsError) Error() string {
 
 // cloneError is init's refusal on a clone: a tracked dump with no local DB.
 // Re-initialising would discard the tracked state, so init points at load.
+// When the dump itself is damaged load refuses it too, and no verb repairs
+// a tracked file: the message names the git command that restores it, and
+// what that command discards, so the refusal is not a dead end. init does
+// not ask git whether the file is tracked; where it is not, the command
+// fails and changes nothing.
 type cloneError struct{ path string }
 
 func (e *cloneError) Error() string {
 	return "a tracked " + e.path + " is present but there is no local database; " +
-		"run strk load to rebuild it — init would discard the tracked state"
+		"run strk load to rebuild it — init would discard the tracked state; " +
+		"if load refuses the dump, git checkout -- " + e.path +
+		" restores its committed version (uncommitted edits to it are lost)"
 }
 
 // notRegularError is init's refusal to write the instance's ignore file
