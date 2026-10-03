@@ -6,7 +6,10 @@
 # marker not followed by a fence, a fence never closed, an undecodable body,
 # an undecodable side, an absent member and a missing side each exit
 # non-zero naming the failure, because a gate that cannot fail is
-# decoration.
+# decoration. A row whose member is a command string is also quoted in the
+# document as an `sh` fence, the shape §11.1's block takes: identity is
+# green and a one-byte divergence in that fence's body exits non-zero
+# naming the row.
 #
 # The gate reads a document, a template and a golden that live in the working
 # tree, so proving it fails must not mean corrupting one: a fixture killed
@@ -239,6 +242,8 @@ BFO_MEMBERS
 #   doubled   the lead-in line a second time, further down; the FIRST
 #             occurrence still opens a well-formed block, so a gate that
 #             counted occurrences only at extraction time would go green
+#   sh        the guarded block, well formed, opened as an `sh` fence
+#             instead of a `json` one (BODY_FILE then holds a command line)
 write_marker_section() {
   wms_out=$1
   wms_marker=$2
@@ -254,7 +259,10 @@ write_marker_section() {
     echo "A paragraph where the fenced block should be." >>"$wms_out"
     ;;
   *)
-    echo '```json' >>"$wms_out"
+    case "$wms_shape" in
+    sh) echo '```sh' >>"$wms_out" ;;
+    *) echo '```json' >>"$wms_out" ;;
+    esac
     cat "$wms_body" >>"$wms_out"
     case "$wms_shape" in
     unclosed) ;;
@@ -284,7 +292,8 @@ write_marker_section() {
 # block is appended only when SHAPE is not "unclosed": anything closing a
 # fence after a genuinely unclosed block would close it, defeating the test.
 # RAW_BODY, when set, is used verbatim as the target section's body instead
-# of a merged one — the undecodable-body assertion's hook.
+# of a merged one — the undecodable-body assertion's hook, and the sh
+# fence's command line.
 write_doc_multi() {
   wdm_out=$1
   wdm_doc=$2
@@ -646,4 +655,65 @@ done <<ROWS
 $rows
 ROWS
 
-echo "check-settings-fence-fixture: identity exits 0 across three indentations and two object orders and names its rows; a one-byte difference in the document's member value, the same difference in the other copy's, an absent lead-in marker, a doubled lead-in marker, a marker not followed by a fence, an unclosed fence, an undecodable body, an undecodable template, an undecodable golden, the member absent from each of the three copies and each of the three files missing in turn each exit non-zero naming the failure, on each of the $count guarded rows"
+# 9. The `sh` fence. A row whose member path ends at a command string (its
+# leaf is `command`) and whose marker quotes no other member may be quoted in
+# the document as an `sh` fence holding the command line itself, which the
+# gate compares, as a string, with the value the member path selects in the
+# other copies. Every such row gets that document: identity is green, a
+# one-byte divergence in the fence's body is red naming the row and the
+# planted byte, and a restore returns to green. A table with no such row
+# leaves this path unexercised, which is a failure of its own.
+sh_rows=0
+while IFS= read -r row; do
+  [ -n "$row" ] || continue
+  split_row "$row"
+  [ "${member##*.}" = command ] || continue
+  [ "$(members_for_marker "$doc" "$marker" | wc -l | tr -d ' ')" = 1 ] || continue
+  sh_rows=$((sh_rows + 1))
+
+  printf '%s\n' "$(member_value_ok "$member")" >"$work/.shbody"
+  RAW_BODY="$work/.shbody"
+  write_doc_multi "$work/$doc" "$doc" "$marker" sh
+  unset RAW_BODY
+  run_gate
+  if [ "$status" -ne 0 ]; then
+    fail "identity with $member quoted as an sh fence in $doc must exit 0, got $status:
+$out"
+  fi
+  if ! printf '%s\n' "$out" |
+    grep -qxF "check-settings-fence: $count guarded members identical across their copies"; then
+    fail "the gate went green on the sh fence in $doc without naming the $count guarded members:
+$out"
+  fi
+
+  printf '%s\n' "$(member_value_bad "$member")" >"$work/.shbody"
+  RAW_BODY="$work/.shbody"
+  write_doc_multi "$work/$doc" "$doc" "$marker" sh
+  unset RAW_BODY
+  run_gate
+  if [ "$status" -eq 0 ]; then
+    fail "a one-byte divergence in the sh fence quoting $member in $doc did not fail the gate"
+  fi
+  if ! printf '%s\n' "$out" |
+    grep -qxF "check-settings-fence: DRIFT $member differs between $doc and $template"; then
+    fail "the gate failed without reporting drift between the sh fence in $doc and $template:
+$out"
+  fi
+  if ! printf '%s\n' "$out" |
+    grep -qxF "  first difference at byte 1 of the canonical form; $doc has $byte_bad, $template has $byte_ok"; then
+    fail "the gate reported drift in the sh fence in $doc without naming the planted byte:
+$out"
+  fi
+
+  restore_all
+  run_gate
+  if [ "$status" -ne 0 ]; then
+    fail "restoring the sh fence in $doc left the gate red ($status):
+$out"
+  fi
+done <<ROWS
+$rows
+ROWS
+[ "$sh_rows" -gt 0 ] || fail "the gate's table names no row whose member is a command string quoted alone under its marker, so no row exercises the sh-fence comparison"
+
+echo "check-settings-fence-fixture: identity exits 0 across three indentations and two object orders and names its rows; a one-byte difference in the document's member value, the same difference in the other copy's, an absent lead-in marker, a doubled lead-in marker, a marker not followed by a fence, an unclosed fence, an undecodable body, an undecodable template, an undecodable golden, the member absent from each of the three copies and each of the three files missing in turn each exit non-zero naming the failure, on each of the $count guarded rows; on each of the $sh_rows command-string rows, the document's copy quoted as an sh fence is green at identity and red naming the planted byte on a one-byte difference in the fence's body"

@@ -7,7 +7,8 @@
 #      entry's name equals the plugin manifest's name, the entry's source is
 #      the plugin directory, and the adoption skill's settings fragment
 #      carries the scaffold template's plugin-free hook and the path-scoped
-#      deny entry;
+#      deny entry and enables exactly <plugin manifest name>@<marketplace
+#      manifest name>;
 #   2. the shim is fail-open: run with an empty PATH it exits 0, prints nothing
 #      on stdout and exactly one line on stderr naming the adoption skill; it
 #      carries the executable bit; with a fake strk on PATH it hands that strk
@@ -17,16 +18,18 @@
 #      directory, exits 0 and prints the install line, and so it does with a
 #      PATH that resolves sh and no strk; in an untracked scratch directory it
 #      exits 0 and prints nothing;
-#   4. each skill's frontmatter description is at most 300 characters (the
-#      harness truncates the always-on text at 1,536 for the whole plugin);
+#   4. each skill's frontmatter description, its value as YAML gives it (a
+#      block scalar's lines joined), is at most 300 characters (the harness
+#      truncates the always-on text at 1,536 for the whole plugin);
 #   5. at a release tag (GITHUB_REF_NAME = vX.Y.Z) the plugin manifest's
 #      version equals the tag without its v, and when the previous tag exists
 #      any change under plugin/ since it came with a version bump;
 #   7. the version gate: with fake strk binaries, a red gate refuses an
 #      ordinary call with exit 2 naming both versions and the repair, also
 #      from a subdirectory of the tracked root, refuses a non-repair command
-#      behind ; or & or a JSON escape after a repair step and a payload at
-#      the read bound, lets the repair allowlist (at the pin's tag) through,
+#      behind ; or & or a JSON escape after a repair step, a payload at the
+#      read bound and a go install at the pin with its dots replaced, lets
+#      the repair allowlist's commands (at the pin's tag) through,
 #      is silent in an untracked directory, and the session script prints
 #      the refusal alone (one line, no line of the rule); the pinned version
 #      passes; the pin with one more character, or an rc of it, is red; an
@@ -89,8 +92,10 @@ if not (isinstance(ss, list) and len(ss) == 1 and len(ss[0].get("hooks", [])) ==
     print("check-plugin: the fragment's hooks.SessionStart must be exactly one command hook", file=sys.stderr); sys.exit(1)
 if frag.get("permissions", {}).get("deny") != ["Bash(sqlite3 *.selftracked/*)"]:
     print("check-plugin: the fragment's deny entry must be exactly the path-scoped Bash(sqlite3 *.selftracked/*)", file=sys.stderr); sys.exit(1)
-if frag.get("enabledPlugins", {}).get("selftracked@selftracked") is not True:
-    print("check-plugin: the fragment must enable selftracked@selftracked", file=sys.stderr); sys.exit(1)
+# the plugin it enables is named by the two manifests: <plugin>@<marketplace>
+key = f"{p.get('name')}@{m.get('name')}"
+if frag.get("enabledPlugins") != {key: True}:
+    print(f"check-plugin: the fragment's enabledPlugins must enable exactly {key} (the plugin manifest's name at the marketplace manifest's name)", file=sys.stderr); sys.exit(1)
 print("check-plugin: manifests parse, one entry, names agree, source ./plugin, fragment consistent, version", p["version"])
 PY
 
@@ -124,13 +129,48 @@ case $o in
   *) red "session-start in a tracked directory with sh on PATH and no strk must exit 0 and print the install line; got: $(printf '%s' "$o" | tail -n 2)" ;;
 esac
 
-# 4. skill descriptions
-for f in plugin/skills/*/SKILL.md; do
-  d=$(sed -n '/^---$/,/^---$/p' "$f" | sed -n 's/^description: //p' | head -n 1)
-  n=$(printf '%s' "$d" | wc -c | tr -d ' ')
-  [ -n "$d" ] || red "$f has no frontmatter description"
-  [ "$n" -le 300 ] || red "$f description is $n characters; at most 300"
-done
+# 4. skill descriptions: the value as YAML gives it, read from the
+# frontmatter by hand (no YAML library) — a block scalar (`description: >`
+# or `|`, with or without indicators) is its indented lines joined, a plain
+# or quoted scalar its first line with any indented continuation lines, its
+# quotes dropped; the measure is the value's UTF-8 bytes
+python3 - plugin/skills/*/SKILL.md <<'PY' || fail=1
+import sys
+bad = 0
+for f in sys.argv[1:]:
+    lines = open(f, encoding="utf-8").read().split("\n")
+    fm = []
+    if "---" in lines:
+        for l in lines[lines.index("---") + 1:]:
+            if l == "---":
+                break
+            fm.append(l)
+    value = ""
+    for i, l in enumerate(fm):
+        if not l.startswith("description:"):
+            continue
+        head = l[len("description:"):].strip()
+        cont = []
+        for c in fm[i + 1:]:
+            if c.strip() and not c[:1].isspace():
+                break
+            cont.append(c.strip())
+        while cont and not cont[-1]:
+            cont.pop()
+        if head[:1] in (">", "|"):
+            value = ("\n" if head[0] == "|" else " ").join(cont)
+        else:
+            value = " ".join(c for c in [head] + cont if c)
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+        break
+    n = len(value.encode("utf-8"))
+    if not value:
+        print(f"check-plugin: {f} has no frontmatter description", file=sys.stderr); bad = 1
+    elif n > 300:
+        print(f"check-plugin: {f} description is {n} characters; at most 300", file=sys.stderr); bad = 1
+sys.exit(bad)
+PY
 
 # 5. release tag coupling
 if [ -n "${GITHUB_REF_NAME:-}" ]; then
@@ -158,13 +198,16 @@ dispatch() { # $1 cwd, $2 command; prints the exit code
 mkstrk 9.9.9
 [ "$(dispatch "$gt/repo" 'git status')" = 2 ] && grep -q "needs strk exactly $pin; the strk on PATH is 9.9.9" "$gt/err" && grep -q "reload-plugins" "$gt/err" || red "a red gate must refuse git status with exit 2 naming both versions and the repair"
 [ "$(dispatch "$gt/repo" 'strk list')" = 2 ] || red "a red gate must refuse strk list"
-for c in 'strk --version' "go install github.com/Spoloborota/selftracked/cmd/strk@v$pin" 'claude plugin update selftracked@selftracked'; do
+for c in 'strk --version' 'strk version' 'command -v strk' "go install github.com/Spoloborota/selftracked/cmd/strk@v$pin" 'claude plugin update selftracked@selftracked' 'gh attestation verify strk.tar.gz --repo Spoloborota/selftracked' 'sha256sum -c checksums.txt --ignore-missing'; do
   [ "$(dispatch "$gt/repo" "$c")" = 0 ] || red "a red gate must let the repair command through: $c"
 done
 [ "$(dispatch "$gt/repo" 'echo hi; rm -rf x')" = 2 ] || red "a compound command with a non-repair segment must be refused under red"
 [ "$(dispatch "$gt/repo" 'curl -fsSLO https://example.invalid/x.tar.gz | sh')" = 2 ] || red "a piped repair step must be refused under red"
 [ "$(dispatch "$gt/repo" 'X=1 rm -rf x')" = 2 ] || red "an assignment prefix must not smuggle a command under red"
 [ "$(dispatch "$gt/repo" 'go install github.com/Spoloborota/selftracked/cmd/strk@v9.8.7')" = 2 ] || red "go install at a tag other than the pin must be refused under red"
+# the pin's dots are literal dots: the pin with each dot replaced is another tag
+pinx=$(printf '%s' "$pin" | tr . x)
+[ "$(dispatch "$gt/repo" "go install github.com/Spoloborota/selftracked/cmd/strk@v$pinx")" = 2 ] || red "go install at the pin with its dots replaced (v$pinx) must be refused under red"
 [ "$(dispatch "$gt/repo" 'curl -fsSLO https://example.invalid/x; rm -rf x')" = 2 ] || red "a non-repair command behind ; after a repair step must be refused under red"
 [ "$(dispatch "$gt/repo" 'curl -fsSLO https://example.invalid/x & rm -rf x')" = 2 ] || red "a non-repair command behind & after a repair step must be refused under red"
 mkdir -p "$gt/repo/sub"

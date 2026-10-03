@@ -62,6 +62,12 @@ jobs:
       - name: install the Claude Code CLI for the plugin gate
         run: npm install -g @anthropic-ai/claude-code@2.1.288
 
+      # The gate's "NOT run" branch exits 0, so a CLI that did not resolve
+      # would let the merge-gating run pass without the validation: the job
+      # fails here instead, before the gates run.
+      - name: the Claude Code CLI resolves on PATH
+        run: command -v claude
+
       - name: gates
         run: make gates
 

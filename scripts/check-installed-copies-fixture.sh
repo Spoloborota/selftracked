@@ -1,7 +1,9 @@
 #!/bin/sh
 # Red fixture for the installed-copy drift gate — docs/v0-spec.md section 16,
 # property 3: a planted one-character divergence exits non-zero and identity
-# exits 0, because a gate that cannot fail is decoration.
+# exits 0, because a gate that cannot fail is decoration. Property 2's
+# not-compared note is held to its numbers: the files init installs from
+# templates are the guarded rows plus the one file the note leaves out.
 #
 # The gate compares files that live in the working tree, so proving it fails
 # must not mean corrupting one: a fixture killed between planting a divergence
@@ -90,6 +92,23 @@ case "$out" in
 $out" ;;
 esac
 
+# The note's numbers. It names exactly one file left out (the ignore file,
+# asserted above), so the files init installs from templates are the table's
+# rows plus that one, and the note must say so: a count the gate carries that
+# moved away from the table it guards is red here. Matched as whole lines; the
+# first line through a pattern, so its em dash needs no byte match.
+unguarded=1
+installs=$((count + unguarded))
+if ! printf '%s\n' "$out" |
+  grep -qE "^check-installed-copies: NOT compared .+ $unguarded pair\. init installs\$" ||
+  ! printf '%s\n' "$out" |
+  grep -qxF "  $installs files from templates and this gate guards" ||
+  ! printf '%s\n' "$out" |
+  grep -qxF "  $count; the one left out is the instance's ignore file,"; then
+  fail "the not-compared note must count $installs installed files, $count guarded and $unguarded left out; it printed:
+$out"
+fi
+
 # Red, row by row.
 while read -r installed template extra; do
   [ -n "$installed" ] || continue
@@ -160,4 +179,4 @@ done <<ROWS
 $rows
 ROWS
 
-echo "check-installed-copies-fixture: identity exits 0; a one-character divergence, a missing copy, a symlink standing in for a copy and a symlinked parent directory each exit non-zero, on each of the $count guarded rows"
+echo "check-installed-copies-fixture: identity exits 0 and its not-compared note counts $installs installed files, $count guarded and $unguarded left out; a one-character divergence, a missing copy, a symlink standing in for a copy and a symlinked parent directory each exit non-zero, on each of the $count guarded rows"

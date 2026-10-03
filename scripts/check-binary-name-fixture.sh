@@ -27,6 +27,7 @@ STRK_SKIP=1 and SELFTRACKED_SKIP=1 are environment variables; the plugin is self
 Run `strk prime` first; `strk verify` and `strk init --force` are verbs.
 The selftracked-init skill and a selftracked.init file name no command.
 -- selftracked dump schema_version=3 tasks=0 artifacts=0 is the dump header; no selftracked gate runs here.
+the selftracked plugin verifies nothing here
 CLEAN
 mkdir -p "$work/$(dirname "$allowed_path")"
 printf '%s\n' "$allowed" >"$work/$allowed_path"
@@ -53,7 +54,13 @@ plant "exec of the old name" 'exec selftracked verify'
 plant "the old build path" 'use ./bin/selftracked instead'
 plant "an allowed line in another file" "$allowed"
 plant "the old main package" 'go build ./cmd/selftracked'
+plant "the old name after ./" 'run ./selftracked verify now'
+plant "the old name under an absolute bin/" 'run /usr/local/bin/selftracked init now'
+plant "the old name with .exe" 'run selftracked.exe verify'
+plant "the old name with a =-valued flag before the verb" 'run selftracked --db=x verify'
+plant "a file of the old main package" 'see ./cmd/selftracked/main.go'
+plant "the old main package's tree" 'go test ./cmd/selftracked/...'
 
 out=$(sh "$gate" "$work" 2>&1) || fail "restoring the tree left the gate red:
 $out"
-echo "check-binary-name-fixture: the permitted uses and an allowed line at its own path exit 0; the old name before a verb, before a hyphenated verb, in a code span, with a flag before the verb, with a bare flag, with more than one space, after exec, as bin/, as cmd/ and the allowed line at another path each exit 1 naming the line"
+echo "check-binary-name-fixture: the permitted uses and an allowed line at its own path exit 0; the old name before a verb, before a hyphenated verb, in a code span, with a flag before the verb, with a bare flag, with more than one space, after exec, as bin/, as cmd/, after ./, under an absolute bin/, with .exe, with a =-valued flag before the verb, as a path below cmd/ and the allowed line at another path each exit 1 naming the line"

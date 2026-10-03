@@ -10,10 +10,12 @@
 # SELFTRACKED_* variables, the plugin's name. Only a sweep typed into one critic
 # round's contract guarded the rename; this gate makes the sweep mechanical.
 #
-# What is refused is the OLD NAME IN AN INVOCATION SHAPE: the old name, then
-# whitespace, optional `--flag` words and a verb of section 6.2 (or `--version`
-# or `--json` alone), in prose, in a code span or on a command line alike; and
-# an `exec` of the old name, or the old name under bin/ or cmd/. Prose that
+# What is refused is the OLD NAME IN AN INVOCATION SHAPE: the old name (bare,
+# after `./` or with `.exe`), then whitespace, optional `--flag` or
+# `--flag=value` words and a verb of section 6.2 (or `--version` or `--json`
+# alone), in prose, in a code span or on a command line alike; and an `exec`
+# of the old name, the old name under bin/, or the old package path
+# cmd/selftracked, alone or with a path below it. Prose that
 # names the project, the directory or a variable does not match, so the
 # allowlist is the ratified sentence itself and not a list of files — plus one
 # short list of VERBATIM LINES, scripts/check-binary-name-allow.txt, for the
@@ -46,7 +48,7 @@
 set -eu
 
 verbs='init|verify|prime|list|show|log|create|edit|set-status|park|unpark|rel|link|unlink|epic|story|criteria|worklog|paths|config|load|state|import|stale|ready|reopen|telemetry|help|version'
-pattern="(^|[^-./A-Za-z0-9_])selftracked[[:space:]]+(--[a-z-]+[[:space:]]+)*($verbs|--version|--json)([^-A-Za-z0-9_]|\$)|(^|[^-A-Za-z0-9_])(exec[[:space:]]+selftracked|bin/selftracked|cmd/selftracked)([^-A-Za-z0-9_/]|\$)"
+pattern="(^|[^-./A-Za-z0-9_])(\./)?selftracked(\.exe)?[[:space:]]+(--[a-z-]+(=[^[:space:]]*)?[[:space:]]+)*($verbs|--version|--json)([^-A-Za-z0-9_]|\$)|(^|[^-A-Za-z0-9_])(exec[[:space:]]+selftracked|bin/selftracked)([^-A-Za-z0-9_/]|\$)|(^|[^-A-Za-z0-9_])cmd/selftracked([^-A-Za-z0-9_]|\$)"
 # Resolved before the ROOT branch changes directory.
 allow="$(cd "$(dirname "$0")" && pwd -P)/check-binary-name-allow.txt"
 

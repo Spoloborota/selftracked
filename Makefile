@@ -24,8 +24,8 @@ help: ## List the targets
 
 # build and test both refresh bin/strk first (owner ruling 2026-10-02): the
 # generated hooks, the SessionStart hook and the session's own calls all run
-# the strk on PATH, which in this checkout is bin/strk, so a compile or a
-# test run that left it stale let the old behaviour be observed as the new.
+# the strk on PATH, and where that strk is the one built here, a compile or
+# a test run that left it stale let the old behaviour be observed as the new.
 # The refresh is a Makefile dependency, never a step an agent remembers.
 .PHONY: build
 build: binaries ## Compile every package (and refresh bin/strk)
