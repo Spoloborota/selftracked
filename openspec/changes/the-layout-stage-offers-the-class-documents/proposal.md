@@ -33,8 +33,8 @@ After:
 ## Status
 
 Accepted (a wording clarification under the plugin proposal's 2026-09-06
-ratification; no rule, threshold or criterion changes); applied — see the
-applying commit. Review tier under `.claude/critic-lenses.md` §0: LIGHT,
+ratification; no rule, threshold or criterion changes); applied (spec 3.166).
+Review tier under `.claude/critic-lenses.md` §0: LIGHT,
 no round, class = wording clarification.
 
 ## Ratification

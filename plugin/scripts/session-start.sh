@@ -39,6 +39,8 @@ fi
 # a subshell first, and a fault there is the gate's: exit 0.
 ( . "$root/scripts/version-gate.sh" ) >/dev/null 2>&1 || exit 0
 . "$root/scripts/version-gate.sh"
+# A library that sources cleanly but defines no gate_eval is the same fault.
+command -v gate_eval >/dev/null 2>&1 || exit 0
 gate_eval "$root"
 case $GATE_STATE in
   red) gate_refusal; exit 0 ;;

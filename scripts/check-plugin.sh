@@ -133,7 +133,8 @@ esac
 # frontmatter by hand (no YAML library) — a block scalar (`description: >`
 # or `|`, with or without indicators) is its indented lines joined, a plain
 # or quoted scalar its first line with any indented continuation lines, its
-# quotes dropped; the measure is the value's UTF-8 bytes
+# quotes dropped; the measure is the value's characters (decoded, not its
+# UTF-8 bytes)
 python3 - plugin/skills/*/SKILL.md <<'PY' || fail=1
 import sys
 bad = 0
@@ -164,7 +165,7 @@ for f in sys.argv[1:]:
             if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
                 value = value[1:-1]
         break
-    n = len(value.encode("utf-8"))
+    n = len(value)
     if not value:
         print(f"check-plugin: {f} has no frontmatter description", file=sys.stderr); bad = 1
     elif n > 300:

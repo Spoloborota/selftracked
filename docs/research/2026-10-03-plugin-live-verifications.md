@@ -61,10 +61,9 @@ enable it with: claude plugin enable selftracked@selftracked`; a headless
 run in that repository then logs `Read hooks.json for plugin selftracked
 (enabled=false; will NOT register, plugin is disabled)`. The same manifest
 makes a `--plugin-dir` load count the plugin among the disabled ones
-(`Found 10 plugins (7 enabled, 3 disabled)`, no `Loading hooks from plugin:
-selftracked`, no skills loaded from it; with `defaultEnabled: true` on a
-scratch copy the counts read `8 enabled, 2 disabled` and the hook and both
-skills load): no hook, no skill either way. Enabling is a
+(no `Loading hooks from plugin: selftracked`, no skills loaded from it;
+with `defaultEnabled: true` on a scratch copy it counts among the enabled
+ones and the hook and both skills load): no hook, no skill either way. Enabling is a
 second command, `claude plugin enable selftracked@selftracked --scope
 project`, after which the setting reads `true` and the hooks and skills
 load. Every text that states the install sequence as one command (spec §9

@@ -14,6 +14,8 @@ fi
 # is sourced in a subshell first, and a fault there is the gate's: exit 0.
 ( . "$root/scripts/version-gate.sh" ) >/dev/null 2>&1 || exit 0
 . "$root/scripts/version-gate.sh"
+# A library that sources cleanly but defines no gate_eval is the same fault.
+command -v gate_eval >/dev/null 2>&1 || exit 0
 
 # The hook's input: one JSON object on stdin, bounded. The trailing dot
 # keeps the substitution from stripping trailing newlines, so the byte count
@@ -118,10 +120,11 @@ SEGS
     ;;
 esac
 
-# Green or unstamped: section 11.4's handler, only at the tracked root
-# itself (strk runs only there), only for a strk command, its first word
-# ended by a blank as the shell ends it, and only when the shell's strk is
-# the binary (it checks that itself).
+# Every state but red — green, unstamped, and absent (which keeps the found
+# binary's path when the pin is unreadable): section 11.4's handler, only at
+# the tracked root itself (strk runs only there), only for a strk command,
+# its first word ended by a blank as the shell ends it, and only when the
+# shell's strk is the binary (it checks that itself).
 [ -d .selftracked ] || exit 0
 # Only the strk the gate resolved is run, by its path (the function below):
 # the bare name would follow an empty or relative PATH component into the

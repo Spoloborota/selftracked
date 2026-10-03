@@ -1510,14 +1510,15 @@ and the ADR template are offered by the layout stage, the drift step guards
 the two hook pairs and names the instance's ignore file, the settings fence
 compares the plugin's `hooks.json`, and the never-overwrite rule and the
 preserved-names line belong to the adoption stages. §5.7's preamble and
-**forty-four `TC-SCAF` rows are amended in place** — the member classes, the
+**forty-six `TC-SCAF` rows are amended in place** — the member classes, the
 pair count, the text the rows pin and the file that carries the SessionStart
 command — no row is added, deleted or reclassified, and `TC-HOOKS` and
 `TC-INST` name nothing the scaffold retired. The four rows that now pin a
 stage's conduct (`TC-SCAF-06`, `-11`, `-49`, `-50`) keep the `cli` vehicle:
-the stage-9 summary is session output, exercised by the live verifications
-of task **#257** rather than by a fixture of this repository. §13's totals
-are unchanged.
+the stage-9 summary is session output with no fixture in this repository,
+and its exercise is still owed: the owner's interactive row of task
+**#257**'s live verifications (the adoption skill run twice on a copy),
+which is open. §13's totals are unchanged.
 
 
 ## 1. How to read this document
@@ -2894,7 +2895,7 @@ TC-PATH-24 are the arms this amendment must NOT disturb and are unchanged.
 
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
-| TC-PATH-01 | E-PATH / Creation | contract | cli | fresh repository → `init` → five default-scope rows: `research → docs/research`, `adr → docs/decisions`, `workdir → work`, `run → work/runs`, `report → work/reports` | spec:§9, spec:§5.2 |
+| TC-PATH-01 | E-PATH / Creation | contract | cli | fresh repository → `init` → five default-scope rows: `research → .selftracked/docs/research`, `adr → .selftracked/docs/decisions`, `workdir → .selftracked/work`, `run → .selftracked/work/runs`, `report → .selftracked/work/reports` | spec:§9, spec:§5.2 |
 | TC-PATH-02 | E-PATH / Creation | contract | cli | after `init` → `paths ls` → `workdir` and `run` are `ephemeral=1`, the other three `ephemeral=0` | spec:§5.2, spec:§9 |
 | TC-PATH-03 | E-PATH / Creation | contract | cli | fresh `init` → every seeded root exists on disk and `verify` is green | spec:§9, spec:§7 |
 | TC-PATH-04 | E-PATH / Creation | contract | cli | after `init` → `paths ls` has no `runbook`, `guide`, `rfc`, `src` or `external` row; the five opt-in classes are documented, not seeded | spec:§9, spec:§5.2 |

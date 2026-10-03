@@ -29,14 +29,14 @@ Riders: `README.md:69-72`, `Makefile:14,30-32,167`,
 `:3196`, `TC-INST` at `:2879`), and `docs/migration-guide.md:17-20,220,264,271,
 306,317,327`.
 
-Status: **ACCEPTED 2026-09-06; not yet applied (written before the 16 KB size cap of 2026-09-05; kept whole by the owner's ruling of 2026-09-06).** Size class **full**. Epic
+Status: **ACCEPTED 2026-09-06; applied (written before the 16 KB size cap of 2026-09-05; kept whole by the owner's ruling of 2026-09-06).** Size class **full**. Epic
 `plugin-distribution`, story S2 ("Decision record"), whose criterion 2 requires
 an ADR under `docs/decisions/` or a proposal under `openspec/changes/` ratified
 by the owner. Review tier FULL (plan §5, D-EP7 — mandatory for anything touching
 the spec); the FULL round was postponed under task **#277** and is held for each
 part of this proposal as that part lands.
 
-Applied in part 2026-09-07 (#255, epic plugin-implementation S1): Edit 1, Edit 6 and the rename riders (README, Makefile, ci.yml, hook templates, goldens, test transcripts); Edits 2-5, 7-11 and the staged-adoption riders remain unapplied. The FULL round for Edit 1, Edit 6 and their rename riders was held on 2026-09-14 as critic round R4 (task **#306**, run 2026-09-14-005117-r4-binary-rename); its outcome is recorded in `docs/research/2026-09-14-r4-critic-round-outcome.md`. Edits 2-5 and 7-11 get their own round when they land. Edit 8 corrected
+Applied in part 2026-09-07 (#255, epic plugin-implementation S1): Edit 1, Edit 6 and the rename riders (README, Makefile, ci.yml, hook templates, goldens, test transcripts). The FULL round for Edit 1, Edit 6 and their rename riders was held on 2026-09-14 as critic round R4 (task **#306**, run 2026-09-14-005117-r4-binary-rename); its outcome is recorded in `docs/research/2026-09-14-r4-critic-round-outcome.md`. Edit 8 corrected
 by `the-journal-record-names-its-shape` (#338) on 2026-09-24 under this
 ratification. Edit 7 corrected by `the-journal-record-carries-correlation`
 on 2026-09-24 under this ratification. Before blocks and line citations of
@@ -63,7 +63,9 @@ Edit 8 and §16's settings-fence step applied 2026-10-03 at revision 3.167
 with the plugin directory (task **#382**): the guard paragraph's closing
 sentences about `init --force` preserving a settings file were re-worded to
 the settings stage, since `init` no longer writes one. Every edit of this
-proposal is now applied.
+proposal is now applied, and so are its riders, the staged-adoption ones
+included (the README, the migration guide and the test design's revision
+102, task **#384**).
 
 ## Why the spec is incomplete as written
 

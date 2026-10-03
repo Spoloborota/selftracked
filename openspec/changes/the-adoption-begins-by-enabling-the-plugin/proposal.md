@@ -210,8 +210,8 @@ under this ratification and the owner's rulings of 2026-10-02 and
 
 ## Status
 
-Accepted — the rulings it encodes precede the draft; applied — see the
-applying commit. Size class: full. Review tier under
+Accepted — the rulings it encodes precede the draft; applied (spec 3.166).
+Size class: full. Review tier under
 `.claude/critic-lenses.md` §0: FULL, held with story S3's round (task
 **#386**) as the plugin proposal's own status provides for each part as
 it lands; an independent verifier re-derived every Before block and

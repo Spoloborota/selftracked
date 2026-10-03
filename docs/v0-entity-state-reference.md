@@ -860,7 +860,7 @@ gate at 3.155). A reader comparing those cards against the specification
 reads them as of revision 3.146.
 
 **Revision 49** applies task **#403**, the consequential pass the amendment
-`the-ignore-file-lives-in-the-instance` (spec rev 3.163) named in its code
+`the-ignore-file-lives-in-the-instance` (spec rev 3.164) named in its code
 obligations: the ignore lines are no longer merged into the repository-root
 `.gitignore` but written whole into the instance's own
 `.selftracked/.gitignore`, and the state renderer's staging file sits
@@ -871,9 +871,9 @@ the E-PAIR creation note (§7.8), the staging-file paragraph (§7.8, four
 patterns all inside the instance) and the `SS-43` register row. No `SS-n`
 or `T-n` id is added, deleted or renumbered, and no state machine
 changes. The specification this document is read against is now
-**revision 3.164 for the ignore file** (the amendment is rev 3.163;
-3.164, `merged-means-the-instance-file`, restates its R18 reading); one
-clause is taken from revision 3.168 and says so — the drift step naming
+**revision 3.165 for the ignore file** (the amendment is rev 3.164;
+3.165, `merged-means-the-instance-file`, restates its R18 reading); one
+clause is taken from revision 3.169 and says so — the drift step naming
 the ignore file as the install it does not compare
 (`init-narrows-to-the-instance`). The other plugin amendments of that
 span (3.166–3.171: the scaffold narrowed to the instance, the generated
@@ -4084,7 +4084,7 @@ R11 in full `verify` runs only: `--fast` skips it as filesystem/git-bound
    neither read nor written (amendment `the-ignore-file-lives-in-the-instance`);
    §7's R18 judges its content against the template's anchored entries, and
    the drift gate below names it as the install it does not compare
-   (amendment `init-narrows-to-the-instance`, rev 3.168)
+   (amendment `init-narrows-to-the-instance`, rev 3.169)
    `spec:§7`, `spec:§9`, `spec:§16`.
 2. **Purpose** — carry the conventions a fresh agent needs before its first
    verb. `PROMPT.md` is the largest of them: the verb catalog, the §11.2
