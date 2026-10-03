@@ -36,8 +36,8 @@
 #      unstamped build passes with the notice line, and so does a
 #      release-shaped tail behind a non-release prefix; on a green gate the
 #      session script prints the rule, then the state (a pointer past the
-#      cap; load, then prime again, when prime fails; prime run with
-#      STRK_CALLER=hook), the hooks warning first where no active pre-commit
+#      limit, which counts every line printed; load, then prime again,
+#      when prime fails; prime run with STRK_CALLER=hook), the hooks warning first where no active pre-commit
 #      hook is found, the ancestor notice in a subdirectory, and nothing when
 #      the repository's own SessionStart member runs strk prime (an allow
 #      rule or another event's hook does not count); and the dispatcher hands
@@ -47,6 +47,9 @@
 #      plugin/, when the claude CLI is on PATH. When it is not, the step is
 #      NOT run and says so — CI installs the CLI, so the run that gates a
 #      merge always has it.
+#   9. a hostile PATH (run before step 8, beside the fakes): with an empty,
+#      a "." or a relative PATH component and a strk in the working
+#      directory, neither the shim nor the gate library finds that strk.
 #
 # Usage: check-plugin.sh [ROOT]   ROOT defaults to the repository this script
 # ships in; the argument exists for the fixture.
@@ -292,6 +295,23 @@ o=$(session_out "$gt/repo")
 awk 'BEGIN { print "big-head"; for (i = 0; i < 200; i++) print "0123456789012345678901234567890123456789012345678" }' > "$f/state"
 o=$(session_out "$gt/repo")
 [ "$o" = "$(rule_text; echo "strk: the state digest exceeds the hook output cap; run strk prime to read it in full."; echo big-head; echo x0)" ] || red "session-start with a state past the cap must print the pointer line and the state's first line only; got: $(printf '%s' "$o" | tail -n 3 | head -c 400)"
+# The limit counts everything printed: a one-line state sized so that the
+# rule plus the state is exactly 10,000 bytes is printed whole, one byte
+# more yields the pointer with the first line cut at 200 bytes, and the
+# exact state yields the pointer once the hooks warning precedes it.
+ptr="strk: the state digest exceeds the hook output cap; run strk prime to read it in full."
+rb=$(rule_text | wc -c | tr -d ' ')
+xs() { awk -v n="$1" 'BEGIN { for (i = 0; i < n; i++) printf "x"; printf "\n" }'; }
+xs $((9999 - rb)) > "$f/state"
+o=$(session_out "$gt/repo")
+[ "$o" = "$(rule_text; cat "$f/state"; echo x0)" ] && [ "$(printf '%s' "$o" | wc -c | tr -d ' ')" = 10002 ] || red "session-start must print a state whole when everything it prints is exactly 10,000 bytes; got $(printf '%s' "$o" | wc -c | tr -d ' ') bytes ending: $(printf '%s' "$o" | tail -c 60)"
+mv "$f/hooks" "$f/hooks.off"
+o=$(session_out "$gt/repo")
+case $o in "strk: WARNING git hooks are NOT active in this clone"*"$ptr"*x0) ;; *) red "session-start must count the hooks warning against the limit: the exactly-10,000 state after a warning must yield the pointer; got $(printf '%s' "$o" | wc -c | tr -d ' ') bytes" ;; esac
+mv "$f/hooks.off" "$f/hooks"
+xs $((10000 - rb)) > "$f/state"
+o=$(session_out "$gt/repo")
+[ "$o" = "$(rule_text; echo "$ptr"; xs 200; echo x0)" ] || red "session-start one byte past the limit must print the pointer and the first 200 bytes of the state's first line; got: $(printf '%s' "$o" | tail -n 3 | head -c 400)"
 printf 'state-line-1\nstate-line-2\n' > "$f/state"
 : > "$f/primefail"; rm -f "$f/loaded"
 o=$(session_out "$gt/repo")
@@ -331,6 +351,19 @@ else
   red "a copy of the shim first on PATH as strk must not run itself (still running after 10 s)"
 fi
 wait
+
+# 9. a hostile PATH: the two PATH walks (the shim's and the gate library's)
+# count only a component that begins with /, so a strk in the working
+# directory is never found through an empty, "." or relative component.
+hp=$gt/hostile; mkdir -p "$hp/rel"
+printf '#!/bin/sh\n: > "%s/ran"\necho "strk %s"\n' "$hp" "$pin" > "$hp/strk"; chmod +x "$hp/strk"; cp "$hp/strk" "$hp/rel/strk"
+for p in ":/usr/bin:/bin" "/usr/bin::/bin" "/usr/bin:/bin:" ".:/usr/bin:/bin" "rel:/usr/bin:/bin" "./rel:/usr/bin:/bin"; do
+  rm -f "$hp/ran"
+  o=$(cd "$hp" && PATH=$p /bin/sh "$root/plugin/scripts/strk-shim" --version 2>/dev/null; echo "x$?")
+  [ "$o" = x0 ] && [ ! -e "$hp/ran" ] || red "the shim must not run a working-directory strk through PATH=$p"
+  o=$(cd "$hp" && PATH=$p /bin/sh -c '. "$1/plugin/scripts/version-gate.sh"; gate_eval "$1/plugin"; printf "%s|%s" "$GATE_STATE" "$GATE_PATH"' sh "$root" 2>/dev/null)
+  [ "$o" = "absent|" ] && [ ! -e "$hp/ran" ] || red "the version gate must not find a working-directory strk through PATH=$p (got: $o)"
+done
 
 # 8. claude plugin validate --strict
 if command -v claude >/dev/null 2>&1; then

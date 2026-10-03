@@ -7,6 +7,17 @@
 # exit discards stdout. Nothing here writes a file the adopter owns.
 set -u
 
+# The harness delivers this hook's output whole up to 10,000 characters and
+# past that replaces it by a file path and a 2,000-character preview
+# (section 11.1). `say` prints one line and counts its bytes, newline
+# included, so the state branch below can tell whether the state still
+# fits; under LC_ALL=C the shell's ${#x} is a byte count, never fewer than
+# the characters.
+LC_ALL=C; export LC_ALL
+limit=10000
+sent=0
+say() { printf '%s\n' "$1"; sent=$((sent + ${#1} + 1)); }
+
 root=${CLAUDE_PLUGIN_ROOT:-}
 if [ -z "$root" ]; then
   root=$(CDPATH= cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd -P) || root=.
@@ -44,7 +55,7 @@ command -v gate_eval >/dev/null 2>&1 || exit 0
 gate_eval "$root"
 case $GATE_STATE in
   red) gate_refusal; exit 0 ;;
-  unstamped) gate_notice ;;
+  unstamped) say "$(gate_notice)" ;;
 esac
 # From here on strk is reached through the shim, by path; the shim resolves
 # the binary on PATH by the gate's rule (absolute components only).
@@ -88,13 +99,13 @@ fi
 #        capped output.
 h=$(git rev-parse --git-path hooks 2>/dev/null)
 if [ -z "$h" ] || [ ! -x "$h/pre-commit" ] || ! sed "s/#.*//" "$h/pre-commit" 2>/dev/null | grep -Fq -e ": strk-gate" -e .selftracked/hooks/; then
-  echo "strk: WARNING git hooks are NOT active in this clone — the pre-commit gate will not run, and the tracked dump and STATE.md will not be refreshed or staged. If this repository runs no git hooks of its own, activate with: git config core.hooksPath .selftracked/hooks — if it does run its own, chain .selftracked/hooks/pre-commit from them instead, because repointing core.hooksPath would disable them; /selftracked:init-tracker stage 8 prints both recipes. (repo-tracked hooks execute on your machine — enable only on repos you trust.)"
+  say "strk: WARNING git hooks are NOT active in this clone — the pre-commit gate will not run, and the tracked dump and STATE.md will not be refreshed or staged. If this repository runs no git hooks of its own, activate with: git config core.hooksPath .selftracked/hooks — if it does run its own, chain .selftracked/hooks/pre-commit from them instead, because repointing core.hooksPath would disable them; /selftracked:init-tracker stage 8 prints both recipes. (repo-tracked hooks execute on your machine — enable only on repos you trust.)"
 fi
 
 STRK_CALLER=hook; export STRK_CALLER
 
 # --- 5. The rule (builtins only, so it prints on any PATH) ---------------
-while IFS= read -r line || [ -n "$line" ]; do printf '%s\n' "$line"; done < "$root/hooks/rule.txt"
+while IFS= read -r line || [ -n "$line" ]; do say "$line"; done < "$root/hooks/rule.txt"
 
 # --- 6. Binary absent ----------------------------------------------------
 # The gate's lookup decides (GATE_PATH, made before the strk function
@@ -106,8 +117,8 @@ if [ -z "$GATE_PATH" ] || ! strk --version >/dev/null 2>&1; then
 fi
 
 # --- 7. The state: prime, or load then prime on a fresh clone -----------
-# Past about 8,000 characters the harness caps the whole output at 10,000
-# and shows a 2,000-character preview; a pointer then beats a cut digest.
+# When what was printed above plus the state would pass the harness limit,
+# a pointer and the head of the state's first line beat a cut digest.
 state=$(strk prime 2>/dev/null) || state=
 if [ -z "$state" ]; then
   if strk load >/dev/null 2>&1; then
@@ -118,9 +129,10 @@ if [ -z "$state" ]; then
   echo "strk: state unavailable — run strk load (if load refuses a newer dump, upgrade strk); see .selftracked/dump.sql"
   exit 0
 fi
-if [ "$(printf '%s' "$state" | wc -c)" -gt 8000 ]; then
+if [ $((sent + ${#state} + 1)) -gt "$limit" ]; then
   echo "strk: the state digest exceeds the hook output cap; run strk prime to read it in full."
-  printf '%s\n' "$state" | head -n 1
+  printf '%.200s\n' "${state%%
+*}"
   exit 0
 fi
 printf '%s\n' "$state"

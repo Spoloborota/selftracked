@@ -44,4 +44,24 @@ PY
 expect_red "an over-long skill description" "at most 300"
 fresh; printf '#!/bin/sh\nexit 0\n' > "$tmp/t/plugin/scripts/pre-tool-use.sh"; expect_red "a dispatcher that never refuses" "a red gate must refuse"
 fresh; printf '#!/bin/sh\nexit 2\n' > "$tmp/t/plugin/scripts/pre-tool-use.sh"; expect_red "a dispatcher that refuses the repair" "repair command through\|untracked directory"
+fresh; grep -q '^limit=10000$' "$tmp/t/plugin/scripts/session-start.sh" || { echo "check-plugin-fixture: session-start.sh no longer carries limit=10000" >&2; exit 1; }
+python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read(); open(p, "w").write(s.replace("\nlimit=10000\n", "\nlimit=12000\n"))
+PY
+expect_red "a session script with a raised output limit" "one byte past the limit"
+fresh; python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read(); assert "sent + ${#1} + 1" in s; open(p, "w").write(s.replace("sent + ${#1} + 1", "sent"))
+PY
+expect_red "a session script that counts the state alone" "count the hooks warning against the limit"
+walk='case $d in (/*) ;; (*) continue ;; esac'
+for f in strk-shim version-gate.sh; do
+  fresh; grep -Fq "$walk" "$tmp/t/plugin/scripts/$f" || { echo "check-plugin-fixture: $f no longer carries the PATH walk's component test" >&2; exit 1; }
+  python3 - "$tmp/t/plugin/scripts/$f" "$walk" <<'PY'
+import sys; p, w = sys.argv[1], sys.argv[2]; s = open(p).read(); open(p, "w").write(s.replace(w, ":"))
+PY
+  case $f in
+    strk-shim) expect_red "a shim that walks a relative PATH component" "the shim must not run a working-directory strk" ;;
+    *) expect_red "a gate library that walks a relative PATH component" "the version gate must not find a working-directory strk" ;;
+  esac
+done
 echo "check-plugin-fixture: every planted defect was named; identity green"

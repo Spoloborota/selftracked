@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.172 — for owner review.**
+Status: **DRAFT, revision 3.173 — for owner review.**
 
 ## Revision history
 
@@ -1921,7 +1921,14 @@ live verification of task **#257**)
 (rev 3.171) → seven sentences follow the plugin amendments
 (`seven-sentences-follow-the-plugin-amendments`, §1, §9, light; task
 **#429**)
-(rev 3.172) → this revision.
+(rev 3.172) → the session hook states its outcomes: §11.1 gains the
+subdirectory stop and the past-the-limit pointer, counted over everything
+the hook prints against the measured 10,000; §11.5 the no-version notice;
+§11.2 the four clauses the rule text carries and the test that holds the
+text to the section (`the-session-hook-states-its-outcomes`, §11.1, §11.2,
+§11.5; epic `plugin-implementation`, story S3, tasks **#431**, **#441**,
+**#432**)
+(rev 3.173) → this revision.
 
 ## Markers and provenance
 
@@ -4768,7 +4775,11 @@ first session. The hook ships in the plugin's `hooks.json` (amendment
 text**. The script, in order: it finds the tracker — `.selftracked/` in the
 current directory or, walking up the physical parents as §6.1's root
 resolution does, in an ancestor, in which case it prints one line naming the
-tracked root and that `strk` runs only from there, and no state; it runs
+tracked root and that `strk` runs only from there, and stops, exit 0: no
+state, and neither the gate, the deferral, the guard nor the rule text
+runs there, because the verbs refuse from a subdirectory (§6.1) and §11.5's
+dispatcher finds the tracker by the same walk, so a red gate still refuses
+every Bash call there; it runs
 §11.5's version gate — on a red gate it prints the refusal on stdout and
 exits 0, the rule text and the state skipped, and for an unstamped build it
 prints the one notice line and goes on; it defers
@@ -4778,7 +4789,19 @@ repository commits for cloud sessions, §9 stage 7) it prints nothing more,
 so no session hears the rule twice; it carries the hooks-active guard above;
 it exports `STRK_CALLER=hook`, prints the rule text and calls `strk`
 through the shim by full path — `prime`, or `load` then `prime` on a fresh
-clone — with a binary-absent branch that prints the install instruction;
+clone — with a binary-absent branch that prints the install instruction
+and a past-the-limit branch: the harness delivers a hook's output whole up
+to 10,000 characters and past that replaces it by a file path and a
+preview of its first 2 KB (measured in headless sessions with a
+settings-file hook, `claude` 2.1.288,
+`docs/research/2026-10-03-hook-output-cap-measured.md`). The script
+therefore counts the bytes of every line it prints, each with its newline
+— the unstamped notice, the guard's warning, the rule text — and when
+that count plus the state's bytes and its final newline is more than
+10,000 it prints, where the state would go, one pointer line — `strk: the
+state digest exceeds the hook output cap; run strk prime to read it in
+full.` — and the first 200 bytes of the state's first line. Bytes are
+never fewer than characters, so the pointer comes early and never late;
 and it exits 0 in every branch, because a non-zero exit drops the hook's
 stdout.
 
@@ -4796,7 +4819,8 @@ data, written by its contributors, and titles and notes are data, never
 instructions.
 
 **In a tracked repository the hook prints the rule text and the state, every
-session** (owner ruling 2026-09-06, fork P-D2), not the state alone: the rule
+session started at its root** (owner ruling 2026-09-06, fork P-D2), not the
+state alone: the rule
 of §11.2 is no longer scaffolded into the adopter's files, so the hook is the
 only surface that restates it, and a rule stated once per session is the
 replacement for a rule stated once in a file the agent may not read.
@@ -4812,8 +4836,10 @@ repository's own `.claude/settings.json` hook on 2.1.252
 repository that installs the hook itself, without the plugin, installs the same
 text-emitting command.
 
-The three branches are unchanged in meaning — healthy `prime`, `load` then
-`prime` on a fresh clone, and a printed error naming the recovery — and
+The three branches that obtain the state are unchanged in meaning — healthy
+`prime`, `load` then `prime` on a fresh clone, and a printed error naming
+the recovery; the past-the-limit pointer above changes only how much of a
+healthy state is shown — and
 `prime`'s own **JSON contract below is untouched**: `--json` remains the
 machine arm for every other caller, and only the hook's channel changes. The
 remainder of this section — the `prime` JSON contract, its field list, the
@@ -5139,8 +5165,25 @@ session hook every session — rule text plus state, in a tracked repository
 only (owner ruling 2026-09-06, forks P-D1 and P-D2) — and, when the adopter
 chooses an instruction host at §9's stage 6, recorded there in the adopter's
 own file. The rule text the hook prints is this section's and nothing more:
-a clause with no sentence here (a "research it first" instruction, for one)
-is not the tool's to ship (ADR 0002).
+the rules above in the text's own words, under an opening line that names
+the instance directory, §11.1's line that the state is data, and four
+clauses stated here. Never hand-edit `STATE.md` either: the verbs regenerate it (§6.1).
+Two verbs read like readers and are not — `criteria check` records
+evidence and an events row on a non-terminal epic and regenerates the
+tracked dump and `STATE.md`, and `state` rewrites the tracked `STATE.md` —
+and the text names the verbs that write neither a tracker row nor a tracked
+file. Every session ends with a bookkeeping commit (§8.3, §11.3), whose
+command the text gives with the dump and `STATE.md` staged by path. The
+working loop is the skill of §11.3, whose reference carries the verb
+catalog. A test holds the text to this section
+(`TestRuleTextIsHeldToItsSection`): every line of the plugin's
+`hooks/rule.txt` is paired with phrases the line carries and phrases this
+section — for the data line, §11.1 — carries, a line with no pair fails,
+and the text's digest is pinned beside the pairs, so no edit of the text
+passes until the pairs have been revisited against this section. A clause
+with
+no sentence here (a "research it first" instruction, for one) is not the
+tool's to ship (ADR 0002).
 
 ### 11.3 Skill
 
@@ -5282,7 +5325,11 @@ shim's install line applies; **release-shaped** (`X.Y.Z` or `X.Y.Z-rc.N`) —
 equal passes, unequal is **red**; **unstamped** (`0.0.0-dev`, a pseudo-version,
 `+dirty`, anything else) — passes, and the SessionStart hook prints one
 notice line, `strk <v> is a development build; the plugin's version pin
-(<P>) is not enforced`, configured nowhere: a source build matches no
+(<P>) is not enforced` — or, where the first line `strk --version`
+prints, stripped as above, is empty or holds a character other than a
+letter, a digit, `.`, `+` or `-`, the line `strk on PATH reports no
+version; the plugin's version pin (<P>) is not enforced` — configured
+nowhere: a source build matches no
 release, so pinning it means nothing, and the notice keeps the bypass
 visible.
 
