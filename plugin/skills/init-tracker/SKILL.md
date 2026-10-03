@@ -140,8 +140,11 @@ placeholder.
 **Under a red version gate** the plugin refuses every Bash call that holds
 anything but repair steps — a pipe, a redirection, a substitution or a
 variable expansion refuses the whole call, stage 2's probe batch included.
-Run each repair command alone, as its own call, exactly as the refusal prints
-it: the `go install` line of A stands in a block of its own for that reason.
+A call under a red gate holds only repair steps, which may be chained with
+`&&`. Run A's `go install` line exactly as the refusal prints it (it stands
+in a block of its own for that reason); run B's lines as one chained call,
+joined with `&&`, so its `cd` holds for the lines after it — never one line
+per call.
 
 **A. `go install`**
 
@@ -171,7 +174,9 @@ install -m 0755 strk ~/.local/bin/strk
 
 Written without variables or substitutions on purpose, for the red-gate
 rule above (`VERSION`, `OS` and `ARCH` are substituted by you before the
-command is shown). Then check the PATH as below.
+command is shown). Under a red gate these lines are joined with `&&` into one
+call, their trailing `#` comments left out (a `#` would turn the rest of the
+chain into a comment). Then check the PATH as below.
 
 **C. Manual** — print B's commands without running them, plus the release
 page URL, and tell the user to re-run `/selftracked:init-tracker 3` afterwards.
@@ -375,8 +380,9 @@ diff before every write.
    command prints plain text and never JSON. The plugin's own hook defers to
    it, so nothing prints twice. **Record:** `adopt.session_delivery` =
    `settings_hook` when this member was written; otherwise `plugin` when the
-   repository enables the plugin at project scope (the `enabledPlugins` entry
-   of stage 1, present or added by item 3), and `none` when it does neither —
+   repository enables the plugin at project scope (the value of the
+   `enabledPlugins["selftracked@selftracked"]` entry is `true`, found so at
+   stage 1 or set by item 3), and `none` when it does neither —
    no plugin-free hook and no project-scope enable, so the session brief
    reaches only a user who enabled the plugin for themselves.
 5. **A legacy SessionStart member** stage 2 found, offered for removal, diff

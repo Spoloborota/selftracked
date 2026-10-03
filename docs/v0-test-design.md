@@ -1510,7 +1510,7 @@ and the ADR template are offered by the layout stage, the drift step guards
 the two hook pairs and names the instance's ignore file, the settings fence
 compares the plugin's `hooks.json`, and the never-overwrite rule and the
 preserved-names line belong to the adoption stages. §5.7's preamble and
-**forty-six `TC-SCAF` rows are amended in place** — the member classes, the
+**forty-four `TC-SCAF` rows are amended in place** — the member classes, the
 pair count, the text the rows pin and the file that carries the SessionStart
 command — no row is added, deleted or reclassified, and `TC-HOOKS` and
 `TC-INST` name nothing the scaffold retired. The four rows that now pin a
