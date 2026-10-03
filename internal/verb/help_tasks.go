@@ -63,7 +63,7 @@ var helpSetStatus = cli.Help{
 	What:    "the task's status and note; with --dup-of, its duplicates link",
 	Args: []cli.Arg{
 		{Name: argID, Gloss: glossID},
-		{Name: "<STATUS>", Gloss: "the status to move to; PROMPT.md holds the legal transitions"},
+		{Name: "<STATUS>", Gloss: "the status to move to; the agent contract holds the legal transitions"},
 	},
 	// The last sentence is the when-rule (amendment
 	// `the-contract-says-when-a-link-is-made`), where PROMPT.md's `set-status`

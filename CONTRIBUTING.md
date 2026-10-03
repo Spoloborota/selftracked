@@ -5,8 +5,9 @@
 `docs/v0-spec.md` is authoritative. Any change that deviates from it
 travels as a change proposal under `openspec/changes/<name>/` and is
 reviewed **before** the deviating code merges — never as a code comment
-or a silent choice. The repository's own working contract is generated
-into `PROMPT.md`; read it first.
+or a silent choice. The repository's own working contract is the agent
+contract its plugin carries, `plugin/skills/selftracked/references/PROMPT.md`;
+read it first.
 
 ## Developer Certificate of Origin
 

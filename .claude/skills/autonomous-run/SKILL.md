@@ -7,12 +7,13 @@ description: Autonomous backlog run — drive every open epic's next stories to 
 
 The owner is away. Everything the tracker already allows is executed;
 nothing is asked mid-run; the run ends with one list. The working
-contract (`PROMPT.md`) and `.claude/CLAUDE.md` stay in force; this
+contract (`plugin/skills/selftracked/references/PROMPT.md`) and
+`.claude/CLAUDE.md` stay in force; this
 skill only fixes the order and the stop rules.
 
 ## 1. Entry
 
-1. `strk prime`. A diverged dump stops the run (PROMPT.md §8.4).
+1. `strk prime`. A diverged dump stops the run (the contract's §8.4).
 2. `strk show <work-plan task>` when the owner named one, else
    `strk list --status OPEN` for the tasks the run may take.
    The owner's orders recorded in that task are followed literally,

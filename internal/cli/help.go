@@ -69,7 +69,8 @@ a tracked file (.selftracked/dump.sql, STATE.md).
 `
 
 const rootFooter = `
-The working contract is PROMPT.md at the tracker root.
+The working contract is the agent contract the selftracked plugin carries
+(/selftracked:selftracked loads it).
 
   strk help                 this page
   strk help <verb> [<sub>]  a sub's page, as strk <verb> [<sub>] --help
@@ -374,8 +375,8 @@ SID|V-N              worklog add --story: a story id, or a V-row id V-1, V-2,
 SEQ                  a criterion's sequence number inside its epic: 1, 2, 3.
 
 VALUES
-<STATUS>, S          a task status (set-status, list --status); PROMPT.md
-                     holds the vocabulary and the legal transitions.
+<STATUS>, S          a task status (set-status, list --status); the agent
+                     contract holds the vocabulary and the legal transitions.
 OPEN|IN-REVIEW|NEEDS-TRIAGE
                      the statuses create accepts; bare create lands
                      NEEDS-TRIAGE.
