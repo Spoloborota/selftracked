@@ -6,8 +6,8 @@ architectural risks outside its scope. On the owner's word of 2026-10-03,
 three fresh-context researchers validated them, one per risk, each given
 the risk as a claim to test and free to answer "deliberate", "already
 guarded" or "drop". The key facts below were re-checked in the main
-session against the cited source at `864d99a00670`. Nothing here is
-filed or fixed: the last section says what waits for the owner's word.
+session against the cited source at `864d99a00670`. The owner ruled on
+2026-10-03; the last section records what was filed.
 
 ## Risk 1: `claude_md` names the root file only
 
@@ -103,12 +103,13 @@ the card becomes changes what the oracle covers, which is a choice.
 round may change the 3.166–3.171 texts, and a pass before it risks a
 second one), taken together with #400 and #402.
 
-## What waits for the owner's word
+## What was filed (owner's rulings of 2026-10-03)
 
-- Risk 1: nothing to file — carried to round #386 as a question.
-- Risk 2: one line appended to #396's note.
-- Risk 3: one task for the E-SCAFFOLD pass, and the choice between the
-  shrunk card and the plugin-aware card.
+- Risk 1: nothing filed — carried to round #386 as a question.
+- Risk 2: appended to #396's note as its seventh item.
+- Risk 3: #427 — the E-SCAFFOLD pass, run after round #386 closes. The
+  owner chose the shrunk card: it models what `init` still writes, and
+  the reference does not model the plugin's files.
 
 ## Not checked
 
