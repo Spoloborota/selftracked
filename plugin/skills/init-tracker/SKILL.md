@@ -139,22 +139,25 @@ echo "$GOBIN"; case ":$PATH:" in *":$GOBIN:"*) echo "on PATH";; *) echo "NOT on 
 **B. Verified release archive** (default destination `~/.local/bin`)
 
 ```sh
-VERSION=VERSION; OS=$(uname -s | tr '[:upper:]' '[:lower:]'); ARCH=$(uname -m)
-BASE=https://github.com/Spoloborota/selftracked/releases/download/$VERSION
-mkdir -p ~/.local/bin && cd "$(mktemp -d)"
-curl -fsSLO "$BASE/strk_${VERSION}_${OS}_${ARCH}.tar.gz"
-curl -fsSLO "$BASE/checksums.txt"
+mkdir -p ~/.local/bin ~/.cache/strk-install && cd ~/.cache/strk-install
+curl -fsSLO https://github.com/Spoloborota/selftracked/releases/download/VERSION/strk_VERSION_OS_ARCH.tar.gz
+curl -fsSLO https://github.com/Spoloborota/selftracked/releases/download/VERSION/checksums.txt
 shasum -a 256 -c checksums.txt --ignore-missing   # sha256sum -c on Linux
-command -v gh >/dev/null && gh attestation verify "strk_${VERSION}_${OS}_${ARCH}.tar.gz" --repo Spoloborota/selftracked
-tar -xzf "strk_${VERSION}_${OS}_${ARCH}.tar.gz" strk
+gh attestation verify strk_VERSION_OS_ARCH.tar.gz --repo Spoloborota/selftracked   # when gh is present
+tar -xzf strk_VERSION_OS_ARCH.tar.gz strk
 install -m 0755 strk ~/.local/bin/strk
-case ":$PATH:" in *":$HOME/.local/bin:"*) echo "on PATH";; *) echo "NOT on PATH — add it to your shell profile";; esac
 ```
+
+Written without variables or substitutions on purpose: under a red
+version gate only such plain repair steps pass (`VERSION`, `OS` and
+`ARCH` are substituted by you before the command is shown). Then check
+the PATH as below.
 
 **C. Manual** — print B's commands without running them, plus the release
 page URL, and tell the user to re-run `/selftracked:init-tracker 3` afterwards.
 
-**PATH check, always.** After any channel, run `command -v strk` in a *login*
+**PATH check, always** (after the gate is green — it is not a repair
+step). After any channel, run `command -v strk` in a *login*
 shell shape (`sh -lc 'command -v strk'`) as well as the current one: the git
 hooks run outside Claude Code and resolve `strk` through the terminal's PATH,
 not this session's. If the login shell cannot find it, say so explicitly and

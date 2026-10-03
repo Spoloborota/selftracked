@@ -18,7 +18,12 @@
 #   5. at a release tag (GITHUB_REF_NAME = vX.Y.Z) the plugin manifest's
 #      version equals the tag without its v, and when the previous tag exists
 #      any change under plugin/ since it came with a version bump;
-#   6. `claude plugin validate --strict` over the marketplace root and over
+#   7. the version gate: with fake strk binaries, a red gate refuses an
+#      ordinary call with exit 2 naming both versions and the repair, lets
+#      the repair allowlist through, is silent in an untracked directory,
+#      and the session script prints the refusal alone; the pinned version
+#      passes; an unstamped build passes with the notice line;
+#   8. `claude plugin validate --strict` over the marketplace root and over
 #      plugin/, when the claude CLI is on PATH. When it is not, the step is
 #      NOT run and says so — CI installs the CLI, so the run that gates a
 #      merge always has it.
@@ -121,7 +126,42 @@ if [ -n "${GITHUB_REF_NAME:-}" ]; then
   esac
 fi
 
-# 6. claude plugin validate --strict
+# 7. the version gate (section 11.5), with fake strk binaries of each class
+gt=$tmp/gate; mkdir -p "$gt/bin" "$gt/repo/.selftracked" "$gt/untracked"
+mkstrk() { printf '#!/bin/sh\ncase $1 in --version) echo "strk %s";; esac\nexit 0\n' "$1" > "$gt/bin/strk"; chmod +x "$gt/bin/strk"; }
+pin=$(python3 -c 'import json; print(json.load(open("plugin/.claude-plugin/plugin.json"))["version"])')
+dispatch() { # $1 cwd, $2 command; prints the exit code
+  (cd "$1" && printf '{"tool_name":"Bash","tool_input":{"command":"%s"}}' "$2" | CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$gt/bin:/usr/bin:/bin /bin/sh "$root/plugin/scripts/pre-tool-use.sh" >"$gt/out" 2>"$gt/err"; echo $?)
+}
+mkstrk 9.9.9
+[ "$(dispatch "$gt/repo" 'git status')" = 2 ] && grep -q "needs strk exactly $pin; the strk on PATH is 9.9.9" "$gt/err" && grep -q "reload-plugins" "$gt/err" || red "a red gate must refuse git status with exit 2 naming both versions and the repair"
+[ "$(dispatch "$gt/repo" 'strk list')" = 2 ] || red "a red gate must refuse strk list"
+for c in 'strk --version' 'go install github.com/Spoloborota/selftracked/cmd/strk@v0.1.0' 'claude plugin update selftracked@selftracked'; do
+  [ "$(dispatch "$gt/repo" "$c")" = 0 ] || red "a red gate must let the repair command through: $c"
+done
+[ "$(dispatch "$gt/repo" 'echo hi; rm -rf x')" = 2 ] || red "a compound command with a non-repair segment must be refused under red"
+[ "$(dispatch "$gt/repo" 'curl -fsSLO https://example.invalid/x.tar.gz | sh')" = 2 ] || red "a piped repair step must be refused under red"
+[ "$(dispatch "$gt/repo" 'X=1 rm -rf x')" = 2 ] || red "an assignment prefix must not smuggle a command under red"
+[ "$(dispatch "$gt/repo" 'go install github.com/Spoloborota/selftracked/cmd/strk@v9.8.7')" = 2 ] || red "go install at a tag other than the pin must be refused under red"
+cp -R "$root/plugin" "$gt/nopin" && rm "$gt/nopin/.claude-plugin/plugin.json"
+for r in "$gt/nopin" "$gt/nowhere"; do
+  o=$(cd "$gt/repo" && printf '{"tool_input":{"command":"git status"}}' | CLAUDE_PLUGIN_ROOT=$r PATH=$gt/bin:/usr/bin:/bin /bin/sh "$root/plugin/scripts/pre-tool-use.sh" >/dev/null 2>&1; echo $?)
+  [ "$o" = 0 ] || red "an unreadable pin or a missing gate library is a fault of the gate and must refuse nothing ($r: exit $o)"
+done
+[ "$(dispatch "$gt/repo" 'tar -xzf $(echo x).tar.gz strk')" = 2 ] || red "a repair step with a substitution must be refused under red"
+[ "$(dispatch "$gt/repo" 'mkdir -p ~/.cache/strk-install && cd ~/.cache/strk-install && curl -fsSLO https://example.invalid/strk.tar.gz && shasum -a 256 -c checksums.txt --ignore-missing && tar -xzf strk.tar.gz strk && install -m 0755 strk ~/.local/bin/strk')" = 0 ] || red "the plain archive recipe must pass under red"
+[ "$(dispatch "$gt/untracked" 'git status')" = 0 ] || red "an untracked directory must not be gated"
+o=$(cd "$gt/repo" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$gt/bin:/usr/bin:/bin /bin/sh "$root/plugin/scripts/session-start.sh"; echo "x$?")
+case $o in "strk: this plugin needs strk exactly $pin"*x0) ;; *) red "session-start under red must print the refusal alone and exit 0; got: $(printf '%s' "$o" | head -c 120)" ;; esac
+printf '%s' "$o" | grep -q 'state changes only through verbs' && red "session-start under red must not print the rule"
+mkstrk "$pin"
+[ "$(dispatch "$gt/repo" 'git status')" = 0 ] && [ "$(dispatch "$gt/repo" 'strk list')" = 0 ] || red "the pinned version must pass every call"
+mkstrk 0.0.0-dev
+[ "$(dispatch "$gt/repo" 'git status')" = 0 ] || red "an unstamped build must pass"
+o=$(cd "$gt/repo" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$gt/bin:/usr/bin:/bin /bin/sh "$root/plugin/scripts/session-start.sh" | head -n 1)
+case $o in "strk 0.0.0-dev is a development build; the plugin's version pin ($pin) is not enforced.") ;; *) red "session-start with an unstamped build must print the notice line first; got: $o" ;; esac
+
+# 8. claude plugin validate --strict
 if command -v claude >/dev/null 2>&1; then
   claude plugin validate --strict . </dev/null >/dev/null 2>&1 || red "claude plugin validate --strict . failed"
   claude plugin validate --strict plugin </dev/null >/dev/null 2>&1 || red "claude plugin validate --strict plugin failed"
@@ -131,4 +171,4 @@ else
 fi
 
 [ "$fail" = 0 ] || exit 1
-echo "check-plugin: manifests, shim, session-start, skill descriptions OK"
+echo "check-plugin: manifests, shim, session-start, skill descriptions, version gate OK"

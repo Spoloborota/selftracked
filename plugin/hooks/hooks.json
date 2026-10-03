@@ -1,5 +1,5 @@
 {
-  "description": "selftracked: the session brief (rule plus state) in a repository that enabled this plugin, and the inert correlation members of the specification's section 11.4.",
+  "description": "selftracked: the session brief (rule plus state) in a repository that enabled this plugin, the version gate on every Bash call (specification section 11.5), and the inert correlation members of section 11.4.",
   "hooks": {
     "SessionStart": [
       {
@@ -19,9 +19,8 @@
         "hooks": [
           {
             "type": "command",
-            "if": "Bash(strk *)",
             "timeout": 5,
-            "command": "sh -c 'o=$(strk telemetry hook 2>/dev/null) && printf %s \"$o\"; exit 0'"
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/pre-tool-use.sh\""
           }
         ]
       }

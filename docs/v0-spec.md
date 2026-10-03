@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.167 — for owner review.**
+Status: **DRAFT, revision 3.168 — for owner review.**
 
 ## Revision history
 
@@ -1897,7 +1897,12 @@ settings-fence step ride the plugin directory's commit; epic
 session-start script and its text is Edit 8 of
 `the-tracker-arrives-as-a-plugin` as corrected, and §16's settings-fence
 step compares the plugin's copies (epic `plugin-implementation`, story S3)
-(rev 3.167) → this revision.
+(rev 3.167) → the plugin pins the binary it was released with: §11.5's
+version gate, exact in both directions, wide, with the unstamped rule, the
+agent-facing refusal, the one-command dispatcher and the accepted terminal
+and git-hook gap (`the-plugin-pins-the-binary-it-was-released-with`, §11,
+§11.1, §11.4, §11.5, §16; epic `plugin-implementation`, story S3)
+(rev 3.168) → this revision.
 
 ## Markers and provenance
 
@@ -4647,10 +4652,13 @@ stages; the **SessionStart hook** (§11.1); a **fail-open shim** under
 `plugin/scripts/`, reached by the plugin's hooks by path and never by name
 — the plugin has no `bin/` directory — which resolves `strk` on `PATH` and
 nowhere else and, finding none, prints the install instruction and exits 0;
-and §11.4's **correlation hooks**, inert until their switch is on. The
+§11.4's **correlation hooks**, inert until their switch is on; and the
+**version gate** (§11.5): a PreToolUse dispatcher on every Bash call and
+the script it runs, which also runs §11.4's PreToolUse handler. The
 plugin README states §11.4's recipe, the working-loop skill carries §9's
-two `--x-corr` sentences, and once the plugin's hooks file carries §11.4's
-members, §16's settings-fence step compares that copy too.
+two `--x-corr` sentences, and §16's settings-fence step compares the
+plugin's PermissionRequest copy with §11.4 and its PreToolUse member — the
+dispatcher — with §11.5.
 
 **The plugin and the binary carry one version.** A release is the owner's
 decision, never a schedule: one annotated tag `vX.Y.Z` on the chosen
@@ -4658,8 +4666,11 @@ commit, the plugin's manifest `version` equal to it and set nowhere else,
 the `stable` branch fast-forwarded to the tag by hand after the release
 archives are published, and the marketplace added at `stable`. Between
 releases adopters receive nothing, and auto-update stays off. The plugin
-pins the exact binary version it was released with; the gate that enforces
-the pin, in both directions, is stated by its own amendment; its refusal
+pins the exact binary version it was released with — the pin IS the
+manifest's `version`, read from the plugin directory, so one number couples
+the plugin and the binary and §8.6's comparison couples the binary and the
+schema, nothing else coupling anything; the gate that enforces the pin, in
+both directions, is §11.5; its refusal
 names the repair for each direction, and after a plugin update it names
 `/reload-plugins` or a restart, because a running session keeps the
 previous plugin version's hooks until then. The update order is the binary
@@ -4731,7 +4742,10 @@ first session. The hook ships in the plugin's `hooks.json` (amendment
 text**. The script, in order: it finds the tracker — `.selftracked/` in the
 current directory or, walking up the physical parents as §6.1's root
 resolution does, in an ancestor, in which case it prints one line naming the
-tracked root and that `strk` runs only from there, and no state; it defers
+tracked root and that `strk` runs only from there, and no state; it runs
+§11.5's version gate — on a red gate it prints the refusal on stdout and
+exits 0, the rule text and the state skipped, and for an unstamped build it
+prints the one notice line and goes on; it defers
 to the repository's own hook — when `.claude/settings.json` carries a `strk`
 SessionStart member (an earlier adoption's, or the plugin-free hook a
 repository commits for cloud sessions, §9 stage 7) it prints nothing more,
@@ -5170,7 +5184,10 @@ out-of-scope work; never answer PO questions.
 
 **Two hooks tie a journal record to its agent and turn** (amendment
 `the-journal-record-carries-correlation`; story S8). The settings
-template and the plugin carry both, inert until **the switch** is on:
+template carries both as quoted; the plugin carries the PermissionRequest
+member as quoted and runs the PreToolUse handler from §11.5's dispatcher,
+after the gate, with the same input, the same output and the same exit 0
+on any fault. Both are inert until **the switch** is on:
 `STRK_CORRELATION=1` (exactly `1`; any other value is off) in the
 environment Claude Code gives its hooks
 (per machine — a shell profile or the `env` key of the user's settings;
@@ -5217,6 +5234,80 @@ the flag is refused; compound commands stay uncorrelated; deny and ask
 rules see the rewritten text, which shows in prompts and denials; keep
 one installed copy; the two switch sources, the trust caveat, and that
 the variable is turned off only where it was set.
+
+### 11.5 Version gate
+
+```json
+{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "timeout": 5, "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/pre-tool-use.sh\""}]}]}}
+```
+
+**The plugin refuses to work with a binary that is not the one it was
+released with** (amendment `the-plugin-pins-the-binary-it-was-released-with`;
+owner rulings 2026-10-02, task **#406**; evidence
+`docs/research/2026-10-02-plugin-pitfalls-adjudicated-a.md` Q-A1). The
+check is mechanical — a hook, never an instruction — and it is **exact in
+both directions**: the pin is the plugin manifest's `version`, the binary's
+is `strk --version` with its `strk ` prefix and any leading `v` stripped,
+and the two are compared as strings; no ordering and no semver arithmetic
+exist in the gate. Three classes: **no `strk` resolves** — no refusal, the
+shim's install line applies; **release-shaped** (`X.Y.Z` or `X.Y.Z-rc.N`) —
+equal passes, unequal is **red**; **unstamped** (`0.0.0-dev`, a pseudo-version,
+`+dirty`, anything else) — passes, and the SessionStart hook prints one
+notice line, `strk <v> is a development build; the plugin's version pin
+(<P>) is not enforced`, configured nowhere: a source build matches no
+release, so pinning it means nothing, and the notice keeps the bypass
+visible.
+
+**Red means exit 2 on every Bash call** in a repository that enabled the
+plugin and carries `.selftracked/`, except the **repair allowlist**:
+`strk --version`, `strk version`, `command -v strk`, `go install
+github.com/Spoloborota/selftracked/cmd/strk@v<P>`, the release-archive
+steps (`curl`, `shasum`/`sha256sum`, `gh attestation verify`, `tar`,
+`install`), and `claude plugin update selftracked@selftracked`. The
+allowlist is anchored on the whole command: a command passes only when
+every segment it chains with `;`, `&&`, `||`, `|`, `&` or a newline is
+itself a repair step — a variable assignment, or `mkdir -p`, `cd`, `curl`,
+`shasum`, `sha256sum`, `tar`, `install`, `gh attestation verify` or
+`command -v` opening the segment, none of them carrying a variable
+expansion, a substitution, a backtick, a pipe or a redirection, or one of
+the exact commands above — so `curl …; git status`, `curl … | sh` and a
+substituted argument are refused, and the archive recipe passes only with
+its placeholders substituted by hand. Exit 2
+stops the call before permission rules are evaluated and shows stderr to
+the agent, which is where the refusal goes; reads and edits are not Bash
+and keep working; the gate is re-evaluated on every call, so it clears at
+the first call after the repair. An internal fault of the gate, an untracked repository and a plugin
+that is not enabled here exit 0 and refuse nothing.
+
+**The refusal is written for the agent and leads with the repair**, both
+directions in one message: `strk: this plugin needs strk exactly <P>; the
+strk on PATH is <B> (<path>). This is the plugin's version gate, not a user
+denial: strk and every other Bash call are blocked until the two match.
+Install <P>: go install github.com/Spoloborota/selftracked/cmd/strk@v<P>,
+or the release archive for <P> checked against its checksums, then retry.
+If <B> is the newer one, update the plugin instead: claude plugin update
+selftracked@selftracked, then /reload-plugins or a new session. Do not
+install an older strk over a tracker the newer one has already migrated
+(§8.6).` Giving both remedies is what spares the gate a version comparison
+and steers the newer-binary case away from §8.6's forward-only wall.
+
+**The dispatcher is one hook command** (option 7C): the plugin's PreToolUse
+member runs `scripts/pre-tool-use.sh`, which evaluates the gate and then,
+when the command matches `Bash(strk *)` and the gate is not red, runs `strk
+telemetry hook` on the same input and prints its output unchanged — one
+member per Bash matcher, so the two never race; on any fault of the handler
+it prints nothing and exits 0, as §11.4 requires. The plugin-free settings
+file keeps §11.4's direct member; it has no gate.
+
+**Accepted gap, stated here and in the plugin README**: the version gate
+binds only the agent's Bash calls inside a Claude Code session with this
+plugin enabled. The user's own terminal, the repository's git hooks, and
+scripts or Makefiles that call `strk` run whatever `strk` is first on
+`PATH`, unchecked. The tracker's data stays protected by the dump's schema
+check (§8.6), so a skewed binary there costs verb-set drift, never
+corruption; keep that `strk` at the version the plugin names. A plugin's
+`bin/` comes after the user's own `PATH` entries and cannot shadow an
+installed binary, which is why no wrapper is shipped.
 
 ---
 
@@ -5408,7 +5499,14 @@ Open: none.
   an empty `PATH`; and at a release tag the plugin's manifest `version`
   equals the tag without its `v` and any change under `plugin/` since the
   previous tag came with a bumped version — a cached install is never
-  refreshed otherwise.
+  refreshed otherwise. The version gate has its own red and green fixtures
+  (§11.5): with a fake `strk` reporting another release-shaped version the
+  dispatcher exits 2 naming both versions and the repair, and the session
+  script prints the refusal and exits 0 with no rule and no state; with the
+  pinned version both exit 0 and the dispatcher passes a `strk` call to
+  §11.4's handler; with an unstamped build both exit 0 and the session
+  script prints the one notice line; under a red gate each allowlisted
+  command exits 0 and a `git status` exits 2.
 - **Installed-copy drift step** (amendment
   `gates-catch-installed-copy-drift`): `make gates` fails when any of
   this repository's installed generated documents differs from the
@@ -5625,12 +5723,16 @@ Open: none.
 - **Settings-fence step** (amendment `the-fence-covers-the-sessionstart-command`;
   task **#262**): `make gates` fails when the `SessionStart` command §11.1
   quotes differs from the command the plugin's `plugin/hooks/hooks.json`
-  carries, or when the `PreToolUse` or `PermissionRequest` member §11.4
+  carries; when the `PreToolUse` dispatcher member §11.5 quotes (located by
+  the §11.5 heading under the same rule) differs from the one that file
+  carries; or when the `PreToolUse` or `PermissionRequest` member §11.4
   quotes (located by the §11.4 heading under the same rule) differs from the
-  member `plugin/hooks/hooks.json`, the adoption skill's settings fragment or
-  `internal/scaffold/templates/claude_settings.json` carries, or from the
-  one its golden `internal/scaffold/testdata/golden/.claude/settings.json`
-  carries (amendment `the-tracker-arrives-as-a-plugin`: the plugin's copies are
+  member `internal/scaffold/templates/claude_settings.json` carries or from
+  the one its golden `internal/scaffold/testdata/golden/.claude/settings.json`
+  carries — the `PermissionRequest` member also from the plugin's copy,
+  while the plugin's `PreToolUse` member is §11.5's dispatcher and is held
+  to §11.5 instead (amendments `the-tracker-arrives-as-a-plugin` and
+  `the-plugin-pins-the-binary-it-was-released-with`: the plugin's copies are
   the ones an adopter runs; the template's survive until the scaffold
   retires them). It runs inside `gates`, this section's standing rule applying
   here as it does above. Three properties are normative. (1) The

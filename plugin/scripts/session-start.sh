@@ -12,7 +12,6 @@ if [ -z "$root" ]; then
   root=$(CDPATH= cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd -P) || root=.
 fi
 shim=$root/scripts/strk-shim
-strk() { sh "$shim" "$@"; }
 
 # --- 1. Find the tracker: the current directory, or an ancestor ---------
 if [ ! -d .selftracked ]; then
@@ -33,7 +32,20 @@ if [ ! -d .selftracked ]; then
   exit 0
 fi
 
-# --- 2. Defer to the repository's own hook ------------------------------
+# --- 2. The version gate (section 11.5): on red, the refusal and nothing
+#        else; an unstamped build gets its one notice line and goes on.
+[ -f "$root/scripts/version-gate.sh" ] || exit 0
+. "$root/scripts/version-gate.sh"
+gate_eval
+case $GATE_STATE in
+  red) gate_refusal; exit 0 ;;
+  unstamped) gate_notice ;;
+esac
+# From here on strk is reached through the shim, by path (defined after the
+# gate, whose `command -v strk` must see the binary and not this function).
+strk() { sh "$shim" "$@"; }
+
+# --- 3. Defer to the repository's own hook ------------------------------
 # A repository that carries its own strk SessionStart member (an earlier
 # adoption's, or the plugin-free hook committed for cloud sessions) already
 # prints the rule and the state; printing them twice is noise.
@@ -43,7 +55,7 @@ if [ -f .claude/settings.json ] && grep -q '"command":[[:space:]]*"\([^"\\]\|\\.
   exit 0
 fi
 
-# --- 3. The hooks-active guard (section 11.1), ahead of the rule and the
+# --- 4. The hooks-active guard (section 11.1), ahead of the rule and the
 #        state, so it survives the harness's 2,000-character preview of a
 #        capped output.
 h=$(git rev-parse --git-path hooks 2>/dev/null)
@@ -53,16 +65,16 @@ fi
 
 STRK_CALLER=hook; export STRK_CALLER
 
-# --- 4. The rule (builtins only, so it prints on any PATH) ---------------
+# --- 5. The rule (builtins only, so it prints on any PATH) ---------------
 while IFS= read -r line || [ -n "$line" ]; do printf '%s\n' "$line"; done < "$root/hooks/rule.txt"
 
-# --- 5. Binary absent ----------------------------------------------------
+# --- 6. Binary absent ----------------------------------------------------
 if ! command -v strk >/dev/null 2>&1 || ! strk --version >/dev/null 2>&1; then
   echo "strk: this repository is tracked (.selftracked/ is present) but no strk binary is on PATH. Run /selftracked:init-tracker and take stage 3 (Binary) to install the version this plugin pins; the tracker's state is unavailable until then."
   exit 0
 fi
 
-# --- 6. The state: prime, or load then prime on a fresh clone -----------
+# --- 7. The state: prime, or load then prime on a fresh clone -----------
 # Past about 8,000 characters the harness caps the whole output at 10,000
 # and shows a 2,000-character preview; a pointer then beats a cut digest.
 state=$(strk prime 2>/dev/null) || state=

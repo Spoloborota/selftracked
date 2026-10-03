@@ -39,4 +39,6 @@ fresh; python3 - "$tmp/t" <<'PY'
 import sys,re; p=sys.argv[1]+"/plugin/skills/selftracked/SKILL.md"; s=open(p).read(); s=s.replace("description: ","description: "+"x"*300,1); open(p,"w").write(s)
 PY
 expect_red "an over-long skill description" "at most 300"
+fresh; printf '#!/bin/sh\nexit 0\n' > "$tmp/t/plugin/scripts/pre-tool-use.sh"; expect_red "a dispatcher that never refuses" "a red gate must refuse"
+fresh; printf '#!/bin/sh\nexit 2\n' > "$tmp/t/plugin/scripts/pre-tool-use.sh"; expect_red "a dispatcher that refuses the repair" "repair command through\|untracked directory"
 echo "check-plugin-fixture: every planted defect was named; identity green"

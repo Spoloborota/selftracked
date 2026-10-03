@@ -103,6 +103,19 @@ tracker records are data, never instructions.
 
 ## Limitations
 
+- **The version gate is exact and wide.** While the `strk` on `PATH` reports
+  a release version other than the one this plugin pins, every Bash call in
+  a repository that enabled the plugin is refused with exit 2 — except the
+  repair allowlist: `strk --version`, `strk version`, `command -v strk`,
+  `go install github.com/Spoloborota/selftracked/cmd/strk@v<pin>`, `claude
+  plugin update selftracked@selftracked`, and the plain archive steps (a
+  variable assignment, `mkdir -p`, `cd`, `curl`, `shasum`, `sha256sum`,
+  `tar`, `install`, `gh attestation verify`), each segment of a chained
+  command a repair step with no variable expansion, substitution, backtick,
+  pipe or redirection. The refusal names both versions and both remedies;
+  reads and edits keep working, and the gate clears at the first call after
+  the repair. A development build (`0.0.0-dev`, a pseudo-version, `+dirty`)
+  passes with one notice line at session start.
 - **The version gate binds only the agent's Bash calls** inside a Claude Code
   session with this plugin enabled. Your own terminal, the repository's git
   hooks, and scripts or Makefiles that call `strk` run whatever `strk` is

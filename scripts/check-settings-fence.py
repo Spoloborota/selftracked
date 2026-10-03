@@ -102,9 +102,12 @@ SH_BODY = "\0sh:"
 # SessionStart command as a `sh` fence, compared with the command string at
 # a dotted path that indexes into the member's lists; §11.4's two members are
 # compared plugin<->document and plugin<->scaffold template, the template's
-# own golden leg staying until the scaffold retires the template.
+# own golden leg staying until the scaffold retires the template. The
+# plugin's PreToolUse member is §11.5's dispatcher (the version gate, which
+# runs §11.4's handler itself), so §11.4's PreToolUse row keeps the
+# template<->golden leg only and §11.5's row holds the plugin's copy.
 MEMBERS = """docs/v0-spec.md|### 11.1 SessionStart hook + `prime` contract|hooks.SessionStart.0.hooks.0.command|plugin/hooks/hooks.json|plugin/hooks/hooks.json
-docs/v0-spec.md|### 11.4 Correlation hooks|hooks.PreToolUse|plugin/hooks/hooks.json|internal/scaffold/templates/claude_settings.json
+docs/v0-spec.md|### 11.5 Version gate|hooks.PreToolUse|plugin/hooks/hooks.json|plugin/hooks/hooks.json
 docs/v0-spec.md|### 11.4 Correlation hooks|hooks.PermissionRequest|plugin/hooks/hooks.json|internal/scaffold/templates/claude_settings.json
 docs/v0-spec.md|### 11.4 Correlation hooks|hooks.PreToolUse|internal/scaffold/templates/claude_settings.json|internal/scaffold/testdata/golden/.claude/settings.json
 docs/v0-spec.md|### 11.4 Correlation hooks|hooks.PermissionRequest|internal/scaffold/templates/claude_settings.json|internal/scaffold/testdata/golden/.claude/settings.json"""
