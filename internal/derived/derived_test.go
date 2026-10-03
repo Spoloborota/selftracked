@@ -171,6 +171,13 @@ func TestStateWriteFailureCleansItsTemp(t *testing.T) {
 // at creation; staged in the instance, the write fails only at the rename,
 // names the target, leaves the previous STATE.md byte for byte, and removes
 // its staging file.
+//
+// That half proves only where the staging file is NOT created. The second
+// half proves where it IS: with the root writable again and the instance
+// made unwritable, a staging file created anywhere else — the system
+// temporary directory included — would be created and renamed into place;
+// staged in the instance, the write fails at creation, before any rename,
+// and STATE.md keeps its previous bytes.
 func TestStateStagesInsideTheInstance(t *testing.T) {
 	t.Parallel()
 	if os.Geteuid() == 0 {
@@ -195,6 +202,24 @@ func TestStateStagesInsideTheInstance(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, before, after)
 	assert.Empty(t, residue(t, instance))
+
+	// The second half: the bytes are rendered first, so nothing below
+	// touches the database inside the unwritable instance.
+	require.NoError(t, os.Chmod(root, 0o700))
+	text, err := w.RenderState(t.Context(), db)
+	require.NoError(t, err)
+	require.NoError(t, os.Chmod(instance, 0o500))
+	t.Cleanup(func() { _ = os.Chmod(instance, 0o700) })
+
+	err = w.WriteStateText(append(text, "staged outside the instance\n"...))
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "rename")
+	assert.Contains(t, err.Error(), "write "+filepath.Join(root, stateFile))
+
+	after, err = os.ReadFile(filepath.Join(root, stateFile))
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+	assert.Empty(t, residue(t, root))
 }
 
 // TestDumpAndSidecarSkipsState is the migration's combination: the §8.6

@@ -372,6 +372,109 @@ func TestInitWritesNoRootIgnoreFile(t *testing.T) {
 	}
 }
 
+// TestInitForceCreatesNoSeededRoot: --force on an existing tracker
+// regenerates the derived pair, the sidecar, the hooks and the ignore file
+// (§9) and creates no root directory — the dictionary, not the seed, says
+// where the roots are, and a root the layout stage moved away must not
+// reappear at its seeded place. A fresh init still creates every seeded
+// root (TestInitSeedsMetaAndPaths).
+func TestInitForceCreatesNoSeededRoot(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	ctx := context.Background()
+	if err := writeScaffold(ctx, root, false); err != nil {
+		t.Fatal(err)
+	}
+	seeded := filepath.Join(root, instanceDir, "docs", "research")
+	if err := os.Remove(seeded); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeScaffold(ctx, root, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(seeded); !os.IsNotExist(err) {
+		t.Fatalf("init --force recreated the seeded root %s (stat err = %v)", seeded, err)
+	}
+}
+
+// TestInitWritesTheIgnoreFileBeforeTheDatabase: the instance's ignore file
+// is the database's only protection from a blanket `git add`, so it lands
+// before the database is built. With a directory where a hook belongs, init
+// fails after the database exists — and the ignore file is already there.
+func TestInitWritesTheIgnoreFileBeforeTheDatabase(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, hooksDir, "pre-commit"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeScaffold(context.Background(), root, false); err == nil {
+		t.Fatal("init must fail when a directory sits where a hook belongs")
+	}
+	if _, err := os.Stat(filepath.Join(root, instanceDir, dbFile)); err != nil {
+		t.Fatalf("the fixture must fail after the database is built: %v", err)
+	}
+	tmpl, err := templates.ReadFile("templates/gitignore")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, root, IgnoreFile); got != string(tmpl) {
+		t.Fatalf("a failed init left %s without the template:\n%q", IgnoreFile, got)
+	}
+}
+
+// TestInitNeverWritesThroughALinkedIgnoreFile: a symbolic link at the
+// instance's ignore file — a tracked one arrives with every clone — makes
+// init refuse, fresh or forced, with the path named, and the link's target
+// outside the instance keeps its bytes. A refused fresh init builds no
+// database.
+func TestInitNeverWritesThroughALinkedIgnoreFile(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	victim := filepath.Join(t.TempDir(), "victim")
+	const kept = "VICTIM\n"
+	if err := os.WriteFile(victim, []byte(kept), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := func(root string) {
+		t.Helper()
+		path := filepath.Join(root, filepath.FromSlash(IgnoreFile))
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(victim, path); err != nil {
+			t.Skipf("symbolic links are unavailable here: %v", err)
+		}
+	}
+
+	fresh := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(fresh, instanceDir), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	link(fresh)
+	var nr *notRegularError
+	if err := writeScaffold(ctx, fresh, false); !errors.As(err, &nr) {
+		t.Fatalf("a fresh init over a linked ignore file must refuse with notRegularError, got %v", err)
+	}
+	if !strings.Contains(nr.Error(), IgnoreFile) {
+		t.Fatalf("the refusal must name the path: %q", nr.Error())
+	}
+	if exists(filepath.Join(fresh, instanceDir, dbFile)) {
+		t.Fatal("a refused fresh init built a database")
+	}
+
+	tracked := t.TempDir()
+	if err := writeScaffold(ctx, tracked, false); err != nil {
+		t.Fatal(err)
+	}
+	link(tracked)
+	if err := writeScaffold(ctx, tracked, true); !errors.As(err, &nr) {
+		t.Fatalf("init --force over a linked ignore file must refuse with notRegularError, got %v", err)
+	}
+	if got, err := os.ReadFile(victim); err != nil || string(got) != kept {
+		t.Fatalf("init wrote through the link: %q (%v)", got, err)
+	}
+}
+
 func writeFile(t *testing.T, root, rel, content string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(root, rel), []byte(content), 0o600); err != nil {

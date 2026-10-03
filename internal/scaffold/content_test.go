@@ -44,7 +44,8 @@ var absPathToken = regexp.MustCompile(`(?m)(^|[\s"'` + "`" + `(\[<=:|,;])` +
 // Scope, stated rather than implied by a file extension — section 14's rule
 // is not scoped by one. Checked: every generated `.md` document (STATE.md,
 // since the narrowed init writes no other; the contract and the skills ship
-// in the plugin and are not init's writes). Excluded, each for a reason:
+// in the plugin and are not init's writes — TestShippedPluginTextsCarryNoAbsolutePaths
+// reads those). Excluded, each for a reason:
 //
 //   - `.selftracked/hooks/pre-commit` and `post-commit` — a generated shell
 //     hook may legitimately carry an interpreter path;
@@ -87,6 +88,40 @@ func TestGeneratedDocsCarryNoAbsolutePaths(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// slashCommand matches a harness slash command such as
+// `/selftracked:init-tracker` — a plugin-qualified skill name, not a
+// filesystem path — at the positions absPathToken would read it as one.
+var slashCommand = regexp.MustCompile("(^|[\\s`])/[a-z][a-z0-9-]*:[a-z][a-z0-9-]*")
+
+// TestShippedPluginTextsCarryNoAbsolutePaths is TC-SCAF-29 over the texts
+// the plugin ships: the agent contract states the one fallback invocation
+// as a shape, never as a literal path, so no line of it may carry what
+// absPathToken reads as an absolute machine path. The working-loop skill,
+// the rule text the session hook prints and the layout stage's class texts
+// are read with the same pattern. A slash command is removed from a line
+// before the match: it begins with a slash and names no path.
+//
+// The adoption skill is not read: its binary stage names a default install
+// destination under the home directory and probes PATH for the usual ones
+// by design, which is the stage's subject rather than a leak.
+func TestShippedPluginTextsCarryNoAbsolutePaths(t *testing.T) {
+	t.Parallel()
+	texts := []string{
+		pluginContract, pluginSkill, pluginRule,
+		pluginLayout + "/README-research.md", pluginLayout + "/README-decisions.md",
+		pluginLayout + "/README-reports.md", pluginLayout + "/README-runs.md",
+		pluginLayout + "/README-work.md", pluginLayout + "/_template.md",
+	}
+	for _, rel := range texts {
+		for line := range strings.SplitSeq(pluginText(t, rel), "\n") {
+			if absPathToken.MatchString(slashCommand.ReplaceAllString(line, "${1}")) {
+				t.Errorf("the plugin's %s carries what reads as an absolute path, which no shipped text may: %q",
+					rel, line)
+			}
+		}
 	}
 }
 
@@ -395,9 +430,10 @@ func TestGeneratedContentAssertions(t *testing.T) {
 			// The section's whole point is that the two invocations are
 			// shapes; a machine-specific literal substituted for either is
 			// the mutation it must not survive. The absolute-path forms are
-			// caught wholesale by TestGeneratedDocsCarryNoAbsolutePaths; a
-			// home-relative one is caught here, where it would read as a
-			// plausible "shape" and is not one.
+			// caught wholesale by TestShippedPluginTextsCarryNoAbsolutePaths,
+			// which reads this contract as the plugin ships it; the
+			// home-relative forms are pinned here as well, where one would
+			// read as a plausible "shape" and is not one.
 			mustNot: []string{"~/", "$HOME"},
 		},
 		{

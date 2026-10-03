@@ -83,16 +83,19 @@ func writeScaffold(ctx context.Context, root string, force bool) error {
 	if err != nil {
 		return err
 	}
-	if err := makeDirs(root); err != nil {
+	if err := makeDirs(root, !hasDB); err != nil {
+		return err
+	}
+	// The ignore file is written before the database it protects is
+	// created: it is the database's only protection from a blanket `git
+	// add`, so a failure later in this run never leaves db.sqlite unignored.
+	if err := writeIgnoreFile(root); err != nil {
 		return err
 	}
 	if err := buildOrRefresh(ctx, root, hasDB); err != nil {
 		return err
 	}
-	if err := writeHooks(root); err != nil {
-		return err
-	}
-	return writeIgnoreFile(root)
+	return writeHooks(root)
 }
 
 // guardExisting enforces the non-destructive contract and reports whether a
@@ -157,14 +160,19 @@ func exists(path string) bool {
 	return err == nil
 }
 
-// makeDirs creates the instance dir, the hooks dir and every seeded root —
-// all of them under the instance.
-func makeDirs(root string) error {
+// makeDirs creates the instance dir and the hooks dir and, on a fresh init
+// only (seedRoots), every seeded root — all of them under the instance. On
+// an existing tracker the dictionary, not the seed, says where the roots
+// are: a root the layout stage moved with `paths set` must not reappear at
+// its seeded place on --force, so the refresh creates no root at all.
+func makeDirs(root string, seedRoots bool) error {
 	fixed := []string{instanceDir, hooksDir}
 	dirs := make([]string, 0, len(fixed)+len(defaultRoots))
 	dirs = append(dirs, fixed...)
-	for _, r := range defaultRoots {
-		dirs = append(dirs, r.root)
+	if seedRoots {
+		for _, r := range defaultRoots {
+			dirs = append(dirs, r.root)
+		}
 	}
 	for _, d := range dirs {
 		if err := os.MkdirAll(filepath.Join(root, d), dirMode); err != nil {
@@ -289,12 +297,20 @@ const IgnoreFile = instanceDir + "/.gitignore"
 // that proceeds, as the hooks are written: the file is the tool's own, so
 // there is nothing of an adopter's to merge into. The repository-root
 // .gitignore is the adopter's file and is neither read nor written.
+//
+// The path is checked with os.Lstat first, so a symbolic link there is never
+// followed: when anything other than a regular file sits there, init refuses
+// with the path rather than write through it.
 func writeIgnoreFile(root string) error {
 	want, err := templates.ReadFile("templates/gitignore")
 	if err != nil {
 		return fmt.Errorf("init: read gitignore template: %w", err)
 	}
-	return writeAt(filepath.Join(root, filepath.FromSlash(IgnoreFile)), want)
+	path := filepath.Join(root, filepath.FromSlash(IgnoreFile))
+	if info, err := os.Lstat(path); err == nil && !info.Mode().IsRegular() {
+		return &notRegularError{path: path}
+	}
+	return writeAt(path, want)
 }
 
 // GitignoreEntries returns the template's anchored entries — exactly the
@@ -343,4 +359,16 @@ type cloneError struct{ path string }
 func (e *cloneError) Error() string {
 	return "a tracked " + e.path + " is present but there is no local database; " +
 		"run strk load to rebuild it — init would discard the tracked state"
+}
+
+// notRegularError is init's refusal to write the instance's ignore file
+// through anything that is not a regular file. A symbolic link there — a
+// tracked one arrives with every clone — would have init overwrite whatever
+// the link points at, outside the instance; a special file would take the
+// template's bytes and protect nothing.
+type notRegularError struct{ path string }
+
+func (e *notRegularError) Error() string {
+	return "init: " + e.path + " is not a regular file (a symbolic link or a special file); " +
+		"init does not write through it — remove it and run init again"
 }

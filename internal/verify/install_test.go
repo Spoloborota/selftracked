@@ -3,6 +3,7 @@ package verify_test
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -357,8 +358,10 @@ func TestR18PredicatePerKey(t *testing.T) {
 		name, key, value, want string
 		// seedRed is the state that makes the recorded choice FALSE. It is
 		// optional: for three of the four keys "the file is not there" is
-		// already the contradiction, and only the session-delivery case
-		// needs a file that parses and still lacks the member.
+		// already the contradiction. The session-delivery case needs a file
+		// that parses and still lacks the member, and the cases that pin a
+		// predicate's other red branch — a file that is there and still
+		// contradicts the record — seed one too.
 		seedRed     func(h *harness)
 		corroborate func(h *harness)
 	}{
@@ -368,9 +371,55 @@ func TestR18PredicatePerKey(t *testing.T) {
 			corroborate: writeGitignore,
 		},
 		{
+			// A partial ignore file is as red as a missing one: every
+			// anchored entry the template ships is required.
+			name: "gitignore, an entry missing", key: "adopt.gitignore", value: "merged",
+			want: "is missing 1 of the template's anchored entries",
+			seedRed: func(h *harness) {
+				writeRepoFile(h, scaffold.IgnoreFile, strings.Join(scaffold.GitignoreEntries()[1:], "\n")+"\n")
+			},
+			corroborate: writeGitignore,
+		},
+		{
 			name: "instruction host", key: "adopt.instruction_host", value: "agents_md",
 			want:        "AGENTS.md",
 			corroborate: func(h *harness) { writeRepoFile(h, "AGENTS.md", "# selftracked\n") },
+		},
+		{
+			// The file is there and mentions the word, but carries no
+			// section heading.
+			name: "instruction host, a mention but no section", key: "adopt.instruction_host", value: "agents_md",
+			want: "AGENTS.md exists but carries no selftracked section",
+			seedRed: func(h *harness) {
+				writeRepoFile(h, "AGENTS.md", "We do not use selftracked in this repository.\n")
+			},
+			corroborate: func(h *harness) {
+				writeRepoFile(h, "AGENTS.md", "intro\n\n# selftracked: state changes only through verbs\n- x\n")
+			},
+		},
+		{
+			name: "instruction host, claude rule", key: "adopt.instruction_host", value: "claude_rule",
+			want: ".claude/rules/selftracked.md",
+			corroborate: func(h *harness) {
+				writeRepoFile(h, ".claude/rules/selftracked.md", "## selftracked\n")
+			},
+		},
+		{
+			name: "instruction host, claude md", key: "adopt.instruction_host", value: "claude_md",
+			want:        ".claude/CLAUDE.md",
+			corroborate: func(h *harness) { writeRepoFile(h, "CLAUDE.md", "# selftracked\n") },
+		},
+		{
+			// The settings file parses, and its deny array holds an entry
+			// that is neither spelling of the raw-SQL denial.
+			name: "sql denial, holds neither", key: "adopt.sql_denial", value: "settings",
+			want: "holds neither",
+			seedRed: func(h *harness) {
+				writeRepoFile(h, ".claude/settings.json", `{"permissions":{"deny":["Bash(rm:*)"]}}`)
+			},
+			corroborate: func(h *harness) {
+				writeRepoFile(h, ".claude/settings.json", `{"permissions":{"deny":["Bash(sqlite3 *.selftracked/*)"]}}`)
+			},
 		},
 		{
 			// The path-scoped entry the adoption skill's settings stage
@@ -491,6 +540,101 @@ func TestR18ReadsTheInstanceIgnoreFileNotTheRoot(t *testing.T) {
 	writeGitignore(h)
 	if rep := h.verify(false); hasRule(rep.Red, "R18") {
 		t.Fatalf("the instance's ignore file must satisfy R18; red = %v", rep.Red)
+	}
+}
+
+// TestR18ClipsTheMissingEntries: a finding on a partial ignore file counts
+// every missing entry and names the first three of them, eliding the rest,
+// so it stays one terminal line whatever the template grows to.
+func TestR18ClipsTheMissingEntries(t *testing.T) {
+	t.Parallel()
+	entries := scaffold.GitignoreEntries()
+	if len(entries) <= 3 {
+		t.Fatalf("the template ships %d entries; this case needs more than three", len(entries))
+	}
+	h := newHarness(t)
+	writeRepoFile(h, scaffold.IgnoreFile, "# not one anchored entry\n")
+	h.setAdopt("adopt.gitignore", "merged")
+	msgs := ruleMessages(h.verify(false).Red, "R18")
+	want := fmt.Sprintf("is missing %d of the template's anchored entries (%s, %s, %s, …)",
+		len(entries), entries[0], entries[1], entries[2])
+	if len(msgs) != 1 || !strings.Contains(msgs[0], want) {
+		t.Fatalf("R18 must fire once with %q; got %v", want, msgs)
+	}
+}
+
+// TestR18RefusesALinkedIgnoreFile: the instance's ignore file is read only
+// when it is a regular file. A symbolic link there — even to a file that
+// carries every entry — is a red finding on `adopt.gitignore`, never a read
+// through the link: a FIFO behind one would block verify.
+func TestR18RefusesALinkedIgnoreFile(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	target := filepath.Join(t.TempDir(), "ignore")
+	body := strings.Join(scaffold.GitignoreEntries(), "\n") + "\n"
+	if err := os.WriteFile(target, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(h.root, filepath.FromSlash(scaffold.IgnoreFile))); err != nil {
+		t.Skipf("symbolic links are unavailable here: %v", err)
+	}
+	h.setAdopt("adopt.gitignore", "merged")
+	msgs := ruleMessages(h.verify(false).Red, "R18")
+	if len(msgs) != 1 || !strings.Contains(msgs[0], "adopt.gitignore") ||
+		!strings.Contains(msgs[0], "not a regular file") {
+		t.Fatalf("a linked ignore file must be one red R18 finding on adopt.gitignore; got %v", msgs)
+	}
+}
+
+// TestR18ClaudeMdReadsEitherProjectHome: `adopt.instruction_host =
+// claude_md` is satisfied by either home a project's CLAUDE.md lives in —
+// the repository root or .claude/ — and is red when neither carries the
+// section, with both paths named.
+func TestR18ClaudeMdReadsEitherProjectHome(t *testing.T) {
+	t.Parallel()
+	red := newHarness(t)
+	red.setAdopt("adopt.instruction_host", "claude_md")
+	msgs := ruleMessages(red.verify(false).Red, "R18")
+	if len(msgs) != 1 || !strings.Contains(msgs[0], "but CLAUDE.md ") ||
+		!strings.Contains(msgs[0], ".claude/CLAUDE.md") {
+		t.Fatalf("with neither home present R18 must fire once, naming both; got %v", msgs)
+	}
+	for _, home := range []string{"CLAUDE.md", ".claude/CLAUDE.md"} {
+		h := newHarness(t)
+		writeRepoFile(h, home, "## selftracked\n- read the state first\n")
+		h.setAdopt("adopt.instruction_host", "claude_md")
+		if got := ruleMessages(h.verify(false).Red, "R18"); len(got) != 0 {
+			t.Errorf("the section in %s must satisfy claude_md; got %v", home, got)
+		}
+	}
+}
+
+// TestR18InstructionHostReadsTheSectionHeading: the selftracked section is a
+// markdown heading whose text begins with the word. Each form the adoption
+// skill's instructions stage writes is accepted; a mention of the word, a
+// `.selftracked/` path, a heading inside a fenced block, a marker with no
+// space and a heading that only begins with the letters are not the section.
+func TestR18InstructionHostReadsTheSectionHeading(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.setAdopt("adopt.instruction_host", "agents_md")
+	for _, tc := range []struct {
+		body    string
+		section bool
+	}{
+		{"intro\n\n## selftracked\n- x\n", true},
+		{"intro\n\n# selftracked\n- x\n", true},
+		{"intro\n\n# selftracked: state changes only through verbs\n- x\n", true},
+		{"We do not use selftracked in this repository.\n", false},
+		{"See .selftracked/ for nothing.\n", false},
+		{"```\n# selftracked\n```\n", false},
+		{"#selftracked\n", false},
+		{"## selftracked-like tools\n", false},
+	} {
+		writeRepoFile(h, "AGENTS.md", tc.body)
+		if red := hasRule(h.verify(false).Red, "R18"); red == tc.section {
+			t.Errorf("AGENTS.md %q: R18 red = %v, want %v", tc.body, red, !tc.section)
+		}
 	}
 }
 

@@ -3,11 +3,14 @@ package verify
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Spoloborota/selftracked/internal/configdomain"
 	"github.com/Spoloborota/selftracked/internal/rules"
@@ -170,6 +173,36 @@ func adoptPredicate(root, key, value string) (bool, string) {
 // settingsPath is the harness settings file two predicates read.
 const settingsPath = ".claude/settings.json"
 
+// errNotRegular is readRegular's refusal: something other than a regular
+// file sits at the path.
+var errNotRegular = errors.New("not a regular file")
+
+// readRegular reads a file R18 names by a fixed path, and only when it is a
+// regular file: the paths are tracked, so a contributor controls what sits
+// there, and a FIFO or a device behind one would block the read or never
+// end it. follow says whether a symbolic link is followed to a regular
+// target — an adopter's instruction or settings file may be a link to
+// another of theirs — or is itself refused (the instance's ignore file).
+func readRegular(path string, follow bool) ([]byte, error) {
+	stat := os.Stat
+	if !follow {
+		stat = os.Lstat
+	}
+	info, err := stat(path)
+	if err != nil {
+		return nil, fmt.Errorf("verify: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("verify: %s: %w", path, errNotRegular)
+	}
+	//nolint:gosec // a fixed relative path under the repository root, checked regular above
+	body, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("verify: %w", err)
+	}
+	return body, nil
+}
+
 // gitignoreMerged is `adopt.gitignore = merged`: the instance's ignore file
 // must carry every anchored entry the template ships (amendment
 // `the-ignore-file-lives-in-the-instance`; the repository-root .gitignore is
@@ -177,9 +210,18 @@ const settingsPath = ".claude/settings.json"
 // internal/scaffold, the installer's own copy, so the rule cannot fall
 // behind a template that grew a line. A tracker initialised before the file
 // moved has none, and the detail names the route that writes it.
+//
+// The file is read only when os.Lstat finds a regular file there: a FIFO or
+// a device behind a tracked symbolic link would block the read or never end
+// it, and git (since 2.32) does not follow a symbolic link at an in-tree
+// ignore file, so a link there protects nothing either way. Anything but a
+// regular file is a finding on this key.
 func gitignoreMerged(root string) (bool, string) {
-	//nolint:gosec // the instance's own ignore file, at a fixed relative path
-	body, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(scaffold.IgnoreFile)))
+	body, err := readRegular(filepath.Join(root, filepath.FromSlash(scaffold.IgnoreFile)), false)
+	if errors.Is(err, errNotRegular) {
+		return false, scaffold.IgnoreFile + " is not a regular file (a symbolic link or a special file); " +
+			"remove it, and strk init --force writes it"
+	}
 	if err != nil {
 		return false, "no readable " + scaffold.IgnoreFile + " (strk init --force writes it)"
 	}
@@ -200,7 +242,7 @@ func gitignoreMerged(root string) (bool, string) {
 	return true, scaffold.IgnoreFile + " carries the template's anchored entries"
 }
 
-// instructionHostFiles maps each recorded host to the ONE file it names.
+// instructionHostFiles maps each recorded host to the file it names first.
 // `plugin_only` names no file — the instructions travel with a plugin, which
 // is not repository evidence — and is absent by design.
 var instructionHostFiles = map[string]string{
@@ -209,24 +251,110 @@ var instructionHostFiles = map[string]string{
 	"claude_rule": ".claude/rules/selftracked.md",
 }
 
-// instructionHost is `adopt.instruction_host`: the file the value names must
-// exist and carry the selftracked section. Section detection is textual and
-// best-effort — the same ceiling R11's chaining detection states — because
-// an adopter's own instruction file has no fixed structure to parse.
+// instructionHostAlternates are the further homes a host's file may live in.
+// The harness reads a project's CLAUDE.md from the repository root or from
+// .claude/, and the adoption skill's instructions stage offers both, so
+// either home satisfies `claude_md`.
+var instructionHostAlternates = map[string][]string{
+	"claude_md": {".claude/CLAUDE.md"},
+}
+
+// instructionHost is `adopt.instruction_host`: a file the value names must
+// exist and carry the selftracked section — a markdown heading whose text
+// begins with the word (carriesSection). When the value names more than one
+// home, the first that carries the section satisfies it, and a red finding
+// names every home it looked at.
 func instructionHost(root, value string) (bool, string) {
 	rel, named := instructionHostFiles[value]
 	if !named {
 		return true, ""
 	}
-	//nolint:gosec // a fixed relative path under the repository root
-	body, err := os.ReadFile(filepath.Join(root, rel))
-	if err != nil {
-		return false, rel + " is missing or unreadable"
+	homes := append([]string{rel}, instructionHostAlternates[value]...)
+	found := make([]string, 0, len(homes))
+	for _, home := range homes {
+		body, err := readRegular(filepath.Join(root, filepath.FromSlash(home)), true)
+		switch {
+		case errors.Is(err, errNotRegular):
+			found = append(found, home+" is not a regular file")
+		case err != nil:
+			found = append(found, home+" is missing or unreadable")
+		case !carriesSection(body):
+			found = append(found, home+" exists but carries no selftracked section")
+		default:
+			return true, home + " exists and carries the selftracked section"
+		}
 	}
-	if !strings.Contains(string(body), "selftracked") {
-		return false, rel + " exists but carries no selftracked section"
+	return false, strings.Join(found, ", and ")
+}
+
+// sectionWord is the word the selftracked section's heading begins with.
+const sectionWord = "selftracked"
+
+// maxHeadingLevel is the deepest markdown ATX heading (`######`).
+const maxHeadingLevel = 6
+
+// carriesSection reports whether body holds the selftracked section: an ATX
+// heading of any level whose text begins with the word selftracked — every
+// form the adoption skill's instructions stage writes (`## selftracked`,
+// `# selftracked`, `# selftracked: state changes only through verbs`). A
+// mention of the word anywhere else, a `.selftracked/` path, or a heading
+// inside a fenced code block is not the section. Setext headings are not
+// read: the skill writes none.
+func carriesSection(body []byte) bool {
+	fenced := false
+	for line := range strings.SplitSeq(string(body), "\n") {
+		t := strings.TrimSpace(line)
+		if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+			fenced = !fenced
+			continue
+		}
+		if !fenced && headingBeginsWithWord(t) {
+			return true
+		}
 	}
-	return true, rel + " exists and carries the selftracked section"
+	return false
+}
+
+// headingBeginsWithWord reports whether one trimmed line is an ATX heading
+// whose text begins with sectionWord as a whole word, in any letter case.
+func headingBeginsWithWord(line string) bool {
+	text, ok := atxHeadingText(line)
+	if !ok {
+		return false
+	}
+	if len(text) < len(sectionWord) || !strings.EqualFold(text[:len(sectionWord)], sectionWord) {
+		return false
+	}
+	rest := text[len(sectionWord):]
+	if rest == "" {
+		return true // the word is the whole heading
+	}
+	next, _ := utf8.DecodeRuneInString(rest)
+	return !isWordRune(next)
+}
+
+// atxHeadingText returns the text of one trimmed line when it is an ATX
+// heading: one to six `#` and then a space, a tab or the end of the line.
+// `#selftracked` is not a heading.
+func atxHeadingText(line string) (string, bool) {
+	text := strings.TrimLeft(line, "#")
+	level := len(line) - len(text)
+	if level == 0 || level > maxHeadingLevel {
+		return "", false
+	}
+	if text == "" {
+		return "", true
+	}
+	if text[0] != ' ' && text[0] != '\t' {
+		return "", false
+	}
+	return strings.TrimSpace(text), true
+}
+
+// isWordRune reports whether r continues a word, so `selftracked-like` or
+// `selftracked2` does not begin with the word selftracked.
+func isWordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '-'
 }
 
 // sqlDenials are the two spellings of the raw-SQL deny entry R18 accepts,
@@ -283,11 +411,13 @@ type claudeSettings struct {
 }
 
 // readSettings parses .claude/settings.json, reporting the finding text when
-// it is missing or unparseable.
+// it is missing, unreadable, not a regular file or unparseable.
 func readSettings(root string) (claudeSettings, bool, string) {
 	var out claudeSettings
-	//nolint:gosec // a fixed relative path under the repository root
-	body, err := os.ReadFile(filepath.Join(root, settingsPath))
+	body, err := readRegular(filepath.Join(root, filepath.FromSlash(settingsPath)), true)
+	if errors.Is(err, errNotRegular) {
+		return out, false, settingsPath + " is not a regular file"
+	}
 	if err != nil {
 		return out, false, settingsPath + " is missing or unreadable"
 	}
