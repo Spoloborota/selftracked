@@ -83,7 +83,10 @@ commit that carries this proposal; an independent verifier re-derived the
 text and the code the same day. Size class: full. The text
 and the code land in one commit. Review tier under
 `.claude/critic-lenses.md` §0: FULL (code changes), held with story S3's
-closing round (task **#445**).
+closing round (task **#445**). Later change: Edit 1's
+After sentence was replaced in the specification by
+`openspec/changes/r18-refuses-every-negation-line` (revision 3.180, task
+**#450**): any line beginning with `!` is a finding.
 
 ## Ratification
 

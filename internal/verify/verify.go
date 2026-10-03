@@ -151,6 +151,9 @@ func Run(ctx context.Context, dir string, p Partition) (Report, error) {
 	}
 	// The verdict is fully computed in memory. Rendering it is output, not
 	// reading, so the SHARED lock goes back before the caller renders.
+	if beforeClose != nil {
+		beforeClose()
+	}
 	_ = tx.Rollback()
 	return rep, nil
 }
@@ -275,6 +278,12 @@ func stage1(ctx context.Context, db schema.Queryer, dir string, rep *Report, p P
 // sets it to drive a concurrent writer right after R1's live serialization
 // pass and prove the battery's two halves describe one instant (spec:§3.1).
 var afterRule func(rule string)
+
+// beforeClose is a test-only seam at the battery's last instant: nil in
+// production, called once every rule has run and before the read
+// transaction is rolled back. A test takes the battery's end there; an
+// instant taken after Run returns is already past the lock's release.
+var beforeClose func()
 
 // notFoundError is verify's one refusal: no tracker here. It carries the
 // historical message; §6.1's resolution form (the ancestor walk) is

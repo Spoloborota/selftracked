@@ -125,7 +125,10 @@ commit that carries this proposal; an independent verifier re-derived the
 text and the code the same day. Size class: full. The text
 and the code land in one commit. Review tier under
 `.claude/critic-lenses.md` §0: FULL (code changes), held with story S3's
-closing round (task **#445**).
+closing round (task **#445**). Later change: the
+keeper's write is no longer confined to the repository root (task
+**#448**, commit `2b8f027`;
+`docs/research/2026-10-03-three-risks-after-447-validated.md`, Risk A).
 
 ## Ratification
 

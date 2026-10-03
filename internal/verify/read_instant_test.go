@@ -110,15 +110,23 @@ func TestBatteryJudgesOneInstant(t *testing.T) {
 			time.Sleep(50 * time.Millisecond)
 		})
 	}
-	t.Cleanup(func() { afterRule = nil })
+	// The battery's end is taken while its read transaction is still open.
+	// Taken after Run returns it would be later than the lock's release, and
+	// a writer that waited correctly and committed in between would read as
+	// one that landed inside.
+	var batteryEnded time.Time
+	beforeClose = func() { batteryEnded = time.Now() }
+	t.Cleanup(func() { afterRule, beforeClose = nil, nil })
 
 	rep, err := Run(t.Context(), dir, Full)
-	batteryEnded := time.Now()
 	if err != nil {
 		t.Fatalf("verify.Run: %v", err)
 	}
 	if len(rep.Red) != 0 {
 		t.Fatalf("a clean tracker produced red findings: %v", rep.Red)
+	}
+	if batteryEnded.IsZero() {
+		t.Fatal("the battery never reached its closing seam")
 	}
 
 	got := <-written
