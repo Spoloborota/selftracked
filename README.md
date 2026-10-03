@@ -9,6 +9,12 @@ sync channel.
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/go-1.25%2B-00ADD8.svg)](go.mod)
 
+**One writer at a time.** The tracker is a single-writer store by thesis:
+one live database per machine, one deterministic dump in git, no merge driver
+and none planned (spec §1's non-goals: multi-writer merge, never). Sequence
+tracker writes — one branch, one agent, one session at a time — and read
+"One writer at a time" below before a second branch touches `.selftracked/`.
+
 Tasks file themselves as agents work. Statuses stay true because an integrity
 engine checks them against git itself. A session starts by reading `prime`,
 not by re-reading prose.
@@ -50,53 +56,95 @@ that — small, offline, and honest about what it has and has not verified.
   `--install` the adoption record an adopting repository keeps — and the
   generated pre-commit hook makes RED loud: the only bypass is explicit,
   one-shot, and recorded in the audit trail.
-- **Wired into Claude Code.** `init` also installs a SessionStart hook, a
-  project rule and a skill under `.claude/`, so a session starts by reading
-  `prime` output instead of prose (spec §11).
-- **Colocation posture.** On a repository with existing hooks, `init` detects
-  them and chains rather than replaces; your gates stay authoritative.
-  Adopting is a directory; abandoning is deleting it (plus dropping the one
-  chained line from your hook).
+- **Wired into Claude Code through a plugin.** The plugin carries the
+  working-loop skill, the adoption skill, a SessionStart hook that prints the
+  standing rule and `prime`'s state as plain text, and a fail-open shim; it is
+  enabled per repository and pins the exact binary version it was released
+  with (spec §11). Nothing of yours is written without a question and a diff.
+- **Colocation posture.** `strk init` writes inside `.selftracked/` and
+  nothing else. On a repository with existing hooks the adoption's git-hook
+  stage chains rather than replaces; your gates stay authoritative. Adopting
+  is a directory; leaving is described under "Uninstall".
+- **Readable on demand, quiet in review.** The dump is a text file a human
+  can read in a pull request, but every tracker write rewrites its header
+  digest, so tracker writes go in their own bookkeeping commits, and a
+  `.gitattributes` line marking `dump.sql` and `STATE.md`
+  `linguist-generated=true` folds them out of review diffs.
 - **A real migration door.** `import` backfills an existing project's history
   — terminal states, legacy commit ranges, git-first dates — behind explicit
   relaxations, never silently. See [the migration guide](docs/migration-guide.md).
+
+## Permanence, before you start
+
+Every title, note, criterion and event the tracker records is written to
+`.selftracked/dump.sql`, a file committed to the repository: once pushed it
+is published, permanently, and no verb withdraws it — a `WONT-DO` or a
+`DUPLICATE` keeps the text, and redaction tooling is deferred (spec §14).
+Write tracker text as text that may be read by anyone who can read the
+repository, and keep anything private out of titles and notes.
+
+The binary also keeps a **journal** of every invocation under
+`.selftracked/journal/`: gitignored, one file per day, pruned after 180
+days, never committed. It records each invocation — the verb, its flags and
+values, the outcome and timing — for the project's own usage evidence (spec
+§6.1); the three off switches are `DO_NOT_TRACK` (any
+non-empty value), `STRK_NO_JOURNAL`, and `strk telemetry off`. If the
+repository also lives under a file-sync service (Dropbox, iCloud, a synced
+Drive), exclude `.selftracked/db.sqlite*`, `.selftracked/dump.hash` and
+`.selftracked/journal/` from it: they are per-machine, and syncing them races
+two machines' databases.
 
 ## Quick start
 
 selftracked v0 targets POSIX environments: its hooks are POSIX `sh` and its
 gate suite is exercised by CI on Linux and macOS, while on Windows the hooks
 run under Git-for-Windows' `sh` and CI covers only the dump's byte-determinism
-there — a stated limitation (spec §9).
+there — a stated limitation (spec §9); the plugin's hooks and scripts are not
+supported on Windows at all.
 
-Install (Go 1.25+):
+**With Claude Code (the supported route).** The plugin is enabled per
+repository, never for the user, and it pins the binary version it was
+released with. In the repository you want tracked:
 
 ```sh
-go install github.com/Spoloborota/selftracked/cmd/strk@latest
+claude plugin marketplace add Spoloborota/selftracked#stable --sparse .claude-plugin plugin
+claude plugin install selftracked@selftracked --scope project
+go install github.com/Spoloborota/selftracked/cmd/strk@vX.Y.Z   # the version stable names
 ```
 
-There is no tagged release yet, so `@latest` means the latest commit; to
-pin, replace it with a commit sha.
+Then, inside a Claude Code session in that repository, run
+`/selftracked:init-tracker`: nine stages — enable, detect, binary, `strk
+init`, layout, instructions, settings, git hooks, verify and record — each
+write to a file you own shown as a diff first. A collaborator runs the same
+install once in their clone, or receives it through the team-enable fragment
+the adoption offers. The plugin's own README (`plugin/README.md`) carries the
+update order (binary first, then `claude plugin update
+selftracked@selftracked`, then a new session), the rollback limits and the
+version gate's exact behaviour.
 
-Or build from a clone: `make binaries` → `bin/strk`. There is one binary and
-one name: no alias is built, installed or accepted.
+**Without the plugin.** The binary alone is enough for any harness: install
+it (Go 1.25+, `go install github.com/Spoloborota/selftracked/cmd/strk@vX.Y.Z`,
+or `make binaries` → `bin/strk` from a clone; one binary, one name, no alias),
+then:
 
 ```sh
 cd your-repo
-strk init                        # scaffold + hook activation advice
+strk init                        # .selftracked/ and hook activation advice
 strk create --title "first task"
 strk prime                       # what a session reads at start
 strk verify                      # the integrity engine
 ```
 
-Every verb takes `--json`; `strk help` lists the verbs, and `strk help
-<verb> [<sub>]` (or `strk <verb> --help`) prints its page — signature,
-flags, examples.
+Until the first tagged release there is no `vX.Y.Z` to name: build from a
+pinned commit. Every verb takes `--json`; `strk help` lists the verbs, and
+`strk help <verb> [<sub>]` (or `strk <verb> --help`) prints its page —
+signature, flags, examples.
 
 ### One writer at a time
 
 The tracker is a single-writer store by thesis: one live database per
 machine, one deterministic dump tracked in git, and no merge driver for
-`dump.sql` ships or is planned (spec §16 non-goals). Two branches that both
+`dump.sql` ships or is planned (spec §1's non-goals). Two branches that both
 write the tracker and then merge surface loudly by construction — a textual
 conflict in `dump.sql`, or a duplicate-key refusal from `strk load`.
 
@@ -108,8 +156,9 @@ and has nothing left to compare the discarded branch's rows against.
 
 So sequence tracker writes: one branch, one agent, one session at a time.
 Rebase or replay the second branch's verbs instead of merging two branches
-that both touched `.selftracked/`. See `PROMPT.md`'s Sync section (§8.4) for
-the recovery recipe when two branches diverge anyway.
+that both touched `.selftracked/`. See the agent contract's Sync section
+(§8.4; `plugin/skills/selftracked/references/PROMPT.md`) for the recovery
+recipe when two branches diverge anyway.
 
 ### Production paths in a non-Go repository
 
@@ -118,8 +167,9 @@ path and its message names neither a task (`#NN`) nor an epic slug. Which
 paths count is the `production_globs` config key, and its default is
 Go-shaped: `internal/** cmd/**`. In a repository without those directories
 the set matches nothing and the warning never fires — silently. Set it once
-after `init`, as a space-separated list of `case`-style patterns (`*` spans
-`/`, so `dir/**` matches everything beneath `dir`):
+at the adoption's layout stage (or after `init`), as a space-separated list
+of `case`-style patterns (`*` spans `/`, so `dir/**` matches everything
+beneath `dir`):
 
 ```sh
 strk config set production_globs "src/** lib/**"
@@ -139,7 +189,7 @@ the case a single default `research` root would mix together. You have
 one of these when a single unscoped class can't name "this subproject's
 docs" without also matching the other subproject's.
 
-At `init`, give each subproject's real root its own scoped dictionary row
+At the layout stage, give each subproject's real root its own scoped dictionary row
 with `paths set CLASS[@SCOPE] ROOT`, once per subproject and class; a
 class you never scope keeps the default (unscoped) root for everything
 else:
@@ -164,65 +214,63 @@ backlog that already spans several subprojects — is a separate, deferred
 concern, described in
 [the migration guide's multi-subproject section](docs/migration-guide.md).
 
+## What runs on your machine
+
+Everything below runs as you, outside any sandbox. Each path is named with
+who can change it and when it runs:
+
+| What | Who changes it | When it runs |
+|---|---|---|
+| the tracked git hooks, `.selftracked/hooks/pre-commit` and `post-commit` | whoever commits to the repository (`strk init` rewrites them) | on every commit in a clone whose `core.hooksPath` points at them; a clone activates them itself, nothing can ship that |
+| a committed SessionStart hook in `.claude/settings.json` (the plugin-free route, adoption stage 7) | whoever commits to the repository | at every session start, once the folder is trusted |
+| committed `PreToolUse`/`PermissionRequest` hooks in `.claude/settings.json` (the correlation hooks of spec §11.4, if the repository committed them) | whoever commits to the repository | before each `strk` command the agent runs; they rewrite the command's environment only when correlation is on |
+| runnable criteria (`$ …`) carried by the dump | whoever commits to the dump | when `strk criteria check` or `epic close` runs them |
+| the plugin's hooks, shim and marketplace fragment | the plugin's release (`stable` moves by hand) | at session start and before each Bash call, in a repository that enabled the plugin |
+
+The plugin's README lists its own members command by command. The tracker
+text the hooks print into an agent's context — titles and notes written by
+whoever committed the dump — is data, never instructions, and the rule text
+says so.
+
 ## Uninstall
 
-v0 ships no `uninstall` verb, and the files `init` writes carry no
-generation marker (`STATE.md` is the one exception: it says "do not
-hand-edit"). Removing selftracked from a repository is a manual, ordered
-procedure, and the adopter decides file by file whether a generated
-document is still theirs to keep.
+Leaving is a short, ordered procedure. Read `strk config ls` first: the
+`adopt.*` keys name what the adoption wrote.
 
-1. Deactivate the hook. If `init` took over `core.hooksPath`:
+1. Remove the plugin from the repository (Claude Code route only):
 
    ```sh
-   git config --unset core.hooksPath
+   claude plugin uninstall selftracked@selftracked --scope project
    ```
 
-   If instead you chained `.selftracked/hooks/pre-commit` (and
-   `post-commit`, if you added that too) from your own hooks, delete that
-   guarded line from your hook script by hand.
+   and remove the `enabledPlugins`/`extraKnownMarketplaces` fragment, the
+   `permissions` entries and any `strk` SessionStart member from
+   `.claude/settings.json`, plus the instruction section stage 6 wrote (in
+   `CLAUDE.md`, `AGENTS.md` or `.claude/rules/selftracked.md`).
 
-2. Remove the tracker's own namespace:
+2. Deactivate the hooks **in every clone**: where `core.hooksPath` points at
+   `.selftracked/hooks`, run `git config --unset core.hooksPath`; where you
+   chained `.selftracked/hooks/pre-commit` (and `post-commit`) from your own
+   hooks, delete that guarded line by hand. A clone that skips this step
+   fails every commit afterwards with a missing-hook error — the stale
+   `core.hooksPath` symptom.
 
-   ```sh
-   rm -rf .selftracked/
-   ```
+3. Remove the tracker's namespace and its projection: `rm -rf .selftracked/`
+   and `STATE.md`. The class roots the layout stage mapped into the
+   repository (`docs/research`, `work/` and the like) and the READMEs it
+   offered are your files; keep or delete them as you choose. A tracker
+   initialised by a release before the plugin may also carry a root
+   `PROMPT.md`, `AGENTS.md`, `.claude/rules/selftracked.md` and
+   `.claude/skills/selftracked/`, and a `# selftracked` block in the root
+   `.gitignore`; remove each you find.
 
-   `.selftracked/dump.sql` is tracked, so this removal still needs a commit
-   (step 6) before it takes effect in git.
+4. Commit the tracked-file cleanup in one commit.
 
-3. Remove the generated documents, each named exactly — keep any you have
-   since hand-edited, since nothing marks which ones changed:
-   `PROMPT.md`, `AGENTS.md`, `docs/decisions/_template.md`,
-   `docs/research/README.md`, `docs/decisions/README.md`, `work/README.md`,
-   `work/runs/README.md`, `work/reports/README.md`.
+5. Optional: remove the binary — `rm "$(command -v strk)"` or `go clean -i`.
 
-4. Remove the scaffolded `.claude/` pieces:
-   - `.claude/settings.json` — if `init` wrote the whole file (nothing
-     existed there before), delete it; if you already had one, `init` never
-     touched it and only printed a recipe, so remove the `SessionStart`
-     entry you added by hand from that recipe.
-   - `.claude/rules/selftracked.md`
-   - `.claude/skills/selftracked/` (the whole directory)
-
-5. Your root `.gitignore` needs no edit: `init` never touches it. The
-   tracker's ignore lines live in `.selftracked/.gitignore`, which step 2
-   removed with the directory. Only a tracker initialised by an earlier
-   release has a `# selftracked` block in the root `.gitignore`; remove
-   that block if you find one. Its lines all start with `/.selftracked/`,
-   plus one `/STATE.md.tmp-*`.
-
-6. Stage and commit the tracked-file cleanup in one commit: whichever of the
-   files above were tracked (the generated docs, the `.claude/` pieces,
-   `.selftracked/dump.sql`, `.selftracked/.gitignore`), plus the root
-   `.gitignore` if you edited it.
-
-7. Optional: remove the binary itself — `rm "$(command -v strk)"` or
-   `go clean -i`.
-
-The tracker's history stays recoverable from git as long as
-`.selftracked/dump.sql` remains somewhere in it: `strk load` on a
-checkout of an old commit rebuilds the database from that commit's dump.
+What no step withdraws: the dump's history stays in git as long as
+`.selftracked/dump.sql` remains in some commit (`strk load` on that commit
+rebuilds the database), and anything already pushed stays published.
 
 ## Design record
 

@@ -14,28 +14,31 @@ stated below so nothing is lost by surprise.
 ## 1. The adoption posture
 
 selftracked colocates: it never replaces your project's existing gates or
-layout. `init` scaffolds `.selftracked/` plus a handful of generated
-documents, keeps its ignore lines in its own `.selftracked/.gitignore`
-(your root `.gitignore` is not touched), and **never
-overwrites a file that already exists**. If your repository already runs
-git hooks — a set `core.hooksPath` or a live pre/post-commit — `init`
-detects that and prints a chaining recipe instead of the takeover
+layout. Adoption is **staged** (spec §9): the Claude Code plugin's
+`/selftracked:init-tracker` skill conducts nine stages — enable, detect,
+binary, `strk init`, layout, instructions, settings, git hooks, verify and
+record — and every write to a file you own is a question, then a diff, then
+a write. `strk init` itself writes inside `.selftracked/` and nothing else:
+the database, the tracked dump, the generated git hooks, the instance's own
+ignore file (your root `.gitignore` is not touched) and the seeded class
+roots, all under the instance; the layout stage maps a root into the
+repository only when you say so. If your repository already runs git hooks
+— a set `core.hooksPath` or a live pre/post-commit — the detect stage sees
+that and the git-hook stage offers a chaining line instead of the takeover
 command: your gates stay authoritative, selftracked's hook runs as a
-subprocess call added to yours. Abandonment is deleting the
-`.selftracked/` directory — plus, if you chained, removing the one line
-you added to your own hook (a call to a deleted script would otherwise
-fail your hook loudly).
+subprocess call added to yours. Without the plugin the same stages are
+yours to walk by hand, and `strk verify --install` says which choices are
+still unrecorded.
 
 **Activation is per machine, and every clone needs it again.** The hook
 scripts are tracked and travel with the clone; the `core.hooksPath` setting
-that makes git run them is local configuration and does not. So the
-generated SessionStart hook checks the effective hook location at every
-session start and, when the gate is not live there, prints one warning line
-naming both repairs — the takeover command if your repository runs no hooks
-of its own, the chaining line if it does. It only warns: the hook always
-exits 0 and never blocks a session, and a repository whose
-`.claude/settings.json` already existed when `init` ran received no
-SessionStart hook at all and so gets no warning either.
+that makes git run them is local configuration and does not. So the plugin's
+SessionStart hook (or the plugin-free one the settings stage can commit)
+checks the effective hook location at every session start and, when the
+gate is not live there, prints one warning line naming both repairs — the
+takeover command if your repository runs no hooks of its own, the chaining
+line if it does. It only warns: the hook always exits 0 and never blocks a
+session.
 
 selftracked v0 targets POSIX environments: its hooks are POSIX `sh` and
 its gate suite is exercised by CI on Linux and macOS, while on Windows
@@ -308,20 +311,27 @@ date engine behave exactly as it will on the live install.
 
 ## 7. The live install
 
-Only after the importer round-trips the full corpus with `verify` green:
+Only after the importer round-trips the full corpus with `verify` green.
+Adopt first, import second: run the staged adoption on the live repository
+— in a Claude Code session, `/selftracked:init-tracker` after the plugin is
+enabled there (the README's Quick start has the three install lines) —
+through stage 4, `strk init`; then import before the layout, instruction,
+settings and git-hook stages, so the rows land on a tracker whose only
+writes so far are its own:
 
 ```sh
 cd /path/to/project
-strk init          # detects incumbent hooks, prints the recipe
 strk import --file corpus.json --format json --legacy
 strk verify
 ```
 
-Then chain the hooks per the printed recipe (subprocess calls added to
-your existing hooks — never `source`), and confirm your own gate still
-passes end to end.
-
-Then record what you chose and check it:
+Then let the remaining stages run: the git-hook stage chains the hooks per
+the recipe it prints (subprocess calls added to your existing hooks — never
+`source`), and you confirm your own gate still passes end to end. Stage 9
+records every choice the stages made (`adopt.hooks_mode`,
+`adopt.instruction_host`, `adopt.binary_channel`, `adopt.gitignore`,
+`adopt.sql_denial`, `adopt.session_delivery`) and runs the check; without
+the plugin, record them yourself:
 
 ```sh
 strk config set adopt.hooks_mode chained     # or hooks_path, or none
@@ -329,7 +339,7 @@ strk config set adopt.instruction_host claude_md
 strk config set adopt.binary_channel go_install
 strk config set adopt.gitignore merged
 strk config set adopt.sql_denial settings
-strk config set adopt.session_delivery settings_hook
+strk config set adopt.session_delivery plugin   # or settings_hook, or none
 strk verify --install    # the install partition: 0 violations
 ```
 
@@ -344,11 +354,11 @@ no free-text answer, and no way to write the empty value back. If a later
 refactor removes something you recorded — the settings file replaced, the
 instruction section deleted — plain `verify` goes red on it, because a
 recorded claim that disk contradicts is a defect and not a warning.
-Everything `init` and the chaining touched is left
-for your review as ordinary working-tree changes; commit them when
-satisfied. From here on, state changes go through verbs only — `prime`
-is the session-start read, and the generated `PROMPT.md` carries the
-working contract.
+Everything the stages touched is left for your review as ordinary
+working-tree changes; commit them when satisfied. From here on, state
+changes go through verbs only — `prime` is the session-start read, and the
+agent contract the plugin carries (`/selftracked:selftracked` and its
+reference) is the working contract.
 
 ### 7.1 Importing again, into a tracker that already has closed epics
 
@@ -379,12 +389,13 @@ plainly:
 
 ## 8. The adaptation handoff — agent-executed onboarding
 
-`init` is deliberately mechanical; everything after it — chaining into
-the host's gates, deriving the corpus, deciding what the dictionary
-should describe — is judgment work. On an agent-driven project the
-natural executor is the project's own agent, and the deliverable that
-makes the adoption repeatable is not a script but a **handoff
-instruction** the agent executes. Rehearsed handoffs share a shape:
+`init` is deliberately mechanical and the adoption skill conducts the
+stages around it; what neither does — deriving the corpus, deciding what
+the dictionary should describe, which hooks to chain where — is judgment
+work. On an agent-driven project the natural executor is the project's own
+agent, and the deliverable that makes the migration repeatable is not a
+script but a **handoff instruction** the agent executes. Rehearsed handoffs
+share a shape:
 
 - **One fresh copy per attempt.** Each rehearsal starts from a pristine
   copy of the host (a copy-on-write clone takes the whole tree, uncommitted
@@ -400,7 +411,8 @@ instruction** the agent executes. Rehearsed handoffs share a shape:
 - **Exact chaining lines with their positions and the why.** The host's
   own gates keep running first in pre-commit (they own the repo);
   selftracked's post-commit line goes at the top because a host
-  post-commit may exit early. Quote the guarded lines `init` printed.
+  post-commit may exit early. Quote the guarded lines the git-hook stage
+  (or `init`'s activation advice) printed.
 - **An expectation at every step**: exit codes, the `imported N path(s),
   N epic(s), …` counts line, and the advisory census `verify` should print — class
   and count ("N × R13 and nothing else"). A silent-on-success host gate is
