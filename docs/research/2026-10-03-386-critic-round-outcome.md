@@ -105,6 +105,17 @@ batches (fifteen rows carry the fix-application origin; the recount
 printed its advisory after B6 and again at the end). The contract's
 answer for that advisory is to continue and list it here.
 
+**Closure, 2026-10-03 (later the same day).** The owner signed the
+fourteen waiting rows: the twelve minors in two acts of at most ten, and
+S-17 and V-E-8 each on its own word with its re-check (S-17 with a
+lockfile as the cure, task #438; V-E-8 cured by fork 9, task #437). The
+owner decided all nine forks as recommended below; question task #428
+is closed and the work is tasks #429 to #437, one per fork, in whose
+review rounds the 26 frozen rows are re-opened. The recount then printed
+"round closable" and the ledger was closed as a residual-risk close
+through the stop rule's freeze. The paragraphs of this document that
+say "awaits" describe the state before that ruling.
+
 ## Security-class rows
 
 Fixed in the round and verified: S-2, S-3, S-4 (the dispatcher's read
