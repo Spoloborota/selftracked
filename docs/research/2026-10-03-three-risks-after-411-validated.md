@@ -6,8 +6,8 @@ three architectural risks outside that scope. On the owner's word of
 2026-10-03, three fresh-context researchers validated them, one per risk,
 each given the risk as a claim to test and free to answer "deliberate",
 "already guarded" or "drop". The key facts below were re-checked in the
-main session against the cited source at `240f6ff`. No ruling has been
-given on them yet; the last section says what each asks.
+main session against the cited source at `240f6ff`. The owner ruled on
+2026-10-03; the last section records what was filed.
 
 ## Risk 1: the first commit of a repository prints a JSON git error
 
@@ -76,8 +76,8 @@ using. Recorded as a session habit, not a tracker item.
 
 ## What the owner is asked
 
-- Risk 1 — a word on filing the hook guard (option a) as a task.
-- Risk 2 — a word on filing the light amendment as a task.
+- Risk 1 — filed on the owner's word of 2026-10-03 as #425 (story S4).
+- Risk 2 — filed on the owner's word of 2026-10-03 as #426 (story S4).
 - Risk 3 — nothing; dropped as a guard change, kept as brief wording.
 
 ## Not checked

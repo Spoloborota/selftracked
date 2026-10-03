@@ -64,7 +64,11 @@ tier follows `.claude/critic-lenses.md` §0; nothing is pushed.
    §8.2's counts), #418 part 2 (the narrowed §11.3), #422 (the journal
    digest), #413 (the explicit schema bump, superseding D12), #420's
    §11.4 opt-in (with the cutover's follow-up), #421 (criteria
-   provenance, decided before publication). Each is its own proposal;
+   provenance, decided before publication); and the two small items
+   filed from the risks named with #411 on 2026-10-03 — #425 (the
+   pre-commit guards the unborn branch) and #426 (§8.2's diff-line
+   counts, a light amendment) — taken whenever a commit touches their
+   files. Each is its own proposal;
    each S4 story close takes its own round per §0.
 6. **Release.** #226's sequence — audit, push, adoption rehearsal, tag —
    with the runbook's binary-first update order and `stable`
