@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.173 — for owner review.**
+Status: **DRAFT, revision 3.174 — for owner review.**
 
 ## Revision history
 
@@ -1928,7 +1928,13 @@ the hook prints against the measured 10,000; §11.5 the no-version notice;
 text to the section (`the-session-hook-states-its-outcomes`, §11.1, §11.2,
 §11.5; epic `plugin-implementation`, story S3, tasks **#431**, **#441**,
 **#432**)
-(rev 3.173) → this revision.
+(rev 3.173) → the plugin hook keeps the rule when it defers:
+§11.1's script defers only the guard and the state to a repository's own
+SessionStart member and states how the member is recognised; §9 stage 7
+promises the state, not the rule, from the plugin-free hook
+(`the-plugin-hook-keeps-the-rule-when-it-defers`, §9, §11.1; epic
+`plugin-implementation`, story S3, tasks **#433**, **#440**)
+(rev 3.174) → this revision.
 
 ## Markers and provenance
 
@@ -4306,9 +4312,11 @@ The stages are a **closed set**, in this order:
    the `enabledPlugins` entry stage 1 wrote), effective for each teammate
    once they trust the folder; and the legacy SessionStart member stage 2
    found, offered for removal. A cloud session loads no plugin: a repository
-   that wants the rule and the state there commits the plugin-free
-   SessionStart hook at this stage and installs `strk` in the cloud
-   environment's setup script.
+   that wants the state there commits the plugin-free SessionStart hook at
+   this stage, which prints the guard's warning and the state and never the
+   rule, and installs `strk` in the cloud environment's setup script; the
+   rule reaches such a session through the instructions stage 6 wrote into
+   the repository, and through nothing where stage 6 wrote none.
 8. **Git hooks** — `core.hooksPath` activation where no incumbent manager
    exists, a chaining recipe where one does (the recipes below are unchanged),
    with the incumbent detected rather than assumed.
@@ -4782,12 +4790,21 @@ dispatcher finds the tracker by the same walk, so a red gate still refuses
 every Bash call there; it runs
 §11.5's version gate — on a red gate it prints the refusal on stdout and
 exits 0, the rule text and the state skipped, and for an unstamped build it
-prints the one notice line and goes on; it defers
+prints the one notice line and goes on; it defers the guard and the state
 to the repository's own hook — when `.claude/settings.json` carries a `strk`
 SessionStart member (an earlier adoption's, or the plugin-free hook a
-repository commits for cloud sessions, §9 stage 7) it prints nothing more,
-so no session hears the rule twice; it carries the hooks-active guard above;
-it exports `STRK_CALLER=hook`, prints the rule text and calls `strk`
+repository commits for cloud sessions, §9 stage 7), that member prints the
+guard's warning and the state, and of the three this script prints the rule
+text alone, which the member does not carry, so no session hears the state
+twice. The
+member is recognised by a `command` string under `SessionStart` that
+contains the words `strk prime`, and by nothing finer: a member that
+reaches `strk prime` through a script of its own is not recognised, and the
+warning and the state then print twice; a member that carries the words and prints no
+state, or one whose `matcher` runs it for some session sources only, is
+deferred to all the same. Where it does not defer, the script carries the
+hooks-active guard above; in both cases it exports `STRK_CALLER=hook` and
+prints the rule text; and where it does not defer it calls `strk`
 through the shim by full path — `prime`, or `load` then `prime` on a fresh
 clone — with a binary-absent branch that prints the install instruction
 and a past-the-limit branch: the harness delivers a hook's output whole up

@@ -335,8 +335,9 @@ Legitimate, and state its cost out loud: the rule then reaches agents only
 through the plugin's session hook and `/selftracked:selftracked`, and vanishes
 for anyone who has the plugin disabled or uses another harness. In cloud
 sessions (claude.ai/code) the plugin never loads; a repository that wants the
-rule and the state there commits the plugin-free SessionStart hook (stage 7)
-and installs `strk` in the cloud environment's setup script.
+state there commits the plugin-free SessionStart hook (stage 7) and installs
+`strk` in the cloud environment's setup script — that hook prints the state
+and never the rule, so under this option a cloud session gets no rule at all.
 
 **Record:** `adopt.instruction_host` = `claude_md`, `agents_md`,
 `claude_rule` or `plugin_only` — `plugin_only` also when the user refused the
@@ -375,10 +376,12 @@ diff before every write.
    teammate's session loads the plugin once they trust the folder, without
    adding the marketplace by hand. It completes stage 1 for teammates.
 4. **A plugin-free SessionStart hook** — the fragment's `hooks.SessionStart`
-   member — only for a repository that needs the rule and the state where the
-   plugin never loads (cloud sessions, a teammate without the plugin). Its
-   command prints plain text and never JSON. The plugin's own hook defers to
-   it, so nothing prints twice. **Record:** `adopt.session_delivery` =
+   member — only for a repository that needs the state where the plugin never
+   loads (cloud sessions, a teammate without the plugin). Its command prints
+   the hooks warning and the state as plain text, never JSON, and never the
+   rule: the rule reaches such a session through what stage 6 wrote. The
+   plugin's own hook leaves the warning and the state to it and still prints
+   the rule, so nothing prints twice. **Record:** `adopt.session_delivery` =
    `settings_hook` when this member was written; otherwise `plugin` when the
    repository enables the plugin at project scope (the value of the
    `enabledPlugins["selftracked@selftracked"]` entry is `true`, found so at

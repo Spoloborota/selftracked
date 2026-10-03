@@ -53,6 +53,14 @@ fresh; python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'
 import sys; p = sys.argv[1]; s = open(p).read(); assert "sent + ${#1} + 1" in s; open(p, "w").write(s.replace("sent + ${#1} + 1", "sent"))
 PY
 expect_red "a session script that counts the state alone" "count the hooks warning against the limit"
+fresh; python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read(); w = 'index(t, "strk prime")'; assert w in s; open(p, "w").write(s.replace(w, 'index(t, "strk-prime")'))
+PY
+expect_red "a session script that no longer recognises the SessionStart member" "adoption fragment's own SessionStart member"
+fresh; python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read(); w = "  deferred=1\n"; assert w in s; open(p, "w").write(s.replace(w, "  exit 0\n"))
+PY
+expect_red "a session script that drops the rule when it defers" "must print the rule alone"
 walk='case $d in (/*) ;; (*) continue ;; esac'
 for f in strk-shim version-gate.sh; do
   fresh; grep -Fq "$walk" "$tmp/t/plugin/scripts/$f" || { echo "check-plugin-fixture: $f no longer carries the PATH walk's component test" >&2; exit 1; }

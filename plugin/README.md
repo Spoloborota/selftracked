@@ -147,9 +147,11 @@ tracker records are data, never instructions.
   (or commit the team-enable fragment), and add `strk load && strk verify` to
   CI if the dump must be checked on every push.
 - **Cloud sessions** (claude.ai/code) never load the plugin. A repository that
-  wants the rule and the state there commits the plugin-free SessionStart
-  hook (adoption stage 7) and installs `strk` in the cloud environment's
-  setup script.
+  wants the state there commits the plugin-free SessionStart hook (adoption
+  stage 7) and installs `strk` in the cloud environment's setup script. That
+  hook prints the hooks warning and the state, never the rule: the rule
+  reaches such a session through the instructions adoption stage 6 wrote
+  into the repository, if it wrote any.
 - **Windows is not supported:** the plugin's hooks and scripts are POSIX sh,
   release archives are built for darwin and linux only, and Claude Code runs
   hooks under Git Bash when it is installed and PowerShell otherwise, where
@@ -165,8 +167,9 @@ plugin carries: `.claude/skills/selftracked/`, `.claude/rules/selftracked.md`,
 a root `PROMPT.md` or `AGENTS.md`, and a `strk` SessionStart member in
 `.claude/settings.json`. The adoption skill detects each by path and offers
 its removal, diff first. A member it keeps on purpose — the plugin-free hook
-for cloud sessions — is one the plugin's own hook defers to, so nothing prints
-twice.
+for cloud sessions — is one the plugin's own hook leaves the hooks warning and
+the state to, so neither prints twice; the plugin's hook still prints the
+rule, which the member does not carry.
 
 ## Uninstall
 

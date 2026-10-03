@@ -61,15 +61,17 @@ esac
 # the binary on PATH by the gate's rule (absolute components only).
 strk() { sh "$shim" "$@"; }
 
-# --- 3. Defer to the repository's own hook ------------------------------
+# --- 3. Defer the guard and the state to the repository's own hook ------
 # A repository that carries its own strk SessionStart member (an earlier
 # adoption's, or the plugin-free hook committed for cloud sessions) already
-# prints the rule and the state; printing them twice is noise.
+# prints the hooks warning and the state; printing them twice is noise. It
+# does not print the rule, so step 5 still runs.
 # The member, not the file: an allow rule such as Bash(strk prime*) also
 # mentions the words, and a statusLine or another event's hook may run strk
 # prime too, so only a "command" string inside the value of a "SessionStart"
 # member counts, found by a small JSON scan (awk; JSON whitespace may stand
 # on either side of a colon).
+deferred=0
 if [ -f .claude/settings.json ] && awk '
   { s = s $0 "\n" }
   END {
@@ -91,14 +93,17 @@ if [ -f .claude/settings.json ] && awk '
     }
     exit (found ? 0 : 1)
   }' .claude/settings.json 2>/dev/null; then
-  exit 0
+  deferred=1
 fi
 
 # --- 4. The hooks-active guard (section 11.1), ahead of the rule and the
 #        state, so it survives the harness's 2,000-character preview of a
 #        capped output.
-h=$(git rev-parse --git-path hooks 2>/dev/null)
-if [ -z "$h" ] || [ ! -x "$h/pre-commit" ] || ! sed "s/#.*//" "$h/pre-commit" 2>/dev/null | grep -Fq -e ": strk-gate" -e .selftracked/hooks/; then
+h=
+[ "$deferred" = 1 ] || h=$(git rev-parse --git-path hooks 2>/dev/null)
+if [ "$deferred" = 1 ]; then
+  :
+elif [ -z "$h" ] || [ ! -x "$h/pre-commit" ] || ! sed "s/#.*//" "$h/pre-commit" 2>/dev/null | grep -Fq -e ": strk-gate" -e .selftracked/hooks/; then
   say "strk: WARNING git hooks are NOT active in this clone — the pre-commit gate will not run, and the tracked dump and STATE.md will not be refreshed or staged. If this repository runs no git hooks of its own, activate with: git config core.hooksPath .selftracked/hooks — if it does run its own, chain .selftracked/hooks/pre-commit from them instead, because repointing core.hooksPath would disable them; /selftracked:init-tracker stage 8 prints both recipes. (repo-tracked hooks execute on your machine — enable only on repos you trust.)"
 fi
 
@@ -106,6 +111,9 @@ STRK_CALLER=hook; export STRK_CALLER
 
 # --- 5. The rule (builtins only, so it prints on any PATH) ---------------
 while IFS= read -r line || [ -n "$line" ]; do say "$line"; done < "$root/hooks/rule.txt"
+
+# The member the script deferred to prints the state itself.
+[ "$deferred" = 0 ] || exit 0
 
 # --- 6. Binary absent ----------------------------------------------------
 # The gate's lookup decides (GATE_PATH, made before the strk function

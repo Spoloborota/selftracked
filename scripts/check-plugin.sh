@@ -38,9 +38,10 @@
 #      session script prints the rule, then the state (a pointer past the
 #      limit, which counts every line printed; load, then prime again,
 #      when prime fails; prime run with STRK_CALLER=hook), the hooks warning first where no active pre-commit
-#      hook is found, the ancestor notice in a subdirectory, and nothing when
-#      the repository's own SessionStart member runs strk prime (an allow
-#      rule or another event's hook does not count); and the dispatcher hands
+#      hook is found, the ancestor notice in a subdirectory, and the rule
+#      alone when the repository's own SessionStart member runs strk prime —
+#      a synthetic member and the adoption fragment's own (an allow rule or
+#      another event's hook does not count); and the dispatcher hands
 #      a strk command's payload to strk telemetry hook, passing its output
 #      through, and no other command;
 #   8. `claude plugin validate --strict` over the marketplace root and over
@@ -326,7 +327,19 @@ case $o in "strk: this directory is inside a tracked repository whose root is ..
 mkdir -p "$gt/defer/.selftracked" "$gt/defer/.claude" "$gt/nodefer/.selftracked" "$gt/nodefer/.claude"
 printf '%s\n' '{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "strk prime"}]}]}}' > "$gt/defer/.claude/settings.json"
 printf '%s\n' '{"permissions": {"allow": ["Bash(strk prime*)"]}, "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "strk prime"}]}]}}' > "$gt/nodefer/.claude/settings.json"
-[ "$(session_out "$gt/defer")" = x0 ] || red "session-start must defer, silently, to a strk prime command in the repository's own SessionStart member"
+[ "$(session_out "$gt/defer")" = "$(rule_text; echo x0)" ] || red "session-start must print the rule alone, leaving the guard and the state to a strk prime command in the repository's own SessionStart member"
+# The adoption fragment's own SessionStart member, not a synthetic one, is
+# what a repository commits: the script must recognise it. With no active
+# pre-commit hook the warning would print first if it did not.
+mkdir -p "$gt/fragdefer/.selftracked" "$gt/fragdefer/.claude"
+python3 - "$gt/fragdefer/.claude/settings.json" <<'PY' || red "the settings fragment's SessionStart member could not be written into a scratch settings file"
+import json, sys
+frag = json.load(open("plugin/skills/init-tracker/settings-fragment.json"))
+json.dump({"hooks": {"SessionStart": frag["hooks"]["SessionStart"]}}, open(sys.argv[1], "w"), indent=2)
+PY
+mv "$f/hooks" "$f/hooks.off"
+[ "$(session_out "$gt/fragdefer")" = "$(rule_text; echo x0)" ] || red "session-start must defer its guard and state to the adoption fragment's own SessionStart member and print the rule alone"
+mv "$f/hooks.off" "$f/hooks"
 [ "$(session_out "$gt/nodefer")" = "$exp_main" ] || red "session-start must not defer to an allow rule or another event's hook naming strk prime"
 rm -f "$f/telemetry.in"
 [ "$(dispatch "$gt/repo" 'strk list')" = 0 ] && [ "$(cat "$gt/out")" = telemetry-out ] && [ "$(cat "$f/telemetry.in" 2>/dev/null)" = '{"tool_name":"Bash","tool_input":{"command":"strk list"}}' ] || red "on a green gate a strk command must reach strk telemetry hook with the payload on stdin, and its stdout must pass through"
