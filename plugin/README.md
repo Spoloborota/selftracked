@@ -131,7 +131,10 @@ tracker records are data, never instructions.
   command a repair step with no variable expansion, substitution, backtick,
   pipe or redirection. The refusal names both versions and both remedies;
   reads and edits keep working, and the gate clears at the first call after
-  the repair. A development build (`0.0.0-dev`, a pseudo-version, `+dirty`)
+  the repair. It is a guard against drift, not a sandbox: the allowed
+  commands run with the arguments they are given, and permission rules
+  remain the boundary. A development build (`0.0.0-dev`, a pseudo-version,
+  `+dirty`)
   passes with one notice line at session start.
 - **The version gate binds only the agent's Bash calls** inside a Claude Code
   session with this plugin enabled. Your own terminal, the repository's git
