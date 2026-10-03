@@ -543,33 +543,67 @@ func TestR18ReadsTheInstanceIgnoreFileNotTheRoot(t *testing.T) {
 	}
 }
 
-// TestR18RefusesANegatedIgnoreEntry: a line that negates a template entry
-// leaves every entry present and git no longer ignoring the files, so it is
-// a finding that names the line and the repair; a negation of something the
-// template does not list is the adopter's own line and is not one.
-func TestR18RefusesANegatedIgnoreEntry(t *testing.T) {
+// TestR18RefusesEveryNegationLine: init writes the instance's ignore file
+// whole and the template has no negation, so any line that, trimmed, begins
+// with `!` is a finding that names the line and the repair — the exact
+// negation of an entry, another spelling of it, one of a name the template
+// does not list, and one git would read as a literal pattern alike. A line
+// that only contains the character is not one.
+func TestR18RefusesEveryNegationLine(t *testing.T) {
 	t.Parallel()
 	entries := scaffold.GitignoreEntries()
 	body := strings.Join(entries, "\n") + "\n"
 	h := newHarness(t)
 	h.setAdopt("adopt.gitignore", "merged")
 
-	writeRepoFile(h, scaffold.IgnoreFile, body+"!/notes.txt\n")
-	if rep := h.verify(false); hasRule(rep.Red, "R18") {
-		t.Fatalf("a negation of a line the template does not list must not be a finding; red = %v", rep.Red)
-	}
-
-	writeRepoFile(h, scaffold.IgnoreFile, body+"  !"+entries[0]+"  \n")
-	msgs := ruleMessages(h.verify(false).Red, "R18")
-	want := "negates 1 of the template's anchored entries (!" + entries[0] + ")"
-	found := false
-	for _, m := range msgs {
-		if strings.Contains(m, want) && strings.Contains(m, "strk init --force") {
-			found = true
+	for _, line := range []string{"\\!notes.txt", "#!notes.txt", "/notes!.txt"} {
+		writeRepoFile(h, scaffold.IgnoreFile, body+line+"\n")
+		if rep := h.verify(false); hasRule(rep.Red, "R18") {
+			t.Errorf("the line %q is no negation and must not be a finding; red = %v", line, rep.Red)
 		}
 	}
-	if !found {
-		t.Fatalf("a negated template entry must be an R18 finding naming the line and the repair (%q); got %v", want, msgs)
+
+	for _, line := range []string{"!" + entries[0], "!db.sqlite", "!*", "!/notes.txt", "  !" + entries[0] + "  ", "!*\r"} {
+		writeRepoFile(h, scaffold.IgnoreFile, line+"\n"+body)
+		msgs := ruleMessages(h.verify(false).Red, "R18")
+		want := "carries 1 negation line(s) (" + strings.TrimSpace(line) + ")"
+		found := false
+		for _, m := range msgs {
+			if strings.Contains(m, want) && strings.Contains(m, "strk init --force") {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("the negation line %q must be an R18 finding naming the line and the repair (%q); got %v",
+				line, want, msgs)
+		}
+	}
+}
+
+// TestR18ReadsAnEntryOnTheRawLine: git reads an ignore line as written, so
+// a template entry with a space before it, or a carriage return after it,
+// is another pattern and no longer ignores the file; R18 counts the entry
+// as missing.
+func TestR18ReadsAnEntryOnTheRawLine(t *testing.T) {
+	t.Parallel()
+	entries := scaffold.GitignoreEntries()
+	h := newHarness(t)
+	h.setAdopt("adopt.gitignore", "merged")
+
+	for _, altered := range []string{" " + entries[0], "\t" + entries[0], entries[0] + " ", entries[0] + "\r"} {
+		lines := append([]string{altered}, entries[1:]...)
+		writeRepoFile(h, scaffold.IgnoreFile, strings.Join(lines, "\n")+"\n")
+		msgs := ruleMessages(h.verify(false).Red, "R18")
+		want := "is missing 1 of the template's anchored entries (" + entries[0] + ")"
+		found := false
+		for _, m := range msgs {
+			if strings.Contains(m, want) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("the entry written %q must count as missing (%q); got %v", altered, want, msgs)
+		}
 	}
 }
 

@@ -208,9 +208,11 @@ func readRegular(path string, follow bool) ([]byte, error) {
 // `the-ignore-file-lives-in-the-instance`; the repository-root .gitignore is
 // the adopter's file and is not read). The path and the entry list come from
 // internal/scaffold, the installer's own copy, so the rule cannot fall
-// behind a template that grew a line. A line that negates a template entry
-// (`!` followed by the entry) is a finding too. A tracker initialised before the file
-// moved has none, and the detail names the route that writes it.
+// behind a template that grew a line. An entry counts only as a whole line
+// exactly as the template writes it, and any negation line is a finding
+// (amendment `r18-refuses-every-negation-line`). A tracker initialised
+// before the file moved has none, and the detail names the route that
+// writes it.
 //
 // The file is read only when os.Lstat finds a regular file there: a FIFO or
 // a device behind a tracked symbolic link would block the read or never end
@@ -226,9 +228,19 @@ func gitignoreMerged(root string) (bool, string) {
 	if err != nil {
 		return false, "no readable " + scaffold.IgnoreFile + " (strk init --force writes it)"
 	}
+	// git reads an ignore line as it is written: a pattern with a leading
+	// space is another pattern, so an entry is present only as a whole raw
+	// line. A negation is read the other way, on the trimmed line, so that
+	// no spelling of one slips past: init writes this file whole, a local
+	// edit does not survive --force, and the template has no negation, so
+	// every line beginning with `!` is one the file should not have.
 	present := map[string]bool{}
+	var negations []string
 	for line := range strings.SplitSeq(string(body), "\n") {
-		present[strings.TrimSpace(line)] = true
+		present[line] = true
+		if t := strings.TrimSpace(line); strings.HasPrefix(t, "!") {
+			negations = append(negations, t)
+		}
 	}
 	var missing []string
 	for _, want := range scaffold.GitignoreEntries() {
@@ -240,23 +252,10 @@ func gitignoreMerged(root string) (bool, string) {
 		return false, fmt.Sprintf("%s is missing %d of the template's anchored entries (%s)",
 			scaffold.IgnoreFile, len(missing), clipList(missing))
 	}
-	// Every entry is there, and a line `!<entry>` after it takes it back:
-	// git then tracks what the entry ignored while the set above stays
-	// complete. Only the exact negation of a template entry is read, and
-	// wherever it stands (order is not read, so one before its entry is a
-	// finding too); another spelling or a narrower one (`!/db.sqlite-wal`)
-	// is the rule's stated ceiling, since R18 reads lines and not git's
-	// verdict.
-	var negated []string
-	for _, want := range scaffold.GitignoreEntries() {
-		if present["!"+want] {
-			negated = append(negated, "!"+want)
-		}
-	}
-	if len(negated) > 0 {
-		return false, fmt.Sprintf("%s negates %d of the template's anchored entries (%s); "+
-			"remove the line, or strk init --force rewrites the file",
-			scaffold.IgnoreFile, len(negated), clipList(negated))
+	if len(negations) > 0 {
+		return false, fmt.Sprintf("%s carries %d negation line(s) (%s); "+
+			"remove them, or strk init --force rewrites the file",
+			scaffold.IgnoreFile, len(negations), clipList(negations))
 	}
 	return true, scaffold.IgnoreFile + " carries the template's anchored entries"
 }
