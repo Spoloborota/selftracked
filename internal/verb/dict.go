@@ -468,7 +468,7 @@ func overlapWarning(ctx context.Context, tx *sql.Tx, class, scope, root string) 
 // a verb-made empty directory is tracked by nothing, so creating one would
 // green the instance on the machine that ran the verb and leave every clone
 // red at the same R2 line, while `init`'s seeded roots survive a clone
-// because `init` writes a tracked README into each.
+// because `init` writes an empty tracked `.gitkeep` into each.
 //
 // The stat runs AFTER the write commits, never inside its callback: there it
 // would hold the SQLite write lock for as long as the stat takes, which a

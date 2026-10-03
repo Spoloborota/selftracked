@@ -386,7 +386,7 @@ func TestInitForceCreatesNoSeededRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	seeded := filepath.Join(root, instanceDir, "docs", "research")
-	if err := os.Remove(seeded); err != nil {
+	if err := os.RemoveAll(seeded); err != nil {
 		t.Fatal(err)
 	}
 	if err := writeScaffold(ctx, root, true); err != nil {
@@ -394,6 +394,77 @@ func TestInitForceCreatesNoSeededRoot(t *testing.T) {
 	}
 	if _, err := os.Stat(seeded); !os.IsNotExist(err) {
 		t.Fatalf("init --force recreated the seeded root %s (stat err = %v)", seeded, err)
+	}
+	// Nor does it put back a keeper the adopter removed from a root that
+	// is still there.
+	keeper := filepath.Join(root, instanceDir, "docs", "decisions", RootKeeper)
+	if err := os.Remove(keeper); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeScaffold(ctx, root, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(keeper); !os.IsNotExist(err) {
+		t.Fatalf("init --force recreated %s (stat err = %v)", keeper, err)
+	}
+}
+
+// TestInitKeepsEverySeededRootAcrossAClone: git tracks files, never
+// directories, so a seeded root holding nothing would be missing from every
+// clone and red on R2 there. A fresh init leaves an empty keeper in each;
+// what a clone receives is modelled by copying the files alone into a new
+// tree, where every seeded root must exist again.
+func TestInitKeepsEverySeededRootAcrossAClone(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	if err := writeScaffold(context.Background(), root, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range defaultRoots {
+		info, err := os.Lstat(filepath.Join(root, r.root, RootKeeper))
+		if err != nil || !info.Mode().IsRegular() || info.Size() != 0 {
+			t.Fatalf("the seeded root %s must hold an empty regular %s (info %v, err %v)", r.root, RootKeeper, info, err)
+		}
+	}
+	clone := t.TempDir()
+	for _, rel := range walkFiles(t, root) {
+		dst := filepath.Join(clone, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(dst, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, r := range defaultRoots {
+		if info, err := os.Stat(filepath.Join(clone, r.root)); err != nil || !info.IsDir() {
+			t.Errorf("the seeded root %s did not survive a copy of the files alone (err %v)", r.root, err)
+		}
+	}
+}
+
+// TestInitNeverKeepsARootThroughALink: a symbolic link planted where a
+// seeded root's parent belongs must not make init create its keeper outside
+// the repository; init fails instead and the link's target holds no keeper.
+func TestInitNeverKeepsARootThroughALink(t *testing.T) {
+	t.Parallel()
+	root, outside := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, instanceDir), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, instanceDir, "docs")); err != nil {
+		t.Skipf("symbolic links are unavailable here: %v", err)
+	}
+	if err := writeScaffold(context.Background(), root, false); err == nil {
+		t.Fatal("init over a seeded root whose parent is a link out of the repository must fail")
+	}
+	for _, rel := range walkFiles(t, outside) {
+		if filepath.Base(rel) == RootKeeper {
+			t.Fatalf("init created %s through the link, outside the repository", rel)
+		}
+	}
+	if exists(filepath.Join(root, instanceDir, dbFile)) {
+		t.Fatal("a refused fresh init built a database")
 	}
 }
 

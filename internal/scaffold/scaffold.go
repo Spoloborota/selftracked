@@ -13,7 +13,9 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -47,7 +49,7 @@ const (
 // lands nothing in the adopter's tree (§9 stage 4; the layout stage moves
 // a root into the repository with `paths set`). init CREATES every root so
 // a fresh `verify` is green (INV-064: R2 wants every dictionary root to
-// exist).
+// exist) and leaves an empty tracked keeper in each, so a clone is too.
 var defaultRoots = []struct {
 	class, root string
 	ephemeral   int
@@ -177,6 +179,40 @@ func makeDirs(root string, seedRoots bool) error {
 	for _, d := range dirs {
 		if err := os.MkdirAll(filepath.Join(root, d), dirMode); err != nil {
 			return fmt.Errorf("init: mkdir %s: %w", d, err)
+		}
+	}
+	if seedRoots {
+		return keepSeededRoots(root)
+	}
+	return nil
+}
+
+// RootKeeper is the empty file init leaves in every seeded root (§5.2, §9;
+// amendment `seeded-roots-survive-a-clone`). git tracks no directory, so a
+// seeded root holding nothing would be absent from every clone and red on
+// R2 there; the keeper is what carries it across.
+const RootKeeper = ".gitkeep"
+
+// keepSeededRoots writes the keeper into each seeded root, leaving one that
+// is already there untouched. The files are opened through an os.Root on
+// the repository root, so a symbolic link planted on the way to a seeded
+// root cannot make init create a file outside the repository.
+func keepSeededRoots(root string) error {
+	confined, err := os.OpenRoot(root)
+	if err != nil {
+		return fmt.Errorf("init: open %s: %w", root, err)
+	}
+	defer func() { _ = confined.Close() }()
+	for _, r := range defaultRoots {
+		f, err := confined.OpenFile(filepath.Join(r.root, RootKeeper), os.O_CREATE|os.O_EXCL|os.O_WRONLY, fileMode)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("init: keep %s: %w", r.root, err)
+		}
+		if err := f.Close(); err != nil {
+			return fmt.Errorf("init: keep %s: %w", r.root, err)
 		}
 	}
 	return nil

@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.176 — for owner review.**
+Status: **DRAFT, revision 3.177 — for owner review.**
 
 ## Revision history
 
@@ -1943,7 +1943,11 @@ merged` the instance's ignore file carries every template entry and no
 line that negates one, the narrower negations a stated ceiling
 (`r18-refuses-a-negated-ignore-entry`, §7; epic `plugin-implementation`,
 story S3, task **#436**)
-(rev 3.176) → this revision.
+(rev 3.176) → seeded roots survive a clone: `init` leaves an empty
+`.gitkeep` in each seeded root and the layout stage in each root it maps,
+so R2 is green on a clone (`seeded-roots-survive-a-clone`, §5.2, §9; epic
+`plugin-implementation`, story S3, task **#434**)
+(rev 3.177) → this revision.
 
 ## Markers and provenance
 
@@ -2354,9 +2358,11 @@ CREATE TABLE path_dictionary (
 -- `paths set` does NOT create the root directory (amendment
 -- `paths-set-does-not-create-the-root`): it registers the row, warns on
 -- STDERR when the root does not exist, and exits 0 with the row written.
--- The creation above is the SEED's alone, and init writes a tracked README
--- into each seeded root — which is what carries those roots through a
--- clone. A directory created by a verb and left empty is tracked by
+-- The creation above is the SEED's alone, and init writes an empty
+-- `.gitkeep` into each seeded root, to be tracked — which is what carries
+-- those roots through a clone (the class READMEs are not init's: the
+-- layout stage offers them, §9). A directory created by a verb and left
+-- empty is tracked by
 -- nothing, so creating one here would make the instance green on the
 -- machine that ran the verb and red on every other. Until the adopter
 -- creates the root and puts a tracked file in it, R2 reports the row: that
@@ -4090,8 +4096,12 @@ database, the tracked `dump.sql`, the generated git hooks under
 `.selftracked/hooks/`, `STATE.md` inside the instance by default
 (`.selftracked/STATE.md`; the root is a layout-stage choice, §9 stage 5), the
 instance's own ignore file (`.selftracked/.gitignore`) and the seeded class
-roots, under `.selftracked/` (fresh `init` ⇒ `verify` green: R2 wants every
-dictionary root to exist, and the instance is `init`'s own namespace); it
+roots, under `.selftracked/`, each holding an empty `.gitkeep` (fresh
+`init` ⇒ `verify` green: R2 wants every dictionary root to exist, and the
+instance is `init`'s own namespace; the `.gitkeep`, once committed, is what
+keeps a clone green on the same rule, since git tracks no empty directory;
+`init --force` on an existing tracker creates neither a root nor a
+`.gitkeep`); it
 seeds the `meta` system rows (`schema_version`,
 `events_archived_through` = `0` — §8.2) **and the three configuration keys
 at their §5.1 defaults** (`production_globs`, `idle_days`, `prime_cap`) —
@@ -4293,7 +4303,10 @@ The stages are a **closed set**, in this order:
 4. **Repository state** — `strk init` (above). Nothing of the adopter's is
    touched: the ignore file is the instance's own.
 5. **Layout** — the path dictionary decides which class roots exist and where
-   (`paths set`); the default is everything under `.selftracked/`. For each
+   (`paths set`); the default is everything under `.selftracked/`. A root
+   the stage maps elsewhere is created with an empty `.gitkeep` in it,
+   command shown first: `paths set` creates nothing, and a directory that
+   holds no tracked file is absent from every clone. For each
    root it keeps, the stage offers the class-contract README and, for the
    ADR class, the `_template.md`, diff first. The same
    stage asks whether `STATE.md` stays in the instance or goes to the

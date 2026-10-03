@@ -238,10 +238,13 @@ Then run the row that matches what stage 2 found under `.selftracked/`:
 | Everything under `.selftracked/` (default) | the repo already has its own `docs/` system, or `docs/`/`work/` exist and are tracked | One directory to add, nothing to collide with, nothing to explain to the repo's existing contributors. |
 | Map class roots into the repo (`docs/`, `work/`) | the repo has no documentation convention yet | Research, decisions and reports end up where a human reader already looks. |
 
-Apply per class with `mkdir -p <root>` followed by
+Apply per class with `mkdir -p <root> && touch <root>/.gitkeep` followed by
 `strk paths set <class> <root>`: `paths set` never creates the root, and
 `strk verify`'s R2 reports a dictionary root that does not exist, so each
-mapped root's directory is created before or with its row. Show the exact
+mapped root's directory is created before or with its row — and with an
+empty `.gitkeep` in it, because git tracks no empty directory and a root
+that holds no tracked file is missing, and red on R2, in every clone. The
+roots `init` seeded under `.selftracked/` already carry one. Show the exact
 commands before running them, and re-print `strk paths ls` afterwards. For each root the adopter
 keeps, offer the class-contract README and, for the ADR class, the
 `_template.md` — diff first, each a file the adopter owns. An absent document
