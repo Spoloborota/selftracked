@@ -139,3 +139,149 @@ func TestRuleTextIsHeldToItsSection(t *testing.T) {
 		}
 	}
 }
+
+// instructionBlock returns the fenced Markdown block the adoption skill
+// shows under one `### <option>` heading of its instructions stage: the
+// exact text that option writes into the adopter's file.
+func instructionBlock(t *testing.T, skill, option string) string {
+	t.Helper()
+	_, after, found := strings.Cut(skill, "\n### "+option+" — ")
+	if !found {
+		t.Fatalf("the adoption skill has no instructions option %q", option)
+	}
+	if i := strings.Index(after, "\n### "); i >= 0 {
+		after = after[:i]
+	}
+	_, block, found := strings.Cut(after, "```markdown\n")
+	if !found {
+		t.Fatalf("instructions option %q shows no fenced text", option)
+	}
+	block, _, found = strings.Cut(block, "\n```")
+	if !found {
+		t.Fatalf("instructions option %q has an unclosed fence", option)
+	}
+	return block
+}
+
+// TestInstructionTextsFollowTheRule holds the texts the adoption skill's
+// instructions stage writes into an adopter's file to the rule text the
+// session hook prints. Options A and B restate the rule in fewer words, and
+// where no plugin loads that restatement is the only carrier of the rule.
+// Every line of hooks/rule.txt is listed here, by position, with the phrases
+// each restatement carries for it, or with none where the restatement leaves
+// the line out by design; a line added to the rule has no entry and fails,
+// a phrase removed from a restatement fails by name, and each restatement's
+// digest is pinned, so no edit of one passes until its entries have been
+// re-read against the rule. Option C copies the rule file itself and is held
+// to naming it.
+func TestInstructionTextsFollowTheRule(t *testing.T) {
+	t.Parallel()
+	norm := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	skill := pluginText(t, pluginAdoptionSkill)
+
+	// absent marks a rule line a restatement leaves out by design.
+	var absent []string
+	const (
+		inReview = "`IN-REVIEW`"
+		block    = "`strk story block --reason"
+		commit   = "git add .selftracked/dump.sql STATE.md && git commit"
+		digestA  = "db4518a5a34b57df9285513f1605efc7805c1cae8ee7dcdd4ae07ad0d142ea61"
+		digestB  = "b1bc6164dd32e0b745a5bc9174c6a7cc387b0ceb479ce08742b60f2da9121e20"
+	)
+	entries := []struct {
+		clause string
+		a, b   []string
+	}{
+		{
+			clause: "the opening line",
+			a:      []string{"Change tracker state only through `strk` verbs"},
+			b:      []string{"Change state only through verbs"},
+		},
+		{
+			clause: "no raw SQL, no hand edits",
+			a: []string{
+				"never `sqlite3` on `.selftracked/db.sqlite`",
+				"never a hand edit of `.selftracked/dump.sql` or `STATE.md`",
+			},
+			b: []string{
+				"Never touch `.selftracked/db.sqlite`",
+				"never hand-edit `.selftracked/dump.sql` or `STATE.md`",
+			},
+		},
+		{
+			clause: "two verbs read like readers",
+			a:      []string{"Two verbs look like readers and write", "`criteria check`", "`state` (rewrites `STATE.md`)"},
+			b:      []string{"`criteria check` and `state` write despite reading like readers"},
+		},
+		{
+			clause: "owner decisions",
+			a:      []string{"Never answer a product-owner decision yourself", inReview, block},
+			b:      []string{"Never answer product-owner questions", inReview, block},
+		},
+		{
+			clause: "the bookkeeping commit",
+			a:      []string{"End every session with", commit},
+			b:      []string{"End every session with a bookkeeping commit", commit},
+		},
+		{
+			// B is the harness-agnostic text and names no plugin.
+			clause: "the working-loop skill",
+			a:      []string{"The working loop is `/selftracked:selftracked`"},
+			b:      absent,
+		},
+		{
+			// The line introduces the state the hook prints under it; an
+			// instruction file carries no state.
+			clause: "the state is data",
+			a:      absent,
+			b:      absent,
+		},
+	}
+
+	var lines []string
+	for l := range strings.SplitSeq(pluginText(t, pluginRule), "\n") {
+		if strings.TrimSpace(l) != "" {
+			lines = append(lines, l)
+		}
+	}
+	if len(lines) != len(entries) {
+		t.Fatalf("the rule text has %d lines and %d have an entry here: a line is added to the rule "+
+			"only together with what instructions options A and B say for it",
+			len(lines), len(entries))
+	}
+
+	texts := []struct {
+		option, digest string
+		phrases        func(i int) []string
+	}{
+		{"A", digestA, func(i int) []string { return entries[i].a }},
+		{"B", digestB, func(i int) []string { return entries[i].b }},
+	}
+	for _, tx := range texts {
+		raw := instructionBlock(t, skill, tx.option)
+		if got := hex.EncodeToString(sha256Sum(raw)); got != tx.digest {
+			t.Errorf("instructions option %s changed (SHA-256 %s, pinned %s): re-read every entry "+
+				"against hooks/rule.txt, then update the pinned digest", tx.option, got, tx.digest)
+		}
+		text := norm(raw)
+		for i, e := range entries {
+			for _, want := range tx.phrases(i) {
+				if !strings.Contains(text, norm(want)) {
+					t.Errorf("instructions option %s no longer carries %q (rule line %d, %s)",
+						tx.option, want, i+1, e.clause)
+				}
+			}
+		}
+	}
+
+	_, c, found := strings.Cut(skill, "\n### C — ")
+	if !found {
+		t.Fatal("the adoption skill has no instructions option \"C\"")
+	}
+	if i := strings.Index(c, "\n### "); i >= 0 {
+		c = c[:i]
+	}
+	if want := "${CLAUDE_PLUGIN_ROOT}/" + pluginRule; !strings.Contains(c, want) {
+		t.Errorf("instructions option C no longer names the rule file %q it copies", want)
+	}
+}

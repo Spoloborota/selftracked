@@ -167,6 +167,12 @@ func exists(path string) bool {
 // an existing tracker the dictionary, not the seed, says where the roots
 // are: a root the layout stage moved with `paths set` must not reappear at
 // its seeded place on --force, so the refresh creates no root at all.
+//
+// The directories are made by a plain MkdirAll, which follows a symbolic
+// link on the way: ADR 0001 leaves the layout of a repository undefended
+// against the repository itself. Only the keeper files below are confined,
+// so a fresh init through a link on the way to a seeded root makes the
+// directories behind the link and is then refused at the keeper.
 func makeDirs(root string, seedRoots bool) error {
 	fixed := []string{instanceDir, hooksDir}
 	dirs := make([]string, 0, len(fixed)+len(defaultRoots))
