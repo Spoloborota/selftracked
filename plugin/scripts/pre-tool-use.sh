@@ -123,6 +123,11 @@ esac
 # ended by a blank as the shell ends it, and only when the shell's strk is
 # the binary (it checks that itself).
 [ -d .selftracked ] || exit 0
+# Only the strk the gate resolved is run, by its path (the function below):
+# the bare name would follow an empty or relative PATH component into the
+# working directory.
+[ -n "$GATE_PATH" ] || exit 0
+strk() { "$GATE_PATH" "$@"; }
 case $cmd in
   strk[[:blank:]]*|strk) o=$(printf '%s' "$payload" | strk telemetry hook 2>/dev/null) && printf %s "$o" ;;
 esac

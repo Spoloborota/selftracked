@@ -44,8 +44,8 @@ case $GATE_STATE in
   red) gate_refusal; exit 0 ;;
   unstamped) gate_notice ;;
 esac
-# From here on strk is reached through the shim, by path (defined after the
-# gate, whose `command -v strk` must see the binary and not this function).
+# From here on strk is reached through the shim, by path; the shim resolves
+# the binary on PATH by the gate's rule (absolute components only).
 strk() { sh "$shim" "$@"; }
 
 # --- 3. Defer to the repository's own hook ------------------------------

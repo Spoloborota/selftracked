@@ -9,20 +9,37 @@
 #      carries the scaffold template's plugin-free hook and the path-scoped
 #      deny entry;
 #   2. the shim is fail-open: run with an empty PATH it exits 0, prints nothing
-#      on stdout and exactly one line on stderr naming the adoption skill;
+#      on stdout and exactly one line on stderr naming the adoption skill; it
+#      carries the executable bit; with a fake strk on PATH it hands that strk
+#      every argument, and a copy of it first on PATH as strk exits 0 instead
+#      of running itself (these two run in step 7, beside the fakes);
 #   3. the session-start script with an empty PATH, in a tracked scratch
-#      directory, exits 0 and prints the install line; in an untracked scratch
-#      directory it exits 0 and prints nothing;
+#      directory, exits 0 and prints the install line, and so it does with a
+#      PATH that resolves sh and no strk; in an untracked scratch directory it
+#      exits 0 and prints nothing;
 #   4. each skill's frontmatter description is at most 300 characters (the
 #      harness truncates the always-on text at 1,536 for the whole plugin);
 #   5. at a release tag (GITHUB_REF_NAME = vX.Y.Z) the plugin manifest's
 #      version equals the tag without its v, and when the previous tag exists
 #      any change under plugin/ since it came with a version bump;
 #   7. the version gate: with fake strk binaries, a red gate refuses an
-#      ordinary call with exit 2 naming both versions and the repair, lets
-#      the repair allowlist through, is silent in an untracked directory,
-#      and the session script prints the refusal alone; the pinned version
-#      passes; an unstamped build passes with the notice line;
+#      ordinary call with exit 2 naming both versions and the repair, also
+#      from a subdirectory of the tracked root, refuses a non-repair command
+#      behind ; or & or a JSON escape after a repair step and a payload at
+#      the read bound, lets the repair allowlist (at the pin's tag) through,
+#      is silent in an untracked directory, and the session script prints
+#      the refusal alone (one line, no line of the rule); the pinned version
+#      passes; the pin with one more character, or an rc of it, is red; an
+#      unstamped build passes with the notice line, and so does a
+#      release-shaped tail behind a non-release prefix; on a green gate the
+#      session script prints the rule, then the state (a pointer past the
+#      cap; load, then prime again, when prime fails; prime run with
+#      STRK_CALLER=hook), the hooks warning first where no active pre-commit
+#      hook is found, the ancestor notice in a subdirectory, and nothing when
+#      the repository's own SessionStart member runs strk prime (an allow
+#      rule or another event's hook does not count); and the dispatcher hands
+#      a strk command's payload to strk telemetry hook, passing its output
+#      through, and no other command;
 #   8. `claude plugin validate --strict` over the marketplace root and over
 #      plugin/, when the claude CLI is on PATH. When it is not, the step is
 #      NOT run and says so — CI installs the CLI, so the run that gates a
@@ -87,6 +104,7 @@ esac
 if [ "$(printf '%s\n' "$err" | wc -l | tr -d ' ')" != 1 ] || ! printf '%s' "$err" | grep -q 'init-tracker'; then
   red "the shim with an empty PATH must print exactly one stderr line naming /selftracked:init-tracker; got: $err"
 fi
+[ -x plugin/scripts/strk-shim ] || red "the shim must carry the executable bit"
 
 # 3. the session-start script with an empty PATH
 root=$(pwd -P)
@@ -100,6 +118,11 @@ case $o in
 esac
 o=$(cd "$tmp/untracked" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH= /bin/sh "$root/plugin/scripts/session-start.sh" 2>/dev/null; echo "x$?")
 [ "$o" = "x0" ] || red "session-start in an untracked directory must exit 0 and print nothing; got: $o"
+o=$(cd "$tmp/tracked" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=/usr/bin:/bin /bin/sh "$root/plugin/scripts/session-start.sh" 2>/dev/null; echo "x$?")
+case $o in
+  *"no strk binary is on PATH. Run /selftracked:init-tracker and take stage 3 (Binary)"*x0) ;;
+  *) red "session-start in a tracked directory with sh on PATH and no strk must exit 0 and print the install line; got: $(printf '%s' "$o" | tail -n 2)" ;;
+esac
 
 # 4. skill descriptions
 for f in plugin/skills/*/SKILL.md; do
@@ -135,13 +158,28 @@ dispatch() { # $1 cwd, $2 command; prints the exit code
 mkstrk 9.9.9
 [ "$(dispatch "$gt/repo" 'git status')" = 2 ] && grep -q "needs strk exactly $pin; the strk on PATH is 9.9.9" "$gt/err" && grep -q "reload-plugins" "$gt/err" || red "a red gate must refuse git status with exit 2 naming both versions and the repair"
 [ "$(dispatch "$gt/repo" 'strk list')" = 2 ] || red "a red gate must refuse strk list"
-for c in 'strk --version' 'go install github.com/Spoloborota/selftracked/cmd/strk@v0.1.0' 'claude plugin update selftracked@selftracked'; do
+for c in 'strk --version' "go install github.com/Spoloborota/selftracked/cmd/strk@v$pin" 'claude plugin update selftracked@selftracked'; do
   [ "$(dispatch "$gt/repo" "$c")" = 0 ] || red "a red gate must let the repair command through: $c"
 done
 [ "$(dispatch "$gt/repo" 'echo hi; rm -rf x')" = 2 ] || red "a compound command with a non-repair segment must be refused under red"
 [ "$(dispatch "$gt/repo" 'curl -fsSLO https://example.invalid/x.tar.gz | sh')" = 2 ] || red "a piped repair step must be refused under red"
 [ "$(dispatch "$gt/repo" 'X=1 rm -rf x')" = 2 ] || red "an assignment prefix must not smuggle a command under red"
 [ "$(dispatch "$gt/repo" 'go install github.com/Spoloborota/selftracked/cmd/strk@v9.8.7')" = 2 ] || red "go install at a tag other than the pin must be refused under red"
+[ "$(dispatch "$gt/repo" 'curl -fsSLO https://example.invalid/x; rm -rf x')" = 2 ] || red "a non-repair command behind ; after a repair step must be refused under red"
+[ "$(dispatch "$gt/repo" 'curl -fsSLO https://example.invalid/x & rm -rf x')" = 2 ] || red "a non-repair command behind & after a repair step must be refused under red"
+mkdir -p "$gt/repo/sub"
+[ "$(dispatch "$gt/repo/sub" 'git status')" = 2 ] || red "a red gate must refuse git status from a subdirectory of the tracked root"
+# JSON escapes (written raw into the payload): decoded before the allowlist
+[ "$(dispatch "$gt/repo" 'curl -fsSLO https://example.invalid/x;\trm -rf x')" = 2 ] || red "a non-repair command behind an escaped tab must be refused under red"
+[ "$(dispatch "$gt/repo" 'curl -fsSLO https://example.invalid/x\nrm -rf x')" = 2 ] || red "a non-repair command behind an escaped newline must be refused under red"
+[ "$(dispatch "$gt/repo" 'curl\t-fsSLO https://example.invalid/x')" = 0 ] || red "a repair step whose words an escaped tab separates must pass under red"
+# a payload at the read bound (262144 bytes) cannot be judged and is refused;
+# the same payload under the bound passes
+padded() { awk -v k="$1" 'BEGIN { s = "xxxxxxxxxxxxxxxx"; for (i = 0; i < 6; i++) s = s s; printf "{\"tool_input\":{\"command\":\"strk --version\"},\"pad\":\""; for (i = 0; i < k; i++) printf "%s", s; printf "\"}" }' 2>/dev/null; }
+o=$(cd "$gt/repo" && padded 260 | CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$gt/bin:/usr/bin:/bin /bin/sh "$root/plugin/scripts/pre-tool-use.sh" >/dev/null 2>&1; echo $?)
+[ "$o" = 2 ] || red "a payload at the read bound must be refused under red (exit $o)"
+o=$(cd "$gt/repo" && padded 200 | CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$gt/bin:/usr/bin:/bin /bin/sh "$root/plugin/scripts/pre-tool-use.sh" >/dev/null 2>&1; echo $?)
+[ "$o" = 0 ] || red "a repair command in a payload under the read bound must pass under red (exit $o)"
 cp -R "$root/plugin" "$gt/nopin" && rm "$gt/nopin/.claude-plugin/plugin.json"
 for r in "$gt/nopin" "$gt/nowhere"; do
   o=$(cd "$gt/repo" && printf '{"tool_input":{"command":"git status"}}' | CLAUDE_PLUGIN_ROOT=$r PATH=$gt/bin:/usr/bin:/bin /bin/sh "$root/plugin/scripts/pre-tool-use.sh" >/dev/null 2>&1; echo $?)
@@ -152,13 +190,103 @@ done
 [ "$(dispatch "$gt/untracked" 'git status')" = 0 ] || red "an untracked directory must not be gated"
 o=$(cd "$gt/repo" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$gt/bin:/usr/bin:/bin /bin/sh "$root/plugin/scripts/session-start.sh"; echo "x$?")
 case $o in "strk: this plugin needs strk exactly $pin"*x0) ;; *) red "session-start under red must print the refusal alone and exit 0; got: $(printf '%s' "$o" | head -c 120)" ;; esac
-printf '%s' "$o" | grep -q 'state changes only through verbs' && red "session-start under red must not print the rule"
+[ "$(printf '%s\n' "$o" | wc -l | tr -d ' ')" = 2 ] || red "session-start under red must print the refusal alone, one line; got: $(printf '%s' "$o" | head -c 400)"
+while IFS= read -r l || [ -n "$l" ]; do
+  [ -z "$l" ] || ! printf '%s\n' "$o" | grep -Fqx -e "$l" || red "session-start under red must not print the rule; it printed: $l"
+done < "$root/plugin/hooks/rule.txt"
 mkstrk "$pin"
 [ "$(dispatch "$gt/repo" 'git status')" = 0 ] && [ "$(dispatch "$gt/repo" 'strk list')" = 0 ] || red "the pinned version must pass every call"
 mkstrk 0.0.0-dev
 [ "$(dispatch "$gt/repo" 'git status')" = 0 ] || red "an unstamped build must pass"
 o=$(cd "$gt/repo" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$gt/bin:/usr/bin:/bin /bin/sh "$root/plugin/scripts/session-start.sh" | head -n 1)
 case $o in "strk 0.0.0-dev is a development build; the plugin's version pin ($pin) is not enforced.") ;; *) red "session-start with an unstamped build must print the notice line first; got: $o" ;; esac
+# exact equality and the release shape: near misses of the pin are red, a
+# release-shaped tail behind a non-release prefix is unstamped
+mkstrk "${pin}1"
+[ "$(dispatch "$gt/repo" 'git status')" = 2 ] || red "a binary reporting the pin with one more character (${pin}1) must be refused as red"
+rcv=${pin%%-*}-rc.1; [ "$rcv" != "$pin" ] || rcv=${pin%%-*}-rc.2
+mkstrk "$rcv"
+[ "$(dispatch "$gt/repo" 'git status')" = 2 ] || red "a binary reporting $rcv is release-shaped and not the pin: it must be refused as red"
+mkstrk dev-1.2.3
+[ "$(dispatch "$gt/repo" 'git status')" = 0 ] || red "a version with a non-release prefix (dev-1.2.3) is unstamped and must pass"
+o=$(cd "$gt/repo" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$gt/bin:/usr/bin:/bin /bin/sh "$root/plugin/scripts/session-start.sh" 2>/dev/null | head -n 1)
+[ "$o" = "strk dev-1.2.3 is a development build; the plugin's version pin ($pin) is not enforced." ] || red "session-start with a version dev-1.2.3 must print the unstamped notice first; got: $o"
+
+# The working path (section 11.1) and the green dispatcher (section 11.4): a
+# fake strk reports the pin, answers prime, load and telemetry from files
+# under $f and records the STRK_CALLER prime ran with; a fake git names a
+# hooks directory holding an active pre-commit while $f/hooks exists.
+f=$gt/f; mkdir -p "$f/hooks" "$gt/repo/sub"
+printf '%s\n' "$pin" > "$f/version"
+printf 'state-line-1\nstate-line-2\n' > "$f/state"
+printf '#!/bin/sh\n: strk-gate\n' > "$f/hooks/pre-commit"; chmod +x "$f/hooks/pre-commit"
+{ printf '#!/bin/sh\nf=%s\n' "'$f'"; cat <<'FAKE'
+case ${1:-} in
+  --version) echo "strk $(cat "$f/version")" ;;
+  prime) printf '%s\n' "${STRK_CALLER:-}" > "$f/caller"
+    if [ -e "$f/primefail" ] && [ ! -e "$f/loaded" ]; then exit 1; fi
+    cat "$f/state" ;;
+  load) : > "$f/loaded" ;;
+  telemetry) cat > "$f/telemetry.in"; echo telemetry-out ;;
+esac
+exit 0
+FAKE
+} > "$gt/bin/strk"; chmod +x "$gt/bin/strk"
+{ printf '#!/bin/sh\nf=%s\n' "'$f'"; cat <<'FAKE'
+if [ -d "$f/hooks" ] && [ "$*" = "rev-parse --git-path hooks" ]; then echo "$f/hooks"; exit 0; fi
+exit 1
+FAKE
+} > "$gt/bin/git"; chmod +x "$gt/bin/git"
+session_out() { # $1 cwd; prints the session script's stdout, then x<exit code>
+  (cd "$1" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$gt/bin:/usr/bin:/bin STRK_CALLER= /bin/sh "$root/plugin/scripts/session-start.sh" 2>/dev/null; echo "x$?")
+}
+rule_text() { while IFS= read -r l || [ -n "$l" ]; do printf '%s\n' "$l"; done < "$root/plugin/hooks/rule.txt"; }
+exp_main=$(rule_text; printf 'state-line-1\nstate-line-2\n'; echo x0)
+o=$(session_out "$gt/repo")
+[ "$o" = "$exp_main" ] || red "session-start on a green gate must print the rule, then the state, and exit 0; got: $(printf '%s' "$o" | head -c 400)"
+[ "$(cat "$f/caller" 2>/dev/null)" = hook ] || red "session-start must run strk prime with STRK_CALLER=hook"
+awk 'BEGIN { print "big-head"; for (i = 0; i < 200; i++) print "0123456789012345678901234567890123456789012345678" }' > "$f/state"
+o=$(session_out "$gt/repo")
+[ "$o" = "$(rule_text; echo "strk: the state digest exceeds the hook output cap; run strk prime to read it in full."; echo big-head; echo x0)" ] || red "session-start with a state past the cap must print the pointer line and the state's first line only; got: $(printf '%s' "$o" | tail -n 3 | head -c 400)"
+printf 'state-line-1\nstate-line-2\n' > "$f/state"
+: > "$f/primefail"; rm -f "$f/loaded"
+o=$(session_out "$gt/repo")
+[ "$o" = "$exp_main" ] && [ -e "$f/loaded" ] || red "session-start must run strk load, then strk prime again, when the first prime fails; got: $(printf '%s' "$o" | tail -n 3 | head -c 400)"
+rm -f "$f/primefail" "$f/loaded"
+mv "$f/hooks" "$f/hooks.off"
+o=$(session_out "$gt/repo")
+case $o in "strk: WARNING git hooks are NOT active in this clone"*"state-line-2"*x0) ;; *) red "session-start must print the hooks warning first where no active pre-commit hook is found; got: $(printf '%s' "$o" | head -c 200)" ;; esac
+mv "$f/hooks.off" "$f/hooks"
+o=$(session_out "$gt/repo/sub")
+case $o in "strk: this directory is inside a tracked repository whose root is ..; strk runs only from the root"*x0) ;; *) red "session-start in a subdirectory of a tracked repository must print the ancestor notice; got: $o" ;; esac
+mkdir -p "$gt/defer/.selftracked" "$gt/defer/.claude" "$gt/nodefer/.selftracked" "$gt/nodefer/.claude"
+printf '%s\n' '{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "strk prime"}]}]}}' > "$gt/defer/.claude/settings.json"
+printf '%s\n' '{"permissions": {"allow": ["Bash(strk prime*)"]}, "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "strk prime"}]}]}}' > "$gt/nodefer/.claude/settings.json"
+[ "$(session_out "$gt/defer")" = x0 ] || red "session-start must defer, silently, to a strk prime command in the repository's own SessionStart member"
+[ "$(session_out "$gt/nodefer")" = "$exp_main" ] || red "session-start must not defer to an allow rule or another event's hook naming strk prime"
+rm -f "$f/telemetry.in"
+[ "$(dispatch "$gt/repo" 'strk list')" = 0 ] && [ "$(cat "$gt/out")" = telemetry-out ] && [ "$(cat "$f/telemetry.in" 2>/dev/null)" = '{"tool_name":"Bash","tool_input":{"command":"strk list"}}' ] || red "on a green gate a strk command must reach strk telemetry hook with the payload on stdin, and its stdout must pass through"
+rm -f "$f/telemetry.in"
+[ "$(dispatch "$gt/repo" 'git status')" = 0 ] && [ ! -e "$f/telemetry.in" ] || red "on a green gate a non-strk command must not reach strk telemetry hook"
+
+# The shim on PATH (item 2): it hands every argument to the strk it finds,
+# and a copy of it first on PATH as strk ends instead of running itself (a
+# watchdog bounds the run, since a shim that runs itself never ends).
+mkdir -p "$gt/argbin" "$gt/self"
+printf '#!/bin/sh\nprintf "[%%s]" "$@"\n' > "$gt/argbin/strk"; chmod +x "$gt/argbin/strk"
+o=$(PATH=$gt/argbin:/usr/bin:/bin /bin/sh plugin/scripts/strk-shim a 'b c' '' d 2>/dev/null)
+[ "$o" = '[a][b c][][d]' ] || red "the shim must hand every argument to the strk on PATH; got: $o"
+cp plugin/scripts/strk-shim "$gt/self/strk"; chmod +x "$gt/self/strk"
+( PATH=$gt/self:$gt/argbin:/usr/bin:/bin /bin/sh "$gt/self/strk" x >/dev/null 2>&1 & echo $! > "$gt/sh2.pid"; wait $!; echo $? > "$gt/sh2.rc" ) &
+n=0
+while [ ! -s "$gt/sh2.rc" ] && [ "$n" -lt 10 ]; do sleep 1; n=$((n+1)); done
+if [ -s "$gt/sh2.rc" ]; then
+  [ "$(cat "$gt/sh2.rc")" = 0 ] || red "a copy of the shim first on PATH as strk must exit 0; exit $(cat "$gt/sh2.rc")"
+else
+  kill -9 "$(cat "$gt/sh2.pid" 2>/dev/null)" 2>/dev/null
+  red "a copy of the shim first on PATH as strk must not run itself (still running after 10 s)"
+fi
+wait
 
 # 8. claude plugin validate --strict
 if command -v claude >/dev/null 2>&1; then

@@ -21,7 +21,14 @@ self_dir=$(CDPATH= cd -- "${self%/*}" 2>/dev/null && pwd -P) || self_dir=
 self_real=$self_dir/${self##*/}
 
 real=
-cand=$(command -v strk 2>/dev/null) || cand=
+# The lookup walks PATH itself, as the version gate does: only a component
+# that begins with / counts (any other names the working directory), and the
+# first <component>/strk that is an executable regular file is the candidate.
+cand=$(IFS=:; set -f
+  for d in ${PATH-}; do
+    case $d in (/*) ;; (*) continue ;; esac
+    if [ -f "$d/strk" ] && [ -x "$d/strk" ]; then printf '%s' "$d/strk"; break; fi
+  done) || cand=
 if [ -n "$cand" ] && [ -f "$cand" ] && [ -x "$cand" ]; then
   d=$(CDPATH= cd -- "$(dirname -- "$cand")" 2>/dev/null && pwd -P) || d=
   p=$d/$(basename -- "$cand")
