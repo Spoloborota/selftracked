@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 48, 2026-10-01.
+Revision 49, 2026-10-03.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -858,6 +858,28 @@ revision, and two of them touch text a card here does model (the
 generated `pre-commit` and the SessionStart guard at 3.147, the version
 gate at 3.155). A reader comparing those cards against the specification
 reads them as of revision 3.146.
+
+**Revision 49** applies task **#403**, the consequential pass the amendment
+`the-ignore-file-lives-in-the-instance` (spec rev 3.163) named in its code
+obligations: the ignore lines are no longer merged into the repository-root
+`.gitignore` but written whole into the instance's own
+`.selftracked/.gitignore`, and the state renderer's staging file sits
+inside the instance. Five passages move: the single-producer paragraph
+ahead of §7.1, the E-SCAFFOLD card's exclusion of the ignore entries (§7.7,
+now the instance's ignore file, judged by R18 and named by the drift gate),
+the E-PAIR creation note (§7.8), the staging-file paragraph (§7.8, four
+patterns all inside the instance) and the `SS-43` register row. No `SS-n`
+or `T-n` id is added, deleted or renumbered, and no state machine
+changes. The specification this document is read against is now
+**revision 3.164 for the ignore file** (the amendment is rev 3.163;
+3.164, `merged-means-the-instance-file`, restates its R18 reading); one
+clause is taken from revision 3.168 and says so — the drift step naming
+the ignore file as the install it does not compare
+(`init-narrows-to-the-instance`). The other plugin amendments of that
+span (3.166–3.171: the scaffold narrowed to the instance, the generated
+documents retired to the plugin, the version gate) are **not carried by
+this pass** — the E-SCAFFOLD card still models the pre-plugin member set,
+read as of revision 3.146.
 
 ## Provenance grammar, section references, and contents
 
@@ -3381,9 +3403,11 @@ vulnerability `adr:0001`.
 
 One property four of the cards below assert has a single named producer,
 stated here rather than four times: `db.sqlite`, `dump.hash`,
-`skip-pending` and `instance.salt` are gitignored, and `init` writes the
-`.gitignore` entries — the same act that creates the seeded roots, the
-scaffold documents and the hooks `spec:§9`.
+`skip-pending` and `instance.salt` are gitignored by the instance's own
+ignore file, `.selftracked/.gitignore`, which `init` writes whole — the
+same act that creates the seeded roots, the scaffold documents and the
+hooks; the repository-root `.gitignore` is neither read nor written
+(amendment `the-ignore-file-lives-in-the-instance`) `spec:§9`.
 
 ### 7.1 E-INSTANCE — Instance
 
@@ -4054,10 +4078,14 @@ R11 in full `verify` runs only: `--fast` skips it as filesystem/git-bound
    derived view under this reference §4's decision, not a scaffold
    document — `init` writes its
    first render, a fact recorded in this reference §7.8's creation notes
-   `spec:§9`. And the **`.gitignore` entries** are appended lines in a host
-   file rather than a generated document of selftracked's own: they have
-   no template counterpart, and the drift gate below does not reach them
-   `spec:§9`, `spec:§16`.
+   `spec:§9`. And the **instance's ignore file**, `.selftracked/.gitignore`,
+   is written whole from its template on every proceeding `init` rather
+   than merged into a host file — the repository-root `.gitignore` is
+   neither read nor written (amendment `the-ignore-file-lives-in-the-instance`);
+   §7's R18 judges its content against the template's anchored entries, and
+   the drift gate below names it as the install it does not compare
+   (amendment `init-narrows-to-the-instance`, rev 3.168)
+   `spec:§7`, `spec:§9`, `spec:§16`.
 2. **Purpose** — carry the conventions a fresh agent needs before its first
    verb. `PROMPT.md` is the largest of them: the verb catalog, the §11.2
    rule, three **operating sections**
@@ -4213,7 +4241,7 @@ the form this reference §14 records beside the `E-<NAME>` one.
 
 **Creation.** `init` writes the first render of `STATE.md` and the
 **initial `dump.sql`**, alongside the seeded roots, the scaffold
-documents, the hooks and the `.gitignore` entries. The `STATE.md` half is
+documents, the hooks and the instance's ignore file. The `STATE.md` half is
 enumerated by §9; the dump half is **derived and not enumerated**, from
 two statements that leave no other reading: §9 says a fresh `init` leaves
 `verify` green, and R1 requires the regenerated dump to byte-equal the
@@ -4295,9 +4323,12 @@ themselves are modeled as mechanism, not entities (this reference §4),
 and their naming is now stated rather than open (`SS-43` withdrawn):
 **four** producers, not three — `.selftracked/db.sqlite.load-*`
 (`load` and the migration rebuild), `.selftracked/dump.sql.tmp-*` (the
-dump serializer), `STATE.md.tmp-*` at the repository root (the state
-renderer), and `.selftracked/instance.salt.tmp-*` (the salt producer, the
-call site the prose had not counted). The generated `.gitignore` is
+dump serializer), `.selftracked/STATE.md.tmp-*` (the state renderer,
+whose staging file sits inside the instance and is renamed to `STATE.md`
+at its resolved location — amendment `the-ignore-file-lives-in-the-instance`,
+so that nothing the tool must hide lies outside `.selftracked/`), and
+`.selftracked/instance.salt.tmp-*` (the salt producer, the
+call site the prose had not counted). The instance's ignore file is
 **required to cover every staging pattern**, "not to catch some by prefix
 accident" — the template update landed (task **#133**, hardening batch
 B5-L6), two of the four patterns having been outside the shipped ignore
@@ -4583,7 +4614,7 @@ register by either.
 | SS-40 | Which reader `import` uses when `--format` is omitted; the signature offers `md-table\|json` and names no default, while the two carry different corpora. **The code's answer** (`audit:first-pass §4`): an omitted `--format` selects by content sniffing — a trimmed leading `{` selects the JSON reader, anything else the md-table reader | §6.2, §10 |
 | SS-41 | The value `log --limit N` takes when the flag is omitted. **The code's answer** (`audit:first-pass §4`): bare `log` is unlimited — the whole trail — while `--limit N` returns the last N re-sorted chronological. The second pass refines the boundary: any value of zero or less, an explicit negative included, is unbounded, the gate reading `if limit > 0`; and a non-integer is a dispatcher parse error at exit 2 (`audit:second-pass §3`) | §6.2 |
 | SS-42 | The `--since` default when `stale` is invoked bare. The generated pre-commit passes `--since HEAD` explicitly, which states the hook's choice and not the verb's. **The code's answer** (`audit:first-pass §4`): bare `stale` diffs against literal `HEAD` — `git diff --name-only HEAD` — so the hook's explicit choice is also the verb's default | §6.2, §9 |
-| SS-43 | **Withdrawn — answered: §9 (rev 3.57).** The question was how the staging files are named and what becomes of one a crash orphans. §9 now names **four** patterns — `.selftracked/db.sqlite.load-*`, `.selftracked/dump.sql.tmp-*`, `STATE.md.tmp-*` at the repository root, and `.selftracked/instance.salt.tmp-*` — correcting this register's own "all three producers", obliges the generated ignore set to cover **every** pattern rather than catching some by prefix accident (the template update landed with task #133), and states the orphan's disposition: inert, gitignored, read by nothing, swept by no verb, removal manual until `gc` ships, safe because every producer opens a fresh `CreateTemp` name and none re-reads a staging path (amendment `staging-files-are-gitignored`). The citing text in this reference §7.8 states the answer. The id is kept for numbering stability; nothing cites it as live | (formerly §8.3, §8.5, §8.6 — answered at §9) |
+| SS-43 | **Withdrawn — answered: §9 (rev 3.57).** The question was how the staging files are named and what becomes of one a crash orphans. §9 now names **four** patterns — `.selftracked/db.sqlite.load-*`, `.selftracked/dump.sql.tmp-*`, `.selftracked/STATE.md.tmp-*` (inside the instance since amendment `the-ignore-file-lives-in-the-instance`, rev 3.163, renamed to `STATE.md` at its resolved location), and `.selftracked/instance.salt.tmp-*` — correcting this register's own "all three producers", obliges the generated ignore set to cover **every** pattern rather than catching some by prefix accident (the template update landed with task #133), and states the orphan's disposition: inert, gitignored, read by nothing, swept by no verb, removal manual until `gc` ships, safe because every producer opens a fresh `CreateTemp` name and none re-reads a staging path (amendment `staging-files-are-gitignored`). The citing text in this reference §7.8 states the answer. The id is kept for numbering stability; nothing cites it as live | (formerly §8.3, §8.5, §8.6 — answered at §9) |
 | SS-44 | What the `make gates` drift step does when an installed copy is **missing** rather than different. §16 states the byte-for-byte comparison, the five-pair list (three at the time this silence was recorded; the hook pair joined it with the amendment `the-hook-copies-are-gated`, spec rev 3.118, task **#199**, which changes the figure and not the silence) and a red fixture for a planted divergence, none of which covers an absent side. Distinct from `SS-30`, which is `init --force`'s undefined semantics. **The code's answer**, the completed failure-direction matrix (`audit:first-pass §4` for the missing-copy direction, `audit:second-pass §3` for the rest): a missing **installed copy** fails the drift gate exactly like a byte mismatch — "DRIFT … is missing", `failed=1`, exit 1; a missing **template** raises a pair-table error rather than a DRIFT, exit 1; with both sides missing only the template error prints, the row's `continue` ending it there; an empty pair table reports "nothing was compared" at exit 1, on the comparison run only, `--list` short-circuiting earlier and exiting 0; a symlinked or otherwise irregular component on **either** side of a pair turns the run red at the first such component; a malformed row exits 1; and a row bearing `..` refuses the whole run, `--list` included | §16 |
 | SS-45 | **Withdrawn — answered: §9 (rev 3.46).** The question was where a configuration key's value comes from before any `config set` writes it, on the reading that §9's list seeded the `meta` **system** rows only. §9 now names the seeding it always performed: `init` writes the two system rows **and the three configuration keys at their §5.1 defaults**, "so a configuration key is never absent in a database `init` produced, and no reader needs a fallback" (amendment `init-seeds-the-configuration-defaults`). The register's second half — what R10(b) and `prime` read when a row is missing anyway — is answered in the same sentence and deliberately **not** unified: a database reaching a verb with a key absent (raw SQL, a legacy artifact) meets three stated, uncoordinated behaviours — R10 reports an infrastructure failure, `prime` falls back silently to the seeded `prime_cap` default, and the post-commit untraced-production warning silently disarms. The citing cells (E-META's Creation, this reference §5.1.3's R10(b)) state the answer. The id is kept for numbering stability; nothing cites it as live | (formerly §5.1, §6.2, §9, §11.1 — answered at §9) |
 | SS-46 | Whether a **passing** `criteria check` flips a runnable criterion's `met` `0→1`. §6.2 states that the check "records pass/fail + timestamp as evidence" and that it "flips `met` 1→0 on a failing re-run"; the opposite direction is stated for `criteria met` alone, which refuses runnable criteria — so no sentence names the writer. **Counter-evidence, recorded because it is strong**: that same clause presupposes the flip. A failing "**re-run**" flipping `1→0`, glossed "regressions cannot stay green", requires `met = 1` to be reachable for a runnable criterion, and the only candidate writer on that side is a passing check — `criteria met` being refused there by name. So the reading that no such writer exists survives only on a literal-enumeration test, and this entry is a silence about *wording* rather than about design. `T-20` once carried the consequence as a tension and is **withdrawn — misfiled** for exactly this reason. **The code's answer** (`audit:first-pass §4`): yes — a passing `criteria check` flips `met` `0→1`, `runOne` writing it whenever it is persisting, and it is the only writer of `met = 1` for a runnable criterion, so the counter-evidence reading recorded above was right. The entry stays live: what is unstated is the wording, and only a ratified sentence closes it | §5.4, §6.2, §7 |
