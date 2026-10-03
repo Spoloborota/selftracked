@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.165 — for owner review.**
+Status: **DRAFT, revision 3.166 — for owner review.**
 
 ## Revision history
 
@@ -1883,7 +1883,17 @@ the instance's file, and an existing tracker's repair route is
 `adopt.gitignore` values record now that `init` writes
 `.selftracked/.gitignore` and merges nothing
 (`merged-means-the-instance-file`, §6.2; epic `plugin-implementation`)
-(rev 3.165) → this revision.
+(rev 3.165) → the tracker arrives as a plugin: §9's layout diagram and
+`init` narrowed to the instance, the staged adoption of nine stages, the
+operating sections re-homed to the plugin's contract, the preserved-names
+contract re-homed to the stages, §11's plugin preamble, §11.2's and §11.3's
+homes, §12's T0, §16's two-pair drift list and plugin gates
+(`the-tracker-arrives-as-a-plugin` as corrected by
+`the-adoption-begins-by-enabling-the-plugin`, `the-adoption-stages-are-nine`
+and `the-plugin-finds-the-tracker-and-pins-its-binary`; Edit 8 and §16's
+settings-fence step ride the plugin directory's commit; epic
+`plugin-implementation`, story S3)
+(rev 3.166) → this revision.
 
 ## Markers and provenance
 
@@ -3173,7 +3183,7 @@ predicate's own definition already draws.
 | `epic` | `epic create SLUG --goal G` · `activate` · `pause --why` · `dissolve --why` · `show` · `list [--active]` · `close` | Lifecycle per the §5.3 matrix; `close` works from ACTIVE or PAUSED (BACKLOG never ran — dissolve it instead). `dissolve` has close-grade preconditions: refuses while a story is IN-PROGRESS or a task in OPEN/IN-REVIEW/NEEDS-TRIAGE is homed to the epic; PLANNED/READY/BLOCKED stories are auto-DISSOLVED (each getting its DISSOLVED worklog row) in the same transaction; on a **terminal** epic `dissolve` refuses `terminal` before the cascade runs (§6.4, amendment `epic-dissolve-on-a-terminal-epic-is-stated`; the routed code task has landed, so the DISSOLVED self-edge no longer commits, as §6.4 records). Blocker messages for parked tasks suggest unpark / `edit --detach`. `epic show` prints the epic's **`created_at`** — the stored canonical timestamp, verbatim and unaltered — as a `  created_at: <timestamp>` line between the one-line header and the first section, and as a **`created_at`** key in `--json` (amendment `the-idle-anchor-has-a-reader`). It is the anchor §7's R10(b) measures its idle window from, and it was legible in no output at all: a reader could see that the rule was silent and not how much of the window had elapsed, nor which of the rule's two operands won its `MAX`. The field is **unconditional** — every epic has a `created_at` (`NOT NULL`, §5.3), written by `epic create` and derived deterministically by `import` — so unlike the conditional fields of `show-surfaces-what-the-row-stores` there is no absent case: the line always prints and the key is always present. It is **not clipped**, for the reason the four fields beside it are not, and for a sharper one: R10 compares the whole stored string, so a truncated rendering would name a value no rule uses. `show epic:SLUG` renders the same field in the same two forms, the two verbs sharing one header reader; `epic list` does **not**, a listing naming entities while the detail lives on a show verb. `epic show`'s `worklog` and `stories` sections carry the same two additions as `show`'s (amendment `show-prints-the-gate-and-the-block`): a `worklog:` line gains ` gate: <value>` and ` review: <value>` when non-empty, and a `stories:` line gains ` blocked: <value>` when non-empty. The two verbs read the same rows and must not disagree about which of them are legible; the section's composed line is what `--json` carries there, that arm being an array of strings. |
 | `criteria` | `criteria add SLUG --text\|--criterion T` · `criteria met SLUG SEQ --evidence E [--commits RANGE]` · `criteria check SLUG` · `criteria edit SLUG SEQ --text\|--criterion T` | **One field, one name** (amendment `one-name-for-the-criterion-field`): the criterion text is `text` on **both** doors — the flag and the import corpus's field — and `criterion`, the corpus's historical spelling, stays accepted as an alias on both. `criteria add` accepts `--text` and `--criterion` as **the same flag**, not as a better error: an undefined flag dies in the dispatcher's `flag.Parse` before any verb body runs, so the mistyped spelling cannot be given a message and can only be given a *meaning*. Supplying both with different values is a `usage` refusal (exit 1 — a verb-body refusal; the `usage` token names the mistake, §6.1), which on the corpus side is what obliges the two decoded fields to distinguish absent from present-and-empty. Both refusals — `criteria add` with neither flag, and the corpus's unknown-field refusal — name the other surface's spelling, for the reader who guesses a third. The column stays `epic_criteria.criterion` under either spelling: the dump's DDL is byte-equal before and after (§8.5), so no dump migrates and no schema version moves. `check` EXECUTES every `$ `-prefixed criterion (cwd = repo root, inherited env, per-command timeout, stop at first failure), records pass/fail + timestamp as evidence (and what it records is **normalized, never refused**: the captured output is not a caller's argument, so an invalid byte sequence or a control character in it becomes `U+FFFD` and the line is clipped on a rune boundary (§8.1), leaving the criterion's own verdict, exit code and `met` flip untouched — a criterion never fails for what its command printed, amendment `the-evidence-sink-normalizes-what-it-captures`), **flips `met` 1→0 on a failing re-run** (regressions cannot stay green), and exits 1 on any failure. **Every** one: the prefix is the whole classifier and its boundary is inclusive (§5.4, amendment `runnable-criteria-name-a-command`), so a criterion whose entire text is the two characters `$ ` is runnable with an empty command and is not attestable — and because such a criterion names no command, **`criteria add` refuses that shape** (the bare prefix, or the prefix followed by whitespace only) as a `usage` refusal at exit 1 rather than storing a criterion no surface can settle honestly. On a **terminal** epic `check` runs and reports but records NOTHING — it prints that it did not — because persisting would overwrite the acceptance record the epic was closed on, which no verb can restore and the events trail does not copy (amendment `terminal-epics-refuse-reopening-writes`). `met` is for owner-attested (non-runnable) criteria only. **`--commits` is its optional provenance cell** (amendment `criteria-carry-their-commits`): `epic_criteria.commits` mirrors `worklog.commits` exactly — §5.7's three forms, `'<sha>..<sha>' | '<sha>' | 'legacy: <why>'` — and is **shape-gated at the door by the same grammar-only check the worklog verbs run** (amendment `worklog-commits-shape-is-gated`): a non-empty value matching none of the three forms is a `usage` refusal at exit 1, with no git resolution at write time. The flag is optional, an omitted one leaves the column empty, and an empty value is never a refusal here — `--evidence` remains the required half, because a criterion is attested by a reason and only sometimes by a range. **`criteria check` never writes the column**: it records a verdict its own subprocess produced, and no commit is part of that verdict, so a `check` following a `met` leaves the cited range standing beside the evidence it rewrites. `epic show` prints `  commits: <value>` under the criterion line **when the column is non-empty** and prints nothing when it is empty, the conditional-field convention §6.2's other show surfaces already keep; `show epic:SLUG` prints no criterion line, sharing only the header reader with `epic show`, so it prints no commits line either (amendment `show-epic-prints-no-criterion-line`). R5 does **not** read this column: resolution and reachability obligations stay on `worklog.commits`, whose population `verify` walks. **`edit` is the criterion's correction door** (amendment `a-criterion-can-be-corrected`): it rewrites one stored criterion in place, keeping its `seq` — the identity a blocker line, a prior events row and an owner's note already point at — and **resets `met` to 0, `evidence` to empty and `commits` to empty** in the same statement, because an attestation attests a *wording* and neither the owner's prose about the criterion as it then read nor a recorded `PASS`/`FAIL` line naming a command survives a change of the thing it is about; keeping `met = 1` across an edit would let an epic close on a criterion nobody attested and no command ever ran. It takes the same two spellings of the one text flag `add` takes, and the same gates: a blank value, invalid UTF-8, a C0 control character or DEL, and the runnable-but-names-no-command shape are refused here exactly as they are at `add`, so the correction door is not a bypass of a gate the creation door holds. A new text equal to the stored text is refused `no-change` (exit 1) — the reset is what a permissive no-op would spend. The events row is `criteria` (the family every criteria write uses) carrying an edit-class detail in §5.9's `old→new` form with **both** operands bounded, `edit N: old→new`; where the write destroyed an acceptance record the detail says so — `edit N (was met; evidence cleared): …` and, for a row that held an evidence line at `met = 0`, `edit N (evidence cleared): …` — because the reset is the verb's fixed semantics but *which* state the row stood in before the write is a fact about the row, and for a criterion seated by `import` (whose insert writes no event at all) this is the only record there will be. Success is one line, `criterion N edited; met and evidence cleared`, and under `--json` the document `{"epic": SLUG, "seq": N, "action": "edit", "met": false}`. On a **terminal** epic `edit` refuses like `add` and `met` (§6.4, no carve-out): a misworded criterion an epic already closed on stays misworded, correcting the record of a closed acceptance being exactly the rewrite §6.4 forbids. The door is symmetric and deliberately ungated in one direction: it can also *weaken* a criterion — `$ true` passes every gate above and close condition (3) re-executes at close time — and no gate can tell a correction from a capitulation by reading the replacement text, so that is the owner's to catch in the dump diff and the event, exactly as a weakened DoD is. There is still **no delete**: the row is permanent, only its text is not. Threat model: runnable criteria are shell commands from repo state — executing them is the same trust decision as running the repo's build/tests or its tracked hooks; a hostile branch already owns those surfaces, so criteria add no new one (§14). |
 | `story` | `add SLUG --title T · ready SLUG SID · start · block --reason · unblock --resolution TEXT · done --commits RANGE --gate G [--review R] · dissolve --why` | The six transitions and `story add` **print the §4 reference form** `epic:SLUG/SID`, not the bare pair (amendment `every-door-takes-the-form-the-tool-prints`): the printed token is one the reader can paste into the next command, and `SLUG/SID` is accepted by no verb in the binary while `show`, `edit` and every `events.entity` row already spell the same story `epic:SLUG/SID`. The `--json` documents do **not** change — `epic`, `story` and `status` stay the three split keys, JSON naming the two halves of the reference where the text line names the reference. The state-writing lifecycle verbs — `start`, `block`, `done`, `dissolve` — each append their worklog episode row (§5.7); `add`, `ready`, and `unblock` do not (no worklog state exists for those transitions) — `unblock`'s durable record is its `story` events row. `start`: READY + DoR + WIP. `done`: `--commits` and `--gate` are required (`--review` optional) — status flip + DONE row are one transaction (no non-atomic path exists). `--commits` is **shape-gated** (amendment `worklog-commits-shape-is-gated`): a value matching none of §5.7's three forms — a sha of 7–40 hex digits, `<sha>..<sha>`, `legacy: <why>` — is refused with JSON code `usage` at exit 1, by grammar alone and with no git resolution at write time (R5 keeps the resolution obligation post-hoc); the enforcement landed (amendment `landed-code-clears-its-riders`). `unblock` requires `--resolution` — **what cleared the block**, recorded verbatim in the same transaction's events row (`event='story'`, detail = the resolution text): when the block was an owner question (the `[BLOCKED: PO decision]` convention), the resolution starts with the literal greppable prefix `PO:` and quotes the verdict — a provisional instruction («try X, revisit if wrong») IS a verdict and is quoted like one; a decision living only in chat does not exist. When the block was external (a dependency, an outage — `block --reason` is not owner-only, §11.3 uses it for any blocker), the resolution states the observed fact that cleared it, no prefix. The `PO:` prefix is an authoring convention (prompt-enforced) and applies wherever an owner verdict is recorded — resolutions, IN-REVIEW exit notes, question-task titles (§12 uses all three): the schema cannot distinguish verdicts from other text, so the prefix is what makes owner ratifications machine-findable in the trail afterward. The literal token is deliberately locale-fixed for greppability; a non-English crew adapts the literal in its prompt config, not per-use. Presence-of-text is verb-enforced only (enforcement map). |
-| `worklog` | `worklog add SLUG --story SID\|V-N --state ST [--corrects N] [--commits] [--gate] [--review] [--note]` | Manual appends are only: `V-N` rows (epic must be CLOSED) and `--corrects N` correction rows (any story; N names an original non-correction row — §5.7; state must match the corrected row; excluded from R6, R10-idle and close rules (2) and (5) — §5.7). Everything else is written by story verbs. The verb carries **three** refusals, every one of them a verb-body refusal at **exit 1** whatever JSON `code` token it names (§6.1; amendment `worklog-add-prose-matches-the-verb`): the `usage` refusal of a non-`V` `--story` without `--corrects`, the `not-closed` refusal of a `V-N` row on a non-CLOSED epic, and the `usage` refusal of `--corrects` **on a V-row** — a V-row is a post-close validation row and has nothing to correct, so the two flags are never combined even though `--corrects N` otherwise applies to any story. The first two — the refusals an agent meets while trying to record work — **name the routes that apply in the epic's current state** (amendment `worklog-refusals-name-the-routes`): where a non-terminal story exists, the transition verb that reaches it; where none does (the dead zone), a new story — a **scope change and the owner's call** — or a standalone `create`. **That state includes the epic's terminal status** (amendment `terminal-route-clauses-apply`): a route §6.4's terminal-epic guard refuses is not a route that applies, so the story-axis clause just described is the **non-terminal** epic's. On a **CLOSED** epic the routes named are §6.4's post-close vocabulary — a `V-N` row and a `--corrects N` row — plus `story dissolve` of a non-terminal story where one exists **and** this tracker's own `epic close` closed the epic, §6.4's carve-out being scoped by provenance and not by status, so an epic that arrived CLOSED through `import` does not have it named. On a **DISSOLVED** epic the correction row is named **alone**: `V-N` rows are CLOSED-only and every story route is refused there. Naming `story add` or a story transition on a terminal epic did not merely misdirect — it sent the agent into the guard's `terminal` refusal, whose own text points back at `worklog add --story V-N`, itself refused on a DISSOLVED epic, so the two refusals closed a referral cycle instead of ending one. Normative about which routes are named, not about wording. No `--date`: rows are dated at append time by the binary — a correction happens when it happens, and a backdating flag would reopen the narrative-date drift class (§5) through a verb. The true historical date of a corrected FACT belongs in the row's `note` as content, sourced per the PROMPT.md provenance rules (git/mtime, never session narrative) — the row's own date stays the append date. `--commits` is **shape-gated** exactly as `story done --commits` is (amendment `worklog-commits-shape-is-gated`): a value matching none of §5.7's three forms is a `usage` refusal at exit 1, grammar-checked and never resolved against the repository at write time; the enforcement landed (amendment `landed-code-clears-its-riders`). |
+| `worklog` | `worklog add SLUG --story SID\|V-N --state ST [--corrects N] [--commits] [--gate] [--review] [--note]` | Manual appends are only: `V-N` rows (epic must be CLOSED) and `--corrects N` correction rows (any story; N names an original non-correction row — §5.7; state must match the corrected row; excluded from R6, R10-idle and close rules (2) and (5) — §5.7). Everything else is written by story verbs. The verb carries **three** refusals, every one of them a verb-body refusal at **exit 1** whatever JSON `code` token it names (§6.1; amendment `worklog-add-prose-matches-the-verb`): the `usage` refusal of a non-`V` `--story` without `--corrects`, the `not-closed` refusal of a `V-N` row on a non-CLOSED epic, and the `usage` refusal of `--corrects` **on a V-row** — a V-row is a post-close validation row and has nothing to correct, so the two flags are never combined even though `--corrects N` otherwise applies to any story. The first two — the refusals an agent meets while trying to record work — **name the routes that apply in the epic's current state** (amendment `worklog-refusals-name-the-routes`): where a non-terminal story exists, the transition verb that reaches it; where none does (the dead zone), a new story — a **scope change and the owner's call** — or a standalone `create`. **That state includes the epic's terminal status** (amendment `terminal-route-clauses-apply`): a route §6.4's terminal-epic guard refuses is not a route that applies, so the story-axis clause just described is the **non-terminal** epic's. On a **CLOSED** epic the routes named are §6.4's post-close vocabulary — a `V-N` row and a `--corrects N` row — plus `story dissolve` of a non-terminal story where one exists **and** this tracker's own `epic close` closed the epic, §6.4's carve-out being scoped by provenance and not by status, so an epic that arrived CLOSED through `import` does not have it named. On a **DISSOLVED** epic the correction row is named **alone**: `V-N` rows are CLOSED-only and every story route is refused there. Naming `story add` or a story transition on a terminal epic did not merely misdirect — it sent the agent into the guard's `terminal` refusal, whose own text points back at `worklog add --story V-N`, itself refused on a DISSOLVED epic, so the two refusals closed a referral cycle instead of ending one. Normative about which routes are named, not about wording. No `--date`: rows are dated at append time by the binary — a correction happens when it happens, and a backdating flag would reopen the narrative-date drift class (§5) through a verb. The true historical date of a corrected FACT belongs in the row's `note` as content, sourced per the contract's provenance rules (git/mtime, never session narrative) — the row's own date stays the append date. `--commits` is **shape-gated** exactly as `story done --commits` is (amendment `worklog-commits-shape-is-gated`): a value matching none of §5.7's three forms is a `usage` refusal at exit 1, grammar-checked and never resolved against the repository at write time; the enforcement landed (amendment `landed-code-clears-its-riders`). |
 | `paths` | `paths ls` · `paths set CLASS[@SCOPE] ROOT [--ephemeral] [--note]` · `paths move CLASS[@SCOPE] NEWROOT [--with-files]` | `--with-files` performs the move via `git mv` when in a git repo **and the root holds at least one tracked file** (renames AND stages), else plain rename — no red window either way (amendment `git-mv-needs-a-tracked-file`). `git mv` reads the **index**, so a root whose files are all untracked is one it refuses as "empty" while the directory holds real work — the state of every class before the repository's first `git add` and the permanent state of every gitignored root. One tracked path under the root is enough: `git mv` then moves the whole directory and the untracked siblings ride along. The tracked-file half is a **precondition**, tested with `git ls-files` before the call and never a fallback after a failed one: a `git mv` that fails with tracked files present is still a refusal (`git`, exit 1), because downgrading a real git failure to a rename would hide a locked index or an unreadable object store behind a green exit. The promise holds on the new arm for the reason it holds on the non-git one — with nothing tracked there is nothing to stage, and the files reach the new root in the same transaction that re-roots the row, so R2 and R3 never go red. `set` warns on overlapping roots of the same class only. `set` also warns — same stream, same exit 0, row written — when the ROOT **does not exist** on disk, resolved against the repository root, the base R2 uses; `set` never creates it (amendment `paths-set-does-not-create-the-root`), so R2 reports the row until the directory exists. `set` and `move` (and `import`, the third door) refuse a ROOT that is absolute, `..`-escaping, `.`, or contains a backslash — the §5.2 bound (amendments `path-roots-are-bounded-to-the-repository` and `path-roots-refuse-backslash`); a mistyped but in-bound root remains settable again, which is the repair route. The CLASS token is bounded the same way, at the same two verb doors: `set` and `move` refuse (exit 1, `usage`) a CLASS[@SCOPE] token §4's reference grammar could never name — an empty class, a `:` in either half, an empty-but-present scope, either half past its §4 rune bound, and the two **reserved class spellings**: `epic`, which §4 reads as the epic reference in both its scoped and unscoped forms, and any class beginning with `#`, which §4 reads as a task id (amendment `the-dictionary-refuses-a-class-no-reference-can-address`). Either half of the token containing `<` or `&` is refused at the same two doors, with the same code — §11.1's escaped set exactly, the same two glyphs §4 refuses at the `link` door, and no wider a set (amendment `the-dictionary-door-refuses-the-glyphs-the-projection-escapes`). The dictionary has no delete and no verb rewrites a class or a scope, so a row written under an unnameable token would be permanent and would never be reported: the door is the only place the check can sit. Unlike the ROOT bound, this gate is **the two verbs' alone** — `import` seats its path rows without it, the legacy-corpus compatibility edge accepted on 2026-08-13. **`set` on a (class, scope) that already exists IS the upsert** (amendment `paths-set-is-the-upsert`): it re-roots the row and rewrites `ephemeral` and `note` from the flags **as given**, so an omitted flag clears the value the row held — the invocation states the whole row, deliberately, and re-setting is therefore also how a mistyped `--note` or a wrongly-`--ephemeral` row is repaired, the dictionary having no delete. The `paths` event records the re-root as `old→new` (both roots bounded, §5.9), because the re-set moves the population R2 and R3 read and nothing else preserves the root it replaced. |
 | `config` | `config ls` · `config set <production_globs\|idle_days\|prime_cap\|adopt.binary_channel\|adopt.gitignore\|adopt.instruction_host\|adopt.sql_denial\|adopt.session_delivery\|adopt.hooks_mode> VALUE` | The sanctioned editor for configuration keys (closed list **per schema version** — new keys arrive only with schema versions; values validated: `idle_days`/`prime_cap` positive integers **in canonical decimal** — a sign or a leading zero is refused, so a stored non-canonical spelling stays a "no verb wrote this" tamper signature for R10's reader (amendment `config-validation-names-its-value-domain`; the enforcement has landed, and it is the same predicate the load door applies — §8.5 — so a spelling `config set` writes is one `load` admits); `production_globs` parseable globs, where an empty or whitespace-only value is a **sanctioned opt-out** — it disables the post-commit untraced-production warning, that key's single consumer, and the silence is then configuration, not a defect; events-logged). System meta keys (§5.1) are not settable here. **Schema v2 adds the six `adopt.*` adoption-record keys** (amendment `verify-gains-an-install-partition-and-the-schema-moves-to-2`), a second closed population with a different writer and reader: `adopt.binary_channel` ∈ {`go_install`, `release_download`, `plugin_carried`, `path_incumbent`}, `adopt.gitignore` ∈ {`merged`, `declined`} (`merged`: the instance's ignore file `.selftracked/.gitignore` is in place, the evidence R18 reads — the name predates amendment `the-ignore-file-lives-in-the-instance`, when `init` merged its lines into the root `.gitignore`; `declined`: the adopter removed that file and recorded it — amendment `merged-means-the-instance-file`), `adopt.instruction_host` ∈ {`claude_md`, `agents_md`, `claude_rule`, `plugin_only`}, `adopt.sql_denial` ∈ {`settings`, `declined`}, `adopt.session_delivery` ∈ {`plugin`, `settings_hook`, `none`}, `adopt.hooks_mode` ∈ {`hooks_path`, `chained`, `none`}. Each is a **closed vocabulary and not a free value**, so a value outside it is the verb-body refusal at exit 1 §6.1 fixes for that class, and each domain **excludes the empty string**: `""` is the seed `init` writes to mean "no choice recorded", the one value the machinery writes and no verb can — the same shape `epics.close_sweep`'s empty exemption has — and §7's R19 is its only reader. `config ls` prints the two populations, configuration keys first, `adopt.*` second, each block sorted by key. |
 | `stale` | `stale [--since REF] [--quiet]` | git-changed files ∩ resolved non-ephemeral artifact links of non-terminal work — a task's while it is not DONE, WONT-DO or DUPLICATE, an epic's while it is not CLOSED or DISSOLVED, a story's while it is not DONE or DISSOLVED, an archived artifact never (amendment `a-story-link-is-read-where-its-siblings-are`); output ordered path ASC (deterministic). `--since` refuses a value beginning with `-` **before git runs** — a `usage` refusal at exit 2 under either flag syntax (amendment `stale-since-guard-is-stated`): such a value would reach `git diff` as an option rather than a revision, and `--output=PATH` is a file-writing sink; no revision has that shape, so the guard costs no legitimate input. |
@@ -3947,11 +3957,21 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
 │   ├── instance.salt   # gitignored — per-tracker identity salt (§11.1)
 │   ├── journal/        # gitignored — invocation journal (§6.1; daily JSONL, gzipped when closed)
 │   ├── .gitignore      # tracked — the instance's ignore file: every "gitignored" row above
-│   └── hooks/          # tracked — generated git hooks
-├── docs/decisions/  docs/research/  work/  work/runs/  work/reports/
-├── STATE.md            # GENERATED (deterministic; R14)
-└── PROMPT.md           # agent instruction generated by init
+│   ├── hooks/          # tracked — generated git hooks
+│   └── STATE.md        # GENERATED (deterministic; R14); the root is a layout choice (§9 stage 5)
+└── docs/decisions/  docs/research/  work/  work/runs/  work/reports/   # layout choice (§9 stage 5); a fresh init seeds them under .selftracked/
 ```
+
+`PROMPT.md` is no longer a repository file (amendment
+`the-tracker-arrives-as-a-plugin`). The agent contract ships inside the plugin
+(§11) and is referenced from there; an adopting repository receives a short
+pointer at the instruction stage if it chooses one (§9, stage 6). `STATE.md`
+is generated inside the instance by default; placing it at the repository
+root is a layout-stage choice (§9, stage 5), read by the one resolver every
+writer and the generated `pre-commit` share; the diagram shows the default,
+except its last row: a fresh `init` seeds the class roots under
+`.selftracked/` (what `init` creates, below), and the root-level placement
+the row shows is the layout stage's alternative.
 
 Four atomic-rename producers additionally write **staging files**, named
 here so the ignore set can be audited against them
@@ -3962,8 +3982,9 @@ here so the ignore set can be audited against them
 `.selftracked/instance.salt.tmp-*` (the salt producer — a call site the
 prose had not counted). Three sit beside their targets. The state
 renderer's sits **inside the instance** and is renamed to `STATE.md` at
-the repository root — one filesystem, the instance being a directory of
-the checkout, so the rename stays atomic — so that nothing the tool must
+its resolved location — the instance by default, the repository root when
+the layout stage chose it; one filesystem either way, the instance being a
+directory of the checkout, so the rename stays atomic — so that nothing the tool must
 hide lies outside `.selftracked/` (amendment
 `the-ignore-file-lives-in-the-instance`; a rename that fails is the state
 stage's ordinary write error and leaves the previous `STATE.md` in place).
@@ -4012,11 +4033,15 @@ finds no tracker; §6.1 states what it does then, and why it names the
 root it found instead of advising `init`.
 
 No config file: configuration is `meta` rows edited via `config`. `init`
-creates every seeded root (fresh `init` ⇒ `verify` green), class-contract
-READMEs, ADR `_template.md`, `PROMPT.md`, `STATE.md`, `AGENTS.md` (a short
-harness-agnostic pointer: the verbs, the rule, `prime`; content specified in
-the implementation plan), `.claude/` files (§11), hooks, and the instance's
-ignore file (`.selftracked/.gitignore`), and seeds the `meta` system rows (`schema_version`,
+writes **inside `.selftracked/` and nothing else** (amendment
+`the-tracker-arrives-as-a-plugin`, realising task **#234**'s stage 1): the
+database, the tracked `dump.sql`, the generated git hooks under
+`.selftracked/hooks/`, `STATE.md` inside the instance by default
+(`.selftracked/STATE.md`; the root is a layout-stage choice, §9 stage 5), the
+instance's own ignore file (`.selftracked/.gitignore`) and the seeded class
+roots, under `.selftracked/` (fresh `init` ⇒ `verify` green: R2 wants every
+dictionary root to exist, and the instance is `init`'s own namespace); it
+seeds the `meta` system rows (`schema_version`,
 `events_archived_through` = `0` — §8.2) **and the three configuration keys
 at their §5.1 defaults** (`production_globs`, `idle_days`, `prime_cap`) —
 so a configuration key is never absent in a database `init` produced, and
@@ -4048,6 +4073,15 @@ the cleanup expectation for ephemeral classes (manual until `gc` ships —
 §17), and the generated
 docs recommend periodic `git repack` — a rewritten multi-MB dump leaves one
 full blob per commit between repacks (long-horizon research doc).
+**Nothing lands in the adopter's root uninvited.** The class-contract READMEs
+and the ADR `_template.md` are no longer written by `init`: they are offered
+at the layout stage below, where the path dictionary decides whether they
+exist at all and where. `PROMPT.md`, `AGENTS.md`,
+`.claude/rules/selftracked.md`, `.claude/skills/selftracked/SKILL.md` and the
+`.claude/settings.json` SessionStart entry are no longer written by any verb:
+the plugin carries the contract, the skill and the hook (§11), and the
+instruction and settings stages below decide what, if anything, the
+repository itself records.
 
 **`init --force` re-initializes over an existing tracker** (amendment
 `init-force-is-defined`): on a clone (tracked dump present, no local
@@ -4055,11 +4089,12 @@ database) it refuses exactly as plain `init` does — the flag does not
 bypass the clone door, `load` is that door; on an existing tracker, where
 plain `init` refuses `exists`, `--force` proceeds by opening the database
 **read-only** and regenerating only the derived pair and the sidecar — no
-entity row is written or dropped. Generated scaffold documents keep
-`init`'s never-overwrite rule with or without the flag: an absent one is
-created, a present one untouched — and preserved documents are named on
-the run's output either way (amendment `init-names-what-it-preserved`,
-below). The **hook scripts are the stated exception** (second-pass
+entity row is written or dropped. The documents the adoption stages write
+(staged adoption, below) keep `init`'s never-overwrite rule with or without
+the flag — `init` itself no longer writes them (amendment
+`the-tracker-arrives-as-a-plugin`): an absent one is created, a present one
+untouched — and preserved documents are named on the stages' output either
+way (the re-homed `init-names-what-it-preserved` contract, below). The **hook scripts are the stated exception** (second-pass
 addendum): `.selftracked/hooks/` is rewritten
 unconditionally on any `init` run that proceeds — they live in
 selftracked's own namespace, never an adopter's, so a refresh keeps them
@@ -4069,17 +4104,20 @@ hook does not survive `--force`. In the externally-diverged state (§8.4)
 local-DB-is-good recovery direction performed explicitly by an operator,
 not silently by a hook.
 
-PROMPT.md also carries three **operating sections**, each answering a
-question a fresh agent otherwise pays for in its first hour (amendment
-`contract-answers-the-first-hour`):
+The **agent contract** — shipped in the plugin as the working-loop skill's
+reference document, no longer generated into the adopter's root (amendment
+`the-tracker-arrives-as-a-plugin`) — carries three **operating sections**,
+each answering a question a fresh agent otherwise pays for in its first hour
+(amendment `contract-answers-the-first-hour`):
 
 - **Running the tool** — the binary is `strk` (§6.1) and is expected on
   `PATH`; when it is not, the two invocations
   that work without one — a repo-local build output and an absolute
   install path — are stated **as shapes and never as literal paths**,
   because §14's rule — "selftracked's own verbs never write hostnames,
-  usernames, or absolute paths" — reaches this text too: `init` is a verb
-  and `PROMPT.md` is what it writes. The section also names the one-line check that
+  usernames, or absolute paths" — reaches this text too: the contract ships
+  identically to every adopter, so a path from one machine is wrong on
+  every other. The section also names the one-line check that
   replaces probing the environment: `strk prime` either answers
   or names its refusal. It also tells any script or hook that runs
   `strk` on an agent's behalf to set `STRK_CALLER=hook`, so §6.1's
@@ -4118,7 +4156,7 @@ question a fresh agent otherwise pays for in its first hour (amendment
   (identifiers, quoted output, proper nouns), and none is proposed.
 
 Beyond the verb catalog, the §11.2 rule and those three sections,
-PROMPT.md carries three
+the contract carries three
 **durable-doc authoring rules**, each distilled from a documented
 parent-project drift incident. Honest status: these are authoring guidance
 in a generated instruction file, not gated conventions — prose files are a
@@ -4157,6 +4195,95 @@ so following them costs less than violating them:
    this for DB rows (§5), but agents also *name* dated files (research docs,
    reports), and a wrong date baked into a filename is permanent: filenames
    are identifiers, and renaming breaks every recorded reference.
+
+**Adoption is staged and interactive** (amendment
+`the-tracker-arrives-as-a-plugin`; task **#234**). `init` is the mechanical
+first write and the only one that happens without asking, because everything
+it writes is in selftracked's own namespace. Everything that touches a file
+the adopter owns is a **question first, a diff second, a write third**. The
+dialogue is conducted by the plugin's adoption skill (§11) through the
+harness's question UI, and the writes to adopter-owned files are made with the
+harness's own editing tools, under its permission prompts, with the diff shown
+before it lands. The tool contributes no adoption-specific verb: the binary's
+part is `init` (the instance), `paths set` (the layout), `config` (the record
+of the choices made) and `verify` (what is installed and what is missing —
+the same read serves as the detection before the stages and as the gate after
+them). Determinism is asked of the **outcome**, which `verify` checks, not of
+the steps, which an agent conducts.
+
+The stages are a **closed set**, in this order:
+
+1. **Enable** — the adopter enables the plugin in this repository and
+   nowhere else: `claude plugin install selftracked@selftracked --scope
+   project` (or the `/plugin` menu), the marketplace having been added at
+   its `stable` ref (§11). The manifest sets `defaultEnabled` to false, so
+   a user-scope install activates nothing; a collaborator runs the same
+   install once in their clone. This is the one stage the adoption skill
+   does not conduct, because the skill arrives with it; every later stage
+   presupposes it.
+2. **Detect** — `strk verify`'s install partition (task **#232**) plus the
+   skill's own read-only probes over the target: the binary and the channels
+   available to obtain it, the instruction hosts present, the Claude Code
+   settings file and its `hooks`/`permissions` members, the git-hook manager
+   in place if any, the collisions an adoption would cause, and the copies
+   an earlier scaffold left — `.claude/skills/selftracked/`,
+   `.claude/rules/selftracked.md`, a root `PROMPT.md` or `AGENTS.md`, and a
+   `strk` SessionStart member of `.claude/settings.json` that no recorded
+   `adopt.session_delivery = settings_hook` accounts for — detected by
+   path, never by content.
+3. **Binary** — obtain `strk` when it is absent, from one of the channels
+   §16 names, at the exact version the plugin pins; skipped when the `strk`
+   on `PATH` already reports that version (§11's version gate refuses any
+   other release-shaped version; an unstamped build passes with a notice).
+4. **Repository state** — `strk init` (above). Nothing of the adopter's is
+   touched: the ignore file is the instance's own.
+5. **Layout** — the path dictionary decides which class roots exist and where
+   (`paths set`); the default is everything under `.selftracked/`. For each
+   root it keeps, the stage offers the class-contract README and, for the
+   ADR class, the `_template.md`, diff first. The same
+   stage asks whether `STATE.md` stays in the instance or goes to the
+   repository root, and which paths count as production for the post-commit
+   untraced-commit warning (`production_globs`): the default is shown with a
+   suggestion shaped by the repository's language, and the empty value is
+   the opt-out.
+6. **Instructions** — where the working instructions live: an appended section
+   in the repository's own `CLAUDE.md`, an `AGENTS.md` for harnesses that read
+   one, a `.claude/rules/` entry, or nothing at all — relying on the plugin's
+   skill and session hook. Each option shows its exact text before writing,
+   and each legacy copy stage 2 found is offered for removal, diff first.
+7. **Settings** — merged into `.claude/settings.json` (created when absent,
+   never clobbered when present): the `permissions.deny` entry for raw SQL
+   access, which a plugin cannot ship, path-scoped to the instance
+   (`Bash(sqlite3 *.selftracked/*)`; it misses a call made after
+   `cd .selftracked`, and the text says that declining is right if your
+   product uses SQLite); an explicit `permissions.allow` list of the read
+   verbs and the working loop's write subverbs — `load`, `init --force` and
+   the recovery verbs keep prompting — written to `settings.local.json` by
+   default or to `settings.json` by team choice, declining meaning one
+   approval per subverb in manual mode; the team-enable fragment that
+   completes stage 1 for teammates (`extraKnownMarketplaces` naming the
+   marketplace at the same ref and sparse paths as the install line, beside
+   the `enabledPlugins` entry stage 1 wrote), effective for each teammate
+   once they trust the folder; and the legacy SessionStart member stage 2
+   found, offered for removal. A cloud session loads no plugin: a repository
+   that wants the rule and the state there commits the plugin-free
+   SessionStart hook at this stage and installs `strk` in the cloud
+   environment's setup script.
+8. **Git hooks** — `core.hooksPath` activation where no incumbent manager
+   exists, a chaining recipe where one does (the recipes below are unchanged),
+   with the incumbent detected rather than assumed.
+9. **Verify and record** — every choice made at stages 3–8 is recorded
+   through `config` under the `adopt.*` keys §6.2 fixes, for the choices
+   they name, `strk verify`
+   reports the install partition green, the summary is printed, and the
+   bookkeeping commit is offered. On a repository whose stages are all
+   recorded, a re-run is detect then verify and writes nothing.
+
+What this section fixes is the closed stage set, that no stage silently writes
+a file the adopter owns, that the choices are recorded where `verify` can read
+them, and that the tool gains no adoption verb. The install rules of `verify`
+and the `meta` keys are the implementing story's to fix within §6.1's
+conventions and §7's rule table.
 
 It prints the per-machine activation
 (`git config core.hooksPath .selftracked/hooks`) with the trust note:
@@ -4197,27 +4324,26 @@ line on stdout naming both this takeover command and the chaining
 alternative above, printed by the hook and never by a `verify` rule, so a
 fresh clone is told before its first commit rather than after.
 
-**`init` names what it preserved** (amendment
-`init-names-what-it-preserved`; task **#222**). A run that proceeds and
-skips one or more generated documents because the target already existed
-prints one additional text-arm line after its existing output, naming
-every preserved relative path — same stream, exit 0 unchanged, on the
-warn contract `paths set` established (§6.2): the preservation is the
-never-overwrite rule working, so it is reported, never refused. When
-nothing was preserved the line does not print — the quiet run's output is
-byte-identical to what it was before this amendment. When the preserved
-set includes `.claude/settings.json` the warning additionally states the
-consequence — the SessionStart hook was NOT installed, so `prime` will
-not reach the agent's context at session start (§11.1) — and prints the
-object to merge into the incumbent file's `hooks` section, rendered from
-the same embedded template a clean `init` installs, so the printed recipe
-cannot drift from the installation; this is the incumbent-git-hook
-detect-and-advise posture above applied to the one integration surface
-that was still skipped silently, and `init` still writes into no
-adopter-owned file. Under `--json` the document carries the same fact as
-a **`preserved`** field — an array of the skipped relative paths, empty
-when none: a fact the text arm warns about is never absent from the
-machine arm.
+**The adoption stages name what they preserved** (amendment
+`init-names-what-it-preserved`, task **#222**, re-homed from `init` by
+amendment `the-tracker-arrives-as-a-plugin`: its subject is now the writes
+of the stages above, and its `.claude/settings.json` clause is the settings
+stage's refusal to clobber). A stage that skips a write because the target
+already existed names every preserved relative path in the stage-9
+summary — the preservation is the never-overwrite rule working, so it is
+reported, never refused, and it changes no exit status; when nothing was
+preserved no such line prints.
+When the preserved set includes `.claude/settings.json` — the settings
+stage found a file it would not clobber — the summary additionally states
+the consequence (which members were not merged: the deny entry, the allow
+list, the team-enable fragment or a plugin-free SessionStart hook) and
+prints the object to merge into the incumbent file, rendered from the same
+source the stage would have written, so the printed recipe cannot drift
+from the installation; `init` itself writes into no adopter-owned file.
+Under `--json`, `init`'s document keeps its **`preserved`** field — an
+array of skipped relative paths, now always empty, because the narrowed
+`init` has nothing to preserve: a fact the text arm can warn about is never
+absent from the machine arm.
 
 Generated `pre-commit`:
 
@@ -4500,6 +4626,65 @@ migration guide (a v0 deliverable, written generically per the charter):
 ---
 
 ## 11. Claude Code integration layer (v0)
+
+**The integration layer is delivered as a Claude Code plugin** (amendment
+`the-tracker-arrives-as-a-plugin`; epic `plugin-distribution`, evidence in
+`docs/research/2026-09-01-plugin-distribution-feasibility.md` §3 and §8). The
+project's own repository is a single-plugin marketplace: a
+`.claude-plugin/marketplace.json` at its root names one plugin, whose source
+is the `plugin/` directory. **The plugin is enabled per repository, never
+for the user**: its manifest sets `defaultEnabled` to false, adoption begins
+with a project-scope install (§9, stage 1), and its hooks therefore never
+run in a repository that did not enable them; the session hook's silence in
+an untracked repository (§11.1) is the guard behind that rule, not the rule.
+**The plugin's members are a closed list**, extended only by amendment: the
+**working-loop skill** (§11.3); the **adoption skill** that conducts §9's
+stages; the **SessionStart hook** (§11.1); a **fail-open shim** under
+`plugin/scripts/`, reached by the plugin's hooks by path and never by name
+— the plugin has no `bin/` directory — which resolves `strk` on `PATH` and
+nowhere else and, finding none, prints the install instruction and exits 0;
+and §11.4's **correlation hooks**, inert until their switch is on. The
+plugin README states §11.4's recipe, the working-loop skill carries §9's
+two `--x-corr` sentences, and once the plugin's hooks file carries §11.4's
+members, §16's settings-fence step compares that copy too.
+
+**The plugin and the binary carry one version.** A release is the owner's
+decision, never a schedule: one annotated tag `vX.Y.Z` on the chosen
+commit, the plugin's manifest `version` equal to it and set nowhere else,
+the `stable` branch fast-forwarded to the tag by hand after the release
+archives are published, and the marketplace added at `stable`. Between
+releases adopters receive nothing, and auto-update stays off. The plugin
+pins the exact binary version it was released with; the gate that enforces
+the pin, in both directions, is stated by its own amendment; its refusal
+names the repair for each direction, and after a plugin update it names
+`/reload-plugins` or a restart, because a running session keeps the
+previous plugin version's hooks until then. The update order is the binary
+first, then the plugin (`claude plugin update selftracked@selftracked`),
+then a new session.
+
+**The compiled binary is not carried.** A marketplace install verifies the
+git commit it clones, not how a committed binary was built, and a per-platform
+matrix adds tens of megabytes to the marketplace repository for every version;
+the binary is therefore obtained at §9's binary stage from a channel with its
+own provenance — `go install` at a tag, a verified release archive checked
+against its published checksums and, where the tooling exists, its build
+attestation, or a manual install of a named artifact; there is no Homebrew
+channel at v0.1.0 (owner ruling 2026-09-06, fork R-D2 deferred). A
+plugin-carried binary is a possible later opt-in and is deliberately not the
+default (owner ruling, 2026-09-03). The research measured that carrying is
+*feasible* (`docs/research/2026-09-01-plugin-distribution-feasibility.md` §4);
+feasibility is not the same as the right default.
+
+What the plugin carries, the adopting repository does not. The scaffolded
+`.claude/rules/selftracked.md`, `.claude/skills/selftracked/SKILL.md` and
+`PROMPT.md` are gone from every adopter (§9); what remains per-repository is
+the tracked state itself — `.selftracked/` with the database, the dump and the
+generated git hooks and, by default, `STATE.md` — the `core.hooksPath`
+activation, which is a per-clone act and cannot be shipped by anything, the
+project-scope enablement record in `.claude/settings.json` (the
+`enabledPlugins` entry stage 1 writes, the marketplace declaration stage 7
+adds), and the `permissions.deny` entry, path-scoped to the instance, which
+a plugin cannot carry.
 
 ### 11.1 SessionStart hook + `prime` contract
 
@@ -4884,7 +5069,21 @@ prose) and is a working-contract lapse, which is why `story block --reason`
 and `story unblock` name the question task's `#NN` in reason and resolution,
 so the story-side row reads on its own.
 
+The rule is no longer scaffolded as `.claude/rules/selftracked.md`
+(amendment `the-tracker-arrives-as-a-plugin`): it is stated by the plugin's
+session hook every session — rule text plus state, in a tracked repository
+only (owner ruling 2026-09-06, forks P-D1 and P-D2) — and, when the adopter
+chooses an instruction host at §9's stage 6, recorded there in the adopter's
+own file. The rule text the hook prints is this section's and nothing more:
+a clause with no sentence here (a "research it first" instruction, for one)
+is not the tool's to ship (ADR 0002).
+
 ### 11.3 Skill
+
+The loop below ships as the plugin's working-loop skill (amendment
+`the-tracker-arrives-as-a-plugin`); a second, separate skill conducts §9's
+adoption stages and is invoked by the adopter on request — the session hook
+points at nothing in an untracked repository.
 
 The working loop: `prime` → if `dump_divergence`: stop and reconcile
 first — **which side is authoritative is a decision, not a command**
@@ -5002,8 +5201,11 @@ the variable is turned off only where it was set.
 Baseline: a generic file-based self-tracking setup (markdown backlog + epic
 files + lint scripts). Fictional host `acme-api`; dates illustrative.
 
-**T0 — adoption.** `strk init` → seeded roots created, hooks offered,
-`verify` green by construction. The doc ecosystem starts with enforcement
+**T0 — adoption.** The plugin is enabled in the repository (§9 stage 1,
+project scope), then the adoption skill runs the remaining stages — binary
+obtained at the pinned version, `strk init` writing `.selftracked/` only,
+layout and instruction choices made explicitly, hooks activated or chained —
+ending at `strk verify` green. The doc ecosystem starts with enforcement
 attached instead of gates retrofitted after the first drift.
 
 **T1 — a thought parks without derailing.** `create --title "Rotate auth
@@ -5101,7 +5303,7 @@ apostrophe).
   artifact-link notes, DoD)
   that may contain local paths if written carelessly —
   when the repo is public; append-only + git history make it permanent.
-  `init` and PROMPT.md carry this warning; `redact` tooling is deferred
+  `init` and the plugin's contract carry this warning; `redact` tooling is deferred
   (§17). The pre-commit hook *visibly* stages the refreshed dump (echoed
   line) — review `git diff --staged` before pushing sensitive repos.
 - Commit SHAs recorded in worklogs resolve, in any clone, to git objects
@@ -5173,7 +5375,16 @@ Open: none.
   passes full `verify`, and re-serializes **byte-equal to the frozen
   expected dump**; and that migrating via the live DB and via the dump reach
   the same bytes. It is the largest single cost a schema version carries and
-  is the price §8.6's fossil model was chosen at.
+  is the price §8.6's fossil model was chosen at. The plugin's own gates
+  (amendment `the-tracker-arrives-as-a-plugin`): `claude plugin validate
+  --strict` passes over the marketplace root and over `plugin/` (a
+  marketplace run does not open the plugin's files, so both run); the shim
+  is executable and fail-open (it exits 0 and prints the install instruction
+  when no binary resolves), and so does the session hook's script run with
+  an empty `PATH`; and at a release tag the plugin's manifest `version`
+  equals the tag without its `v` and any change under `plugin/` since the
+  previous tag came with a bumped version — a cached install is never
+  refreshed otherwise.
 - **Installed-copy drift step** (amendment
   `gates-catch-installed-copy-drift`): `make gates` fails when any of
   this repository's installed generated documents differs from the
@@ -5182,13 +5393,14 @@ Open: none.
   normative. (1) The comparison is **byte-for-byte**; the failure class
   is a template edit that did not propagate, and any tolerance is a hole
   shaped like the next incident. (2) The **pair list is data**,
-  enumerated in the step itself — `PROMPT.md`,
-  `.claude/skills/selftracked/SKILL.md`, `.claude/rules/selftracked.md`
-  and the generated hook pair `.selftracked/hooks/pre-commit` and
-  `.selftracked/hooks/post-commit`, against their
-  `internal/scaffold/templates/` counterparts: **five pairs**, the two
-  hook rows added by the amendment `the-hook-copies-are-gated` on this
-  bullet's own policy below. The hooks' installed side is the **tracked**
+  enumerated in the step itself — the generated hook pair
+  `.selftracked/hooks/pre-commit` and `.selftracked/hooks/post-commit`,
+  against their `internal/scaffold/templates/` counterparts: **two
+  pairs**, both added by the amendment `the-hook-copies-are-gated` on this
+  bullet's own policy below; the contract, the skill and the rule rows left
+  the list with amendment `the-tracker-arrives-as-a-plugin`, because those
+  texts ship in the plugin, this repository's copies *are* the plugin's
+  copies, and there is no second side to compare. The hooks' installed side is the **tracked**
   `.selftracked/hooks/` pair — the location `core.hooksPath` activates,
   and the surface a clone inherits — never `.git/hooks/`, which this
   repository does not populate; and the comparison is over **content**,

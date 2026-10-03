@@ -51,6 +51,15 @@ under this ratification and the owner's rulings of 2026-10-02 and
 2026-10-03; Edit 4's stage list by `the-adoption-stages-are-nine`, the
 same day and task; Edits 7, 8, 9 and 11 and the README rider by
 `the-plugin-finds-the-tracker-and-pins-its-binary`, the same day and task.
+Edits 2, 3, 4, 5, 7, 9, 10 and the non-fence part of 11 applied 2026-10-03
+at revision 3.166 (task **#381**, step 2), carrying `docs/research/2026-09-28-s3-application-plan.md`
+section 1's later amendments and its dissolved fork F2 — `init` keeps
+seeding the class roots, under `.selftracked/`, so a fresh `init` stays
+`verify`-green; the diagram's root-level row is marked as the layout
+stage's alternative — and the re-homed preserved-names paragraph drafted at
+application; stage 5's offer of the class documents added by
+`the-layout-stage-offers-the-class-documents` (light) in the same commit.
+Edit 8 and §16's settings-fence step ride task **#382**'s commit.
 
 ## Why the spec is incomplete as written
 
@@ -318,7 +327,9 @@ followed by since 3.128, before the hook-activation paragraph
 > 4. **Repository state** — `strk init` (above). Nothing of the adopter's is
 >    touched: the ignore file is the instance's own.
 > 5. **Layout** — the path dictionary decides which class roots exist and where
->    (`paths set`); the default is everything under `.selftracked/`. The same
+>    (`paths set`); the default is everything under `.selftracked/`. For each
+>    root it keeps, the stage offers the class-contract README and, for the
+>    ADR class, the `_template.md`, diff first. The same
 >    stage asks whether `STATE.md` stays in the instance or goes to the
 >    repository root, and which paths count as production for the post-commit
 >    untraced-commit warning (`production_globs`): the default is shown with a
