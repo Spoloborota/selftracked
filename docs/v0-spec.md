@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.169 — for owner review.**
+Status: **DRAFT, revision 3.170 — for owner review.**
 
 ## Revision history
 
@@ -1909,7 +1909,11 @@ quoted members, the scaffold's settings template and golden having
 retired; §16's drift step names the instance's ignore file as the one
 installed file it leaves unguarded (`init-narrows-to-the-instance`, §7,
 §11.4, §16; epic `plugin-implementation`, story S3, task **#383**)
-(rev 3.169) → this revision.
+(rev 3.169) → the old binary name is gated: §16 gains the binary-name
+step, the mechanical form of §6.1's rename sentence
+(`the-old-binary-name-is-gated`, §16; epic `plugin-implementation`, story
+S3, task **#320**)
+(rev 3.170) → this revision.
 
 ## Markers and provenance
 
@@ -5556,6 +5560,40 @@ Open: none.
   diff, and either side can be the right one), and runs on no adopted
   repository — the drift it catches is the drift of the project that
   ships the templates, the only place both sides exist.
+- **Binary-name step** (amendment `the-old-binary-name-is-gated`; task
+  **#320**): `make gates` fails when a tracked file carries the old binary
+  name in an invocation shape — the old name, whitespace, optional
+  `--flag` words and a verb of §6.2 (or `--version` or `--json` alone),
+  in prose, in a code span or on a command line alike; an `exec` of the
+  old name; or the old name under `bin/` or `cmd/` — the mechanical form
+  of §6.1's rename sentence, whose allowlist is that sentence itself:
+  `selftracked` keeps the project's name, the module path, the
+  `.selftracked/` directory, the `SELFTRACKED_*` variables and the
+  plugin's name, and none of those matches the shape. Four properties are
+  normative. (1) **Two verbs are left off the list and said so**: `dump`,
+  because `-- selftracked dump …` is §8.5's header and "a selftracked
+  dump" is prose, and `gate`, because "the selftracked gate" is §9's prose
+  and `strk gate` runs only inside the hooks the hook-fence step holds
+  verbatim; an old-name `dump` invocation is the one shape the step
+  knowingly lets through, and a prose phrase that happens to pair the name
+  with a verb is reworded, the step being the stricter side. (2)
+  **Tracked files that quote the past on purpose are left out by name**:
+  dated evidence under `docs/research/` and `docs/stage-openings/`,
+  proposals under `openspec/changes/`, the accepted decision records under
+  `docs/decisions/`, the frozen execution plan, the bootstrap corpus and
+  the tracker's own data (`.selftracked/dump.sql`, `STATE.md`); the step's
+  own script, fixture and allow file carry the pattern and are left out
+  too. (3) **A living document's own history is allowed line by line**:
+  a short allow file of verbatim lines, each with its path (this
+  document's revision entries that quote the pre-rename hook), is matched
+  whole and per file, so a moved line stays allowed and the same text in
+  another file, or a new invocation, is never covered by accident. (4) A **red
+  fixture proves it fails**: on a scratch tree the permitted uses and an
+  allowed line exit 0 while each refused shape — before a verb, in a code
+  span, with a flag, with more spaces, after `exec`, under `bin/` and
+  `cmd/` — exits non-zero naming the file and line. It runs inside
+  `gates` and reports the number of files swept, so an emptied file list
+  cannot pass as green.
 - **Tracked-tracker `verify` step** (amendment
   `the-gate-names-its-partition`): CI runs full `strk verify`
   against **this repository's own tracked tracker** — the step §7's

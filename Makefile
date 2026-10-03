@@ -154,6 +154,13 @@ check-plugin: ## Fail when the plugin's manifests, shim, session script or skill
 	./scripts/check-plugin-fixture.sh
 	./scripts/check-plugin.sh
 
+# The binary-name step (section 16, task #320): the mechanical form of section
+# 6.1's rename sentence. The fixture first, for the reason above.
+.PHONY: check-binary-name
+check-binary-name: ## Fail when a tracked file invokes the old binary name as a command
+	./scripts/check-binary-name-fixture.sh
+	./scripts/check-binary-name.sh
+
 # The fixture first, then the check, for the reason above. This gate holds
 # the SQL section 5 quotes to internal/schema/ddl.sql, the file that calls
 # itself verbatim from it: comments are removed, because the file's are
@@ -200,7 +207,7 @@ probe-gofix: ## Re-prove the undocumented `go fix -diff` exit-code behaviour
 # SessionStart hook run bin/strk off PATH, and a gates run is the
 # natural moment the working binary must match the code it just proved.
 .PHONY: gates
-gates: build vet test lint fix-check vuln check-pins check-copies check-hook-fence check-settings-fence check-schema-fence check-plugin check-doc-links check-test-design test-e2e binaries ## Everything a stage close needs
+gates: build vet test lint fix-check vuln check-pins check-copies check-hook-fence check-settings-fence check-schema-fence check-plugin check-binary-name check-doc-links check-test-design test-e2e binaries ## Everything a stage close needs
 
 .PHONY: clean
 clean: ## Remove build output

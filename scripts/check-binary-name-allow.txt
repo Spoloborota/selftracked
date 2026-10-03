@@ -1,0 +1,7 @@
+# Lines the binary-name gate lets through: pre-rename invocations a living
+# document quotes as its own history (docs/v0-spec.md's revision entries).
+# One entry per line, as PATH, a TAB, and the line text, matched whole, so a
+# moved line stays allowed and the same text in another file is not. Add an
+# entry only when the text quotes the past; comment lines are not entries.
+docs/v0-spec.md	asked `selftracked prime --json`, and Claude Code parses a hook stdout that
+docs/v0-spec.md	`selftracked prime`, whose digest can never begin `{` (its first line opens
