@@ -103,7 +103,7 @@ wait for a workspace-trust dialog once the repository enabled it:
 |---|---|---|
 | `SessionStart` | `sh "${CLAUDE_PLUGIN_ROOT}/scripts/session-start.sh"` | every session start, resume, clear and compact |
 | `PreToolUse` (Bash) | `sh "${CLAUDE_PLUGIN_ROOT}/scripts/pre-tool-use.sh"` | before every Bash call the agent runs: the version gate first, then, for a `strk` command on a passing gate, `strk telemetry hook`, which rewrites it only when correlation is on |
-| `PermissionRequest` (Bash, `if: Bash(strk *)`) | `strk telemetry hook` | on a permission prompt for a `strk` command; counts, decides nothing |
+| `PermissionRequest` (Bash, `if: Bash(strk *)`) | `strk telemetry hook` | on a permission prompt for a `strk` command; counts, decides nothing, and does nothing at all under a `PATH` with an empty or relative component |
 | the shim | `scripts/strk-shim` | called by the session script; runs the `strk` on your `PATH` |
 | runnable criteria (`$ …`) carried by the tracked dump, changed by whoever commits to the dump | each criterion's command, through `sh -c` | when `strk criteria check` or `strk epic close` runs them |
 

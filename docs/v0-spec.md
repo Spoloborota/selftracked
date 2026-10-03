@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.174 — for owner review.**
+Status: **DRAFT, revision 3.175 — for owner review.**
 
 ## Revision history
 
@@ -1934,7 +1934,11 @@ SessionStart member and states how the member is recognised; §9 stage 7
 promises the state, not the rule, from the plugin-free hook
 (`the-plugin-hook-keeps-the-rule-when-it-defers`, §9, §11.1; epic
 `plugin-implementation`, story S3, tasks **#433**, **#440**)
-(rev 3.174) → this revision.
+(rev 3.174) → the PermissionRequest member guards its `PATH`: §11.4's
+quoted member opens with a guard and does nothing under a `PATH` with an
+empty or relative component (`the-permission-member-guards-its-path`,
+§11.4; epic `plugin-implementation`, story S3, task **#437**)
+(rev 3.175) → this revision.
 
 ## Markers and provenance
 
@@ -5265,7 +5269,7 @@ out-of-scope work; never answer PO questions.
 
 ```json
 {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "if": "Bash(strk *)", "timeout": 5, "command": "sh -c 'o=$(strk telemetry hook 2>/dev/null) && printf %s \"$o\"; exit 0'"}]}],
-  "PermissionRequest": [{"matcher": "Bash", "hooks": [{"type": "command", "if": "Bash(strk *)", "timeout": 5, "command": "sh -c 'o=$(strk telemetry hook 2>/dev/null) && printf %s \"$o\"; exit 0'"}]}]}}
+  "PermissionRequest": [{"matcher": "Bash", "hooks": [{"type": "command", "if": "Bash(strk *)", "timeout": 5, "command": "sh -c 'case :$PATH: in *::*|*:[!/]*) exit 0;; esac; o=$(strk telemetry hook 2>/dev/null) && printf %s \"$o\"; exit 0'"}]}]}}
 ```
 
 **Two hooks tie a journal record to its agent and turn** (amendment
@@ -5286,7 +5290,17 @@ removes only the marker; `telemetry clear` keeps it, as it keeps
 `off`'s). Any §6.1 off switch silences both. The
 command exits 0 whatever `strk` does, so a binary without the subverb
 blocks nothing, and it never migrates the database: `telemetry`'s
-version gate is §8.6's comparison (i) alone.
+version gate is §8.6's comparison (i) alone. The PermissionRequest member
+opens with a guard and does nothing — no count, no message — under a
+`PATH` that has an empty or relative component, so a file
+named `strk` in the working directory is never run by it; the dispatcher
+of §11.5 needs no such guard, since it runs the path the gate resolved
+among absolute components. The guard covers the name `strk` and nothing
+before it: the word `sh` that opens this command, and every other hook
+command the plugin and the settings fragment carry, is resolved, where a
+shell starts the hook, by that shell through the same `PATH` (how the
+harness starts a hook is not established) — a residue stated here and
+left to task **#446**.
 
 **On PreToolUse**, `telemetry hook` rewrites a simple `strk` command —
 no separator, pipeline, substitution or redirection — to carry

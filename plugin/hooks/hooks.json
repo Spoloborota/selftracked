@@ -33,7 +33,7 @@
             "type": "command",
             "if": "Bash(strk *)",
             "timeout": 5,
-            "command": "sh -c 'o=$(strk telemetry hook 2>/dev/null) && printf %s \"$o\"; exit 0'"
+            "command": "sh -c 'case :$PATH: in *::*|*:[!/]*) exit 0;; esac; o=$(strk telemetry hook 2>/dev/null) && printf %s \"$o\"; exit 0'"
           }
         ]
       }

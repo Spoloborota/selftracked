@@ -61,6 +61,10 @@ fresh; python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'
 import sys; p = sys.argv[1]; s = open(p).read(); w = "  deferred=1\n"; assert w in s; open(p, "w").write(s.replace(w, "  exit 0\n"))
 PY
 expect_red "a session script that drops the rule when it defers" "must print the rule alone"
+fresh; python3 - "$tmp/t/plugin/hooks/hooks.json" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read(); w = "case :$PATH: in *::*|*:[!/]*) exit 0;; esac; "; assert w in s; open(p, "w").write(s.replace(w, ""))
+PY
+expect_red "a PermissionRequest member without its PATH guard" "the PermissionRequest member must not run a working-directory strk"
 walk='case $d in (/*) ;; (*) continue ;; esac'
 for f in strk-shim version-gate.sh; do
   fresh; grep -Fq "$walk" "$tmp/t/plugin/scripts/$f" || { echo "check-plugin-fixture: $f no longer carries the PATH walk's component test" >&2; exit 1; }

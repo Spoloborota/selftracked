@@ -50,7 +50,9 @@
 #      merge always has it.
 #   9. a hostile PATH (run before step 8, beside the fakes): with an empty,
 #      a "." or a relative PATH component and a strk in the working
-#      directory, neither the shim nor the gate library finds that strk.
+#      directory, neither the shim nor the gate library finds that strk,
+#      and the PermissionRequest member of hooks.json does nothing — while
+#      under an absolute PATH it runs the strk found there.
 #
 # Usage: check-plugin.sh [ROOT]   ROOT defaults to the repository this script
 # ships in; the argument exists for the fixture.
@@ -377,6 +379,18 @@ for p in ":/usr/bin:/bin" "/usr/bin::/bin" "/usr/bin:/bin:" ".:/usr/bin:/bin" "r
   o=$(cd "$hp" && PATH=$p /bin/sh -c '. "$1/plugin/scripts/version-gate.sh"; gate_eval "$1/plugin"; printf "%s|%s" "$GATE_STATE" "$GATE_PATH"' sh "$root" 2>/dev/null)
   [ "$o" = "absent|" ] && [ ! -e "$hp/ran" ] || red "the version gate must not find a working-directory strk through PATH=$p (got: $o)"
 done
+# The PermissionRequest member (section 11.4) runs strk by its bare name,
+# so it opens with a guard: under the same hostile PATH values it must do
+# nothing, and under an absolute PATH it must run the strk found there.
+pr=$(python3 -c 'import json; print(json.load(open("plugin/hooks/hooks.json"))["hooks"]["PermissionRequest"][0]["hooks"][0]["command"])')
+for p in ":/usr/bin:/bin" "/usr/bin::/bin" "/usr/bin:/bin:" ".:/usr/bin:/bin" "rel:/usr/bin:/bin" "./rel:/usr/bin:/bin" "/usr/bin:/bin:rel" "/usr/bin:.:/bin"; do
+  rm -f "$hp/ran"
+  o=$(cd "$hp" && PATH=$p /bin/sh -c "$pr" </dev/null 2>/dev/null; echo "x$?")
+  [ "$o" = x0 ] && [ ! -e "$hp/ran" ] || red "the PermissionRequest member must not run a working-directory strk through PATH=$p (got: $o)"
+done
+rm -f "$f/telemetry.in"
+o=$(cd "$hp" && printf 'payload' | PATH=$gt/bin:/usr/bin:/bin /bin/sh -c "$pr" 2>/dev/null; echo "x$?")
+[ "$o" = "telemetry-outx0" ] && [ "$(cat "$f/telemetry.in" 2>/dev/null)" = payload ] && [ ! -e "$hp/ran" ] || red "the PermissionRequest member under an absolute PATH must hand its input to the strk found there and print its output (got: $o)"
 
 # 8. claude plugin validate --strict
 if command -v claude >/dev/null 2>&1; then
