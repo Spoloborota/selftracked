@@ -170,9 +170,9 @@ func exists(path string) bool {
 //
 // The directories are made by a plain MkdirAll, which follows a symbolic
 // link on the way: ADR 0001 leaves the layout of a repository undefended
-// against the repository itself. Only the keeper files below are confined,
-// so a fresh init through a link on the way to a seeded root makes the
-// directories behind the link and is then refused at the keeper.
+// against the repository itself, and an instance linked into shared or
+// synced storage is a layout it keeps working. The keeper files below are
+// written the same way.
 func makeDirs(root string, seedRoots bool) error {
 	fixed := []string{instanceDir, hooksDir}
 	dirs := make([]string, 0, len(fixed)+len(defaultRoots))
@@ -200,17 +200,15 @@ func makeDirs(root string, seedRoots bool) error {
 const RootKeeper = ".gitkeep"
 
 // keepSeededRoots writes the keeper into each seeded root, leaving one that
-// is already there untouched. The files are opened through an os.Root on
-// the repository root, so a symbolic link planted on the way to a seeded
-// root cannot make init create a file outside the repository.
+// is already there untouched (O_EXCL: a link at the keeper's own name is
+// left as it is too). Like every other write of init the path is opened
+// as given, following a link on the way to the root (ADR 0001): an
+// instance linked into shared storage is initialised where the link points.
 func keepSeededRoots(root string) error {
-	confined, err := os.OpenRoot(root)
-	if err != nil {
-		return fmt.Errorf("init: open %s: %w", root, err)
-	}
-	defer func() { _ = confined.Close() }()
 	for _, r := range defaultRoots {
-		f, err := confined.OpenFile(filepath.Join(r.root, RootKeeper), os.O_CREATE|os.O_EXCL|os.O_WRONLY, fileMode)
+		// init writes into the target repository's own instance by design.
+		keeper := filepath.Join(root, r.root, RootKeeper)
+		f, err := os.OpenFile(keeper, os.O_CREATE|os.O_EXCL|os.O_WRONLY, fileMode) //nolint:gosec // by design
 		if errors.Is(err, fs.ErrExist) {
 			continue
 		}

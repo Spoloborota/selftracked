@@ -443,28 +443,28 @@ func TestInitKeepsEverySeededRootAcrossAClone(t *testing.T) {
 	}
 }
 
-// TestInitNeverKeepsARootThroughALink: a symbolic link planted where a
-// seeded root's parent belongs must not make init create its keeper outside
-// the repository; init fails instead and the link's target holds no keeper.
-func TestInitNeverKeepsARootThroughALink(t *testing.T) {
+// TestInitWorksThroughALinkedInstance: an instance directory that is a
+// symbolic link to a directory outside the repository (shared or synced
+// storage, the layout ADR 0001 keeps working) is initialised where the link
+// points: a fresh init succeeds and the database and every seeded root's
+// keeper land behind the link.
+func TestInitWorksThroughALinkedInstance(t *testing.T) {
 	t.Parallel()
 	root, outside := t.TempDir(), t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, instanceDir), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(outside, filepath.Join(root, instanceDir, "docs")); err != nil {
+	if err := os.Symlink(outside, filepath.Join(root, instanceDir)); err != nil {
 		t.Skipf("symbolic links are unavailable here: %v", err)
 	}
-	if err := writeScaffold(context.Background(), root, false); err == nil {
-		t.Fatal("init over a seeded root whose parent is a link out of the repository must fail")
+	if err := writeScaffold(context.Background(), root, false); err != nil {
+		t.Fatalf("a fresh init through a linked instance must succeed: %v", err)
 	}
-	for _, rel := range walkFiles(t, outside) {
-		if filepath.Base(rel) == RootKeeper {
-			t.Fatalf("init created %s through the link, outside the repository", rel)
+	if !exists(filepath.Join(outside, dbFile)) {
+		t.Error("the database was not built behind the link")
+	}
+	for _, r := range defaultRoots {
+		rel := strings.TrimPrefix(r.root, instanceDir+"/")
+		if !exists(filepath.Join(outside, rel, RootKeeper)) {
+			t.Errorf("the seeded root %s has no keeper behind the link", r.root)
 		}
-	}
-	if exists(filepath.Join(root, instanceDir, dbFile)) {
-		t.Fatal("a refused fresh init built a database")
 	}
 }
 
