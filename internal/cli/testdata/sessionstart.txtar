@@ -1,5 +1,5 @@
 # S8c SessionStart: the §11.1 hook's three branches, driven through the exact
-# command the generated .claude/settings.json ships (INV-454–457). Each branch
+# command the plugin's settings fragment ships (INV-454–457). Each branch
 # writes plain text on stdout; the guard clause that runs ahead of the three
 # may print one warning line before it, and the hook always exits 0. No branch
 # may start the stream with `{`, which is what makes it deliver.

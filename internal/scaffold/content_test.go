@@ -25,8 +25,8 @@ import (
 // start of line, whitespace, a quote, a backtick, a bracket, or one of the
 // separators that glue a path to what names it (`=`, `:`, `|`, `,`, `;`) —
 // `PATH=/x`, `see:/x`, a `|/x|` table cell. `>` is deliberately NOT in that
-// class: `2>/dev/null` in the generated settings file is a shell
-// redirection to a device, not a machine-identifying path.
+// class: `2>/dev/null` in a quoted hook command is a shell redirection to a
+// device, not a machine-identifying path.
 //
 // What must keep passing: a URL (`https://x` — the slash after the colon is
 // followed by another slash, and the scheme is more than one letter, so
@@ -36,23 +36,15 @@ import (
 var absPathToken = regexp.MustCompile(`(?m)(^|[\s"'` + "`" + `(\[<=:|,;])` +
 	`(/[A-Za-z]|~[A-Za-z/]|[A-Za-z]:[\\/][A-Za-z]|\\\\[A-Za-z])`)
 
-// settingsRel is the one non-.md file this check covers; see the scope note
-// on TestGeneratedDocsCarryNoAbsolutePaths.
-var settingsRel = filepath.Join(".claude", "settings.json")
-
 // TestGeneratedDocsCarryNoAbsolutePaths enforces section 14's rule —
 // "selftracked's own verbs never write hostnames, usernames, or absolute
 // paths" — over the text init writes. `init` is a verb and these files are
-// what it writes, so the rule reaches them; PROMPT.md's "Running the tool"
-// section is the passage most exposed to it, because a literal install path
-// is exactly what a well-meaning edit would substitute for the shape stated
-// there.
+// what it writes, so the rule reaches them.
 //
 // Scope, stated rather than implied by a file extension — section 14's rule
-// is not scoped by one. Checked: every generated `.md` document, plus
-// `.claude/settings.json`, which init writes from a template and which
-// carries commands that an edit could pin to one machine. Excluded, each
-// for a reason:
+// is not scoped by one. Checked: every generated `.md` document (STATE.md,
+// since the narrowed init writes no other; the contract and the skills ship
+// in the plugin and are not init's writes). Excluded, each for a reason:
 //
 //   - `.selftracked/hooks/pre-commit` and `post-commit` — a generated shell
 //     hook may legitimately carry an interpreter path;
@@ -65,7 +57,7 @@ var settingsRel = filepath.Join(".claude", "settings.json")
 func TestGeneratedDocsCarryNoAbsolutePaths(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if _, err := writeScaffold(context.Background(), root, false); err != nil {
+	if err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
@@ -79,7 +71,7 @@ func TestGeneratedDocsCarryNoAbsolutePaths(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if filepath.Ext(p) != ".md" && rel != settingsRel {
+		if filepath.Ext(p) != ".md" {
 			return nil
 		}
 		b, err := os.ReadFile(p)
@@ -106,24 +98,24 @@ func TestGeneratedDocsCarryNoAbsolutePaths(t *testing.T) {
 func TestGeneratedContentAssertions(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if _, err := writeScaffold(context.Background(), root, false); err != nil {
+	if err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
-	// Whitespace-normalise so a match survives line-wrapping in the template.
-	read := func(rel string) string {
-		b, err := os.ReadFile(filepath.Join(root, rel))
-		if err != nil {
-			t.Fatalf("read %s: %v", rel, err)
-		}
-		return strings.Join(strings.Fields(string(b)), " ")
-	}
+	// Whitespace-normalise so a match survives line-wrapping in the text.
 	norm := func(s string) string { return strings.Join(strings.Fields(s), " ") }
-	prompt := read("PROMPT.md")
-	agents := read("AGENTS.md")
-	work := read("work/README.md")
-	skill := read(".claude/skills/selftracked/SKILL.md")
-	rule := read(".claude/rules/selftracked.md")
-	settings := read(".claude/settings.json")
+	read := func(rel string) string { return norm(pluginText(t, rel)) }
+	// The texts under review ship in the plugin now (amendment
+	// `the-tracker-arrives-as-a-plugin`): the agent contract and the
+	// working-loop skill, the adoption skill (whose stage 6 carries the
+	// AGENTS.md text), the rule text the session hook prints, the settings
+	// fragment the settings stage merges, and the class READMEs the layout
+	// stage offers. The row labels keep the documents' historical names.
+	prompt := read(pluginContract)
+	agents := read(pluginAdoptionSkill)
+	work := read(pluginLayout + "/README-work.md")
+	skill := read(pluginSkill)
+	rule := read(pluginRule)
+	settings := read(pluginSettings)
 
 	cases := []struct {
 		inv, doc, want string
@@ -131,7 +123,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 	}{
 		{"INV-409", "PROMPT.md", "the §11.2 rule pointer", "State changes only through verbs"},
 		{"INV-409", "PROMPT.md", "the verb catalog", "`set-status`"},
-		{"INV-410", "PROMPT.md", "the scope disclaimer", "authoring guidance in this generated file, not gated conventions"},
+		{"INV-410", "PROMPT.md", "the scope disclaimer", "authoring guidance in this reference, not gated conventions"},
 		{"INV-411", "PROMPT.md", "durable-doc rule 1", "Prose never duplicates DB-enumerable state"},
 		{"INV-412", "PROMPT.md", "durable-doc rule 2 anchor", "as of dump <sha12>"},
 		{"INV-412", "PROMPT.md", "rule 2 commit-first ordering", "commit first, anchor after"},
@@ -175,13 +167,13 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		{"#55", "PROMPT.md", "unenforced is not optional", "unenforced is not optional"},
 		{"#55", "PROMPT.md", "a self-classification never settles it", "never what settles it"},
 		{"#55", "SKILL.md", "the loop branch for work outside ready[]", "**Work that did not come from `ready[]`**"},
-		{"#55", "SKILL.md", "the branch points at the one rule statement", `PROMPT.md's "Where new work goes"`},
+		{"#55", "SKILL.md", "the branch points at the one rule statement", `the reference's "Where new work goes"`},
 		{"#55", "SKILL.md", "the story branch stops for the owner", "**stops for the owner**"},
 		{"#55", "SKILL.md", "the branch names the drift rule", "is the drift rule below"},
 		{"#55", "SKILL.md", "the drift rule is scoped to work in progress", "discovered while a story is in progress"},
 		{"#55", "SKILL.md", "the drift rule names the branch", "step 3's classification"},
 		{"#344", "SKILL.md", "the skill points at the when-rule", "`rel` and `set-status` lines say WHEN"},
-		{"INV-415", "AGENTS.md", "AGENTS points at prime", "strk prime --json"},
+		{"INV-415", "AGENTS.md", "AGENTS points at prime", "Run `strk prime` at the start of a session"},
 		{"INV-415", "AGENTS.md", "AGENTS points at the rule/verbs", "Change state only through verbs"},
 		{"INV-404", "work/README.md", "opt-in class runbook", "`runbook`"},
 		{"INV-404", "work/README.md", "opt-in class guide", "`guide`"},
@@ -191,7 +183,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		{"INV-406", "work/README.md", "the cleanup/gc note", "manual for now"},
 		{"INV-404", "work/README.md", "opt-in classes are NOT pre-registered", "**not** pre-registered"},
 		{"INV-476", "SKILL.md", "the loop's divergence stop-first", "`dump_divergence: true`, stop"},
-		{"#25", "SKILL.md", "the skill defers the recovery to the contract", `PROMPT.md's "Reconciling dump divergence"`},
+		{"#25", "SKILL.md", "the skill defers the recovery to the contract", `reference's "Reconciling dump divergence"`},
 		{"#25", "PROMPT.md", "divergence reconcile names load --force", "`load --force` replaces the local database"},
 		{"#25", "PROMPT.md", "plain load refusal documented", "it refuses"},
 		// #45: the recovery is one of two opposite, irreversible moves, so
@@ -218,7 +210,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		{"#45", "SKILL.md", "the step stops before any write", "do not write over a diverged tracker"},
 		{
 			"#45", "SKILL.md", "the deferral names the section it defers to",
-			`PROMPT.md's "Reconciling dump divergence" (§8.4)`,
+			`reference's "Reconciling dump divergence" (§8.4)`,
 		},
 		{"#45", "SKILL.md", "the deferral is stated, not left implicit", "defers to it rather than restating it"},
 		{"INV-477", "SKILL.md", "backlog refinement re-prime", "re-`prime` between passes"},
@@ -244,7 +236,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		{"#54", "PROMPT.md", "the invocation section exists", "## Running the tool"},
 		{"#54", "PROMPT.md", "the binary is named once", "The binary is `strk` — the single executable"},
 		{"#54", "PROMPT.md", "PATH is where the binary is expected", "It is expected on `PATH`"},
-		{"#54", "PROMPT.md", "the invocations are shapes, not paths", "as shapes, never as literal paths"},
+		{"#54", "PROMPT.md", "the invocation is a shape, not a path", "as a shape, never as a literal path"},
 		{"#54", "PROMPT.md", "the rule that makes them shapes", "never write hostnames, usernames, or absolute paths"},
 		{"#54", "PROMPT.md", "the one-line check that replaces probing", "replaces\nprobing the environment"},
 		{"#54", "PROMPT.md", "prime answers or names its refusal", "either **answers**"},
@@ -256,7 +248,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		{"#51", "SKILL.md", "the loop names the code", `{"code":"terminal"}`},
 		{
 			"#51", "SKILL.md", "the loop points at PROMPT.md rather than restating",
-			`PROMPT.md's "When a verb refuses because the epic`,
+			`the reference's "When a verb refuses because the`,
 		},
 		{"#56", "PROMPT.md", "the language section exists", "## The language of what you write"},
 		// Quoted from §9, preposition included: the spec says "chosen once
@@ -393,8 +385,8 @@ func TestGeneratedContentAssertions(t *testing.T) {
 			doc:  "PROMPT.md", label: "## Running the tool", next: "## The working loop",
 			must: []string{
 				"`strk`", "on `PATH`",
-				"as shapes, never as literal paths",
-				"A repo-local build output", "An absolute install path",
+				"as a shape, never as a literal path",
+				"An absolute install path",
 				"strk prime",
 				// #321: the contract line for automation other than the
 				// generated hooks, which mark themselves.
@@ -511,7 +503,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 			next: "## Drift rule",
 			must: []string{
 				`{"code":"terminal"}`,
-				`PROMPT.md's "When a verb refuses because the epic is closed"`,
+				`the reference's "When a verb refuses because the`,
 			},
 			// One statement, one place: the skill names the class and sends
 			// the reader to PROMPT.md; it does not carry a second copy of
@@ -527,7 +519,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 			next: "2. **Backlog refinement**",
 			must: []string{
 				"do not write over a diverged tracker",
-				`PROMPT.md's "Reconciling dump divergence"`,
+				`reference's "Reconciling dump divergence"`,
 			},
 			// One statement, one place. The paraphrase this replaced was a
 			// second copy of PROMPT.md's recovery, and a second copy is
@@ -578,27 +570,29 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		}
 	}
 
-	// The rule file carries the no-raw-SQL and no-PO rules too (INV-471/473),
-	// and the write-verbs-that-read-like-readers warning: `criteria check`
-	// and `state` were both run under read-only mandates and both wrote, so
-	// the warning is pinned phrase by phrase — the two verbs, what each
-	// writes, and the list a read-only mandate may actually use.
+	// The rule text the session hook prints carries the no-raw-SQL and
+	// no-PO rules too (INV-471/473), and the write-verbs-that-read-like-
+	// readers warning: `criteria check` and `state` were both run under
+	// read-only mandates and both wrote, so the warning is pinned phrase by
+	// phrase — the two verbs, what each writes, and the list a read-only
+	// mandate may actually use.
 	for _, want := range []string{
-		"run `sqlite3`", "answer a product-owner decision",
+		"run sqlite3 against", "answer a product-owner decision",
 		"git add .selftracked/dump.sql STATE.md",
-		"`criteria check` is a WRITE verb",
-		"only on a terminal epic is it report-only and records nothing",
-		"`state` changes no tracker row but rewrites the tracked `STATE.md`",
+		"`criteria check` records evidence and an events row on a non-terminal epic",
+		"regenerates the tracked dump and STATE.md",
+		"`state` rewrites the tracked STATE.md",
 		"write neither a tracker row nor a tracked file",
 	} {
 		if !strings.Contains(rule, norm(want)) {
-			t.Errorf(".claude rule missing %q", want)
+			t.Errorf("the plugin's rule text is missing %q", want)
 		}
 	}
-	// The deny-list entry §11.2 names must actually be in the settings file
-	// (INV-472), not merely described in PROMPT.md.
-	if !strings.Contains(settings, `Bash(sqlite3:*)`) {
-		t.Error("INV-472: .claude/settings.json missing the sqlite3 deny-list entry")
+	// The deny-list entry §11.2 names must actually be in the settings
+	// fragment (INV-472), not merely described in the contract — in the
+	// path-scoped form the settings stage writes (§9 stage 7).
+	if !strings.Contains(settings, `Bash(sqlite3 *.selftracked/*)`) {
+		t.Error("INV-472: the settings fragment is missing the sqlite3 deny-list entry")
 	}
 	// The SessionStart guard clause warns when the git gate is not live on
 	// this machine (§9, §11.1), and §9 requires it to name BOTH repairs —
@@ -610,7 +604,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		".selftracked/hooks/pre-commit",
 	} {
 		if !strings.Contains(settings, want) {
-			t.Errorf(".claude/settings.json SessionStart guard missing %q", want)
+			t.Errorf("the settings fragment's SessionStart guard is missing %q", want)
 		}
 	}
 	// Every SessionStart branch writes plain text (§11.1, amendment
@@ -620,10 +614,10 @@ func TestGeneratedContentAssertions(t *testing.T) {
 	// that owns the template, so a reintroduced `--json` goes red where the
 	// string lives rather than only in the cli fixture.
 	if !strings.Contains(settings, "strk prime 2>/dev/null") {
-		t.Error(".claude/settings.json SessionStart must call `strk prime` (plain text), not `prime --json`")
+		t.Error("the settings fragment's SessionStart must call `strk prime` (plain text), not `prime --json`")
 	}
 	if strings.Contains(settings, "prime --json") {
-		t.Error(".claude/settings.json SessionStart must not carry `prime --json`: " +
+		t.Error("the settings fragment's SessionStart must not carry `prime --json`: " +
 			"its stdout would parse as hook JSON and deliver nothing")
 	}
 	// #321 (amendment `the-journal-record-names-its-shape`, §9, §11.1): the
@@ -633,7 +627,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 	// as `hook`, not as the session's.
 	const callerExport = "sh -c 'STRK_CALLER=hook; export STRK_CALLER; "
 	if !strings.Contains(settings, callerExport) {
-		t.Errorf("#321: .claude/settings.json SessionStart must open with %q", callerExport)
+		t.Errorf("#321: the settings fragment's SessionStart must open with %q", callerExport)
 	}
 
 	// #254 (amendment `the-binary-keeps-a-journal-of-every-invocation`,
@@ -682,17 +676,17 @@ func TestGeneratedContentAssertions(t *testing.T) {
 			"`/journal/` (§6.1's journal, §9's ignore requirement)")
 	}
 
-	// Each seeded class README documents its class contract (INV-403), not
-	// just its existence — asserted per file so a garbled one is caught
-	// beyond the tautological golden.
+	// Each class README the layout stage offers documents its class
+	// contract (INV-403), not just its existence — asserted per file so a
+	// garbled one is caught.
 	readmes := map[string]string{
-		"docs/research/README.md":  "the `research` class",
-		"docs/decisions/README.md": "the `adr` class",
-		"work/runs/README.md":      "the `run` class",
-		"work/reports/README.md":   "the `report` class",
+		"README-research.md":  "The `research` class",
+		"README-decisions.md": "The `adr` class",
+		"README-runs.md":      "The `run` class",
+		"README-reports.md":   "The `report` class",
 	}
 	for rel, want := range readmes {
-		if !strings.Contains(read(rel), norm(want)) {
+		if !strings.Contains(read(pluginLayout+"/"+rel), norm(want)) {
 			t.Errorf("INV-403: %s does not document its class contract (%q)", rel, want)
 		}
 	}

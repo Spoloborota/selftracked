@@ -1,22 +1,21 @@
 // Package scaffold implements `init` (§9): the one command that turns an
-// empty repo into a tracker. It creates the database (seeding meta and the
-// default path dictionary), writes the deterministic dump and STATE.md, and
-// generates every documentation artifact §9/§11 mandate — READMEs, the ADR
-// template, PROMPT.md, AGENTS.md, the `.claude/` rule and skill, and the
-// instance's ignore file. Hooks are S8b's; the SessionStart settings file ships
-// here as static text (it names verbs, not code).
+// empty repo into a tracker. It writes inside `.selftracked/` and nothing
+// else (amendment `the-tracker-arrives-as-a-plugin`): the database (seeding
+// meta and the default path dictionary), the deterministic dump, the
+// generated git hooks, the instance's ignore file and the seeded class
+// roots. The agent contract, the skill, the rule and the settings fragment
+// ship in the plugin; the class READMEs and the ADR template are offered by
+// the adoption skill's layout stage. STATE.md is still written at the
+// repository root until the resolver of task #423 lands.
 package scaffold
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"embed"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/derived"
@@ -40,48 +39,24 @@ const (
 	// dbMode is owner-only: the tracker database, matching the rebuild's
 	// temp-file mode.
 	dbMode = 0o600
-
-	// Target paths referenced in more than one place.
-	promptTarget   = "PROMPT.md"
-	agentsTarget   = "AGENTS.md"
-	workReadme     = "work/README.md"
-	settingsTarget = ".claude/settings.json"
-
-	// settingsTemplate is the embedded source both the staticFiles row and
-	// settingsRecipe render, so the printed recipe cannot drift from the
-	// installed file by way of two literals kept in step by hand.
-	settingsTemplate = "templates/claude_settings.json"
 )
 
 // defaultRoots is the seeded path dictionary (§5.2, D14 minimal seed): the
-// five classes every tracker starts with, each with its conventional root.
-// init CREATES every root so a fresh `verify` is green (INV-064).
+// five classes every tracker starts with, each at its conventional root
+// under the instance directory — init's own namespace, so a fresh init
+// lands nothing in the adopter's tree (§9 stage 4; the layout stage moves
+// a root into the repository with `paths set`). init CREATES every root so
+// a fresh `verify` is green (INV-064: R2 wants every dictionary root to
+// exist).
 var defaultRoots = []struct {
 	class, root string
 	ephemeral   int
 }{
-	{"research", "docs/research", 0},
-	{"adr", "docs/decisions", 0},
-	{"workdir", "work", 1},
-	{"run", "work/runs", 1},
-	{"report", "work/reports", 0},
-}
-
-// staticFiles maps an embedded template to its path under the repo root.
-// These are written on a fresh init; on adoption (see writeStatic) a few
-// are protected from clobbering a host project's own files.
-var staticFiles = []struct{ tmpl, target string }{
-	{"templates/PROMPT.md", promptTarget},
-	{"templates/AGENTS.md", agentsTarget},
-	{"templates/adr_template.md", "docs/decisions/_template.md"},
-	{"templates/readme_research.md", "docs/research/README.md"},
-	{"templates/readme_decisions.md", "docs/decisions/README.md"},
-	{"templates/readme_work.md", workReadme},
-	{"templates/readme_runs.md", "work/runs/README.md"},
-	{"templates/readme_reports.md", "work/reports/README.md"},
-	{"templates/claude_rule.md", ".claude/rules/selftracked.md"},
-	{"templates/claude_skill.md", ".claude/skills/selftracked/SKILL.md"},
-	{settingsTemplate, settingsTarget},
+	{"research", instanceDir + "/docs/research", 0},
+	{"adr", instanceDir + "/docs/decisions", 0},
+	{"workdir", instanceDir + "/work", 1},
+	{"run", instanceDir + "/work/runs", 1},
+	{"report", instanceDir + "/work/reports", 0},
 }
 
 // writeScaffold sets up (or refreshes) a tracker under root. It is
@@ -97,34 +72,27 @@ var staticFiles = []struct{ tmpl, target string }{
 //     refreshed — no row is dropped, the DB is opened read-only.
 //   - A fresh repo gets the full build.
 //
-// Generated documents are never overwritten if they already exist
-// (writeStatic), so an adopted repo's own PROMPT.md/README/ADR files
-// survive; only files init itself owns exclusively (the dump, STATE.md, the
-// database) are rewritten. The relative paths writeStatic preserved travel
-// back to the caller so the verb can name them (amendment
-// `init-names-what-it-preserved`).
-func writeScaffold(ctx context.Context, root string, force bool) ([]string, error) {
+// Every file init writes is its own (the dump, STATE.md, the database, the
+// hooks, the ignore file), so each is rewritten on --force and nothing of
+// an adopter's is read or preserved: the never-overwrite rule of amendment
+// `init-names-what-it-preserved` now governs the adoption stages that write
+// into adopter-owned files (§9), and init's `preserved` list is empty by
+// construction.
+func writeScaffold(ctx context.Context, root string, force bool) error {
 	hasDB, err := guardExisting(filepath.Join(root, instanceDir), force)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if err := makeDirs(root); err != nil {
-		return nil, err
+		return err
 	}
 	if err := buildOrRefresh(ctx, root, hasDB); err != nil {
-		return nil, err
-	}
-	preserved, err := writeStatic(root)
-	if err != nil {
-		return nil, err
+		return err
 	}
 	if err := writeHooks(root); err != nil {
-		return nil, err
+		return err
 	}
-	if err := writeIgnoreFile(root); err != nil {
-		return nil, err
-	}
-	return preserved, nil
+	return writeIgnoreFile(root)
 }
 
 // guardExisting enforces the non-destructive contract and reports whether a
@@ -160,10 +128,9 @@ var hookFiles = []struct{ tmpl, name string }{
 }
 
 // writeHooks writes the pre-commit and post-commit scripts executable,
-// under the selftracked-owned .selftracked/hooks/. Unlike the generated
-// docs (writeStatic), these are always rewritten: they live in
-// selftracked's own namespace, never an adopter's, so a refresh keeps them
-// current rather than preserving a stale copy.
+// under the selftracked-owned .selftracked/hooks/. They are always
+// rewritten: they live in selftracked's own namespace, never an adopter's,
+// so a refresh keeps them current rather than preserving a stale copy.
 func writeHooks(root string) error {
 	for _, h := range hookFiles {
 		content, err := templates.ReadFile(h.tmpl)
@@ -190,10 +157,10 @@ func exists(path string) bool {
 	return err == nil
 }
 
-// makeDirs creates the instance dir, every seeded root, and the .claude
-// subdirectories.
+// makeDirs creates the instance dir, the hooks dir and every seeded root —
+// all of them under the instance.
 func makeDirs(root string) error {
-	fixed := []string{instanceDir, hooksDir, ".claude/rules", ".claude/skills/selftracked"}
+	fixed := []string{instanceDir, hooksDir}
 	dirs := make([]string, 0, len(fixed)+len(defaultRoots))
 	dirs = append(dirs, fixed...)
 	for _, r := range defaultRoots {
@@ -311,91 +278,6 @@ func seedPathDictionary(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("init: commit seed: %w", err)
 	}
 	return nil
-}
-
-// writeStatic writes every generated document, skipping any target that
-// already exists. init cannot tell an adopter's own PROMPT.md / README /
-// ADR template from a stale selftracked copy, so it never overwrites one —
-// a generated doc is authored once, and refreshing it is a delete-and-init
-// the owner performs deliberately. Only the files init owns exclusively
-// (the dump, STATE.md, the DB) are rewritten on --force. It returns the
-// relative paths it preserved, in staticFiles order, so the verb can name
-// them (amendment `init-names-what-it-preserved`).
-func writeStatic(root string) ([]string, error) {
-	var preserved []string
-	for _, f := range staticFiles {
-		target := filepath.Join(root, f.target)
-		if exists(target) {
-			preserved = append(preserved, f.target)
-			continue // never clobber an existing file
-		}
-		content, err := templates.ReadFile(f.tmpl)
-		if err != nil {
-			return nil, fmt.Errorf("init: read template %s: %w", f.tmpl, err)
-		}
-		if err := writeAt(target, content); err != nil {
-			return nil, err
-		}
-	}
-	return preserved, nil
-}
-
-// preservedNotice is the one line init adds when the never-overwrite rule
-// fired: it names every relative path the run left alone, on `paths set`'s
-// warn contract — same stream, exit 0, the run still succeeded. When
-// .claude/settings.json is among them the notice carries the settings
-// recipe too, because that skip is the one with a silent consequence.
-func preservedNotice(preserved []string) string {
-	notice := "preserved existing files (never overwritten): " + strings.Join(preserved, ", ")
-	if slices.Contains(preserved, settingsTarget) {
-		notice += "\n" + settingsRecipe()
-	}
-	return notice
-}
-
-// settingsRecipe is the detect-and-advise text for an incumbent
-// .claude/settings.json — chainingRecipe's posture applied to the one
-// integration surface init used to skip silently. It states the
-// consequence (no SessionStart hook, so `prime` never reaches the agent's
-// context) and prints the SessionStart entry to add to the incumbent file's
-// `hooks` object, rendered from the SAME embedded template a clean init
-// installs: the printed recipe is derived from those bytes, so it cannot
-// drift from what the installation would have written.
-func settingsRecipe() string {
-	consequence := settingsTarget + " existed and was preserved: the SessionStart hook was NOT installed,\n" +
-		"so strk prime will not reach the agent's context at session start."
-	// Every early return below is the degrade path — unreachable for a
-	// well-formed build, since the template is embedded and
-	// TestPreservedNoticeCarriesTheSettingsRecipe pins its shape. If it
-	// ever fails to parse, the consequence is still the load-bearing half
-	// of the notice: the adopter learns the hook is missing and can copy
-	// the entry out of the template itself, so degrading to those two
-	// lines loses advice, never the warning.
-	raw, err := templates.ReadFile(settingsTemplate)
-	if err != nil {
-		return consequence
-	}
-	var doc struct {
-		Hooks map[string]json.RawMessage `json:"hooks"`
-	}
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return consequence
-	}
-	// The SessionStart MEMBER is printed, never the enclosing "hooks"
-	// object: a literal paste of a second top-level "hooks" key is
-	// resolved by most JSON tooling in favour of the last occurrence,
-	// silently discarding the hooks the adopter already had.
-	member, ok := doc.Hooks["SessionStart"]
-	if !ok {
-		return consequence
-	}
-	var indented bytes.Buffer
-	if err := json.Indent(&indented, member, "    ", "  "); err != nil {
-		return consequence
-	}
-	return consequence + "\n" +
-		`Add this entry to the "hooks" object of ` + settingsTarget + ` (create "hooks" if it is absent):` + "\n" +
-		`    "SessionStart": ` + indented.String()
 }
 
 // IgnoreFile is the instance's ignore file, relative to the repository

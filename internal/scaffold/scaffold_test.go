@@ -3,14 +3,11 @@ package scaffold
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"reflect"
-	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -33,7 +30,7 @@ const dbFileRel = ".selftracked/db.sqlite"
 // regenerates them FROM the code (never hand-edit them to match).
 func TestInitGolden(t *testing.T) {
 	root := t.TempDir()
-	if _, err := writeScaffold(context.Background(), root, false); err != nil {
+	if err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
 	got := walkFiles(t, root)
@@ -143,7 +140,7 @@ func assertNoOrphanGoldens(t *testing.T, got []string) {
 func TestInitSeedsMetaAndPaths(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if _, err := writeScaffold(context.Background(), root, false); err != nil {
+	if err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
 	db, err := schema.Open(filepath.Join(root, instanceDir, dbFile))
@@ -191,6 +188,30 @@ func TestInitSeedsMetaAndPaths(t *testing.T) {
 			t.Errorf("class %s: seeded=%v (present=%v), want ephemeral=%d", class, got, ok, eph)
 		}
 	}
+	// Every seeded root lies under the instance (§9 stage 4, amendment
+	// `the-tracker-arrives-as-a-plugin`: init writes inside .selftracked/
+	// and nothing else) and exists on disk, so a fresh verify is green on
+	// R2 without a directory in the adopter's tree.
+	roots, err := db.Query(`SELECT class, root FROM path_dictionary`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = roots.Close() }()
+	for roots.Next() {
+		var class, dir string
+		if err := roots.Scan(&class, &dir); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasPrefix(dir, instanceDir+"/") {
+			t.Errorf("class %s: root %q lies outside %s/", class, dir, instanceDir)
+		}
+		if fi, err := os.Stat(filepath.Join(root, filepath.FromSlash(dir))); err != nil || !fi.IsDir() {
+			t.Errorf("class %s: root %q was not created (%v)", class, dir, err)
+		}
+	}
+	if err := roots.Err(); err != nil {
+		t.Fatal(err)
+	}
 	for _, optIn := range []string{"runbook", "guide", "rfc", "src", "external"} {
 		if _, present := seeded[optIn]; present {
 			t.Errorf("opt-in class %q must NOT be pre-registered (INV-404)", optIn)
@@ -206,16 +227,16 @@ func TestInitForcePreservesData(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	ctx := context.Background()
-	if _, err := writeScaffold(ctx, root, false); err != nil {
+	if err := writeScaffold(ctx, root, false); err != nil {
 		t.Fatal(err)
 	}
 	execOn(t, root, `INSERT INTO tasks (title, status, created_at, updated_at) VALUES ('keep me','OPEN','d','d')`)
 
 	var ee *existsError
-	if _, err := writeScaffold(ctx, root, false); !errors.As(err, &ee) {
+	if err := writeScaffold(ctx, root, false); !errors.As(err, &ee) {
 		t.Fatalf("second init without --force must refuse with existsError, got %v", err)
 	}
-	if _, err := writeScaffold(ctx, root, true); err != nil {
+	if err := writeScaffold(ctx, root, true); err != nil {
 		t.Fatalf("second init with --force must succeed, got %v", err)
 	}
 	if n := countTasks(t, root, "keep me"); n != 1 {
@@ -236,10 +257,10 @@ func TestInitRefusesOnClone(t *testing.T) {
 	writeFile(t, root, filepath.Join(instanceDir, dumpFile), tracked)
 
 	var ce *cloneError
-	if _, err := writeScaffold(context.Background(), root, false); !errors.As(err, &ce) {
+	if err := writeScaffold(context.Background(), root, false); !errors.As(err, &ce) {
 		t.Fatalf("init on a clone must refuse with cloneError, got %v", err)
 	}
-	if _, err := writeScaffold(context.Background(), root, true); !errors.As(err, &ce) {
+	if err := writeScaffold(context.Background(), root, true); !errors.As(err, &ce) {
 		t.Fatalf("--force must NOT override the clone guard, got %v", err)
 	}
 	if got := readFile(t, root, filepath.Join(instanceDir, dumpFile)); got != tracked {
@@ -274,8 +295,11 @@ func countTasks(t *testing.T, root, title string) int {
 	return n
 }
 
-// TestInitDoesNotClobberAdopterFiles covers the adoption posture: an
-// existing AGENTS.md / .claude settings and a populated .gitignore survive.
+// TestInitDoesNotClobberAdopterFiles covers the adoption posture: init
+// writes inside .selftracked/ and nothing else (§9, amendment
+// `the-tracker-arrives-as-a-plugin`), so an adopter's AGENTS.md, Claude
+// settings and root .gitignore survive untouched, and the documents the
+// pre-plugin scaffold used to write never appear.
 func TestInitDoesNotClobberAdopterFiles(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -285,15 +309,8 @@ func TestInitDoesNotClobberAdopterFiles(t *testing.T) {
 	}
 	writeFile(t, root, ".claude/settings.json", "{\"mine\":true}\n")
 	writeFile(t, root, ".gitignore", "node_modules/\n")
-	preserved, err := writeScaffold(context.Background(), root, false)
-	if err != nil {
+	if err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
-	}
-	// The rule firing is reported, not just obeyed (amendment
-	// `init-names-what-it-preserved`): the two planted targets come back in
-	// staticFiles order, and nothing else does.
-	if want := []string{agentsTarget, settingsTarget}; !slices.Equal(preserved, want) {
-		t.Fatalf("preserved list = %q, want %q", preserved, want)
 	}
 	if got := readFile(t, root, "AGENTS.md"); got != "MY OWN AGENTS FILE\n" {
 		t.Fatalf("init clobbered the adopter's AGENTS.md: %q", got)
@@ -316,18 +333,23 @@ func TestInitDoesNotClobberAdopterFiles(t *testing.T) {
 	if got := readFile(t, root, IgnoreFile); got != string(tmpl) {
 		t.Fatalf("%s is not the template, byte for byte:\n%q", IgnoreFile, got)
 	}
+	// The pre-plugin scaffold's documents are not written: the contract,
+	// the skill, the rule and the settings ship in the plugin, the class
+	// READMEs and the ADR template are offered by the layout stage.
+	for _, rel := range []string{
+		"PROMPT.md", ".claude/rules/selftracked.md", ".claude/skills/selftracked/SKILL.md",
+		"docs", "work",
+	} {
+		if _, err := os.Stat(filepath.Join(root, rel)); !os.IsNotExist(err) {
+			t.Errorf("init wrote %s outside the instance (stat err = %v)", rel, err)
+		}
+	}
 	// The instance's file is the tool's own, as the hooks are: a forced
 	// init writes it whole again, so a hand edit does not survive, and the
-	// root file stays untouched on that path too. By now every generated
-	// document exists, so --force preserves them all — the rule is the same
-	// rule on both paths.
+	// root file stays untouched on that path too.
 	writeFile(t, root, IgnoreFile, "hand edit\n")
-	again2, err := writeScaffold(context.Background(), root, true)
-	if err != nil {
+	if err := writeScaffold(context.Background(), root, true); err != nil {
 		t.Fatal(err)
-	}
-	if len(again2) != len(staticFiles) {
-		t.Fatalf("forced re-init preserved %d of %d generated documents: %q", len(again2), len(staticFiles), again2)
 	}
 	if got := readFile(t, root, IgnoreFile); got != string(tmpl) {
 		t.Fatalf("forced re-init did not rewrite %s whole: %q", IgnoreFile, got)
@@ -342,7 +364,7 @@ func TestInitDoesNotClobberAdopterFiles(t *testing.T) {
 func TestInitWritesNoRootIgnoreFile(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if _, err := writeScaffold(context.Background(), root, false); err != nil {
+	if err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(root, ".gitignore")); !os.IsNotExist(err) {
@@ -376,7 +398,7 @@ func TestPrivacyContentPublishesToDumpAndState(t *testing.T) {
 	t.Parallel()
 	const secret = "/Users/someone/private/notes.md"
 	root := t.TempDir()
-	if _, err := writeScaffold(context.Background(), root, false); err != nil {
+	if err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
 	const insTask = `INSERT INTO tasks (title, status, created_at, updated_at) VALUES (?, 'OPEN', 'd', 'd')`
@@ -384,7 +406,7 @@ func TestPrivacyContentPublishesToDumpAndState(t *testing.T) {
 	execOn(t, root, insTask, "see "+secret)
 	execOn(t, root, insEvent, "ref "+secret)
 	// Refresh the derived surfaces from the DB.
-	if _, err := writeScaffold(context.Background(), root, true); err != nil {
+	if err := writeScaffold(context.Background(), root, true); err != nil {
 		t.Fatal(err)
 	}
 	if dump := readFile(t, root, filepath.Join(instanceDir, dumpFile)); !strings.Contains(dump, secret) {
@@ -404,7 +426,7 @@ func TestPrivacyContentPublishesToDumpAndState(t *testing.T) {
 func TestTaskStoryCorrelationIsSchematic(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if _, err := writeScaffold(context.Background(), root, false); err != nil {
+	if err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
 	db, err := schema.Open(filepath.Join(root, instanceDir, dbFile))
@@ -463,95 +485,21 @@ func TestNoConfigFileReader(t *testing.T) {
 	}
 }
 
-// TestInitOnAFreshRepoPreservesNothing is the quiet run (TC-SCAF-52): with
-// no generated document present there is nothing to name, so the list init
-// hands back is empty and the verb prints no extra line.
-func TestInitOnAFreshRepoPreservesNothing(t *testing.T) {
+// TestInitWritesInsideTheInstanceOnly is §9 stage 4 as a walk: after a
+// fresh init every file under the repository root lies inside
+// .selftracked/, bar STATE.md, which stays at the root until the resolver of
+// task #423 lands. A new write outside the instance fails here by name.
+func TestInitWritesInsideTheInstanceOnly(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	preserved, err := writeScaffold(context.Background(), root, false)
-	if err != nil {
+	if err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
-	if len(preserved) != 0 {
-		t.Fatalf("a fresh init preserved %q; nothing existed to preserve", preserved)
-	}
-}
-
-// TestPreservedNoticeNamesEveryPath is TC-SCAF-49: the notice names every
-// preserved path and stays a plain one-liner when the settings file is not
-// among them — the consequence text belongs to that one skip only.
-func TestPreservedNoticeNamesEveryPath(t *testing.T) {
-	t.Parallel()
-	got := preservedNotice([]string{agentsTarget, workReadme})
-	for _, want := range []string{agentsTarget, workReadme} {
-		if !strings.Contains(got, want) {
-			t.Errorf("the notice does not name %q:\n%s", want, got)
+	for _, rel := range walkFiles(t, root) {
+		if rel == stateFile || strings.HasPrefix(rel, instanceDir+"/") {
+			continue
 		}
-	}
-	if strings.Contains(got, "SessionStart") {
-		t.Errorf("the notice carries the settings consequence with no settings file preserved:\n%s", got)
-	}
-	if strings.Count(got, "\n") != 0 {
-		t.Errorf("the notice is not a single line:\n%s", got)
-	}
-}
-
-// TestPreservedNoticeCarriesTheSettingsRecipe is TC-SCAF-50: when
-// .claude/settings.json is preserved the notice states the consequence and
-// prints the SessionStart entry to add — and that entry is the template's own
-// `hooks.SessionStart` value, so the printed recipe cannot drift from what a
-// clean init would have installed.
-func TestPreservedNoticeCarriesTheSettingsRecipe(t *testing.T) {
-	t.Parallel()
-	got := preservedNotice([]string{agentsTarget, settingsTarget})
-	for _, want := range []string{
-		"SessionStart hook was NOT installed",
-		"prime will not reach",
-		settingsTarget,
-		`Add this entry to the "hooks" object of `,
-		`    "SessionStart": `,
-	} {
-		if !strings.Contains(got, want) {
-			t.Fatalf("the notice is missing %q:\n%s", want, got)
-		}
-	}
-
-	// What is printed is the SessionStart MEMBER, so a literal paste adds no
-	// second top-level "hooks" key — which JSON tooling resolves by keeping
-	// the last occurrence, discarding the adopter's own hooks entries.
-	_, obj, ok := strings.Cut(got, `    "SessionStart": `)
-	if !ok {
-		t.Fatalf("no SessionStart entry in the notice:\n%s", got)
-	}
-	var printed any
-	if err := json.Unmarshal([]byte(obj), &printed); err != nil {
-		t.Fatalf("the printed SessionStart entry is not valid JSON (%v):\n%s", err, obj)
-	}
-	if top, isObject := printed.(map[string]any); isObject {
-		if _, carriesHooks := top["hooks"]; carriesHooks {
-			t.Errorf("the printed entry carries a top-level \"hooks\" key; pasting it shadows the incumbent one:\n%s", obj)
-		}
-	}
-	// The printed entry, parsed back, must equal the template's own.
-	raw, err := os.ReadFile(filepath.Join("templates", "claude_settings.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var tmpl struct {
-		Hooks struct {
-			SessionStart json.RawMessage `json:"SessionStart"` //nolint:tagliatelle // Claude Code's key is PascalCase, not ours
-		} `json:"hooks"`
-	}
-	if err := json.Unmarshal(raw, &tmpl); err != nil {
-		t.Fatal(err)
-	}
-	var want any
-	if err := json.Unmarshal(tmpl.Hooks.SessionStart, &want); err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(printed, want) {
-		t.Errorf("the printed SessionStart entry differs from the template's:\ngot  %#v\nwant %#v", printed, want)
+		t.Errorf("init wrote %s outside %s/", rel, instanceDir)
 	}
 }
 
@@ -568,29 +516,10 @@ func initOutput(t *testing.T, dir string, jsonMode bool) string {
 	return out.String()
 }
 
-// TestInitJSONNamesThePreservedSettingsFile is TC-SCAF-51's populated half:
-// the machine arm carries the same fact the text arm warns about.
-func TestInitJSONNamesThePreservedSettingsFile(t *testing.T) {
-	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, ".claude"), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	writeFile(t, root, settingsTarget, "{\"mine\":true}\n")
-	var doc struct {
-		Preserved []string `json:"preserved"`
-	}
-	out := initOutput(t, root, true)
-	if err := json.Unmarshal([]byte(out), &doc); err != nil {
-		t.Fatalf("init --json emitted invalid JSON (%v):\n%s", err, out)
-	}
-	if want := []string{settingsTarget}; !slices.Equal(doc.Preserved, want) {
-		t.Errorf("preserved = %q, want %q", doc.Preserved, want)
-	}
-}
-
-// TestInitJSONPreservedIsAnEmptyArray is TC-SCAF-51's quiet half: the field
-// is always present and is an empty array, never null — a consumer indexes
-// it without a nil branch.
+// TestInitJSONPreservedIsAnEmptyArray is TC-SCAF-51: the field is always
+// present and is an empty array, never null — a consumer indexes it without
+// a nil branch — and, since the narrowed init writes into no adopter-owned
+// file, it is empty on every run.
 func TestInitJSONPreservedIsAnEmptyArray(t *testing.T) {
 	out := initOutput(t, t.TempDir(), true)
 	if !strings.Contains(strings.ReplaceAll(out, " ", ""), `"preserved":[]`) {
@@ -598,8 +527,9 @@ func TestInitJSONPreservedIsAnEmptyArray(t *testing.T) {
 	}
 }
 
-// TestInitTextQuietRunPrintsNoPreservedLine is TC-SCAF-52 at the verb: with
-// nothing preserved the output keeps its pre-amendment shape.
+// TestInitTextQuietRunPrintsNoPreservedLine is TC-SCAF-52 at the verb: the
+// output is the two lines init always printed and no preserved line, which
+// the narrowed init never has a reason to print.
 func TestInitTextQuietRunPrintsNoPreservedLine(t *testing.T) {
 	out := initOutput(t, t.TempDir(), false)
 	if strings.Contains(out, "preserved") {
@@ -614,20 +544,5 @@ func TestInitTextQuietRunPrintsNoPreservedLine(t *testing.T) {
 		hookActivation(context.Background(), ".") + "\n"
 	if out != want {
 		t.Errorf("the quiet run's stdout is not byte-identical to its pre-amendment shape:\ngot  %q\nwant %q", out, want)
-	}
-}
-
-// TestInitTextNamesThePreservedFile is TC-SCAF-49 at the verb: one planted
-// document, one additional line naming it, on the same stream and exit 0.
-func TestInitTextNamesThePreservedFile(t *testing.T) {
-	root := t.TempDir()
-	writeFile(t, root, agentsTarget, "MY OWN AGENTS FILE\n")
-	out := initOutput(t, root, false)
-	want := "preserved existing files (never overwritten): " + agentsTarget
-	if !strings.Contains(out, want) {
-		t.Errorf("stdout does not carry %q:\n%s", want, out)
-	}
-	if strings.Contains(out, "SessionStart") {
-		t.Errorf("the settings consequence printed with no settings file preserved:\n%s", out)
 	}
 }

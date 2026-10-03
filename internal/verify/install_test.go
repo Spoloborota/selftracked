@@ -373,7 +373,19 @@ func TestR18PredicatePerKey(t *testing.T) {
 			corroborate: func(h *harness) { writeRepoFile(h, "AGENTS.md", "# selftracked\n") },
 		},
 		{
+			// The path-scoped entry the adoption skill's settings stage
+			// writes (§9 stage 7) — the preferred spelling.
 			name: "sql denial", key: "adopt.sql_denial", value: "settings",
+			want: ".claude/settings.json",
+			corroborate: func(h *harness) {
+				writeRepoFile(h, ".claude/settings.json", `{"permissions":{"deny":["Bash(sqlite3 *.selftracked/*)"]}}`)
+			},
+		},
+		{
+			// The unscoped entry the pre-plugin scaffold's template carried:
+			// a settings file written by that scaffold still satisfies the
+			// record it made.
+			name: "sql denial, scaffold-era spelling", key: "adopt.sql_denial", value: "settings",
 			want: ".claude/settings.json",
 			corroborate: func(h *harness) {
 				writeRepoFile(h, ".claude/settings.json", `{"permissions":{"deny":["Bash(sqlite3:*)"]}}`)

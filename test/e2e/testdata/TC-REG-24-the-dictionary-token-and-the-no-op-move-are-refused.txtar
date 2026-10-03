@@ -33,7 +33,7 @@ exec git init
 expectexit 0 strk init
 
 # The seed this scenario keeps watch on, and the empty trail it starts from.
-grep -count=1 'INSERT INTO path_dictionary \(class, scope, root, ephemeral, note\) VALUES \(''research'', '''', ''docs/research'', 0, ''''\);' .selftracked/dump.sql
+grep -count=1 'INSERT INTO path_dictionary \(class, scope, root, ephemeral, note\) VALUES \(''research'', '''', ''.selftracked/docs/research'', 0, ''''\);' .selftracked/dump.sql
 ! grep 'INSERT INTO events' .selftracked/dump.sql
 
 # (1) An empty-but-present scope is refused, and the seeded default row it
@@ -41,13 +41,13 @@ grep -count=1 'INSERT INTO path_dictionary \(class, scope, root, ephemeral, note
 expectexit 1 strk paths set 'research@' work/moved
 stderr '"code":"usage"'
 stderr 'research@'
-grep -count=1 'VALUES \(''research'', '''', ''docs/research'', 0, ''''\);' .selftracked/dump.sql
+grep -count=1 'VALUES \(''research'', '''', ''.selftracked/docs/research'', 0, ''''\);' .selftracked/dump.sql
 ! grep 'INSERT INTO events' .selftracked/dump.sql
 
 # The move door reads the same token through the same gate.
 expectexit 1 strk paths move 'research@' docs/elsewhere
 stderr '"code":"usage"'
-grep -count=1 'VALUES \(''research'', '''', ''docs/research'', 0, ''''\);' .selftracked/dump.sql
+grep -count=1 'VALUES \(''research'', '''', ''.selftracked/docs/research'', 0, ''''\);' .selftracked/dump.sql
 
 # (2) A colon inside the scope is refused: no row, no event.
 expectexit 1 strk paths set 'cls@a:b' work
@@ -57,10 +57,10 @@ stderr '"code":"usage"'
 
 # (3) The move to the root the row already holds: the same refusal with and
 # without `--with-files`, and no self-referential event either way.
-expectexit 1 strk paths move research docs/research
+expectexit 1 strk paths move research .selftracked/docs/research
 stderr '"code":"exists"'
 stderr 'research'
-expectexit 1 strk paths move research docs/research --with-files
+expectexit 1 strk paths move research .selftracked/docs/research --with-files
 stderr '"code":"exists"'
 ! grep 'INSERT INTO events' .selftracked/dump.sql
 

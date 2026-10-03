@@ -382,7 +382,7 @@ if [ "$status" -ne 0 ]; then
 $out"
 fi
 if ! printf '%s\n' "$out" |
-  grep -qxF "check-settings-fence: $count guarded members identical across their three copies"; then
+  grep -qxF "check-settings-fence: $count guarded members identical across their copies"; then
   fail "the gate went green without naming the $count guarded members:
 $out"
 fi
@@ -391,7 +391,7 @@ fi
 # substring rather than a whole line: the note's own lines carry an em dash
 # and a section sign, and a case glob compares bytes in every locale.
 case "$out" in
-*"NOT compared"*".claude/settings.json"*"permissions"*) ;;
+*"NOT compared"*".claude/settings.json"*"PreToolUse"*"permissions"*) ;;
 *) fail "the gate must name this repository's own settings file and the permissions object as not compared; it printed:
 $out" ;;
 esac
@@ -426,7 +426,9 @@ $out"
     fail "the gate reported drift in $doc without naming the planted byte:
 $out"
   fi
-  if ! printf '%s\n' "$out" |
+  # The third-copy line names a file not already in the report, so a row
+  # whose two file columns are one file carries none.
+  if [ "$template" != "$golden" ] && ! printf '%s\n' "$out" |
     grep -qxF "  the third copy is $golden"; then
     fail "the gate reported drift in $doc without naming the third copy:
 $out"
@@ -644,4 +646,4 @@ done <<ROWS
 $rows
 ROWS
 
-echo "check-settings-fence-fixture: identity exits 0 across three indentations and two object orders and names its rows; a one-byte difference in the document's member value, the same difference in the golden's, an absent lead-in marker, a doubled lead-in marker, a marker not followed by a fence, an unclosed fence, an undecodable body, an undecodable template, an undecodable golden, the member absent from each of the three copies and each of the three files missing in turn each exit non-zero naming the failure, on each of the $count guarded rows"
+echo "check-settings-fence-fixture: identity exits 0 across three indentations and two object orders and names its rows; a one-byte difference in the document's member value, the same difference in the other copy's, an absent lead-in marker, a doubled lead-in marker, a marker not followed by a fence, an unclosed fence, an undecodable body, an undecodable template, an undecodable golden, the member absent from each of the three copies and each of the three files missing in turn each exit non-zero naming the failure, on each of the $count guarded rows"

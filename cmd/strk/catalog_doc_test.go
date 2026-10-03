@@ -3,7 +3,6 @@ package main
 import (
 	"flag"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -13,15 +12,15 @@ import (
 	"github.com/Spoloborota/selftracked/internal/cli"
 )
 
-// TestGeneratedPromptListsEveryVerb keeps the generated PROMPT.md honest
+// TestGeneratedPromptListsEveryVerb keeps the plugin's agent contract honest
 // about the closed verb set. The catalog there is prose, so it drifts
 // silently as stages add verbs — the pre-publication audit found `gate` and
 // `import` missing from it, in a file every adopter reads as authoritative.
-// Comparing the generated file against the registry the binary actually
+// Comparing the shipped text against the registry the binary actually
 // installs is what stops the next omission.
 func TestGeneratedPromptListsEveryVerb(t *testing.T) {
 	for name, text := range contractCopies(t) {
-		_, catalog := generatedPrompt(t)
+		catalog := shippedCatalog(t)
 		var missing []string
 		for _, v := range catalog {
 			// A verb may appear bare (`prime`) or opening a signature
@@ -38,25 +37,22 @@ func TestGeneratedPromptListsEveryVerb(t *testing.T) {
 }
 
 // pluginReference is the plugin's copy of the agent contract, relative to
-// this package's directory: the copy an adopter of the plugin reads (spec
-// §9, "the agent contract"; amendment the-tracker-arrives-as-a-plugin).
+// this package's directory: the one copy this repository ships since the
+// scaffold retired its generated PROMPT.md (spec §9, "the agent contract";
+// amendment the-tracker-arrives-as-a-plugin).
 const pluginReference = "../../plugin/skills/selftracked/references/PROMPT.md"
 
 // contractCopies returns every copy of the agent contract this repository
-// ships, by name: the scaffold's generated PROMPT.md (until the scaffold
-// retires it) and the plugin's reference document. Both are held to the
-// registry: a verb missing from either is the omission the pre-publication
-// audit found once. The plugin copy is read BEFORE generatedPrompt chdirs
-// into its temp dir, so the relative path resolves from the package.
+// ships, by name — one today, the map kept so a second copy is one more
+// entry held to the same registry. A verb missing from it is the omission
+// the pre-publication audit found once.
 func contractCopies(t *testing.T) map[string]string {
 	t.Helper()
 	data, err := os.ReadFile(pluginReference)
 	if err != nil {
 		t.Fatalf("the plugin's reference copy of the contract is unreadable: %v", err)
 	}
-	generated, _ := generatedPrompt(t)
 	return map[string]string{
-		"the generated PROMPT.md":           generated,
 		"the plugin's references/PROMPT.md": string(data),
 	}
 }
@@ -90,7 +86,7 @@ func TestGeneratedPromptListsEverySubAndFlag(t *testing.T) {
 
 func checkSubsAndFlags(t *testing.T, name, text string) {
 	t.Helper()
-	_, catalog := generatedPrompt(t)
+	catalog := shippedCatalog(t)
 
 	// A span is found from its opening: a backtick, the command, then a
 	// space or the closing backtick. Pairing every backtick of the document
@@ -151,32 +147,20 @@ func checkSubsAndFlags(t *testing.T, name, text string) {
 	}
 }
 
-// generatedPrompt runs `init` in a scratch directory with the catalog run()
-// installs and hands back the PROMPT.md it wrote beside that catalog — a
-// verb absent from it does not exist.
-func generatedPrompt(t *testing.T) (string, []cli.Verb) {
+// shippedCatalog is the verb set the binary installs — a verb absent from
+// it does not exist.
+func shippedCatalog(t *testing.T) []cli.Verb {
 	t.Helper()
-	dir := t.TempDir()
-	t.Chdir(dir)
-
 	catalog := shipped.Verbs()
-
+	// Registering proves the catalog the text is held to is the one the
+	// binary installs: a verb the registry refuses is not a shipped verb.
 	reg := &cli.Registry{}
 	for _, v := range catalog {
 		if err := reg.Register(v); err != nil {
 			t.Fatal(err)
 		}
 	}
-	env := &cli.Env{Stdout: &discard{}, Stderr: &discard{}}
-	if code := cli.Run(reg, env, []string{"init"}); code != 0 {
-		t.Fatalf("init exited %d", code)
-	}
-
-	prompt, err := os.ReadFile(filepath.Join(dir, "PROMPT.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(prompt), catalog
+	return catalog
 }
 
 type discard struct{}

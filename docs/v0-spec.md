@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.168 — for owner review.**
+Status: **DRAFT, revision 3.169 — for owner review.**
 
 ## Revision history
 
@@ -1902,7 +1902,14 @@ version gate, exact in both directions, wide, with the unstamped rule, the
 agent-facing refusal, the one-command dispatcher and the accepted terminal
 and git-hook gap (`the-plugin-pins-the-binary-it-was-released-with`, §11,
 §11.1, §11.4, §11.5, §16; epic `plugin-implementation`, story S3)
-(rev 3.168) → this revision.
+(rev 3.168) → `init` narrows to the instance: R18 takes the raw-SQL deny
+entry in either spelling, the path-scoped one preferred; §11.4 and §16's
+settings-fence step name the plugin's `hooks.json` as the only copy of the
+quoted members, the scaffold's settings template and golden having
+retired; §16's drift step names the instance's ignore file as the one
+installed file it leaves unguarded (`init-narrows-to-the-instance`, §7,
+§11.4, §16; epic `plugin-implementation`, story S3, task **#383**)
+(rev 3.169) → this revision.
 
 ## Markers and provenance
 
@@ -3411,7 +3418,7 @@ Stage 1:
 | R15 | Advisory: pending `.selftracked/skip-pending` marker (unconverted gate skip) |
 | R16 | Advisory: a CLOSED epic no longer satisfies the conditions it was closed on — a non-terminal story, a task in OPEN/IN-REVIEW/NEEDS-TRIAGE homed to it, or a criterion with stored `met = 0`. Scoped to epics THIS tracker closed (an `epic` event carrying the close stamp): one that arrived CLOSED through `import` never passed the gate, so there is no claim to re-check. It re-executes nothing — `met` is read as stored, because reusing close condition (3)'s engine would run repo-state shell commands inside `verify`, which its read-only connection forbids and whose execution surface `verify` must not own (amendment `terminal-epic-conditions-stay-true`). **Every finding names its repair** (amendment `r16-reports-only-what-a-verb-can-clear`): the homed task → `edit <id> --detach` or set it terminal; the non-terminal story → `story dissolve <slug> <sid> --why …`, the carve-out §6.4 opens for exactly this; the unmet criterion → **no verb writes that state** on a verb-closed epic (`criteria add`/`met`/`edit` refuse, `criteria check` is report-only, `import` refuses to re-declare an existing epic), so the clause is a raw-SQL signature of R12's family and says so. The condition's **ordinary producer is a repeat or delta `import`** (amendment `guide-documents-the-format-and-the-remote`): a corpus that omits an epic from its `epics` list and merely references the slug from a story or a task inserts those children under an epic a verb has closed (a corpus that re-declares the epic is refused `epic-exists`, so the seam is exactly the children-only shape) — and because R16 is **advisory**, the operator's only notice is a line `verify` prints and no commit ever fails on. The migration guide states this where an operator meets it |
 | R17 | Every **stored** value satisfies the write-time text rule it was written under (§8.1): no text column holds a C0 control character or DEL — NUL (`0x00`) is a member of that checked set, and it is deliberately that set and not the wider Unicode `Cc` category, amendment `the-control-character-gate-names-its-set` — **and every text column holds valid UTF-8** (amendment `invalid-utf8-is-refused-at-every-text-door`), and every identifier matches §4's grammar **and** its bound: the epic slug's kebab shape and 64-rune bound, the story id's `S<decimal>` inside the int64 ceiling, the artifact class/scope/relpath and the path-dictionary root inside theirs — **and `epics.created_at`, `tasks.created_at`, `tasks.updated_at`, `worklog.date` and `events.at` are in the one stored timestamp form** (amendments `epics-created-at-is-bounded-and-shaped` and `the-timestamp-form-is-judged-in-every-column-that-holds-it`): the form `now()` writes and the importer normalises to, `2006-01-02T15:04:05Z` — RFC3339 in UTC, a literal `Z`, seconds precision, no fractional part (§5). The judgement is a **parse and a reformat**, not a regexp: Go's seconds element accepts a fractional part the layout does not carry, so the round trip is what rejects a value `time.Parse` tolerates but no verb writes — a fractional second, a numeric offset, a lowercase spelling and a day-only value are each **red**, the finding naming the column in R17's existing message shape. `epics.created_at` was checked first because R10's trigger (b) now anchors on it (amendment `the-idle-clock-starts-when-the-epic-does`): a value no verb could have written silences that trigger for the epic's whole life. The other four are checked because they hold the **same** form from the **same** writer, and a value no verb could have written is R17's subject wherever it is stored — a permanence argument for `events.at` in particular, whose append-only triggers make a stored value final. It is a **shape** check and not a range check — R17 asks whether a verb could have written the value, not whether the value is plausible, so a correctly shaped far-future stamp stays green here and is the **import door's** business instead (§10). **and `epics.close_sweep` is in the one stored day form, or empty** (amendment `close-sweep-is-canonicalized-at-the-door-and-shaped-in-the-store`): the form `epic close` writes and the importer now canonicalizes a corpus value to, `2006-01-02` — a calendar day in UTC, no time part at all. The judgement is the same **parse and reformat** the timestamp clause above uses, against that layout instead. An **empty** value is exempt and the exemption is the schema's, not a tolerance: §5.3's cross-field `CHECK ((close_sweep <> '') = (status = 'CLOSED'))` makes the column empty on every non-CLOSED epic, so an unconditional check would red every BACKLOG epic in existence. A non-empty value in any other form — a full timestamp, a day carrying a zone, a word — is **red**, the finding naming the column in R17's existing message shape. **Every ungated date column is now covered** (amendment `the-timestamp-form-is-judged-in-every-column-that-holds-it`): the five above by this timestamp predicate, and `epics.close_sweep` by the day-only one. No date column in the schema is left outside R17's date-shape check, and the two forms stay two forms on purpose — a timestamp for the five, a calendar day for the sweep — because unifying them is a schema change, not a rule change. **R17's placement is unchanged** by this clause: still red, still in full `verify` and in `--fast`, still **not** in `DBOnly`, so `load` accepts such a dump and the next `verify` — either partition — is what reports it. The rule **fetches raw values in SQL and judges them in Go**: SQL selects each text column, and the verdict is computed by the same predicate family the write-time gate uses — UTF-8 validity first, judged over BYTES because an invalid sequence is no codepoint, then control-set membership, §4's grammar regexp and rune-count bounds, those three rune-wise — so the grammar re-check is the write door's own predicate rather than a second, weaker one. A **pure-SQL** predicate is excluded and the reason is stated so it is not re-invented: on this project's driver SQLite's text functions (`LENGTH`, `GLOB`, `LIKE`, `substr`) treat a stored TEXT value as NUL-terminated, so a value prefixed with `0x00` reads as empty to all of them while the bytes are genuinely stored — a SQL scan would report neither its control bytes nor its length. The same choice closes the story-id tail: the shape is re-checked in Go and not by `ddl.sql`'s `CHECK (id GLOB 'S[0-9]*')`, whose `*` constrains nothing after the first digit. **Red.** Runs in full `verify` **and** in `--fast` — a scan of the text columns — but is **not** in the `DBOnly` set, which is R4's placement exactly (`internal/rules/rules.go:24-29,48-50`) and is load-bearing in both directions: `load` runs `DBOnly` alone (§8.5), and §8.5's door is bounded to grammar and execution posture by ratified decision, so R17 must not enter it; and R1's second conjunct is gated on the `DBOnly` members (amendment `r1s-second-conjunct-gate-is-stated`), whose loader re-run would re-name a precisely named violation as an unhelpful "does not rebuild". **No verb can produce a finding here** — that is the rule's subject, and the R9 precedent it is built on: the state arrived through `load` or through raw SQL. Each finding says so and names the repair **at the source**, per R16's convention that a finding states what can and cannot clear it: re-write the value through its owning verb where one exists; where none does — a slug is permanent (§4) — repair the corpus and re-import, or repair the dump and `load --force`. A tracker that already carries such a value therefore goes **red on its first `verify` after this rule ships**, with the finding stating that no verb wrote it. The finding **bounds and escapes what it quotes**: the offending value is clipped to §11.1's identifier bound and a control byte is rendered as `0x%02x`, never emitted raw — a report that reproduced the flood it detects, or that pushed a control byte into the operator's terminal, would be the defect's second copy |
-| R18 | A recorded **per-repository** `adopt.*` choice is contradicted by the working tree (amendment `verify-gains-an-install-partition-and-the-schema-moves-to-2`). Evidence: the `meta` row, plus the one file its value names — `adopt.gitignore = merged` ⇒ the instance's ignore file, `.selftracked/.gitignore`, carries every entry of the template (amendment `the-ignore-file-lives-in-the-instance`: the repository-root `.gitignore` is not read, and a tracker initialised before that amendment is red here until `init --force` writes the file); `adopt.instruction_host` ⇒ the file its value names exists and carries the selftracked section; `adopt.sql_denial = settings` ⇒ `.claude/settings.json` parses and its `permissions.deny` array holds `Bash(sqlite3:*)`; `adopt.session_delivery = settings_hook` ⇒ that file's `hooks.SessionStart` member exists. **Two keys carry no predicate and R18 never fires on them, stated rather than left to be discovered**: `adopt.binary_channel`, because how a binary was obtained leaves no repository evidence — a lookup from inside the running binary is tautological, and the key exists so the record is complete and the report can print it; and `adopt.hooks_mode`, because its evidence is per-clone and belongs to R11 by the distinction above. Each finding names its repair in the §7 convention: re-run the stage, or record the choice actually made (`config set adopt.<key> …`). **Red in full `verify` and in `--install`; not in `--fast`** — it reads the filesystem, the same reason R2, R3, R5, R11 and R13 sit out of the fast set, so no commit can newly fail on it. It is silent by construction on a tracker that recorded no choice: the empty seed is a claim about nothing, and R18 judges only claims the repository itself made — which is what makes a red here safe, since `verify` never asserts that an installation *should* exist |
+| R18 | A recorded **per-repository** `adopt.*` choice is contradicted by the working tree (amendment `verify-gains-an-install-partition-and-the-schema-moves-to-2`). Evidence: the `meta` row, plus the one file its value names — `adopt.gitignore = merged` ⇒ the instance's ignore file, `.selftracked/.gitignore`, carries every entry of the template (amendment `the-ignore-file-lives-in-the-instance`: the repository-root `.gitignore` is not read, and a tracker initialised before that amendment is red here until `init --force` writes the file); `adopt.instruction_host` ⇒ the file its value names exists and carries the selftracked section; `adopt.sql_denial = settings` ⇒ `.claude/settings.json` parses and its `permissions.deny` array holds the raw-SQL deny entry in either spelling — `Bash(sqlite3 *.selftracked/*)`, the path-scoped form the settings stage writes (§9 stage 7) and the preferred one, or `Bash(sqlite3:*)`, which a settings file the pre-plugin scaffold wrote still carries (amendment `init-narrows-to-the-instance`: either satisfies the record, and the finding names the preferred form); `adopt.session_delivery = settings_hook` ⇒ that file's `hooks.SessionStart` member exists. **Two keys carry no predicate and R18 never fires on them, stated rather than left to be discovered**: `adopt.binary_channel`, because how a binary was obtained leaves no repository evidence — a lookup from inside the running binary is tautological, and the key exists so the record is complete and the report can print it; and `adopt.hooks_mode`, because its evidence is per-clone and belongs to R11 by the distinction above. Each finding names its repair in the §7 convention: re-run the stage, or record the choice actually made (`config set adopt.<key> …`). **Red in full `verify` and in `--install`; not in `--fast`** — it reads the filesystem, the same reason R2, R3, R5, R11 and R13 sit out of the fast set, so no commit can newly fail on it. It is silent by construction on a tracker that recorded no choice: the empty seed is a claim about nothing, and R18 judges only claims the repository itself made — which is what makes a red here safe, since `verify` never asserts that an installation *should* exist |
 | R19 | The adoption record is **incomplete**: a key of the closed `adopt.*` set still holds the empty seed (amendment `verify-gains-an-install-partition-and-the-schema-moves-to-2`). Evidence: the `meta` rows alone — no filesystem, no git. **Red in `--install` only**: it is not run in full `verify` and is not in `--fast`, because "no adoption stage has run here" is the ordinary state of a repository that installed the tool the plain way, and reporting it outside the partition that asks about installation would make every such tracker permanently red for a true statement nobody asked for. Inside `--install` it is the partition's primary verdict, and it takes precedence over R18 on the same key: an unrecorded choice is reported as unrecorded, never as contradicted. The rule's element list is **the key set and not a rule-id list**, which is the whole reason two ids cover six elements and a later adoption stage costs a key and a predicate rather than a rule and a fixture |
 
 Every rule ships with a red fixture; a gate that cannot fail is decoration.
@@ -5183,11 +5190,13 @@ out-of-scope work; never answer PO questions.
 ```
 
 **Two hooks tie a journal record to its agent and turn** (amendment
-`the-journal-record-carries-correlation`; story S8). The settings
-template carries both as quoted; the plugin carries the PermissionRequest
-member as quoted and runs the PreToolUse handler from §11.5's dispatcher,
-after the gate, with the same input, the same output and the same exit 0
-on any fault. Both are inert until **the switch** is on:
+`the-journal-record-carries-correlation`; story S8). The plugin carries the
+PermissionRequest member as quoted and runs the PreToolUse handler from
+§11.5's dispatcher, after the gate, with the same input, the same output
+and the same exit 0 on any fault; the PreToolUse member quoted above is
+that handler's shape, carried verbatim by no shipped file since the
+scaffold's settings template retired (amendment
+`init-narrows-to-the-instance`). Both are inert until **the switch** is on:
 `STRK_CORRELATION=1` (exactly `1`; any other value is off) in the
 environment Claude Code gives its hooks
 (per machine — a shell profile or the `env` key of the user's settings;
@@ -5528,11 +5537,13 @@ Open: none.
   repository does not populate; and the comparison is over **content**,
   the executable bit being R11's business (§7) rather than this step's.
   The step **names what it does not compare and why**,
-  `.claude/settings.json` by name: it legitimately differs from its
-  template because this
-  repository's settings carry local configuration an adopter's scaffold
-  has no business receiving, and without that sentence "the drift gate
-  is green" would read as "every generated file matches", which is
+  `.selftracked/.gitignore` by name (amendment
+  `init-narrows-to-the-instance`): the one installed file left unguarded
+  is the instance's ignore file, written whole from its template, whose
+  content §7's R18 judges on every full `verify` and on this battery's
+  tracked-tracker step, so a byte guard here would be a second gate over
+  one fact; without that sentence "the drift gate is green" would read as
+  "every generated file matches", which is
   false. A later decision to guard a further pair adds a row, not a code
   path. (3) A **red fixture proves it fails**: a planted one-character
   divergence exits non-zero, identity exits 0 — this section's standing
@@ -5725,16 +5736,16 @@ Open: none.
   quotes differs from the command the plugin's `plugin/hooks/hooks.json`
   carries; when the `PreToolUse` dispatcher member §11.5 quotes (located by
   the §11.5 heading under the same rule) differs from the one that file
-  carries; or when the `PreToolUse` or `PermissionRequest` member §11.4
-  quotes (located by the §11.4 heading under the same rule) differs from the
-  member `internal/scaffold/templates/claude_settings.json` carries or from
-  the one its golden `internal/scaffold/testdata/golden/.claude/settings.json`
-  carries — the `PermissionRequest` member also from the plugin's copy,
-  while the plugin's `PreToolUse` member is §11.5's dispatcher and is held
-  to §11.5 instead (amendments `the-tracker-arrives-as-a-plugin` and
-  `the-plugin-pins-the-binary-it-was-released-with`: the plugin's copies are
-  the ones an adopter runs; the template's survive until the scaffold
-  retires them). It runs inside `gates`, this section's standing rule applying
+  carries; or when the `PermissionRequest` member §11.4 quotes (located by
+  the §11.4 heading under the same rule) differs from the one that file
+  carries — the plugin's `PreToolUse` member is §11.5's dispatcher and is
+  held to §11.5 instead, and §11.4's `PreToolUse` member is carried
+  verbatim by no shipped file since the scaffold's settings template
+  retired (amendments `the-tracker-arrives-as-a-plugin`,
+  `the-plugin-pins-the-binary-it-was-released-with` and
+  `init-narrows-to-the-instance`: the plugin's copies are the ones an
+  adopter runs, and they are the only copies). Three rows, two files each:
+  the document and the plugin's `hooks.json`. It runs inside `gates`, this section's standing rule applying
   here as it does above. Three properties are normative. (1) The
   **extraction rule is §9's, and the comparison past it is over decoded
   JSON**. The block is located by its lead-in line — the §11.1 heading,
@@ -5744,15 +5755,16 @@ Open: none.
   step's rule, word for word, because two extraction rules would be two
   things to keep true. Past the extraction the comparison **decodes** and
   does not `cmp`, and the reason is stated rather than left to the script:
-  §11.1 quotes a **fragment** — its only top-level member is `hooks`, while
-  the template carries `permissions` beside it — at its own indentation, so
-  there is no byte comparison between them that could exist, and the one
-  thing the three copies genuinely share is the decoded members §11.1 and
-  §11.4 quote. Those members, and not the whole `hooks` object, are what is
-  compared: §11.1 documents the SessionStart member alone and §11.4 its
-  two members, and a template
-  that later carried a second hook event must not redden a block that never
-  claimed to quote it. A disagreement names **all three paths** and the
+  §11.1 quotes a **fragment** — the SessionStart member's command alone,
+  while `hooks.json` carries three hook events beside it — at its own
+  indentation, so there is no byte comparison between them that could
+  exist, and the one thing the copies genuinely share is the decoded
+  members §11.1, §11.4 and §11.5 quote. Those members, and not the whole
+  `hooks` object, are what is compared: §11.1 documents the SessionStart
+  command alone, §11.4 the PermissionRequest member and §11.5 the
+  dispatcher, and a `hooks.json`
+  that later carried a further hook event must not redden a block that never
+  claimed to quote it. A disagreement names **every path compared** and the
   first differing byte of a canonical serialization, so the report points at
   a place and not merely at a verdict. (2) The step **fails closed on every
   way the extraction or the decode can fail, and names what it does not
@@ -5760,24 +5772,20 @@ Open: none.
   not followed by a fence, a fence never closed, a body or a file that is not
   valid JSON, a quoted member absent from any copy, and an absent file are each a
   **separate named failure** — never a skip. What it does not compare is
-  **this repository's own `.claude/settings.json`**, which the installed-copy
-  step names as the pair that must stay unguarded, and the **`permissions`**
-  object, whose contract is §7's R18; the step says so on every run. (3) A
+  **this repository's own `.claude/settings.json`**, which carries local
+  configuration the plugin's copies have no business receiving, the
+  **§11.4 `PreToolUse` member**, which no shipped file carries verbatim,
+  and the settings fragment's **`permissions`** object, whose contract is
+  §7's R18; the step says so on every run. (3) A
   **red fixture proves it fails**: on a scratch tree it synthesizes under its
   own temporary directory, identity exits 0 while a one-byte divergence in
-  the document, a one-byte divergence in the **golden**, a one-byte
+  the document, a one-byte divergence in the plugin's copy, a one-byte
   divergence in a §11.4 member, an absent marker, a
   doubled marker, a fence never closed, an undecodable body, an absent member
-  and a missing side each exit non-zero **naming the failure**. The golden
-  leg is not decoration: `init` writes the settings file from the embedded
-  template verbatim (`staticFiles`), so `TestInitGolden` holds golden and
-  template equal **today** — and would go on passing if that write ever grew
-  a substitution, the golden being regenerated from the generator rather than
-  from the template. Three copies compared here is what survives that change.
-  The recovery direction differs by copy: a drifted golden is regenerated
-  with `go test ./internal/scaffold -update-golden`, while the specification's
-  block and the template are reconciled deliberately, any of the three being
-  able to be the right one. Like the steps above it this judges *this
+  and a missing side each exit non-zero **naming the failure**. The
+  recovery is deliberate on either side: the specification's block changes
+  only by amendment, and the plugin's copy is what an adopter runs, so
+  either can be the right one. Like the steps above it this judges *this
   repository's* discipline rather than the tool's behaviour, and it ships no
   sync command.
 - **Schema-fence step** (amendment `the-schema-section-is-gated`; task

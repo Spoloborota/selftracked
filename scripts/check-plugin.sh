@@ -58,19 +58,18 @@ if p.get("defaultEnabled") is not False:
 import re
 if not re.fullmatch(r"\d+\.\d+\.\d+(-rc\.\d+)?", str(p.get("version"))):
     print(f"check-plugin: plugin.json version {p.get('version')!r} is not release-shaped", file=sys.stderr); sys.exit(1)
-# the adoption skill's settings fragment: the plugin-free SessionStart hook is
-# the scaffold template's member (one text, two homes), and the deny entry is
-# path-scoped to the instance (spec section 9, stage 7)
+# the adoption skill's settings fragment: the one home of the plugin-free
+# SessionStart hook since the scaffold's settings template retired (amendment
+# init-narrows-to-the-instance; its command's content is pinned by the
+# scaffold package's content and SessionStart tests, which read the fragment),
+# and the deny entry is path-scoped to the instance (spec section 9, stage 7)
 try:
     frag = json.load(open("plugin/skills/init-tracker/settings-fragment.json"))
 except Exception as exc:  # noqa: BLE001
     print(f"check-plugin: the settings fragment does not parse: {exc}", file=sys.stderr); sys.exit(1)
-import os
-tpl_path = "internal/scaffold/templates/claude_settings.json"
-if os.path.exists(tpl_path):
-    tpl = json.load(open(tpl_path))
-    if frag.get("hooks", {}).get("SessionStart") != tpl.get("hooks", {}).get("SessionStart"):
-        print("check-plugin: the fragment's plugin-free SessionStart member differs from the scaffold template's", file=sys.stderr); sys.exit(1)
+ss = frag.get("hooks", {}).get("SessionStart")
+if not (isinstance(ss, list) and len(ss) == 1 and len(ss[0].get("hooks", [])) == 1 and ss[0]["hooks"][0].get("type") == "command"):
+    print("check-plugin: the fragment's hooks.SessionStart must be exactly one command hook", file=sys.stderr); sys.exit(1)
 if frag.get("permissions", {}).get("deny") != ["Bash(sqlite3 *.selftracked/*)"]:
     print("check-plugin: the fragment's deny entry must be exactly the path-scoped Bash(sqlite3 *.selftracked/*)", file=sys.stderr); sys.exit(1)
 if frag.get("enabledPlugins", {}).get("selftracked@selftracked") is not True:

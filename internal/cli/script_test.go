@@ -48,6 +48,14 @@ func TestMain(m *testing.M) {
 
 func TestScripts(t *testing.T) {
 	t.Parallel()
+	// The plugin-free SessionStart command the settings stage merges from
+	// the plugin's settings fragment (§9 stage 7): read once here, from the
+	// package directory, because the scripts run under their own $WORK and
+	// init no longer writes a settings file.
+	fragment, err := os.ReadFile(filepath.Join("..", "..", "plugin", "skills", "init-tracker", "settings-fragment.json"))
+	if err != nil {
+		t.Fatalf("the plugin's settings fragment is unreadable: %v", err)
+	}
 	testscript.Run(t, testscript.Params{
 		Dir: "testdata",
 		Cmds: map[string]func(ts *testscript.TestScript, neg bool, args []string){
@@ -119,8 +127,8 @@ func TestScripts(t *testing.T) {
 				ts.Check(os.Symlink(args[2], ts.MkAbs(args[0])))
 			},
 			// sessionstart runs the SessionStart hook command exactly as it
-			// ships in the generated .claude/settings.json — extracted from
-			// that file, not transcribed — so the three-branch behavior test
+			// ships in the plugin's settings fragment — extracted from that
+			// file, not transcribed — so the three-branch behavior test
 			// (INV-454–457) is tied to the shipped artifact. Its stdout/stderr
 			// flow into the script's captured output for assertion.
 			"sessionstart": func(ts *testscript.TestScript, neg bool, args []string) {
@@ -136,7 +144,7 @@ func TestScripts(t *testing.T) {
 						} `json:"SessionStart"` //nolint:tagliatelle // Claude Code's key is PascalCase, not ours
 					} `json:"hooks"`
 				}
-				ts.Check(json.Unmarshal([]byte(ts.ReadFile(".claude/settings.json")), &cfg))
+				ts.Check(json.Unmarshal(fragment, &cfg))
 				if len(cfg.Hooks.SessionStart) != 1 || len(cfg.Hooks.SessionStart[0].Hooks) != 1 {
 					ts.Fatalf("SessionStart must be a single command hook (INV-454)")
 				}

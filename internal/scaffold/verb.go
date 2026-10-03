@@ -24,10 +24,10 @@ func Verb() cli.Verb {
 				return run(e, force)
 			},
 			Help: cli.Help{
-				Summary: "scaffold .selftracked/ and the agent contract files",
+				Summary: "scaffold .selftracked/",
 				Group:   cli.GroupRepo,
 				Writes:  cli.WritesYes,
-				What:    "the .selftracked/ scaffold and the agent contract files",
+				What:    "the .selftracked/ scaffold: database, dump, hooks, ignore file, seeded roots",
 				Examples: []cli.Example{
 					{Cmd: "strk init", Out: "initialized selftracked in .selftracked/ — run strk verify"},
 					{Cmd: "strk init --force"},
@@ -39,8 +39,7 @@ func Verb() cli.Verb {
 
 func run(e *cli.Env, force bool) error {
 	ctx := context.Background()
-	preserved, err := writeScaffold(ctx, ".", force)
-	if err != nil {
+	if err := writeScaffold(ctx, ".", force); err != nil {
 		var ex *existsError
 		if errors.As(err, &ex) {
 			return &cli.CodedError{Code: "exists", Message: ex.Error(), Status: 1}
@@ -52,23 +51,19 @@ func run(e *cli.Env, force bool) error {
 		return err
 	}
 	hooks := hookActivation(ctx, ".")
-	if preserved == nil {
-		preserved = []string{}
-	}
 	if e.JSON {
 		// Both lines of the text arm, as fields: what was created, and the
 		// per-machine hook activation the second line spells out. The
-		// machine arm states the same run the text arm warns about, so
-		// `preserved` is always present — an empty array, never null.
+		// `preserved` field stays (§9, the re-homed `init-names-what-it-
+		// preserved` contract) and is always an empty array, never null:
+		// the narrowed init writes into no adopter-owned file, so it has
+		// nothing to preserve.
 		return cli.EmitJSON(e, map[string]any{ //nolint:wrapcheck // the encoder's prose is the contract
 			"initialized": instanceDir, "forced": force, "hooks": hooks,
-			"preserved": preserved,
+			"preserved": []string{},
 		})
 	}
 	_, _ = fmt.Fprintln(e.Stdout, "initialized selftracked in .selftracked/ — run strk verify")
 	_, _ = fmt.Fprintln(e.Stdout, hooks)
-	if len(preserved) > 0 {
-		_, _ = fmt.Fprintln(e.Stdout, preservedNotice(preserved))
-	}
 	return nil
 }

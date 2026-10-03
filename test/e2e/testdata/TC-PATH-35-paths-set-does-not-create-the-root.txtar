@@ -34,20 +34,21 @@ stderr '^warning: notes-json root "docs/notes-json" does not exist \(R2 reports 
 
 # --- TC-PATH-44: the negative control — an existing root is silent ---
 # Without it the suite cannot tell a correct warning from an unconditional
-# one. `docs` is there because `init` seeded two classes underneath it.
-expectexit 0 strk paths set docsroot docs
-stdout '^docsroot -> docs$'
+# one. `.selftracked/docs` is there because `init` seeded two classes
+# underneath it (its roots live under the instance).
+expectexit 0 strk paths set docsroot .selftracked/docs
+stdout '^docsroot -> .selftracked/docs$'
 ! stderr 'does not exist'
 ! stderr 'warning'
 
 # --- TC-PATH-45: both warnings fire, overlap first, one line each ---
-# `docs/research` is a seeded root of the same class, so the ownership
-# ambiguity and the missing directory are two different facts about one call
-# and a reader greps for one of them.
-expectexit 0 strk paths set research@b docs/research/sub
-stdout '^research@b -> docs/research/sub$'
-stderr 'overlaps scope "" root "docs/research" \(ownership ambiguity\)\nwarning: research@b root "docs/research/sub" does not exist'
-grep 'path_dictionary .* VALUES ..research., .b., .docs/research/sub.' .selftracked/dump.sql
+# `.selftracked/docs/research` is a seeded root of the same class, so the
+# ownership ambiguity and the missing directory are two different facts about
+# one call and a reader greps for one of them.
+expectexit 0 strk paths set research@b .selftracked/docs/research/sub
+stdout '^research@b -> .selftracked/docs/research/sub$'
+stderr 'overlaps scope "" root ".selftracked/docs/research" \(ownership ambiguity\)\nwarning: research@b root ".selftracked/docs/research/sub" does not exist'
+grep 'path_dictionary .* VALUES ..research., .b., ..selftracked/docs/research/sub.' .selftracked/dump.sql
 
 # --- TC-PATH-46: an ephemeral row warns like any other ---
 # R2 selects every dictionary row and carries no ephemeral exemption (R3 is
@@ -68,13 +69,14 @@ stderr '^warning: notes root "docs/notes-moved" does not exist \(R2 reports it u
 # which is what R2 will name next. The overlap warning's historical `research@`
 # was task #197 and is fixed — both warnings route the token through
 # `dictToken`.
-expectexit 0 strk paths set research docs/research/sub/deeper
-stderr '^warning: research root "docs/research/sub/deeper" overlaps'
-stderr '^warning: research root "docs/research/sub/deeper" does not exist'
+expectexit 0 strk paths set research .selftracked/docs/research/sub/deeper
+stderr '^warning: research root ".selftracked/docs/research/sub/deeper" overlaps'
+stderr '^warning: research root ".selftracked/docs/research/sub/deeper" does not exist'
 
 # --- TC-PATH-50: a regular FILE at the root path does not warn ---
 # The predicate is R2's `os.Stat` verbatim, and R2 does not report that row
 # either; tightening it would be a change to R2 and is not this amendment's.
+exec mkdir docs
 exec touch docs/a-file
 expectexit 0 strk paths set filecls docs/a-file
 ! stderr 'does not exist'
@@ -86,10 +88,10 @@ expectexit 0 strk paths set filecls docs/a-file
 expectexit 1 strk verify
 stdout 'FAIL R2: path root "docs/notes-json" \(notes-json\) does not exist'
 stdout 'FAIL R2: path root "docs/notes-moved" \(notes\) does not exist'
-stdout 'FAIL R2: path root "docs/research/sub" \(research@b\) does not exist'
-stdout 'FAIL R2: path root "docs/research/sub/deeper" \(research\) does not exist'
+stdout 'FAIL R2: path root ".selftracked/docs/research/sub" \(research@b\) does not exist'
+stdout 'FAIL R2: path root ".selftracked/docs/research/sub/deeper" \(research\) does not exist'
 stdout 'FAIL R2: path root "work/scratch" \(scratch\) does not exist'
 ! stdout 'FAIL R2: path root "docs/a-file"'
-exec mkdir -p docs/notes-json docs/notes-moved docs/research/sub/deeper work/scratch
+exec mkdir -p docs/notes-json docs/notes-moved .selftracked/docs/research/sub/deeper work/scratch
 expectexit 0 strk verify
 stdout '0 violation'

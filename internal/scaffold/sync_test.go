@@ -14,7 +14,7 @@ import (
 func TestSidecarHashesLastDump(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	if _, err := writeScaffold(context.Background(), root, false); err != nil {
+	if err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
 	dumpBytes, err := os.ReadFile(filepath.Join(root, instanceDir, dumpFile))
@@ -38,7 +38,7 @@ func TestSidecarHashesLastDump(t *testing.T) {
 func TestTwoWriterDumpConflictsLoudly(t *testing.T) {
 	t.Parallel()
 	root := newRepo(t)
-	if _, err := writeScaffold(context.Background(), root, false); err != nil {
+	if err := writeScaffold(context.Background(), root, false); err != nil {
 		t.Fatal(err)
 	}
 	dump := filepath.Join(instanceDir, dumpFile)
@@ -82,15 +82,7 @@ func TestTwoWriterDumpConflictsLoudly(t *testing.T) {
 // db.sqlite*/sidecar must be excluded from any file-sync tool.
 func TestFileSyncExclusionDocumented(t *testing.T) {
 	t.Parallel()
-	root := t.TempDir()
-	if _, err := writeScaffold(context.Background(), root, false); err != nil {
-		t.Fatal(err)
-	}
-	prompt, err := os.ReadFile(filepath.Join(root, promptTarget))
-	if err != nil {
-		t.Fatal(err)
-	}
-	body := string(prompt)
+	body := pluginText(t, pluginContract)
 	for _, want := range []string{"db.sqlite", "dump.hash", "exclude", "file-sync"} {
 		if !strings.Contains(strings.ToLower(body), strings.ToLower(want)) {
 			t.Errorf("PROMPT.md's sync guidance is missing %q", want)
@@ -106,7 +98,7 @@ func TestGeneratedHooksAreExecutable(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	ctx := context.Background()
-	if _, err := writeScaffold(ctx, root, false); err != nil {
+	if err := writeScaffold(ctx, root, false); err != nil {
 		t.Fatal(err)
 	}
 	assertExecutable := func(name string) {
@@ -126,7 +118,7 @@ func TestGeneratedHooksAreExecutable(t *testing.T) {
 	if err := os.Chmod(hook, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := writeScaffold(ctx, root, true); err != nil {
+	if err := writeScaffold(ctx, root, true); err != nil {
 		t.Fatal(err)
 	}
 	assertExecutable("pre-commit")

@@ -29,8 +29,8 @@ var hookStdin io.Reader = os.Stdin
 // The bound leaves room for any realistic Bash tool_input.
 const hookStdinCap = 4 << 20 // 4194304 bytes
 
-// The two hook events one settings command answers (§11.4); the tool name
-// the settings template's matcher already restricts to, checked again here
+// The two hook events one hook command answers (§11.4); the tool name
+// the plugin's hook matcher already restricts to, checked again here
 // because this function is also driven directly by a test, without that
 // matcher in front of it.
 const (
@@ -91,8 +91,8 @@ type hookPayload struct {
 	ToolInput     map[string]json.RawMessage `json:"tool_input"`
 }
 
-// telemetryHook is §11.4's handler for both hooks the settings template and
-// the plugin wire to one command. It never returns an error and never
+// telemetryHook is §11.4's handler for both hooks the plugin (and a
+// repository's own settings) wire to one command. It never returns an error and never
 // touches e.Stderr: every fault below — malformed JSON, an unresolved
 // command, an off switch — prints nothing and leaves the exit at 0, which is
 // §11.4's own fail-open rule ("On any fault it prints nothing"). This call's

@@ -9,13 +9,13 @@ stderr '"code":"containment"'
 stderr 'escapes the repository'
 
 expectexit 0 strk paths ls
-stdout 'research -> docs/research'
+stdout 'research -> .selftracked/docs/research'
 
 # --with-files does not buy a second opinion: the bound is checked before
 # the transaction that would have renamed the directory.
 expectexit 1 strk paths move research ../outside --with-files
 stderr 'escapes the repository'
-exists docs/research
+exists .selftracked/docs/research
 
 expectexit 0 strk verify
 stdout '0 violation'

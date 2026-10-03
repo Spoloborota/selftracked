@@ -68,6 +68,9 @@ stderr 'contains a control character \(0x1f\)'
 
 # --- the boundary, stored side: 0x20, 0x7e, U+0080 and U+2028 pass ---
 
+# The root is created first: init seeds its own roots under .selftracked/
+# and `paths set` creates none (TC-PATH-35), so R2 would otherwise report it.
+exec mkdir -p work/runs
 expectexit 0 strk paths set keptspace${OK_SPACE}tail work/runs
 expectexit 0 strk paths set kepttilde${OK_TILDE}tail work/runs
 expectexit 0 strk paths set keptc1${OK_C1}tail work/runs

@@ -12,6 +12,6 @@ expectexit 1 strk paths move research docs/..
 stderr 'is the repository itself'
 
 expectexit 0 strk paths ls
-stdout 'research -> docs/research'
+stdout 'research -> .selftracked/docs/research'
 expectexit 0 strk verify
 stdout '0 violation'

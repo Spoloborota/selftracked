@@ -124,7 +124,7 @@ var helpTelemetryHook = cli.Help{
 	Group:   cli.GroupJournal,
 	Writes:  cli.WritesNo,
 	Notes: "  Reads one Claude Code hook payload on stdin and answers on stdout,\n" +
-		"  exiting 0 on every fault. The settings template and the plugin wire it\n" +
-		"  to both hooks; it is never invoked by hand.\n",
+		"  exiting 0 on every fault. The plugin wires it to both hooks (a\n" +
+		"  repository's own settings may too); it is never invoked by hand.\n",
 	Examples: []cli.Example{{Cmd: "strk telemetry hook"}},
 }

@@ -5,7 +5,7 @@
 #
 # The gate compares files that live in the working tree, so proving it fails
 # must not mean corrupting one: a fixture killed between planting a divergence
-# and restoring it would strand a mutilated PROMPT.md, and the repository
+# and restoring it would strand a mutilated hook, and the repository
 # would carry the damage into its next commit. This fixture therefore never
 # reads, writes or diffs a tracked file. It asks the gate for its pair table
 # (--list), builds a scratch tree with the same relative paths under a
@@ -85,8 +85,8 @@ fi
 
 # The step names what it does not compare (spec section 16, property 2).
 case "$out" in
-*".claude/settings.json"*) ;;
-*) fail "the gate must name .claude/settings.json as not compared; it printed:
+*"NOT compared"*".selftracked/.gitignore"*) ;;
+*) fail "the gate must name .selftracked/.gitignore as not compared; it printed:
 $out" ;;
 esac
 

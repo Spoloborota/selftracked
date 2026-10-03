@@ -4,18 +4,17 @@ openspec/changes/the-fence-covers-the-sessionstart-command/, extended to
 §11.4's correlation hooks by amendment
 openspec/changes/the-journal-record-carries-correlation/ (Edit 7).
 
-Each guarded hook member exists three times in this repository: its fenced
-block inside the specification (§11.1's SessionStart command, §11.4's
-PreToolUse and PermissionRequest members), the scaffold template
-internal/scaffold/templates/claude_settings.json, and that template's golden
-internal/scaffold/testdata/golden/.claude/settings.json. TestInitGolden holds
-the golden to the template today; nothing held the specification's copy to
-either, and two amendments in one week diffed the three by hand. This gate
-holds them equal, so a template edit that did not propagate can no longer
-surface first as a specification describing a hook the tool does not install
-— the more so here, §11.1's copy being the one an adopter reads when
-hand-installing the hook into a settings file the scaffold declines to
-overwrite.
+Each guarded hook member exists twice in this repository: its fenced block
+inside the specification (§11.1's SessionStart command, §11.4's
+PermissionRequest member, §11.5's PreToolUse dispatcher) and the plugin's
+plugin/hooks/hooks.json, the copy an adopter runs. Until amendment
+init-narrows-to-the-instance the scaffold's settings template and its golden
+were the second and third copies; nothing held the specification's copy to
+them, and two amendments in one week diffed the three by hand. This gate
+holds the copies equal, so an edit that did not propagate can no longer
+surface first as a specification describing a hook the plugin does not run.
+The table keeps three path columns so a member with a second shipped copy is
+one more row; a row whose two file columns name one file is compared once.
 
 The extraction rule is §16's, shared word for word with
 scripts/check-hook-fence.sh and implemented here without liberties. Per row,
@@ -47,17 +46,15 @@ copies genuinely share is the decoded member each row names, so:
      alone and §11.4 its PreToolUse and PermissionRequest members, and a
      template that later carried a second hook event must not redden a
      block that never claimed to quote it.
-A disagreement names all three paths and the first differing byte of a
+A disagreement names every path compared and the first differing byte of a
 canonical serialization (sorted keys, no spaces), so the offset is a stable
 place in the value rather than an artifact of authoring order or indentation.
 
-The pairs compared are document<->template and template<->golden, which
-between them cover the three: a divergence in any one copy names it and the
-copy it broke away from, with the third named on its own line. The golden
-leg is redundant with TestInitGolden today — `init` writes the settings file
-from the embedded template verbatim — and is kept for the case that write
-ever grows a substitution, the golden being regenerated from the generator
-rather than from the template.
+The pairs compared are document<->template and, when the row's two file
+columns differ, template<->golden, which between them cover the copies: a
+divergence in any one copy names it and the copy it broke away from, with
+the third named on its own line. A row whose two file columns name one file
+is compared once, document against that file.
 
 This gate writes no file at all, and it never reads this repository's own
 .claude/settings.json: see the not-compared note it prints on every run.
@@ -72,7 +69,7 @@ no root to resolve and the paths below are literal. The argument exists for
 the fixture, which points this gate at a scratch tree it builds itself
 rather than mutating a tracked file to prove the gate can fail.
 
-Exits 0 when every guarded member is identical across its three copies, 1
+Exits 0 when every guarded member is identical across its copies, 1
 when any is not — refusals included, because a failure class belongs in a
 message a reader can act on rather than in a code table a caller must learn.
 """
@@ -108,26 +105,25 @@ SH_BODY = "\0sh:"
 # template<->golden leg only and §11.5's row holds the plugin's copy.
 MEMBERS = """docs/v0-spec.md|### 11.1 SessionStart hook + `prime` contract|hooks.SessionStart.0.hooks.0.command|plugin/hooks/hooks.json|plugin/hooks/hooks.json
 docs/v0-spec.md|### 11.5 Version gate|hooks.PreToolUse|plugin/hooks/hooks.json|plugin/hooks/hooks.json
-docs/v0-spec.md|### 11.4 Correlation hooks|hooks.PermissionRequest|plugin/hooks/hooks.json|internal/scaffold/templates/claude_settings.json
-docs/v0-spec.md|### 11.4 Correlation hooks|hooks.PreToolUse|internal/scaffold/templates/claude_settings.json|internal/scaffold/testdata/golden/.claude/settings.json
-docs/v0-spec.md|### 11.4 Correlation hooks|hooks.PermissionRequest|internal/scaffold/templates/claude_settings.json|internal/scaffold/testdata/golden/.claude/settings.json"""
+docs/v0-spec.md|### 11.4 Correlation hooks|hooks.PermissionRequest|plugin/hooks/hooks.json|plugin/hooks/hooks.json"""
 
 # Printed on every run, green or red, for the reason the installed-copy step
 # names .claude/settings.json: "the settings fence is green" must not be read
 # as "the settings files match".
 NOT_COMPARED = f"""{NAME}: NOT compared — this repository's own .claude/settings.json,
-  which check-installed-copies.sh names as the pair that must stay unguarded:
-  local configuration an adopter's scaffold has no business receiving. Nor the
-  'permissions' object — each guarded block quotes only the member(s) it
-  names, and the deny list is verify R18's subject (§7). Green here means the
-  guarded members match in the three copies above, not that the settings
-  files do."""
+  which carries local configuration the plugin's copies have no business
+  receiving; the §11.4 PreToolUse member, which no shipped file carries
+  verbatim since the scaffold's settings template retired — the plugin runs
+  that handler from §11.5's dispatcher, which is held to §11.5; and the
+  settings fragment's 'permissions' object, whose deny list is verify R18's
+  subject (§7). Green here means the guarded members match in the copies
+  above, not that the settings files do."""
 
 RECONCILE = (
-    "  read the difference first, then reconcile deliberately: any of the "
-    "three can be the right one, which is why nothing here copies anything "
-    "for you. The golden is regenerated with 'go test ./internal/scaffold "
-    "-update-golden'; the specification's block and the template never are."
+    "  read the difference first, then reconcile deliberately: either copy "
+    "can be the right one, which is why nothing here copies anything for "
+    "you. The specification's block changes only by amendment; the plugin's "
+    "copy is what an adopter runs."
 )
 
 
@@ -284,7 +280,8 @@ def report_drift(member, name_a, value_a, name_b, value_b, third):
         f"{name_b} has {describe(right, at)}",
         file=sys.stderr,
     )
-    print(f"  the third copy is {third}", file=sys.stderr)
+    if third not in (name_a, name_b):
+        print(f"  the third copy is {third}", file=sys.stderr)
     print(RECONCILE, file=sys.stderr)
 
 
@@ -375,7 +372,10 @@ def compare_row(root, doc, marker, member, template, golden):
         return False
 
     drifted = False
-    for name_a, name_b, third in ((doc, template, golden), (template, golden, doc)):
+    pairs = [(doc, template, golden)]
+    if template != golden:
+        pairs.append((template, golden, doc))
+    for name_a, name_b, third in pairs:
         if selected[name_a] != selected[name_b]:
             report_drift(
                 member, name_a, selected[name_a], name_b, selected[name_b], third
@@ -384,7 +384,8 @@ def compare_row(root, doc, marker, member, template, golden):
     if drifted:
         return False
 
-    print(f"  ok  {doc} ({member}) == {template} == {golden}")
+    copies = f"{template} == {golden}" if template != golden else template
+    print(f"  ok  {doc} ({member}) == {copies}")
     return True
 
 
@@ -418,9 +419,9 @@ def main(argv):
             failed = 1
 
     if failed == 0:
-        print(f"{NAME}: {len(rows)} guarded members identical across their three copies")
+        print(f"{NAME}: {len(rows)} guarded members identical across their copies")
     else:
-        fail("guarded members drifted across their three copies")
+        fail("guarded members drifted across their copies")
     print(NOT_COMPARED)
     return failed
 

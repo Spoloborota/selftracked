@@ -13,7 +13,7 @@ stderr 'ROOT .*/var/tmp/x.* is absolute'
 # Root unchanged, and no move note on stderr: the refusal precedes the
 # transaction, so nothing was moved and nothing was said about files.
 expectexit 0 strk paths ls
-stdout 'research -> docs/research'
+stdout 'research -> .selftracked/docs/research'
 ! stderr 'files stayed at'
 
 expectexit 0 strk verify

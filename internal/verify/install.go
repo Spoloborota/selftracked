@@ -229,18 +229,28 @@ func instructionHost(root, value string) (bool, string) {
 	return true, rel + " exists and carries the selftracked section"
 }
 
+// sqlDenials are the two spellings of the raw-SQL deny entry R18 accepts,
+// preferred form first: the path-scoped entry the adoption skill's settings
+// stage writes (§9 stage 7, amendment `init-narrows-to-the-instance`), and
+// the unscoped entry the pre-plugin scaffold's settings template carried,
+// which a settings file written by that scaffold still holds.
+var sqlDenials = []string{"Bash(sqlite3 *.selftracked/*)", "Bash(sqlite3:*)"}
+
 // sqlDenied is `adopt.sql_denial = settings`: .claude/settings.json must
-// parse and its permissions.deny array must hold the sqlite3 denial.
+// parse and its permissions.deny array must hold one of the sqlite3
+// denials. Either spelling satisfies; the finding names the preferred one.
 func sqlDenied(root string) (bool, string) {
 	settings, ok, detail := readSettings(root)
 	if !ok {
 		return false, detail
 	}
-	const want = "Bash(sqlite3:*)"
-	if slices.Contains(settings.Permissions.Deny, want) {
-		return true, settingsPath + " denies " + want
+	for _, want := range sqlDenials {
+		if slices.Contains(settings.Permissions.Deny, want) {
+			return true, settingsPath + " denies " + want
+		}
 	}
-	return false, settingsPath + ` parses but its permissions.deny array does not hold ` + want
+	return false, settingsPath + ` parses but its permissions.deny array holds neither ` +
+		sqlDenials[0] + ` (preferred) nor ` + sqlDenials[1]
 }
 
 // sessionHook is `adopt.session_delivery = settings_hook`: the same file's

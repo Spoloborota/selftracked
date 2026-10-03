@@ -11,11 +11,12 @@ import (
 )
 
 // The SessionStart hook's hooks-active check (§11.1, task #318), driven the
-// way the harness drives it: the command init writes into
-// `.claude/settings.json` runs verbatim under /bin/sh, in a real git
-// repository, against a `pre-commit` at the location git would run. A stub
-// `strk` that prints nothing stands in for the binary, so what the command
-// prints is the guard's warning or nothing.
+// way the harness drives it: the plugin-free SessionStart command the
+// settings stage merges from the plugin's settings fragment (§9 stage 7)
+// runs verbatim under /bin/sh, in a real git repository, against a
+// `pre-commit` at the location git would run. A stub `strk` that prints
+// nothing stands in for the binary, so what the command prints is the
+// guard's warning or nothing.
 
 // hooksInactiveWarning opens the guard's one warning line.
 const hooksInactiveWarning = "strk: WARNING git hooks are NOT active in this clone"
@@ -24,15 +25,12 @@ const hooksInactiveWarning = "strk: WARNING git hooks are NOT active in this clo
 // so the command's `prime` branch adds nothing to what the guard printed.
 const silentStub = "#!/bin/sh\nexit 0\n"
 
-// sessionStartCommand reads the SessionStart command out of the settings
-// file init wrote under root.
-func sessionStartCommand(t *testing.T, root string) string {
+// sessionStartCommand reads the SessionStart command out of the plugin's
+// settings fragment.
+func sessionStartCommand(t *testing.T) string {
 	t.Helper()
 
-	b, err := os.ReadFile(filepath.Join(root, settingsRel))
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := []byte(pluginText(t, pluginSettings))
 	var doc struct {
 		Hooks struct {
 			SessionStart []struct {
@@ -44,7 +42,7 @@ func sessionStartCommand(t *testing.T, root string) string {
 		} `json:"hooks"`
 	}
 	if err := json.Unmarshal(b, &doc); err != nil {
-		t.Fatalf("the generated settings do not decode: %v", err)
+		t.Fatalf("the settings fragment does not decode: %v", err)
 	}
 	if len(doc.Hooks.SessionStart) != 1 || len(doc.Hooks.SessionStart[0].Hooks) != 1 {
 		t.Fatalf("want exactly one SessionStart command, got %+v", doc.Hooks.SessionStart)
@@ -123,7 +121,7 @@ func TestSessionStartDetectsLiveHooksByTheirMarker(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			gitIn(t, root, "init", "-q")
-			if _, err := writeScaffold(context.Background(), root, false); err != nil {
+			if err := writeScaffold(context.Background(), root, false); err != nil {
 				t.Fatal(err)
 			}
 			if tc.hook == "" {
@@ -138,7 +136,7 @@ func TestSessionStartDetectsLiveHooksByTheirMarker(t *testing.T) {
 				}
 			}
 
-			out := runSessionStart(t, root, sessionStartCommand(t, root))
+			out := runSessionStart(t, root, sessionStartCommand(t))
 
 			if got := strings.Contains(out, hooksInactiveWarning); got != tc.warns {
 				t.Fatalf("warned = %v; want %v\nstdout: %q", got, tc.warns, out)

@@ -35,7 +35,11 @@ expectexit 1 strk verify --install --quiet
 ! stdout .
 
 # And once every choice is recorded and corroborated, the same quiet run
-# exits 0 — still with nothing on stdout.
+# exits 0 — still with nothing on stdout. The corroborating files are the
+# adoption stages' writes, not init's (init writes inside .selftracked/ and
+# nothing else), so the fixture plants them as the stages would: an
+# instruction host that carries the section, and a settings file holding the
+# path-scoped deny entry and a SessionStart member.
 expectexit 0 strk config set adopt.binary_channel go_install
 expectexit 0 strk config set adopt.gitignore merged
 expectexit 0 strk config set adopt.instruction_host agents_md
@@ -59,3 +63,10 @@ stdout 'verify --install: 0 violation\(s\), 0 advisory'
 # A green --install is a claim about the INSTALL and never about the rows:
 # plain verify is a separate statement, and it is green here too.
 expectexit 0 strk verify
+
+-- AGENTS.md --
+# selftracked
+
+This repository tracks its own work with selftracked.
+-- .claude/settings.json --
+{"permissions":{"deny":["Bash(sqlite3 *.selftracked/*)"]},"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"strk prime"}]}]}}

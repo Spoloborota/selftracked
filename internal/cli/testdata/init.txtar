@@ -12,16 +12,25 @@ stdout 'initialized selftracked'
 stdout 'git config core.hooksPath \.selftracked/hooks'
 expectexit 0 strk verify
 
-# Layout (§9): the tracked surface, the generated docs, and the tracked
-# hooks exist (INV-396/399/400/401).
+# Layout (§9): the tracked surface, the seeded roots and the tracked hooks
+# exist, all under the instance (INV-396/399/400/401; amendment
+# `the-tracker-arrives-as-a-plugin`: init writes inside .selftracked/ and
+# nothing else — the contract, the skill, the rule and the settings ship in
+# the plugin, the class READMEs are offered by the layout stage). STATE.md
+# stays at the root until the resolver of task #423 lands.
 exists .selftracked/dump.sql
 exists STATE.md
-exists PROMPT.md
-exists AGENTS.md
-exists docs/decisions/_template.md
-exists .claude/settings.json
+exists .selftracked/docs/research
+exists .selftracked/docs/decisions
+exists .selftracked/work/runs
+exists .selftracked/work/reports
 exists .selftracked/hooks/pre-commit
 exists .selftracked/hooks/post-commit
+! exists PROMPT.md
+! exists AGENTS.md
+! exists docs
+! exists work
+! exists .claude
 
 # The instance's own ignore file covers the local files and NOT the tracked
 # dump or the tracked hooks (INV-397/398/401/417), and init writes no
@@ -44,7 +53,7 @@ exec git check-ignore -q .selftracked/db.sqlite
 ! exists .selftracked/config
 
 # A seeded root exists so verify's R2 is green (INV-064).
-exists docs/research
+exists .selftracked/docs/research
 
 # Re-init without --force refuses (INV-188); with --force it refreshes
 # (the database is preserved — see the Go test).

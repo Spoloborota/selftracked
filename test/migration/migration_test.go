@@ -91,6 +91,13 @@ func TestGoldenCorpusMigratesToTheFrozenExpectedDump(t *testing.T) {
 			// it. Refreshing it here keeps the verify leg about the
 			// migration rather than about a file the migration never wrote.
 			i.MustRun("state")
+			// The frozen corpora carry the roots the scaffold of their day
+			// seeded at the repository root; init seeds its roots under the
+			// instance now (§9 stage 4), so the corpus's roots are created
+			// here for R2, which judges the dictionary the dump carries.
+			for _, root := range []string{"docs/research", "docs/decisions", "work", "work/runs", "work/reports"} {
+				i.Mkdir(root)
+			}
 			i.MustRun("verify")
 
 			// Byte-determinism: a second serialization of the same database

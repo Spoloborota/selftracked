@@ -21,5 +21,5 @@ this locks in.
 
 ## Evidence
 
-Links to the research documents (`docs/research/`), data, or prior ADRs
+Links to the research documents (the `research` root), data, or prior ADRs
 this decision rests on.

@@ -10,7 +10,6 @@ trap 'rm -rf "$tmp"' EXIT
 fresh() {
   rm -rf "$tmp/t"; mkdir -p "$tmp/t"
   cp -R "$here/.claude-plugin" "$here/plugin" "$tmp/t/"
-  mkdir -p "$tmp/t/internal/scaffold/templates" && cp "$here/internal/scaffold/templates/claude_settings.json" "$tmp/t/internal/scaffold/templates/"
 }
 run() { (cd "$tmp/t" && PATH=$(dirname "$(command -v python3)"):/usr/bin:/bin sh "$here/scripts/check-plugin.sh" "$tmp/t" >"$tmp/out" 2>"$tmp/err"); }
 expect_red() {
@@ -32,6 +31,10 @@ fresh; python3 - "$tmp/t" <<'PY'
 import json,sys; p=sys.argv[1]+"/plugin/skills/init-tracker/settings-fragment.json"; m=json.load(open(p)); m["permissions"]["deny"]=["Bash(sqlite3:*)"]; json.dump(m,open(p,"w"))
 PY
 expect_red "a repository-wide deny in the fragment" "path-scoped"
+fresh; python3 - "$tmp/t" <<'PY'
+import json,sys; p=sys.argv[1]+"/plugin/skills/init-tracker/settings-fragment.json"; m=json.load(open(p)); m["hooks"]["SessionStart"]=[]; json.dump(m,open(p,"w"))
+PY
+expect_red "a fragment without the plugin-free SessionStart hook" "exactly one command hook"
 fresh; printf '#!/bin/sh\nexit 1\n' > "$tmp/t/plugin/scripts/strk-shim"; expect_red "a shim that fails closed" "the shim with an empty PATH"
 fresh; printf '#!/bin/sh\nexit 0\n' > "$tmp/t/plugin/scripts/session-start.sh"; expect_red "a session script that prints no install line" "session-start in a tracked directory"
 fresh; printf '#!/bin/sh\necho noise\n' > "$tmp/t/plugin/scripts/session-start.sh"; expect_red "a session script that speaks in an untracked directory" "untracked directory"

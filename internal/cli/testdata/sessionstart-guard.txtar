@@ -1,5 +1,5 @@
 # The §11.1 SessionStart guard clause against the incumbent-hook states, run
-# through the exact command the generated .claude/settings.json ships:
+# through the exact command the plugin's settings fragment ships:
 # TC-SCAF-55 (a chained incumbent is silence), TC-SCAF-56 (the must-warn
 # incumbents) and TC-SCAF-58 (the warning rides every branch of the chain).
 # The guard sits AHEAD of the chain, so no leg may change the hook's exit

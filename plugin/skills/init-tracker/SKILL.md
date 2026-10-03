@@ -203,7 +203,12 @@ the repository root; say so when it does.)
 Apply with `strk paths set` per class; show the exact commands before running
 them, and re-print `strk paths ls` afterwards. For each root the adopter
 keeps, offer the class-contract README and, for the ADR class, the
-`_template.md` — diff first, each a file the adopter owns.
+`_template.md` — diff first, each a file the adopter owns. The texts are this
+skill's `references/layout/` files
+(`${CLAUDE_PLUGIN_ROOT}/skills/init-tracker/references/layout/`):
+`README-research.md`, `README-decisions.md`, `README-work.md`,
+`README-runs.md`, `README-reports.md`, each written as `README.md` into its
+class root, and `_template.md`, written under the ADR root.
 
 Then two more choices, each shown with its default:
 

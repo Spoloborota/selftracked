@@ -2,15 +2,16 @@
 # Installed-copy drift gate — docs/v0-spec.md section 16, amendment
 # openspec/changes/gates-catch-installed-copy-drift/.
 #
-# This repository is self-hosted on its own scaffold, so several of the
-# documents it works from are copies of files in internal/scaffold/templates/.
-# `init` never overwrites a file that already exists — the property that makes
-# it safe to re-run on a live repository — so editing a template propagates to
-# nothing already installed, this repository included. Nothing else asserts
-# that the copies stay copies, and the drift that followed was filed as a task
-# before this gate existed.
-#
-# init rewrites .selftracked/hooks/ unconditionally — spec §9 (and §16's fence-gate bullet)
+# This repository is self-hosted on its own scaffold, so the git hooks it
+# runs under are copies of files in internal/scaffold/templates/hooks/. init
+# rewrites .selftracked/hooks/ unconditionally (spec §9, and §16's fence-gate
+# bullet), but nothing re-runs init here when a template changes, so a hook
+# template edit propagates to nothing already installed, this repository
+# included. Nothing else asserts that the copies stay copies, and the drift
+# that followed was filed as a task before this gate existed. The contract,
+# the skill and the rule rows left the list with amendment
+# the-tracker-arrives-as-a-plugin: those texts ship in the plugin, this
+# repository's copies ARE the plugin's copies, and there is no second side.
 #
 # The comparison is byte-for-byte. The failure class is a template edit that
 # did not propagate, and any tolerance is a hole shaped like the next
@@ -32,10 +33,7 @@ set -eu
 # The guarded pairs, as data: the installed copy, then the template it is
 # generated from. Guarding one more file is one more row here — deliberately
 # not a code path, and the fixture reads this same table through --list.
-pairs='PROMPT.md internal/scaffold/templates/PROMPT.md
-.claude/skills/selftracked/SKILL.md internal/scaffold/templates/claude_skill.md
-.claude/rules/selftracked.md internal/scaffold/templates/claude_rule.md
-.selftracked/hooks/pre-commit internal/scaffold/templates/hooks/pre-commit
+pairs='.selftracked/hooks/pre-commit internal/scaffold/templates/hooks/pre-commit
 .selftracked/hooks/post-commit internal/scaffold/templates/hooks/post-commit'
 
 # The table is validated once, before anything reads it — --list included,
@@ -84,33 +82,28 @@ fi
   exit 1
 }
 
-# How many files `init` installs from a template: the entries of staticFiles
-# plus those of hookFiles in internal/scaffold/scaffold.go (11 + 2, read there
-# 2026-07-26). Hard-coded because parsing Go from a shell gate is worse than a
-# number that moves when the scaffold does; the guarded count beside it is
-# derived from the table above, so adding a guarded pair stays a row and does
-# not falsify this note.
-installs_from_templates=13
+# How many files `init` installs from a template: the entries of hookFiles
+# plus the ignore file writeIgnoreFile writes, in internal/scaffold/scaffold.go
+# (2 + 1, read there 2026-10-03). Hard-coded because parsing Go from a shell
+# gate is worse than a number that moves when the scaffold does; the guarded
+# count beside it is derived from the table above, so adding a guarded pair
+# stays a row and does not falsify this note.
+installs_from_templates=3
 
-# Printed on every run, green or red: the scaffold installs several times as
-# many files as this gate guards, and "the drift gate is green" must not be
-# read as "every generated file matches" — most generated files are unguarded,
-# and one of them is genuinely, legitimately divergent. The note carries the
-# scale as a number because "some files are not compared" reads as two or
-# three, and it is not.
+# Printed on every run, green or red: "the drift gate is green" must not be
+# read as "every generated file matches" — one installed file is unguarded,
+# and the note names it and says why.
 not_compared() {
   unguarded=$((installs_from_templates - table_rows))
   cat <<NOTE
-check-installed-copies: NOT compared — $unguarded pairs. init installs
+check-installed-copies: NOT compared — $unguarded pair. init installs
   $installs_from_templates files from templates and this gate guards
-  $table_rows; the list of the rest is internal/scaffold/scaffold.go
-  (staticFiles, hookFiles), not a copy of it here that would rot. One of the
-  unguarded is named because it is the one that must stay unguarded:
-  .claude/settings.json against
-  internal/scaffold/templates/claude_settings.json. This repository's settings
-  carry local configuration an adopter's scaffold has no business receiving,
-  so the two are legitimately different and a byte-equality guard over them
-  would be a gate red by design. Green here means the pairs above match, not
+  $table_rows; the one left out is the instance's ignore file,
+  .selftracked/.gitignore against internal/scaffold/templates/gitignore.
+  Its content is judged by verify's R18 (spec section 7: every anchored
+  entry of the template must be present), which every full verify and the
+  tracked-tracker step of this battery run, so a byte guard here would be a
+  second gate over one fact. Green here means the pairs above match, not
   that every generated file does.
 NOTE
 }

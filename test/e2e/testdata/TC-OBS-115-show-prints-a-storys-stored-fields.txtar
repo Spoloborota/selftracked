@@ -28,6 +28,7 @@ expectexit 0 strk story add demo --title 'third story'
 # nothing, and the story's inputs and outputs print as its linked artifacts
 # below the field (amendment `link-and-show-take-a-story-reference`).
 expectexit 0 strk edit epic:demo/S1 --dod 'go test ./... && make gates'
+exec mkdir -p work/runs
 expectexit 0 strk paths set run work/runs --ephemeral
 expectexit 0 strk link epic:demo/S1 run:report.txt --role output
 expectexit 0 strk show 'epic:demo/S1'

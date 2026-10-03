@@ -1,9 +1,11 @@
-# docs/research/ — the `research` class
+# The `research` class
 
 The evidence base. Every non-trivial decision should be able to cite a
 document here: benchmarks, comparisons, spikes, external reading distilled.
 
-- **Class:** `research` (default scope), root `docs/research`.
+- **Class:** `research` (default scope); its root is the one `strk paths ls`
+  prints — `.selftracked/docs/research` as seeded, `docs/research` when the
+  layout stage mapped it into the repository.
 - **Contract:** durable, tracked, non-ephemeral — `verify` (R3) expects
   every linked research artifact to resolve on disk.
 - **Naming:** date-bearing filenames take their date from `date`, never

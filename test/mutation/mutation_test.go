@@ -300,8 +300,8 @@ func mutationClasses() []class {
 			why:  "§8.5 step 2: the serializer emits %d, so 007 is a shape it cannot produce",
 			mutate: func(f fixture, valid string) string {
 				return f.replaceOnce(valid,
-					"VALUES ('research', '', 'docs/research', 0, '')",
-					"VALUES ('research', '', 'docs/research', 00, '')")
+					"VALUES ('research', '', '.selftracked/docs/research', 0, '')",
+					"VALUES ('research', '', '.selftracked/docs/research', 00, '')")
 			},
 			want: refused, wantMsg: "non-canonical integer literal",
 		},
@@ -564,7 +564,7 @@ func fixtureDump(t *testing.T) string {
 	i.MustRun("create", "--title", "the first task", "--status", "OPEN")
 	i.MustRun("create", "--title", "the second task")
 	i.MustRun("rel", "add", "1", "relates", "2")
-	i.WriteFile("docs/research/fixture.md", "# fixture\n")
+	i.WriteFile(".selftracked/docs/research/fixture.md", "# fixture\n")
 	i.MustRun("link", "1", "research:fixture.md", "--role", "evidence")
 	i.MustRun("story", "ready", "alpha", "S1")
 	i.MustRun("story", "start", "alpha", "S1")

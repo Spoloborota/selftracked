@@ -132,7 +132,7 @@ stdout '^\{"entity":"epic:ghosttown","events":\[\]\}$'
 expectexit 0 strk verify
 stdout '0 violation'
 
--- docs/decisions/real.md --
+-- .selftracked/docs/decisions/real.md --
 # an ADR the link door can resolve
 -- ghost.json --
 {

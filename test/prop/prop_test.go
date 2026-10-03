@@ -894,8 +894,8 @@ func (w *world) doLink(t *rapid.T, toEpic bool) {
 	w.m.Artifacts++
 	rel := "note-" + strconv.Itoa(w.m.Artifacts) + ".md"
 	// R3 wants the file on disk for a non-ephemeral class; `research` is one
-	// of init's seeded roots (docs/research).
-	path := filepath.Join(w.dir, "docs", "research", rel)
+	// of init's seeded roots, under the instance (.selftracked/docs/research).
+	path := filepath.Join(w.dir, ".selftracked", "docs", "research", rel)
 	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
 		w.fatalf("artifact dir: %v", err)
 	}

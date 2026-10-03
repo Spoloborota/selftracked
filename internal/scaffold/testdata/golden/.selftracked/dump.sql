@@ -1,4 +1,4 @@
--- selftracked dump schema_version=3 tasks=0 artifacts=0 body_sha256=303e1f4bf939de4b955d2cac4079e66e1d4d7e464b94a98c68d10063fe3e64ba
+-- selftracked dump schema_version=3 tasks=0 artifacts=0 body_sha256=7cfb2cf026590bc7d3936c2a56d0b6fe3d6893a208b5b612b18c27a0f26f3120
 -- selftracked schema, version 3.
 --
 -- Verbatim from the specification's §5. This file is the single compiled-in
@@ -361,8 +361,8 @@ INSERT INTO meta (key, value) VALUES ('idle_days', '14');
 INSERT INTO meta (key, value) VALUES ('prime_cap', '20');
 INSERT INTO meta (key, value) VALUES ('production_globs', 'internal/** cmd/**');
 INSERT INTO meta (key, value) VALUES ('schema_version', '3');
-INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('adr', '', 'docs/decisions', 0, '');
-INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('report', '', 'work/reports', 0, '');
-INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('research', '', 'docs/research', 0, '');
-INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('run', '', 'work/runs', 1, '');
-INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('workdir', '', 'work', 1, '');
+INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('adr', '', '.selftracked/docs/decisions', 0, '');
+INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('report', '', '.selftracked/work/reports', 0, '');
+INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('research', '', '.selftracked/docs/research', 0, '');
+INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('run', '', '.selftracked/work/runs', 1, '');
+INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('workdir', '', '.selftracked/work', 1, '');
