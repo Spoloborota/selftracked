@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.171 — for owner review.**
+Status: **DRAFT, revision 3.172 — for owner review.**
 
 ## Revision history
 
@@ -1890,7 +1890,8 @@ contract re-homed to the stages, §11's plugin preamble, §11.2's and §11.3's
 homes, §12's T0, §16's two-pair drift list and plugin gates
 (`the-tracker-arrives-as-a-plugin` as corrected by
 `the-adoption-begins-by-enabling-the-plugin`, `the-adoption-stages-are-nine`
-and `the-plugin-finds-the-tracker-and-pins-its-binary`; Edit 8 and §16's
+and `the-plugin-finds-the-tracker-and-pins-its-binary`, with the light
+`the-layout-stage-offers-the-class-documents`, §9; Edit 8 and §16's
 settings-fence step ride the plugin directory's commit; epic
 `plugin-implementation`, story S3)
 (rev 3.166) → the plugin directory lands: §11.1's hook is the plugin's
@@ -1904,8 +1905,9 @@ and git-hook gap (`the-plugin-pins-the-binary-it-was-released-with`, §11,
 §11.1, §11.4, §11.5, §16; epic `plugin-implementation`, story S3)
 (rev 3.168) → `init` narrows to the instance: R18 takes the raw-SQL deny
 entry in either spelling, the path-scoped one preferred; §11.4 and §16's
-settings-fence step name the plugin's `hooks.json` as the only copy of the
-quoted members, the scaffold's settings template and golden having
+settings-fence step name the plugin's copies as the only copies an adopter
+runs, §11.4's PreToolUse member being carried verbatim by no shipped file,
+the scaffold's settings template and golden having
 retired; §16's drift step names the instance's ignore file as the one
 installed file it leaves unguarded (`init-narrows-to-the-instance`, §7,
 §11.4, §16; epic `plugin-implementation`, story S3, task **#383**)
@@ -1916,7 +1918,10 @@ S3, task **#320**)
 (rev 3.170) → enabling takes two commands: stage 1 names the `enable` that
 follows the project-scope install (`enabling-takes-two-commands`, §9, §11;
 live verification of task **#257**)
-(rev 3.171) → this revision.
+(rev 3.171) → seven sentences follow the plugin amendments
+(`seven-sentences-follow-the-plugin-amendments`, §1, §9, light; task
+**#429**)
+(rev 3.172) → this revision.
 
 ## Markers and provenance
 
@@ -4057,7 +4062,8 @@ root it found instead of advising `init`.
 
 No config file: configuration is `meta` rows edited via `config`. `init`
 writes **inside `.selftracked/` and nothing else** (amendment
-`the-tracker-arrives-as-a-plugin`, realising task **#234**'s stage 1): the
+`the-tracker-arrives-as-a-plugin`, realising the first stage of the owner's
+ruling on task **#234**): the
 database, the tracked `dump.sql`, the generated git hooks under
 `.selftracked/hooks/`, `STATE.md` inside the instance by default
 (`.selftracked/STATE.md`; the root is a layout-stage choice, §9 stage 5), the
@@ -4111,18 +4117,19 @@ repository itself records.
 database) it refuses exactly as plain `init` does — the flag does not
 bypass the clone door, `load` is that door; on an existing tracker, where
 plain `init` refuses `exists`, `--force` proceeds by opening the database
-**read-only** and regenerating only the derived pair and the sidecar — no
+**read-only** and regenerating only the derived pair, the sidecar and the
+instance's own generated files named next — no
 entity row is written or dropped. The documents the adoption stages write
 (staged adoption, below) keep `init`'s never-overwrite rule with or without
 the flag — `init` itself no longer writes them (amendment
 `the-tracker-arrives-as-a-plugin`): an absent one is created, a present one
 untouched — and preserved documents are named on the stages' output either
-way (the re-homed `init-names-what-it-preserved` contract, below). The **hook scripts are the stated exception** (second-pass
-addendum): `.selftracked/hooks/` is rewritten
+way (the re-homed `init-names-what-it-preserved` contract, below). The **hook scripts and the instance's ignore file are the stated exception** (second-pass
+addendum): `.selftracked/hooks/` and `.selftracked/.gitignore` are rewritten
 unconditionally on any `init` run that proceeds — they live in
 selftracked's own namespace, never an adopter's, so a refresh keeps them
 current rather than preserving a stale copy; a local edit to a generated
-hook does not survive `--force`. In the externally-diverged state (§8.4)
+hook or to the ignore file does not survive `--force`. In the externally-diverged state (§8.4)
 `--force` regenerates the pair from the local database — the
 local-DB-is-good recovery direction performed explicitly by an operator,
 not silently by a hook.
@@ -4258,7 +4265,7 @@ The stages are a **closed set**, in this order:
    `adopt.session_delivery = settings_hook` accounts for — detected by
    path, never by content.
 3. **Binary** — obtain `strk` when it is absent, from one of the channels
-   §16 names, at the exact version the plugin pins; skipped when the `strk`
+   §11 names, at the exact version the plugin pins; skipped when the `strk`
    on `PATH` already reports that version (§11's version gate refuses any
    other release-shaped version; an unstamped build passes with a notice).
 4. **Repository state** — `strk init` (above). Nothing of the adopter's is
@@ -4300,7 +4307,8 @@ The stages are a **closed set**, in this order:
    with the incumbent detected rather than assumed.
 9. **Verify and record** — every choice made at stages 3–8 is recorded
    through `config` under the `adopt.*` keys §6.2 fixes, for the choices
-   they name, `strk verify`
+   they name — stage 4's instance ignore file included, as
+   `adopt.gitignore = merged` — `strk verify`
    reports the install partition green, the summary is printed, and the
    bookkeeping commit is offered. On a repository whose stages are all
    recorded, a re-run is detect then verify and writes nothing.
@@ -4311,7 +4319,7 @@ them, and that the tool gains no adoption verb. The install rules of `verify`
 and the `meta` keys are the implementing story's to fix within §6.1's
 conventions and §7's rule table.
 
-It prints the per-machine activation
+`init` prints the per-machine activation
 (`git config core.hooksPath .selftracked/hooks`) with the trust note:
 repo-tracked hooks execute on your machine — enable only on repos you trust.
 **If `core.hooksPath` is already set, or the incumbent hook location is
