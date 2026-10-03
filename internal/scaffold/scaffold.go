@@ -365,10 +365,12 @@ func (e *cloneError) Error() string {
 // through anything that is not a regular file. A symbolic link there — a
 // tracked one arrives with every clone — would have init overwrite whatever
 // the link points at, outside the instance; a special file would take the
-// template's bytes and protect nothing.
+// template's bytes and protect nothing. The repair is named with --force:
+// on an existing tracker plain init refuses `exists` before it reaches the
+// file, and on a fresh directory the flag changes nothing.
 type notRegularError struct{ path string }
 
 func (e *notRegularError) Error() string {
 	return "init: " + e.path + " is not a regular file (a symbolic link or a special file); " +
-		"init does not write through it — remove it and run init again"
+		"init does not write through it — remove it and run strk init --force"
 }

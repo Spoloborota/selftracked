@@ -458,6 +458,15 @@ func TestInitNeverWritesThroughALinkedIgnoreFile(t *testing.T) {
 	if !strings.Contains(nr.Error(), IgnoreFile) {
 		t.Fatalf("the refusal must name the path: %q", nr.Error())
 	}
+	// The verb turns it into a coded refusal, exit 1, whose message names the
+	// repair that works on an existing tracker too.
+	var coded *cli.CodedError
+	if err := refusal(nr); !errors.As(err, &coded) || coded.Code != "not-regular" || coded.Status != 1 {
+		t.Fatalf("the refusal must reach the caller as code not-regular, exit 1; got %#v", err)
+	}
+	if !strings.Contains(coded.Message, "strk init --force") {
+		t.Fatalf("the refusal must name strk init --force as the repair: %q", coded.Message)
+	}
 	if exists(filepath.Join(fresh, instanceDir, dbFile)) {
 		t.Fatal("a refused fresh init built a database")
 	}

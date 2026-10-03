@@ -37,18 +37,30 @@ func Verb() cli.Verb {
 	}
 }
 
+// refusal gives init's three refusals their codes: each is a call that was
+// understood and correctly denied, so each exits 1 (section 6.1) under a
+// token a script can key on. Any other error passes through unchanged and
+// is an environment fault.
+func refusal(err error) error {
+	var ex *existsError
+	if errors.As(err, &ex) {
+		return &cli.CodedError{Code: "exists", Message: ex.Error(), Status: 1}
+	}
+	var clone *cloneError
+	if errors.As(err, &clone) {
+		return &cli.CodedError{Code: "clone", Message: clone.Error(), Status: 1}
+	}
+	var nr *notRegularError
+	if errors.As(err, &nr) {
+		return &cli.CodedError{Code: "not-regular", Message: nr.Error(), Status: 1}
+	}
+	return err
+}
+
 func run(e *cli.Env, force bool) error {
 	ctx := context.Background()
 	if err := writeScaffold(ctx, ".", force); err != nil {
-		var ex *existsError
-		if errors.As(err, &ex) {
-			return &cli.CodedError{Code: "exists", Message: ex.Error(), Status: 1}
-		}
-		var clone *cloneError
-		if errors.As(err, &clone) {
-			return &cli.CodedError{Code: "clone", Message: clone.Error(), Status: 1}
-		}
-		return err
+		return refusal(err)
 	}
 	hooks := hookActivation(ctx, ".")
 	if e.JSON {

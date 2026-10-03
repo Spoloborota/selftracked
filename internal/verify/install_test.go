@@ -543,6 +543,36 @@ func TestR18ReadsTheInstanceIgnoreFileNotTheRoot(t *testing.T) {
 	}
 }
 
+// TestR18RefusesANegatedIgnoreEntry: a line that negates a template entry
+// leaves every entry present and git no longer ignoring the files, so it is
+// a finding that names the line and the repair; a negation of something the
+// template does not list is the adopter's own line and is not one.
+func TestR18RefusesANegatedIgnoreEntry(t *testing.T) {
+	t.Parallel()
+	entries := scaffold.GitignoreEntries()
+	body := strings.Join(entries, "\n") + "\n"
+	h := newHarness(t)
+	h.setAdopt("adopt.gitignore", "merged")
+
+	writeRepoFile(h, scaffold.IgnoreFile, body+"!/notes.txt\n")
+	if rep := h.verify(false); hasRule(rep.Red, "R18") {
+		t.Fatalf("a negation of a line the template does not list must not be a finding; red = %v", rep.Red)
+	}
+
+	writeRepoFile(h, scaffold.IgnoreFile, body+"  !"+entries[0]+"  \n")
+	msgs := ruleMessages(h.verify(false).Red, "R18")
+	want := "negates 1 of the template's anchored entries (!" + entries[0] + ")"
+	found := false
+	for _, m := range msgs {
+		if strings.Contains(m, want) && strings.Contains(m, "strk init --force") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("a negated template entry must be an R18 finding naming the line and the repair (%q); got %v", want, msgs)
+	}
+}
+
 // TestR18ClipsTheMissingEntries: a finding on a partial ignore file counts
 // every missing entry and names the first three of them, eliding the rest,
 // so it stays one terminal line whatever the template grows to.
