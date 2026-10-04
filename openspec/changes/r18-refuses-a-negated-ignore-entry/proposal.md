@@ -87,6 +87,8 @@ closing round (task **#445**). Later change: Edit 1's
 After sentence was replaced in the specification by
 `openspec/changes/r18-refuses-every-negation-line` (revision 3.180, task
 **#450**): any line beginning with `!` is a finding.
+Round held:
+`docs/research/2026-10-04-445-critic-round-outcome.md`.
 
 ## Ratification
 

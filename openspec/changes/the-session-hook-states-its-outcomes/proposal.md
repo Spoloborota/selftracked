@@ -228,6 +228,8 @@ script changes), held with story S3's closing round (task **#445**). An
 independent verifier re-derived the text and the code on 2026-10-03 in
 three passes: four majors on the text alone and two on the text with its
 code, all taken, then a pass on those two.
+Round held:
+`docs/research/2026-10-04-445-critic-round-outcome.md`.
 
 ## Ratification
 

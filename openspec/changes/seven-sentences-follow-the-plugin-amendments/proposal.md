@@ -152,6 +152,9 @@ Accepted; applied 2026-10-03 as revision 3.172 by the commit that carries
 this proposal. An independent verifier re-derived it the same day. Review
 tier under `.claude/critic-lenses.md` §0: LIGHT, no round, class =
 wording clarification.
+Story S3's closing round (task **#445**) read it with its object;
+round held:
+`docs/research/2026-10-04-445-critic-round-outcome.md`.
 
 ## Ratification
 

@@ -129,6 +129,8 @@ closing round (task **#445**). Later change: the
 keeper's write is no longer confined to the repository root (task
 **#448**, commit `2b8f027`;
 `docs/research/2026-10-03-three-risks-after-447-validated.md`, Risk A).
+Round held:
+`docs/research/2026-10-04-445-critic-round-outcome.md`.
 
 ## Ratification
 
