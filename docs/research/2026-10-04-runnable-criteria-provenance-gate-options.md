@@ -12,6 +12,18 @@ out against the code and the specification and widens it where the
 code makes the original shape impossible. Facts are as of HEAD
 e3fc72662437. Nothing is decided here.
 
+**Correction, 2026-10-04 (same day, after the adversarial re-derivation in
+`docs/research/2026-10-04-runnable-criteria-gate-options-attacked.md`):** option C's
+refusal text names an exit that does not exist - `criteria met` refuses a
+runnable criterion (`internal/verb/criteria.go:430-431`) - and the adoption
+guide puts a runnable criterion on the adoption epic (`docs/v0-spec.md:1360-1362`),
+so under C a team that recorded `adopt.hooks_mode = none` could never close
+it; R11's predicate derives the hook location from `--git-dir`
+(`internal/verify/r11.go:183-187`) and reports a linked worktree with live
+chained hooks as inactive. Option B as written is defeated by committing the
+approval file (`.selftracked/.gitignore` is tracked). The recommendation of
+section 4 is withdrawn; the ranking of the second document stands.
+
 ## 1. What the code and the spec hold today
 
 - **Two doors execute criteria, through one engine.** `criteria check`
