@@ -365,7 +365,7 @@ func TestGateRefusesWithoutATransformChain(t *testing.T) {
 }
 
 // TestGateNamesTheRepairForAnEmptyDatabase: a database file of zero bytes
-// is what an unfinished init or load leaves. The refusal keeps its code and
+// is what an unfinished init leaves. The refusal keeps its code and
 // names the repair — init when there is no dump to rebuild from, and the
 // runnable load --force, as the hint too, when there is one. A file with
 // content keeps the general message: it may be another application's.

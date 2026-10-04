@@ -260,8 +260,13 @@ func TestInitRefusesOnClone(t *testing.T) {
 	if err := writeScaffold(context.Background(), root, false); !errors.As(err, &ce) {
 		t.Fatalf("init on a clone must refuse with cloneError, got %v", err)
 	}
-	// The refusal points at load, and at git for a dump load refuses too.
-	for _, want := range []string{"run strk load to rebuild it", "git checkout -- " + ce.path} {
+	// The refusal points at load, and at git for a dump load refuses too,
+	// naming the committed version and what the command discards.
+	for _, want := range []string{
+		"run strk load to rebuild it",
+		"git checkout HEAD -- " + ce.path,
+		"(uncommitted edits to it are lost)",
+	} {
 		if !strings.Contains(ce.Error(), want) {
 			t.Errorf("the clone refusal must say %q; got %q", want, ce.Error())
 		}

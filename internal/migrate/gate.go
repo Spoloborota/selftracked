@@ -77,16 +77,16 @@ func refuse(code, format string, args ...any) *cli.CodedError {
 }
 
 // refuseEmpty is the no-transform refusal for a database file of zero
-// bytes: what an init or a load leaves when it stops between creating the
-// file and committing the schema. The file holds nothing, so the message
+// bytes: what an init leaves when it stops between creating the file and
+// committing the schema. The file holds nothing, so the message
 // can name the repair, which the general no-transform message cannot: a
 // file with content may be another application's. Which repair depends on
-// whether a tracked dump is there to rebuild from; only that one is a
+// whether a dump is there to rebuild from; only that one is a
 // runnable strk command and so a hint (§6.1).
 func refuseEmpty(dir string) error {
-	const empty = "the database file " + dbFile + " is empty (zero bytes), as an unfinished init or load leaves it — "
+	const empty = "the database file " + dbFile + " is empty (zero bytes), as an unfinished init leaves it — "
 	if _, err := os.Stat(filepath.Join(dir, dumpFile)); err == nil {
-		return refuse("no-transform", empty+"strk load --force rebuilds it from the tracked dump").
+		return refuse("no-transform", empty+"strk load --force rebuilds it from "+dumpFile).
 			WithHint("strk load --force")
 	}
 	return refuse("no-transform", empty+"remove the file and run strk init")
