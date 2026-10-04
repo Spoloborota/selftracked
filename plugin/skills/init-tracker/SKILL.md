@@ -244,7 +244,10 @@ Apply per class with `mkdir -p <root> && touch <root>/.gitkeep` followed by
 mapped root's directory is created before or with its row — and with an
 empty `.gitkeep` in it, because git tracks no empty directory and a root
 that holds no tracked file is missing, and red on R2, in every clone. The
-roots `init` seeded under `.selftracked/` already carry one. Show the exact
+roots a fresh `strk init` seeded under `.selftracked/` already carry one; a
+tracker stage 4 refreshed with `strk init --force` has none in them, since
+`init --force` writes no keeper, so create it there the same way, with
+`mkdir -p <root> && touch <root>/.gitkeep` for each seeded root. Show the exact
 commands before running them, and re-print `strk paths ls` afterwards. For each root the adopter
 keeps, offer the class-contract README and, for the ADR class, the
 `_template.md` — diff first, each a file the adopter owns. An absent document
@@ -497,15 +500,20 @@ green), **offer** — do not run unasked — the bookkeeping commit, with the
 paths listed explicitly. Never `git add -A`, `git add .` or `git commit -a`;
 stage only what this adoption created, and name every file: the instance's
 tracked files (`.selftracked/dump.sql`, `.selftracked/.gitignore`,
-`.selftracked/hooks`), `STATE.md`, and every file a stage wrote — the class
-READMEs and `_template.md` of stage 5, the instruction host's file at the
+`.selftracked/hooks`), the empty `.gitkeep` in each root `init` seeded
+(`.selftracked/docs/research/`, `.selftracked/docs/decisions/`,
+`.selftracked/work/`, `.selftracked/work/runs/`, `.selftracked/work/reports/`
+— a root whose keeper stays out of this commit is missing, and red on R2, in
+every clone), `STATE.md`, and every file a stage wrote — the class READMEs,
+`_template.md` and the `.gitkeep` of each root stage 5 mapped into the
+repository, the instruction host's file at the
 path stage 6 wrote it to (root `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`
 or `.claude/rules/selftracked.md`, whichever the chosen option wrote, plus a
 `CLAUDE.md` that received the `@AGENTS.md` line), `.claude/settings.json`
 when stage 7 wrote it, and a hook manager's file stage 8 chained into:
 
 ```sh
-git add .selftracked/dump.sql .selftracked/.gitignore .selftracked/hooks STATE.md <instruction-host file> .claude/settings.json <each other file a stage wrote>
+git add .selftracked/dump.sql .selftracked/.gitignore .selftracked/hooks .selftracked/docs/research/.gitkeep .selftracked/docs/decisions/.gitkeep .selftracked/work/.gitkeep .selftracked/work/runs/.gitkeep .selftracked/work/reports/.gitkeep STATE.md <instruction-host file> .claude/settings.json <each other file a stage wrote>
 git commit -m "Adopt selftracked: instance, layout, instructions, hooks"
 ```
 
