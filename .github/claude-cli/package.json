@@ -1,0 +1,8 @@
+{
+  "name": "selftracked-ci-claude-cli",
+  "private": true,
+  "description": "The Claude Code CLI the merge-gating CI job installs for the plugin gate (claude plugin validate --strict), pinned and locked.",
+  "devDependencies": {
+    "@anthropic-ai/claude-code": "2.1.288"
+  }
+}

@@ -58,9 +58,19 @@ jobs:
       # and says "NOT run" otherwise; the merge-gating run must have it, so
       # it is installed here, pinned to the version this repository's gates
       # were last verified against (2.1.281 is the first that accepts
-      # directory-listing fields under --strict).
+      # directory-listing fields under --strict). The version and the
+      # integrity hash of every tarball it resolves to are held by the
+      # committed lockfile beside this workflow's directory
+      # (.github/claude-cli/): `npm ci` installs exactly what the lockfile
+      # names and fails on a tarball that differs, where a bare
+      # `npm install -g` trusted whatever the registry served for the
+      # version. The package's own install script still runs: it is what
+      # places the binary.
       - name: install the Claude Code CLI for the plugin gate
-        run: npm install -g @anthropic-ai/claude-code@2.1.288
+        working-directory: .github/claude-cli
+        run: |
+          npm ci --no-audit --no-fund
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
 
       # The gate's "NOT run" branch exits 0, so a CLI that did not resolve
       # would let the merge-gating run pass without the validation: the job

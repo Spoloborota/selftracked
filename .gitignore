@@ -24,4 +24,7 @@ __pycache__/
 # Editor state
 /.vscode/
 
+# Installed packages
+/.github/claude-cli/node_modules/
+
 .critic-ledger/
