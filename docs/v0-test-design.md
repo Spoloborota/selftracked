@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 102, 2026-10-03.
+Revision 103, 2026-10-04.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1519,6 +1519,27 @@ the stage-9 summary is session output with no fixture in this repository,
 and its exercise is still owed: the owner's interactive row of task
 **#257**'s live verifications (the adoption skill run twice on a copy),
 which is open. §13's totals are unchanged.
+
+Revision 103 follows the reference's Revision 50 (task **#427**), which
+shrank the E-SCAFFOLD card to the two things `init` still writes of it —
+the seeded roots with their keepers and the instance's ignore file — and
+states that the plugin's files and the adoption stages' files are not
+modelled by the reference. §5.7's preamble is rewritten to say which of
+its member classes are members of the card and which are not, and what the
+rows over the others rest on. No row is added, deleted or reclassified;
+**two are amended in place**: `TC-SCAF-02` no longer says the absent member
+is created "exactly as without the flag" (plain `init` refuses on an
+existing tracker), and `TC-SCAF-20` names the instance's own generated
+files among what `init --force` regenerates, as §9 does. The card keeps
+its three state rows, its five event columns and its invariant letters,
+and each drift-step cell states the step's conduct for a pair-list member
+beside its conduct for the card's file, so every state-by-event and
+invariant target still names a cell that says what the row expects; a
+target that names a
+field of the pre-plugin card (`field 2`, `field 3`), an adoption stage or
+the plugin-free SessionStart hook names text the reference no longer
+carries and is grounded by the row's `cites` column alone. §13's totals
+are unchanged.
 
 
 ## 1. How to read this document
@@ -3591,11 +3612,19 @@ against five events, three of which no verb produces (a hand edit, a
 template edit upstream, `make gates`' installed-copy drift step). Entry
 edges are cells, this card being fileborne (the reference §2). The
 `make gates` column is scoped to one step of that target and, inside it, to
-the pair list.
+the pair list. Since the reference's Revision 50 the card's members are
+the instance's ignore file and the seeded roots alone — classes (ii) and
+(iv) below. Class (i) was never a member (it is E-HOOKS's file set): its
+rows target the card's drift-step cells, each of which states the step's
+conduct for a pair-list member. Class (iii) and the files the adoption
+stages write are **not modelled by
+the reference**: the rows that pin them keep this section's `E-SCAFFOLD`
+label and their ids, and rest on the specification sections their `cites`
+column names, not on a cell or field of the card.
 
-**P3 partition over the card's members** (the drift detector is what the
-classes differ in; revision 102, after the scaffold narrowed to the
-instance): (i) **pair-list templated** — the tracked `.selftracked/hooks/`
+**P3 partition over what this section's rows pin** (the drift detector is
+what the classes differ in; revision 102, after the scaffold narrowed to
+the instance; revision 103, after the card shrank with it): (i) **pair-list templated** — the tracked `.selftracked/hooks/`
 pre-commit and post-commit, since the amendment `the-hook-copies-are-gated`
 (spec rev 3.118, task **#199**) the two pairs the drift step compares, both
 belonging to **E-HOOKS's file set** (the reference §7.6) and sitting on the
@@ -3617,7 +3646,7 @@ tolerance.
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
 | TC-SCAF-01 | `E-SCAFFOLD / absent × init` | contract | cli | fresh repository → `init` → each member `init` owns is generated `→ present`: the database, the tracked dump, the hooks, the instance's ignore file, the seeded roots under `.selftracked/`, and nothing outside the instance but `STATE.md` | spec:§9 |
-| TC-SCAF-02 | `E-SCAFFOLD / absent × init --force` | contract | cli | existing tracker with a hook or the ignore file deleted → `init --force` → the absent member is created, exactly as without the flag | spec:§9, spec:§16 |
+| TC-SCAF-02 | `E-SCAFFOLD / absent × init --force` | contract | cli | existing tracker with a hook or the ignore file deleted → `init --force` → the absent member is created, written whole as on any `init` run that proceeds (plain `init` refuses `exists` on an existing tracker) | spec:§9, spec:§16 |
 | TC-SCAF-03 | `E-SCAFFOLD / absent × a hand edit` | contract | cli | member absent → attempt the event → `n/a`: a hand edit needs a file to edit, and creating one by hand is not `init`'s path; the resulting file is judged by the identical/drifted rows | spec:§9 |
 | TC-SCAF-04 | `E-SCAFFOLD / absent × a template edit upstream` | contract | unit | member absent, its template edited upstream → the installed-copy state is unchanged: `n/a`, there being no installed copy to move | spec:§16 |
 | TC-SCAF-05 | `E-SCAFFOLD / absent × make gates — its installed-copy drift step` | char | cli | pair-list document deleted from the installed copy → run the drift step → pin what a byte-for-byte comparison does with a **missing** side; §16 covers only a planted difference | SS-44 |
@@ -3635,7 +3664,7 @@ tolerance.
 | TC-SCAF-17 | `E-SCAFFOLD / present, identical to its template × init --force` (hook rider) | contract | cli | `.selftracked/hooks/pre-commit` edited locally → any `init` run that proceeds (with or without `--force`) → the hook pair is rewritten unconditionally and the local edit does not survive; the stated exception to never-overwrite | spec:§9 (rev 3.47); audit:second-pass §2.2 |
 | TC-SCAF-18 | `E-SCAFFOLD / invariant 4(a) — init --force on a clone` | contract | cli | fresh clone: tracked `dump.sql` present, no local database → `init --force` → refuses exactly as plain `init` does; the flag does not bypass the clone door, `load` is that door | spec:§9 (rev 3.47) |
 | TC-SCAF-19 | `E-SCAFFOLD / invariant 4(a) — plain init on an existing tracker` | contract | cli | existing tracker (local database present) → `init` → refuses `exists` | spec:§9 |
-| TC-SCAF-20 | `E-SCAFFOLD / invariant 4(a) — init --force on an existing tracker` | contract | cli | existing tracker → `init --force` → proceeds, opens the database **read-only**, regenerates only the derived pair and the sidecar; no entity row written and none dropped (row counts and `sqlite_sequence` unchanged) | spec:§9 (rev 3.47) |
+| TC-SCAF-20 | `E-SCAFFOLD / invariant 4(a) — init --force on an existing tracker` | contract | cli | existing tracker → `init --force` → proceeds, opens the database **read-only**, regenerates only the derived pair, the sidecar and the instance's own generated files (the hook pair and the ignore file); no entity row written and none dropped (row counts and `sqlite_sequence` unchanged) | spec:§9 (rev 3.47) |
 | TC-SCAF-21 | `E-SCAFFOLD / invariant 4(a) — init --force while externally diverged` | contract | cli | tracker in the §8.4 externally-changed state → `init --force` → regenerates the pair from the local database; the local-DB-is-good recovery performed explicitly by an operator | spec:§9 (rev 3.47); audit:first-pass §2.2 (F-1) |
 | TC-SCAF-22 | `E-SCAFFOLD / invariant 4(b)` | contract | cli | fresh `init` on an empty repository → `verify` → green, every seeded root created | spec:§5.2, spec:§9 |
 | TC-SCAF-23 | `E-SCAFFOLD / §7.7.1 (member class ii)` | contract | cli | `.selftracked/.gitignore` differing from its template → the drift step → exits 0 and names the file as not compared, with its reason: R18 judges its content | spec:§16 |
@@ -4837,7 +4866,7 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 102: **1936 cases** across 29 section prefixes —
+As of revision 103: **1936 cases** across 29 section prefixes —
 `contract` 1708, `char` 175, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
