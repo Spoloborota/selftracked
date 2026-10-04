@@ -81,6 +81,16 @@ or a not-landed row; no row of the round was ever partial or not landed.
 wait for the owner's word, each on its own (below). The ledger stays
 open for those five. No blocker was ever open.
 
+**Closure, 2026-10-04 (later the same day).** The owner signed the five
+waiting rows, each on its own question, and decided the fork and the
+candidates as recommended:
+`docs/research/2026-10-04-round-445-owner-rulings.md`. The recount then
+printed "round closable" and the ledger was closed as a residual-risk
+close through the freeze of the three fork rows, which re-open in the
+review of the amendment task #455 carries. The paragraphs of this
+document that say "awaits" or "waits" describe the state before that
+ruling.
+
 ## Security-class rows
 
 Eight rows of the security lens. Three were fixed and verified: the
