@@ -377,10 +377,16 @@ diff before every write.
    `.claude/settings.json` by team choice. Declining means one approval per
    subverb in manual mode. (A rewritten, correlated command still matches
    `Bash(strk <verb> *)`.) Say, when presenting the list, that it approves
-   `strk epic close`, which runs the runnable criteria (`$ …`) the tracked
-   dump carries — commands a collaborator's commit can change — so the
-   adopter approves that verb knowing it executes repository text under
-   their own account.
+   `strk epic close`, which runs the approved runnable criteria (`$ …`) the
+   tracked dump carries — commands a collaborator's commit can change — so
+   the adopter approves that verb knowing it executes repository text under
+   their own account. A runnable criterion runs on this machine only once
+   this machine approved its exact text: `criteria add` and `criteria edit`
+   approve what they store, and `strk criteria approve SLUG SEQ --text T`
+   approves one that arrived by `load`, `import` or a teammate's commit
+   (spec §6.2). `criteria approve` is deliberately NOT on the list and must
+   not be persisted into an allow rule by hand: the permission dialog is
+   where a human sees the command before it can ever run.
 3. **The team-enable fragment** — `extraKnownMarketplaces.selftracked` and
    `enabledPlugins["selftracked@selftracked"]` from the fragment — so a
    teammate's session loads the plugin once they trust the folder, without

@@ -243,12 +243,13 @@ Spec-only (absent from `internal/schema/ddl.sql`); §16 untouched.
 
 ## Status
 
-Drafted 2026-10-04, class **full**, tier **FULL** (code and the security
-boundary, `.claude/critic-lenses.md` §0). Batched mode (the project
-`CLAUDE.md`, "Decision forks"): accepted once an independent verifier
-passes the text against the ruling below; the FULL round is story S4's
-closing round; the code lands after the text is applied. Verifier passes
-1-9 (2026-10-04) failed; pass 10 PASSED with minor notes on #421. Not applied.
+Accepted on the ruling below; applied 2026-10-04 as revision 3.181 by the
+commit that carries this proposal, text and code in one commit. Size class
+**full**. Tier **FULL** (code and the security boundary,
+`.claude/critic-lenses.md` §0), held with story S4's closing round. Verifier
+passes 1-9 (2026-10-04) failed; pass 10 passed the text, its minor notes on
+#421; the applied text and code are re-derived by an independent verifier
+before the commit.
 
 ## Ratification
 

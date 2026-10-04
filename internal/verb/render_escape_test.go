@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -88,6 +89,11 @@ func escTracker(t *testing.T, seed ...string) string {
 
 	dir := t.TempDir()
 	t.Chdir(dir)
+	// A git repository, because a runnable criterion is approved through
+	// the record in the git common directory (§6.2).
+	if out, err := exec.Command("git", "-C", dir, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init %s: %v\n%s", dir, err, out)
+	}
 	inst := filepath.Join(dir, escInstanceDir)
 	if err := os.MkdirAll(inst, 0o750); err != nil {
 		t.Fatal(err)

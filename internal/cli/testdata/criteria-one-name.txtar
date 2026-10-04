@@ -12,6 +12,9 @@
 # not defined` — a message that knows nothing about the corpus it came from.
 
 seeddb
+# A git repository: a runnable criterion is approved through the record in
+# the git common directory (§6.2).
+exec git init -q
 expectexit 0 strk epic create door-a --goal g
 expectexit 0 strk epic create door-b --goal g
 

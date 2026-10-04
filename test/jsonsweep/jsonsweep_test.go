@@ -117,6 +117,11 @@ func scriptSteps() []step {
 		{covers: "criteria add", args: []string{"criteria", "add", "demo", "--text", "the owner accepted the sweep"}},
 		{covers: "criteria met", args: []string{"criteria", "met", "demo", "1", "--evidence", "the sweep attests it"}},
 		{covers: "criteria check", args: []string{"criteria", "check", "demo"}},
+		// A runnable criterion is approved on this machine by the add that
+		// stores it (the scratch instance is a git repository), so the
+		// approving verb answers idempotently.
+		{args: []string{"criteria", "add", "demo", "--text", "$ true"}},
+		{covers: "criteria approve", args: []string{"criteria", "approve", "demo", "2", "--text", "$ true"}},
 		// The correction door clears `met` on the row it rewrites, so the
 		// attestation is re-made before the close: condition (3) still wants
 		// every non-runnable criterion at `met = 1`.

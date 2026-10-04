@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Spoloborota/selftracked/internal/approval"
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/textrules"
 )
@@ -22,6 +23,10 @@ const evCriteria = "criteria"
 // --goal` writes on an `epic:` entity, while this write stays in the
 // `criteria` family (amendment `a-criterion-can-be-corrected`).
 const subEdit = "edit"
+
+// jsonSeqKey is the criterion's `seq` as the criteria success documents
+// carry it.
+const jsonSeqKey = "seq"
 
 // metName is the `met` column's one spelling: it names the attesting
 // subverb, the key both criteria writes carry in their success documents,
@@ -42,11 +47,16 @@ const (
 const criterionTimeout = 5 * time.Minute
 
 // executeCriterion runs one `$ ` command through the shell from the repo
-// root with inherited env. Threat model (§6.2, stated in code as the
-// opening record demands): runnable criteria are shell commands from repo
-// state — executing them is the same trust decision as running the
-// repo's build/tests or its tracked hooks; a hostile branch already owns
-// those surfaces, so criteria add no new one.
+// root with inherited env. Threat model (§6.2, amendment
+// `runnable-criteria-run-only-when-approved-here`, stated in code as the
+// opening record demands): a runnable criterion is a shell command carried
+// by the committed dump, a generated file that changes in every commit and
+// hides a planted line better than a hook edit does. It runs on a machine
+// only after that machine approved its exact text — `criteria add`/`edit`
+// approve what this machine types, `criteria approve` approves a stored
+// text typed again, and runCriteria consults the record before the first
+// command. The approval is on the dump as a channel, not on the code: an
+// approved command still runs the repository as checked out.
 func executeCriterion(ctx context.Context, command string) (bool, string) {
 	cctx, cancel := context.WithTimeout(ctx, criterionTimeout)
 	defer cancel()
@@ -98,18 +108,10 @@ func CriteriaVerbs() []cli.Verb {
 	return []cli.Verb{{Name: "criteria", Subs: []cli.Sub{
 		{
 			Name: subAdd, Arity: 1, EpicSlug: true, Usage: "criteria add SLUG --text|--criterion T [--json]",
-			Flags: func(fs *flag.FlagSet) {
-				fs.StringVar(&text, criterionName, "", "the criterion (prefix '$ ' makes it runnable)")
-				fs.StringVar(&criterion, criterionAlias, "",
-					"the same flag as --text, under the corpus's historical spelling")
-			},
-			Run: func(e *cli.Env, pos []string, fs *flag.FlagSet) error {
-				value, flagName, err := criterionFlag(fs, doorAdd, text, criterion)
-				if err != nil {
-					return err
-				}
+			Flags: criterionTextFlags(&text, &criterion, "the criterion (prefix '$ ' makes it runnable)"),
+			Run: textDoor(doorAdd, &text, &criterion, func(e *cli.Env, pos []string, value, flagName string) error {
 				return criteriaAdd(e, pos[0], value, flagName)
-			},
+			}),
 			Help: helpCriteriaAdd,
 		},
 		{
@@ -134,21 +136,48 @@ func CriteriaVerbs() []cli.Verb {
 		{
 			Name: subEdit, Arity: pairArity, EpicSlug: true,
 			Usage: "criteria edit SLUG SEQ --text|--criterion T [--json]",
-			Flags: func(fs *flag.FlagSet) {
-				fs.StringVar(&text, criterionName, "", "the replacement criterion (prefix '$ ' makes it runnable)")
-				fs.StringVar(&criterion, criterionAlias, "",
-					"the same flag as --text, under the corpus's historical spelling")
-			},
-			Run: func(e *cli.Env, pos []string, fs *flag.FlagSet) error {
-				value, flagName, err := criterionFlag(fs, doorEdit, text, criterion)
-				if err != nil {
-					return err
-				}
+			Flags: criterionTextFlags(&text, &criterion, "the replacement criterion (prefix '$ ' makes it runnable)"),
+			Run: textDoor(doorEdit, &text, &criterion, func(e *cli.Env, pos []string, value, flagName string) error {
 				return criteriaEdit(e, pos[0], pos[1], value, flagName)
-			},
+			}),
 			Help: helpCriteriaEdit,
 		},
+		{
+			Name: subApprove, Arity: pairArity, EpicSlug: true,
+			Usage: "criteria approve SLUG SEQ --text|--criterion T [--json]",
+			Flags: criterionTextFlags(&text, &criterion, "the stored criterion, typed again exactly"),
+			Run: textDoor(doorApprove, &text, &criterion, func(e *cli.Env, pos []string, value, flagName string) error {
+				return criteriaApprove(e, pos[0], pos[1], value, flagName)
+			}),
+			Help: helpCriteriaApprove,
+		},
 	}}}
+}
+
+// criterionTextFlags declares the ONE criterion-text flag under its two
+// spellings (§6.2, amendment `one-name-for-the-criterion-field`) for each
+// door that takes a text; gloss is `--text`'s own.
+func criterionTextFlags(text, criterion *string, gloss string) func(fs *flag.FlagSet) {
+	return func(fs *flag.FlagSet) {
+		fs.StringVar(text, criterionName, "", gloss)
+		fs.StringVar(criterion, criterionAlias, "",
+			"the same flag as --text, under the corpus's historical spelling")
+	}
+}
+
+// textDoor is the Run of a door that takes the criterion text: it resolves
+// the two spellings through criterionFlag and hands the body the value and
+// the flag name it arrived under.
+func textDoor(door string, text, criterion *string,
+	body func(e *cli.Env, pos []string, value, flagName string) error,
+) func(*cli.Env, []string, *flag.FlagSet) error {
+	return func(e *cli.Env, pos []string, fs *flag.FlagSet) error {
+		value, flagName, err := criterionFlag(fs, door, *text, *criterion)
+		if err != nil {
+			return err
+		}
+		return body(e, pos, value, flagName)
+	}
 }
 
 // criterionFlag resolves `criteria add`'s two spellings of ONE flag (§6.2,
@@ -219,12 +248,12 @@ func criterionText(door, text, flagName string) error {
 	// §5.4's runnable form is `$ ` followed by A SHELL COMMAND. The bare
 	// prefix — or the prefix and whitespace — names none, and once stored it
 	// is a criterion no surface can settle honestly: `criteria met` refuses
-	// it as runnable, while `criteria check` and close condition (3) execute
-	// an empty command that trivially succeeds and record that as evidence
-	// (task #119). The two write doors are the only places the shape is
-	// refusable — `import`, `load` and raw SQL seat rows past them, and no
-	// `verify` rule checks for this shape — so `criteria edit` is such a
-	// row's repair, never its detection. The message names the shape rather
+	// it as runnable, `criteria approve` refuses it as this door does, and
+	// `criteria check` and close condition (3) refuse or block on it as
+	// unapproved (task #119; §5.4). The write doors are the only places the
+	// shape is refusable — `import`, `load` and raw SQL seat rows past them,
+	// and no `verify` rule checks for this shape — so `criteria edit` is
+	// such a row's repair, never its detection. The message names the shape rather
 	// than the character count, because the caller's next move is to supply
 	// the command, not to pad the text.
 	if cmd, runnable := runnableCommand(text); runnable && strings.TrimSpace(cmd) == "" {
@@ -237,32 +266,64 @@ func criterionText(door, text, flagName string) error {
 	return nil
 }
 
-// criteriaAdd seats a new criterion at the epic's next free `seq`.
+// criteriaAdd seats a new criterion at the epic's next free `seq`. A
+// runnable text is approved on this machine as it is stored (§6.2): the
+// record is opened for append inside the transaction, after the terminal
+// refusal and before the INSERT, and its line is written once the row has
+// committed — so a record that cannot be used refuses the add, and an add
+// the tracker refuses creates no record.
 func criteriaAdd(e *cli.Env, slug, text, flagName string) error {
 	if err := criterionText(doorAdd, text, flagName); err != nil {
 		return err
 	}
+	var app *approval.Appender
+	var seq int64
 	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
 		ctx := context.Background()
 		if err := refuseTerminalEpic(ctx, tx, slug, "criteria add"); err != nil {
 			return nil, err
 		}
-		if _, err := tx.ExecContext(ctx, `
+		var err error
+		if app, err = openRecordForRunnable(ctx, text); err != nil {
+			return nil, err
+		}
+		if err := tx.QueryRowContext(ctx, `
 			INSERT INTO epic_criteria (epic, seq, criterion)
-			VALUES (?1, COALESCE((SELECT MAX(seq) FROM epic_criteria WHERE epic = ?1), 0) + 1, ?2)`,
-			slug, text); err != nil {
+			VALUES (?1, COALESCE((SELECT MAX(seq) FROM epic_criteria WHERE epic = ?1), 0) + 1, ?2)
+			RETURNING seq`,
+			slug, text).Scan(&seq); err != nil {
 			return nil, err //nolint:wrapcheck // FK and CHECK speak through the mapper
 		}
 		return []Event{{Entity: epicPrefix + slug, Event: evCriteria, Detail: "add: " + text}}, nil
 	})
 	if err != nil {
+		closeUnused(app)
 		return err
 	}
+	approveStored(e, app, slug, seq, text)
 	if e.JSON {
 		return printJSON(e, map[string]string{jsonEpicKey: slug, jsonActionKey: subAdd})
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "criterion added to epic:%s\n", slug)
 	return nil
+}
+
+// openRecordForRunnable opens the approval record for append when, and only
+// when, the text a write door stores is runnable; an owner-attested text
+// never touches the record (§6.2). nil means nothing to approve.
+func openRecordForRunnable(ctx context.Context, text string) (*approval.Appender, error) {
+	if _, runnable := runnableCommand(text); !runnable {
+		return nil, nil //nolint:nilnil // "no record needed" is the ordinary answer
+	}
+	return openApprovalAppend(ctx)
+}
+
+// closeUnused releases a record handle opened for a write that did not
+// commit; the file it may have created on first open stays, empty.
+func closeUnused(app *approval.Appender) {
+	if app != nil {
+		_ = app.Close()
+	}
 }
 
 // lookupCriterion reads one criterion's text, distinguishing a MISSING ROW
@@ -343,6 +404,7 @@ func criteriaEdit(e *cli.Env, slug, seqTok, text, flagName string) error {
 	if err := criterionText(doorEdit, text, flagName); err != nil {
 		return err
 	}
+	var app *approval.Appender
 	err = Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
 		ctx := context.Background()
 		if err := refuseTerminalEpic(ctx, tx, slug, doorEdit); err != nil {
@@ -357,6 +419,11 @@ func criteriaEdit(e *cli.Env, slug, seqTok, text, flagName string) error {
 		// a valid attestation for no benefit.
 		if row.criterion == text {
 			return nil, refuse("no-change", "criterion %d on epic %q already reads that", seq, bounded(slug))
+		}
+		// The record opens last, after every tracker-side refusal, and
+		// only for a runnable replacement (criteriaAdd says why).
+		if app, err = openRecordForRunnable(ctx, text); err != nil {
+			return nil, err
 		}
 		// `commits` resets with the other two (amendment
 		// `criteria-carry-their-commits`): a cited range attests the same
@@ -377,11 +444,13 @@ func criteriaEdit(e *cli.Env, slug, seqTok, text, flagName string) error {
 		}}, nil
 	})
 	if err != nil {
+		closeUnused(app)
 		return err
 	}
+	approveStored(e, app, slug, seq, text)
 	if e.JSON {
 		return printJSON(e, map[string]any{
-			jsonEpicKey: slug, "seq": seq, jsonActionKey: subEdit, metName: false,
+			jsonEpicKey: slug, jsonSeqKey: seq, jsonActionKey: subEdit, metName: false,
 		})
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "criterion %d edited; met and evidence cleared\n", seq)
@@ -445,7 +514,7 @@ func criteriaMet(e *cli.Env, slug, seqTok, evidence, commits string) error {
 		return err
 	}
 	if e.JSON {
-		return printJSON(e, map[string]any{jsonEpicKey: slug, "seq": seq, metName: true})
+		return printJSON(e, map[string]any{jsonEpicKey: slug, jsonSeqKey: seq, metName: true})
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "criterion %d met\n", seq)
 	return nil
@@ -510,13 +579,22 @@ func criteriaCheck(e *cli.Env, slug string) error {
 		// Standalone check: only a failed RUNNABLE criterion is a
 		// failure; unmet owner-attested criteria belong to the epic
 		// close's condition (3), not to this verb (§6.2, task #7).
-		_, failedRuns, out, cnt, err := runCriteria(ctx, tx, slug, !terminal)
+		run, err := runCriteria(ctx, tx, slug, !terminal, recordApprovals)
 		if err != nil {
 			return nil, err
 		}
-		output = out
-		counts = cnt
-		failed = len(failedRuns) > 0
+		// A runnable criterion this machine has not approved, or a record
+		// that cannot be read, refuses BEFORE anything ran: the engine
+		// executed nothing, and the rollback records nothing (§6.2).
+		if run.recordErr != nil {
+			return nil, recordRefusal(run.recordErr)
+		}
+		if len(run.unapproved) > 0 {
+			return nil, unapprovedRefusal(slug, run.unapproved)
+		}
+		output = run.output
+		counts = run.counts
+		failed = len(run.failedRuns) > 0
 		if terminal {
 			// "Records NOTHING" is the whole sentence: the criteria rows
 			// are already spared by persist=false, and the events row —
@@ -527,7 +605,7 @@ func criteriaCheck(e *cli.Env, slug string) error {
 		}
 		return []Event{{
 			Entity: epicPrefix + slug, Event: evCriteria,
-			Detail: fmt.Sprintf("check: %d line(s), failed=%v", len(out), failed),
+			Detail: fmt.Sprintf("check: %d line(s), failed=%v", len(output), failed),
 		}}, nil
 	})
 	if err != nil {

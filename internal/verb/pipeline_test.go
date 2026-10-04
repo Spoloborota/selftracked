@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -145,8 +146,20 @@ func TestInvisibleRuneEnumeratesTheSpecSet(t *testing.T) {
 	}
 }
 
+// gitInitScratch makes the scratch instance's directory a git repository:
+// a runnable criterion is approved on this machine through the record in
+// the git common directory (§6.2), so `criteria add --text '$ …'` outside
+// git is the `git` refusal, not a seeded fixture.
+func gitInitScratch(t *testing.T, dir string) {
+	t.Helper()
+	if out, err := exec.Command("git", "-C", dir, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init %s: %v\n%s", dir, err, out)
+	}
+}
+
 func seedInstance(t *testing.T, dir string) {
 	t.Helper()
+	gitInitScratch(t, dir)
 	inst := filepath.Join(dir, instanceDir)
 	if err := os.MkdirAll(inst, 0o750); err != nil {
 		t.Fatal(err)

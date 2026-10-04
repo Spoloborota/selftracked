@@ -174,7 +174,7 @@ func closeNow(t *testing.T, db *sql.DB) []string {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	blockers, _, err := closeBlockers(context.Background(), tx, fixtureEpic)
+	blockers, _, err := closeBlockers(context.Background(), tx, fixtureEpic, approveEverything)
 	if err != nil {
 		t.Fatalf("closeBlockers: %v", err)
 	}

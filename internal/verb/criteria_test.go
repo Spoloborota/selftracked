@@ -272,6 +272,13 @@ func criterionDB(t *testing.T) *sql.DB {
 	return db
 }
 
+// approveEverything is the approvalCheck the engine's white-box tests pass
+// where the gate is not what they test: every runnable text counts as
+// approved, and neither git nor the record is consulted.
+func approveEverything(context.Context) (func(string) bool, error) {
+	return func(string) bool { return true }, nil
+}
+
 // criteriaEvidence seeds ONE runnable criterion on the close-conditions
 // fixture epic, runs condition (3)'s engine over it exactly as `criteria
 // check` does (persist=true), and returns the stored `epic_criteria.evidence`.
@@ -291,7 +298,7 @@ func criteriaEvidence(t *testing.T, command string) string {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, _, _, _, err := runCriteria(t.Context(), tx, fixtureEpic, true); err != nil {
+	if _, err := runCriteria(t.Context(), tx, fixtureEpic, true, approveEverything); err != nil {
 		t.Fatalf("runCriteria: %v", err)
 	}
 	var evidence string

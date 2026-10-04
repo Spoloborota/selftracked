@@ -78,6 +78,20 @@ cp .selftracked/dump.sql dump-import.sql
 cp .selftracked/dump.hash hash-import.txt
 cp STATE.md state-import.md
 
+# An imported criterion is unapproved on this machine until approved here
+# (§6.2): the check refuses before anything runs, names the seq and the
+# door, echoes no stored text, and records nothing. Approval is machine
+# state, so the terminal epic is no refusal to it.
+expectexit 1 strk criteria check byimport
+stderr '"code":"unapproved"'
+stderr 'criteria 1 on epic:byimport'
+! stderr 'marker-import'
+! stdout 'criterion 1'
+cmp .selftracked/dump.sql dump-import.sql
+expectexit 0 strk criteria approve byimport 1 --text '$ test -f marker-import.flag'
+stdout 'criterion 1 approved'
+cmp .selftracked/dump.sql dump-import.sql
+
 expectexit 0 strk criteria check byimport
 stdout 'criterion 1: PASS'
 stdout 'results reported, not recorded'

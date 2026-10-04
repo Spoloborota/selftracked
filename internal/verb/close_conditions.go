@@ -3,15 +3,18 @@ package verb
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/Spoloborota/selftracked/internal/approval"
 )
 
 // closeBlockers evaluates §6.4's six refusal conditions and returns the
 // COMPLETE list — a failed close names every blocker at once, not the
 // first. It also runs `criteria check` (condition 3), whose per-criterion
 // output rides back for printing on success.
-func closeBlockers(ctx context.Context, tx *sql.Tx, slug string) ([]string, []string, error) {
+func closeBlockers(ctx context.Context, tx *sql.Tx, slug string, approved approvalCheck) ([]string, []string, error) {
 	blockers, err := storyConditions(ctx, tx, slug)
 	if err != nil {
 		return nil, nil, err
@@ -40,11 +43,8 @@ func closeBlockers(ctx context.Context, tx *sql.Tx, slug string) ([]string, []st
 		return nil, nil, err
 	}
 
-	// (3) criteria: runnables re-executed now, non-runnables met=1.
-	attested, failedRuns, output, _, err := runCriteria(ctx, tx, slug, true)
-	checkBlockers := make([]string, 0, len(attested)+len(failedRuns))
-	checkBlockers = append(checkBlockers, attested...)
-	checkBlockers = append(checkBlockers, failedRuns...)
+	// (3) criteria.
+	checkBlockers, output, err := criteriaBlockers(ctx, tx, slug, approved)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -90,6 +90,32 @@ func closeBlockers(ctx context.Context, tx *sql.Tx, slug string) ([]string, []st
 		return nil, nil, err
 	}
 	return blockers, output, nil
+}
+
+// criteriaBlockers is condition (3): every runnable approved on this
+// machine, runnables re-executed now, non-runnables met=1. An unapproved
+// criterion or a record that cannot be read is a blocker LINE, not a
+// refusal: §6.4's list stays complete, and the attested half is still
+// checked. A git failure is the one error here — met before the list is
+// built, as `criteria check` meets it. The per-criterion output rides back
+// for printing on success.
+func criteriaBlockers(
+	ctx context.Context, tx *sql.Tx, slug string, approved approvalCheck,
+) ([]string, []string, error) {
+	run, err := runCriteria(ctx, tx, slug, true, approved)
+	if err != nil {
+		return nil, nil, err
+	}
+	var blockers []string
+	if run.recordErr != nil {
+		blockers = append(blockers, recordBlocker(run.recordErr))
+	}
+	for _, seq := range run.unapproved {
+		blockers = append(blockers, unapprovedBlocker(slug, seq))
+	}
+	blockers = append(blockers, run.attested...)
+	blockers = append(blockers, run.failedRuns...)
+	return blockers, run.output, nil
 }
 
 // storyConditions covers (1) every story terminal and (6) the ratified
@@ -138,43 +164,105 @@ func storyConditions(ctx context.Context, tx *sql.Tx, slug string) ([]string, er
 // lines come back, but nothing is written. That branch exists for a
 // terminal epic's `criteria check`, whose acceptance record must survive
 // the diagnostic (amendment `terminal-epics-refuse-reopening-writes`).
+//
+// Before the first command runs, every runnable criterion must be approved
+// on this machine (§6.2, amendment
+// `runnable-criteria-run-only-when-approved-here`): `approved` is consulted
+// once, only when the epic holds a runnable criterion, and if one is
+// unapproved — or the record cannot be read — NO runnable criterion
+// executes, the approved ones included, and nothing is recorded for them;
+// the attested half is still walked so a close's list is complete. A git
+// failure returns as the error; a *RecordError rides in the result, since
+// the two callers answer it differently.
 func runCriteria(
-	ctx context.Context, tx *sql.Tx, slug string, persist bool,
-) ([]string, []string, []string, checkCounts, error) {
-	var attested, failedRuns, output []string
-	var counts checkCounts
+	ctx context.Context, tx *sql.Tx, slug string, persist bool, approved approvalCheck,
+) (criteriaRun, error) {
+	var run criteriaRun
 	crits, err := loadCriteria(ctx, tx, slug)
 	if err != nil {
-		return nil, nil, nil, counts, err
+		return run, err
 	}
-	stopped := false
+	runnables := run.classify(crits)
+	if len(runnables) == 0 {
+		return run, nil
+	}
+	if err := run.gate(ctx, runnables, approved); err != nil || run.recordErr != nil || len(run.unapproved) > 0 {
+		return run, err
+	}
+	return run, run.execute(ctx, tx, slug, runnables, persist)
+}
+
+// classify splits the epic's criteria by §5.4's prefix: the attested half
+// is counted and its unmet rows become blocker lines here; the runnable
+// half is returned for the gate and the run.
+func (r *criteriaRun) classify(crits []crit) []crit {
+	runnables := make([]crit, 0, len(crits))
 	for _, c := range crits {
-		cmd, isRunnable := runnableCommand(c.criterion)
-		if !isRunnable {
-			counts.attested++
-			if c.met != 1 {
-				attested = append(attested,
-					fmt.Sprintf("(3) criterion %d is owner-attested and not met", c.seq))
-			}
+		if _, isRunnable := runnableCommand(c.criterion); isRunnable {
+			runnables = append(runnables, c)
 			continue
 		}
-		if stopped {
-			continue // stop at first failure (§6.2): later runnables are not executed
-		}
-		line, blocker, err := runOne(ctx, tx, slug, c.seq, cmd, persist)
-		if err != nil {
-			return nil, nil, nil, counts, err
-		}
-		output = append(output, line)
-		if blocker != "" {
-			failedRuns = append(failedRuns, blocker)
-			stopped = true
+		r.counts.attested++
+		if c.met != 1 {
+			r.attested = append(r.attested,
+				fmt.Sprintf("(3) criterion %d is owner-attested and not met", c.seq))
 		}
 	}
-	counts.executed = len(output)
-	counts.passed = counts.executed - len(failedRuns)
+	return runnables
+}
 
-	return attested, failedRuns, output, counts, nil
+// execute runs the approved runnables in seq order, stopping at the first
+// failure (§6.2): later runnables are not executed and enter no count.
+func (r *criteriaRun) execute(ctx context.Context, tx *sql.Tx, slug string, runnables []crit, persist bool) error {
+	for _, c := range runnables {
+		cmd, _ := runnableCommand(c.criterion)
+		line, blocker, err := runOne(ctx, tx, slug, c.seq, cmd, persist)
+		if err != nil {
+			return err
+		}
+		r.output = append(r.output, line)
+		if blocker != "" {
+			r.failedRuns = append(r.failedRuns, blocker)
+			break
+		}
+	}
+	r.counts.executed = len(r.output)
+	r.counts.passed = r.counts.executed - len(r.failedRuns)
+	return nil
+}
+
+// gate consults the approval record for the runnable criteria and fills
+// unapproved (in seq order) or recordErr. Only a *RecordError is kept in
+// the result; anything else — git absent, git refusing — is the error.
+func (r *criteriaRun) gate(ctx context.Context, runnables []crit, approved approvalCheck) error {
+	isApproved, err := approved(ctx)
+	if err != nil {
+		var rerr *approval.RecordError
+		if errors.As(err, &rerr) {
+			r.recordErr = rerr
+			return nil
+		}
+		return err
+	}
+	for _, c := range runnables {
+		if !isApproved(c.criterion) {
+			r.unapproved = append(r.unapproved, c.seq)
+		}
+	}
+	return nil
+}
+
+// criteriaRun is one pass of the engine: the blocker lines of the two
+// classes, the per-criterion output lines, the counts, and the approval
+// gate's findings — the SEQs this machine has not approved, or the record
+// failure that stopped the gate before it could answer.
+type criteriaRun struct {
+	attested   []string
+	failedRuns []string
+	output     []string
+	unapproved []int64
+	recordErr  error
+	counts     checkCounts
 }
 
 // checkCounts is what one pass can honestly be counted as: the runnable

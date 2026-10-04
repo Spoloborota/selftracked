@@ -658,7 +658,7 @@ func epicClose(e *cli.Env, slug string) error {
 		if err := closableStatus(ctx, tx, slug); err != nil {
 			return nil, err
 		}
-		blockers, output, err := closeBlockers(ctx, tx, slug)
+		blockers, output, err := closeBlockers(ctx, tx, slug, recordApprovals)
 		if err != nil {
 			return nil, err
 		}

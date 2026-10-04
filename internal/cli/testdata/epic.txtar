@@ -1,6 +1,9 @@
 # S6 epic lifecycle: create through the atomic six-condition close.
 
 seeddb
+# A git repository: a runnable criterion is approved through the record in
+# the git common directory (§6.2).
+exec git init -q
 expectexit 0 strk epic create demo-run --goal 'prove the machinery'
 stdout 'BACKLOG'
 expectexit 1 strk epic create BadSlug --goal g

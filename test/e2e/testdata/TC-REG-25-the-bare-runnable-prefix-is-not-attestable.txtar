@@ -51,20 +51,32 @@ expectexit 1 strk criteria met leg 1 --evidence 'hand attested'
 stderr '^\{"error":\{"code":"runnable",'
 grep 'VALUES \(.leg., 1, .\$ ., 0, .., ..\);' .selftracked/dump.sql
 
-# `criteria check` EXECUTES it instead, and records that it did. The evidence
-# is honest rather than strong: an empty command succeeds, so the row passes —
-# but the cell now says PASS with an empty command and a timestamp, where
-# before it said whatever the owner typed.
-expectexit 0 strk criteria check leg
-stdout 'criterion 1: PASS'
+# `criteria check` does not execute it either: a runnable criterion runs only
+# once this machine approved its exact text (§6.2, amendment
+# `runnable-criteria-run-only-when-approved-here`), and the bare prefix is the
+# one runnable shape `criteria approve` refuses as `criteria add` does — so the
+# row is unapproved, and `criteria edit` is its door.
+expectexit 1 strk criteria check leg
+stderr '^\{"error":\{"code":"unapproved",'
+stderr 'criteria 1 on epic:leg'
+expectexit 1 strk criteria approve leg 1 --text '$ '
+stderr '^\{"error":\{"code":"usage",'
+stderr 'names no command'
+grep 'VALUES \(.leg., 1, .\$ ., 0, .., ..\);' .selftracked/dump.sql
 
-# And the same execution runs inside `epic close`'s condition (3): the epic is
-# blocked by its story count, not by an unmet attested criterion — criterion 1
-# no longer appears as one.
+# Inside `epic close`'s condition (3) the same row is one line of the blocker
+# list — the unapproved line, never an owner-attested one.
 expectexit 0 strk epic activate leg
 expectexit 1 strk epic close leg
 stderr 'cannot close'
+stderr 'criterion 1 is not approved on this machine'
 ! stderr 'criterion 1 is owner-attested and not met'
+
+# The repair: an edit to a command, which the edit approves on this machine,
+# and the check then executes and records it.
+expectexit 0 strk criteria edit leg 1 --text '$ true'
+expectexit 0 strk criteria check leg
+stdout 'criterion 1: PASS'
 
 expectexit 0 strk verify
 stdout '0 violation'

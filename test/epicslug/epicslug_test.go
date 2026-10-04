@@ -89,6 +89,11 @@ func scriptSteps() []step {
 			"criteria", "edit", markMain, "1", "--text", "the owner accepted the amended sweep",
 		}},
 		{args: []string{"criteria", "met", markMain, "1", "--evidence", "the sweep re-attests it"}},
+		// The scratch instance is a git repository, so the add approves the
+		// runnable text on this machine and the approving door, driven under
+		// both SLUG spellings by the sweep, answers idempotently.
+		{args: []string{"criteria", "add", markMain, "--text", "$ true"}},
+		{covers: "criteria approve", args: []string{"criteria", "approve", markMain, "2", "--text", "$ true"}},
 
 		{covers: "story add", args: []string{"story", "add", markMain, "--title", "first story"}},
 		{covers: "story ready", args: []string{"story", "ready", markMain, "S1"}},

@@ -6,6 +6,9 @@
 # permanently uncloseable and `dissolve` was the only terminal state left.
 
 seeddb
+# A git repository: a runnable criterion is approved through the record in
+# the git common directory (§6.2).
+exec git init -q
 
 # --- the motivating case, end to end: red, then green ---
 # One runnable criterion carrying a typo, both stories DONE with commits and

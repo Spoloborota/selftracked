@@ -5,6 +5,9 @@
 # `epic show` prints it under the criterion line only when it is non-empty.
 
 seeddb
+# A git repository: a runnable criterion is approved through the record in
+# the git common directory (§6.2).
+exec git init -q
 
 expectexit 0 strk epic create demo --goal 'the goal'
 expectexit 0 strk epic activate demo

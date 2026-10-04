@@ -1,0 +1,143 @@
+# `criteria approve` and the per-machine approval record (§6.2, amendment
+# `runnable-criteria-run-only-when-approved-here`, task #421). A `$ `
+# criterion is a shell command carried by the committed dump; it runs on a
+# machine only after that machine approved its exact text. The record is one
+# plain-text file in the git common directory — outside the checkout, never
+# tracked, never in the dump — holding one SHA-256 digest per approval.
+
+seeddb
+exec git init -q
+
+# --- add approves what this machine types ------------------------------------
+expectexit 0 strk epic create app --goal 'the gate is executable'
+expectexit 0 strk epic activate app
+expectexit 0 strk criteria add app --text '$ true'
+# sha256("$ true"), one line, in the common directory; mode narrowed.
+exists .git/selftracked/approved-criteria
+grep '^4e0c59d4411df6fc76cf40cff5f50bbcc06bd1ace7163c349eb407c6f38f98cd$' .git/selftracked/approved-criteria
+! grep 'approved-criteria' .selftracked/dump.sql
+exec git status --porcelain
+! stdout 'approved-criteria'
+expectexit 0 strk criteria check app
+stdout 'criterion 1: PASS'
+
+# An owner-attested criterion never touches the record.
+cp .git/selftracked/approved-criteria record-1.txt
+expectexit 0 strk criteria add app --text 'the owner signs the review'
+cmp .git/selftracked/approved-criteria record-1.txt
+
+# A repeat approval is idempotent; --criterion is the same flag.
+expectexit 0 strk criteria approve app 1 --text '$ true'
+stdout 'criterion 1 already approved'
+expectexit 0 strk criteria approve app 1 --criterion '$ true' --json
+stdout '^\{"action":"approve","already":true,"epic":"app","seq":1\}$'
+cmp .git/selftracked/approved-criteria record-1.txt
+
+# --- the refusals, every one before the record is touched -------------------
+expectexit 1 strk criteria approve app 1 --text '$ true '
+stderr '"code":"mismatch"'
+! stderr '\$ true'
+expectexit 1 strk criteria approve app 2 --text 'the owner signs the review'
+stderr '"code":"not-runnable"'
+expectexit 1 strk criteria approve app 9 --text '$ true'
+stderr '"code":"not-found"'
+expectexit 1 strk criteria approve app 1
+stderr '"code":"usage"'
+# (§8.1's text door on T — a control byte, which a script cannot spell — is
+# pinned by internal/verb's TestALoadedControlByteTextIsApprovableByNoArgv.)
+cmp .git/selftracked/approved-criteria record-1.txt
+
+# --- a loaded criterion is unapproved until approved here --------------------
+# `import` seats a runnable criterion on another epic: unapproved on this
+# machine. The check refuses before anything runs, lists the seqs, names the
+# door once and echoes no stored text; nothing is recorded.
+expectexit 0 strk import --legacy --file imported.json
+cp .selftracked/dump.sql dump-imported.sql
+expectexit 1 strk criteria check imp
+stderr '^\{"error":\{"code":"unapproved",'
+stderr 'criteria 1, 2 on epic:imp'
+stderr 'strk criteria approve imp SEQ --text T'
+! stderr 'marker-imp'
+! stdout 'criterion'
+cmp .selftracked/dump.sql dump-imported.sql
+! exists marker-side-effect
+
+# All or nothing: approving one of the two still runs neither.
+expectexit 0 strk criteria approve imp 1 --text '$ touch marker-side-effect'
+stdout 'criterion 1 approved'
+expectexit 1 strk criteria check imp
+stderr 'criteria 2 on epic:imp'
+! exists marker-side-effect
+cmp .selftracked/dump.sql dump-imported.sql
+
+# In `epic close` the unapproved criterion is one line of the complete
+# blocker list, beside the attested half, and no runnable criterion runs.
+expectexit 0 strk epic activate imp
+expectexit 1 strk epic close imp
+stderr 'cannot close'
+stderr 'criterion 2 is not approved on this machine: strk criteria approve imp 2 --text T'
+stderr 'criterion 3 is owner-attested and not met'
+! exists marker-side-effect
+
+# Approved, the check runs both and records.
+expectexit 0 strk criteria approve imp 2 --text '$ test -f marker-imp.flag'
+exec touch marker-imp.flag
+expectexit 0 strk criteria check imp
+stdout 'criterion 1: PASS'
+stdout 'criterion 2: PASS'
+exists marker-side-effect
+
+# --- a closed epic is no refusal to approve -----------------------------------
+expectexit 0 strk story add app --title s1
+expectexit 0 strk story add app --title s2
+expectexit 0 strk story ready app S1
+expectexit 0 strk story start app S1
+expectexit 0 strk story done app S1 --commits 'legacy: none' --gate manual
+expectexit 0 strk story ready app S2
+expectexit 0 strk story start app S2
+expectexit 0 strk story done app S2 --commits 'legacy: none' --gate manual
+expectexit 0 strk criteria met app 2 --evidence 'signed'
+expectexit 0 strk epic close app
+stdout 'CLOSED'
+expectexit 0 strk criteria approve app 1 --text '$ true'
+stdout 'criterion 1 already approved'
+expectexit 1 strk criteria edit app 1 --text '$ false'
+stderr '"code":"terminal"'
+
+# --- the record that cannot be used -------------------------------------------
+# A symbolic link where the record should be is `record`, exit 1, on every
+# door alike, and nothing is followed.
+exec mv .git/selftracked/approved-criteria record-real.txt
+symlink .git/selftracked/approved-criteria -> ../../record-real.txt
+expectexit 1 strk criteria check imp
+stderr '"code":"record"'
+stderr 'symbolic link'
+expectexit 1 strk criteria approve imp 1 --text '$ touch marker-side-effect'
+stderr '"code":"record"'
+expectexit 1 strk criteria add imp --text '$ true # behind a link'
+stderr '"code":"record"'
+! grep 'behind a link' .selftracked/dump.sql
+# An owner-attested add still passes: it never opens the record.
+expectexit 0 strk criteria add imp --text 'the owner agrees once more'
+# In a close the cause is one blocker line and the list stays complete.
+expectexit 1 strk epic close imp
+stderr 'the approval record cannot be read'
+stderr 'criterion 3 is owner-attested and not met'
+exec rm .git/selftracked/approved-criteria
+exec mv record-real.txt .git/selftracked/approved-criteria
+
+# --- git ----------------------------------------------------------------------
+# Git absent from PATH is §6.1's external-tool failure, exit 2, in every verb
+# that needs the record — and only there: an attested add still passes.
+nogitpath
+expectexit 2 strk criteria check imp
+stderr '"code":"git"'
+expectexit 2 strk criteria approve imp 1 --text '$ touch marker-side-effect'
+expectexit 2 strk criteria add imp --text '$ true'
+expectexit 0 strk criteria add imp --text 'attested, so no git needed'
+
+-- imported.json --
+{"epics":[{"slug":"imp","goal":"criteria that arrived by import","status":"BACKLOG",
+           "criteria":[{"text":"$ touch marker-side-effect"},
+                       {"text":"$ test -f marker-imp.flag"},
+                       {"text":"the owner reviews the import"}]}]}

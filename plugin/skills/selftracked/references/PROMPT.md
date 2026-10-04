@@ -284,7 +284,16 @@ The catalog, with signatures:
     `criteria edit SLUG SEQ --text|--criterion T` (corrects one stored
     criterion in place at the same `seq` and clears its `met`/`evidence`:
     an attestation attests a wording, so the correction is re-checked or
-    re-attested afterwards. The row itself is undeletable.)
+    re-attested afterwards. The row itself is undeletable.) ·
+    `criteria approve SLUG SEQ --text|--criterion T` (a runnable `$ …`
+    criterion runs on this machine only once this machine approved its
+    exact text; `add` and `edit` approve what they store, and this door
+    approves one that arrived by `load`, `import` or a teammate's commit —
+    T typed again byte for byte, as `epic show` prints it. `check` refuses
+    `unapproved` before anything runs, and close lists the unapproved as
+    blockers. It writes no tracker row and works on a terminal epic; never
+    put it on a permission allow list — the dialog is where a human sees
+    the command.)
 - **Paths & config:**
   - `paths ls` · `paths set CLASS[@SCOPE] ROOT [--ephemeral] [--note N]`
     (`set` on a CLASS[@SCOPE] that already has a row re-roots that row in
