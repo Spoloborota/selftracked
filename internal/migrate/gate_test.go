@@ -409,6 +409,34 @@ func TestGateNamesTheRepairForAnEmptyDatabase(t *testing.T) {
 	}
 }
 
+// TestGateCallsOnlyARegularFileEmpty: the repair the empty-database refusal
+// names is for a regular file of zero bytes. A database path that resolves
+// to something else of size zero — here a link to the null device — keeps
+// the general refusal and is never told it is an empty database.
+func TestGateCallsOnlyARegularFileEmpty(t *testing.T) {
+	inst := newInstance(t)
+	dbPath := filepath.Join(inst, dbFile)
+	if err := os.Remove(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(os.DevNull, dbPath); err != nil {
+		t.Skipf("symbolic links are unavailable here: %v", err)
+	}
+	info, err := os.Stat(dbPath)
+	if err != nil || info.Mode().IsRegular() || info.Size() != 0 {
+		t.Skipf("the null device is not a non-regular file of size zero here (info %v, err %v)", info, err)
+	}
+
+	_, err = Gate(context.Background(), inst, Mode{})
+	var coded *cli.CodedError
+	if !errors.As(err, &coded) {
+		t.Fatalf("expected a CodedError, got %v", err)
+	}
+	if strings.Contains(coded.Message, "is empty (zero bytes)") {
+		t.Fatalf("a link to the null device was called an empty database: %q", coded.Message)
+	}
+}
+
 func TestGateRefusesAnInterruptedMigration(t *testing.T) {
 	inst := newInstance(t)
 	execOnDB(t, inst, `PRAGMA user_version = -1`)

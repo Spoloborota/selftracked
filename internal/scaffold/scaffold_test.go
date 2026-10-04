@@ -236,6 +236,7 @@ func TestInitForcePreservesData(t *testing.T) {
 	if err := writeScaffold(ctx, root, false); !errors.As(err, &ee) {
 		t.Fatalf("second init without --force must refuse with existsError, got %v", err)
 	}
+	assertRefusal(t, ee, "exists")
 	if err := writeScaffold(ctx, root, true); err != nil {
 		t.Fatalf("second init with --force must succeed, got %v", err)
 	}
@@ -260,6 +261,7 @@ func TestInitRefusesOnClone(t *testing.T) {
 	if err := writeScaffold(context.Background(), root, false); !errors.As(err, &ce) {
 		t.Fatalf("init on a clone must refuse with cloneError, got %v", err)
 	}
+	assertRefusal(t, ce, "clone")
 	// The refusal points at load, and at git for a dump load refuses too,
 	// naming the committed version and what the command discards.
 	for _, want := range []string{
@@ -563,6 +565,86 @@ func TestInitNeverWritesThroughALinkedIgnoreFile(t *testing.T) {
 	}
 	if got, err := os.ReadFile(victim); err != nil || string(got) != kept {
 		t.Fatalf("init wrote through the link: %q (%v)", got, err)
+	}
+}
+
+// TestInitLeavesAnExistingKeeperAlone: a refused fresh init has already made
+// the seeded roots and their keepers, so the repair its refusal names runs
+// init again over keepers that are there. That run succeeds, and a keeper it
+// finds keeps its bytes.
+func TestInitLeavesAnExistingKeeperAlone(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, instanceDir), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	ignore := filepath.Join(root, filepath.FromSlash(IgnoreFile))
+	if err := os.Symlink(filepath.Join(t.TempDir(), "victim"), ignore); err != nil {
+		t.Skipf("symbolic links are unavailable here: %v", err)
+	}
+	var nr *notRegularError
+	if err := writeScaffold(context.Background(), root, false); !errors.As(err, &nr) {
+		t.Fatalf("the fixture's init must refuse with notRegularError, got %v", err)
+	}
+	for _, r := range defaultRoots {
+		if !exists(filepath.Join(root, r.root, RootKeeper)) {
+			t.Fatalf("the refused init must leave the keeper of %s behind for this fixture", r.root)
+		}
+	}
+	const kept = "kept\n"
+	first := filepath.Join(defaultRoots[0].root, RootKeeper)
+	writeFile(t, root, first, kept)
+	// The repair the refusal names: remove the link, run strk init --force.
+	if err := os.Remove(ignore); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeScaffold(context.Background(), root, true); err != nil {
+		t.Fatalf("init over the keepers a refused init left must succeed: %v", err)
+	}
+	for _, r := range defaultRoots {
+		if info, err := os.Lstat(filepath.Join(root, r.root, RootKeeper)); err != nil || !info.Mode().IsRegular() {
+			t.Errorf("the seeded root %s must still hold a regular %s (err %v)", r.root, RootKeeper, err)
+		}
+	}
+	if got := readFile(t, root, first); got != kept {
+		t.Errorf("init rewrote the keeper it found at %s: %q", first, got)
+	}
+}
+
+// TestInitLeavesALinkAtAKeeperAlone: a symbolic link at a keeper's own name
+// is left as it is. A fresh init over it succeeds and writes nothing through
+// it, so the file the link names outside the instance is never created.
+func TestInitLeavesALinkAtAKeeperAlone(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	dir := filepath.Join(root, defaultRoots[0].root)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "outside")
+	keeper := filepath.Join(dir, RootKeeper)
+	if err := os.Symlink(target, keeper); err != nil {
+		t.Skipf("symbolic links are unavailable here: %v", err)
+	}
+	if err := writeScaffold(context.Background(), root, false); err != nil {
+		t.Fatalf("a fresh init over a link at a keeper's name must succeed: %v", err)
+	}
+	if info, err := os.Lstat(keeper); err != nil || info.Mode()&fs.ModeSymlink == 0 {
+		t.Errorf("init replaced the link at %s (err %v)", keeper, err)
+	}
+	if _, err := os.Lstat(target); !os.IsNotExist(err) {
+		t.Errorf("init wrote through the link at a keeper's name to %s (lstat err = %v)", target, err)
+	}
+}
+
+// assertRefusal holds the verb's mapping of one of init's refusals: the
+// token a script keys on, and exit status 1, the status of a call that was
+// understood and correctly denied.
+func assertRefusal(t *testing.T, err error, code string) {
+	t.Helper()
+	var coded *cli.CodedError
+	if got := refusal(err); !errors.As(got, &coded) || coded.Code != code || coded.Status != 1 {
+		t.Fatalf("the refusal must reach the caller as code %s, exit 1; got %#v", code, got)
 	}
 }
 

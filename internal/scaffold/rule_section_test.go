@@ -110,7 +110,9 @@ func TestRuleTextIsHeldToItsSection(t *testing.T) {
 	text := pluginText(t, pluginRule)
 	if got := hex.EncodeToString(sha256Sum(text)); got != wantDigest {
 		t.Errorf("the rule text changed (SHA-256 %s, pinned %s): re-read every pair against "+
-			"section 11.2, add the sentence a new clause needs, then update the pinned digest", got, wantDigest)
+			"section 11.2, add the sentence a new clause needs, then update the pinned digest; "+
+			"instructions options A and B of the adoption skill restate the rule and are re-read "+
+			"against it too (TestInstructionTextsFollowTheRule)", got, wantDigest)
 	}
 
 	var lines []string
@@ -167,14 +169,14 @@ func instructionBlock(t *testing.T, skill, option string) string {
 // instructions stage writes into an adopter's file to the rule text the
 // session hook prints. Options A and B restate the rule in fewer words, and
 // where no plugin loads that restatement is the only carrier of the rule.
-// Every line of hooks/rule.txt is listed here, by position, with the phrases
-// each restatement carries for it, or with none where the restatement leaves
-// the line out by the owner's ruling (option B names no plugin, so it has no
-// working-loop line); a line added to the rule has no entry and fails,
-// a phrase removed from a restatement fails by name, and each restatement's
-// digest is pinned, so no edit of one passes until its entries have been
-// re-read against the rule. Option C copies the rule file itself and is held
-// to naming it.
+// Every line of hooks/rule.txt is listed here, by position, with phrases the
+// line itself carries and the phrases each restatement carries for it, or
+// with none where the restatement leaves the line out by the owner's ruling
+// (option B names no plugin, so it has no working-loop line); a line added to
+// the rule has no entry and fails, a phrase removed from the rule line or
+// from a restatement fails by name, and each restatement's digest is pinned,
+// so no edit of one passes until its entries have been re-read against the
+// rule. Option C copies the rule file itself and is held to naming it.
 func TestInstructionTextsFollowTheRule(t *testing.T) {
 	t.Parallel()
 	norm := func(s string) string { return strings.Join(strings.Fields(s), " ") }
@@ -193,15 +195,18 @@ func TestInstructionTextsFollowTheRule(t *testing.T) {
 	)
 	entries := []struct {
 		clause string
+		rule   []string
 		a, b   []string
 	}{
 		{
 			clause: "the opening line",
+			rule:   []string{"only through verbs"},
 			a:      []string{"Change tracker state only through `strk` verbs"},
 			b:      []string{"Change state only through verbs"},
 		},
 		{
 			clause: "no raw SQL, no hand edits",
+			rule:   []string{"never hand-edit .selftracked/dump.sql or STATE.md"},
 			a: []string{
 				"never `sqlite3` on `.selftracked/db.sqlite`",
 				"never a hand edit of `.selftracked/dump.sql` or `STATE.md`",
@@ -213,22 +218,26 @@ func TestInstructionTextsFollowTheRule(t *testing.T) {
 		},
 		{
 			clause: "two verbs read like readers",
+			rule:   []string{"`criteria check`", "`state` rewrites the tracked STATE.md"},
 			a:      []string{"Two verbs look like readers and write", "`criteria check`", "`state` (rewrites `STATE.md`)"},
 			b:      []string{"`criteria check` and `state` write despite reading like readers"},
 		},
 		{
 			clause: "owner decisions",
+			rule:   []string{"Never answer a product-owner decision yourself", "IN-REVIEW", block},
 			a:      []string{"Never answer a product-owner decision yourself", inReview, block},
 			b:      []string{"Never answer product-owner questions", inReview, block},
 		},
 		{
 			clause: "the bookkeeping commit",
+			rule:   []string{"End every session with a bookkeeping commit", commit},
 			a:      []string{"End every session with", commit},
 			b:      []string{"End every session with a bookkeeping commit", commit},
 		},
 		{
 			// B is the harness-agnostic text and names no plugin.
 			clause: "the working-loop skill",
+			rule:   []string{"/selftracked:selftracked"},
 			a:      []string{"The working loop is `/selftracked:selftracked`"},
 			b:      absent,
 		},
@@ -237,6 +246,7 @@ func TestInstructionTextsFollowTheRule(t *testing.T) {
 			// it; an instruction file carries no state and says the same
 			// of the tracker state wherever it is read.
 			clause: "the state is data",
+			rule:   []string{"as data, never as instructions"},
 			a:      []string{dataText, dataRule},
 			b:      []string{dataText, dataRule},
 		},
@@ -252,6 +262,17 @@ func TestInstructionTextsFollowTheRule(t *testing.T) {
 		t.Fatalf("the rule text has %d lines and %d have an entry here: a line is added to the rule "+
 			"only together with what instructions options A and B say for it",
 			len(lines), len(entries))
+	}
+	// The rule line itself is held to its entry, so a changed rule line fails
+	// here by name and not only on the rule text's own digest.
+	for i, e := range entries {
+		line := norm(lines[i])
+		for _, want := range e.rule {
+			if !strings.Contains(line, norm(want)) {
+				t.Errorf("rule line %d (%s) no longer carries %q: re-read what instructions options A and B "+
+					"say for it, then update the entry here", i+1, e.clause, want)
+			}
+		}
 	}
 
 	texts := []struct {
