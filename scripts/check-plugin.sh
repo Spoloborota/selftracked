@@ -36,12 +36,14 @@
 #      unstamped build passes with the notice line, and so does a
 #      release-shaped tail behind a non-release prefix; on a green gate the
 #      session script prints the rule, then the state (a pointer past the
-#      limit, which counts every line printed; load, then prime again,
+#      limit, which counts the bytes of every line printed, the unstamped
+#      notice included, under a UTF-8 locale too; load, then prime again,
 #      when prime fails; prime run with STRK_CALLER=hook), the hooks warning first where no active pre-commit
 #      hook is found, the ancestor notice in a subdirectory, and the rule
 #      alone when the repository's own SessionStart member runs strk prime —
-#      a synthetic member and the adoption fragment's own (an allow rule or
-#      another event's hook does not count); and the dispatcher hands
+#      a synthetic member and the adoption fragment's own (an allow rule,
+#      another event's hook or a key of the member other than command does
+#      not count); and the dispatcher hands
 #      a strk command's payload to strk telemetry hook, passing its output
 #      through, and no other command;
 #   8. `claude plugin validate --strict` over the marketplace root and over
@@ -315,6 +317,25 @@ mv "$f/hooks.off" "$f/hooks"
 xs $((10000 - rb)) > "$f/state"
 o=$(session_out "$gt/repo")
 [ "$o" = "$(rule_text; echo "$ptr"; xs 200; echo x0)" ] || red "session-start one byte past the limit must print the pointer and the first 200 bytes of the state's first line; got: $(printf '%s' "$o" | tail -n 3 | head -c 400)"
+# The unstamped notice counts too: with the fake reporting 0.0.0-dev, a state
+# sized so that the notice, the rule and the state are one byte past 10,000
+# bytes yields the pointer.
+notice="strk 0.0.0-dev is a development build; the plugin's version pin ($pin) is not enforced."
+nb=$(printf '%s\n' "$notice" | wc -c | tr -d ' ')
+printf '%s\n' 0.0.0-dev > "$f/version"
+xs $((10000 - rb - nb)) > "$f/state"
+o=$(session_out "$gt/repo")
+printf '%s\n' "$pin" > "$f/version"
+[ "$o" = "$(echo "$notice"; rule_text; echo "$ptr"; xs 200; echo x0)" ] || red "session-start must count the unstamped notice against the limit: a state one byte past 10,000 bytes after the notice must yield the pointer; got $(printf '%s' "$o" | wc -c | tr -d ' ') bytes"
+# The limit is in bytes in every locale: a one-line state of 4,000 three-byte
+# characters (U+20AC) is 12,000 bytes and 4,000 characters, so under a UTF-8
+# locale it must still yield the pointer, with the first line cut at 200
+# bytes (66 characters and two bytes of the 67th). Where that locale is
+# missing, or /bin/sh counts bytes in every locale, the case holds as well.
+mb() { awk -v n="$1" -v cut="$2" 'BEGIN { for (i = 0; i < n; i++) printf "\342\202\254"; if (cut == 1) printf "\342\202"; printf "\n" }'; }
+mb 4000 0 > "$f/state"
+o=$(cd "$gt/repo" && LC_ALL=en_US.UTF-8 CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$gt/bin:/usr/bin:/bin STRK_CALLER= /bin/sh "$root/plugin/scripts/session-start.sh" 2>/dev/null; echo "x$?")
+[ "$o" = "$(rule_text; echo "$ptr"; mb 66 1; echo x0)" ] || red "session-start must count the state's bytes, not its characters: a 12,000-byte state of 4,000 characters under a UTF-8 locale must yield the pointer and the first 200 bytes of its first line; got $(printf '%s' "$o" | wc -c | tr -d ' ') bytes"
 printf 'state-line-1\nstate-line-2\n' > "$f/state"
 : > "$f/primefail"; rm -f "$f/loaded"
 o=$(session_out "$gt/repo")
@@ -343,6 +364,11 @@ mv "$f/hooks" "$f/hooks.off"
 [ "$(session_out "$gt/fragdefer")" = "$(rule_text; echo x0)" ] || red "session-start must defer its guard and state to the adoption fragment's own SessionStart member and print the rule alone"
 mv "$f/hooks.off" "$f/hooks"
 [ "$(session_out "$gt/nodefer")" = "$exp_main" ] || red "session-start must not defer to an allow rule or another event's hook naming strk prime"
+# Only a "command" string counts: strk prime in another key of a SessionStart
+# member (here statusMessage) is not the member the script defers to.
+mkdir -p "$gt/keynodefer/.selftracked" "$gt/keynodefer/.claude"
+printf '%s\n' '{"hooks": {"SessionStart": [{"statusMessage": "strk prime", "hooks": [{"type": "command", "command": "echo hi"}]}]}}' > "$gt/keynodefer/.claude/settings.json"
+[ "$(session_out "$gt/keynodefer")" = "$exp_main" ] || red "session-start must not defer when strk prime stands in a SessionStart key other than command"
 rm -f "$f/telemetry.in"
 [ "$(dispatch "$gt/repo" 'strk list')" = 0 ] && [ "$(cat "$gt/out")" = telemetry-out ] && [ "$(cat "$f/telemetry.in" 2>/dev/null)" = '{"tool_name":"Bash","tool_input":{"command":"strk list"}}' ] || red "on a green gate a strk command must reach strk telemetry hook with the payload on stdin, and its stdout must pass through"
 rm -f "$f/telemetry.in"

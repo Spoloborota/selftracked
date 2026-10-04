@@ -61,10 +61,38 @@ fresh; python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'
 import sys; p = sys.argv[1]; s = open(p).read(); w = "  deferred=1\n"; assert w in s; open(p, "w").write(s.replace(w, "  exit 0\n"))
 PY
 expect_red "a session script that drops the rule when it defers" "must print the rule alone"
+fresh; python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read(); w = '-gt "$limit" ]'; assert w in s; open(p, "w").write(s.replace(w, '-ge "$limit" ]'))
+PY
+expect_red "a session script that sends an exact fit to the pointer" "print a state whole when everything it prints is exactly 10,000 bytes"
+fresh; python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read(); w = 'unstamped) say "$(gate_notice)" ;;'; assert w in s; open(p, "w").write(s.replace(w, "unstamped) gate_notice ;;"))
+PY
+expect_red "a session script that leaves the unstamped notice uncounted" "count the unstamped notice against the limit"
+fresh; python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read(); w = 'pk == "command" && '; assert w in s; open(p, "w").write(s.replace(w, ""))
+PY
+expect_red "a session script that defers to any key of a SessionStart member" "SessionStart key other than command"
+# A dropped LC_ALL=C shows only where /bin/sh counts characters under a UTF-8
+# locale (bash does; dash counts bytes in every locale); elsewhere this plant
+# is not run, and the fixture says so.
+mbn=$(LC_ALL=en_US.UTF-8 /bin/sh -c 'x=$(printf "\342\202\254"); printf "%s" "${#x}"' 2>/dev/null) || mbn=
+if [ "$mbn" = 1 ]; then
+  fresh; python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read(); w = "LC_ALL=C; export LC_ALL\n"; assert w in s; open(p, "w").write(s.replace(w, ":\n"))
+PY
+  expect_red "a session script that counts characters under a UTF-8 locale" "count the state's bytes"
+else
+  echo "  NOT run  a session script that counts characters under a UTF-8 locale (/bin/sh counts bytes under en_US.UTF-8 here)"
+fi
 fresh; python3 - "$tmp/t/plugin/hooks/hooks.json" <<'PY'
 import sys; p = sys.argv[1]; s = open(p).read(); w = "case :$PATH: in *::*|*:[!/]*) exit 0;; esac; "; assert w in s; open(p, "w").write(s.replace(w, ""))
 PY
 expect_red "a PermissionRequest member without its PATH guard" "the PermissionRequest member must not run a working-directory strk"
+fresh; python3 - "$tmp/t/plugin/hooks/hooks.json" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read(); w = "*::*|*:[!/]*) exit 0;;"; assert w in s; open(p, "w").write(s.replace(w, "*) exit 0;;"))
+PY
+expect_red "a PermissionRequest member whose PATH guard refuses every PATH" "the PermissionRequest member under an absolute PATH"
 walk='case $d in (/*) ;; (*) continue ;; esac'
 for f in strk-shim version-gate.sh; do
   fresh; grep -Fq "$walk" "$tmp/t/plugin/scripts/$f" || { echo "check-plugin-fixture: $f no longer carries the PATH walk's component test" >&2; exit 1; }
