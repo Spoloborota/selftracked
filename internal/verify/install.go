@@ -16,6 +16,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/rules"
 	"github.com/Spoloborota/selftracked/internal/scaffold"
 	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 // The two rule names this file files findings under, named once.
@@ -228,18 +229,23 @@ func gitignoreMerged(root string) (bool, string) {
 	if err != nil {
 		return false, "no readable " + scaffold.IgnoreFile + " (strk init --force writes it)"
 	}
-	// git reads an ignore line as it is written: a pattern with a leading
-	// space is another pattern, so an entry is present only as a whole raw
-	// line. A negation is read the other way, on the trimmed line, so that
-	// no spelling of one slips past: init writes this file whole, a local
-	// edit does not survive --force, and the template has no negation, so
-	// every line beginning with `!` is one the file should not have.
+	// R18 compares each line raw, untrimmed, by the ruled design: an entry is
+	// present only as a whole line exactly as the template writes it. For git
+	// a leading space makes another pattern, which no longer ignores the file;
+	// git itself still honours an entry followed by a trailing space or a
+	// carriage return, which R18 reports as missing all the same. A negation
+	// is read the other way, on the trimmed line, so that no spelling of one
+	// slips past: init writes this file whole, a local edit does not survive
+	// --force, and the template has no negation, so every line beginning with
+	// `!` is one the file should not have. The file is tracked, so a negation
+	// line is a contributor's text: the finding names it clipped to
+	// negationShown runes and with its invisible runes escaped.
 	present := map[string]bool{}
 	var negations []string
 	for line := range strings.SplitSeq(string(body), "\n") {
 		present[line] = true
 		if t := strings.TrimSpace(line); strings.HasPrefix(t, "!") {
-			negations = append(negations, t)
+			negations = append(negations, textrules.EscapeInvisible(textrules.Clip(t, negationShown)))
 		}
 	}
 	var missing []string
@@ -444,6 +450,11 @@ func readSettings(root string) (claudeSettings, bool, string) {
 	}
 	return out, true, ""
 }
+
+// negationShown is how many runes of one negation line R18's finding names:
+// the line is a contributor's text, and the finding stays bounded whatever
+// the line holds.
+const negationShown = 60
 
 // clipList renders at most three names of a longer list, so a finding stays
 // one terminal line whatever the template grows to.

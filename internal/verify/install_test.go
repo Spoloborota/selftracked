@@ -578,12 +578,53 @@ func TestR18RefusesEveryNegationLine(t *testing.T) {
 				line, want, msgs)
 		}
 	}
+
+	// The position that un-ignores an entry is after it, and every negation
+	// line is counted and named, not only the first.
+	for _, c := range []struct{ tail, want string }{
+		{"!" + entries[0] + "\n", "carries 1 negation line(s) (!" + entries[0] + ")"},
+		{"!" + entries[0] + "\n!db.sqlite\n", "carries 2 negation line(s) (!" + entries[0] + ", !db.sqlite)"},
+	} {
+		writeRepoFile(h, scaffold.IgnoreFile, body+c.tail)
+		msgs := ruleMessages(h.verify(false).Red, "R18")
+		if len(msgs) != 1 || !strings.Contains(msgs[0], c.want) {
+			t.Errorf("the negation lines %q after the entries must be one R18 finding naming them (%q); got %v",
+				c.tail, c.want, msgs)
+		}
+	}
 }
 
-// TestR18ReadsAnEntryOnTheRawLine: git reads an ignore line as written, so
-// a template entry with a space before it, or a carriage return after it,
-// is another pattern and no longer ignores the file; R18 counts the entry
-// as missing.
+// TestR18NamesANegationLineClippedAndEscaped: the instance's ignore file is
+// tracked, so a negation line is a contributor's text. The finding names it
+// clipped to 60 runes, the rest elided, and with every invisible rune
+// escaped, so verify neither reproduces a flood nor writes a control byte to
+// the operator's terminal.
+func TestR18NamesANegationLineClippedAndEscaped(t *testing.T) {
+	t.Parallel()
+	body := strings.Join(scaffold.GitignoreEntries(), "\n") + "\n"
+	h := newHarness(t)
+	h.setAdopt("adopt.gitignore", "merged")
+
+	for _, c := range []struct{ line, want string }{
+		{"!/" + strings.Repeat("A", 5000) + "\x1b[31mRED\x1b[0m", "(!/" + strings.Repeat("A", 58) + "…)"},
+		{"!/x\x1b[31mRED\x1b[0m", `(!/x\u{1B}[31mRED\u{1B}[0m)`},
+	} {
+		writeRepoFile(h, scaffold.IgnoreFile, body+c.line+"\n")
+		msgs := ruleMessages(h.verify(false).Red, "R18")
+		if len(msgs) != 1 || !strings.Contains(msgs[0], "carries 1 negation line(s) "+c.want) ||
+			strings.Contains(msgs[0], "\x1b") {
+			t.Errorf("the negation line must be named clipped and escaped as %q, with no ESC byte; got %q",
+				c.want, msgs)
+		}
+	}
+}
+
+// TestR18ReadsAnEntryOnTheRawLine: R18 compares an entry on the raw line,
+// untrimmed, by the ruled design, so a template entry with a space or a tab
+// before it, or a space or a carriage return after it, counts as missing.
+// For git a leading space makes another pattern, which no longer ignores the
+// file; git itself still honours an entry followed by a trailing space or a
+// carriage return, which R18 reports as missing all the same.
 func TestR18ReadsAnEntryOnTheRawLine(t *testing.T) {
 	t.Parallel()
 	entries := scaffold.GitignoreEntries()
