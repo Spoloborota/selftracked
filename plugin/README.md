@@ -105,7 +105,7 @@ wait for a workspace-trust dialog once the repository enabled it:
 | `PreToolUse` (Bash) | `/bin/sh "${CLAUDE_PLUGIN_ROOT}/scripts/pre-tool-use.sh"` | before every Bash call the agent runs: the version gate first, then, for a `strk` command on a passing gate, `strk telemetry hook`, which rewrites it only when correlation is on |
 | `PermissionRequest` (Bash, `if: Bash(strk *)`) | `strk telemetry hook` | on a permission prompt for a `strk` command; counts and decides nothing. Under a `PATH` with an empty, `.` or relative component a guard at its start makes it do nothing, so a `strk` in the working directory is never run by it. Every member starts `/bin/sh` by absolute path, and each script above rebuilds `PATH` from its absolute components before its first external command, so no tool named in the working directory (`git`, `sed`, `grep`, `awk`, `head`, `wc`) is run by them either (specification section 11.4) |
 | the shim | `scripts/strk-shim` | called by the session script; runs the `strk` on your `PATH` |
-| runnable criteria (`$ …`) carried by the tracked dump, changed by whoever commits to the dump | each criterion's command, through `sh -c` | when `strk criteria check` or `strk epic close` runs them |
+| runnable criteria (`$ …`) carried by the tracked dump, changed by whoever commits to the dump | each criterion's command, through `sh -c` | when `strk criteria check` or `strk epic close` runs them, and only after this machine approved each one's exact text (`strk criteria approve`; the record lives outside every checkout) |
 
 The session script reads `.claude/settings.json` (to defer to a hook the
 repository committed itself), runs `git rev-parse` and reads the active

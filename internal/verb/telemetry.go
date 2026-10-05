@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -212,7 +213,9 @@ func telemetryCorrelation(e *cli.Env, state string) error {
 			return printJSON(e, map[string]string{jsonActionKey: subCorrelation, nameState: "on", "recipe": correlationRecipe})
 		}
 		_, _ = fmt.Fprintln(e.Stdout, "correlation: on")
-		_, _ = fmt.Fprint(e.Stdout, correlationRecipe)
+		// The recipe carries a literal %s (the quoted members); writing it
+		// keeps go vet's printf check quiet, where Fprint would not.
+		_, _ = io.WriteString(e.Stdout, correlationRecipe)
 
 		return nil
 	case stateOff:
@@ -245,7 +248,24 @@ const correlationRecipe = "" +
 	"effect once the folder is trusted.\n" +
 	"Turn the switch off wherever it was turned on: STRK_CORRELATION=1 in\n" +
 	"the environment it was exported for, or `telemetry correlation off` in\n" +
-	"this repository if the marker was used here.\n"
+	"this repository if the marker was used here.\n" +
+	"A repository without the plugin carries no correlation member until it\n" +
+	"commits these two, exactly as the specification's section 11.4 quotes\n" +
+	"them (amendment execution-paths-disclosed-and-correlation-members-on-demand):\n" +
+	correlationMembers
+
+// correlationMembers is §11.4's quoted object, the two members a plugin-free
+// repository commits itself when it turns correlation on; the adoption
+// skill's stage 7 offers exactly this text. Kept byte for byte with the
+// specification's quote, which TestCorrelationRecipePrintsTheMembers reads.
+const correlationMembers = "" +
+	"{\"hooks\": {\"PreToolUse\": [{\"matcher\": \"Bash\", \"hooks\": [{\"type\": \"command\", \"if\": \"Bash(strk *)\"" +
+	", \"timeout\": 5, \"command\": \"/bin/sh -c 'o=$(strk telemetry hook 2>/dev/null) && printf %s \\\"$o\\\"" +
+	"; exit 0'\"}]}]," + "\n" +
+	"  \"PermissionRequest\": [{\"matcher\": \"Bash\", \"hooks\": [{\"type\": \"command\", \"if\": \"Bash(strk *)\", " +
+	"\"timeout\": 5, \"command\": \"/bin/sh -c 'case :$PATH: in *::*|*:[!/]*) exit 0;; esac; o=$(strk tele" +
+	"metry hook 2>/dev/null) && printf %s \\\"$o\\\"; exit 0'\"}]}]}}" + "\n" +
+	""
 
 // telemetrySwitch sets the persisted switch. It states the state it leaves
 // behind rather than what it changed: `telemetry off` twice is not an

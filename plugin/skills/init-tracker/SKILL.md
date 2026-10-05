@@ -406,6 +406,18 @@ diff before every write.
    reaches only a user who enabled the plugin for themselves.
 5. **A legacy SessionStart member** stage 2 found, offered for removal, diff
    first.
+6. **The correlation members, only on demand.** Of the two
+   `PreToolUse`/`PermissionRequest` members spec §11.4 quotes, the plugin
+   carries the PermissionRequest member and runs the PreToolUse handler
+   from its dispatcher, both inert until the switch is on. Offer the quoted
+   pair — exactly as the recipe `strk telemetry correlation on` prints
+   them, diff first — only when both hold: the repository does not enable
+   the plugin at project scope (item 3 not taken and no
+   `enabledPlugins["selftracked@selftracked"]` entry in its settings; a
+   repository with the plugin would run two copies, which count twice) and
+   `strk telemetry status` reports correlation on. Otherwise write nothing
+   and say nothing: a committed hook that rewrites the agent's command
+   exists only where correlation was chosen.
 
 ---
 

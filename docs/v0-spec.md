@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.183 — for owner review.**
+Status: **DRAFT, revision 3.184 — for owner review.**
 
 ## Revision history
 
@@ -1981,7 +1981,13 @@ pre-commit names the upgrade on `needs-newer-binary`, both SessionStart
 hooks keep `strk`'s stderr
 (`schema-migration-is-honest-and-self-describing`, §8.1, §8.4, §8.6, §9, §11.1;
 epic `plugin-implementation`, story S4, task **#412**)
-(rev 3.183) → this revision.
+(rev 3.183) → execution paths disclosed and correlation members on demand:
+§14 names the committed Claude Code hooks and the plugin's members, the
+recipe prints the correlation members, stage 7 offers them only to a
+plugin-free repository with correlation on
+(`execution-paths-disclosed-and-correlation-members-on-demand`, §9, §11.4,
+§14; epic `plugin-implementation`, story S4, task **#420**)
+(rev 3.184) → this revision.
 
 ## Markers and provenance
 
@@ -4407,8 +4413,13 @@ The stages are a **closed set**, in this order:
    completes stage 1 for teammates (`extraKnownMarketplaces` naming the
    marketplace at the same ref and sparse paths as the install line, beside
    the `enabledPlugins` entry stage 1 wrote), effective for each teammate
-   once they trust the folder; and the legacy SessionStart member stage 2
-   found, offered for removal. A cloud session loads no plugin: a repository
+   once they trust the folder; the legacy SessionStart member stage 2
+   found, offered for removal; and §11.4's two correlation members, as the
+   recipe `telemetry correlation on` prints them, offered only to a
+   repository that does not enable the plugin at project scope (no
+   `enabledPlugins` entry for it, from stage 1 or the team-enable fragment)
+   and has turned correlation on — never
+   written unasked (task **#420**). A cloud session loads no plugin: a repository
    that wants the state there commits the plugin-free SessionStart hook at
    this stage, which prints the guard's warning and the state — the stderr
    of `prime` and of `load` joined to it, so §8.6's notices reach the
@@ -5390,7 +5401,17 @@ PermissionRequest member as quoted and runs the PreToolUse handler from
 and the same exit 0 on any fault; the PreToolUse member quoted above is
 that handler's shape, carried verbatim by no shipped file since the
 scaffold's settings template retired (amendment
-`init-narrows-to-the-instance`). Both are inert until **the switch** is on:
+`init-narrows-to-the-instance`); the recipe `telemetry correlation on`
+prints carries both members as quoted. **No adoption stage writes a
+correlation member unasked** (amendment
+`execution-paths-disclosed-and-correlation-members-on-demand`, task
+**#420**): the plugin's PermissionRequest member and its dispatcher's
+handler stay inert until the switch is on, and §9 stage 7 offers the two
+quoted members only to a repository that does not enable the plugin at
+project scope (no `enabledPlugins` entry for it, whether stage 1 or the
+team-enable fragment wrote it) and has turned correlation on — a repository with the plugin would otherwise run two
+copies, which count twice — so a committed hook that rewrites the agent's
+command exists only where correlation was chosen. Both are inert until **the switch** is on:
 `STRK_CORRELATION=1` (exactly `1`; any other value is off) in the
 environment Claude Code gives its hooks
 (per machine — a shell profile or the `env` key of the user's settings;
@@ -5458,8 +5479,10 @@ refuses in print mode, while `Bash(strk *)` and `Bash(strk <verb> *)`
 keep matching; the hook's and the shell's `strk` must be one build, else
 the flag is refused; compound commands stay uncorrelated; deny and ask
 rules see the rewritten text, which shows in prompts and denials; keep
-one installed copy; the two switch sources, the trust caveat, and that
-the variable is turned off only where it was set.
+one installed copy; the two switch sources, the trust caveat, that
+the variable is turned off only where it was set, and — for a repository
+without the plugin, which carries no correlation member until it commits
+them — the two members quoted at the head of this section, verbatim.
 
 ### 11.5 Version gate
 
@@ -5662,6 +5685,18 @@ apostrophe).
   usernames, or absolute paths.
 - Repo-tracked hooks execute on the committer's machine once activated —
   informed per-machine step (§9).
+- Hooks in a committed `.claude/settings.json` — the plugin-free
+  SessionStart member (§9 stage 7), and §11.4's correlation members where
+  a repository committed them — run as the user, in no sandbox, and with
+  no trust dialog in a `-p` or SDK session or when only a parent folder is
+  trusted
+  (`docs/research/2026-10-02-adoption-friction-group-d-trust-exit-security.md`,
+  finding 11); whoever commits to the repository changes them. The
+  plugin's members (§11) run once the repository enabled the plugin and
+  change with the plugin's release. No stage writes a correlation member
+  unasked (§11.4). Both READMEs list every path under "What runs on your machine"
+  (amendment `execution-paths-disclosed-and-correlation-members-on-demand`,
+  task **#420**).
 - Runnable criteria (`$ …`, carried by the dump) execute on `criteria
   check` and `epic close` only after this machine approved their exact
   text (§6.2, `criteria approve`); the approval record lives in the git

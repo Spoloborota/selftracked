@@ -223,10 +223,10 @@ who can change it and when it runs:
 
 | What | Who changes it | When it runs |
 |---|---|---|
-| the tracked git hooks, `.selftracked/hooks/pre-commit` and `post-commit` | whoever commits to the repository (`strk init` rewrites them) | on every commit in a clone whose `core.hooksPath` points at them; a clone activates them itself, nothing can ship that |
-| a committed SessionStart hook in `.claude/settings.json` (the plugin-free route, adoption stage 7) | whoever commits to the repository | at every session start, once the folder is trusted |
-| committed `PreToolUse`/`PermissionRequest` hooks in `.claude/settings.json` (the correlation hooks of spec §11.4, if the repository committed them) | whoever commits to the repository | before each `strk` command the agent runs; they rewrite the command's environment only when correlation is on |
-| runnable criteria (`$ …`) carried by the dump | whoever commits to the dump | when `strk criteria check` or `epic close` runs them |
+| the tracked git hooks, `.selftracked/hooks/pre-commit` and `post-commit` | whoever commits to the repository (`strk init` rewrites them) | on every commit in a clone whose `core.hooksPath` points at them; a clone activates them itself — `git config core.hooksPath .selftracked/hooks`, or one line chaining them from the hooks a team already runs, so no incumbent hook is repointed — and nothing can ship that |
+| a committed SessionStart hook in `.claude/settings.json` (the plugin-free route, adoption stage 7) | whoever commits to the repository | at every session start: after the trust dialog in an interactive session, and with no dialog in a `-p` or SDK session or when a parent folder is already trusted |
+| committed `PreToolUse`/`PermissionRequest` hooks in `.claude/settings.json` (the correlation hooks of spec §11.4; adoption stage 7 offers them only to a repository that does not enable the plugin at project scope and has turned correlation on, as the recipe `strk telemetry correlation on` prints them, and never writes them unasked) | whoever commits to the repository | before each `strk` command the agent runs, under the same trust conditions as the row above; they rewrite the command only when correlation is on |
+| runnable criteria (`$ …`) carried by the dump | whoever commits to the dump | when `strk criteria check` or `epic close` runs them, and only after this machine approved each one's exact text (`strk criteria approve`; the record lives outside every checkout) |
 | the plugin's hooks, shim and marketplace fragment | the plugin's release (`stable` moves by hand) | at session start and before each Bash call, in a repository that enabled the plugin |
 
 The plugin's README lists its own members command by command. The tracker

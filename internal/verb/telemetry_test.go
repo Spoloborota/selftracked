@@ -1194,3 +1194,59 @@ func TestTelemetryStatusSeparatesTheHookFromTheTraceContext(t *testing.T) {
 		t.Errorf("a machine with the journal off was warned:\n%s", got)
 	}
 }
+
+// TestCorrelationRecipePrintsTheMembers: the recipe `telemetry correlation
+// on` prints ends with §11.4's two members, byte for byte as the
+// specification quotes them (amendment
+// execution-paths-disclosed-and-correlation-members-on-demand, #420) — the
+// offer a plugin-free repository takes — and the PermissionRequest command
+// is the one the plugin ships.
+func TestCorrelationRecipePrintsTheMembers(t *testing.T) {
+	spec, err := os.ReadFile(filepath.Join("..", "..", "docs", "v0-spec.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, after, ok := strings.Cut(string(spec), "### 11.4 Correlation hooks\n\n```json\n")
+	if !ok {
+		t.Fatal("§11.4 does not open with its quoted members")
+	}
+	quoted, _, ok := strings.Cut(after, "```\n")
+	if !ok || quoted != correlationMembers {
+		t.Fatalf("the recipe's members differ from §11.4's quote:\n%s\nvs\n%s", correlationMembers, quoted)
+	}
+	if !strings.HasSuffix(correlationRecipe, correlationMembers) {
+		t.Fatal("the recipe does not end with the members")
+	}
+	var got struct {
+		Hooks map[string][]struct {
+			Hooks []struct {
+				Command string `json:"command"`
+			} `json:"hooks"`
+		} `json:"hooks"`
+	}
+	if err := json.Unmarshal([]byte(correlationMembers), &got); err != nil {
+		t.Fatalf("the printed members do not parse: %v", err)
+	}
+	if len(got.Hooks["PreToolUse"]) != 1 || len(got.Hooks["PermissionRequest"]) != 1 {
+		t.Fatalf("the printed object must carry one PreToolUse and one PermissionRequest member: %v", got.Hooks)
+	}
+	shipped, err := os.ReadFile(filepath.Join("..", "..", "plugin", "hooks", "hooks.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var plugin struct {
+		Hooks map[string][]struct {
+			Hooks []struct {
+				Command string `json:"command"`
+			} `json:"hooks"`
+		} `json:"hooks"`
+	}
+	if err := json.Unmarshal(shipped, &plugin); err != nil {
+		t.Fatal(err)
+	}
+	want := plugin.Hooks["PermissionRequest"][0].Hooks[0].Command
+	if got.Hooks["PermissionRequest"][0].Hooks[0].Command != want {
+		t.Fatalf("the printed PermissionRequest command is not the plugin's:\n%s\nvs\n%s",
+			got.Hooks["PermissionRequest"][0].Hooks[0].Command, want)
+	}
+}
