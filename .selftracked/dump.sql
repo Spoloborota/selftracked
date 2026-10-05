@@ -1,4 +1,4 @@
--- selftracked dump schema_version=3 tasks=460 artifacts=101 since=0.1.0 body_sha256=1318bcc001054899ccb0eae6bd4285e1a84730803f37024d1ddcd947870ae13d
+-- selftracked dump schema_version=3 tasks=460 artifacts=102 since=0.1.0 body_sha256=3fa6d298d6d33696f75bc754a3bf35031339d236deadc56604e48a6a98a9d121
 -- selftracked schema, version 3.
 --
 -- Verbatim from the specification's §5. This file is the single compiled-in
@@ -1348,6 +1348,7 @@ INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (98, 'r
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (99, 'research', '', '2026-10-04-plugin-epic-plan-after-the-s4-split.md', 0, 'order of work after the S4 split; supersedes steps 4-5 of the 2026-10-03 plan');
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (100, 'research', '', '2026-10-04-runnable-criteria-provenance-gate-options.md', 0, 'the options research for the owner''s ruling');
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (101, 'research', '', '2026-10-04-runnable-criteria-gate-options-attacked.md', 0, 'adversarial re-derivation of the options; ranking B hardened, G, A');
+INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (102, 'research', '', '2026-10-05-three-risks-after-s4-amendments-validated.md', 0, 'the three risks named after the 2026-10-05 amendments, validated one researcher per risk; none is a regression, each goes to the closing S4 round as a question');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (18, 1, 'grounding', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (61, 6, 'origin-research', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (213, 54, 'evidence', '');
@@ -1489,6 +1490,7 @@ INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('telemetry', 82,
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('telemetry-aggregate', 82, 'origin-research', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('v0-bootstrap', 1, 'adr', '');
 INSERT INTO story_artifacts (epic, story, artifact, role, note) VALUES ('plugin-implementation', 'S4', 93, 'grounding', '');
+INSERT INTO story_artifacts (epic, story, artifact, role, note) VALUES ('plugin-implementation', 'S4', 102, 'grounding', 'the three risks named after the 2026-10-05 amendments, validated one researcher per risk; none is a regression, each goes to the closing S4 round as a question');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (1, '2026-07-23T22:09:23Z', '#1', 'import', 'import OPEN (date:i)');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (2, '2026-07-23T22:09:23Z', '#2', 'import', 'import OPEN (date:i)');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (3, '2026-07-23T22:09:23Z', '#3', 'import', 'import OPEN (date:i)');
@@ -3796,3 +3798,4 @@ INSERT INTO events (seq, at, entity, event, detail) VALUES (2304, '2026-10-05T02
 INSERT INTO events (seq, at, entity, event, detail) VALUES (2305, '2026-10-05T03:03:53Z', '#425', 'edit', 'note: Evidence: docs/research/2026-10-03-three…→Evidence: docs/research/2026-10-03-three…');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (2306, '2026-10-05T03:04:27Z', '#423', 'set-status', '2026-10-05, to the owner: the spec half landed with #408 (STATE.md inside the instance by default, the root a stage-5 choice, read by one resolver); the code half needs a record of the choice, and the three records are each closed today - a dictionary row with root ''.'' is refused by the ratified bound (pathroot ErrWholeRepo; paths move would git mv the repository root), a config key needs a schema version (adopt.* is admitted per version by the loader), and the file''s own location as the record needs no rule or schema change. Options researched in docs/research/2026-10-05-state-md-location-record-options.md; recommendation: option 3 (the resolver looks for .selftracked/STATE.md, then a generated root STATE.md, default instance; stage 5 performs the move by git mv; both present is an R1 finding; the pre-commit stages the path strk state prints). The question that survives: this repository''s own STATE.md - move it into the instance (one git mv, the project instructions follow) or keep it at the root as the layout alternative. S4 continues with #419 meanwhile; the code lands after the ruling.');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (2307, '2026-10-05T03:35:19Z', '#419', 'edit', 'note: Evidence: docs/research/2026-10-02-adopt…→Evidence: docs/research/2026-10-02-adopt…');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (2308, '2026-10-05T04:07:05Z', 'epic:plugin-implementation/S4', 'link', 'grounding research:2026-10-05-three-risks-after-s4-amendments-validated.md');
