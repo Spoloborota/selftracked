@@ -27,4 +27,5 @@ strk state || { echo "strk: STATE.md refresh FAILED — aborting commit" >&2; ex
 git add .selftracked/dump.sql STATE.md \
   || { echo "strk: staging dump/STATE.md FAILED — aborting commit" >&2; exit 1; }
 echo "strk: staged refreshed dump.sql + STATE.md" >&2
-strk stale --since HEAD || true
+# An unborn branch has no HEAD and no commit range to judge: no stale run.
+if git rev-parse --verify -q HEAD >/dev/null 2>&1; then strk stale --since HEAD || true; fi

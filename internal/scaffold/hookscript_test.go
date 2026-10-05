@@ -51,7 +51,11 @@ case "$1" in
     exit 0 ;;
   dump)  exit ${STUB_DUMP_RC:-0} ;;
   state) exit ${STUB_STATE_RC:-0} ;;
-  stale) exit ${STUB_STALE_RC:-0} ;;
+  stale)
+    # STUB_STALE_TOUCH names a file the stub creates when stale runs, so a
+    # test can tell a skipped stale from a silent one.
+    [ -z "${STUB_STALE_TOUCH:-}" ] || : > "$STUB_STALE_TOUCH"
+    exit ${STUB_STALE_RC:-0} ;;
   config)
     # Mirror the real config ls: three keys, ORDER BY key (§6.2).
     if [ "$2" = ls ]; then
@@ -567,4 +571,46 @@ func newRepo(t *testing.T) string {
 func sha256Hex(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:])
+}
+
+// TestPreCommitSkipsStaleOnAnUnbornBranch (amendment
+// `the-pre-commit-guards-the-unborn-branch`, #425): a repository's first
+// commit has no HEAD, so the hook asks `stale` nothing — the JSON git
+// refusal the verb would print never appears — and once a commit exists the
+// stale run is back.
+func TestPreCommitSkipsStaleOnAnUnbornBranch(t *testing.T) {
+	work := t.TempDir()
+	gitInit(t, work)
+	hook := writeHookFile(t, work, "pre-commit")
+	if err := os.MkdirAll(filepath.Join(work, instanceDir), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	must(t, os.WriteFile(filepath.Join(work, instanceDir, dumpFile), []byte("-- d\n"), 0o644))
+	must(t, os.WriteFile(filepath.Join(work, stateFile), []byte("# s\n"), 0o644))
+	marker := filepath.Join(t.TempDir(), "stale-ran")
+	env := map[string]string{"STUB_STALE_TOUCH": marker}
+
+	_, stderr, code := runScript(t, hook, work, env, withStub(t, true))
+	if code != 0 {
+		t.Fatalf("unborn branch: exit %d, stderr %s", code, stderr)
+	}
+	// The marker is the whole assertion: the stub prints no git error, so
+	// the absence of one on stderr would prove nothing here; the scratch
+	// reproduction with the real verb is the proposal's.
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("stale ran on an unborn branch (stat err: %v)", err)
+	}
+
+	commit := exec.Command("git", "-C", work, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+		"-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", "first")
+	if out, err := commit.CombinedOutput(); err != nil {
+		t.Fatalf("first commit: %v: %s", err, out)
+	}
+	_, stderr, code = runScript(t, hook, work, env, withStub(t, true))
+	if code != 0 {
+		t.Fatalf("born branch: exit %d, stderr %s", code, stderr)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatalf("stale did not run once HEAD exists: %v", err)
+	}
 }

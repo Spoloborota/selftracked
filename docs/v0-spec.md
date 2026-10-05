@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.184 — for owner review.**
+Status: **DRAFT, revision 3.185 — for owner review.**
 
 ## Revision history
 
@@ -1987,7 +1987,11 @@ recipe prints the correlation members, stage 7 offers them only to a
 plugin-free repository with correlation on
 (`execution-paths-disclosed-and-correlation-members-on-demand`, §9, §11.4,
 §14; epic `plugin-implementation`, story S4, task **#420**)
-(rev 3.184) → this revision.
+(rev 3.184) → the pre-commit guards the unborn branch: no `stale` run, and
+no JSON git error, on a repository's first commit
+(`the-pre-commit-guards-the-unborn-branch`, §9; epic
+`plugin-implementation`, story S4, task **#425**)
+(rev 3.185) → this revision.
 
 ## Markers and provenance
 
@@ -4538,7 +4542,8 @@ strk state || { echo "strk: STATE.md refresh FAILED — aborting commit" >&2; ex
 git add .selftracked/dump.sql STATE.md \
   || { echo "strk: staging dump/STATE.md FAILED — aborting commit" >&2; exit 1; }
 echo "strk: staged refreshed dump.sql + STATE.md" >&2
-strk stale --since HEAD || true
+# An unborn branch has no HEAD and no commit range to judge: no stale run.
+if git rev-parse --verify -q HEAD >/dev/null 2>&1; then strk stale --since HEAD || true; fi
 ```
 
 The hooks resolve the binary on the **shell's** `PATH`, not the harness's: a
