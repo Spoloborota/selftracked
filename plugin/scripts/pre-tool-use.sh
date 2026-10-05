@@ -5,10 +5,19 @@
 # same input. Exit 2 refuses the call and shows stderr to the agent; every
 # other path exits 0 and refuses nothing — an internal fault included.
 set -u
+# The plugin directory, resolved with builtins: nothing external may run
+# before the PATH guard (section 11.4).
 root=${CLAUDE_PLUGIN_ROOT:-}
 if [ -z "$root" ]; then
-  root=$(CDPATH= cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd -P) || exit 0
+  case $0 in */*) here=${0%/*} ;; *) here=. ;; esac
+  root=$(CDPATH= cd -- "$here/.." 2>/dev/null && pwd -P) || exit 0
 fi
+# The PATH guard: only absolute components from here on. A faulty guard
+# library is the plugin's fault and refuses nothing: exit 0.
+( . "$root/scripts/path-guard.sh" ) >/dev/null 2>&1 || exit 0
+. "$root/scripts/path-guard.sh"
+command -v guard_path >/dev/null 2>&1 || exit 0
+guard_path
 # `.` of a missing, unreadable or unparsable file ends a POSIX shell with a
 # non-zero status, which a PreToolUse hook may read as a refusal; the library
 # is sourced in a subshell first, and a fault there is the gate's: exit 0.

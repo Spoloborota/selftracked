@@ -55,6 +55,16 @@
 #      directory, neither the shim nor the gate library finds that strk,
 #      and the PermissionRequest member of hooks.json does nothing — while
 #      under an absolute PATH it runs the strk found there.
+#  10. the PATH guard (section 11.4, amendment hook-commands-rebuild-their-
+#      path): with executables named sh, git, sed, grep, awk, head, wc,
+#      dirname, basename and strk planted in the working directory and the
+#      hostile PATH values of step 9 (an absolute bin with the fakes added),
+#      the session script, the dispatcher, the shim and the fragment's
+#      member run none of them and still do their work; every hook command
+#      in hooks.json and the fragment starts /bin/sh; a 600 KB settings file
+#      carrying a strk prime member is scanned and deferred to within 10
+#      seconds; a fake strk whose version line fails the character test
+#      makes the session script print the "reports no version" notice.
 #
 # Usage: check-plugin.sh [ROOT]   ROOT defaults to the repository this script
 # ships in; the argument exists for the fixture.
@@ -418,6 +428,85 @@ rm -f "$f/telemetry.in"
 o=$(cd "$hp" && printf 'payload' | PATH=$gt/bin:/usr/bin:/bin /bin/sh -c "$pr" 2>/dev/null; echo "x$?")
 [ "$o" = "telemetry-outx0" ] && [ "$(cat "$f/telemetry.in" 2>/dev/null)" = payload ] && [ ! -e "$hp/ran" ] || red "the PermissionRequest member under an absolute PATH must hand its input to the strk found there and print its output (got: $o)"
 
+# 10. the PATH guard: planted tools beside a hostile PATH, none may run
+pg=$gt/guard; rm -rf "$pg"; mkdir -p "$pg/.selftracked" "$pg/rel" "$pg/.claude"
+plant() { # $1 dir: an executable of every tool name the scripts and the fragment call, each leaving a marker
+  for n in sh git sed grep awk head wc dirname basename strk; do
+    printf '#!/bin/sh\n: > "%s/ran-%s"\nexit 1\n' "$pg" "$n" > "$1/$n"; chmod +x "$1/$n"
+  done
+}
+plant "$pg"; plant "$pg/rel"
+ran() { ls "$pg"/ran-* 2>/dev/null | sed 's|.*/ran-||' | tr '\n' ' '; }
+frag=$(python3 -c 'import json; print(json.load(open("plugin/skills/init-tracker/settings-fragment.json"))["hooks"]["SessionStart"][0]["hooks"][0]["command"])')
+rm -f "$f/primefail" "$f/loaded"; printf 'state-line-1\nstate-line-2\n' > "$f/state"
+for p in ":$gt/bin:/usr/bin:/bin" "$gt/bin:/usr/bin::/bin" "$gt/bin:/usr/bin:/bin:" ".:$gt/bin:/usr/bin:/bin" "rel:$gt/bin:/usr/bin:/bin" "./rel:$gt/bin:/usr/bin:/bin" "$gt/bin:/usr/bin:/bin:rel"; do
+  rm -f "$pg"/ran-*
+  o=$(cd "$pg" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$p STRK_CALLER= /bin/sh "$root/plugin/scripts/session-start.sh" 2>/dev/null; echo "x$?")
+  case $o in *"state-line-1"*x0) ;; *) red "session-start under PATH=$p must still print the state and exit 0; got: $(printf '%s' "$o" | tail -c 200)" ;; esac
+  [ -z "$(ran)" ] || red "session-start under PATH=$p ran a planted tool: $(ran)"
+  rm -f "$pg"/ran-* "$f/telemetry.in"
+  o=$(cd "$pg" && printf '{"tool_name":"Bash","tool_input":{"command":"strk list"}}' | CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$p /bin/sh "$root/plugin/scripts/pre-tool-use.sh" 2>/dev/null; echo "x$?")
+  [ "$o" = "telemetry-outx0" ] || red "the dispatcher under PATH=$p must still hand a strk command to strk telemetry hook; got: $o"
+  [ -z "$(ran)" ] || red "the dispatcher under PATH=$p ran a planted tool: $(ran)"
+  rm -f "$pg"/ran-*
+  o=$(cd "$pg" && PATH=$p /bin/sh "$root/plugin/scripts/strk-shim" --version 2>/dev/null; echo "x$?")
+  case $o in "strk ${pin}"*x0) ;; *) red "the shim under PATH=$p must still run the strk found in an absolute component; got: $o" ;; esac
+  [ -z "$(ran)" ] || red "the shim under PATH=$p ran a planted tool: $(ran)"
+  rm -f "$pg"/ran-*
+  o=$(cd "$pg" && PATH=$p /bin/sh -c "$frag" 2>/dev/null; echo "x$?")
+  case $o in *"state-line-1"*x0) ;; *) red "the fragment's SessionStart member under PATH=$p must still print the state and exit 0; got: $(printf '%s' "$o" | tail -c 200)" ;; esac
+  [ -z "$(ran)" ] || red "the fragment's SessionStart member under PATH=$p ran a planted tool: $(ran)"
+done
+# No absolute component at all: an empty PATH makes bash (macOS /bin/sh)
+# search the working directory, so the rebuild must leave a dead absolute
+# component instead. Nothing planted may run; the runners fail open.
+for p in "" "." "rel" ".:rel"; do
+  rm -f "$pg"/ran-*
+  o=$(cd "$pg" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$p STRK_CALLER= /bin/sh "$root/plugin/scripts/session-start.sh" 2>/dev/null; echo "x$?")
+  case $o in *x0) ;; *) red "session-start under PATH=$p must exit 0; got: $(printf '%s' "$o" | tail -c 200)" ;; esac
+  [ -z "$(ran)" ] || red "session-start under PATH=$p ran a planted tool: $(ran)"
+  rm -f "$pg"/ran-*
+  o=$(cd "$pg" && printf '{"tool_name":"Bash","tool_input":{"command":"strk list"}}' | CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$p /bin/sh "$root/plugin/scripts/pre-tool-use.sh" 2>/dev/null; echo "x$?")
+  [ "$o" = x0 ] || red "the dispatcher under PATH=$p must exit 0 and print nothing; got: $o"
+  [ -z "$(ran)" ] || red "the dispatcher under PATH=$p ran a planted tool: $(ran)"
+  rm -f "$pg"/ran-*
+  o=$(cd "$pg" && PATH=$p /bin/sh "$root/plugin/scripts/strk-shim" --version 2>/dev/null; echo "x$?")
+  [ "$o" = x0 ] || red "the shim under PATH=$p must exit 0 and print nothing on stdout; got: $o"
+  [ -z "$(ran)" ] || red "the shim under PATH=$p ran a planted tool: $(ran)"
+  rm -f "$pg"/ran-*
+  o=$(cd "$pg" && PATH=$p /bin/sh -c "$frag" 2>/dev/null; echo "x$?")
+  case $o in *x0) ;; *) red "the fragment's SessionStart member under PATH=$p must exit 0; got: $(printf '%s' "$o" | tail -c 200)" ;; esac
+  [ -z "$(ran)" ] || red "the fragment's SessionStart member under PATH=$p ran a planted tool: $(ran)"
+done
+# every hook command starts /bin/sh
+python3 - <<'PY' || red "every hook command of hooks.json and the fragment must start with /bin/sh"
+import json, sys
+cmds = []
+for path in ("plugin/hooks/hooks.json", "plugin/skills/init-tracker/settings-fragment.json"):
+    for ev, groups in json.load(open(path))["hooks"].items():
+        for g in groups:
+            for h in g["hooks"]:
+                cmds.append((path, ev, h["command"]))
+bad = [c for c in cmds if not c[2].startswith("/bin/sh ")]
+for c in bad:
+    print("check-plugin: hook command does not start with /bin/sh:", c[0], c[1], c[2][:60], file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
+# the settings scan is linear: a 600 KB file carrying the member defers within 10 seconds
+awk 'BEGIN { print "{\"permissions\":{\"allow\":["; for (i = 0; i < 12000; i++) printf "    %s\"Bash(strk show-%d-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx*)\"\n", (i ? "," : ""), i; print "]},\"hooks\":{\"SessionStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"sh -c '"'"'strk prime'"'"'\"}]}]}}" }' > "$pg/.claude/settings.json"
+[ "$(wc -c < "$pg/.claude/settings.json")" -ge 600000 ] || red "the big settings fixture is smaller than 600 KB: $(wc -c < "$pg/.claude/settings.json")"
+t0=$(date +%s)
+o=$(cd "$pg" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$gt/bin:/usr/bin:/bin STRK_CALLER= /bin/sh "$root/plugin/scripts/session-start.sh" 2>/dev/null; echo "x$?")
+t1=$(date +%s)
+[ "$o" = "$(rule_text; echo x0)" ] || red "session-start must defer to the member a 600 KB settings file carries and print the rule alone; got: $(printf '%s' "$o" | tail -c 200)"
+[ $((t1 - t0)) -le 10 ] || red "session-start took $((t1 - t0)) s over a 600 KB settings file; the scan must be linear (hook timeout 20 s)"
+rm -f "$pg/.claude/settings.json"
+# the "reports no version" notice: a version line that fails the character test
+printf '#!/bin/sh\ncase $1 in --version) echo "strk ??? what";; esac\nexit 0\n' > "$gt/bin/strk"; chmod +x "$gt/bin/strk"
+o=$(cd "$gt/repo" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$gt/bin:/usr/bin:/bin /bin/sh "$root/plugin/scripts/session-start.sh" 2>/dev/null | head -n 1)
+[ "$o" = "strk on PATH reports no version; the plugin's version pin ($pin) is not enforced." ] || red "session-start with a version line failing the character test must print the 'reports no version' notice first; got: $o"
+[ "$(dispatch "$gt/repo" 'git status')" = 0 ] || red "a binary whose version line fails the character test is unstamped and must pass"
+
 # 8. claude plugin validate --strict
 if command -v claude >/dev/null 2>&1; then
   claude plugin validate --strict . </dev/null >/dev/null 2>&1 || red "claude plugin validate --strict . failed"
@@ -428,4 +517,4 @@ else
 fi
 
 [ "$fail" = 0 ] || exit 1
-echo "check-plugin: manifests, shim, session-start, skill descriptions, version gate OK"
+echo "check-plugin: manifests, shim, session-start, skill descriptions, version gate, PATH guard OK"

@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.181 — for owner review.**
+Status: **DRAFT, revision 3.182 — for owner review.**
 
 ## Revision history
 
@@ -1967,7 +1967,13 @@ approval record in the git common directory, `criteria approve SLUG SEQ
 stopping on the unapproved before any command runs
 (`runnable-criteria-run-only-when-approved-here`, §5.4, §6.2, §6.4, §9,
 §14; epic `plugin-implementation`, story S4, task **#421**)
-(rev 3.181) → this revision.
+(rev 3.181) → hook commands rebuild their PATH: every hook member starts
+`/bin/sh`, each plugin script and the fragment's member rebuild `PATH`
+from its absolute components before the first external command, the
+settings scan is linear, the gate-library fault is a stated silent exit
+(`hook-commands-rebuild-their-path`, §11.1, §11.4, §11.5, §16; epic
+`plugin-implementation`, story S4, task **#446**)
+(rev 3.182) → this revision.
 
 ## Markers and provenance
 
@@ -4800,7 +4806,7 @@ a plugin cannot carry.
 ### 11.1 SessionStart hook + `prime` contract
 
 ```sh
-sh "${CLAUDE_PLUGIN_ROOT}/scripts/session-start.sh"
+/bin/sh "${CLAUDE_PLUGIN_ROOT}/scripts/session-start.sh"
 ```
 
 **A guard clause runs ahead of the three branches and warns when the git
@@ -4842,11 +4848,17 @@ tracked root and that `strk` runs only from there, and stops, exit 0: no
 state, and neither the gate, the deferral, the guard nor the rule text
 runs there, because the verbs refuse from a subdirectory (§6.1) and §11.5's
 dispatcher finds the tracker by the same walk, so a red gate still refuses
-every Bash call there; it runs
+every Bash call there; before its first external command it rebuilds
+`PATH` from its absolute components, with shell builtins, and exports it
+(§11.4); it runs
 §11.5's version gate — on a red gate it prints the refusal on stdout and
-exits 0, the rule text and the state skipped, and for an unstamped build it
-prints the one notice line and goes on; it defers the guard and the state
-to the repository's own hook — when `.claude/settings.json` carries a `strk`
+exits 0, the rule text and the state skipped, for an unstamped build it
+prints the one notice line and goes on, and when the gate's library cannot
+be sourced or defines no gate it prints nothing and exits 0 (a fault of the
+gate, which refuses nothing, §11.5); it defers the guard and the state
+to the repository's own hook — the settings file read in one pass, linear
+in its size, so one of hundreds of kilobytes stays inside the hook's
+timeout — when `.claude/settings.json` carries a `strk`
 SessionStart member (an earlier adoption's, or the plugin-free hook a
 repository commits for cloud sessions, §9 stage 7), that member prints the
 guard's warning and the state, and of the three this script prints the rule
@@ -5319,8 +5331,8 @@ out-of-scope work; never answer PO questions.
 ### 11.4 Correlation hooks
 
 ```json
-{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "if": "Bash(strk *)", "timeout": 5, "command": "sh -c 'o=$(strk telemetry hook 2>/dev/null) && printf %s \"$o\"; exit 0'"}]}],
-  "PermissionRequest": [{"matcher": "Bash", "hooks": [{"type": "command", "if": "Bash(strk *)", "timeout": 5, "command": "sh -c 'case :$PATH: in *::*|*:[!/]*) exit 0;; esac; o=$(strk telemetry hook 2>/dev/null) && printf %s \"$o\"; exit 0'"}]}]}}
+{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "if": "Bash(strk *)", "timeout": 5, "command": "/bin/sh -c 'o=$(strk telemetry hook 2>/dev/null) && printf %s \"$o\"; exit 0'"}]}],
+  "PermissionRequest": [{"matcher": "Bash", "hooks": [{"type": "command", "if": "Bash(strk *)", "timeout": 5, "command": "/bin/sh -c 'case :$PATH: in *::*|*:[!/]*) exit 0;; esac; o=$(strk telemetry hook 2>/dev/null) && printf %s \"$o\"; exit 0'"}]}]}}
 ```
 
 **Two hooks tie a journal record to its agent and turn** (amendment
@@ -5341,17 +5353,30 @@ removes only the marker; `telemetry clear` keeps it, as it keeps
 `off`'s). Any §6.1 off switch silences both. The
 command exits 0 whatever `strk` does, so a binary without the subverb
 blocks nothing, and it never migrates the database: `telemetry`'s
-version gate is §8.6's comparison (i) alone. The PermissionRequest member
-opens with a guard and does nothing — no count, no message — under a
-`PATH` that has an empty or relative component, so a file
-named `strk` in the working directory is never run by it; the dispatcher
-of §11.5 needs no such guard, since it runs the path the gate resolved
-among absolute components. The guard covers the name `strk` and nothing
-before it: the word `sh` that opens this command, and every other hook
-command the plugin and the settings fragment carry, is resolved, where a
-shell starts the hook, by that shell through the same `PATH` (how the
-harness starts a hook is not established) — a residue stated here and
-left to task **#446**.
+version gate is §8.6's comparison (i) alone. **No hook command of the
+plugin runs a working-directory file through `PATH`** (amendment
+`hook-commands-rebuild-their-path`; task **#446**): every member the plugin
+carries, and the settings fragment's member (§9 stage 7), starts `/bin/sh`
+by absolute path, and each of the plugin's scripts — the session script,
+the dispatcher and the shim — rebuilds `PATH` from its components that
+begin with `/`, with shell builtins, exports it, and only then runs its
+first external command; the fragment's member does the same inline, right
+after its `STRK_CALLER` export. Measured: with an empty or a `.` component
+in `PATH` the harness ran a working-directory `sh` for a hook's first word,
+and with an empty component the scripts ran working-directory `git`,
+`sed`, `head` and `wc`
+(`docs/research/2026-10-03-hook-commands-under-a-hostile-path.md`). A
+fragment member committed before this amendment keeps its bare `sh` until
+the adopter replaces it through the settings stage (§9 stage 7), as §11.1
+says of older members.
+The PermissionRequest member keeps its guard and does nothing — no count,
+no message — under such a `PATH`, since its one command is the bare
+`strk`; the dispatcher of §11.5 runs `strk` by the path the gate resolved
+among absolute components, and its tools through the rebuilt `PATH`.
+Residue: a system without `/bin/sh` — a few exist; macOS and the
+mainstream Linux distributions have it, and v0 targets POSIX environments
+(§9) — runs no hook of the plugin, and what the harness runs for commands
+of its own under such a `PATH` is the harness's.
 
 **On PreToolUse**, `telemetry hook` rewrites a simple `strk` command —
 no separator, pipeline, substitution or redirection — to carry
@@ -5391,7 +5416,7 @@ the variable is turned off only where it was set.
 ### 11.5 Version gate
 
 ```json
-{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "timeout": 5, "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/pre-tool-use.sh\""}]}]}}
+{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "timeout": 5, "command": "/bin/sh \"${CLAUDE_PLUGIN_ROOT}/scripts/pre-tool-use.sh\""}]}]}}
 ```
 
 **The plugin refuses to work with a binary that is not the one it was
@@ -5458,7 +5483,8 @@ when the command matches `Bash(strk *)` and the gate is not red, runs `strk
 telemetry hook` on the same input and prints its output unchanged — one
 member per Bash matcher, so the two never race; on any fault of the handler
 it prints nothing and exits 0, as §11.4 requires. The plugin-free settings
-file keeps §11.4's direct member; it has no gate.
+file (§9 stage 7) carries one member, its SessionStart hook: no
+correlation member and no gate.
 
 **Accepted gap, stated here and in the plugin README**: the version gate
 binds only the agent's Bash calls inside a Claude Code session with this
@@ -5662,7 +5688,16 @@ Open: none.
   marketplace run does not open the plugin's files, so both run); the shim
   is executable and fail-open (it exits 0 and prints the install instruction
   when no binary resolves), and so does the session hook's script run with
-  an empty `PATH`; and at a release tag the plugin's manifest `version`
+  an empty `PATH`; with executables named `sh`, `git`, `sed`, `grep`,
+  `awk`, `head`, `wc`, `dirname`, `basename` and `strk` planted in the
+  working directory and a `PATH` holding an empty, `.` or relative
+  component, the session script, the dispatcher, the shim and the
+  fragment's member run none of them and still do their work, and a red
+  fixture drops the rebuild from each in turn; a `.claude/settings.json`
+  of 600 KB carrying a `strk prime` member is scanned and deferred to
+  within the hook's timeout; a fake `strk` whose version line fails the
+  character test makes the session script print the `reports no version`
+  notice (§11.5); and at a release tag the plugin's manifest `version`
   equals the tag without its `v` and any change under `plugin/` since the
   previous tag came with a bumped version — a cached install is never
   refreshed otherwise. The version gate has its own red and green fixtures

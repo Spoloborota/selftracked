@@ -20,6 +20,18 @@ esac
 self_dir=$(CDPATH= cd -- "${self%/*}" 2>/dev/null && pwd -P) || self_dir=
 self_real=$self_dir/${self##*/}
 
+# The PATH guard (section 11.4), before the first external command: the
+# lookup below walks absolute components itself, but dirname and basename
+# are tools. A faulty guard library is the plugin's fault and fails open
+# the way a missing binary does: the install line, exit 0, no tool run.
+install_line() { echo 'selftracked: no strk binary on PATH; run /selftracked:init-tracker and take stage 3 (Binary) to install the version this plugin pins. Command skipped.' >&2; }
+if [ -z "$self_dir" ] || ! ( . "$self_dir/path-guard.sh" ) >/dev/null 2>&1; then
+  install_line; exit 0
+fi
+. "$self_dir/path-guard.sh"
+command -v guard_path >/dev/null 2>&1 || { install_line; exit 0; }
+guard_path
+
 real=
 # The lookup walks PATH itself, as the version gate does: only a component
 # that begins with / counts (any other names the working directory), and the
@@ -36,7 +48,7 @@ if [ -n "$cand" ] && [ -f "$cand" ] && [ -x "$cand" ]; then
 fi
 
 if [ -z "$real" ]; then
-  echo 'selftracked: no strk binary on PATH; run /selftracked:init-tracker and take stage 3 (Binary) to install the version this plugin pins. Command skipped.' >&2
+  install_line
   exit 0
 fi
 

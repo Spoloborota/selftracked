@@ -18,10 +18,19 @@ limit=10000
 sent=0
 say() { printf '%s\n' "$1"; sent=$((sent + ${#1} + 1)); }
 
+# The plugin directory, resolved with builtins: nothing external may run
+# before the PATH guard below (section 11.4).
 root=${CLAUDE_PLUGIN_ROOT:-}
 if [ -z "$root" ]; then
-  root=$(CDPATH= cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd -P) || root=.
+  case $0 in */*) here=${0%/*} ;; *) here=. ;; esac
+  root=$(CDPATH= cd -- "$here/.." 2>/dev/null && pwd -P) || root=.
 fi
+# --- 0. The PATH guard: only absolute components from here on ------------
+# A faulty guard library is the plugin's fault and refuses nothing: exit 0.
+( . "$root/scripts/path-guard.sh" ) >/dev/null 2>&1 || exit 0
+. "$root/scripts/path-guard.sh"
+command -v guard_path >/dev/null 2>&1 || exit 0
+guard_path
 shim=$root/scripts/strk-shim
 
 # --- 1. Find the tracker: the current directory, or an ancestor ---------
@@ -70,29 +79,58 @@ strk() { sh "$shim" "$@"; }
 # mentions the words, and a statusLine or another event's hook may run strk
 # prime too, so only a "command" string inside the value of a "SessionStart"
 # member counts, found by a small JSON scan (awk; JSON whitespace may stand
-# on either side of a colon).
+# on either side of a colon). The scan is one pass, linear in the file's
+# size (section 11.1): each line is split on its quotes, so a string is
+# taken whole, and only the text between strings is walked character by
+# character. A quote preceded by an odd run of backslashes is an escaped one
+# inside its string; the pieces it cuts are never joined — the words looked
+# for hold no quote, so a match lies inside one piece, and a key cut by an
+# escaped quote is no key this scan compares against. The earlier form
+# concatenated the file and took substr() over the whole, which is
+# quadratic on this platform's awk and crossed the hook's timeout near
+# 0.6 MB; appending a string piece by piece would be quadratic in its
+# escaped quotes. A JSON string never spans a line, so a string left open
+# at a line's end is the file's own fault and is dropped.
 deferred=0
 if [ -f .claude/settings.json ] && awk '
-  { s = s $0 "\n" }
-  END {
-    n = length(s); depth = 0; ss = -1; kv = 0; hk = 0; found = 0
-    for (k = 1; k <= n; k++) {
-      c = substr(s, k, 1)
-      if (c == "\"") {
-        st = k + 1
-        for (k++; k <= n; k++) { c = substr(s, k, 1); if (c == "\\") k++; else if (c == "\"") break }
-        t = substr(s, st, k - st)
-        if (kv) { if (ss >= 0 && pk == "command" && index(t, "strk prime")) found = 1; kv = 0; hk = 0 }
-        else { hk = 1; lk = t }
-      } else if (c == ":") { kv = hk; pk = lk; hk = 0 }
-      else if (c == "{" || c == "[") {
-        if (kv && ss < 0 && pk == "SessionStart") ss = depth
-        depth++; kv = 0; hk = 0
-      } else if (c == "}" || c == "]") { depth--; if (depth == ss) ss = -1; kv = 0; hk = 0 }
-      else if (c != " " && c != "\t" && c != "\n" && c != "\r") { kv = 0; hk = 0 }
+  BEGIN { depth = 0; ss = -1; kv = 0; hk = 0; found = 0 }
+  {
+    n = split($0, q, "\"")
+    i = 1
+    while (i <= n) {
+      m = split(q[i], ch, "")
+      for (k = 1; k <= m; k++) {
+        c = ch[k]
+        if (c == ":") { kv = hk; pk = lk; hk = 0 }
+        else if (c == "{" || c == "[") {
+          if (kv && ss < 0 && pk == "SessionStart") ss = depth
+          depth++; kv = 0; hk = 0
+        } else if (c == "}" || c == "]") { depth--; if (depth == ss) ss = -1; kv = 0; hk = 0 }
+        else if (c != " " && c != "\t" && c != "\r") { kv = 0; hk = 0 }
+      }
+      if (i == n) break
+      i++; first = i; hit = 0; closed = 0
+      while (i <= n) {
+        if (index(q[i], "strk prime")) hit = 1
+        if (i == n) break
+        # The trailing backslashes, counted as the empty fields a split on
+        # the backslash leaves at the end — array reads, no substr() over
+        # the piece (positional on this awk) and no end-anchored regex
+        # (retried from every start of a long run): a piece of backslashes
+        # alone yields one empty field more than its length, hence the cap.
+        nb = split(q[i], bsl, "\\"); bs = 0
+        while (bs < nb && bsl[nb - bs] == "") bs++
+        if (nb > 0 && bs > nb - 1) bs = nb - 1
+        if (bs % 2 == 0) { closed = 1; break }
+        i++
+      }
+      if (!closed) break
+      if (kv) { if (ss >= 0 && pk == "command" && hit) found = 1; kv = 0; hk = 0 }
+      else { hk = 1; lk = (i == first) ? q[i] : "" }
+      i++
     }
-    exit (found ? 0 : 1)
-  }' .claude/settings.json 2>/dev/null; then
+  }
+  END { exit (found ? 0 : 1) }' .claude/settings.json 2>/dev/null; then
   deferred=1
 fi
 

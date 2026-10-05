@@ -54,7 +54,7 @@ import sys; p = sys.argv[1]; s = open(p).read(); assert "sent + ${#1} + 1" in s;
 PY
 expect_red "a session script that counts the state alone" "count the hooks warning against the limit"
 fresh; python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'
-import sys; p = sys.argv[1]; s = open(p).read(); w = 'index(t, "strk prime")'; assert w in s; open(p, "w").write(s.replace(w, 'index(t, "strk-prime")'))
+import sys; p = sys.argv[1]; s = open(p).read(); w = 'index(q[i], "strk prime")'; assert w in s; open(p, "w").write(s.replace(w, 'index(q[i], "strk-prime")'))
 PY
 expect_red "a session script that no longer recognises the SessionStart member" "adoption fragment's own SessionStart member"
 fresh; python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'
@@ -99,9 +99,41 @@ for f in strk-shim version-gate.sh; do
   python3 - "$tmp/t/plugin/scripts/$f" "$walk" <<'PY'
 import sys; p, w = sys.argv[1], sys.argv[2]; s = open(p).read(); open(p, "w").write(s.replace(w, ":"))
 PY
+  # The shim's PATH guard (section 11.4) now strips the hostile components
+  # before the walk sees them, so the walk's own test is the second line of
+  # defence: it is planted with the guard removed, and must still hold.
+  [ "$f" = strk-shim ] && python3 - "$tmp/t/plugin/scripts/$f" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read(); assert "\nguard_path\n" in s; open(p, "w").write(s.replace("\nguard_path\n", "\n:\n", 1))
+PY
   case $f in
-    strk-shim) expect_red "a shim that walks a relative PATH component" "the shim must not run a working-directory strk" ;;
+    strk-shim) expect_red "a shim that walks a relative PATH component (its guard removed)" "the shim must not run a working-directory strk" ;;
     *) expect_red "a gate library that walks a relative PATH component" "the version gate must not find a working-directory strk" ;;
   esac
 done
+# The PATH guard (section 11.4): each runner without its rebuild runs a
+# planted tool; a hook command opening with bare sh; the fragment's member
+# without its inline rebuild.
+for f in session-start.sh pre-tool-use.sh; do
+  fresh; grep -q '^guard_path$' "$tmp/t/plugin/scripts/$f" || { echo "check-plugin-fixture: $f no longer calls guard_path on a line of its own" >&2; exit 1; }
+  python3 - "$tmp/t/plugin/scripts/$f" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read(); open(p, "w").write(s.replace("\nguard_path\n", "\n:\n", 1))
+PY
+  case $f in
+    session-start.sh) expect_red "a session script without the PATH guard" "session-start under PATH=.* ran a planted tool" ;;
+    *) expect_red "a dispatcher without the PATH guard" "the dispatcher under PATH=.* ran a planted tool" ;;
+  esac
+done
+fresh; grep -q '^guard_path$' "$tmp/t/plugin/scripts/strk-shim" || { echo "check-plugin-fixture: strk-shim no longer calls guard_path on a line of its own" >&2; exit 1; }
+python3 - "$tmp/t/plugin/scripts/strk-shim" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read(); open(p, "w").write(s.replace("\nguard_path\n", "\n:\n", 1))
+PY
+expect_red "a shim without the PATH guard" "the shim under PATH=.* ran a planted tool"
+fresh; python3 - "$tmp/t/plugin/skills/init-tracker/settings-fragment.json" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read(); w = "p=; IFS=:; set -f; for d in $PATH; do case $d in /*) p=$p:$d;; esac; done; set +f; unset IFS; PATH=${p#:}; [ -n \\\"$PATH\\\" ] || PATH=/dev/null/no-path; export PATH; "; assert w in s; open(p, "w").write(s.replace(w, ""))
+PY
+expect_red "a fragment member without its inline PATH rebuild" "the fragment's SessionStart member under PATH=.* ran a planted tool"
+fresh; python3 - "$tmp/t/plugin/hooks/hooks.json" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read(); w = '"command": "/bin/sh \\"${CLAUDE_PLUGIN_ROOT}/scripts/pre-tool-use.sh\\""'; assert w in s; open(p, "w").write(s.replace(w, '"command": "sh \\"${CLAUDE_PLUGIN_ROOT}/scripts/pre-tool-use.sh\\""'))
+PY
+expect_red "a hook command opening with bare sh" "does not start with /bin/sh"
 echo "check-plugin-fixture: every planted defect was named; identity green"
