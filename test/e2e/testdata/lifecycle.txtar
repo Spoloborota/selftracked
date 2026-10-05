@@ -7,7 +7,7 @@ exec git init
 expectexit 0 strk init
 stdout 'initialized selftracked'
 exists .selftracked/dump.sql
-exists STATE.md
+exists .selftracked/STATE.md
 
 # A real commit, and its real hash: the DONE worklog row's commits cell is
 # resolved by verify's R5 through git itself, so a made-up token would turn

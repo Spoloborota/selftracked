@@ -3,7 +3,7 @@
 selftracked is a local-first self-tracking system for small AI-agent crews:
 a SQLite database plus a Go CLI with a fixed verb set, a deterministic SQL
 dump tracked in git, and a path dictionary. The project is self-hosted:
-`.selftracked/` tracks it, and `strk prime` (or `STATE.md`) says how
+`.selftracked/` tracks it, and `strk prime` (or `.selftracked/STATE.md`) says how
 far it has got. Revision numbers are deliberately absent from this file:
 each document states its own.
 
@@ -12,7 +12,7 @@ each document states its own.
 | Artifact | What it is |
 |---|---|
 | `docs/v0-spec.md` | The specification: the single authoritative description of v0. |
-| `strk prime` / `STATE.md` + the agent contract | The living project state and the working contract — read first in every session, update the tracker last. The contract is the plugin's `plugin/skills/selftracked/references/PROMPT.md`, loaded by `/selftracked:selftracked`. |
+| `strk prime` / `.selftracked/STATE.md` + the agent contract | The living project state and the working contract — read first in every session, update the tracker last. The contract is the plugin's `plugin/skills/selftracked/references/PROMPT.md`, loaded by `/selftracked:selftracked`. |
 | `docs/research/` | The evidence base. Every design decision in the spec cites a document here. |
 | `docs/decisions/` | Accepted ADRs, including the ones that say a thing is deliberately *not* done. A finding that contradicts one is a proposal to supersede it — the amendment flow, not the fix flow. |
 

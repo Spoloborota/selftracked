@@ -40,7 +40,7 @@ stdout '1 epic'
 # to nothing, under --json: exit 1, `not-found`, EMPTY stdout, and the
 # message `show` prints for the same reference.
 cp .selftracked/dump.sql $WORK/before.sql
-cp STATE.md $WORK/before-state.md
+cp .selftracked/STATE.md $WORK/before-state.md
 
 expectexit 1 strk log '#9999' --json
 stderr '"code":"not-found"'
@@ -87,7 +87,7 @@ stderr 'no task #9999'
 # (4) Nothing was written: both refusals happen inside a `Read`, so no
 # events row, no dump regeneration, no STATE.md touch.
 cmp .selftracked/dump.sql $WORK/before.sql
-cmp STATE.md $WORK/before-state.md
+cmp .selftracked/STATE.md $WORK/before-state.md
 
 # (5) Syntax still precedes existence. A malformed reference keeps the
 # parser's own `usage` refusal and never opens the database.

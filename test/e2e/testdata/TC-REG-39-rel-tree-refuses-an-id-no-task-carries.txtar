@@ -24,7 +24,7 @@ expectexit 0 strk rel add '#1' relates '#2'
 # (1) The refusal, under --json: exit 1, `not-found`, EMPTY stdout, and the
 # message `show` and `rel add` already print for a task.
 cp .selftracked/dump.sql $WORK/before.sql
-cp STATE.md $WORK/before-state.md
+cp .selftracked/STATE.md $WORK/before-state.md
 
 expectexit 1 strk rel tree '#9999' --json
 stderr '"code":"not-found"'
@@ -42,7 +42,7 @@ stderr 'no task #9999'
 
 # (3) Nothing was written: the refusal happens inside a `Read`.
 cmp .selftracked/dump.sql $WORK/before.sql
-cmp STATE.md $WORK/before-state.md
+cmp .selftracked/STATE.md $WORK/before-state.md
 
 # (4) Syntax still precedes existence: a non-task token keeps `taskID`'s own
 # `usage` refusal and never opens the database.

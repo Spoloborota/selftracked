@@ -5,8 +5,8 @@
 // generated git hooks, the instance's ignore file and the seeded class
 // roots. The agent contract, the skill, the rule and the settings fragment
 // ship in the plugin; the class READMEs and the ADR template are offered by
-// the adoption skill's layout stage. STATE.md is still written at the
-// repository root until the resolver of task #423 lands.
+// the adoption skill's layout stage. STATE.md is written inside the instance
+// by default; the layout stage may move it to the repository root (§9).
 package scaffold
 
 import (
@@ -23,6 +23,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/derived"
 	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/statepath"
 	"github.com/Spoloborota/selftracked/internal/telemetry"
 )
 
@@ -33,7 +34,6 @@ const (
 	instanceDir = instance.DirName
 	dbFile      = "db.sqlite"
 	dumpFile    = "dump.sql"
-	stateFile   = "STATE.md"
 	hooksDir    = instanceDir + "/hooks"
 	dirMode     = 0o750
 	fileMode    = 0o644
@@ -302,7 +302,7 @@ func wrapDerived(root string, stage derived.Stage, err error) error {
 	case derived.StageRender:
 		return fmt.Errorf("init: render STATE.md: %w", err)
 	case derived.StageState:
-		return fmt.Errorf("init: write %s: %w", filepath.Join(root, stateFile), err)
+		return fmt.Errorf("init: write %s: %w", statepath.Resolve(filepath.Join(root, instanceDir)), err)
 	case derived.StageSidecar:
 		return fmt.Errorf("init: write sidecar: %w", err)
 	}

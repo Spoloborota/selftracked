@@ -23,9 +23,11 @@ if printf '%s' "$divergence" | grep -q '"dump_divergence":true'; then
   echo "strk: the tracked dump changed under this database (a pull or a checkout) — refusing to overwrite it; this hook chose neither recovery and the choice is yours: if the tracked dump is the good side run 'strk load --force' (it replaces the local database, discarding every unsynced local write), if the local database is the good side run 'strk dump' (it discards nothing), then 'strk verify' and the 'strk state' its R1 may name, then commit; 'strk prime' says what this database holds" >&2; exit 1
 fi
 strk dump  || { echo "strk: dump refresh FAILED — aborting commit" >&2; exit 1; }
-strk state || { echo "strk: STATE.md refresh FAILED — aborting commit" >&2; exit 1; }
-git add .selftracked/dump.sql STATE.md \
+statepath=$(strk state) || { echo "strk: STATE.md refresh FAILED — aborting commit" >&2; exit 1; }
+case $statepath in wrote\ ?*) statepath=${statepath#wrote } ;;
+  *) echo "strk: state printed no path — aborting commit" >&2; exit 1 ;; esac
+git add .selftracked/dump.sql "$statepath" \
   || { echo "strk: staging dump/STATE.md FAILED — aborting commit" >&2; exit 1; }
-echo "strk: staged refreshed dump.sql + STATE.md" >&2
+echo "strk: staged refreshed dump.sql + $statepath" >&2
 # An unborn branch has no HEAD and no commit range to judge: no stale run.
 if git rev-parse --verify -q HEAD >/dev/null 2>&1; then strk stale --since HEAD || true; fi

@@ -17,7 +17,7 @@
 
 # The four staging files the atomic-rename producers write (spec section
 # 9), the state renderer's among them: it stages here and is renamed to
-# STATE.md at the repository root. Each is listed EXPLICITLY: two of them
+# STATE.md at its resolved location (section 9, stage 5). Each is listed EXPLICITLY: two of them
 # already fell under a prefix above, and a coverage that holds by accident
 # is one a rename of the ignore lines silently drops. A crash orphan under
 # these names is inert — read by nothing, swept by no verb — and must

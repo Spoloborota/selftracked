@@ -28,13 +28,13 @@ import (
 	"github.com/Spoloborota/selftracked/internal/skipmarker"
 )
 
-// Instance paths (§9). verify reads them; it writes nothing. STATE.md is a
-// sibling of the instance dir at the repo root (dir's parent), not inside it.
+// Instance paths (§9). verify reads them; it writes nothing. STATE.md's
+// location — inside the instance by default, at the repo root by the layout
+// stage's choice — is the statepath resolver's answer.
 const (
 	instanceDir = instance.DirName
 	dbFile      = "db.sqlite"
 	dumpFile    = "dump.sql"
-	stateFile   = "STATE.md"
 	skipMarker  = skipmarker.Name
 )
 

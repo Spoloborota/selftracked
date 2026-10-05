@@ -92,7 +92,8 @@ binary version it was released with; a mismatch in either direction stops
 - **`core.hooksPath`.** Git hook activation is per clone; nothing can ship it.
   Every teammate runs stage 8 once.
 - **Any file in your repository.** Only `strk init` writes, and only inside
-  `.selftracked/` — plus, at this version, `STATE.md` at the repository root.
+  `.selftracked/`; `STATE.md` goes to the repository root only when the
+  layout stage is told so.
 
 ## What runs on your machine
 

@@ -18,8 +18,8 @@ layout. Adoption is **staged** (spec §9): the Claude Code plugin's
 `/selftracked:init-tracker` skill conducts nine stages — enable, detect,
 binary, `strk init`, layout, instructions, settings, git hooks, verify and
 record — and every write to a file you own is a question, then a diff, then
-a write. `strk init` itself writes inside `.selftracked/` and, at this
-version, `STATE.md` at the repository root, and nothing else:
+a write. `strk init` itself writes inside `.selftracked/` and nothing else
+(`STATE.md` included; the layout stage can move it to the repository root):
 the database, the tracked dump, the generated git hooks, the instance's own
 ignore file (your root `.gitignore` is not touched) and the seeded class
 roots, all under the instance; the layout stage maps a root into the
@@ -424,7 +424,7 @@ share a shape:
   counts derived from the source prose by independent counting, plus the
   exact commands to reproduce them against the imported dump.
 - **The bookkeeping-commit command with explicit staging** (`git add
-  .selftracked/dump.sql STATE.md && git commit …`): git refuses a commit
+  .selftracked/dump.sql .selftracked/STATE.md && git commit …`): git refuses a commit
   whose only content was staged by the pre-commit hook when the index
   started empty.
 - **A corpus-freshness rule.** A corpus is a derivative of a snapshot;

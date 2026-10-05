@@ -177,7 +177,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		{"INV-244", "PROMPT.md", "block --reason for any blocker", "the tool for *any* blocker, not only owner questions"},
 		{"INV-247", "PROMPT.md", "the PO: literal is locale-fixed", "deliberately locale-fixed"},
 		{"#21", "PROMPT.md", "prime named as the session-start read", "Start every session with `prime`"},
-		{"#21", "PROMPT.md", "explicit staging for the bookkeeping commit", "git add .selftracked/dump.sql STATE.md"},
+		{"#21", "PROMPT.md", "explicit staging for the bookkeeping commit", "git add .selftracked/dump.sql .selftracked/STATE.md"}, //nolint:lll // one pin per line
 		{"#21", "PROMPT.md", "the empty-index rationale", "hook-staged content alone does not count"},
 		{"#21", "PROMPT.md", "the task status vocabulary", "`DUPLICATE` (requires `--dup-of`"},
 		// The two bounds a reader cannot infer from a signature: the
@@ -251,7 +251,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		{"INV-477", "SKILL.md", "backlog refinement re-prime", "re-`prime` between passes"},
 		{"INV-478", "SKILL.md", "the drift rule", "`create` + park, one command"},
 		{"INV-479", "SKILL.md", "the bookkeeping-commit rule", "bookkeeping commit"},
-		{"#19", "SKILL.md", "explicit staging for the bookkeeping commit", "git add .selftracked/dump.sql STATE.md"},
+		{"#19", "SKILL.md", "explicit staging for the bookkeeping commit", "git add .selftracked/dump.sql .selftracked/STATE.md"}, //nolint:lll // one pin per line
 		// The Execute step's gate caution reached the installed copy ahead
 		// of the template (commit 3535e0d) and has no inventory row or task
 		// of its own; it is keyed here by the commit that authored it. The
@@ -366,7 +366,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 			must: []string{"strk load --force"},
 			mustNot: []string{
 				"strk dump", "strk verify",
-				"strk state", "git add .selftracked/dump.sql STATE.md",
+				"strk state", "git add .selftracked/dump.sql .selftracked/STATE.md",
 			},
 		},
 		{
@@ -375,7 +375,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 			must: []string{
 				"Discard nothing", "strk dump", "strk verify",
 				"run strk state",
-				`git add .selftracked/dump.sql STATE.md && git commit`,
+				`git add .selftracked/dump.sql .selftracked/STATE.md && git commit`,
 			},
 			mustNot: []string{"load --force"},
 		},
@@ -566,7 +566,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 			mustNot: []string{
 				"the good side", "load --force",
 				"strk dump", "strk verify",
-				"strk state", "git add .selftracked/dump.sql STATE.md",
+				"strk state", "git add .selftracked/dump.sql .selftracked/STATE.md",
 			},
 		},
 	} {
@@ -614,7 +614,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 	// mandate may actually use.
 	for _, want := range []string{
 		"run sqlite3 against", "answer a product-owner decision",
-		"git add .selftracked/dump.sql STATE.md",
+		"git add .selftracked/dump.sql .selftracked/STATE.md",
 		"`criteria check` records evidence and an events row on a non-terminal epic",
 		"regenerates the tracked dump and STATE.md",
 		"`state` rewrites the tracked STATE.md",

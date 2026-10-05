@@ -27,14 +27,15 @@ import (
 	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/schema"
 	"github.com/Spoloborota/selftracked/internal/state"
+	"github.com/Spoloborota/selftracked/internal/statepath"
 	"github.com/Spoloborota/selftracked/internal/telemetry"
 )
 
 const (
-	// instanceDir is the tracker directory (§3); STATE.md is its sibling at
-	// the repository root, not a file inside it (§9).
+	// instanceDir is the tracker directory (§3); STATE.md lives inside it by
+	// default, at the repository root by the layout stage's choice (§9),
+	// which the statepath resolver reads.
 	instanceDir = instance.DirName
-	stateFile   = "STATE.md"
 
 	// stateFileMode is the tracked-doc mode (§9): world-readable, matching
 	// the scaffold's other generated files.
@@ -86,14 +87,13 @@ type Options struct {
 // Writer regenerates the derived files of one tracker.
 type Writer struct {
 	instance string // the .selftracked directory
-	root     string // the repository root: STATE.md's directory
 	opts     Options
 }
 
 // New returns a Writer for the tracker whose instance directory is
-// instance; STATE.md lands in that directory's parent.
+// instance; STATE.md lands where the statepath resolver says (§9 stage 5).
 func New(instance string, opts Options) *Writer {
-	return &Writer{instance: instance, root: filepath.Dir(instance), opts: opts}
+	return &Writer{instance: instance, opts: opts}
 }
 
 // NewAtRoot returns a Writer for the tracker whose repository root is
@@ -101,7 +101,7 @@ func New(instance string, opts Options) *Writer {
 // form `init` and its --force refresh use, which know the root they are
 // building).
 func NewAtRoot(root string, opts Options) *Writer {
-	return &Writer{instance: filepath.Join(root, instanceDir), root: root, opts: opts}
+	return &Writer{instance: filepath.Join(root, instanceDir), opts: opts}
 }
 
 // All regenerates the whole triad in the §6.1 order: dump.sql, then
@@ -174,7 +174,7 @@ func (w *Writer) WriteStateText(text []byte) error {
 
 // StatePath is the file State writes, for a caller that names it in prose.
 func (w *Writer) StatePath() string {
-	return filepath.Join(w.root, stateFile)
+	return statepath.Resolve(w.instance)
 }
 
 // writeDump serializes the database and lands dump.sql, returning the
@@ -197,8 +197,8 @@ func (w *Writer) writeSidecar(text []byte) error {
 	return nil
 }
 
-// writeState renders the projection and lands STATE.md at the repository
-// root, staged unless the site asked for the plain write. The two halves are
+// writeState renders the projection and lands STATE.md at the resolved
+// location, staged unless the site asked for the plain write. The two halves are
 // separate functions so a caller that must not hold a read transaction across
 // the file write can take them one at a time.
 func (w *Writer) writeState(ctx context.Context, q schema.Queryer) error {

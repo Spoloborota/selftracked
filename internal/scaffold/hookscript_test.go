@@ -50,7 +50,11 @@ case "$1" in
     fi
     exit 0 ;;
   dump)  exit ${STUB_DUMP_RC:-0} ;;
-  state) exit ${STUB_STATE_RC:-0} ;;
+  state)
+    # The hook stages the path state prints (section 9 stage 5); STUB_STATE_NOPATH
+    # drops the line so the no-path branch can be driven.
+    [ "${STUB_STATE_NOPATH:-0}" = 1 ] || echo "wrote STATE.md"
+    exit ${STUB_STATE_RC:-0} ;;
   stale)
     # STUB_STALE_TOUCH names a file the stub creates when stale runs, so a
     # test can tell a skipped stale from a silent one.
@@ -252,6 +256,12 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 			map[string]string{"STUB_STATE_RC": "1"},
 			true, false, 1,
 			[]string{"STATE.md refresh FAILED"},
+		},
+		{
+			"state prints no path (INV-431)",
+			map[string]string{"STUB_STATE_NOPATH": "1"},
+			true, true, 1,
+			[]string{"state printed no path"},
 		},
 		{"git add fails (INV-432)", nil, true, false, 1, []string{"staging dump/STATE.md FAILED"}},
 		{"green + staged echo (INV-432)", nil, true, true, 0, []string{"staged refreshed dump.sql + STATE.md"}},

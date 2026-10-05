@@ -14,11 +14,15 @@ import (
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/statepath"
 )
 
 var updateGolden = flag.Bool("update-golden", false, "regenerate the init golden files")
 
 const goldenDir = "testdata/golden"
+
+// stateFile is the projection's name; the scaffold writes it inside the instance.
+const stateFile = statepath.File
 
 // dbFileRel is the one generated file excluded from golden comparison:
 // db.sqlite's bytes are not deterministic across runs.
@@ -688,7 +692,7 @@ func TestPrivacyContentPublishesToDumpAndState(t *testing.T) {
 	if dump := readFile(t, root, filepath.Join(instanceDir, dumpFile)); !strings.Contains(dump, secret) {
 		t.Error("INV-484: a local path in a task title is published to dump.sql")
 	}
-	if st := readFile(t, root, stateFile); !strings.Contains(st, secret) {
+	if st := readFile(t, root, filepath.Join(instanceDir, stateFile)); !strings.Contains(st, secret) {
 		t.Error("INV-484: a local path in an event detail is published to STATE.md")
 	}
 }
@@ -763,8 +767,8 @@ func TestNoConfigFileReader(t *testing.T) {
 
 // TestInitWritesInsideTheInstanceOnly is §9 stage 4 as a walk: after a
 // fresh init every file under the repository root lies inside
-// .selftracked/, bar STATE.md, which stays at the root until the resolver of
-// task #423 lands. A new write outside the instance fails here by name.
+// .selftracked/, STATE.md included (§9 stage 5, task #423). A new write
+// outside the instance fails here by name.
 func TestInitWritesInsideTheInstanceOnly(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -772,7 +776,7 @@ func TestInitWritesInsideTheInstanceOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, rel := range walkFiles(t, root) {
-		if rel == stateFile || strings.HasPrefix(rel, instanceDir+"/") {
+		if strings.HasPrefix(rel, instanceDir+"/") {
 			continue
 		}
 		t.Errorf("init wrote %s outside %s/", rel, instanceDir)

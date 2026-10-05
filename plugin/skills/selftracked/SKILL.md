@@ -62,9 +62,10 @@ section named, not the whole file.
    and stamps the close in one transaction).
 6. **End every session with a bookkeeping commit** — the dump refreshed by
    your last write must reach git, or the next `verify` reports a dirty
-   dump. Stage explicitly (`git add .selftracked/dump.sql STATE.md && git
-   commit`): a commit whose only content is what the pre-commit hook
-   stages is refused by git when the index started empty.
+   dump. Stage explicitly (`git add .selftracked/dump.sql .selftracked/STATE.md && git
+   commit`; `STATE.md` at the root instead where the layout stage put it):
+   a commit whose only content is what the pre-commit hook stages is
+   refused by git when the index started empty.
 
 ## Drift rule
 

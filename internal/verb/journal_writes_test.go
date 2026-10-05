@@ -397,7 +397,7 @@ func snapTracker(t *testing.T) trackerSnap {
 	s := trackerSnap{
 		db:       snapFile(t, path),
 		dumpFile: snapFile(t, filepath.Join(escInstanceDir, "dump.sql")),
-		state:    snapFile(t, "STATE.md"),
+		state:    snapFile(t, filepath.Join(escInstanceDir, "STATE.md")),
 	}
 	if s.db.info == nil {
 		return s

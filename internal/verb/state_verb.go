@@ -5,16 +5,18 @@ import (
 	"database/sql"
 	"flag"
 	"fmt"
-	"path/filepath"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/schema"
+	"github.com/Spoloborota/selftracked/internal/statepath"
 )
 
-// stateFile is the generated projection at the repo root (§9), a sibling of
-// .selftracked, not a file inside it. Its bytes, its mode and its staged
-// write belong to the derived writer, which every regenerating path shares.
-const stateFile = "STATE.md"
+// stateFile is the generated projection's name; where it lives — inside the
+// instance by default, at the repository root by the layout stage's choice
+// (§9 stage 5) — the statepath resolver says. Its bytes, its mode and its
+// staged write belong to the derived writer, which every regenerating path
+// shares.
+const stateFile = statepath.File
 
 // StateVerb returns §6.2's `state`: it regenerates STATE.md from the DB via
 // the deterministic renderer (INV-274). Read-only against tracker state — it
@@ -33,8 +35,8 @@ func StateVerb() cli.Verb {
 
 func stateRun(e *cli.Env) error {
 	ctx := context.Background()
+	w := derivedWriter()
 	err := Read(ctx, func(ctx context.Context, db *sql.DB) error {
-		w := derivedWriter()
 		// STATE.md is a durable artifact, so its whole render reads one
 		// instant (§3.1): all three of the render's query passes run inside
 		// one deferred read transaction, which is why the render and the file
@@ -59,7 +61,9 @@ func stateRun(e *cli.Env) error {
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(filepath.Dir(instanceDir), stateFile)
+	// The path printed is the one the write landed on — relative to the
+	// repository root, which is what the generated pre-commit stages.
+	path := w.StatePath()
 	if e.JSON {
 		return printJSON(e, map[string]string{"wrote": path, jsonActionKey: nameState})
 	}

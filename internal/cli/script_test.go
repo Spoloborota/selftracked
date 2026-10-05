@@ -229,11 +229,12 @@ func TestScripts(t *testing.T) {
 				text, err := dump.Serialize(ctx, db)
 				ts.Check(err)
 				ts.Check(dump.WriteFiles(dir, text))
-				// A real tracker also carries STATE.md at the repo root; R1
-				// check 3 (the folded R14, S8c) asserts it matches its render.
+				// A real tracker also carries STATE.md, inside the instance by
+				// default (§9 stage 5); R1 check 3 (the folded R14, S8c)
+				// asserts it matches its render.
 				stateMD, err := state.Render(ctx, db)
 				ts.Check(err)
-				ts.Check(os.WriteFile(ts.MkAbs("STATE.md"), stateMD, 0o644))
+				ts.Check(os.WriteFile(filepath.Join(dir, "STATE.md"), stateMD, 0o644))
 			},
 		},
 	})

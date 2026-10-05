@@ -46,7 +46,7 @@ func derivedPair(t *testing.T, dir string) (string, string) {
 	t.Helper()
 
 	dumpText := readDerived(t, filepath.Join(dir, instanceDir, dumpFile))
-	stateText := readDerived(t, filepath.Join(dir, stateFile))
+	stateText := readDerived(t, filepath.Join(dir, instanceDir, stateFile))
 	if !utf8.ValidString(dumpText) {
 		t.Error("dump.sql does not decode as UTF-8")
 	}

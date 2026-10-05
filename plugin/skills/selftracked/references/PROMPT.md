@@ -73,8 +73,10 @@ command**. Work then goes through verbs; commits reference tasks by
 your last write reaches git — and stage the pair explicitly:
 
 ```sh
-git add .selftracked/dump.sql STATE.md && git commit -m "Bookkeeping: ..."
+git add .selftracked/dump.sql .selftracked/STATE.md && git commit -m "Bookkeeping: ..."
 ```
+
+(`STATE.md` at the root instead where the layout stage put it.)
 
 The explicit `git add` matters: the pre-commit hook refreshes and stages
 the pair itself, but when the index started empty, git refuses the commit
@@ -134,8 +136,10 @@ carries a current `STATE.md`. The commit is not optional: until it
 lands, the divergence is unresolved on the git side.
 
 ```sh
-git add .selftracked/dump.sql STATE.md && git commit -m "Bookkeeping: ..."
+git add .selftracked/dump.sql .selftracked/STATE.md && git commit -m "Bookkeeping: ..."
 ```
+
+(`STATE.md` at the root instead where the layout stage put it.)
 
 **Both sides hold unique work** — that is the two-writer accident §8.4
 calls out below, and neither branch is safe: `load --force` discards this

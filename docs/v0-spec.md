@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.186 — for owner review.**
+Status: **DRAFT, revision 3.187 — for owner review.**
 
 ## Revision history
 
@@ -1997,7 +1997,13 @@ rest, `create`'s detail bounds title and note to `edit`'s prefix, the
 redaction deferral is the owner's accepted position
 (`exit-has-a-verb-and-the-trail-keeps-a-prefix`, §5.9, §6.2, §8.6, §14;
 epic `plugin-implementation`, story S4, task **#419**)
-(rev 3.186) → this revision.
+(rev 3.186) → the state file records its own location: the resolver reads
+the instance's `STATE.md`, else a root one carrying the generated marker,
+else the instance; stage 5 moves by `git mv`, R1 reads the resolved path
+and names a marker-carrying root copy beside it, the `pre-commit` stages the path `state` prints
+(`the-state-file-records-its-own-location`, §6.2, §7, §9; epic
+`plugin-implementation`, story S4, task **#423**)
+(rev 3.187) → this revision.
 
 ## Markers and provenance
 
@@ -3309,7 +3315,7 @@ predicate's own definition already draws.
 | `verify` | `verify [--quiet] [--fast] [--install]` | §7. `--fast` and `--install` are two **partition selectors** and are alternatives: given together they are a verb-body refusal at exit 1, code `usage` (§6.1), naming the two partitions. |
 | `prime` | `prime` | §11.1 contract. |
 | `telemetry` | `telemetry status` · `on` · `off` · `path` · `clear` · `tail [--since REF] [--verb V] [--limit N]` · `correlation on\|off` · `hook` | The journal's verb family (§6.1; amendment `the-binary-keeps-a-journal-of-every-invocation`; task **#252**). `status` reports whether the writer is enabled, what disabled it (`DO_NOT_TRACK`, `STRK_NO_JOURNAL`, `off`), whether the directory is writable — probed by a zero-length append at the moment of asking, since a broken writer cannot report its own breakage — and whether today's file has reached the per-file cap (`capped`), past which each record is dropped, and §11.4's correlation — `on (env)`, `on (marker)` or `off`, an environment source being seen only by the process it was set for — whether today's file holds a record carrying §11.4's `corr` keys, the share of today's `caller=claude` records without them, the share of today's `caller=claude` records without `corr.span` (§6.1's trace context) — followed by a warning line when the journal is on, `status`'s own environment carries a valid `TRACEPARENT`, today's file holds `caller=claude` records and none of them carries `span`, so a machine with the journal or tracing off is never warned — and the count of permission requests met by rewritten calls, with the remedy beside a non-zero count; under an off switch it never creates the journal directory, and a directory that does not exist reads as not writable; `on`/`off` set the persisted switch; `correlation on`/`off` create or remove §11.4's marker, never the variable, `on` printing §11.4's recipe; `hook` is §11.4's handler, never typed; `path` prints the journal directory; `clear` deletes the journal files after naming them; `tail` prints recent records, filtered — the journal is never read whole — as recorded: the values other invocations typed, refused invocations' included, which exist nowhere else. An archive it cannot fully decode yields every complete record before the damage and one notice line on stderr, at exit 0. Analysis happens in a **separate** SQLite database, never the tracker's own. None writes a tracker row; `on`, `off`, `correlation`, `hook` and `clear` write per-machine gitignored state only. **Not** §17's deferred `stats`: that reports over tracker rows, this over invocations. |
-| `state` | `state` | Regenerates `STATE.md` (deterministic rendering: fixed sections, fixed ordering, last 10 events; R14 checks it matches the DB). |
+| `state` | `state` | Regenerates `STATE.md` at the location §9's resolver reads (stage 5; amendment `the-state-file-records-its-own-location`), and prints `wrote <path>`, the path relative to the repository root — what the generated `pre-commit` stages (deterministic rendering: fixed sections, fixed ordering, last 10 events; R14 checks it matches the DB). |
 | `log` | `log <ref> [--limit N]` | Events for one entity. **An unknown reference is refused** (amendment `a-trail-reader-refuses-a-reference-that-names-nothing`): the verb resolves the reference against its own owning table — `tasks`, `epics`, `stories`, `artifacts` — before it reads the trail, and refuses the already-shipped `not-found` at exit 1 with nothing on stdout, the message `show` prints for that kind. An **empty trail at exit 0 is reserved for an entity that exists and has no events**, which is a real state: an imported epic that is not terminal, took no worklog rows and took no terminal story rows carries no per-epic events row at all (the `import` row above). The check is **existence, never a count** — an events-count test would refuse exactly that epic. Syntax is still checked first, so a malformed reference keeps its `usage` refusal and never opens the database. |
 | `gate` | `gate skip-mark` | Writes the gitignored `.selftracked/skip-pending` marker (called by the pre-commit skip path; no DB write mid-commit). The next write verb — or `load`, which is what runs after a divergence — converts the marker into a `gate-skip` events row; `verify` (incl. `--fast`, R15) reports a pending marker meanwhile. Honest limit: the marker is per-machine; a skip followed by *nothing* is visible only on the machine that skipped. |
 | `uninstall` | `uninstall [--dry-run]` | The per-clone exit step (amendment `exit-has-a-verb-and-the-trail-keeps-a-prefix`, task **#419**). It first asks git for the work tree's top level (`git rev-parse --show-toplevel`): a directory in no repository, inside `.git` or in a bare repository is git's own refusal, exit 1; git absent → exit 2 (§6.1). It then reads the repository's own `core.hooksPath` (`git config --local --get`) and unsets it (`--local --unset`) when, and only when, the value names `.selftracked/hooks` in any spelling that cleans to it; a value naming anything else is left as it is and reported, with the chained-line instruction, and an unset value is reported as nothing to do. It then lists what is present in this clone — resolved against that top level, so the verb answers the same from any directory of the repository — of what a committed removal and the adopter's own files still hold: `.selftracked/`, `STATE.md` at the root or in the instance, a `.claude/settings.json` that names `strk` or `selftracked`; and it prints the remaining steps: the commit, the plugin's uninstall command, and that the dump's history stays in git. `--dry-run` prints the same report and changes nothing. No database is opened and no event is written; its version gate runs **neither** comparison (§8.6): it opens no database, and a tracked dump newer than this binary must not stop a clone from leaving. `--json`: `{"action":"uninstall","dry_run":B,"hooks_path":"V","unset":B,"present":[P…]}`, `V` the value read or `""` when unset, each `P` one of the strings `.selftracked/`, `STATE.md`, `.selftracked/STATE.md`, `.claude/settings.json (names strk or selftracked)`, in that order. |
@@ -3509,7 +3515,7 @@ Stage 1:
 
 | # | Rule |
 |---|---|
-| R1 | Dump regenerated from DB byte-equals tracked `dump.sql`; tracked dump loaded (in-memory, via driver Serialize/Deserialize) re-dumps byte-equally; STATE.md byte-equals its render (R14 folded here). The second conjunct is **gated, as implemented** (amendment `r1s-second-conjunct-gate-is-stated`): it is skipped entirely — parse step included — while any DB-only rule (R6–R9, R12) reports a violation, because the loader re-runs those rules and would re-name the same violation as an unhelpful "does not rebuild"; conjuncts 1 and 3 always run. Named consequence, accepted: a tracked dump that violates the load grammar goes unreported for exactly as long as a DB-only violation stands — `verify` is already red on that violation, so detection is delayed to the next clean run, never lost |
+| R1 | Dump regenerated from DB byte-equals tracked `dump.sql`; tracked dump loaded (in-memory, via driver Serialize/Deserialize) re-dumps byte-equally; `STATE.md`, at the location §9's resolver reads, byte-equals its render (R14 folded here; amendment `the-state-file-records-its-own-location`), and a root `STATE.md` carrying the generated marker beside the instance's file is a violation naming the root one as the copy not read. The second conjunct is **gated, as implemented** (amendment `r1s-second-conjunct-gate-is-stated`): it is skipped entirely — parse step included — while any DB-only rule (R6–R9, R12) reports a violation, because the loader re-runs those rules and would re-name the same violation as an unhelpful "does not rebuild"; conjuncts 1 and 3 always run. Named consequence, accepted: a tracked dump that violates the load grammar goes unreported for exactly as long as a DB-only violation stands — `verify` is already red on that violation, so detection is delayed to the next clean run, never lost |
 | R2 | Every path root exists — resolved against the repository root, the one resolution base every consumer of `path_dictionary.root` shares (amendment `path-roots-are-bounded-to-the-repository`); a root outside the §5.2 bound is reported here as out-of-bound, never resolved |
 | R3 | Every non-archived artifact of a non-ephemeral class resolves — against the same repository-root base |
 | R4 | `worklog.story` ∈ stories(epic) or `V-[0-9]+` (V only on CLOSED epics); `corrects` targets an existing smaller seq of the same story, the target is itself a **non-correction** row (the no-chains backstop — same shape as R7's dup-chain rule), AND the correction's state equals the corrected row's state. Of that set the **original-row** and **matching-state** clauses are the verb-level rules (§5.7/§6.2) re-checked here; the **smaller-seq** clause is enforced by the insert mechanism and not by a verb-level test (amendment `worklog-add-prose-matches-the-verb`) — an appended row's `seq` is the epic's `MAX(seq)+1`, so it exceeds every existing seq and no verb call can name a target that is not smaller. R4 still checks it, which is what makes it a rule about the **table**: a raw-SQL or migration-produced row can violate the clause where a verb cannot |
@@ -4415,7 +4421,20 @@ The stages are a **closed set**, in this order:
    root it keeps, the stage offers the class-contract README and, for the
    ADR class, the `_template.md`, diff first. The same
    stage asks whether `STATE.md` stays in the instance or goes to the
-   repository root, and which paths count as production for the post-commit
+   repository root; the answer is recorded by the file's own location and
+   by nothing else (amendment `the-state-file-records-its-own-location`,
+   task **#423**): the one resolver every writer, `verify` and the
+   generated `pre-commit` share reads `.selftracked/STATE.md` when it
+   exists, otherwise a root `STATE.md` that carries the generated marker
+   (its first non-blank line after the title begins
+   ``Generated by `strk state` ``), otherwise the default, the instance.
+   A root `STATE.md` without the marker is the adopter's own file, read
+   and written by nothing. The move is `git mv` in either direction, this
+   stage's act on the adopter's answer, and the one-time move of a tracker
+   that predates the default is the same command; a root `STATE.md`
+   carrying the marker beside the instance's file is an R1 finding, and
+   nothing deletes either. The stage
+   also asks which paths count as production for the post-commit
    untraced-commit warning (`production_globs`): the default is shown with a
    suggestion shaped by the repository's language, and the empty value is
    the opt-out.
@@ -4561,10 +4580,12 @@ if printf '%s' "$divergence" | grep -q '"dump_divergence":true'; then
   echo "strk: the tracked dump changed under this database (a pull or a checkout) — refusing to overwrite it; this hook chose neither recovery and the choice is yours: if the tracked dump is the good side run 'strk load --force' (it replaces the local database, discarding every unsynced local write), if the local database is the good side run 'strk dump' (it discards nothing), then 'strk verify' and the 'strk state' its R1 may name, then commit; 'strk prime' says what this database holds" >&2; exit 1
 fi
 strk dump  || { echo "strk: dump refresh FAILED — aborting commit" >&2; exit 1; }
-strk state || { echo "strk: STATE.md refresh FAILED — aborting commit" >&2; exit 1; }
-git add .selftracked/dump.sql STATE.md \
+statepath=$(strk state) || { echo "strk: STATE.md refresh FAILED — aborting commit" >&2; exit 1; }
+case $statepath in wrote\ ?*) statepath=${statepath#wrote } ;;
+  *) echo "strk: state printed no path — aborting commit" >&2; exit 1 ;; esac
+git add .selftracked/dump.sql "$statepath" \
   || { echo "strk: staging dump/STATE.md FAILED — aborting commit" >&2; exit 1; }
-echo "strk: staged refreshed dump.sql + STATE.md" >&2
+echo "strk: staged refreshed dump.sql + $statepath" >&2
 # An unborn branch has no HEAD and no commit range to judge: no stale run.
 if git rev-parse --verify -q HEAD >/dev/null 2>&1; then strk stale --since HEAD || true; fi
 ```

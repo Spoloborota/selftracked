@@ -17,9 +17,10 @@ expectexit 0 strk verify
 # `the-tracker-arrives-as-a-plugin`: init writes inside .selftracked/ and
 # nothing else — the contract, the skill, the rule and the settings ship in
 # the plugin, the class READMEs are offered by the layout stage). STATE.md
-# stays at the root until the resolver of task #423 lands.
+# lives in the instance by default (§9 stage 5, task #423).
 exists .selftracked/dump.sql
-exists STATE.md
+exists .selftracked/STATE.md
+! exists STATE.md
 exists .selftracked/docs/research
 exists .selftracked/docs/decisions
 exists .selftracked/work/runs

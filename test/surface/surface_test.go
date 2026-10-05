@@ -356,7 +356,7 @@ func TestListStatusLabelRequiresLabels(t *testing.T) {
 	inst.MustRun("create", "--title", "labelmark", "--label")
 
 	dump := filepath.Join(inst.Dir, ".selftracked", "dump.sql")
-	state := filepath.Join(inst.Dir, "STATE.md")
+	state := filepath.Join(inst.Dir, ".selftracked", "STATE.md")
 	dumpBefore, err := os.ReadFile(dump)
 	require.NoError(t, err)
 	stateBefore, err := os.ReadFile(state)
@@ -501,7 +501,7 @@ func TestListParkedRefusesUnparkableStatus(t *testing.T) {
 	inst.MustRun("unpark", "3")
 
 	dump := filepath.Join(inst.Dir, ".selftracked", "dump.sql")
-	state := filepath.Join(inst.Dir, "STATE.md")
+	state := filepath.Join(inst.Dir, ".selftracked", "STATE.md")
 	dumpBefore, err := os.ReadFile(dump)
 	require.NoError(t, err)
 	stateBefore, err := os.ReadFile(state)
@@ -662,7 +662,7 @@ func TestEditRefusesCrossDomainFlags(t *testing.T) {
 		inst.MustRun("create", "--title", "a task the foreign flags are aimed at")
 
 		dump := filepath.Join(inst.Dir, ".selftracked", "dump.sql")
-		state := filepath.Join(inst.Dir, "STATE.md")
+		state := filepath.Join(inst.Dir, ".selftracked", "STATE.md")
 		dumpBefore, err := os.ReadFile(dump)
 		require.NoError(t, err)
 		stateBefore, err := os.ReadFile(state)
@@ -939,7 +939,7 @@ func trackedPair(t *testing.T, inst *scratch.Instance) [2]string {
 
 	dump, err := os.ReadFile(filepath.Join(inst.Dir, ".selftracked", "dump.sql"))
 	require.NoError(t, err)
-	state, err := os.ReadFile(filepath.Join(inst.Dir, "STATE.md"))
+	state, err := os.ReadFile(filepath.Join(inst.Dir, ".selftracked", "STATE.md"))
 	require.NoError(t, err)
 
 	return [2]string{string(dump), string(state)}

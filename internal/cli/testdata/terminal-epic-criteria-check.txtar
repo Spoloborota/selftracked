@@ -44,7 +44,7 @@ stdout 'CLOSED'
 
 cp .selftracked/dump.sql dump-verb.sql
 cp .selftracked/dump.hash hash-verb.txt
-cp STATE.md state-verb.md
+cp .selftracked/STATE.md state-verb.md
 
 # The passing criterion: the run happens and reports, and not one of the
 # three derived files moves.
@@ -55,7 +55,7 @@ stdout 'results reported, not recorded'
 ! stdout 'counted, not judged'
 cmp .selftracked/dump.sql dump-verb.sql
 cmp .selftracked/dump.hash hash-verb.txt
-cmp STATE.md state-verb.md
+cmp .selftracked/STATE.md state-verb.md
 ! grep 'check: 1 line' .selftracked/dump.sql
 
 # The failing criterion: still exits 1, still records nothing. The close
@@ -66,7 +66,7 @@ stdout 'criterion 1: FAIL'
 stdout 'results reported, not recorded'
 cmp .selftracked/dump.sql dump-verb.sql
 cmp .selftracked/dump.hash hash-verb.txt
-cmp STATE.md state-verb.md
+cmp .selftracked/STATE.md state-verb.md
 grep 'PASS test -f marker-verb.flag' .selftracked/dump.sql
 ! grep 'FAIL test -f marker-verb.flag' .selftracked/dump.sql
 
@@ -76,7 +76,7 @@ expectexit 0 strk import --legacy --file closed-epic.json
 
 cp .selftracked/dump.sql dump-import.sql
 cp .selftracked/dump.hash hash-import.txt
-cp STATE.md state-import.md
+cp .selftracked/STATE.md state-import.md
 
 # An imported criterion is unapproved on this machine until approved here
 # (§6.2): the check refuses before anything runs, names the seq and the
@@ -97,14 +97,14 @@ stdout 'criterion 1: PASS'
 stdout 'results reported, not recorded'
 cmp .selftracked/dump.sql dump-import.sql
 cmp .selftracked/dump.hash hash-import.txt
-cmp STATE.md state-import.md
+cmp .selftracked/STATE.md state-import.md
 
 exec rm marker-import.flag
 expectexit 1 strk criteria check byimport
 stdout 'criterion 1: FAIL'
 cmp .selftracked/dump.sql dump-import.sql
 cmp .selftracked/dump.hash hash-import.txt
-cmp STATE.md state-import.md
+cmp .selftracked/STATE.md state-import.md
 
 # --- provenance 3: DISSOLVED ---
 
@@ -114,21 +114,21 @@ expectexit 0 strk epic dissolve gone --why 'superseded'
 
 cp .selftracked/dump.sql dump-gone.sql
 cp .selftracked/dump.hash hash-gone.txt
-cp STATE.md state-gone.md
+cp .selftracked/STATE.md state-gone.md
 
 expectexit 0 strk criteria check gone
 stdout 'criterion 1: PASS'
 stdout 'results reported, not recorded'
 cmp .selftracked/dump.sql dump-gone.sql
 cmp .selftracked/dump.hash hash-gone.txt
-cmp STATE.md state-gone.md
+cmp .selftracked/STATE.md state-gone.md
 
 exec rm marker-dissolve.flag
 expectexit 1 strk criteria check gone
 stdout 'criterion 1: FAIL'
 cmp .selftracked/dump.sql dump-gone.sql
 cmp .selftracked/dump.hash hash-gone.txt
-cmp STATE.md state-gone.md
+cmp .selftracked/STATE.md state-gone.md
 
 # The instance is still whole - no rule the suppressed write would have
 # healed is broken by not writing it.

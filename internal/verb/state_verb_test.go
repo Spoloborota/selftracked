@@ -13,8 +13,9 @@ import (
 	"github.com/Spoloborota/selftracked/internal/state"
 )
 
-// statePath is STATE.md at the repo root — a sibling of .selftracked.
-func statePath(dir string) string { return filepath.Join(dir, stateFile) }
+// statePath is STATE.md inside the instance — the default location a fresh
+// tracker resolves to (§9 stage 5).
+func statePath(dir string) string { return filepath.Join(dir, instanceDir, stateFile) }
 
 // renderExpected returns the bytes state.Render produces for the seeded DB —
 // the ground truth STATE.md must byte-equal (INV-274, R1 check 3).

@@ -20,6 +20,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/rules"
 	"github.com/Spoloborota/selftracked/internal/schema"
 	"github.com/Spoloborota/selftracked/internal/state"
+	"github.com/Spoloborota/selftracked/internal/statepath"
 )
 
 // errTamperedConfig marks a config value no verb could have written — a
@@ -78,13 +79,11 @@ func r1(ctx context.Context, db schema.Queryer, dir string, dbOnlyClean bool) ([
 			Message: "dump.sql does not match the database (dirty dump); run strk dump",
 		})
 	}
-	stateV, err := r1StateCheck(ctx, db, dir)
+	stateVs, err := r1StateCheck(ctx, db, dir)
 	if err != nil {
 		return nil, err
 	}
-	if stateV != nil {
-		out = append(out, *stateV)
-	}
+	out = append(out, stateVs...)
 	if !dbOnlyClean {
 		return out, nil // check 2 would only re-surface the DB-only violation
 	}
@@ -98,29 +97,44 @@ func r1(ctx context.Context, db schema.Queryer, dir string, dbOnlyClean bool) ([
 	return out, nil
 }
 
-// r1StateCheck is R1 check 3 (the folded R14): STATE.md at the repo root
-// byte-equals its render from the live DB. An unreadable STATE.md is a
-// violation (the tracked projection is gone), not an infrastructure failure.
-func r1StateCheck(ctx context.Context, db schema.Queryer, dir string) (*rules.Violation, error) {
+// r1StateCheck is R1 check 3 (the folded R14): STATE.md, at the location
+// the statepath resolver reads (§9 stage 5), byte-equals its render from the
+// live DB. An unreadable STATE.md is a violation (the tracked projection is
+// gone), not an infrastructure failure. A generated root STATE.md beside the
+// instance's file is the copy the resolver does not read — a second
+// violation naming it (amendment `the-state-file-records-its-own-location`);
+// a root file without the marker is the adopter's own and is never named.
+func r1StateCheck(ctx context.Context, db schema.Queryer, dir string) ([]rules.Violation, error) {
 	rendered, err := state.Render(ctx, db)
 	if err != nil {
 		return nil, fmt.Errorf("R1 check 3: render STATE.md: %w", err)
 	}
-	tracked, err := os.ReadFile(filepath.Join(filepath.Dir(dir), stateFile))
+	var out []rules.Violation
+	path := statepath.Resolve(dir)
+	// The second copy is judged on its own, whatever the resolved file holds:
+	// a stale instance file beside a generated root copy is two findings.
+	if other := statepath.Unread(dir); other != "" {
+		out = append(out, rules.Violation{
+			Rule: "R1",
+			Message: other + " is a generated STATE.md beside " + path +
+				", which is the one read (§9 stage 5); remove the root copy (git rm if tracked), " +
+				"or git mv -f it over the instance's",
+		})
+	}
+	tracked, err := os.ReadFile(path) //nolint:gosec // the resolver's path, derived from the instance directory
 	if err != nil {
 		// An unreadable STATE.md is a rule VIOLATION (the projection is gone),
 		// not an infrastructure failure — the missing file is report data.
 		//nolint:nilerr // the missing STATE.md is data in the report, not a run failure
-		return &rules.Violation{Rule: "R1", Message: "STATE.md is unreadable: " + err.Error()}, nil
+		return append(out, rules.Violation{Rule: "R1", Message: path + " is unreadable: " + err.Error()}), nil
 	}
 	if !bytes.Equal(rendered, tracked) {
-		return &rules.Violation{
+		out = append(out, rules.Violation{
 			Rule:    "R1",
-			Message: "STATE.md does not match the database (stale projection); run strk state",
-		}, nil
+			Message: path + " does not match the database (stale projection); run strk state",
+		})
 	}
-	//nolint:nilnil // (no violation, no error) is the clean result
-	return nil, nil
+	return out, nil
 }
 
 // reloadRedump runs R1 check 2. It returns a *Violation for a genuine

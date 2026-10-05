@@ -46,7 +46,7 @@ func TestEditThroughTheVerbsKeepsTheDerivedPairValidUTF8(t *testing.T) {
 	runVerb(t, "edit", "#1", "--title", newTitle, "--note", newNote)
 
 	dumpText := readDerived(t, filepath.Join(dir, instanceDir, dumpFile))
-	stateText := readDerived(t, filepath.Join(dir, stateFile))
+	stateText := readDerived(t, filepath.Join(dir, instanceDir, stateFile))
 
 	if !utf8.ValidString(dumpText) {
 		t.Error("the regenerated dump.sql is not valid UTF-8")

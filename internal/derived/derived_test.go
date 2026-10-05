@@ -95,7 +95,7 @@ func TestAllWritesTheTriad(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, wantDump(t, db), dumped)
 
-	rendered, err := os.ReadFile(filepath.Join(root, stateFile))
+	rendered, err := os.ReadFile(filepath.Join(root, instanceDir, stateFile))
 	require.NoError(t, err)
 	assert.Equal(t, wantState(t, db), rendered)
 
@@ -137,7 +137,7 @@ func TestAllStagesEveryWrite(t *testing.T) {
 	assert.Empty(t, residue(t, instance))
 	assert.Empty(t, residue(t, root))
 
-	info, err := os.Stat(filepath.Join(root, stateFile))
+	info, err := os.Stat(filepath.Join(root, instanceDir, stateFile))
 	require.NoError(t, err)
 	assert.Equal(t, fs.FileMode(0o644), info.Mode().Perm())
 }
@@ -148,7 +148,7 @@ func TestAllStagesEveryWrite(t *testing.T) {
 func TestStateWriteFailureCleansItsTemp(t *testing.T) {
 	t.Parallel()
 	root, db := tracker(t)
-	require.NoError(t, os.Mkdir(filepath.Join(root, stateFile), 0o750))
+	require.NoError(t, os.Mkdir(filepath.Join(root, instanceDir, stateFile), 0o750))
 
 	var stages []derived.Stage
 	w := derived.New(filepath.Join(root, instanceDir), derived.Options{
@@ -157,7 +157,7 @@ func TestStateWriteFailureCleansItsTemp(t *testing.T) {
 	err := w.State(t.Context(), db)
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "write "+filepath.Join(root, stateFile))
+	assert.Contains(t, err.Error(), "write "+filepath.Join(root, instanceDir, stateFile))
 	assert.Equal(t, []derived.Stage{derived.StageState}, stages)
 	assert.Empty(t, residue(t, root))
 	assert.Empty(t, residue(t, filepath.Join(root, instanceDir)))
@@ -166,11 +166,12 @@ func TestStateWriteFailureCleansItsTemp(t *testing.T) {
 // TestStateStagesInsideTheInstance pins where STATE.md's staging file is
 // created (§9, amendment `the-ignore-file-lives-in-the-instance`): in the
 // instance directory, which the instance's ignore file covers, never beside
-// STATE.md at the repository root. With the root made unwritable a new file
-// cannot be created there, so a staging file beside the target would fail
-// at creation; staged in the instance, the write fails only at the rename,
-// names the target, leaves the previous STATE.md byte for byte, and removes
-// its staging file.
+// STATE.md at the repository root when the layout stage put it there. The
+// tracker here carries a generated root STATE.md, which the resolver reads
+// (§9 stage 5). With the root made unwritable a new file cannot be created
+// there, so a staging file beside the target would fail at creation; staged
+// in the instance, the write fails only at the rename, names the target,
+// leaves the previous STATE.md byte for byte, and removes its staging file.
 //
 // That half proves only where the staging file is NOT created. The second
 // half proves where it IS: with the root writable again and the instance
@@ -187,6 +188,9 @@ func TestStateStagesInsideTheInstance(t *testing.T) {
 	instance := filepath.Join(root, instanceDir)
 	w := derived.New(instance, derived.Options{})
 	require.NoError(t, w.State(t.Context(), db))
+	// The layout stage's alternative: the generated file moved to the root,
+	// where the resolver reads it (§9 stage 5).
+	require.NoError(t, os.Rename(filepath.Join(instance, stateFile), filepath.Join(root, stateFile)))
 	before, err := os.ReadFile(filepath.Join(root, stateFile))
 	require.NoError(t, err)
 
@@ -234,7 +238,7 @@ func TestDumpAndSidecarSkipsState(t *testing.T) {
 
 	assert.True(t, exists(t, filepath.Join(instance, dumpFile)))
 	assert.True(t, exists(t, filepath.Join(instance, hashFile)))
-	assert.False(t, exists(t, filepath.Join(root, stateFile)))
+	assert.False(t, exists(t, filepath.Join(root, instanceDir, stateFile)))
 }
 
 // TestSidecarOnlyHashesGivenBytes is `load`'s combination: the sidecar
@@ -253,7 +257,7 @@ func TestSidecarOnlyHashesGivenBytes(t *testing.T) {
 	sum := sha256.Sum256(text)
 	assert.Equal(t, hex.EncodeToString(sum[:])+"\n", string(sidecar))
 	assert.False(t, exists(t, filepath.Join(instance, dumpFile)))
-	assert.False(t, exists(t, filepath.Join(root, stateFile)))
+	assert.False(t, exists(t, filepath.Join(root, instanceDir, stateFile)))
 }
 
 // TestStateOnlyWritesTheProjection is the standalone `state` verb's
@@ -266,7 +270,7 @@ func TestStateOnlyWritesTheProjection(t *testing.T) {
 
 	require.NoError(t, derived.New(instance, derived.Options{}).State(t.Context(), db))
 
-	rendered, err := os.ReadFile(filepath.Join(root, stateFile))
+	rendered, err := os.ReadFile(filepath.Join(root, instanceDir, stateFile))
 	require.NoError(t, err)
 	assert.Equal(t, wantState(t, db), rendered)
 	assert.False(t, exists(t, filepath.Join(instance, dumpFile)))
@@ -283,7 +287,7 @@ func TestPlainStateWriteLandsTheSameBytes(t *testing.T) {
 	w := derived.NewAtRoot(root, derived.Options{PlainStateWrite: true})
 	require.NoError(t, w.All(t.Context(), db))
 
-	rendered, err := os.ReadFile(filepath.Join(root, stateFile))
+	rendered, err := os.ReadFile(filepath.Join(root, instanceDir, stateFile))
 	require.NoError(t, err)
 	assert.Equal(t, wantState(t, db), rendered)
 	assert.Empty(t, residue(t, root))
@@ -296,12 +300,12 @@ func TestNewAtRootAddressesTheSameTracker(t *testing.T) {
 	root, db := tracker(t)
 
 	require.NoError(t, derived.NewAtRoot(root, derived.Options{}).All(t.Context(), db))
-	fromRoot, err := os.ReadFile(filepath.Join(root, stateFile))
+	fromRoot, err := os.ReadFile(filepath.Join(root, instanceDir, stateFile))
 	require.NoError(t, err)
 
-	require.NoError(t, os.Remove(filepath.Join(root, stateFile)))
+	require.NoError(t, os.Remove(filepath.Join(root, instanceDir, stateFile)))
 	require.NoError(t, derived.New(filepath.Join(root, instanceDir), derived.Options{}).All(t.Context(), db))
-	fromInstance, err := os.ReadFile(filepath.Join(root, stateFile))
+	fromInstance, err := os.ReadFile(filepath.Join(root, instanceDir, stateFile))
 	require.NoError(t, err)
 
 	assert.Equal(t, fromRoot, fromInstance)

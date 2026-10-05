@@ -510,7 +510,7 @@ func TestRegressionBidiTitleThroughAnOrdinaryDoor(t *testing.T) {
 		escWants(t, argv, got, `fix\u{202E}gpj.exe`)
 		escNoRaw(t, argv, got)
 	}
-	state, err := os.ReadFile("STATE.md")
+	state, err := os.ReadFile(".selftracked/STATE.md")
 	if err != nil {
 		t.Fatal(err)
 	}
