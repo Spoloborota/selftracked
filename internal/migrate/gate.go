@@ -103,8 +103,8 @@ func Gate(ctx context.Context, dir string, mode Mode) (Result, error) {
 	headerV, headerOK := dump.TrackedHeaderVersion(dir)
 	if headerOK && headerV > currentVersion && !mode.SkipNewerRefusal {
 		return Result{}, refuse(codeNeedsNewer,
-			"the tracked dump is schema_version=%d but this binary compiles v%d — upgrade strk (§8.6 forward-only)",
-			headerV, currentVersion)
+			"the tracked dump is schema_version=%d but this binary compiles v%d — %s (§8.6 forward-only)",
+			headerV, currentVersion, dump.UpgradeInstruction(dump.TrackedHeaderSince(dir)))
 	}
 	if mode.SkipMigration {
 		// load: "(i), then rebuild" (§8.6) — comparison (ii) has no

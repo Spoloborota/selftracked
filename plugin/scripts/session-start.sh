@@ -165,10 +165,18 @@ fi
 # --- 7. The state: prime, or load then prime on a fresh clone -----------
 # When what was printed above plus the state would pass the harness limit,
 # a pointer and the head of the state's first line beat a cut digest.
-state=$(strk prime 2>/dev/null) || state=
+# strk's stderr is joined to the state (section 8.6): the migration and
+# re-dump notices go there, and a hook that discarded them made a session
+# start's schema migration invisible. A failed call contributes nothing.
+nl='
+'
+state=$(strk prime 2>&1) || state=
 if [ -z "$state" ]; then
-  if strk load >/dev/null 2>&1; then
-    state=$(strk prime 2>/dev/null) || state=
+  if loaded=$(strk load 2>&1 >/dev/null); then
+    state=$(strk prime 2>&1) || state=
+    if [ -n "$state" ] && [ -n "$loaded" ]; then
+      state=$loaded${nl}$state
+    fi
   fi
 fi
 if [ -z "$state" ]; then

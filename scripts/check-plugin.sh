@@ -287,8 +287,10 @@ case ${1:-} in
   --version) echo "strk $(cat "$f/version")" ;;
   prime) printf '%s\n' "${STRK_CALLER:-}" > "$f/caller"
     if [ -e "$f/primefail" ] && [ ! -e "$f/loaded" ]; then exit 1; fi
+    [ -e "$f/notice" ] && echo "strk: schema v3 re-dump completed" >&2
     cat "$f/state" ;;
-  load) : > "$f/loaded" ;;
+  load) [ -e "$f/notice" ] && echo "strk: schema migrated v2→v3" >&2
+    : > "$f/loaded" ;;
   telemetry) cat > "$f/telemetry.in"; echo telemetry-out ;;
 esac
 exit 0
@@ -307,6 +309,12 @@ exp_main=$(rule_text; printf 'state-line-1\nstate-line-2\n'; echo x0)
 o=$(session_out "$gt/repo")
 [ "$o" = "$exp_main" ] || red "session-start on a green gate must print the rule, then the state, and exit 0; got: $(printf '%s' "$o" | head -c 400)"
 [ "$(cat "$f/caller" 2>/dev/null)" = hook ] || red "session-start must run strk prime with STRK_CALLER=hook"
+# strk's stderr is joined to the state (section 8.6's migration notice), and
+# the state's own first line still follows it.
+: > "$f/notice"
+o=$(session_out "$gt/repo")
+[ "$o" = "$(rule_text; printf 'strk: schema v3 re-dump completed\nstate-line-1\nstate-line-2\n'; echo x0)" ] || red "session-start must print strk's stderr with the state; got: $(printf '%s' "$o" | tail -n 4 | head -c 400)"
+rm -f "$f/notice"
 awk 'BEGIN { print "big-head"; for (i = 0; i < 200; i++) print "0123456789012345678901234567890123456789012345678" }' > "$f/state"
 o=$(session_out "$gt/repo")
 [ "$o" = "$(rule_text; echo "strk: the state digest exceeds the hook output cap; run strk prime to read it in full."; echo big-head; echo x0)" ] || red "session-start with a state past the cap must print the pointer line and the state's first line only; got: $(printf '%s' "$o" | tail -n 3 | head -c 400)"
@@ -350,7 +358,12 @@ printf 'state-line-1\nstate-line-2\n' > "$f/state"
 : > "$f/primefail"; rm -f "$f/loaded"
 o=$(session_out "$gt/repo")
 [ "$o" = "$exp_main" ] && [ -e "$f/loaded" ] || red "session-start must run strk load, then strk prime again, when the first prime fails; got: $(printf '%s' "$o" | tail -n 3 | head -c 400)"
-rm -f "$f/primefail" "$f/loaded"
+# On that fresh-clone path load's stderr (the migration notice) comes first,
+# then prime's, then the state (section 8.6).
+: > "$f/primefail"; : > "$f/notice"; rm -f "$f/loaded"
+o=$(session_out "$gt/repo")
+[ "$o" = "$(rule_text; printf 'strk: schema migrated v2→v3\nstrk: schema v3 re-dump completed\nstate-line-1\nstate-line-2\n'; echo x0)" ] || red "session-start must print load's stderr, then prime's, then the state on a fresh clone; got: $(printf '%s' "$o" | tail -n 5 | head -c 400)"
+rm -f "$f/primefail" "$f/loaded" "$f/notice"
 mv "$f/hooks" "$f/hooks.off"
 o=$(session_out "$gt/repo")
 case $o in "strk: WARNING git hooks are NOT active in this clone"*"state-line-2"*x0) ;; *) red "session-start must print the hooks warning first where no active pre-commit hook is found; got: $(printf '%s' "$o" | head -c 200)" ;; esac

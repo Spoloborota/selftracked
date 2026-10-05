@@ -62,6 +62,14 @@ import sys; p = sys.argv[1]; s = open(p).read(); w = "  deferred=1\n"; assert w 
 PY
 expect_red "a session script that drops the rule when it defers" "must print the rule alone"
 fresh; python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read(); w = "state=$(strk prime 2>&1) || state=\nif"; assert w in s; open(p, "w").write(s.replace(w, "state=$(strk prime 2>/dev/null) || state=\nif"))
+PY
+expect_red "a session script that discards strk's stderr" "print strk's stderr with the state"
+fresh; python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read(); w = "loaded=$(strk load 2>&1 >/dev/null)"; assert w in s; open(p, "w").write(s.replace(w, "loaded=$(strk load >/dev/null 2>&1)"))
+PY
+expect_red "a session script that discards load's stderr" "load's stderr, then prime's"
+fresh; python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'
 import sys; p = sys.argv[1]; s = open(p).read(); w = '-gt "$limit" ]'; assert w in s; open(p, "w").write(s.replace(w, '-ge "$limit" ]'))
 PY
 expect_red "a session script that sends an exact fit to the pointer" "print a state whole when everything it prints is exactly 10,000 bytes"

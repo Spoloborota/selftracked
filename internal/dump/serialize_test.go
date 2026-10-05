@@ -404,3 +404,21 @@ func headerWithoutDigest(header string) string {
 
 	return strings.Join(kept, " ")
 }
+
+// TestHeaderCarriesSinceAfterTheHighWaterFields pins the §8.1 field order
+// with `since` in it: schema_version, tasks, artifacts, since, body_sha256 —
+// the high-water fields keep their byte positions and the digest stays last.
+func TestHeaderCarriesSinceAfterTheHighWaterFields(t *testing.T) {
+	t.Parallel()
+	db := fresh(t)
+	header, _, _ := strings.Cut(serialize(t, db), "\n")
+	release, ok := schema.SinceRelease(schema.Version)
+	if !ok {
+		t.Fatalf("schema v%d names no release", schema.Version)
+	}
+	want := "-- selftracked dump schema_version=" + strconv.Itoa(schema.Version) +
+		" tasks=0 artifacts=0 since=" + release + " body_sha256="
+	if !strings.HasPrefix(header, want) {
+		t.Fatalf("header %q, want prefix %q", header, want)
+	}
+}

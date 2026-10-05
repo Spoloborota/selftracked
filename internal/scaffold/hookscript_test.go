@@ -21,7 +21,15 @@ import (
 // stubScript is a fake `strk` whose every branch is steerable by env.
 const stubScript = `#!/bin/sh
 case "$1" in
-  verify) exit ${STUB_VERIFY_RC:-0} ;;
+  verify)
+    # STUB_VERIFY_NEWER: the §8.6 forward-only refusal as the real verb
+    # writes it — the coded error on stderr, nothing on stdout, exit 2.
+    if [ "${STUB_VERIFY_NEWER:-0}" = 1 ]; then
+      echo '{"error":{"code":"needs-newer-binary","message":"the tracked dump is schema_version=4' \
+        'but this binary compiles v3 — upgrade strk to 0.2.0 or newer (§8.6 forward-only)"}}' >&2
+      exit 2
+    fi
+    exit ${STUB_VERIFY_RC:-0} ;;
   gate)
     if [ "$2" = skip-mark ]; then
       [ "${STUB_SKIP_FAIL:-0}" = 1 ] && exit 1
@@ -162,6 +170,23 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 			[]string{"could not record skip marker"},
 		},
 		{"verify rc=2 (INV-428)", map[string]string{"STUB_VERIFY_RC": "2"}, true, false, 1, []string{"did not complete"}},
+		{
+			// Amendment `schema-migration-is-honest-and-self-describing`
+			// (#412): the forward-only refusal is its own branch — the
+			// verb's coded error is re-echoed (it names the release), the
+			// hook names the upgrade and the bypass honestly, and the
+			// "interrupted … not bypassable" class is never claimed.
+			"verify refuses needs-newer-binary (#412)",
+			map[string]string{"STUB_VERIFY_NEWER": "1"},
+			true, false, 1,
+			[]string{
+				`"needs-newer-binary"`,
+				"upgrade strk to 0.2.0 or newer",
+				"written by a newer strk than this one",
+				"upgrade strk, then commit",
+				"this strk cannot record the skip",
+			},
+		},
 		{
 			"verify signal death rc=130 (INV-428)",
 			map[string]string{"STUB_VERIFY_RC": "130"},

@@ -938,3 +938,53 @@ func replaceSchemaVersion(t *testing.T, header string, v int) string {
 	}
 	return before + key + strconv.Itoa(v) + " " + after
 }
+
+// TestPrimeDigestMigratedLine pins the digest's one line under a migration
+// (amendment schema-migration-is-honest-and-self-describing, #412): the
+// SessionStart hook carries the digest, so this line is where a session
+// learns the tracked dump changed schema and what that binds teammates to.
+func TestPrimeDigestMigratedLine(t *testing.T) {
+	var buf strings.Builder
+	printPrimeDigest(&cli.Env{Stdout: &buf}, &primeOutput{Migrated: "v2→v3"})
+	got := buf.String()
+	if !strings.Contains(got, "migrated: schema v2→v3 — "+migratedConsequence) {
+		t.Fatalf("the digest lacks the migrated line:\n%s", got)
+	}
+	var quiet strings.Builder
+	printPrimeDigest(&cli.Env{Stdout: &quiet}, &primeOutput{})
+	if strings.Contains(quiet.String(), "migrated:") {
+		t.Fatalf("a digest without a migration must not print the line:\n%s", quiet.String())
+	}
+}
+
+// TestPrimeDigestNewerDumpComesFirstWithoutRecoveries: a newer tracked dump
+// differs from this database by construction and both §8.4 recoveries are
+// refused by this binary, so the digest prints the upgrade line — naming the
+// version and the `since` release when the header carries one — and states
+// the divergence without the recoveries (§8.6, #412).
+func TestPrimeDigestNewerDumpComesFirstWithoutRecoveries(t *testing.T) {
+	var buf strings.Builder
+	printPrimeDigest(&cli.Env{Stdout: &buf}, &primeOutput{
+		DumpDivergence: true, DumpRequiresNewerBinary: true,
+		dumpVersion: schema.Version + 1, dumpSince: "9.9.9",
+	})
+	got := buf.String()
+	up := strings.Index(got, "dump_requires_newer_binary: the tracked dump is schema_version="+
+		strconv.Itoa(schema.Version+1)+" and this strk compiles v"+strconv.Itoa(schema.Version)+
+		" — upgrade strk to 9.9.9 or newer")
+	div := strings.Index(got, "dump_divergence: the newer dump differs from this database; neither recovery applies")
+	if up < 0 || div < 0 || up > div {
+		t.Fatalf("upgrade line first, then the recovery-free divergence line, want both in order:\n%s", got)
+	}
+	for _, absent := range []string{divergenceRecoveries, divergenceSelectingTest, "stop and reconcile"} {
+		if strings.Contains(got, absent) {
+			t.Fatalf("the digest names a recovery this binary refuses: %q in\n%s", absent, got)
+		}
+	}
+	// No `since` in the header: the bare instruction, never an empty release.
+	buf.Reset()
+	printPrimeDigest(&cli.Env{Stdout: &buf}, &primeOutput{DumpRequiresNewerBinary: true, dumpVersion: 9})
+	if !strings.Contains(buf.String(), "— upgrade strk\n") || strings.Contains(buf.String(), "or newer") {
+		t.Fatalf("without a since field the digest must say upgrade strk and name no release:\n%s", buf.String())
+	}
+}

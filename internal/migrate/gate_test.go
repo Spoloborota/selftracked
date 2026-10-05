@@ -818,6 +818,13 @@ func TestCLIGateHealsThroughPrime(t *testing.T) {
 	if !strings.Contains(stderr.String(), "re-dump completed") {
 		t.Fatalf("stderr lacks the heal notice: %q", stderr.String())
 	}
+	// The notice names the state and both of its causes (#412): the state a
+	// load of an older dump leaves is byte-identical to crash residue, so
+	// asserting a crash would mislabel every fresh clone.
+	if !strings.Contains(stderr.String(), "a load of an older dump or a migration cut before its re-dump") ||
+		strings.Contains(stderr.String(), "crash residue healed") {
+		t.Fatalf("the heal notice must name both causes and assert no crash: %q", stderr.String())
+	}
 	if strings.Contains(stdout.String(), `"migrated"`) {
 		t.Fatalf("a heal is not a migration; prime reported: %s", stdout.String())
 	}
@@ -874,5 +881,29 @@ func TestSwapFailureRestoresTheMark(t *testing.T) {
 	res, err := Gate(ctx, inst, Mode{})
 	if err != nil || !res.Migrated {
 		t.Fatalf("gate after restore: res=%+v err=%v, want a clean migration", res, err)
+	}
+}
+
+// TestGateRefusalNamesTheSinceRelease: the forward-only refusal names the
+// release the header's `since` field carries, and the bare instruction when
+// the header carries none (§8.1, §8.6; amendment
+// schema-migration-is-honest-and-self-describing, #412).
+func TestGateRefusalNamesTheSinceRelease(t *testing.T) {
+	inst := newInstance(t)
+	write := func(header string) {
+		if err := os.WriteFile(filepath.Join(inst, dumpFile), []byte(header), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("-- selftracked dump schema_version=99 tasks=0 artifacts=0 since=9.9.9 body_sha256=x\n")
+	_, err := Gate(context.Background(), inst, Mode{})
+	const named = "upgrade strk to 9.9.9 or newer, the release that introduced this schema"
+	if err == nil || !strings.Contains(err.Error(), named) {
+		t.Fatalf("refusal does not name the release: %v", err)
+	}
+	write("-- selftracked dump schema_version=99 tasks=0 artifacts=0\n")
+	_, err = Gate(context.Background(), inst, Mode{})
+	if err == nil || !strings.Contains(err.Error(), "— upgrade strk (§8.6") || strings.Contains(err.Error(), "or newer") {
+		t.Fatalf("without a since field the refusal must give the bare instruction: %v", err)
 	}
 }

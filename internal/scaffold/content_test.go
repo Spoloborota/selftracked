@@ -649,7 +649,10 @@ func TestGeneratedContentAssertions(t *testing.T) {
 	// arm must call the digest and not `--json`. Pinned here, in the package
 	// that owns the template, so a reintroduced `--json` goes red where the
 	// string lives rather than only in the cli fixture.
-	if !strings.Contains(settings, "strk prime 2>/dev/null") {
+	// The call's stderr is joined to the state (amendment
+	// `schema-migration-is-honest-and-self-describing`, #412), captured so a
+	// refusal's coded error never opens the stream.
+	if !strings.Contains(settings, "o=$(strk prime 2>&1) && printf") {
 		t.Error("the settings fragment's SessionStart must call `strk prime` (plain text), not `prime --json`")
 	}
 	if strings.Contains(settings, "prime --json") {

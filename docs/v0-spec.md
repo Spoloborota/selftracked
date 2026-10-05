@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.182 — for owner review.**
+Status: **DRAFT, revision 3.183 — for owner review.**
 
 ## Revision history
 
@@ -1973,7 +1973,15 @@ from its absolute components before the first external command, the
 settings scan is linear, the gate-library fault is a stated silent exit
 (`hook-commands-rebuild-their-path`, §11.1, §11.4, §11.5, §16; epic
 `plugin-implementation`, story S4, task **#446**)
-(rev 3.182) → this revision.
+(rev 3.182) → schema migration is honest and self-describing: the header
+carries `since`, the forward-only refusal names that release, `prime`'s
+digest states a migration and puts the upgrade line ahead of a divergence
+whose recoveries it drops, the re-dump notice names both causes, the
+pre-commit names the upgrade on `needs-newer-binary`, both SessionStart
+hooks keep `strk`'s stderr
+(`schema-migration-is-honest-and-self-describing`, §8.1, §8.4, §8.6, §9, §11.1;
+epic `plugin-implementation`, story S4, task **#412**)
+(rev 3.183) → this revision.
 
 ## Markers and provenance
 
@@ -3551,7 +3559,15 @@ lowercase-hex SHA-256 over every byte of the dump after this line's
 terminating LF** (amendment
 `verify-gains-an-install-partition-and-the-schema-moves-to-2`; owner ruling
 2026-08-11, parked then against the first §8.6 bump and landing with it).
-The field order is fixed — `schema_version`, `tasks`, `artifacts`,
+The field order is fixed — `schema_version`, `tasks`, `artifacts`, then
+`since`, the first `strk` release that compiles that schema, written for a
+schema version a release has carried (`since=0.1.0` for v3; a per-schema
+constant that changes only with the schema, so the header gains no churn,
+and placed after the two high-water fields so their byte positions hold;
+read by §8.6's gate and by `prime` to name a release and for nothing else,
+it steers no decision and sits outside the digest with the rest of the line
+— amendment `schema-migration-is-honest-and-self-describing`, task
+**#412**), and
 `body_sha256` — and the digest covers the DDL block and every data line,
 i.e. everything the header does not itself carry; it cannot cover the header,
 which contains it, and the two human-readable high-water fields therefore
@@ -3766,7 +3782,9 @@ mechanically, not by hope:
   procedure is then sidecar-anchored and total:
   tracked dump **matches** the sidecar → no external change — and if the
   DB's `user_version` is ahead of the tracked dump's header version, that is
-  migration-crash residue (crash between the DB swap and its re-dump),
+  a database ahead of its dump — what a `load` of an older dump leaves (§8.5's
+  hydration source rewrites no tracked file) and what a crash between the DB
+  swap and its re-dump leaves, two states no marker tells apart —
   healed by re-running the re-dump — a heal the version gate may perform
   from **any** verb, read verbs included: the gate runs before the verb
   body, `prime`'s read-only contract (§6.1) binds the body alone, and
@@ -3972,7 +3990,17 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
   re-dump). Automatic, no user-facing
   `migrate` command; the notice line always goes to stderr (no
   output-limiting flag suppresses it), and `prime` additionally reports
-  `"migrated": "vK→vN"` in its JSON. Two same-machine read verbs may race
+  `"migrated": "vK→vN"` in its JSON and prints, in its text digest, one
+  line stating the migration and its consequence: the tracked dump now
+  carries the new schema, it is committed on its own, and every teammate
+  needs this `strk` or newer to commit (amendment
+  `schema-migration-is-honest-and-self-describing`, task **#412**). The
+  branch-(5) re-dump's notice names the state and not a cause: a database
+  ahead of the tracked dump is what a `load` of an older dump leaves (the
+  dump-side hydration source rewrites no tracked file) as much as what a
+  crash before the re-dump leaves, and the notice says both and ends with the
+  migration line's consequence, since on a fresh clone of an older dump this
+  notice is the one a session reads (§8.4 names the state the same way). Two same-machine read verbs may race
   the escalation: the winner marks the superseded file with a negative
   `user_version` (`-K`) inside its transaction before releasing the lock
   and renaming, so the loser that blocked re-checks `user_version` on its
@@ -3996,7 +4024,9 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
   sidesteps SQLite's 12-step ALTER recipe entirely.
 - **Forward-only, permanently** (the pg_dump contract): a dump whose
   `schema_version` is newer than the binary is a hard exit-2 refusal naming
-  the required upgrade (git's repository-format rule: an unknown version
+  the required upgrade — the release the header's `since` field names
+  (§8.1) when the header carries one, the bare instruction to upgrade when
+  it does not (git's repository-format rule: an unknown version
   means the tool "MUST NOT operate on that repository"). A **database**
   ahead of the binary (`user_version` above N — a crashed newer-binary
   migration plus a downgrade) fails closed with the same refusal rather
@@ -4006,7 +4036,13 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
   reads the tracked dump's header `schema_version`, and a newer-than-binary
   value is reported as `"dump_requires_newer_binary": true` in healthy JSON
   (§11.1) — without this the SessionStart fallback chain would reduce the
-  refusal to an uninformative "run load" loop.
+  refusal to an uninformative "run load" loop. The text digest then prints
+  the upgrade line first, naming the dump's version and its `since` release
+  when the header carries one, and states §8.4's divergence without its
+  recoveries: a newer dump differs from this database by construction, and
+  both recoveries are refused by this binary, so naming them would send the
+  reader to two refusals (amendment
+  `schema-migration-is-honest-and-self-describing`, task **#412**).
 - CI: a golden corpus with one dump per historical schema version — load →
   migrate → full verify → byte-determinism; a commutativity check (migrating
   via the live DB ≡ via the dump; asserted at `events_archived_through = 0`,
@@ -4374,7 +4410,11 @@ The stages are a **closed set**, in this order:
    once they trust the folder; and the legacy SessionStart member stage 2
    found, offered for removal. A cloud session loads no plugin: a repository
    that wants the state there commits the plugin-free SessionStart hook at
-   this stage, which prints the guard's warning and the state and never the
+   this stage, which prints the guard's warning and the state — the stderr
+   of `prime` and of `load` joined to it, so §8.6's notices reach the
+   session (amendment
+   `schema-migration-is-honest-and-self-describing`, task **#412**) — and
+   never the
    rule, and installs `strk` in the cloud environment's setup script; the
    rule reaches such a session through the instructions stage 6 wrote into
    the repository, and through nothing where stage 6 wrote none.
@@ -4468,10 +4508,14 @@ if [ "$STRK_SKIP" = "1" ]; then
     || echo "strk: WARNING could not record skip marker" >&2
   exit 0
 fi
-strk verify --fast --quiet; rc=$?
+verr=$(strk verify --fast --quiet 2>&1 >/dev/null); rc=$?
+[ -z "$verr" ] || printf '%s\n' "$verr" >&2
 if [ "$rc" = 1 ]; then
   echo "strk: verify RED in the --fast partition — 'strk verify' for details and for the rules this gate skips (serialization; filesystem/git); STRK_SKIP=1 bypasses ONCE (recorded)" >&2; exit 1
 elif [ "$rc" != 0 ]; then
+  case $verr in *'"needs-newer-binary"'*)
+    echo "strk: the tracked dump was written by a newer strk than this one (the line above names it) — upgrade strk, then commit; STRK_SKIP=1 commits without the gate, and this strk cannot record the skip" >&2; exit 1 ;;
+  esac
   echo "strk: verify did not complete (rc=$rc — interrupted or environment failure) — re-run; not bypassable as RED" >&2; exit 1
 fi
 divergence=$(strk prime --json) || { echo "strk: prime did not complete (rc=$? — the divergence check could not run) — re-run; not bypassable as RED" >&2; exit 1; }
@@ -4873,7 +4917,11 @@ deferred to all the same. Where it does not defer, the script carries the
 hooks-active guard above; in both cases it exports `STRK_CALLER=hook` and
 prints the rule text; and where it does not defer it calls `strk`
 through the shim by full path — `prime`, or `load` then `prime` on a fresh
-clone — with a binary-absent branch that prints the install instruction
+clone, the stderr of `prime` and of `load` joined to the state it prints,
+so §8.6's migration and re-dump notices reach the session (amendment
+`schema-migration-is-honest-and-self-describing`, task **#412**; before it
+both hooks sent that stderr to `/dev/null`, and the migration a session
+start performs was invisible) — with a binary-absent branch that prints the install instruction
 and a past-the-limit branch: the harness delivers a hook's output whole up
 to 10,000 characters and past that replaces it by a file path and a
 preview of its first 2 KB (measured in headless sessions with a

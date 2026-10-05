@@ -40,7 +40,10 @@ func CLIGate(e *cli.Env, verbName string) error {
 	}
 	switch {
 	case res.Healed:
-		_, _ = fmt.Fprintf(e.Stderr, "strk: schema v%d re-dump completed (migration-crash residue healed)\n", res.To)
+		_, _ = fmt.Fprintf(e.Stderr, "strk: schema v%d re-dump completed — the database was ahead of the tracked dump, "+
+			"as a load of an older dump or a migration cut before its re-dump leaves it; the dump now carries v%d — "+
+			"commit it on its own, and every teammate needs this strk or newer to commit\n",
+			res.To, res.To)
 	case res.Migrated:
 		_, _ = fmt.Fprintf(e.Stderr, "strk: schema migrated v%d→v%d\n", res.From, res.To)
 		e.Migrated = fmt.Sprintf("v%d→v%d", res.From, res.To)

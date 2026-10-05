@@ -65,11 +65,14 @@ stdout 'see .selftracked/dump.sql'
 
 # TC-SCAF-62 — a refusal never reaches stdout. With the database and the
 # tracked dump both gone, `prime` refuses with its coded error object; §6.1
-# puts every coded error on stderr, so stdout carries no `{` at all and the
-# hook's `2>/dev/null` is what keeps it there. Driven by a direct `prime`
-# rather than by `sessionstart`, whose own `2>/dev/null` is the redirection
-# under test. Without this leg the brace-free guarantee would hold for the
-# digest only, and not for the refusal path that shares the same branch.
+# puts every coded error on stderr. The member joins stderr to the state it
+# prints (§8.6's notices travel there; amendment
+# `schema-migration-is-honest-and-self-describing`) but prints a call's
+# output only when the call succeeded, so the object never opens the stream.
+# Driven by a direct `prime` rather than by `sessionstart`, so the leg pins
+# where the object goes and not only that the member hid it. Without this leg
+# the brace-free guarantee would hold for the digest only, and not for the
+# refusal path that shares the same branch.
 rm .selftracked/dump.sql
 expectexit 1 strk prime
 stderr '"error"'

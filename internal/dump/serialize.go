@@ -133,22 +133,32 @@ func HeaderVersion(header string) (int, bool) {
 // caller's other guards (comparison (ii), the §8.4 matrix, the §8.5
 // parser) own every state a headerless file can produce.
 func TrackedHeaderVersion(dir string) (int, bool) {
+	line, ok := trackedHeaderLine(dir)
+	if !ok {
+		return 0, false
+	}
+	return HeaderVersion(line)
+}
+
+// trackedHeaderLine returns the tracked dump's first line when one ends
+// inside the 4 KiB bound; false for a missing dump or an unbounded line.
+func trackedHeaderLine(dir string) (string, bool) {
 	f, err := os.Open(filepath.Join(dir, dumpFile)) //nolint:gosec // fixed .selftracked path
 	if err != nil {
-		return 0, false
+		return "", false
 	}
 	defer func() { _ = f.Close() }()
 	const headerCap = 4096
 	buf := make([]byte, headerCap)
 	n, err := io.ReadFull(f, buf)
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
-		return 0, false
+		return "", false
 	}
 	line, _, found := strings.Cut(string(buf[:n]), "\n")
 	if !found && n == headerCap {
-		return 0, false // no newline in the first 4 KiB: not a header
+		return "", false // no newline in the first 4 KiB: not a header
 	}
-	return HeaderVersion(line)
+	return line, true
 }
 
 // TableOrder returns the serializer's emission order — parents before
@@ -203,10 +213,11 @@ func Serialize(ctx context.Context, db schema.Queryer) ([]byte, error) {
 // into every diff — and, from schema v2 on, `body_sha256` over the body
 // that follows this line.
 //
-// The field order is FIXED — schema_version, tasks, artifacts, body_sha256
-// — with the digest last: the two high-water fields keep their byte
-// positions, so a reader (or a test) that greps `schema_version=2 tasks=4`
-// still matches. The digest covers the DDL block and every data line, i.e.
+// The field order is FIXED — schema_version, tasks, artifacts, since (for a
+// schema version a release has carried: the first release that compiles
+// it, §8.6's refusal names it), body_sha256 — with the digest last: the two
+// high-water fields keep their byte positions, so a reader (or a test) that
+// greps `schema_version=2 tasks=4` still matches. The digest covers the DDL block and every data line, i.e.
 // everything the header does not itself carry; it cannot cover the header,
 // which contains it. It is a defence against ACCIDENTAL mutation — a lost
 // merge hunk, a truncated file, a hand-edited literal — and not against a
@@ -225,11 +236,61 @@ func writeHeader(ctx context.Context, db schema.Queryer, b *strings.Builder, bod
 		return fmt.Errorf("dump header: artifacts high-water: %w", err)
 	}
 	fmt.Fprintf(b, "-- selftracked dump schema_version=%s tasks=%d artifacts=%d", version, tasks, artifacts)
-	if n, err := strconv.Atoi(version); err == nil && n >= BodyDigestFromVersion {
+	n, err := strconv.Atoi(version)
+	if since, ok := SinceRelease(n); err == nil && ok {
+		fmt.Fprintf(b, " %s=%s", SinceField, since)
+	}
+	if err == nil && n >= BodyDigestFromVersion {
 		fmt.Fprintf(b, " %s=%s", BodyDigestField, BodyDigest(body))
 	}
 	b.WriteString("\n")
 	return nil
+}
+
+// SinceField is the header field naming the first release that compiles
+// the dump's schema (§8.1); SinceRelease is the constant it is written
+// from, so the gate (§8.6) and prime's digest (§11.1) can name the release
+// a newer dump needs.
+const SinceField = "since"
+
+// SinceRelease is schema.SinceRelease, re-exported so the header's writer
+// and its readers share one name for the constant.
+func SinceRelease(v int) (string, bool) { return schema.SinceRelease(v) }
+
+// UpgradeInstruction is the forward-only refusal's last clause (§8.6): the
+// release the dump's `since` field names, or the bare instruction when the
+// header carries none. Shared by the gate's refusal and prime's digest.
+func UpgradeInstruction(since string) string {
+	if since == "" {
+		return "upgrade strk"
+	}
+	return "upgrade strk to " + since + " or newer, the release that introduced this schema"
+}
+
+// HeaderSince returns the header line's `since` field, or "" when the line
+// carries none (a v1 or v2 header, or a header another writer produced).
+// The version is parsed by HeaderVersion; this reads one more field.
+func HeaderSince(header string) string {
+	rest, ok := strings.CutPrefix(header, "-- selftracked dump ")
+	if !ok {
+		return ""
+	}
+	for f := range strings.FieldsSeq(rest) {
+		if raw, found := strings.CutPrefix(f, SinceField+"="); found {
+			return raw
+		}
+	}
+	return ""
+}
+
+// TrackedHeaderSince reads the tracked dump's `since` field under the same
+// bound TrackedHeaderVersion applies; "" when there is no header or no field.
+func TrackedHeaderSince(dir string) string {
+	line, ok := trackedHeaderLine(dir)
+	if !ok {
+		return ""
+	}
+	return HeaderSince(line)
 }
 
 // BodyDigestField is the v2 header's integrity field name, and

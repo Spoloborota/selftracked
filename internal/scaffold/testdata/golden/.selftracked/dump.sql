@@ -1,4 +1,4 @@
--- selftracked dump schema_version=3 tasks=0 artifacts=0 body_sha256=7cfb2cf026590bc7d3936c2a56d0b6fe3d6893a208b5b612b18c27a0f26f3120
+-- selftracked dump schema_version=3 tasks=0 artifacts=0 since=0.1.0 body_sha256=7cfb2cf026590bc7d3936c2a56d0b6fe3d6893a208b5b612b18c27a0f26f3120
 -- selftracked schema, version 3.
 --
 -- Verbatim from the specification's §5. This file is the single compiled-in

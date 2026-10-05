@@ -27,6 +27,21 @@ var ddl string
 // higher version is refused rather than guessed at.
 const Version = 3
 
+// sinceRelease is, per schema version, the first strk release that compiles
+// it: the `since` field of the dump header (§8.1), which the forward-only
+// refusal names (§8.6; amendment
+// schema-migration-is-honest-and-self-describing). Versions 1 and 2 were
+// never in a release and have no entry; a header without the field gets the
+// bare instruction to upgrade.
+var sinceRelease = map[int]string{3: "0.1.0"}
+
+// SinceRelease returns the first release that compiles schema version v,
+// and false when no release has carried it.
+func SinceRelease(v int) (string, bool) {
+	r, ok := sinceRelease[v]
+	return r, ok
+}
+
 // ApplicationID is the file-identity magic ("STRK"); §8.5's loader stamps
 // it onto a rebuilt database, since dumps carry no PRAGMAs.
 // TestStampMatchesTheConstants keeps stampSQL's literal honest against it.

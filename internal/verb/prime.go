@@ -59,6 +59,12 @@ type primeOutput struct {
 	// built at S8c, its value landed at S11 with the migration engine —
 	// amendment migrated-field-rides-migration-at-s11).
 	Migrated string `json:"migrated,omitempty"`
+	// dumpSince is the tracked header's `since` release (§8.1), read beside
+	// DumpRequiresNewerBinary for the digest's upgrade line alone: the JSON
+	// contract is untouched (amendment
+	// schema-migration-is-honest-and-self-describing).
+	dumpSince   string
+	dumpVersion int
 }
 
 // activeEpic is one ACTIVE epic. criteria_unmet is a count, never criterion
@@ -573,6 +579,10 @@ func fillDivergence(ctx context.Context, db *sql.DB, out *primeOutput, _ int) er
 	out.DumpDivergence = diverged
 
 	out.DumpRequiresNewerBinary = dumpNeedsNewerBinary(instanceDir)
+	if out.DumpRequiresNewerBinary {
+		out.dumpVersion, _ = dump.TrackedHeaderVersion(instanceDir)
+		out.dumpSince = dump.TrackedHeaderSince(instanceDir)
+	}
 	return nil
 }
 
@@ -714,16 +724,34 @@ func printPrimeDigest(e *cli.Env, out *primeOutput) {
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "sprint goals: %d · ready: %d · triage: %d · in review: %d · stale: %d · parked: %d\n",
 		len(out.SprintGoals), out.Totals.Ready, out.Totals.Triage, out.Totals.InReview, out.Totals.Stale, out.Totals.Parked)
+	if out.Migrated != "" {
+		_, _ = fmt.Fprintln(e.Stdout, "migrated: schema "+out.Migrated+" — "+migratedConsequence)
+	}
+	// A newer dump first (§8.6): it differs from this database by
+	// construction, and both divergence recoveries are refused by this
+	// binary, so naming them would send the reader to two refusals.
+	if out.DumpRequiresNewerBinary {
+		_, _ = fmt.Fprintf(e.Stdout,
+			"dump_requires_newer_binary: the tracked dump is schema_version=%d and this strk compiles v%d — %s\n",
+			out.dumpVersion, GateVersion, dump.UpgradeInstruction(out.dumpSince))
+		if out.DumpDivergence {
+			_, _ = fmt.Fprintln(e.Stdout,
+				"dump_divergence: the newer dump differs from this database; neither recovery applies — the upgrade reconciles it")
+		}
+		return
+	}
 	if out.DumpDivergence {
 		_, _ = fmt.Fprintln(e.Stdout,
 			"dump_divergence: stop and reconcile before working — which side is authoritative is a decision, not a command")
 		_, _ = fmt.Fprintln(e.Stdout, "  recoveries: "+divergenceRecoveries)
 		_, _ = fmt.Fprintln(e.Stdout, "  selecting test: "+divergenceSelectingTest)
 	}
-	if out.DumpRequiresNewerBinary {
-		_, _ = fmt.Fprintln(e.Stdout, "dump_requires_newer_binary: upgrade strk")
-	}
 }
+
+// migratedConsequence is the digest's sentence under a migration (§8.6):
+// the tracked dump now carries the new schema, which binds every teammate.
+const migratedConsequence = "the tracked dump now carries the new schema; commit it on its own, " +
+	"and every teammate needs this strk or newer to commit"
 
 // noticeSentence renders one notice for the human digest. The sentence lives
 // here and not in the JSON on purpose: the digest is explicitly outside the

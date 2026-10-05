@@ -338,3 +338,34 @@ var packageDir = func() string {
 
 	return filepath.Dir(file)
 }()
+
+// TestFreshCloneOfAnOlderDumpSaysMigratedAndAssertsNoCrash is #412's
+// fresh-clone leg (amendment schema-migration-is-honest-and-self-describing):
+// `load` of the frozen v2 dump reports the migration on stderr, and the next
+// `prime`, meeting the database ahead of the tracked dump — the very state a
+// crash before the re-dump leaves — re-dumps with a notice that names both
+// causes and asserts no crash. The digest carries no `migrated` line: a
+// re-dump is not a migration.
+func TestFreshCloneOfAnOlderDumpSaysMigratedAndAssertsNoCrash(t *testing.T) {
+	old, _ := corpusPair(t, 2)
+	i := scratch.New(t)
+	i.Init()
+	trackedDump := filepath.Join(instanceDir, dumpFile)
+	require.NoError(t, os.WriteFile(trackedDump, []byte(old), 0o600))
+	// A clone carries the tracked pair and no database.
+	require.NoError(t, os.Remove(filepath.Join(instanceDir, "db.sqlite")))
+
+	res := i.MustRun("load")
+	require.Contains(t, res.Stderr, fmt.Sprintf("schema migrated v2→v%d", schema.Version))
+
+	res = i.MustRun("prime")
+	require.Contains(t, res.Stderr, fmt.Sprintf("strk: schema v%d re-dump completed", schema.Version))
+	require.Contains(t, res.Stderr, "a load of an older dump or a migration cut before its re-dump")
+	require.Contains(t, res.Stderr, "every teammate needs this strk or newer to commit")
+	require.NotContains(t, res.Stderr, "crash residue healed")
+	require.NotContains(t, res.Stdout, "migrated:")
+	got, err := os.ReadFile(trackedDump)
+	require.NoError(t, err)
+	require.True(t, strings.HasPrefix(string(got), fmt.Sprintf("-- selftracked dump schema_version=%d ", schema.Version)),
+		"the re-dump did not land: %q", strings.SplitN(string(got), "\n", 2)[0])
+}
