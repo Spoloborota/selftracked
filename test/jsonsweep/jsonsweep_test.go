@@ -141,6 +141,9 @@ func scriptSteps() []step {
 		{covers: "stale", args: []string{"stale"}},
 		{covers: "state", args: []string{"state"}},
 		{covers: "prime", args: []string{"prime"}},
+		// The verb of leaving, previewed: the scratch repository has no
+		// core.hooksPath, so the report says "unset — nothing to do".
+		{covers: "uninstall", args: []string{"uninstall", "--dry-run"}},
 		{covers: "verify", args: []string{"verify"}},
 		{covers: "dump", args: []string{"dump"}},
 

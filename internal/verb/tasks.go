@@ -114,7 +114,7 @@ func Verbs() []cli.Verb {
 			setStatusVerb(), reopenVerb(), parkVerb(), unparkVerb(), editVerb(),
 		},
 		RelationVerbs(), ArtifactVerbs(), DictVerbs(),
-		{StaleVerb(), GateVerb(), StateVerb(), PrimeVerb(), TelemetryVerb()},
+		{StaleVerb(), GateVerb(), StateVerb(), PrimeVerb(), TelemetryVerb(), UninstallVerb()},
 		EpicVerbs(), StoryVerbs(), CriteriaVerbs(), ImportVerbs(),
 	}
 	var n int

@@ -139,7 +139,7 @@ func gitFailure(args []string, err error) error {
 	var exitErr *exec.ExitError
 	if !errors.As(err, &exitErr) {
 		return &cli.CodedError{
-			Code:    "git",
+			Code:    codeGit,
 			Message: fmt.Sprintf("git %s could not be run: %v", strings.Join(args, " "), err),
 			Status:  infra,
 		}
@@ -149,7 +149,7 @@ func gitFailure(args []string, err error) error {
 		detail = ": " + detail
 	}
 
-	return refuse("git", "git %s failed%s", strings.Join(args, " "), detail)
+	return refuse(codeGit, "git %s failed%s", strings.Join(args, " "), detail)
 }
 
 // activeArtifactPaths resolves every non-ephemeral, non-archived artifact

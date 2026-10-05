@@ -133,10 +133,14 @@ func seatHome(ctx context.Context, tx *sql.Tx, id int64, given bool, home ref.Re
 // text, and a transition that logged some earlier verb's note would be a
 // second contract on that field.
 //
-// The note rides UNBOUNDED, as `set-status` and `epic pause` already write
-// theirs: §5.9 bounds `edit`'s operands because that verb re-writes fields
-// of unbounded prose repeatedly, while a create happens once per task and
-// its note is the same kind of payload a transition note is.
+// Title and note EACH ride bounded to the 40-rune prefix `edit` keeps
+// (amendment exit-has-a-verb-and-the-trail-keeps-a-prefix, task #419,
+// superseding create-notes-reach-the-trail's "the note rides unbounded"):
+// the prefix still shows that a note existed and how it began, the full
+// text lives in the row and in every dump committed while the row held it,
+// and an edited note leaves at most a prefix at HEAD instead of its whole
+// text — edit's own stated limitation, a value overwritten before any
+// commit surviving only as its prefix (§8.3).
 func createDetail(title, note string) string {
 	// Bare `== ""`, deliberately (task #163): this branch RENDERS, it does
 	// not gate. It decides whether the detail carries a note segment, and
@@ -144,9 +148,9 @@ func createDetail(title, note string) string {
 	// overwrite exists yet. Trimming here would put the stored column and
 	// the events detail on two different readings of the same value.
 	if note == "" {
-		return title
+		return bounded(title)
 	}
-	return title + "; note: " + note
+	return bounded(title) + "; note: " + bounded(note)
 }
 
 // screenCreateText runs create's text doors: §8.1's gates on every free-text

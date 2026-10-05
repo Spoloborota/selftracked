@@ -314,7 +314,10 @@ The catalog, with signatures:
   `telemetry tail [--since REF] [--verb V] [--limit N]` (prints other
   invocations' typed values, refused ones included) ·
   `telemetry correlation on|off` · `telemetry hook` (the correlation
-  hook's own handler, never typed by hand) · `init [--force]`.
+  hook's own handler, never typed by hand) · `init [--force]` ·
+  `uninstall [--dry-run]` (the per-clone step of leaving: unsets this
+  clone's `core.hooksPath` only when it names `.selftracked/hooks`, lists
+  what a commit still has to remove; the dry run changes nothing).
 
 Configuration lives in `meta` rows edited only through `config`; there is
 no config file.

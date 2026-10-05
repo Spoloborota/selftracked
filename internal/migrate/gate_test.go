@@ -907,3 +907,24 @@ func TestGateRefusalNamesTheSinceRelease(t *testing.T) {
 		t.Fatalf("without a since field the refusal must give the bare instruction: %v", err)
 	}
 }
+
+// TestCLIGateLetsUninstallPassANewerDump (amendment
+// exit-has-a-verb-and-the-trail-keeps-a-prefix, #419): the verb of leaving
+// runs neither comparison — a tracked dump newer than this binary, the
+// state an older binary meets after a teammate's upgrade, must not stop a
+// clone from leaving, and no migration runs for it either.
+func TestCLIGateLetsUninstallPassANewerDump(t *testing.T) {
+	inst := newInstance(t)
+	header := "-- selftracked dump schema_version=99 tasks=0 artifacts=0\n"
+	if err := os.WriteFile(filepath.Join(inst, dumpFile), []byte(header), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(filepath.Dir(inst))
+	var stderr strings.Builder
+	if err := CLIGate(&cli.Env{Stdout: &strings.Builder{}, Stderr: &stderr}, "uninstall"); err != nil {
+		t.Fatalf("uninstall's gate refused a newer dump: %v", err)
+	}
+	if err := CLIGate(&cli.Env{Stdout: &strings.Builder{}, Stderr: &stderr}, "list"); err == nil {
+		t.Fatal("a read verb's gate must still refuse the newer dump")
+	}
+}

@@ -187,7 +187,7 @@ wherever it was installed. To leave the tracker too, read `strk config ls`
 first — it names what adoption wrote — then: remove the `permissions`
 entries and any `strk` SessionStart member from `.claude/settings.json`, the
 `enabledPlugins`/`extraKnownMarketplaces` fragment, and the instruction
-section stage 6 wrote; in every clone, unset `core.hooksPath` when it points
-at `.selftracked/hooks` (a stale value makes every commit fail with a missing
-hook); delete `.selftracked/` and `STATE.md`; commit. The dump's history in
-git stays.
+section stage 6 wrote; in every clone, run `strk uninstall` — it unsets
+`core.hooksPath` when it points at `.selftracked/hooks`, and a stale value
+makes every commit fail with a missing hook (`--dry-run` previews); delete
+`.selftracked/` and `STATE.md`; commit. The dump's history in git stays.

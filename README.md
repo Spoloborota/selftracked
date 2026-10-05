@@ -250,11 +250,13 @@ Leaving is a short, ordered procedure. Read `strk config ls` first: the
    `.claude/settings.json`, plus the instruction section stage 6 wrote (in
    `CLAUDE.md`, `AGENTS.md` or `.claude/rules/selftracked.md`).
 
-2. Deactivate the hooks **in every clone**: where `core.hooksPath` points at
-   `.selftracked/hooks`, run `git config --unset core.hooksPath`; where you
-   chained `.selftracked/hooks/pre-commit` (and `post-commit`) from your own
-   hooks, delete that guarded line by hand. A clone that skips this step
-   fails every commit afterwards with a missing-hook error — the stale
+2. Deactivate the hooks **in every clone**: `strk uninstall` unsets
+   `core.hooksPath` when it points at `.selftracked/hooks` and lists what
+   the next steps still have to remove (`strk uninstall --dry-run` previews
+   and changes nothing); where you chained `.selftracked/hooks/pre-commit`
+   (and `post-commit`) from your own hooks, the verb leaves them alone —
+   delete that guarded line by hand. A clone that skips this step fails
+   every commit afterwards with a missing-hook error — the stale
    `core.hooksPath` symptom.
 
 3. Remove the tracker's namespace and its projection: `rm -rf .selftracked/`

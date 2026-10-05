@@ -33,6 +33,13 @@ func CLIGate(e *cli.Env, verbName string) error {
 		// inside §11.4's hook would go unannounced and could be cut by its
 		// timeout. Comparison (i) still refuses a newer dump.
 		mode.SkipMigration = true
+	case "uninstall":
+		// The verb of leaving runs neither comparison (amendment
+		// exit-has-a-verb-and-the-trail-keeps-a-prefix): it opens no
+		// database, and a tracked dump newer than this binary must not
+		// stop a clone from leaving.
+		mode.SkipMigration = true
+		mode.SkipNewerRefusal = true
 	}
 	res, err := Gate(context.Background(), DefaultDir, mode)
 	if err != nil {
