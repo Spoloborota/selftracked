@@ -282,7 +282,7 @@ path** — the directory you cloned from, not whatever remote that
 directory pushes to. So a stray push out of a rehearsal clone lands in a
 local repository and publishes nothing; the exposure it does have is
 that the clone holds a full copy of your project's history, which is why
-it is kept outside the repository and is deleted when the rehearsal ends.
+it lives outside the repository and is deleted when the rehearsal ends.
 A copy made any other way does not have this property — see section 8.
 
 `--no-local` is doing real work here, and it is not the flag this recipe used

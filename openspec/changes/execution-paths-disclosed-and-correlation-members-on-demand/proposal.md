@@ -170,10 +170,13 @@ plugin-free repository with correlation on
 Accepted on the ruling below; applied 2026-10-05 as revision 3.184 by the
 commit that carries this proposal, text and code in one commit. Size class
 **full**. Tier **FULL** (hook members, `.claude/critic-lenses.md` §0),
-held with story S4's closing round. Text verified independently (pass 1
+held as round #461 (round held:
+docs/research/2026-10-07-461-critic-round-outcome.md). Text verified
+independently (pass 1
 FAIL, three major and three minor findings fixed; pass 2 PASS on the text,
-one vet defect in the code fixed); the applied text and code are
-re-derived by an independent verifier before the commit.
+one vet defect in the code fixed); the applied text and code were
+re-derived by an independent verifier before the commit (outcome in the
+applying commit's message).
 
 ## Ratification
 

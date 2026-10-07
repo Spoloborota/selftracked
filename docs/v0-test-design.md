@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 103, 2026-10-04.
+Revision 104, 2026-10-07.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1541,6 +1541,16 @@ the plugin-free SessionStart hook names text the reference no longer
 carries and is grounded by the row's `cites` column alone. §13's totals
 are unchanged.
 
+Revision 104 follows the closing critic round of story S4 (round **#461**,
+epic `plugin-implementation`). No row is added, deleted or reclassified;
+**four are amended in place**: `TC-SCAF-01` no longer names a root
+`STATE.md` among what lies outside the instance, `TC-EPIC-73` and
+`TC-REG-25` say a runnable criterion that arrived by import, or carries the
+bare prefix, is refused `unapproved` until this machine approves its text
+(amendment `runnable-criteria-run-only-when-approved-here`), and
+`TC-SIDE-02` names a database ahead of its dump as two states no marker
+tells apart (§8.4). §13's totals are unchanged.
+
 
 ## 1. How to read this document
 
@@ -1847,7 +1857,7 @@ one case per cell, fourteen write classes across six state columns.
 | TC-EPIC-70 | `this reference §5.1.2 / criteria check × ACTIVE` | contract | cli | ACTIVE epic with a runnable criterion → `criteria check SLUG` → runs and records the evidence | spec:§6.2 |
 | TC-EPIC-71 | `this reference §5.1.2 / criteria check × PAUSED` | contract | cli | PAUSED epic with a runnable criterion → `criteria check SLUG` → runs and records the evidence | spec:§6.2 |
 | TC-EPIC-72 | `this reference §5.1.2 / criteria check × CLOSED (by verb)` | contract | cli | verb-closed epic with a runnable criterion → `criteria check SLUG` → runs, records nothing (`evidence`/`met` byte-identical after), prints that it did not | spec:§6.2 |
-| TC-EPIC-73 | `this reference §5.1.2 / criteria check × CLOSED (by import)` | contract | cli | import-closed epic with a runnable criterion → `criteria check SLUG` → same report-only behaviour, no provenance clause applying | spec:§6.2, §7 R16 |
+| TC-EPIC-73 | `this reference §5.1.2 / criteria check × CLOSED (by import)` | contract | cli | import-closed epic with a runnable criterion → `criteria check SLUG` → refused `unapproved` until `criteria approve` on this machine, then the same report-only behaviour, no provenance clause applying | spec:§6.2, §7 R16 |
 | TC-EPIC-74 | `this reference §5.1.2 / criteria check × DISSOLVED` | contract | cli | DISSOLVED epic with a runnable criterion → `criteria check SLUG` → runs, records nothing | spec:§6.2 |
 | TC-EPIC-75 | `this reference §5.1.2 / story add × BACKLOG` | contract | cli | BACKLOG epic → `story add SLUG --title T` → exit 0, story at PLANNED | spec:§6.4 |
 | TC-EPIC-76 | `this reference §5.1.2 / story add × ACTIVE` | contract | cli | ACTIVE epic → `story add SLUG --title T` → exit 0, story at PLANNED | spec:§6.4 |
@@ -3406,7 +3416,7 @@ is the good side; both sides hold unique work, where the recipe stops.
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
 | TC-SIDE-01 | E-SIDECAR / sidecar matches the tracked dump × a write verb starts | contract | cli | matching triple → a write verb → no external change is found, the verb proceeds, and its dump-regeneration tail rewrites the sidecar, leaving `matching` | spec:§8.3, spec:§8.4 |
-| TC-SIDE-02 | E-SIDECAR / sidecar matches the tracked dump × a write verb starts | contract | cli | matching triple whose database `user_version` is ahead of the tracked dump's header version (migration-crash residue) → re-running the re-dump heals it; the verb is not refused for it | spec:§8.4, spec:§8.6 |
+| TC-SIDE-02 | E-SIDECAR / sidecar matches the tracked dump × a write verb starts | contract | cli | matching triple whose database `user_version` is ahead of the tracked dump's header version (two states no marker tells apart, §8.4) → re-running the re-dump heals it; the verb is not refused for it | spec:§8.4, spec:§8.6 |
 | TC-SIDE-03 | E-SIDECAR / sidecar matches the tracked dump × `prime` | contract | cli | matching triple → `prime` → `"dump_divergence": false`, read-only, and the triple is unchanged afterwards | spec:§11.1 |
 | TC-SIDE-04 | E-SIDECAR / sidecar matches the tracked dump × `dump` | contract | cli | matching triple → `dump` → the dump is re-serialized and the sidecar rewritten, leaving `matching` | spec:§8.3, spec:§8.4 |
 | TC-SIDE-05 | E-SIDECAR / sidecar matches the tracked dump × `load` | char | cli | matching triple with a database present → plain `load` → pin the refusal as the recorded exit 1 with JSON `code` `exists`; the specification states neither | SS-28, audit:first-pass §4 |
@@ -3645,7 +3655,7 @@ tolerance.
 
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
-| TC-SCAF-01 | `E-SCAFFOLD / absent × init` | contract | cli | fresh repository → `init` → each member `init` owns is generated `→ present`: the database, the tracked dump, the hooks, the instance's ignore file, the seeded roots under `.selftracked/`, and nothing outside the instance but `STATE.md` | spec:§9 |
+| TC-SCAF-01 | `E-SCAFFOLD / absent × init` | contract | cli | fresh repository → `init` → each member `init` owns is generated `→ present`: the database, the tracked dump, the hooks, the instance's ignore file, the seeded roots under `.selftracked/`, and nothing outside the instance | spec:§9 |
 | TC-SCAF-02 | `E-SCAFFOLD / absent × init --force` | contract | cli | existing tracker with a hook or the ignore file deleted → `init --force` → the absent member is created, written whole as on any `init` run that proceeds (plain `init` refuses `exists` on an existing tracker) | spec:§9, spec:§16 |
 | TC-SCAF-03 | `E-SCAFFOLD / absent × a hand edit` | contract | cli | member absent → attempt the event → `n/a`: a hand edit needs a file to edit, and creating one by hand is not `init`'s path; the resulting file is judged by the identical/drifted rows | spec:§9 |
 | TC-SCAF-04 | `E-SCAFFOLD / absent × a template edit upstream` | contract | unit | member absent, its template edited upstream → the installed-copy state is unchanged: `n/a`, there being no installed copy to move | spec:§16 |
@@ -4743,7 +4753,7 @@ one task #31's ruling routed out of its own scope).
 | TC-REG-22 | `#116` — `E-WORKLOG / §5.4.1 manual-append refusals`; `this reference §5.1.2 / worklog add --story V-N × CLOSED (by verb)` | regression | cli | CLOSED epic → `worklog add SLUG --story V-abc --state DONE` and `--story V-` → refused at exit 1 on R4's `V-[0-9]+` shape with no row appended, while `--story V-1` is still accepted; `verify --fast` and the commit gate stay green (the table being append-only, no row may be admitted that R4 then flags) | `#116`, `audit:second-pass §2.1`, `spec:§7 R4`, `spec:§5.7` |
 | TC-REG-23 | `#117` — `this reference §10.1 / Commit-cell handling` | regression | cli | corpus with (a) a non-DONE row whose commit cell is a placeholder token and (b) a DONE row whose cell is a bare `legacy:` → the discarded cell text is at least warned on stderr as the unresolvable-sha case is, and the `legacy:` value stored is never the bare prefix (the empty reason defaulted, as the placeholder branch already does), so R5's skip-by-name does not hide an unexplained prefix; the DONE-only narrowing holds only as far as #117's §6.2 amendment writes it | `#117`, `audit:second-pass §2.1`, `spec:§6.2` |
 | TC-REG-24 | `#118` — `E-PATH / Creation (paths set CLASS[@SCOPE] ROOT)`; `SS-16` | regression | cli | `paths set 'cls@' work`, `paths set 'cls@a:b' work`, and `paths move CLASS <its current root>` → the empty-but-present scope and the colon-inside-scope are refused exactly as the artifact-reference parser refuses them (exit 1, no row written, no event, the seeded default row untouched), and the current-root move behaves the same with and without `--with-files` rather than refusing `exists` on one path and writing a self-referential `X -> X` event on the other; and a re-set of an existing `(class, scope)` is the upsert SS-16's amendment `paths-set-is-the-upsert` settles — it re-roots the row and rewrites `ephemeral`/`note` from the flags as given, with the event recording the re-root `old→new` | `#118`, `audit:second-pass §2.1`, `spec:§5.2`, `spec:§6.2` (rev 3.73) |
-| TC-REG-25 | `#119` — `E-CRIT / unmet, runnable ('$ ' prefix) × criteria met SEQ --evidence`; `E-EPIC / epic close precondition (3)` | regression | cli | criterion whose entire text is the two characters `$ ` → it is no longer attestable past execution. Amendment `runnable-criteria-name-a-command` takes **both** routes rather than choosing: the classifier's boundary is inclusive, so the shape is runnable (`criteria met` refuses it `runnable`, and condition (3) executes rather than reading `met=1`), **and** `criteria add` refuses it — the bare prefix and the prefix-plus-whitespace alike, under both flag spellings — as a `usage` refusal writing nothing. A row planted through `import`, the door the gate does not stand on, is asserted to execute and record its evidence; the exit-0 hand-attestation no longer occurs anywhere | `#119`, `audit:second-pass §2.1`, `spec:§5.4` (rev 3.74), `spec:§6.2`, `spec:§6.4` |
+| TC-REG-25 | `#119` — `E-CRIT / unmet, runnable ('$ ' prefix) × criteria met SEQ --evidence`; `E-EPIC / epic close precondition (3)` | regression | cli | criterion whose entire text is the two characters `$ ` → it is no longer attestable past execution. Amendment `runnable-criteria-name-a-command` takes **both** routes rather than choosing: the classifier's boundary is inclusive, so the shape is runnable (`criteria met` refuses it `runnable`, and condition (3) executes rather than reading `met=1`), **and** `criteria add` refuses it — the bare prefix and the prefix-plus-whitespace alike, under both flag spellings — as a `usage` refusal writing nothing. A row planted through `import`, the door the gate does not stand on, is asserted to be refused `unapproved` until this machine approves its text (amendment `runnable-criteria-run-only-when-approved-here`); the exit-0 hand-attestation no longer occurs anywhere | `#119`, `audit:second-pass §2.1`, `spec:§5.4` (rev 3.74), `spec:§6.2`, `spec:§6.4` |
 | TC-REG-26 | `#120` — `E-CRIT / unmet, attested × criteria met SEQ --evidence` | regression | unit | criterion lookup against a corrupt or busy database → exit **2** in the environment/infrastructure class carrying the driver failure, never the `not-found` refusal; a genuinely absent SEQ still refuses `not-found` at exit 1 | `#120`, `audit:second-pass §2.1`, `spec:§6.1` |
 | TC-REG-27 | `#121` — `E-HOOKS / incumbent location, neither chained (or hooksPath unset) × init re-run`; E-HOOKS invariant (b) | regression | cli | host repository whose only incumbent hook is `commit-msg` (then `prepare-commit-msg`, then `pre-push`) → `init` prints the **chaining recipe covering both hooks** and never the `core.hooksPath` takeover command, the takeover printing only where `core.hooksPath` is unset **and** the incumbent hook location is empty; following the printed advice disables no host gate | `#121`, `audit:second-pass §2.1`, `audit:second-pass §2.4 (5)`, `spec:§9` |
 | TC-REG-28 | `#122` — `this reference §5.1.2 / criteria check × CLOSED (by verb) / CLOSED (by import) / DISSOLVED` | regression | cli | terminal epic (all three provenances) carrying one runnable criterion → `criteria check SLUG` records **nothing**: no `criteria` events row, no `dump.sql`/`STATE.md`/sidecar regeneration, and it prints that it did not, while still exiting 1 on a failing criterion — unless the owner's ruling on #122 amends the §6.2 sentence instead | `#122`, `audit:second-pass §2.1`, `spec:§6.2`, `spec:§6.4` |
@@ -4866,7 +4876,7 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 103: **1936 cases** across 29 section prefixes —
+As of revision 104: **1936 cases** across 29 section prefixes —
 `contract` 1708, `char` 175, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |

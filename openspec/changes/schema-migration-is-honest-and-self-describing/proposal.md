@@ -271,9 +271,11 @@ epic `plugin-implementation`, story S4, task **#412**)
 Accepted on the ruling below; applied 2026-10-05 as revision 3.183 by the
 commit that carries this proposal, text and code in one commit. Size class
 **full**. Tier **FULL** (the version gate and the hooks,
-`.claude/critic-lenses.md` §0), held with story S4's closing round. Text
+`.claude/critic-lenses.md` §0), held as round #461 (round held:
+docs/research/2026-10-07-461-critic-round-outcome.md). Text
 verified independently (PASS, four minor findings fixed); the applied text
-and code are re-derived by an independent verifier before the commit.
+and code were re-derived by an independent verifier before the commit
+(outcome in the applying commit's message).
 
 ## Ratification
 

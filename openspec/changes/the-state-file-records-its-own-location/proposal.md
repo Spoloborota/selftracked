@@ -195,8 +195,9 @@ and names a marker-carrying root copy beside it, the `pre-commit` stages the pat
 Accepted on the owner's ruling (below); applied 2026-10-05 as revision
 3.187. Review tier: an independent verifier of the text
 before its commit (its pass is recorded in the applying commit's message),
-`make gates` and an independent verifier of the application, and the
-closing S4 round reads it.
+`make gates` and an independent verifier of the application, and
+round #461 read it (round held:
+docs/research/2026-10-07-461-critic-round-outcome.md).
 
 ## Ratification
 

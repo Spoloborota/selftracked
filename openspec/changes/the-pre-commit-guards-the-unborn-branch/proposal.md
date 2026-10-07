@@ -71,8 +71,10 @@ no JSON git error, on a repository's first commit
 Accepted on the ruling below; applied 2026-10-05 as revision 3.185 by the
 commit that carries this proposal, text and code in one commit. Size class
 **full**. Tier **FULL** (a generated hook, `.claude/critic-lenses.md` §0),
-held with story S4's closing round. The applied text and code are
-re-derived by an independent verifier before the commit.
+held as round #461 (round held:
+docs/research/2026-10-07-461-critic-round-outcome.md). The applied text
+and code were re-derived by an independent verifier before the commit
+(outcome in the applying commit's message).
 
 ## Ratification
 
