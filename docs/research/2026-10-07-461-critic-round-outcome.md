@@ -1,12 +1,14 @@
 # Critic round #461 — the release blockers of story S4: outcome
 
 Date: 2026-10-07 (opened 2026-10-06). Object: the net change `git diff
-3b688a5 babe934` — the eight applied amendments and code tasks of story
-S4 of epic `plugin-implementation` (the runnable-criteria approval gate,
-hook commands under a hostile `PATH`, the honest schema migration, the
-execution-paths disclosure and correlation members on demand, the
-pre-commit on an unborn branch, the `uninstall` verb, the state file's
-own location), specification revisions 3.181-3.187: 106 paths, 45,934
+3b688a5 babe934` — the eight tasks of story S4 of epic
+`plugin-implementation`: seven applied amendments with their code (the
+runnable-criteria approval gate, hook commands under a hostile `PATH`,
+the honest schema migration, the execution-paths disclosure and
+correlation members on demand, the pre-commit on an unborn branch, the
+`uninstall` verb, the state file's own location; specification
+revisions 3.181-3.187) and the CI install's pinned CLI with its
+lockfile (task #438): 106 paths, 45,934
 lines at the pin. Pin `5d5af4f`. The tracker files are not object. Mode
 `impl`, review tier FULL. The round ran autonomously under a contract
 the owner signed on 2026-10-06 before it opened (Non-Goals NG-1 to NG-8;
@@ -101,8 +103,15 @@ lines of its own commits (243 in all, no fix-loss); a sixth read the
 object whole for contradictions. Result: 70 LANDED (one of them LANDED
 OTHERWISE), 3 PARTIAL, 0 NOT LANDED; ten new findings, none major. The
 rework share was 2.7 percent (1,222 changed lines over 45,934), so no
-full re-inspection. Pass 2 was residue-scoped by the contract's grant;
-its result is recorded in the closing commit's message.
+full re-inspection. Pass 2 was residue-scoped by the contract's grant:
+one fresh verifier re-judged the four rows pass 1 left open (K-14, K-15
+and the two rows on this document's absence) at the commit that added
+this document — 4 LANDED, 0 PARTIAL, 0 NOT LANDED — and read this
+document against the tree and the ledger. It found six minor errors in
+this document, corrected in the closing commit: the eighth task missing
+from the object's list, this paragraph pointing at a commit message for
+pass 2's result, the K-8 specifics, the mutation survivors' locations,
+the CK-1 subsets' extent and the Retro's count of cut edits.
 
 ## Security-class rows
 
@@ -137,16 +146,19 @@ revision 3.181 to ADR 0001 is the owner's item Q13 (NG-1): T-9, T-10.
 Sentences the object did not change are amendment candidates (NG-2):
 T-5, T-13, T-15. A DDL comment joins task #396's list (NG-6): T-19. The
 reference document's stale enumerations are open tasks #400-#402
-(NG-5): K-8 — the `criteria approve` rows it lacks are named here for
-them. NB-401: the PreToolUse dispatcher's payload scan is the
+(NG-5): K-8 — named here for them: the reference's guard table and
+verb table still describe `criteria check` as running and recording,
+and no row of either names `criteria approve`. NB-401: the PreToolUse dispatcher's payload scan is the
 whole-buffer form, pre-existing; measured at 2.5 s for a 250 KB payload
 on this machine, under the hook's 5-second timeout — a triage
 candidate.
 
 The mutation sweep also left survivors no lens filed as rows: AP02 (the
 record's `O_NOFOLLOW`, race-only), UN08 (`uninstall`'s migration skip),
-P06 (the hook's staged-paths message) and G16, G17, G19 (details of the
-fragment's inline guard) — triage candidates.
+P06 (the hook's staged-paths message), mutants G16 and G17 (the
+fragment's inline guard: its `set -f` and its `unset IFS`) and mutant
+G19 (the session script's clamp of a backslash run) — triage
+candidates. These are mutant names of the sweep, not ledger rows.
 
 ## Residue
 
@@ -222,14 +234,15 @@ the six tasks #462-#467.
 ## Gates
 
 `make gates` exited 0 before every commit of the round; criterion
-scripts and the CK-1 subsets ran before each batch commit; the full
-CK-1 gate ran at `5caf395`.
+scripts ran before each batch commit; the CK-1 subsets of the mutants a
+batch's rows own ran before the commits of B1-B4 (the later batches fix
+no row of the class); the full CK-1 gate ran at `5caf395`.
 
 ## Retro
 
 The restoring-correction route worked as designed: the verifier's first
-pass cut five of twelve drafted edits as unruled, and those became
-owner questions instead of round decisions. Three defects of the
+pass cut six of twelve drafted edits (on five subjects) as unruled,
+and those became owner questions instead of round decisions. Three defects of the
 round's own after-texts reached the tree before a fixer or a gate saw
 them (a quotation not found in its source, a revision bump without its
 history paragraph, a missing approval-path nuance in a test-design
