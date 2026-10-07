@@ -13,18 +13,21 @@ critic round **#461**.
 1. **#462.** §9 stage 5 and the adoption skill move `STATE.md` with
    `git mv` alone, and a fresh adopter's `.selftracked/STATE.md` is not
    yet tracked when stage 5 runs, so the "root" answer fails as written
-   (git exits 128). The ruled cure
-   (`docs/research/2026-10-07-round-461-owner-items-rulings.md`, item 1):
+   (git exits 128,
+   `docs/research/2026-10-07-stage-5-move-of-an-untracked-state-file-options.md:23`).
+   The ruled cure
+   (`docs/research/2026-10-07-round-461-owner-items-rulings.md:37`, item 1):
    `git mv` when git tracks the file, `mv` otherwise, and stop and ask
-   when the destination exists, since a plain `mv` overwrites it.
+   when the destination exists, since a plain `mv` overwrites it (rulings,
+   line 43).
 2. **#472, S-2 and S-7.** §11.4 rebuilds `PATH` from its absolute
    components without saying those are kept, and the PreToolUse member it
    quotes runs the bare `strk` with no guard. The owner accepted both as
-   stated assumptions (rulings, items 11 and 14): §11.4's residue names
-   them, and no guard is added.
+   stated assumptions (rulings, items 11 and 14, lines 147 and 162):
+   §11.4's residue names them, and no guard is added.
 3. **#472, S-8.** §14 and both READMEs present the approval record as the
-   gate without its residual (rulings, item 15): one sentence each says
-   what the record does not guard against.
+   gate without its residual (rulings, item 15, line 165): one sentence
+   each says what the record does not guard against.
 
 ## Inline delta
 
@@ -69,10 +72,11 @@ After:
 ```
   line, else the instance. On "root", move `.selftracked/STATE.md` to
   `STATE.md` (command shown first) and do nothing else: `git mv` when git
-  tracks the file (`git ls-files --error-unmatch .selftracked/STATE.md`
-  exits 0), a plain `mv` otherwise; when the destination already exists,
-  stop and ask instead of moving. A tracker that predates the default and
-  keeps a generated root file is moved into the instance the same way, on
+  tracks the file (`git ls-files --error-unmatch <source>` exits 0), a
+  plain `mv` otherwise; when the destination already exists
+  (`ls -ld <destination>` exits 0, a dangling link included), stop and
+  ask instead of moving. A tracker that predates the default and keeps a
+  generated root file is moved into the instance the same way, on
   "instance". Never leave both: `verify` names the root copy as unread (R1).
 ```
 
@@ -91,7 +95,8 @@ of its own under such a `PATH` is the harness's. The rebuilt `PATH` keeps
 every absolute component in the user's order, so what an absolute directory
 there holds runs as the user's own; and the PreToolUse member quoted above,
 which carries no guard, assumes the user's `PATH` holds no empty, `.` or
-other relative component (amendment
+other relative component: where one is present, a working-directory `strk`
+runs on each `strk` Bash call once correlation is on (amendment
 `round-461-stage-five-move-and-disclosures`, task **#472**).
 ```
 
@@ -109,7 +114,8 @@ After:
   command still runs the repository's code as checked out. The record
   guards against criterion text that arrives committed or imported, not
   against a process, an agent included, that can write under the git
-  directory.
+  common directory or run `criteria add` and `criteria edit`, which
+  approve the runnable text they store.
 ```
 
 ### Edit 5 — `README.md`, "What runs on your machine"
@@ -123,7 +129,7 @@ Before:
 After:
 
 ```
-(`strk criteria approve`; the record lives outside every checkout and guards against criterion text that arrives committed or imported, not against a process, an agent included, that can write under the git directory) |
+(`strk criteria approve`; the record lives outside every checkout and guards against criterion text that arrives committed or imported, not against a process, an agent included, that can write under the git common directory or run `strk criteria add` and `strk criteria edit`, which approve the runnable text they store) |
 ```
 
 ### Edit 6 — `plugin/README.md`, "What runs on your machine"
@@ -174,4 +180,7 @@ accept the `PATH` assumption and name it in half a sentence of §11.4; one
 §11.4 sentence that absolute components are kept; one sentence in §14 and
 both READMEs that the record guards against committed or imported
 criterion text, not against a process, an agent included, that can write
-under the git directory.
+under the git common directory. Edit 3's assumption names every other
+relative component beside the signed empty and `.` ones, because the
+sibling PermissionRequest member's guard (`*::*|*:[!/]*`) refuses exactly
+an empty, a `.` or another relative component.
