@@ -266,12 +266,12 @@ dumps — only git-anchored rows are stable across rounds.
 ## 6. Rehearse against a disposable clone
 
 Never rehearse against the live repository. Keep a disposable local
-clone under a gitignored path, refresh it by pull, and import from
+clone outside the repository, refresh it by pull, and import from
 scratch each round:
 
 ```sh
-git clone --no-local /path/to/project work/local/pilot-client
-cd work/local/pilot-client
+git clone --no-local /path/to/project ../pilot-client
+cd ../pilot-client
 strk init
 strk import --file ../corpus.json --format json --legacy
 strk verify        # the round's gate: 0 violations
@@ -282,7 +282,7 @@ path** — the directory you cloned from, not whatever remote that
 directory pushes to. So a stray push out of a rehearsal clone lands in a
 local repository and publishes nothing; the exposure it does have is
 that the clone holds a full copy of your project's history, which is why
-it lives under a gitignored path and is deleted when the rehearsal ends.
+it is kept outside the repository and is deleted when the rehearsal ends.
 A copy made any other way does not have this property — see section 8.
 
 `--no-local` is doing real work here, and it is not the flag this recipe used
@@ -532,13 +532,15 @@ import story closes**:
 strk criteria add <slug> --text '$ test -f docs/research/<date>-import-fidelity-audit.md'
 ```
 
-`criteria check` executes every criterion whose text starts with `$ `, and
-`epic close` refuses unless it passes for every runnable criterion — so the
-epic cannot be closed while the audit document is absent. Two limits, so you
-do not over-read it: it proves the file **exists** and nothing about what is
-in it, and it only binds an epic *this* tracker closes — an epic that arrived
-already CLOSED through `import` never went through that gate. Your adoption
-epic is created live, so it does.
+`criteria check` executes every criterion whose text starts with `$ ` once
+this machine approved its exact text (`strk criteria approve`; a criterion
+added here is approved as it is stored, one that arrived through `import` or
+`load` is not), and `epic close` refuses unless every runnable criterion is
+approved here and passes — so the epic cannot be closed while the audit
+document is absent. Two limits, so you do not over-read it: it proves the
+file **exists** and nothing about what is in it, and it only binds an epic
+*this* tracker closes — an epic that arrived already CLOSED through `import`
+never went through that gate. Your adoption epic is created live, so it does.
 
 **6. DONE stories carry their evidence, and the residue is counted.** An
 imported DONE story carries a `dod` whenever the source states or implies what

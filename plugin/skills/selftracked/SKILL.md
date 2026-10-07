@@ -58,8 +58,10 @@ section named, not the whole file.
    the verb that records it: a gate string recorded before the result is
    read is a claim in an append-only worklog, repairable only by a
    `--corrects` row.
-5. **At epic end:** `epic close` (it runs the criteria, sweeps the stories,
-   and stamps the close in one transaction).
+5. **At epic end:** `epic close` (it lists every runnable criterion not yet
+   approved on this machine as a blocker — `criteria approve` each first —
+   then runs the approved criteria, sweeps the stories, and stamps the close
+   in one transaction).
 6. **End every session with a bookkeeping commit** — the dump refreshed by
    your last write must reach git, or the next `verify` reports a dirty
    dump. Stage explicitly (`git add .selftracked/dump.sql .selftracked/STATE.md && git
