@@ -29,6 +29,13 @@ case "$1" in
         'but this binary compiles v3 — upgrade strk to 0.2.0 or newer (§8.6 forward-only)"}}' >&2
       exit 2
     fi
+    # STUB_VERIFY_DB_NEWER: the same code for the database-ahead refusal,
+    # whose message names no release.
+    if [ "${STUB_VERIFY_DB_NEWER:-0}" = 1 ]; then
+      echo '{"error":{"code":"needs-newer-binary","message":"the database is schema v9' \
+        'but this binary compiles v3 — upgrade strk (§8.6 forward-only)"}}' >&2
+      exit 2
+    fi
     exit ${STUB_VERIFY_RC:-0} ;;
   gate)
     if [ "$2" = skip-mark ]; then
@@ -200,11 +207,21 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 			[]string{
 				`"needs-newer-binary"`,
 				"upgrade strk to 0.2.0 or newer",
-				"written by a newer strk than this one",
+				"carries a schema newer than this strk",
 				"upgrade strk, then commit",
 				"this strk cannot record the skip",
 			},
 			[]string{"not bypassable as RED"},
+		},
+		{
+			// The same code from the other §8.6 refusal, a database ahead of
+			// the binary: the line above names no dump and no release, so the
+			// hook's message must not claim a dump wrote it.
+			"verify refuses needs-newer-binary for the database",
+			map[string]string{"STUB_VERIFY_DB_NEWER": "1"},
+			true, false, 1,
+			[]string{"carries a schema newer than this strk"},
+			[]string{"the tracked dump was written", "not bypassable as RED"},
 		},
 		{
 			"verify signal death rc=130 (INV-428)",

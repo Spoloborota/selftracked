@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.187 — for owner review.**
+Status: **DRAFT, revision 3.188 — for owner review.**
 
 ## Revision history
 
@@ -2003,7 +2003,11 @@ else the instance; stage 5 moves by `git mv`, R1 reads the resolved path
 and names a marker-carrying root copy beside it, the `pre-commit` stages the path `state` prints
 (`the-state-file-records-its-own-location`, §6.2, §7, §9; epic
 `plugin-implementation`, story S4, task **#423**)
-(rev 3.187) → this revision.
+(rev 3.187) → round 461 hook texts: the generated pre-commit's
+forward-only branch names both refusals, a tracked dump or a database
+(`round-461-hook-texts`, §9; epic `plugin-implementation`, story S4,
+critic round **#461**)
+(rev 3.188) → this revision.
 
 ## Markers and provenance
 
@@ -4571,7 +4575,7 @@ if [ "$rc" = 1 ]; then
   echo "strk: verify RED in the --fast partition — 'strk verify' for details and for the rules this gate skips (serialization; filesystem/git); STRK_SKIP=1 bypasses ONCE (recorded)" >&2; exit 1
 elif [ "$rc" != 0 ]; then
   case $verr in *'"needs-newer-binary"'*)
-    echo "strk: the tracked dump was written by a newer strk than this one (the line above names it) — upgrade strk, then commit; STRK_SKIP=1 commits without the gate, and this strk cannot record the skip" >&2; exit 1 ;;
+    echo "strk: the tracked dump, or this database, carries a schema newer than this strk (the line above names which, and the release when the dump's header carries one) — upgrade strk, then commit; STRK_SKIP=1 commits without the gate, and this strk cannot record the skip" >&2; exit 1 ;;
   esac
   echo "strk: verify did not complete (rc=$rc — interrupted or environment failure) — re-run; not bypassable as RED" >&2; exit 1
 fi
