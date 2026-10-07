@@ -183,4 +183,12 @@ criterion text, not against a process, an agent included, that can write
 under the git common directory. Edit 3's assumption names every other
 relative component beside the signed empty and `.` ones, because the
 sibling PermissionRequest member's guard (`*::*|*:[!/]*`) refuses exactly
-an empty, a `.` or another relative component.
+an empty, a `.` or another relative component. Edits 4-6 also name
+`criteria add` and `criteria edit` beyond the signed text, because
+§6.2's `criteria` row already says they approve the runnable text they
+store and the sentence would otherwise understate the boundary (round
+findings D-1 and S-1); and they say "git common directory" where the
+signed text says "git directory", because the record lives under the
+directory `git rev-parse --git-common-dir` prints (§6.2; `Locate` in
+`internal/approval/approval.go`), which for a linked worktree differs
+from its git directory.
