@@ -85,6 +85,9 @@ func TestGeneratedReadsThePrefixPastBlankLines(t *testing.T) {
 		"empty":               {"", false},
 		"foreign":             {"# t\n\nhand-written\n", false},
 		"marker not a prefix": {"# t\n\n  " + statepath.Marker + "\n", false},
+		"blank first line":    {"\n# t\n\n" + statepath.Marker + "\n", true},
+		"byte order mark":     {"\xef\xbb\xbf# t\n\n" + statepath.Marker + "\n", true},
+		"crlf":                {"# t\r\n\r\n" + statepath.Marker + " x\r\n", true},
 	}
 	for name, c := range cases {
 		path := filepath.Join(root, name)

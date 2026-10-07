@@ -269,7 +269,12 @@ func UpgradeInstruction(since string) string {
 
 // HeaderSince returns the header line's `since` field, or "" when the line
 // carries none (a v1 or v2 header, or a header another writer produced).
-// The version is parsed by HeaderVersion; this reads one more field.
+// The version is parsed by HeaderVersion; this reads one more field. A value
+// that is not shaped as a release — ASCII digits and dots, beginning and
+// ending with a digit, at most sinceMax bytes — reads as no field: the
+// header is a committed file anyone can edit, the value reaches prime's
+// digest and the forward-only refusal, and §8.1 has it name a release and
+// nothing else.
 func HeaderSince(header string) string {
 	rest, ok := strings.CutPrefix(header, "-- selftracked dump ")
 	if !ok {
@@ -277,10 +282,25 @@ func HeaderSince(header string) string {
 	}
 	for f := range strings.FieldsSeq(rest) {
 		if raw, found := strings.CutPrefix(f, SinceField+"="); found {
+			if !releaseShaped(raw) {
+				return ""
+			}
 			return raw
 		}
 	}
 	return ""
+}
+
+// sinceMax bounds the `since` value HeaderSince accepts, in bytes.
+const sinceMax = 32
+
+// releaseShaped reports whether s reads as a release name: non-empty, at
+// most sinceMax bytes, ASCII digits and dots only, a digit at each end.
+func releaseShaped(s string) bool {
+	if len(s) > sinceMax || strings.HasPrefix(s, ".") || strings.HasSuffix(s, ".") {
+		return false
+	}
+	return s != "" && strings.Trim(s, "0123456789.") == ""
 }
 
 // TrackedHeaderSince reads the tracked dump's `since` field under the same

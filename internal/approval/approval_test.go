@@ -111,6 +111,10 @@ func TestReadAndAppend(t *testing.T) {
 	if err != nil || len(set) != 0 {
 		t.Fatalf("absent record: set %v, err %v", set, err)
 	}
+	// A read never creates: neither the record nor its directory.
+	if _, err := os.Lstat(filepath.Dir(path)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a read of an absent record left %s behind (err %v)", filepath.Dir(path), err)
+	}
 	a, err := OpenAppend(path)
 	if err != nil {
 		t.Fatal(err)
@@ -149,6 +153,92 @@ func TestReadAndAppend(t *testing.T) {
 	}
 	if dst.Mode().Perm() != dirMode {
 		t.Fatalf("directory mode %v, want %v", dst.Mode().Perm(), dirMode)
+	}
+}
+
+// TestEveryOpenNarrowsWiderModes (§6.2: "modes narrowed to 0600 and 0700 on
+// every open where the filesystem can"): a directory at 0755 and a record at
+// 0644 are narrowed by a read and, widened again, by an open for append. The
+// modes asserted are the spec's literals, not the package's constants.
+func TestEveryOpenNarrowsWiderModes(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), Dir, File)
+	if err := os.Mkdir(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(Digest("$ true")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	widen := func() {
+		t.Helper()
+		if err := os.Chmod(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(path, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertNarrowed := func(open string) {
+		t.Helper()
+		for p, want := range map[string]os.FileMode{path: 0o600, filepath.Dir(path): 0o700} {
+			st, err := os.Stat(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if st.Mode().Perm() != want {
+				t.Fatalf("after %s: %s mode %v, want %v", open, p, st.Mode().Perm(), want)
+			}
+		}
+	}
+	widen()
+	if _, err := Read(path); err != nil {
+		t.Fatal(err)
+	}
+	assertNarrowed("Read")
+	widen()
+	a, err := OpenAppend(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Close(); err != nil {
+		t.Fatal(err)
+	}
+	assertNarrowed("OpenAppend")
+}
+
+// TestAppendStartsALineAfterAHandEdit: a record whose last line lost its
+// newline — a hand edit, §6.2's one revocation — gets one before the next
+// digest, so both stay whole lines a read matches.
+func TestAppendStartsALineAfterAHandEdit(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), Dir, File)
+	if err := os.Mkdir(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	first, second := Digest("$ true"), Digest("$ echo two")
+	if err := os.WriteFile(path, []byte(first), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a, err := OpenAppend(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Append(second); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Close(); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := first + "\n" + second + "\n"; string(raw) != want {
+		t.Fatalf("record holds %q, want %q", raw, want)
+	}
+	set, err := Read(path)
+	if err != nil || !set[first] || !set[second] || len(set) != 2 {
+		t.Fatalf("set %v, err %v: want exactly the two digests", set, err)
 	}
 }
 

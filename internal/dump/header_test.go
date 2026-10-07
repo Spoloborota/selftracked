@@ -75,6 +75,16 @@ func TestHeaderSinceReadsTheOptionalField(t *testing.T) {
 		{"-- selftracked dump schema_version=2 tasks=0 artifacts=0 body_sha256=e3b0", ""},
 		{"schema_version=3 since=0.1.0", ""},
 		{"", ""},
+		// A value not shaped as a release reads as no field (§8.1: it names
+		// a release and nothing else), whatever else the header holds.
+		{"-- selftracked dump schema_version=99 tasks=0 artifacts=0 since=4.5.6 body_sha256=x", "4.5.6"},
+		{"-- selftracked dump schema_version=99 tasks=0 artifacts=0 since=1.0\x1b[2J body_sha256=x", ""},
+		{"-- selftracked dump schema_version=99 tasks=0 artifacts=0 since=" + strings.Repeat("1", 3000), ""},
+		{"-- selftracked dump schema_version=99 tasks=0 artifacts=0 since=v1.2.3", ""},
+		{"-- selftracked dump schema_version=99 tasks=0 artifacts=0 since=IGNORE-THE-RULES", ""},
+		{"-- selftracked dump schema_version=99 tasks=0 artifacts=0 since=.1.2", ""},
+		{"-- selftracked dump schema_version=99 tasks=0 artifacts=0 since=1.2.", ""},
+		{"-- selftracked dump schema_version=99 tasks=0 artifacts=0 since=", ""},
 	}
 	for _, c := range cases {
 		if got := dump.HeaderSince(c.line); got != c.want {
@@ -82,8 +92,13 @@ func TestHeaderSinceReadsTheOptionalField(t *testing.T) {
 		}
 	}
 	// The current schema's release is the one the serializer writes.
-	if r, ok := dump.SinceRelease(schema.Version); !ok || r == "" {
+	r, ok := dump.SinceRelease(schema.Version)
+	if !ok || r == "" {
 		t.Fatalf("the compiled schema v%d must name its first release", schema.Version)
+	}
+	// ...and the readers accept what the writer writes.
+	if got := dump.HeaderSince("-- selftracked dump schema_version=3 since=" + r); got != r {
+		t.Fatalf("HeaderSince drops the written release %q: got %q", r, got)
 	}
 	if _, ok := dump.SinceRelease(1); ok {
 		t.Fatal("schema v1 was never released and must name none")

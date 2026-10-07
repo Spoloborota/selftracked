@@ -58,8 +58,10 @@ func Unread(dir string) string {
 }
 
 // Generated reports whether the file at path carries the marker: its first
-// non-blank line after the first line begins with Marker. A missing or
-// unreadable file is not generated.
+// non-blank line after the title — the title being the file's first
+// non-blank line — begins with Marker. A leading UTF-8 byte order mark and
+// a line's trailing carriage return are not part of the text read. A
+// missing or unreadable file is not generated.
 func Generated(path string) bool {
 	f, err := os.Open(path) //nolint:gosec // the path is the tracker's own STATE.md, derived from the instance directory
 	if err != nil {
@@ -67,20 +69,28 @@ func Generated(path string) bool {
 	}
 	defer func() { _ = f.Close() }()
 	s := bufio.NewScanner(f)
-	first := true
+	first, titled := true, false
 	for s.Scan() {
-		line := s.Text()
+		line := strings.TrimSuffix(s.Text(), "\r")
 		if first {
+			line = strings.TrimPrefix(line, byteOrderMark)
 			first = false
-			continue
 		}
 		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		if !titled {
+			titled = true
 			continue
 		}
 		return strings.HasPrefix(line, Marker)
 	}
 	return false
 }
+
+// byteOrderMark is the UTF-8 encoding of U+FEFF, which an editor may put
+// before a file's first line.
+const byteOrderMark = "\xef\xbb\xbf"
 
 func rootPath(dir string) string { return filepath.Join(filepath.Dir(dir), File) }
 

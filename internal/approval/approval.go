@@ -12,7 +12,7 @@
 // SHA-256 of the criterion's text bytes. Append-only; no verb revokes.
 //
 // The package resolves, reads and appends. It classifies its own failures
-// into three typed errors the verbs map to §6.1's classes: git that could
+// into two typed errors the verbs map to §6.1's classes: git that could
 // not run or refused (*GitError), and a record that cannot be used as the
 // verb needs it (*RecordError). Policy — who approves what, when the record
 // is consulted — is the verbs' and the specification's.
@@ -141,8 +141,9 @@ type Appender struct {
 	f    *os.File
 }
 
-// OpenAppend opens the record for append, creating the directory and the
-// file on first use and narrowing their modes where the filesystem can.
+// OpenAppend opens the record for append — and for reading, so Append can
+// see its last byte — creating the directory and the file on first use and
+// narrowing their modes where the filesystem can.
 func OpenAppend(path string) (*Appender, error) {
 	dir := filepath.Dir(path)
 	present, err := regularOrAbsent(dir, true)
@@ -158,7 +159,7 @@ func OpenAppend(path string) (*Appender, error) {
 	if _, err := regularOrAbsent(path, false); err != nil {
 		return nil, err
 	}
-	f, err := openRecord(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE)
+	f, err := openRecord(path, os.O_RDWR|os.O_APPEND|os.O_CREATE)
 	if err != nil {
 		return nil, err
 	}
@@ -168,10 +169,21 @@ func OpenAppend(path string) (*Appender, error) {
 
 // Append writes one approval line. The write is one O_APPEND call, whole on
 // a local filesystem and not guaranteed so on a network one (a residual
-// §6.2 states).
+// §6.2 states). A record whose last byte is not a newline — a hand edit, the
+// one way an approval is revoked, can drop the final one — gets that newline
+// in the same write, so the digest before it and this one stay two lines a
+// read matches.
 func (a *Appender) Append(digest string) error {
-	if _, err := a.f.WriteString(digest + "\n"); err != nil {
-		return &RecordError{Path: a.path, Cause: fmt.Sprintf("the approval record %s cannot be appended to: %v", a.path, err)}
+	line := digest + "\n"
+	midLine, err := a.endsMidLine()
+	if err != nil {
+		return err
+	}
+	if midLine {
+		line = "\n" + line
+	}
+	if _, err := a.f.WriteString(line); err != nil {
+		return recordErr(a.path, appendFailed, a.path, err)
 	}
 	return nil
 }
@@ -182,6 +194,27 @@ func (a *Appender) Close() error {
 		return recordErr(a.path, "the approval record %s cannot be closed: %v", a.path, err)
 	}
 	return nil
+}
+
+// appendFailed is the cause of every failure of an append, the read of the
+// record's last byte included.
+const appendFailed = "the approval record %s cannot be appended to: %v"
+
+// endsMidLine reports whether the record's last byte is something other
+// than a newline; an empty record ends no line.
+func (a *Appender) endsMidLine() (bool, error) {
+	st, err := a.f.Stat()
+	if err != nil {
+		return false, recordErr(a.path, appendFailed, a.path, err)
+	}
+	if st.Size() == 0 {
+		return false, nil
+	}
+	var last [1]byte
+	if _, err := a.f.ReadAt(last[:], st.Size()-1); err != nil {
+		return false, recordErr(a.path, appendFailed, a.path, err)
+	}
+	return last[0] != '\n', nil
 }
 
 // recordErr builds a *RecordError whose Cause is the formatted sentence.

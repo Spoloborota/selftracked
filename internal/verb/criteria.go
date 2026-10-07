@@ -297,7 +297,7 @@ func criteriaAdd(e *cli.Env, slug, text, flagName string) error {
 		return []Event{{Entity: epicPrefix + slug, Event: evCriteria, Detail: "add: " + text}}, nil
 	})
 	if err != nil {
-		closeUnused(app)
+		settleFailedWrite(e, app, err, slug, seq, text)
 		return err
 	}
 	approveStored(e, app, slug, seq, text)
@@ -324,6 +324,20 @@ func closeUnused(app *approval.Appender) {
 	if app != nil {
 		_ = app.Close()
 	}
+}
+
+// settleFailedWrite disposes of a door's record handle when Write returned
+// an error. A *postCommitError means the row committed before the tail failed,
+// so the row's line is still written (§6.2: the one step after a commit
+// fails only to stderr) and the tail's error is the door's to return; any
+// other error committed nothing, and the handle is closed unused.
+func settleFailedWrite(e *cli.Env, app *approval.Appender, err error, slug string, seq int64, text string) {
+	var tail *postCommitError
+	if errors.As(err, &tail) {
+		approveStored(e, app, slug, seq, text)
+		return
+	}
+	closeUnused(app)
 }
 
 // lookupCriterion reads one criterion's text, distinguishing a MISSING ROW
@@ -444,7 +458,7 @@ func criteriaEdit(e *cli.Env, slug, seqTok, text, flagName string) error {
 		}}, nil
 	})
 	if err != nil {
-		closeUnused(app)
+		settleFailedWrite(e, app, err, slug, seq, text)
 		return err
 	}
 	approveStored(e, app, slug, seq, text)

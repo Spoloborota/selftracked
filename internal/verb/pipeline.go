@@ -150,9 +150,22 @@ func requireInstance() (string, error) {
 // derived pair behind the printed claim (task #122).
 var errReportOnly = errors.New("report-only: this run records nothing")
 
+// postCommitError is a failure of Write's tail AFTER the transaction has
+// committed: the gate-skip marker's clear or the derived-file regeneration.
+// Its text is the tail's own, unchanged, and it unwraps to the tail's error,
+// so the mapper and every caller see what they saw before; what it adds is
+// the fact that the row is stored, which a door owing a line for a
+// committed row needs (`criteria add` and `edit`'s approval line, §6.2).
+type postCommitError struct{ err error }
+
+func (e *postCommitError) Error() string { return e.err.Error() }
+
+func (e *postCommitError) Unwrap() error { return e.err }
+
 // Write runs one write verb through the full pipeline. mutate runs inside
 // the transaction and returns the events rows to append; everything after
-// the commit is derived-file regeneration.
+// the commit is derived-file regeneration, and a failure there is a
+// *postCommitError.
 func Write(ctx context.Context, mutate func(tx *sql.Tx) ([]Event, error)) error {
 	step("gate")
 	if err := versionGate(ctx); err != nil {
@@ -196,6 +209,15 @@ func Write(ctx context.Context, mutate func(tx *sql.Tx) ([]Event, error)) error 
 		}
 		return err
 	}
+	if err := afterCommit(ctx, db, hadSkip); err != nil {
+		return &postCommitError{err: err}
+	}
+	return nil
+}
+
+// afterCommit is Write's tail once the transaction has committed; Write
+// wraps any failure here as a *postCommitError.
+func afterCommit(ctx context.Context, db *sql.DB, hadSkip bool) error {
 	// Clear the marker only after its event has committed. If this fails the
 	// event is already durable and the next write would re-convert the stale
 	// marker into a duplicate gate-skip row — rare, and the returned error

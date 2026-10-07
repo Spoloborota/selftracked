@@ -1,6 +1,7 @@
 package verb
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Spoloborota/selftracked/internal/approval"
+	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/schema"
 )
 
@@ -252,5 +254,38 @@ func TestALoadedControlByteTextIsApprovableByNoArgv(t *testing.T) {
 	set, err := approval.Read(path)
 	if err != nil || len(set) != 0 {
 		t.Fatalf("record %v, err %v: an approval was written for a text no door accepts", set, err)
+	}
+}
+
+// TestGateApproveStoredReportsAnAppendFailure (§6.2): when the row has
+// committed and its record line cannot be written, the door says so in one
+// stderr line naming the repair, `criteria approve`, and prints nothing to
+// stdout — the exit stays the door's 0. The handle is closed before the
+// append, so the append fails.
+func TestGateApproveStoredReportsAnAppendFailure(t *testing.T) {
+	t.Parallel()
+	app, err := approval.OpenAppend(filepath.Join(t.TempDir(), approval.Dir, approval.File))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	approveStored(&cli.Env{Stdout: &stdout, Stderr: &stderr}, app, "e", 3, "$ true")
+	got := stderr.String()
+	for _, want := range []string{
+		"criterion 3 on epic:e is stored but not approved on this machine",
+		"approve it with `strk criteria approve e 3 --text T`",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("stderr %q does not say %q", got, want)
+		}
+	}
+	if strings.Count(got, "\n") != 1 || !strings.HasSuffix(got, "\n") {
+		t.Errorf("stderr %q is not one line", got)
+	}
+	if stdout.Len() != 0 {
+		t.Errorf("stdout %q, want nothing", stdout.String())
 	}
 }

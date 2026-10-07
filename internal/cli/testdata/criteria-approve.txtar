@@ -11,6 +11,11 @@ exec git init -q
 # --- add approves what this machine types ------------------------------------
 expectexit 0 strk epic create app --goal 'the gate is executable'
 expectexit 0 strk epic activate app
+# A tracker-side refusal creates no record, nor its directory.
+expectexit 1 strk criteria add nosuch --text '$ true'
+stderr '"code":"not-found"'
+! exists .git/selftracked/approved-criteria
+! exists .git/selftracked
 expectexit 0 strk criteria add app --text '$ true'
 # sha256("$ true"), one line, in the common directory; mode narrowed.
 exists .git/selftracked/approved-criteria
@@ -117,6 +122,11 @@ stderr '"code":"record"'
 expectexit 1 strk criteria add imp --text '$ true # behind a link'
 stderr '"code":"record"'
 ! grep 'behind a link' .selftracked/dump.sql
+# An edit to a runnable text is refused the same way; the row keeps its text.
+expectexit 1 strk criteria edit imp 3 --text '$ true # edited past a link'
+stderr '"code":"record"'
+! grep 'edited past a link' .selftracked/dump.sql
+grep 'the owner reviews the import' .selftracked/dump.sql
 # An owner-attested add still passes: it never opens the record.
 expectexit 0 strk criteria add imp --text 'the owner agrees once more'
 # In a close the cause is one blocker line and the list stays complete.
@@ -134,6 +144,11 @@ expectexit 2 strk criteria check imp
 stderr '"code":"git"'
 expectexit 2 strk criteria approve imp 1 --text '$ touch marker-side-effect'
 expectexit 2 strk criteria add imp --text '$ true'
+expectexit 2 strk criteria edit imp 3 --text '$ true # edited without git'
+stderr '"code":"git"'
+! grep 'edited without git' .selftracked/dump.sql
+expectexit 2 strk epic close imp
+stderr '"code":"git"'
 expectexit 0 strk criteria add imp --text 'attested, so no git needed'
 
 -- imported.json --
