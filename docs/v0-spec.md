@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.188 — for owner review.**
+Status: **DRAFT, revision 3.189 — for owner review.**
 
 ## Revision history
 
@@ -2007,7 +2007,12 @@ and names a marker-carrying root copy beside it, the `pre-commit` stages the pat
 forward-only branch names both refusals, a tracked dump or a database
 (`round-461-hook-texts`, §9; epic `plugin-implementation`, story S4,
 critic round **#461**)
-(rev 3.188) → this revision.
+(rev 3.188) → round 461 state and record texts: the plugin-free settings
+file's members, `uninstall` beside `load` and `telemetry`, a root
+`STATE.md` present only with the marker, §11.2's root clause
+(`round-461-state-and-record-texts`, §6.2, §8.6, §11.2, §11.5; epic
+`plugin-implementation`, story S4, critic round **#461**)
+(rev 3.189) → this revision.
 
 ## Markers and provenance
 
@@ -3322,7 +3327,7 @@ predicate's own definition already draws.
 | `state` | `state` | Regenerates `STATE.md` at the location §9's resolver reads (stage 5; amendment `the-state-file-records-its-own-location`), and prints `wrote <path>`, the path relative to the repository root — what the generated `pre-commit` stages (deterministic rendering: fixed sections, fixed ordering, last 10 events; R14 checks it matches the DB). |
 | `log` | `log <ref> [--limit N]` | Events for one entity. **An unknown reference is refused** (amendment `a-trail-reader-refuses-a-reference-that-names-nothing`): the verb resolves the reference against its own owning table — `tasks`, `epics`, `stories`, `artifacts` — before it reads the trail, and refuses the already-shipped `not-found` at exit 1 with nothing on stdout, the message `show` prints for that kind. An **empty trail at exit 0 is reserved for an entity that exists and has no events**, which is a real state: an imported epic that is not terminal, took no worklog rows and took no terminal story rows carries no per-epic events row at all (the `import` row above). The check is **existence, never a count** — an events-count test would refuse exactly that epic. Syntax is still checked first, so a malformed reference keeps its `usage` refusal and never opens the database. |
 | `gate` | `gate skip-mark` | Writes the gitignored `.selftracked/skip-pending` marker (called by the pre-commit skip path; no DB write mid-commit). The next write verb — or `load`, which is what runs after a divergence — converts the marker into a `gate-skip` events row; `verify` (incl. `--fast`, R15) reports a pending marker meanwhile. Honest limit: the marker is per-machine; a skip followed by *nothing* is visible only on the machine that skipped. |
-| `uninstall` | `uninstall [--dry-run]` | The per-clone exit step (amendment `exit-has-a-verb-and-the-trail-keeps-a-prefix`, task **#419**). It first asks git for the work tree's top level (`git rev-parse --show-toplevel`): a directory in no repository, inside `.git` or in a bare repository is git's own refusal, exit 1; git absent → exit 2 (§6.1). It then reads the repository's own `core.hooksPath` (`git config --local --get`) and unsets it (`--local --unset`) when, and only when, the value names `.selftracked/hooks` in any spelling that cleans to it; a value naming anything else is left as it is and reported, with the chained-line instruction, and an unset value is reported as nothing to do. It then lists what is present in this clone — resolved against that top level, so the verb answers the same from any directory of the repository — of what a committed removal and the adopter's own files still hold: `.selftracked/`, `STATE.md` at the root or in the instance, a `.claude/settings.json` that names `strk` or `selftracked`; and it prints the remaining steps: the commit, the plugin's uninstall command, and that the dump's history stays in git. `--dry-run` prints the same report and changes nothing. No database is opened and no event is written; its version gate runs **neither** comparison (§8.6): it opens no database, and a tracked dump newer than this binary must not stop a clone from leaving. `--json`: `{"action":"uninstall","dry_run":B,"hooks_path":"V","unset":B,"present":[P…]}`, `V` the value read or `""` when unset, each `P` one of the strings `.selftracked/`, `STATE.md`, `.selftracked/STATE.md`, `.claude/settings.json (names strk or selftracked)`, in that order. |
+| `uninstall` | `uninstall [--dry-run]` | The per-clone exit step (amendment `exit-has-a-verb-and-the-trail-keeps-a-prefix`, task **#419**). It first asks git for the work tree's top level (`git rev-parse --show-toplevel`): a directory in no repository, inside `.git` or in a bare repository is git's own refusal, exit 1; git absent → exit 2 (§6.1). It then reads the repository's own `core.hooksPath` (`git config --local --get`) and unsets it (`--local --unset`) when, and only when, the value names `.selftracked/hooks` in any spelling that cleans to it; a value naming anything else is left as it is and reported, with the chained-line instruction, and an unset value is reported as nothing to do. It then lists what is present in this clone — resolved against that top level, so the verb answers the same from any directory of the repository — of what a committed removal and the adopter's own files still hold: `.selftracked/`, `STATE.md` in the instance or, carrying the generated marker (§9 stage 5), at the root, a `.claude/settings.json` that names `strk` or `selftracked`; and it prints the remaining steps: the commit, the plugin's uninstall command, and that the dump's history stays in git. `--dry-run` prints the same report and changes nothing. No database is opened and no event is written; its version gate runs **neither** comparison (§8.6): it opens no database, and a tracked dump newer than this binary must not stop a clone from leaving. `--json`: `{"action":"uninstall","dry_run":B,"hooks_path":"V","unset":B,"present":[P…]}`, `V` the value read or `""` when unset, each `P` one of the strings `.selftracked/`, `STATE.md`, `.selftracked/STATE.md`, `.claude/settings.json (names strk or selftracked)`, in that order. |
 
 Deferred verbs (§17): `search` (FTS5), `stats`, `events archive`, `redact`
 (the owner's accepted position, 2026-10-03: v0 has no redaction door, and
@@ -4051,7 +4056,7 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
   BUSY that survives the `busy_timeout` budget exits 2 with a hint that
   another process may be migrating — retry. A persisting mark (a crash
   between commit and rename, or a swap in flight) makes every verb **but
-  `load` and `telemetry`** refuse exit 2 with a retryable message naming
+  `load`, `telemetry` and `uninstall`** refuse exit 2 with a retryable message naming
   `load --force` as the last-resort rebuild — `load`'s gate skips the
   `user_version` comparison so the named recovery stays reachable, and
   `telemetry`'s skips it because none of its subs opens the database
@@ -5369,7 +5374,8 @@ evidence and an events row on a non-terminal epic and regenerates the
 tracked dump and `STATE.md`, and `state` rewrites the tracked `STATE.md` —
 and the text names the verbs that write neither a tracker row nor a tracked
 file. Every session ends with a bookkeeping commit (§8.3, §11.3), whose
-command the text gives with the dump and `STATE.md` staged by path. The
+command the text gives with the dump and `STATE.md` staged by path,
+`STATE.md` at the root instead where the layout stage put it (§9 stage 5). The
 working loop is the skill of §11.3, whose reference carries the verb
 catalog. A test holds the text to this section
 (`TestRuleTextIsHeldToItsSection`): every line of the plugin's
@@ -5607,8 +5613,9 @@ when the command matches `Bash(strk *)` and the gate is not red, runs `strk
 telemetry hook` on the same input and prints its output unchanged — one
 member per Bash matcher, so the two never race; on any fault of the handler
 it prints nothing and exits 0, as §11.4 requires. The plugin-free settings
-file (§9 stage 7) carries one member, its SessionStart hook: no
-correlation member and no gate.
+file (§9 stage 7) carries its SessionStart hook and no gate, and §11.4's
+two correlation members only where stage 7 offered them (correlation on,
+no project-scope plugin).
 
 **Accepted gap, stated here and in the plugin README**: the version gate
 binds only the agent's Bash calls inside a Claude Code session with this

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/statepath"
 )
 
 // gitScratch makes dir a git repository and chdirs the test into it.
@@ -231,8 +232,8 @@ func TestUninstallListsWhatIsPresentHere(t *testing.T) {
 		t.Fatal(err)
 	}
 	for p, body := range map[string]string{
-		stateFile:                                 "# s\n",
-		filepath.Join(instanceDir, stateFile):     "# s\n",
+		stateFile:                                 generatedState,
+		filepath.Join(instanceDir, stateFile):     generatedState,
 		filepath.Join(".claude", "settings.json"): `{"hooks":{"SessionStart":[{"hooks":[{"command":"strk prime"}]}]}}`,
 	} {
 		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
@@ -270,6 +271,41 @@ func TestUninstallListsWhatIsPresentHere(t *testing.T) {
 		if !strings.Contains(js, want) {
 			t.Fatalf("JSON lacks %s:\n%s", want, js)
 		}
+	}
+}
+
+// generatedState is a STATE.md body carrying the generated marker on its
+// first non-blank line after the title, as the renderer writes it.
+const generatedState = "# s\n\n" + statepath.Marker + ".\n"
+
+// TestUninstallListsARootStateFileOnlyWithTheMarker: a root STATE.md without
+// the generated marker is the adopter's own file (§9 stage 5) and is not
+// listed; a copy of the instance's generated file at the root is.
+func TestUninstallListsARootStateFileOnlyWithTheMarker(t *testing.T) {
+	gitScratch(t)
+	if err := os.MkdirAll(instanceDir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(instanceDir, stateFile), []byte(generatedState), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stateFile, []byte("# my own file\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	js, err := runUninstall(t, true, true)
+	if err != nil || !strings.Contains(js, `"present":[".selftracked/",".selftracked/STATE.md"]`) {
+		t.Fatalf("a hand-written root STATE.md: err=%v out=%s", err, js)
+	}
+	body, err := os.ReadFile(filepath.Join(instanceDir, stateFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stateFile, body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	js, err = runUninstall(t, true, true)
+	if err != nil || !strings.Contains(js, `"present":[".selftracked/","STATE.md",".selftracked/STATE.md"]`) {
+		t.Fatalf("a generated root STATE.md: err=%v out=%s", err, js)
 	}
 }
 

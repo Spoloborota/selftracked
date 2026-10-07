@@ -61,8 +61,12 @@ func Unread(dir string) string {
 // non-blank line after the title — the title being the file's first
 // non-blank line — begins with Marker. A leading UTF-8 byte order mark and
 // a line's trailing carriage return are not part of the text read. A
-// missing or unreadable file is not generated.
+// missing or unreadable file, or anything but a regular file (a FIFO is
+// never opened), is not generated.
 func Generated(path string) bool {
+	if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
+		return false
+	}
 	f, err := os.Open(path) //nolint:gosec // the path is the tracker's own STATE.md, derived from the instance directory
 	if err != nil {
 		return false

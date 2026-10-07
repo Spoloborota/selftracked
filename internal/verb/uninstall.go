@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/statepath"
 	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
@@ -127,18 +128,21 @@ func namesGeneratedHooks(value string) bool {
 }
 
 // presentHere lists, in a fixed order, what leaving still has to remove
-// from this clone: the instance, the projection at either location, and a
-// settings file that names the tool — resolved against the work tree's
-// top level, so the answer is the same from any directory of it.
+// from this clone: the instance, the projection at either location (a root
+// STATE.md only when it carries the generated marker, statepath.Generated:
+// a marker-less one is the adopter's own file), and a settings file that
+// names the tool — resolved against the work tree's top level, so the
+// answer is the same from any directory of it.
 func presentHere(root string) []string {
 	out := []string{}
 	if info, err := os.Stat(filepath.Join(root, instanceDir)); err == nil && info.IsDir() {
 		out = append(out, instanceDir+"/")
 	}
-	for _, p := range []string{stateFile, instanceDir + "/" + stateFile} {
-		if _, err := os.Stat(filepath.Join(root, p)); err == nil {
-			out = append(out, p)
-		}
+	if statepath.Generated(filepath.Join(root, stateFile)) {
+		out = append(out, stateFile)
+	}
+	if _, err := os.Stat(filepath.Join(root, instanceDir, stateFile)); err == nil {
+		out = append(out, instanceDir+"/"+stateFile)
 	}
 	if settingsNamesTheTool(filepath.Join(root, ".claude", "settings.json")) {
 		out = append(out, ".claude/settings.json (names strk or selftracked)")

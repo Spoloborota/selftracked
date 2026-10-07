@@ -87,8 +87,14 @@ func TestRuleTextIsHeldToItsSection(t *testing.T) {
 		},
 		{
 			clause: "the bookkeeping commit", section: rule112,
-			line: []string{"End every session with a bookkeeping commit", "git add .selftracked/dump.sql .selftracked/STATE.md"},
-			spec: []string{"Every session ends with a bookkeeping commit", "the dump and `STATE.md` staged by path"},
+			line: []string{
+				"End every session with a bookkeeping commit", "git add .selftracked/dump.sql .selftracked/STATE.md",
+				"at the root instead where the layout stage put it",
+			},
+			spec: []string{
+				"Every session ends with a bookkeeping commit", "the dump and `STATE.md` staged by path",
+				"`STATE.md` at the root instead where the layout stage put it (§9 stage 5)",
+			},
 		},
 		{
 			clause: "the working-loop skill", section: rule112,
