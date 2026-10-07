@@ -12,8 +12,9 @@
 #   2. the shim is fail-open: run with an empty PATH it exits 0, prints nothing
 #      on stdout and exactly one line on stderr naming the adoption skill; it
 #      carries the executable bit; with a fake strk on PATH it hands that strk
-#      every argument, and a copy of it first on PATH as strk exits 0 instead
-#      of running itself (these two run in step 7, beside the fakes);
+#      every argument, and a copy of it first on PATH as strk, the guard
+#      library beside it, exits 0 instead of running itself (these two run in
+#      step 7, beside the fakes);
 #   3. the session-start script with an empty PATH, in a tracked scratch
 #      directory, exits 0 and prints the install line, and so it does with a
 #      PATH that resolves sh and no strk; in an untracked scratch directory it
@@ -60,11 +61,19 @@
 #      dirname, basename and strk planted in the working directory and the
 #      hostile PATH values of step 9 (an absolute bin with the fakes added),
 #      the session script, the dispatcher, the shim and the fragment's
-#      member run none of them and still do their work; every hook command
-#      in hooks.json and the fragment starts /bin/sh; a 600 KB settings file
-#      carrying a strk prime member is scanned and deferred to within 10
-#      seconds; a fake strk whose version line fails the character test
-#      makes the session script print the "reports no version" notice.
+#      member run none of them and still do their work; guard_path leaves
+#      IFS (set or unset) and the noglob flag as it found them and keeps a
+#      component holding a space; under a PATH whose one absolute directory
+#      lacks sed and is followed by a relative one, no planted tool runs; a
+#      guard library that is absent or defines no guard_path makes the
+#      session script and the dispatcher exit 0 silent and the shim print
+#      its one line; with CLAUDE_PLUGIN_ROOT unset the two find the plugin
+#      from a relative or bare $0 with builtins; every hook command in
+#      hooks.json and the fragment starts /bin/sh; a 600 KB settings file
+#      carrying a strk prime member and a 20,000-character line of escaped
+#      quotes is scanned and deferred to within 10 seconds; a fake strk
+#      whose version line fails the character test makes the session script
+#      print the "reports no version" notice.
 #
 # Usage: check-plugin.sh [ROOT]   ROOT defaults to the repository this script
 # ships in; the argument exists for the fixture.
@@ -399,12 +408,14 @@ rm -f "$f/telemetry.in"
 
 # The shim on PATH (item 2): it hands every argument to the strk it finds,
 # and a copy of it first on PATH as strk ends instead of running itself (a
-# watchdog bounds the run, since a shim that runs itself never ends).
+# watchdog bounds the run, since a shim that runs itself never ends). The
+# copy has the guard library beside it, as the plugin ships the two, so it
+# reaches its self-re-entry check rather than its faulty-library exit.
 mkdir -p "$gt/argbin" "$gt/self"
 printf '#!/bin/sh\nprintf "[%%s]" "$@"\n' > "$gt/argbin/strk"; chmod +x "$gt/argbin/strk"
 o=$(PATH=$gt/argbin:/usr/bin:/bin /bin/sh plugin/scripts/strk-shim a 'b c' '' d 2>/dev/null)
 [ "$o" = '[a][b c][][d]' ] || red "the shim must hand every argument to the strk on PATH; got: $o"
-cp plugin/scripts/strk-shim "$gt/self/strk"; chmod +x "$gt/self/strk"
+cp plugin/scripts/strk-shim "$gt/self/strk"; cp plugin/scripts/path-guard.sh "$gt/self/"; chmod +x "$gt/self/strk"
 ( PATH=$gt/self:$gt/argbin:/usr/bin:/bin /bin/sh "$gt/self/strk" x >/dev/null 2>&1 & echo $! > "$gt/sh2.pid"; wait $!; echo $? > "$gt/sh2.rc" ) &
 n=0
 while [ ! -s "$gt/sh2.rc" ] && [ "$n" -lt 10 ]; do sleep 1; n=$((n+1)); done
@@ -491,6 +502,72 @@ for p in "" "." "rel" ".:rel"; do
   case $o in *x0) ;; *) red "the fragment's SessionStart member under PATH=$p must exit 0; got: $(printf '%s' "$o" | tail -c 200)" ;; esac
   [ -z "$(ran)" ] || red "the fragment's SessionStart member under PATH=$p ran a planted tool: $(ran)"
 done
+# guard_path gives back what it borrows: IFS, set (to x) or unset, and the
+# noglob flag, on or off, are as they were before the call, and a PATH
+# component holding a space survives the rebuild whole.
+gp() { # $1 the state set before the call; prints IFS|noglob|PATH after it
+  /bin/sh -c '. "$1"; eval "$2"; PATH="/a b:rel:/c"; guard_path
+    case $- in *f*) f=on ;; *) f=off ;; esac; printf "%s|%s|%s" "${IFS-unset}" "$f" "$PATH"' sh "$root/plugin/scripts/path-guard.sh" "$1"
+}
+o=$(gp 'IFS=x; set -f')
+[ "$o" = "x|on|/a b:/c" ] || red "guard_path must leave IFS set to x and noglob on, as it found them, and keep the PATH component /a b; got: $o"
+o=$(gp 'unset IFS; set +f')
+[ "$o" = "unset|off|/a b:/c" ] || red "guard_path must leave IFS unset and noglob off, as it found them, and keep the PATH component /a b; got: $o"
+# A relative component after the only absolute one: that one is a scratch
+# directory holding every tool the runners call but sed, and rel, where sed
+# is planted, comes last. In the values above that put an empty or relative
+# component after an absolute one, every planted name is found first in an
+# absolute directory, which would hide a guard that keeps such a component;
+# here the planted sed is the only sed on PATH.
+sd=$gt/nosed; mkdir -p "$sd"
+for n in sh grep awk head wc dirname basename cat; do
+  t=$(command -v "$n") || { red "the tool $n was not found to build the sed-less PATH directory"; continue; }
+  printf '#!/bin/sh\nexec "%s" "$@"\n' "$t" > "$sd/$n"; chmod +x "$sd/$n"
+done
+cp "$gt/bin/git" "$gt/bin/strk" "$sd/"
+rm -f "$pg"/ran-*
+o=$(cd "$pg" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$sd:rel STRK_CALLER= /bin/sh "$root/plugin/scripts/session-start.sh" 2>/dev/null; echo "x$?")
+case $o in *"state-line-1"*x0) ;; *) red "session-start under PATH=$sd:rel must still print the state and exit 0; got: $(printf '%s' "$o" | tail -c 200)" ;; esac
+o=$(cd "$pg" && printf '{"tool_name":"Bash","tool_input":{"command":"strk list"}}' | CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$sd:rel /bin/sh "$root/plugin/scripts/pre-tool-use.sh" 2>/dev/null; echo "x$?")
+[ "$o" = "telemetry-outx0" ] || red "the dispatcher under PATH=$sd:rel must still hand a strk command to strk telemetry hook; got: $o"
+[ -z "$(ran)" ] || red "a runner under PATH=$sd:rel, whose one absolute directory lacks sed, ran a planted tool: $(ran)"
+# A guard library that is absent, or that sources cleanly and defines no
+# guard_path, is the plugin's fault: under a hostile PATH the session script
+# and the dispatcher end at once, silent, at exit 0, the shim prints its one
+# stderr line and exits 0, and none of them runs a planted tool.
+for lib in absent noguard; do
+  r=$gt/guardlib-$lib; rm -rf "$r"; cp -R "$root/plugin" "$r"
+  case $lib in
+    absent) rm "$r/scripts/path-guard.sh"; d="an absent guard library" ;;
+    *) printf ':\n' > "$r/scripts/path-guard.sh"; d="a guard library that defines no guard_path" ;;
+  esac
+  rm -f "$pg"/ran-*
+  o=$(cd "$pg" && CLAUDE_PLUGIN_ROOT=$r PATH=".:$gt/bin:/usr/bin:/bin" STRK_CALLER= /bin/sh "$r/scripts/session-start.sh" 2>&1; echo "x$?")
+  [ "$o" = x0 ] || red "session-start with $d must print nothing and exit 0; got: $(printf '%s' "$o" | tail -c 200)"
+  o=$(cd "$pg" && printf '{"tool_name":"Bash","tool_input":{"command":"strk list"}}' | CLAUDE_PLUGIN_ROOT=$r PATH=".:$gt/bin:/usr/bin:/bin" /bin/sh "$r/scripts/pre-tool-use.sh" 2>&1; echo "x$?")
+  [ "$o" = x0 ] || red "the dispatcher with $d must print nothing and exit 0; got: $(printf '%s' "$o" | tail -c 200)"
+  o=$(cd "$pg" && PATH=".:$gt/bin:/usr/bin:/bin" /bin/sh "$r/scripts/strk-shim" --version 2>"$gt/shim.err"; echo "x$?")
+  [ "$o" = x0 ] && [ "$(wc -l < "$gt/shim.err" | tr -d ' ')" = 1 ] || red "the shim with $d must exit 0 with nothing on stdout and one stderr line; got: $o, stderr: $(head -c 200 "$gt/shim.err")"
+  [ -z "$(ran)" ] || red "a runner with $d ran a planted tool: $(ran)"
+done
+# With CLAUDE_PLUGIN_ROOT unset the session script and the dispatcher find
+# the plugin from their own path, ./name or a bare name, with builtins: run
+# from a tracked plugin copy's scripts directory where every tool name is
+# planted and PATH opens with ".", they do their work as with the variable
+# set and run none of the planted tools.
+pl=$pg/pl; rm -rf "$pl"; cp -R "$root/plugin" "$pl"; mkdir -p "$pl/scripts/.selftracked"; plant "$pl/scripts"
+for s in ./session-start.sh session-start.sh; do
+  rm -f "$pg"/ran-*
+  o=$(cd "$pl/scripts" && unset CLAUDE_PLUGIN_ROOT && PATH=".:$gt/bin:/usr/bin:/bin" STRK_CALLER= /bin/sh "$s" 2>/dev/null; echo "x$?")
+  [ "$o" = "$exp_main" ] || red "session-start run as $s with CLAUDE_PLUGIN_ROOT unset must print the rule, then the state, and exit 0; got: $(printf '%s' "$o" | tail -c 200)"
+  [ -z "$(ran)" ] || red "session-start run as $s with CLAUDE_PLUGIN_ROOT unset ran a planted tool: $(ran)"
+done
+for s in ./pre-tool-use.sh pre-tool-use.sh; do
+  rm -f "$pg"/ran-*
+  o=$(cd "$pl/scripts" && unset CLAUDE_PLUGIN_ROOT && printf '{"tool_name":"Bash","tool_input":{"command":"strk list"}}' | PATH=".:$gt/bin:/usr/bin:/bin" /bin/sh "$s" 2>/dev/null; echo "x$?")
+  [ "$o" = "telemetry-outx0" ] || red "the dispatcher run as $s with CLAUDE_PLUGIN_ROOT unset must hand a strk command to strk telemetry hook; got: $o"
+  [ -z "$(ran)" ] || red "the dispatcher run as $s with CLAUDE_PLUGIN_ROOT unset ran a planted tool: $(ran)"
+done
 # every hook command starts /bin/sh
 python3 - <<'PY' || red "every hook command of hooks.json and the fragment must start with /bin/sh"
 import json, sys
@@ -505,8 +582,13 @@ for c in bad:
     print("check-plugin: hook command does not start with /bin/sh:", c[0], c[1], c[2][:60], file=sys.stderr)
 sys.exit(1 if bad else 0)
 PY
+# Besides 12,000 short lines the file holds one line of 20,000 characters, a
+# string of 10,000 escaped quotes: the long line and the run of escaped
+# quotes the scan's own comment names as the inputs it must stay linear in.
 # the settings scan is linear: a 600 KB file carrying the member defers within 10 seconds
-awk 'BEGIN { print "{\"permissions\":{\"allow\":["; for (i = 0; i < 12000; i++) printf "    %s\"Bash(strk show-%d-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx*)\"\n", (i ? "," : ""), i; print "]},\"hooks\":{\"SessionStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"sh -c '"'"'strk prime'"'"'\"}]}]}}" }' > "$pg/.claude/settings.json"
+awk 'BEGIN { print "{\"permissions\":{\"allow\":["; for (i = 0; i < 12000; i++) printf "    %s\"Bash(strk show-%d-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx*)\"\n", (i ? "," : ""), i
+  printf "    ,\"Bash(echo "; for (i = 0; i < 10000; i++) printf "%s", "\\\""; print ")\""
+  print "]},\"hooks\":{\"SessionStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"sh -c '"'"'strk prime'"'"'\"}]}]}}" }' > "$pg/.claude/settings.json"
 [ "$(wc -c < "$pg/.claude/settings.json")" -ge 600000 ] || red "the big settings fixture is smaller than 600 KB: $(wc -c < "$pg/.claude/settings.json")"
 t0=$(date +%s)
 o=$(cd "$pg" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$gt/bin:/usr/bin:/bin STRK_CALLER= /bin/sh "$root/plugin/scripts/session-start.sh" 2>/dev/null; echo "x$?")

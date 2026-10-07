@@ -144,4 +144,49 @@ fresh; python3 - "$tmp/t/plugin/hooks/hooks.json" <<'PY'
 import sys; p = sys.argv[1]; s = open(p).read(); w = '"command": "/bin/sh \\"${CLAUDE_PLUGIN_ROOT}/scripts/pre-tool-use.sh\\""'; assert w in s; open(p, "w").write(s.replace(w, '"command": "sh \\"${CLAUDE_PLUGIN_ROOT}/scripts/pre-tool-use.sh\\""'))
 PY
 expect_red "a hook command opening with bare sh" "does not start with /bin/sh"
+# The notice the session script prints for a version line that fails the
+# character test, reworded where it is written (the gate library).
+fresh; python3 - "$tmp/t/plugin/scripts/version-gate.sh" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read(); w = "strk on PATH reports no version;"; assert w in s; open(p, "w").write(s.replace(w, "strk on PATH reports nothing;"))
+PY
+expect_red "a gate library whose 'reports no version' notice is reworded" "reports no version"
+# The settings scan's timing case: the session script with the earlier form
+# of its scan spliced in, the whole file concatenated into one string and
+# walked with substr(), must cross the case's 10-second bound over the
+# gate's settings file. That form is quadratic on the awk it was measured
+# on, about 0.6 MB crossing the hook's 20-second timeout
+# (docs/research/2026-10-04-round-445-owner-rulings.md, security row 4).
+fresh; python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+a = "if [ -f .claude/settings.json ] && awk '\n"; b = "' .claude/settings.json 2>/dev/null; then\n"
+assert a in s and b in s
+i = s.index(a) + len(a); j = s.index(b, i)
+scan = r'''  { s = s $0 "\n" }
+  END {
+    n = length(s); depth = 0; ss = -1; kv = 0; hk = 0; found = 0
+    for (K = 1; K <= n; K++) {
+      c = substr(s, K, 1)
+      if (c == "\"") {
+        st = K + 1
+        for (K = K + 1; K <= n; K++) {
+          c = substr(s, K, 1)
+          if (c == "\\") K++
+          else if (c == "\"") break
+        }
+        t = substr(s, st, K - st)
+        if (kv) { if (ss >= 0 && pk == "command" && index(t, "strk prime")) found = 1; kv = 0; hk = 0 }
+        else { hk = 1; lk = t }
+      } else if (c == ":") { kv = hk; pk = lk; hk = 0 }
+      else if (c == "{" || c == "[") {
+        if (kv && ss < 0 && pk == "SessionStart") ss = depth
+        depth++; kv = 0; hk = 0
+      } else if (c == "}" || c == "]") { depth--; if (depth == ss) ss = -1; kv = 0; hk = 0 }
+      else if (c != " " && c != "\t" && c != "\n" && c != "\r") { kv = 0; hk = 0 }
+    }
+    exit (found ? 0 : 1)
+  }'''
+open(p, "w").write(s[:i] + scan + s[j:])
+PY
+expect_red "a session script whose settings scan is the earlier quadratic whole-file form" "the scan must be linear"
 echo "check-plugin-fixture: every planted defect was named; identity green"

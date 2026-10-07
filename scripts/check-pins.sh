@@ -12,6 +12,11 @@
 #      copy that is ABSENT fails rather than being skipped: treating a
 #      missing copy as "nothing to compare" would go green on the deletion
 #      this clause exists to catch.
+#   1c. The Claude Code CLI the workflow installs is held to its lockfile:
+#      the version .github/claude-cli/package.json pins equals the one the
+#      lockfile beside it resolves the package to, and the workflow has a
+#      step running `npm ci` with that directory as its working directory.
+#      Either file absent, or no such step, fails.
 #   2. The SQLite driver, once present, is at or above the version below
 #      which RETURNING rows are lost through Exec.
 #   3. The driver and its libc are pinned as a pair, at the versions the
@@ -53,6 +58,36 @@ wf_pin=$(awk -F':' '/^[[:space:]]+GOTOOLCHAIN[[:space:]]*:/{gsub(/[[:space:]]/, 
 if [ "$toolchain" != "$mk_pin" ] || [ "$toolchain" != "$wf_pin" ]; then
   fail "the toolchain pin disagrees across its three copies: $MOD says '$toolchain', $mkf says '$mk_pin', $wfl says '$wf_pin'"
 fi
+
+# 1c. the Claude Code CLI the merge-gating job installs for the plugin gate,
+# resolved from $root as 1b's files are: the version package.json pins, the
+# version the lockfile beside it resolves the package to, and the workflow
+# step that runs `npm ci` in that directory.
+cdir="$root/.github/claude-cli"
+[ -f "$cdir/package.json" ] || fail "$cdir/package.json not found; it holds the pin of the CLI the workflow installs"
+[ -f "$cdir/package-lock.json" ] || fail "$cdir/package-lock.json not found; npm ci installs only what a lockfile names"
+command -v python3 >/dev/null 2>&1 || fail "python3 is not on PATH; this gate cannot read the CLI pin, and a gate that cannot run must not report success"
+python3 - "$cdir/package.json" "$cdir/package-lock.json" <<'PY' || exit 1
+import json, sys
+name = "@anthropic-ai/claude-code"
+try:
+    pin = json.load(open(sys.argv[1]))["devDependencies"][name]
+    got = json.load(open(sys.argv[2]))["packages"]["node_modules/" + name]["version"]
+except Exception as exc:  # noqa: BLE001
+    print(f"check-pins: {name} cannot be read from {sys.argv[1]} and {sys.argv[2]}: {exc!r}", file=sys.stderr)
+    sys.exit(1)
+if pin != got:
+    print(f"check-pins: {sys.argv[1]} pins {name} at {pin!r} but {sys.argv[2]} resolves it to {got!r}", file=sys.stderr)
+    sys.exit(1)
+PY
+awk '
+  /^[[:space:]]*#/ { next }
+  /^[[:space:]]*- / { wd = 0; ci = 0 }
+  /^[[:space:]]*working-directory:[[:space:]]*\.github\/claude-cli[[:space:]]*$/ { wd = 1 }
+  /[[:space:]]npm ci([[:space:]]|$)/ { ci = 1 }
+  wd && ci { found = 1; exit }
+  END { exit (found ? 0 : 1) }' "$wfl" \
+  || fail "$wfl has no step that runs npm ci with working-directory: .github/claude-cli; an install that ignores the lockfile would pass unseen"
 
 # 2 + 3. driver pins, checked only once the driver is actually a dependency.
 # Versions come from `go list -m`, not from parsing go.mod: the file has
