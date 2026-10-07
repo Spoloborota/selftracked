@@ -5,8 +5,8 @@
 the three items the contract reserved (Q6, Q13, Q14), five residue rows
 nominated after its first verification pass, six fork tasks (#462-#467)
 and one architectural risk named at its close (NB-401). The five
-security-class rows are not ruled here: each is signed on its own
-question.
+security-class rows were signed by the owner, each on its own question,
+later the same day (the last section).
 
 **How the answer was reached.** On 2026-10-07 the owner delegated these
 decisions to the session (recorded by meaning: decide the three reserved
@@ -138,3 +138,34 @@ already pays for that round; one task is closed; the size ceiling stays.
     harm from authors trimming toward the ceiling was found. When the
     size gate is built, its commit states that the ceiling binds at the
     applying commit.
+
+## The five security rows
+
+Each was put to the owner as its own question after a blind re-check
+that held; the owner answered each (recorded by meaning).
+
+11. **S-2 (with H-1, T-2, E-4) — the PreToolUse correlation member calls
+    `strk` by its bare name, without the guard its PermissionRequest
+    sibling carries.** The member runs a planted `./strk` only when the
+    user's `PATH` holds `.` or an empty component, correlation is on and
+    the repository is hostile. Signed: accepted as an assumption — the
+    user's `PATH` holds no `.` and no empty component — with no guard
+    added, and §11.4's residue sentence names the assumption (task
+    #472).
+12. **S-5 — the approval record's trust is not tied to the account that
+    wrote it.** A process that can write the git directory can already
+    run code through its hooks, so an owner or mode check closes
+    nothing. Signed: accepted, nothing changes.
+13. **S-6 — a tracker nested in another repository shares that
+    repository's record.** An approval is keyed to a command's text, not
+    to the directory it runs in; the nested layout is rare. Signed: accepted, nothing changes.
+14. **S-7 — the `PATH` guard keeps every absolute component and §11.4
+    does not say so.** Signed: one sentence in §11.4's residue states
+    that absolute components are kept (task #472).
+15. **S-8 (with T-7) — §14 and the two READMEs present the approval
+    record as the gate without its residual.** Signed: one sentence in
+    §14, `README.md` and `plugin/README.md` — the record guards against
+    committed or imported criterion text, not against a process, an
+    agent included, that can write under the git directory (task #472).
+
+Task #472 rides the next batch with #462 and shares its MEDIUM round.
