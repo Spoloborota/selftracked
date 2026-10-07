@@ -72,7 +72,8 @@ var helpEpicClose = cli.Help{
 	Args:    []cli.Arg{{Name: argSlug, Gloss: glossSlug}},
 	Notes: "  The close checks six conditions and refuses with every one that fails:\n" +
 		"  (1) every story DONE or DISSOLVED; (2) each story's last episode terminal;\n" +
-		"  (3) every runnable criterion passes now and every other one is met;\n" +
+		"  (3) every runnable criterion is approved on this machine (strk criteria\n" +
+		"  approve) and passes now, and every other one is met;\n" +
 		"  (4) no open task homed here; (5) every DONE story has a DONE worklog row\n" +
 		"  with commits; (6) at least two stories. A BACKLOG epic never ran: dissolve\n" +
 		"  it instead.\n",

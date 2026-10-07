@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path"
@@ -12,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 // nameUninstall is §6.2's `uninstall`: the per-clone step of leaving
@@ -84,23 +86,28 @@ func uninstallRun(e *cli.Env, dryRun bool) error {
 		return err
 	}
 	rep := uninstallReport{Action: nameUninstall, DryRun: dryRun, HooksPath: value, Present: presentHere(root)}
+	// The value is the adopter's: the text report shows it bounded and with
+	// every line-breaking or invisible rune escaped, so it cannot forge a
+	// report line; the JSON carries it whole.
+	shown := textrules.EscapeInvisible(bounded(value))
 	var line string
 	switch {
 	case !set:
 		line = "core.hooksPath: unset — nothing to do"
 	case namesGeneratedHooks(value):
 		if dryRun {
-			line = "core.hooksPath: " + value + " — would unset"
+			line = "core.hooksPath: " + shown + " — would unset"
 		} else {
 			if err := gitUnsetHooksPath(ctx); err != nil {
 				return err
 			}
 			rep.Unset = true
-			line = "core.hooksPath: " + value + " — unset"
+			line = "core.hooksPath: " + shown + " — unset"
 		}
 	default:
-		line = "core.hooksPath: " + value + " — not the tracker's hooks, left as it is; " +
-			"if the hooks there chain .selftracked/hooks/pre-commit, delete that line by hand"
+		line = "core.hooksPath: " + shown + " — not .selftracked/hooks as written, left as it is; " +
+			"if it names the tracker's hooks by another spelling or the hooks there chain " +
+			".selftracked/hooks/pre-commit, unset it or delete that line by hand"
 	}
 	if e.JSON {
 		return printJSON(e, rep)
@@ -133,14 +140,37 @@ func presentHere(root string) []string {
 			out = append(out, p)
 		}
 	}
-	settings := filepath.Join(root, ".claude", "settings.json")
-	if b, err := os.ReadFile(settings); err == nil { //nolint:gosec // a fixed path under the work tree git named
-		s := string(b)
-		if strings.Contains(s, "strk") || strings.Contains(s, "selftracked") {
-			out = append(out, ".claude/settings.json (names strk or selftracked)")
-		}
+	if settingsNamesTheTool(filepath.Join(root, ".claude", "settings.json")) {
+		out = append(out, ".claude/settings.json (names strk or selftracked)")
 	}
 	return out
+}
+
+// settingsReadMax bounds the settings read (1 MiB): a longer file is judged
+// by its first settingsReadMax bytes.
+const settingsReadMax = 1 << 20
+
+// settingsNamesTheTool reports whether the settings file names strk or
+// selftracked. It reads only a regular file — examined without following a
+// link, so a symbolic link a clone commits at that path (to a FIFO or a
+// device, say), a FIFO or a directory is skipped rather than followed or
+// waited on — and at most settingsReadMax bytes of it.
+func settingsNamesTheTool(settings string) bool {
+	info, err := os.Lstat(settings)
+	if err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	f, err := os.Open(settings) //nolint:gosec // a fixed path under the work tree git named
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	b, err := io.ReadAll(io.LimitReader(f, settingsReadMax))
+	if err != nil {
+		return false
+	}
+	s := string(b)
+	return strings.Contains(s, "strk") || strings.Contains(s, "selftracked")
 }
 
 func joinOrNone(items []string) string {

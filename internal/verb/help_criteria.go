@@ -72,7 +72,7 @@ var helpCriteriaEdit = cli.Help{
 
 var helpCriteriaApprove = cli.Help{
 	Summary: "approve a runnable criterion's text on this machine",
-	Group:   cli.GroupRead,
+	Group:   cli.GroupRepo,
 	Writes:  cli.WritesNo,
 	Args:    criterionPairArgs,
 	Notes: "  A runnable criterion ('$ ' prefix) runs here only once this machine\n" +

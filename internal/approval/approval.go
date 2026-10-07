@@ -42,6 +42,12 @@ const (
 	// File is the record's file name inside Dir.
 	File = "approved-criteria"
 
+	// role is how every message names the record: by its place under the
+	// git common directory, never by the resolved path, which is absolute
+	// in a linked worktree or a submodule and would reach the journal
+	// through the refusal that carries it (§14).
+	role = Dir + "/" + File + " under the git common directory"
+
 	dirMode  fs.FileMode = 0o700
 	fileMode fs.FileMode = 0o600
 )
@@ -71,7 +77,7 @@ func (e *GitError) Unwrap() error { return e.Err }
 // RecordError names why the record cannot be used: a link, a FIFO or
 // anything not a regular file at the record or its directory, or an open
 // that failed. Path is what was examined; Cause is the sentence a refusal
-// carries.
+// carries, which names the record by its role and never carries Path.
 type RecordError struct {
 	Path  string
 	Cause string
@@ -128,7 +134,7 @@ func Read(path string) (map[string]bool, error) {
 		}
 	}
 	if err := sc.Err(); err != nil {
-		return nil, &RecordError{Path: path, Cause: fmt.Sprintf("the approval record %s cannot be read: %v", path, err)}
+		return nil, recordErr(path, "the approval record %s cannot be read: %v", role, bare(err))
 	}
 	return set, nil
 }
@@ -152,7 +158,7 @@ func OpenAppend(path string) (*Appender, error) {
 	}
 	if !present {
 		if err := os.Mkdir(dir, dirMode); err != nil {
-			return nil, recordErr(dir, "the approval record's directory %s cannot be created: %v", dir, err)
+			return nil, recordErr(dir, "the directory of the approval record %s cannot be created: %v", role, bare(err))
 		}
 	}
 	_ = os.Chmod(dir, dirMode) // best effort: "where the filesystem can"
@@ -183,7 +189,7 @@ func (a *Appender) Append(digest string) error {
 		line = "\n" + line
 	}
 	if _, err := a.f.WriteString(line); err != nil {
-		return recordErr(a.path, appendFailed, a.path, err)
+		return recordErr(a.path, appendFailed, role, bare(err))
 	}
 	return nil
 }
@@ -191,7 +197,7 @@ func (a *Appender) Append(digest string) error {
 // Close releases the handle.
 func (a *Appender) Close() error {
 	if err := a.f.Close(); err != nil {
-		return recordErr(a.path, "the approval record %s cannot be closed: %v", a.path, err)
+		return recordErr(a.path, "the approval record %s cannot be closed: %v", role, bare(err))
 	}
 	return nil
 }
@@ -205,14 +211,14 @@ const appendFailed = "the approval record %s cannot be appended to: %v"
 func (a *Appender) endsMidLine() (bool, error) {
 	st, err := a.f.Stat()
 	if err != nil {
-		return false, recordErr(a.path, appendFailed, a.path, err)
+		return false, recordErr(a.path, appendFailed, role, bare(err))
 	}
 	if st.Size() == 0 {
 		return false, nil
 	}
 	var last [1]byte
 	if _, err := a.f.ReadAt(last[:], st.Size()-1); err != nil {
-		return false, recordErr(a.path, appendFailed, a.path, err)
+		return false, recordErr(a.path, appendFailed, role, bare(err))
 	}
 	return last[0] != '\n', nil
 }
@@ -222,27 +228,41 @@ func recordErr(path, format string, args ...any) *RecordError {
 	return &RecordError{Path: path, Cause: fmt.Sprintf(format, args...)}
 }
 
+// bare drops the path an *fs.PathError carries and keeps the operation's own
+// cause, so a sentence built from it names the record by its role alone.
+func bare(err error) error {
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		return pe.Err
+	}
+	return err
+}
+
 // regularOrAbsent reports whether path exists (present) as the kind the
 // record needs — a directory when wantDir, a regular file otherwise —
 // examined WITHOUT following a link, so a symlink at either place is a
 // *RecordError, not a redirection.
 func regularOrAbsent(path string, wantDir bool) (bool, error) {
+	what := "the approval record " + role
+	if wantDir {
+		what = "the directory of the approval record " + role
+	}
 	st, err := os.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
 	if err != nil {
-		return false, recordErr(path, "the approval record's path %s cannot be examined: %v", path, err)
+		return false, recordErr(path, "%s cannot be examined: %v", what, bare(err))
 	}
 	if st.Mode()&fs.ModeSymlink != 0 {
 		return false, recordErr(path,
-			"the approval record's path %s is a symbolic link; the record is a regular file in a regular directory", path)
+			"%s is a symbolic link; the record is a regular file in a regular directory", what)
 	}
 	if wantDir && !st.IsDir() {
-		return false, recordErr(path, "the approval record's directory %s is not a directory", path)
+		return false, recordErr(path, "%s is not a directory", what)
 	}
 	if !wantDir && !st.Mode().IsRegular() {
-		return false, &RecordError{Path: path, Cause: fmt.Sprintf("the approval record %s is not a regular file", path)}
+		return false, &RecordError{Path: path, Cause: what + " is not a regular file"}
 	}
 	return true, nil
 }
@@ -253,12 +273,12 @@ func regularOrAbsent(path string, wantDir bool) (bool, error) {
 func openRecord(path string, flag int) (*os.File, error) {
 	f, err := os.OpenFile(path, flag|syscall.O_NOFOLLOW, fileMode) //nolint:gosec // the record's own path
 	if err != nil {
-		return nil, &RecordError{Path: path, Cause: fmt.Sprintf("the approval record %s cannot be opened: %v", path, err)}
+		return nil, recordErr(path, "the approval record %s cannot be opened: %v", role, bare(err))
 	}
 	st, err := f.Stat()
 	if err != nil || !st.Mode().IsRegular() {
 		_ = f.Close()
-		return nil, &RecordError{Path: path, Cause: fmt.Sprintf("the approval record %s is not a regular file", path)}
+		return nil, &RecordError{Path: path, Cause: fmt.Sprintf("the approval record %s is not a regular file", role)}
 	}
 	return f, nil
 }

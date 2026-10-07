@@ -69,12 +69,152 @@ func TestUninstallUnsetsOnlyTheGeneratedHooksPath(t *testing.T) {
 
 	gitConfig(t, "core.hooksPath", ".githooks")
 	out, err = runUninstall(t, false, false)
-	if err != nil || !strings.Contains(out, "core.hooksPath: .githooks — not the tracker's hooks, left as it is") ||
+	if err != nil ||
+		!strings.Contains(out, "core.hooksPath: .githooks — not .selftracked/hooks as written, left as it is") ||
 		!strings.Contains(out, "delete that line by hand") {
 		t.Fatalf("elsewhere: err=%v out=%q", err, out)
 	}
 	if got := gitConfig(t, "--get", "core.hooksPath"); got != ".githooks" {
 		t.Fatalf("a foreign core.hooksPath was changed to %q", got)
+	}
+}
+
+// TestUninstallUnsetsEverySpellingThatCleansToTheHooks pins the match itself:
+// each spelling that cleans to .selftracked/hooks is unset, and an absolute
+// path to the same directory, which does not clean to it, is left as it is
+// with a line saying it may name the tracker's hooks by another spelling.
+func TestUninstallUnsetsEverySpellingThatCleansToTheHooks(t *testing.T) {
+	gitScratch(t)
+	for _, value := range []string{
+		"./.selftracked/hooks", ".selftracked/hooks/", ".//.selftracked//hooks", "sub/../.selftracked/hooks",
+	} {
+		gitConfig(t, "core.hooksPath", value)
+		out, err := runUninstall(t, false, false)
+		if err != nil || !strings.Contains(out, "core.hooksPath: "+value+" — unset") {
+			t.Fatalf("%q: err=%v out=%q", value, err, out)
+		}
+		if got := gitConfig(t, "--get", "core.hooksPath"); got != "" {
+			t.Fatalf("%q survived the unset as %q", value, got)
+		}
+	}
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	abs := filepath.Join(wd, instanceDir, "hooks")
+	gitConfig(t, "core.hooksPath", abs)
+	out, err := runUninstall(t, false, false)
+	want := "core.hooksPath: " + bounded(abs) + " — not .selftracked/hooks as written, left as it is; " +
+		"if it names the tracker's hooks by another spelling"
+	if err != nil || !strings.Contains(out, want) {
+		t.Fatalf("absolute spelling: err=%v out=%q", err, out)
+	}
+	if got := gitConfig(t, "--get", "core.hooksPath"); got != abs {
+		t.Fatalf("the absolute spelling was changed to %q", got)
+	}
+}
+
+// TestUninstallReadsTheLocalScopeOnly: a core.hooksPath set in the global
+// configuration alone is not this clone's activation — the verb reads, and
+// unsets, the --local scope — so the answer is unset and nothing is done.
+func TestUninstallReadsTheLocalScopeOnly(t *testing.T) {
+	gitScratch(t)
+	global := filepath.Join(t.TempDir(), "gitconfig")
+	if err := os.WriteFile(global, []byte("[core]\n\thooksPath = ./.selftracked/hooks\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", global)
+	if got := gitConfig(t, "--get", "core.hooksPath"); got != "./.selftracked/hooks" {
+		t.Fatalf("control: git does not see the global value, got %q", got)
+	}
+	out, err := runUninstall(t, false, false)
+	if err != nil || !strings.Contains(out, "core.hooksPath: unset — nothing to do") {
+		t.Fatalf("global value only: err=%v out=%q", err, out)
+	}
+	if got := gitConfig(t, "--get", "core.hooksPath"); got != "./.selftracked/hooks" {
+		t.Fatalf("the global value was changed to %q", got)
+	}
+}
+
+// TestUninstallClassesAFailedConfigReadAsGit: only git exiting 1 with nothing
+// on stderr is an unset key; a config read that fails any other way — another
+// exit status, or exit 1 with a complaint — is the git refusal, never "unset".
+// A wrapper first on PATH fails `git config` and hands every other call to git.
+func TestUninstallClassesAFailedConfigReadAsGit(t *testing.T) {
+	gitScratch(t)
+	gitBin, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, failure := range []string{
+		"echo 'fatal: config unreadable' >&2; exit 128",
+		"echo 'error: config unreadable' >&2; exit 1",
+	} {
+		bin := t.TempDir()
+		script := "#!/bin/sh\ncase $1 in config) " + failure + " ;; esac\nexec '" + gitBin + "' \"$@\"\n"
+		if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+		out, err := runUninstall(t, true, false)
+		var coded *cli.CodedError
+		if !errors.As(err, &coded) || coded.Code != codeGit || coded.Status != refusal {
+			t.Fatalf("%s: err=%v out=%q", failure, err, out)
+		}
+	}
+}
+
+// TestUninstallValueForgesNoReportLine: the value is the adopter's; in the
+// text report it is bounded and its newline escaped, so the report stays
+// three lines with one `present here:` line.
+func TestUninstallValueForgesNoReportLine(t *testing.T) {
+	gitScratch(t)
+	gitConfig(t, "core.hooksPath", "evil\npresent here: nothing of the tracker's")
+	out, err := runUninstall(t, true, false)
+	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+	if err != nil || len(lines) != 3 || !strings.HasPrefix(lines[0], `core.hooksPath: evil\u{0A}present here`) ||
+		!strings.HasPrefix(lines[1], "present here: ") || !strings.HasPrefix(lines[2], "still yours: ") {
+		t.Fatalf("err=%v out=%q", err, out)
+	}
+}
+
+// TestUninstallReadsOnlyARegularSettingsFile: the settings file is read only
+// when it is a regular file, and at most settingsReadMax bytes of it — a
+// symbolic link is skipped even when its target names the tool, a longer
+// file counts by its head, and a name past the bound is not read.
+func TestUninstallReadsOnlyARegularSettingsFile(t *testing.T) {
+	gitScratch(t)
+	if err := os.MkdirAll(".claude", 0o750); err != nil {
+		t.Fatal(err)
+	}
+	settings := filepath.Join(".claude", "settings.json")
+	target := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(target, []byte(`{"command":"strk prime"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, settings); err != nil {
+		t.Skipf("symbolic links are unavailable here: %v", err)
+	}
+	const listed = "present here: .claude/settings.json (names strk or selftracked)"
+	out, err := runUninstall(t, true, false)
+	if err != nil || !strings.Contains(out, "present here: nothing of the tracker's") {
+		t.Fatalf("a link to a file naming the tool: err=%v out=%q", err, out)
+	}
+	pad := strings.Repeat("x", settingsReadMax)
+	for body, want := range map[string]string{
+		`{"command":"strk prime","pad":"` + pad + `"}`: listed,
+		`{"pad":"` + pad + `","command":"strk prime"}`: "present here: nothing of the tracker's",
+	} {
+		if err := os.Remove(settings); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(settings, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out, err = runUninstall(t, true, false)
+		if err != nil || !strings.Contains(out, want) {
+			t.Fatalf("a %d-byte file: want %q, err=%v out=%q", len(body), want, err, out)
+		}
 	}
 }
 

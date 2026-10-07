@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 )
@@ -304,9 +305,11 @@ func TestNotARegularFileIsARecordError(t *testing.T) {
 			t.Parallel()
 			p := mk(t)
 			var rerr *RecordError
-			if _, err := Read(p); !errors.As(err, &rerr) {
+			_, err := Read(p)
+			if !errors.As(err, &rerr) {
 				t.Fatalf("Read: err = %v, want *RecordError", err)
 			}
+			assertRoleNotPath(t, err, p)
 			a, err := OpenAppend(p)
 			if a != nil {
 				_ = a.Close()
@@ -314,11 +317,23 @@ func TestNotARegularFileIsARecordError(t *testing.T) {
 			if !errors.As(err, &rerr) {
 				t.Fatalf("OpenAppend: err = %v, want *RecordError", err)
 			}
+			assertRoleNotPath(t, err, p)
 		})
 	}
 	// The symlink's target was never read as approvals.
 	raw, err := os.ReadFile(target)
 	if err != nil || string(raw) != Digest("$ true")+"\n" {
 		t.Fatalf("target changed or unreadable: %q, %v", raw, err)
+	}
+}
+
+// assertRoleNotPath: a refusal names the record by its role under the git
+// common directory and never by the path it examined, which is absolute in
+// a linked worktree and would reach the journal through the refusal (§14).
+func assertRoleNotPath(t *testing.T, err error, path string) {
+	t.Helper()
+	msg := err.Error()
+	if !strings.Contains(msg, role) || strings.Contains(msg, filepath.Dir(filepath.Dir(path))) {
+		t.Fatalf("%q does not name the record by its role alone (examined %s)", msg, path)
 	}
 }

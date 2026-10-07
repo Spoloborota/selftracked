@@ -351,7 +351,9 @@ func runOne(ctx context.Context, tx *sql.Tx, slug string, seq int64, cmd string,
 // marker closed an epic on an owner's word. `criteria add` now refuses
 // that shape at the door (criteriaAdd), so only rows predating the gate —
 // or arriving through `import`, `load` or raw SQL — reach here, and they
-// EXECUTE, their evidence recorded, rather than being attestable.
+// execute only once this machine approved their text (§6.2), their evidence
+// recorded, rather than being attestable; the bare prefix is approvable by
+// no door.
 func runnableCommand(criterion string) (string, bool) {
 	return strings.CutPrefix(criterion, "$ ")
 }

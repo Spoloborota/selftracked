@@ -28,7 +28,7 @@ var helpState = cli.Help{
 	Group:    cli.GroupSession,
 	Writes:   cli.WritesYes,
 	What:     "STATE.md only; no tracker row",
-	Examples: []cli.Example{{Cmd: "strk state", Out: "wrote STATE.md"}},
+	Examples: []cli.Example{{Cmd: "strk state", Out: "wrote .selftracked/STATE.md"}},
 }
 
 var helpGateSkipMark = cli.Help{
