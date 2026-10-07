@@ -95,8 +95,9 @@ of its own under such a `PATH` is the harness's. The rebuilt `PATH` keeps
 every absolute component in the user's order, so what an absolute directory
 there holds runs as the user's own; and the PreToolUse member quoted above,
 which carries no guard, assumes the user's `PATH` holds no empty, `.` or
-other relative component: where one is present, a working-directory `strk`
-runs on each `strk` Bash call once correlation is on (amendment
+other relative component: where one is present and the working directory
+holds a `strk`, that working-directory `strk` runs on each `strk` Bash call
+the member sees (amendment
 `round-461-stage-five-move-and-disclosures`, task **#472**).
 ```
 
@@ -162,11 +163,14 @@ the approval record does not guard against
 
 ## Status
 
-Accepted; not yet applied. Drafted 2026-10-07; size class **full** (adds
-a rule; under the 16,384-byte cap). Review tier per
+Accepted; applied (spec 3.191). Drafted 2026-10-07; size class **full**
+(adds a rule; under the 16,384-byte cap). Review tier per
 `.claude/critic-lenses.md` §0: MEDIUM, class = normative contract text
-(a procedure step and security disclosures); the round's dated outcome
-document is named here when it is written.
+(a procedure step and security disclosures); round held:
+`docs/research/2026-10-07-462-472-critic-round-outcome.md`. After the
+round closed, an independent verifier returned ACCEPTABLE on the text
+before application, one minor taken (Edit 3: a working-directory `strk`
+runs wherever the member is installed, not only once correlation is on).
 
 ## Ratification
 
@@ -187,7 +191,7 @@ empty, a `.` or another relative component. Edit 3 also states the
 consequence of each accepted assumption beyond the signed text (what an
 absolute directory there holds runs as the user's own; and, by round
 finding S-5, a working-directory `strk` runs on each `strk` Bash call
-where a relative component is present), because an assumption stated
+where a relative component is present and such a file exists), because an assumption stated
 without its consequence leaves the reader unable to judge the risk, and
 §11.4's neighbouring sentences already state theirs. Edits 4-6 also name
 `criteria add` and `criteria edit` beyond the signed text, because

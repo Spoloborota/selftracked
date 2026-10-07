@@ -262,11 +262,14 @@ Then two more choices, each shown with its default:
   The file's own location is the record (spec section 9, stage 5): every
   writer, `verify` and the generated pre-commit read `.selftracked/STATE.md`
   when it exists, else a root `STATE.md` carrying the generated marker
-  line, else the instance. On "root", run `git mv .selftracked/STATE.md
-  STATE.md` (command shown first) and nothing else; a tracker that predates
-  the default and keeps a generated root file is moved into the instance
-  the same way, on "instance". Never leave both: `verify` names the root
-  copy as unread (R1).
+  line, else the instance. On "root", move `.selftracked/STATE.md` to
+  `STATE.md` (command shown first) and do nothing else: `git mv` when git
+  tracks the file (`git ls-files --error-unmatch <source>` exits 0), a
+  plain `mv` otherwise; when the destination already exists
+  (`ls -ld <destination>` exits 0, a dangling link included), stop and
+  ask instead of moving. A tracker that predates the default and keeps a
+  generated root file is moved into the instance the same way, on
+  "instance". Never leave both: `verify` names the root copy as unread (R1).
 - **`production_globs`** — which paths count as production for the
   post-commit untraced-commit warning. Show the current value
   (`strk config ls`), suggest globs shaped by the repository's language
