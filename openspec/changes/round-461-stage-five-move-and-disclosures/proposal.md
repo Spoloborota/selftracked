@@ -180,10 +180,16 @@ accept the `PATH` assumption and name it in half a sentence of §11.4; one
 §11.4 sentence that absolute components are kept; one sentence in §14 and
 both READMEs that the record guards against committed or imported
 criterion text, not against a process, an agent included, that can write
-under the git common directory. Edit 3's assumption names every other
-relative component beside the signed empty and `.` ones, because the
-sibling PermissionRequest member's guard (`*::*|*:[!/]*`) refuses exactly
-an empty, a `.` or another relative component. Edits 4-6 also name
+under the git directory. Edit 3's assumption names every other relative
+component beside the signed empty and `.` ones, because the sibling
+PermissionRequest member's guard (`*::*|*:[!/]*`) refuses exactly an
+empty, a `.` or another relative component. Edit 3 also states the
+consequence of each accepted assumption beyond the signed text (what an
+absolute directory there holds runs as the user's own; and, by round
+finding S-5, a working-directory `strk` runs on each `strk` Bash call
+where a relative component is present), because an assumption stated
+without its consequence leaves the reader unable to judge the risk, and
+§11.4's neighbouring sentences already state theirs. Edits 4-6 also name
 `criteria add` and `criteria edit` beyond the signed text, because
 §6.2's `criteria` row already says they approve the runnable text they
 store and the sentence would otherwise understate the boundary (round
