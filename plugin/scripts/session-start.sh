@@ -167,9 +167,13 @@ fi
 # a pointer and the head of the state's first line beat a cut digest.
 # strk's stderr is joined to the state (section 8.6): the migration and
 # re-dump notices go there, and a hook that discarded them made a session
-# start's schema migration invisible. A failed call contributes nothing.
+# start's schema migration invisible. A failed prime contributes nothing; a
+# failed load's stderr — the refusal of a newer dump names the release to
+# upgrade to — is printed after "strk: " ahead of the state-unavailable
+# line, so the coded error object never opens a line of its own.
 nl='
 '
+refused=
 state=$(strk prime 2>&1) || state=
 if [ -z "$state" ]; then
   if loaded=$(strk load 2>&1 >/dev/null); then
@@ -177,9 +181,12 @@ if [ -z "$state" ]; then
     if [ -n "$state" ] && [ -n "$loaded" ]; then
       state=$loaded${nl}$state
     fi
+  else
+    refused=$loaded
   fi
 fi
 if [ -z "$state" ]; then
+  [ -z "$refused" ] || printf 'strk: %s\n' "$refused"
   echo "strk: state unavailable — run strk load (if load refuses a newer dump, upgrade strk); see .selftracked/dump.sql"
   exit 0
 fi

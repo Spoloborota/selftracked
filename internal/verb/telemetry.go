@@ -244,6 +244,8 @@ const correlationRecipe = "" +
 	"be one build, or the flag is refused. Compound commands stay\n" +
 	"uncorrelated. Deny and ask rules see the rewritten text, which shows in\n" +
 	"prompts and denials. Keep one installed copy of the hook.\n" +
+	"A repository that enables the plugin and also commits these two counts each\n" +
+	"permission request twice: keep one or the other.\n" +
 	"STRK_CORRELATION set in a shared project settings file's env only takes\n" +
 	"effect once the folder is trusted.\n" +
 	"Turn the switch off wherever it was turned on: STRK_CORRELATION=1 in\n" +

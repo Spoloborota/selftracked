@@ -167,17 +167,27 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 		// two contracts (the RED one does) pins both, so improving the
 		// wording cannot silently drop half of it.
 		wantStderr []string
+		// No entry may appear in stderr: a branch whose own exit is dropped
+		// falls through to the next branch's message, which this catches.
+		notStderr []string
 	}{
 		// One row per pre-commit branch; INV refs in the function doc above.
-		{"binary missing (INV-426)", nil, false, false, 0, []string{"binary not installed"}},
-		{"skip (INV-427)", map[string]string{"STRK_SKIP": "1"}, true, false, 0, nil},
+		{"binary missing (INV-426)", nil, false, false, 0, []string{"binary not installed"}, nil},
+		{"skip (INV-427)", map[string]string{"STRK_SKIP": "1"}, true, false, 0, nil, nil},
 		{
 			"skip marker write fails (INV-427)",
 			map[string]string{"STRK_SKIP": "1", "STUB_SKIP_FAIL": "1"},
 			true, false, 0,
 			[]string{"could not record skip marker"},
+			nil,
 		},
-		{"verify rc=2 (INV-428)", map[string]string{"STUB_VERIFY_RC": "2"}, true, false, 1, []string{"did not complete"}},
+		{
+			"verify rc=2 (INV-428)",
+			map[string]string{"STUB_VERIFY_RC": "2"},
+			true, false, 1,
+			[]string{"did not complete"},
+			nil,
+		},
 		{
 			// Amendment `schema-migration-is-honest-and-self-describing`
 			// (#412): the forward-only refusal is its own branch — the
@@ -194,12 +204,14 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 				"upgrade strk, then commit",
 				"this strk cannot record the skip",
 			},
+			[]string{"not bypassable as RED"},
 		},
 		{
 			"verify signal death rc=130 (INV-428)",
 			map[string]string{"STUB_VERIFY_RC": "130"},
 			true, false, 1,
 			[]string{"not bypassable as RED"},
+			nil,
 		},
 		{
 			// The message names the partition it ran (amendment
@@ -214,6 +226,7 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 				"the rules this gate skips (serialization; filesystem/git)",
 				"bypasses ONCE",
 			},
+			nil,
 		},
 		{
 			// Amendment `the-hook-refuses-to-overwrite-a-pulled-dump`: the
@@ -230,6 +243,7 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 				"discarding every unsynced local write",
 				"'strk dump' (it discards nothing)",
 			},
+			nil,
 		},
 		{
 			// A divergence check that could not run is not evidence the tree
@@ -238,6 +252,7 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 			map[string]string{"STUB_PRIME_RC": "2"},
 			true, true, 1,
 			[]string{"prime did not complete", "not bypassable as RED"},
+			nil,
 		},
 		{
 			// Crash residue: the sidecar is stale but the tracked dump equals
@@ -249,23 +264,32 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 			map[string]string{"STUB_DIVERGENT": "0"},
 			true, true, 0,
 			[]string{"staged refreshed dump.sql + STATE.md"},
+			nil,
 		},
-		{"dump fails (INV-430)", map[string]string{"STUB_DUMP_RC": "1"}, true, false, 1, []string{"dump refresh FAILED"}},
+		{
+			"dump fails (INV-430)",
+			map[string]string{"STUB_DUMP_RC": "1"},
+			true, false, 1,
+			[]string{"dump refresh FAILED"},
+			nil,
+		},
 		{
 			"state fails (INV-431)",
 			map[string]string{"STUB_STATE_RC": "1"},
 			true, false, 1,
 			[]string{"STATE.md refresh FAILED"},
+			nil,
 		},
 		{
 			"state prints no path (INV-431)",
 			map[string]string{"STUB_STATE_NOPATH": "1"},
 			true, true, 1,
 			[]string{"state printed no path"},
+			nil,
 		},
-		{"git add fails (INV-432)", nil, true, false, 1, []string{"staging dump/STATE.md FAILED"}},
-		{"green + staged echo (INV-432)", nil, true, true, 0, []string{"staged refreshed dump.sql + STATE.md"}},
-		{"stale non-blocking (INV-433)", map[string]string{"STUB_STALE_RC": "1"}, true, true, 0, nil},
+		{"git add fails (INV-432)", nil, true, false, 1, []string{"staging dump/STATE.md FAILED"}, nil},
+		{"green + staged echo (INV-432)", nil, true, true, 0, []string{"staged refreshed dump.sql + STATE.md"}, nil},
+		{"stale non-blocking (INV-433)", map[string]string{"STUB_STALE_RC": "1"}, true, true, 0, nil, nil},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -286,6 +310,11 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 			for _, want := range c.wantStderr {
 				if !strings.Contains(stderr, want) {
 					t.Errorf("stderr missing %q; got: %s", want, stderr)
+				}
+			}
+			for _, unwanted := range c.notStderr {
+				if strings.Contains(stderr, unwanted) {
+					t.Errorf("stderr carries %q; got: %s", unwanted, stderr)
 				}
 			}
 		})

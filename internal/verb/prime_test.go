@@ -988,3 +988,47 @@ func TestPrimeDigestNewerDumpComesFirstWithoutRecoveries(t *testing.T) {
 		t.Fatalf("without a since field the digest must say upgrade strk and name no release:\n%s", buf.String())
 	}
 }
+
+// TestPrimeDigestNewerHeaderReachesTheUpgradeLine drives the upgrade line
+// from a real tracked dump rather than a hand-built payload: the header is
+// rewritten to a newer schema_version and a `since` release (its body_sha256
+// kept), and fillDivergence must carry both values from the header to the
+// digest (§8.6, #412).
+func TestPrimeDigestNewerHeaderReachesTheUpgradeLine(t *testing.T) {
+	const newer, since = 99, "9.9.9"
+	dir := t.TempDir()
+	t.Chdir(dir)
+	seedInstance(t, dir)
+
+	dumpP := filepath.Join(dir, instanceDir, dumpFile)
+	forgeHeaderVersion(t, dumpP, newer)
+	b, err := os.ReadFile(dumpP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	header, body, _ := strings.Cut(string(b), "\n")
+	fields := strings.Fields(header)
+	replaced := false
+	for i, f := range fields {
+		if strings.HasPrefix(f, dump.SinceField+"=") {
+			fields[i] = dump.SinceField + "=" + since
+			replaced = true
+		}
+	}
+	if !replaced || !strings.Contains(header, dump.BodyDigestField+"=") {
+		t.Fatalf("the serialized header carries no since or body digest field: %q", header)
+	}
+	if err := os.WriteFile(dumpP, []byte(strings.Join(fields, " ")+"\n"+body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out := buildFromDB(t, dir)
+	var buf strings.Builder
+	printPrimeDigest(&cli.Env{Stdout: &buf}, &out)
+	want := "dump_requires_newer_binary: the tracked dump is schema_version=" + strconv.Itoa(newer) +
+		" and this strk compiles v" + strconv.Itoa(GateVersion) +
+		" — upgrade strk to " + since + " or newer, the release that introduced this schema\n"
+	if !strings.Contains(buf.String(), want) {
+		t.Fatalf("the digest lacks the upgrade line read from the tracked header, want %q in:\n%s", want, buf.String())
+	}
+}

@@ -68,7 +68,8 @@ stdout 'see .selftracked/dump.sql'
 # puts every coded error on stderr. The member joins stderr to the state it
 # prints (§8.6's notices travel there; amendment
 # `schema-migration-is-honest-and-self-describing`) but prints a call's
-# output only when the call succeeded, so the object never opens the stream.
+# output only when the call succeeded, or a failed load's after `strk: `, so
+# the object never opens the stream.
 # Driven by a direct `prime` rather than by `sessionstart`, so the leg pins
 # where the object goes and not only that the member hid it. Without this leg
 # the brace-free guarantee would hold for the digest only, and not for the
@@ -79,11 +80,11 @@ stderr '"error"'
 ! stdout '\A\{'
 
 # TC-SCAF-60 — the failure branch prints one plain-text line and still exits
-# 0. The gate is live, so no warning rides ahead of it and that line is the
-# whole stream: it opens `strk: state unavailable` and carries the
-# repair hint of the error object it replaced, verbatim. Exit 0 is the
-# assertion and not an incidental — a nonzero SessionStart exit discards
-# stdout and the session sees nothing.
+# 0. The gate is live, so no warning rides ahead of it; only the failed
+# load's own error, after `strk: `, precedes that line, which opens
+# `strk: state unavailable` and carries the repair hint of the error object
+# it replaced, verbatim. Exit 0 is the assertion and not an incidental — a
+# nonzero SessionStart exit discards stdout and the session sees nothing.
 exec git config core.hooksPath .selftracked/hooks
 exec sh -c 'printf "not a valid dump\n" > .selftracked/dump.sql'
 sessionstart
@@ -169,3 +170,38 @@ stdout '\{ship the thing\}'
 rm .selftracked/db.sqlite
 sessionstart
 ! stdout '\A\{'
+
+# The member's load arm, driven through a stub strk first on PATH (the
+# member keeps that absolute component). A fresh clone whose `load` succeeds
+# with a notice on stderr prints the notice ahead of the digest (§8.6's
+# notices travel with the state). A `load` that refuses a newer dump prints
+# its refusal after `strk: `, ahead of the failure line, so the release it
+# names reaches the session and the coded object never opens the stream.
+chmod 0755 stub/strk
+env PATH=$WORK${/}stub${:}$PATH
+sessionstart
+stdout '(?s)strk: stub load notice\nstub digest'
+! stdout 'state unavailable'
+exists stub-loaded
+rm stub-loaded
+cp refuse-flag stub-refuse
+sessionstart
+stdout '(?s)strk: \{"error":\{"code":"needs-newer-binary".*upgrade strk to 0\.2\.0 or newer.*strk: state unavailable'
+! stdout 'stub digest'
+! stdout '\A\{'
+
+-- stub/strk --
+#!/bin/sh
+case $1 in
+prime)
+	[ -f stub-loaded ] || exit 1
+	echo 'stub digest' ;;
+load)
+	if [ -f stub-refuse ]; then
+		echo '{"error":{"code":"needs-newer-binary","message":"the tracked dump is schema_version=4 but this binary compiles v3; upgrade strk to 0.2.0 or newer"}}' >&2
+		exit 2
+	fi
+	echo 'strk: stub load notice' >&2
+	: > stub-loaded ;;
+esac
+-- refuse-flag --

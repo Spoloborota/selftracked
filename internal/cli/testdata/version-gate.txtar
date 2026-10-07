@@ -38,6 +38,12 @@ stdout '"dump_requires_newer_binary":true'
 expectexit 2 strk load --force
 stderr '"code":"needs-newer-binary"'
 
+# gate skip-mark refuses too and leaves no marker: the generated pre-commit's
+# forward-only message says this strk cannot record a STRK_SKIP=1 bypass.
+expectexit 2 strk gate skip-mark
+stderr '"code":"needs-newer-binary"'
+! exists .selftracked/skip-pending
+
 # Restore the real dump: the gate opens and the verbs work again.
 exec cp v1.sql .selftracked/dump.sql
 expectexit 0 strk list

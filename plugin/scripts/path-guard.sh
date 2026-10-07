@@ -17,13 +17,14 @@
 # scripts' fail-open branches for a missing tool apply.
 guard_path() {
   _gp_ifs_set=${IFS+set}; _gp_ifs=${IFS-}
+  case $- in (*f*) _gp_f=1 ;; (*) _gp_f= ;; esac
   IFS=:; set -f
   _gp=
   for _gp_d in ${PATH-}; do
     case $_gp_d in (/*) _gp=$_gp:$_gp_d ;; esac
   done
-  set +f
+  [ -n "$_gp_f" ] || set +f
   if [ -n "$_gp_ifs_set" ]; then IFS=$_gp_ifs; else unset IFS; fi
   PATH=${_gp#:}; [ -n "$PATH" ] || PATH=/dev/null/no-path; export PATH
-  unset _gp _gp_d _gp_ifs _gp_ifs_set
+  unset _gp _gp_d _gp_f _gp_ifs _gp_ifs_set
 }
