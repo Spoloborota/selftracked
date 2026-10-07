@@ -161,6 +161,10 @@ check-binary-name: ## Fail when a tracked file invokes the old binary name as a 
 	./scripts/check-binary-name-fixture.sh
 	./scripts/check-binary-name.sh
 
+.PHONY: check-cross-build
+check-cross-build: ## Fail when strk stops building for Windows (the CI matrix tests its dump there and the README has Windows hooks call it)
+	GOOS=windows $(GO) build -o /dev/null ./cmd/strk
+
 # The fixture first, then the check, for the reason above. This gate holds
 # the SQL section 5 quotes to internal/schema/ddl.sql, the file that calls
 # itself verbatim from it: comments are removed, because the file's are
@@ -207,7 +211,7 @@ probe-gofix: ## Re-prove the undocumented `go fix -diff` exit-code behaviour
 # SessionStart hook run bin/strk off PATH, and a gates run is the
 # natural moment the working binary must match the code it just proved.
 .PHONY: gates
-gates: build vet test lint fix-check vuln check-pins check-copies check-hook-fence check-settings-fence check-schema-fence check-plugin check-binary-name check-doc-links check-test-design test-e2e binaries ## Everything a stage close needs
+gates: build vet test lint fix-check vuln check-pins check-copies check-hook-fence check-settings-fence check-schema-fence check-plugin check-binary-name check-cross-build check-doc-links check-test-design test-e2e binaries ## Everything a stage close needs
 
 .PHONY: clean
 clean: ## Remove build output

@@ -30,7 +30,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 )
 
 // errNoDirectory is git answering with an empty line, which no repository does.
@@ -267,11 +266,11 @@ func regularOrAbsent(path string, wantDir bool) (bool, error) {
 	return true, nil
 }
 
-// openRecord opens the record with O_NOFOLLOW and re-checks the open
-// handle is a regular file: the Lstat before it is advisory, the handle is
-// what the verb uses.
+// openRecord opens the record with O_NOFOLLOW where the platform has it
+// (noFollow) and re-checks the open handle is a regular file: the Lstat
+// before it is advisory, the handle is what the verb uses.
 func openRecord(path string, flag int) (*os.File, error) {
-	f, err := os.OpenFile(path, flag|syscall.O_NOFOLLOW, fileMode) //nolint:gosec // the record's own path
+	f, err := os.OpenFile(path, flag|noFollow, fileMode) //nolint:gosec // the record's own path
 	if err != nil {
 		return nil, recordErr(path, "the approval record %s cannot be opened: %v", role, bare(err))
 	}
