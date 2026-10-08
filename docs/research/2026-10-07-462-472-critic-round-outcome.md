@@ -67,6 +67,9 @@ from it. It passed after B2 and again after B3. The recount also printed
 judgment; that tag is a classification and not a recurring mistake, so
 no gate was built and the decision is left to the owner.
 
+Owner's ruling, 2026-10-08: no gate is built for `security-pii`; the
+tag stays a classification.
+
 ## Verification
 
 Pass 1, one fresh `sonnet` verifier over all 13 upheld rows with a full
