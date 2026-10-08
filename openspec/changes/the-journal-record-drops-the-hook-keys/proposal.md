@@ -216,8 +216,9 @@ lines removed, `--x-corr` no longer a flag
 
 Drafted 2026-10-08; size class **full**; review tier **FULL**, the
 pack's one round. Pack order: 2 of 3; Edit 9's Before is the history
-line pack member 1 leaves. Not yet accepted: the text waits for the
-owner's ratification.
+line pack member 1 leaves. Accepted 2026-10-08 on the
+ratification below; applied as revision 3.193 by the commit that carries
+the pack and its code; the round is not yet held.
 
 ## Ratification
 
@@ -227,3 +228,6 @@ hook. Beyond the ruling, this text decides: `record_shape` moves to 4,
 so a reader tells a record that could carry the hook keys from one that
 cannot; a typed `--x-corr` is refused as any unknown flag is, since the
 working contract no longer names it.
+
+The owner ratified the pack's text and the decisions beyond the
+ruling stated above as drafted, 2026-10-08, by meaning.

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -70,39 +69,17 @@ func TelemetryVerb() cli.Verb {
 				return telemetryTail(e, since, verbFilter, limit)
 			},
 		},
-		{
-			Name: subCorrelation, Arity: 1, Usage: "telemetry correlation on|off [--json]",
-			Help: helpTelemetryCorrelation,
-			Run:  func(e *cli.Env, pos []string, _ *flag.FlagSet) error { return telemetryCorrelation(e, pos[0]) },
-		},
-		{
-			// §11.4's own handler: never typed by hand, so it declares its own
-			// arity like every other sub, but its Usage names the settings
-			// command that invokes it rather than a caller's own syntax. The
-			// registry still adds --json to its FlagSet like every sub's, but
-			// Usage omits "[--json]": §11.4 fixes the hook's own protocol
-			// answer, so a caller-set --json has nothing to change.
-			// NoJournal marks this invocation as §6.1's one named exception
-			// (§11.4): journalling it too would double every correlated call.
-			Name: subHook, Arity: 0, Usage: "telemetry hook", Help: helpTelemetryHook, NoJournal: true,
-			Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error { return telemetryHook(e) },
-		},
 	}}
 }
 
 // nameTelemetry is the family's one spelling, named by the registration and
 // by every refusal below. subPath is the same for the `path` sub, whose
-// name is also the key its --json document answers under, and
-// subCorrelation for §11.4's switch sub, whose name is also the status
-// key and the action its --json documents answer with. stateOff is both
-// the `off` sub and the correlation switch's off state; subHook is §11.4's
-// handler.
+// name is also the key its --json document answers under, and stateOff for
+// the `off` sub.
 const (
-	nameTelemetry  = "telemetry"
-	subPath        = "path"
-	subCorrelation = "correlation"
-	subHook        = "hook"
-	stateOff       = "off"
+	nameTelemetry = "telemetry"
+	subPath       = "path"
+	stateOff      = "off"
 )
 
 // requireJournalHome is the family's shared refusal, `gate skip-mark`'s
@@ -134,39 +111,25 @@ func telemetryStatus(e *cli.Env) error {
 	enabled := reason == telemetry.ReasonNone
 	writable := telemetry.Probe()
 	capped := telemetry.Capped()
-	correlation := telemetry.CorrelationStatus()
 	corr := telemetry.TodayCorrelationSummary()
-	observed := telemetry.ObserverCount()
 	warn := traceCoverageLost(enabled, corr)
 	if e.JSON {
 		doc := map[string]any{
 			"enabled": enabled, "disabled_by": reason, "writable": writable, "capped": capped,
-			subPath: telemetry.Dir(), subCorrelation: correlation,
-			"corr_today": corr.HasCorr, "claude_without_corr": corr.ClaudeWithoutCorr,
+			subPath:        telemetry.Dir(),
 			"claude_total": corr.ClaudeTotal, "claude_without_trace": corr.ClaudeWithoutTrace,
-			"permission_requests_correlated": observed,
 		}
 		if warn {
 			doc["trace_warning"] = traceWarning
-		}
-		if observed > 0 {
-			doc["remedy"] = observerRemedy
 		}
 
 		return printJSON(e, doc)
 	}
 	_, _ = fmt.Fprintf(e.Stdout,
-		"enabled: %t\ndisabled_by: %s\nwritable: %t\ncapped: %t\npath: %s\n"+
-			"correlation: %s\ncorr_today: %t\nclaude_without_corr: %d/%d\nclaude_without_trace: %d/%d\n",
-		enabled, reason, writable, capped, telemetry.Dir(),
-		correlation, corr.HasCorr, corr.ClaudeWithoutCorr, corr.ClaudeTotal,
-		corr.ClaudeWithoutTrace, corr.ClaudeTotal)
+		"enabled: %t\ndisabled_by: %s\nwritable: %t\ncapped: %t\npath: %s\nclaude_without_trace: %d/%d\n",
+		enabled, reason, writable, capped, telemetry.Dir(), corr.ClaudeWithoutTrace, corr.ClaudeTotal)
 	if warn {
 		_, _ = fmt.Fprintf(e.Stdout, "trace_warning: %s\n", traceWarning)
-	}
-	_, _ = fmt.Fprintf(e.Stdout, "permission_requests_correlated: %d\n", observed)
-	if observed > 0 {
-		_, _ = fmt.Fprintf(e.Stdout, "remedy: %s\n", observerRemedy)
 	}
 
 	return nil
@@ -186,88 +149,6 @@ func traceCoverageLost(enabled bool, s telemetry.CorrelationSummary) bool {
 // traceWarning is the line §6.2 prints beside a lost trace context.
 const traceWarning = "this call carries a trace context but none of today's caller=claude records does; " +
 	"the binary on PATH may predate it, or the variable is cleared before strk runs"
-
-// observerRemedy is §6.2's "the remedy beside a non-zero count": what the
-// count measures — a PermissionRequest prompted by an exact allow rule that
-// stopped matching once the hook rewrote the command (§11.4) — and the two
-// ways to stop it growing, printed only when the count is not zero.
-const observerRemedy = "telemetry clear resets the counter; a wildcard allow rule (Bash(strk *) or " +
-	"Bash(strk <verb> *)) stops the prompts an exact rule now misses; turn the switch off at its own " +
-	"source (STRK_CORRELATION, or telemetry correlation off for this repository's marker) to stop " +
-	"correlating"
-
-// telemetryCorrelation sets or removes §11.4's own marker (never
-// STRK_CORRELATION, which this binary never sets), and on `on` prints the
-// recipe the section names: what a rewritten call does to an exact versus a
-// wildcard allow rule, and where to turn the switch off again.
-func telemetryCorrelation(e *cli.Env, state string) error {
-	if err := requireJournalHome(); err != nil {
-		return err
-	}
-	switch state {
-	case "on":
-		if err := telemetry.TurnCorrelationOn(); err != nil {
-			return fmt.Errorf("telemetry correlation on: %w", err)
-		}
-		if e.JSON {
-			return printJSON(e, map[string]string{jsonActionKey: subCorrelation, nameState: "on", "recipe": correlationRecipe})
-		}
-		_, _ = fmt.Fprintln(e.Stdout, "correlation: on")
-		// The recipe carries a literal %s (the quoted members); writing it
-		// keeps go vet's printf check quiet, where Fprint would not.
-		_, _ = io.WriteString(e.Stdout, correlationRecipe)
-
-		return nil
-	case stateOff:
-		if err := telemetry.TurnCorrelationOff(); err != nil {
-			return fmt.Errorf("telemetry correlation off: %w", err)
-		}
-		if e.JSON {
-			return printJSON(e, map[string]string{jsonActionKey: subCorrelation, nameState: stateOff})
-		}
-		_, _ = fmt.Fprintln(e.Stdout, "correlation: off")
-
-		return nil
-	}
-
-	return cli.Usage("telemetry correlation: %q is neither \"on\" nor \"off\"", state)
-}
-
-// correlationRecipe is §11.4's printed recipe (`telemetry correlation on`):
-// what a rewritten call does to Claude Code's own permission rules, the
-// build-match caveat, and how to turn the switch off again wherever it was
-// turned on.
-const correlationRecipe = "" +
-	"An exact allow rule (e.g. Bash(strk list)) stops matching a rewritten\n" +
-	"call and prompts, or refuses in print mode; Bash(strk *) and\n" +
-	"Bash(strk <verb> *) keep matching. The hook's and the shell's strk must\n" +
-	"be one build, or the flag is refused. Compound commands stay\n" +
-	"uncorrelated. Deny and ask rules see the rewritten text, which shows in\n" +
-	"prompts and denials. Keep one installed copy of the hook.\n" +
-	"A repository that enables the plugin and also commits these two counts each\n" +
-	"permission request twice: keep one or the other.\n" +
-	"STRK_CORRELATION set in a shared project settings file's env only takes\n" +
-	"effect once the folder is trusted.\n" +
-	"Turn the switch off wherever it was turned on: STRK_CORRELATION=1 in\n" +
-	"the environment it was exported for, or `telemetry correlation off` in\n" +
-	"this repository if the marker was used here.\n" +
-	"A repository without the plugin carries no correlation member until it\n" +
-	"commits these two, exactly as the specification's section 11.4 quotes\n" +
-	"them (amendment execution-paths-disclosed-and-correlation-members-on-demand):\n" +
-	correlationMembers
-
-// correlationMembers is §11.4's quoted object, the two members a plugin-free
-// repository commits itself when it turns correlation on; the adoption
-// skill's stage 7 offers exactly this text. Kept byte for byte with the
-// specification's quote, which TestCorrelationRecipePrintsTheMembers reads.
-const correlationMembers = "" +
-	"{\"hooks\": {\"PreToolUse\": [{\"matcher\": \"Bash\", \"hooks\": [{\"type\": \"command\", \"if\": \"Bash(strk *)\"" +
-	", \"timeout\": 5, \"command\": \"/bin/sh -c 'o=$(strk telemetry hook 2>/dev/null) && printf %s \\\"$o\\\"" +
-	"; exit 0'\"}]}]," + "\n" +
-	"  \"PermissionRequest\": [{\"matcher\": \"Bash\", \"hooks\": [{\"type\": \"command\", \"if\": \"Bash(strk *)\", " +
-	"\"timeout\": 5, \"command\": \"/bin/sh -c 'case :$PATH: in *::*|*:[!/]*) exit 0;; esac; o=$(strk tele" +
-	"metry hook 2>/dev/null) && printf %s \\\"$o\\\"; exit 0'\"}]}]}}" + "\n" +
-	""
 
 // telemetrySwitch sets the persisted switch. It states the state it leaves
 // behind rather than what it changed: `telemetry off` twice is not an

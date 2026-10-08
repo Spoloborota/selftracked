@@ -53,8 +53,6 @@ func markerPath() string { return filepath.Join(Dir(), offMarkerName) }
 // markerPresent counts any entry under the marker's name, read without
 // following a link: an off switch fails toward silence, so a directory, a
 // link or a link to nothing there turns the journal off.
-// correlationMarkerPresent, an on switch, demands a regular file for the
-// same reason.
 func markerPresent() bool {
 	_, err := os.Lstat(markerPath())
 
@@ -80,71 +78,6 @@ func TurnOff() error {
 func TurnOn() error {
 	if err := os.Remove(markerPath()); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("remove the off marker: %w", err)
-	}
-
-	return nil
-}
-
-// envCorrelation is the per-machine variable §11.4's switch reads (amendment
-// the-journal-record-carries-correlation): exactly "1" turns correlation on;
-// any other value, including unset, is off. It is deliberately not part of
-// detect.go's env allowlist — it is a feature switch, not a
-// caller-fact the record's `env` group states.
-const envCorrelation = "STRK_CORRELATION"
-
-// CorrelationEnabled is §11.4's switch, gating both hooks the amendment
-// names: STRK_CORRELATION exactly "1" in the environment, or the marker
-// `telemetry correlation on` persists in the journal directory — OR'd, per
-// machine or per repository respectively. Any §6.1 off switch silences it
-// too: a journal a caller switched off must silence every hook it gates,
-// this one included.
-func CorrelationEnabled() bool {
-	if !Enabled() {
-		return false
-	}
-	if os.Getenv(envCorrelation) == "1" {
-		return true
-	}
-
-	return correlationMarkerPresent()
-}
-
-// correlationMarkerPath is the persisted switch `telemetry correlation on`
-// writes, inside the same journal directory as the off marker, so it needs
-// no second gitignore line and no template change.
-func correlationMarkerPath() string { return filepath.Join(Dir(), correlationMarkerName) }
-
-// correlationMarkerPresent reads the marker without following a link, as
-// ObserverCount reads the counter beside it: only a regular file under the
-// marker's name is the switch, so a link planted there — to any file at
-// all — never turns correlation on.
-func correlationMarkerPresent() bool {
-	fi, err := os.Lstat(correlationMarkerPath())
-
-	return err == nil && fi.Mode().IsRegular()
-}
-
-// TurnCorrelationOn writes the marker, creating the journal directory if
-// this tracker has never written a record — mirroring TurnOff's own
-// bootstrap.
-func TurnCorrelationOn() error {
-	if err := os.MkdirAll(Dir(), dirMode); err != nil {
-		return fmt.Errorf("journal directory: %w", err)
-	}
-	if err := writeJournal(correlationMarkerPath(), nil); err != nil {
-		return fmt.Errorf("write the correlation marker: %w", err)
-	}
-
-	return nil
-}
-
-// TurnCorrelationOff removes only the marker — never STRK_CORRELATION, which
-// this binary does not set, and never the journal-wide off switch, which
-// TurnOff/TurnOn already own. An absent marker is not an error, for the same
-// reason TurnOn treats one that way.
-func TurnCorrelationOff() error {
-	if err := os.Remove(correlationMarkerPath()); err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("remove the correlation marker: %w", err)
 	}
 
 	return nil

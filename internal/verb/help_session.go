@@ -47,13 +47,10 @@ var helpTelemetryStatus = cli.Help{
 	Summary: "whether the journal is on, writable and capped",
 	Group:   cli.GroupJournal,
 	Writes:  cli.WritesNo,
-	Notes: "  Prints enabled, disabled_by, writable, capped and path, then the correlation\n" +
-		"  switch (on (env), on (marker) or off), corr_today, claude_without_corr,\n" +
-		"  claude_without_trace and permission_requests_correlated, one per line; a\n" +
-		"  trace_warning line follows claude_without_trace when the journal is on,\n" +
-		"  this call carries a trace context, today's file holds caller=claude\n" +
-		"  records and none of them carries one, and a remedy line follows a\n" +
-		"  non-zero count.\n",
+	Notes: "  Prints enabled, disabled_by, writable, capped, path and\n" +
+		"  claude_without_trace, one per line; a trace_warning line follows when\n" +
+		"  the journal is on, this call carries a trace context, today's file holds\n" +
+		"  caller=claude records and none of them carries one.\n",
 	Examples: []cli.Example{
 		{Cmd: "strk telemetry status"},
 		{Cmd: "strk telemetry status --json"},
@@ -102,29 +99,4 @@ var helpTelemetryTail = cli.Help{
 		{Cmd: "strk telemetry tail --since 2026-09-01 --verb prime --limit 5"},
 		{Cmd: "strk telemetry tail --json"},
 	},
-}
-
-var helpTelemetryCorrelation = cli.Help{
-	Summary: "turn the correlation marker on or off",
-	Group:   cli.GroupJournal,
-	Writes:  cli.WritesNo,
-	Args:    []cli.Arg{{Name: "on|off", Gloss: "the marker state to leave behind"}},
-	Notes: "  `on` prints the recipe: what a rewritten call does to Claude Code's own\n" +
-		"  exact and wildcard permission rules, and where the switch is turned off\n" +
-		"  again. The marker lives beside the off switch, inside the journal\n" +
-		"  directory; `telemetry clear` keeps it, as it keeps `off`'s own marker.\n",
-	Examples: []cli.Example{
-		{Cmd: "strk telemetry correlation on", Out: "correlation: on"},
-		{Cmd: "strk telemetry correlation off", Out: "correlation: off"},
-	},
-}
-
-var helpTelemetryHook = cli.Help{
-	Summary: "the PreToolUse/PermissionRequest handler",
-	Group:   cli.GroupJournal,
-	Writes:  cli.WritesNo,
-	Notes: "  Reads one Claude Code hook payload on stdin and answers on stdout,\n" +
-		"  exiting 0 on every fault. The plugin wires it to both hooks (a\n" +
-		"  repository's own settings may too); it is never invoked by hand.\n",
-	Examples: []cli.Example{{Cmd: "strk telemetry hook"}},
 }

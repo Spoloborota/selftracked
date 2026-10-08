@@ -1,9 +1,8 @@
 #!/bin/sh
 # PreToolUse dispatcher of the selftracked plugin, one member per Bash call
-# (specification sections 11.4 and 11.5): the version gate first, then, on a
-# green gate and a strk command, section 11.4's correlation handler on the
-# same input. Exit 2 refuses the call and shows stderr to the agent; every
-# other path exits 0 and refuses nothing — an internal fault included.
+# (specification section 11.5): the version gate. Exit 2 refuses the call
+# and shows stderr to the agent; every other path exits 0 and refuses
+# nothing — an internal fault included.
 set -u
 # The plugin directory, resolved with builtins: nothing external may run
 # before the PATH guard (section 11.4).
@@ -129,18 +128,4 @@ SEGS
     ;;
 esac
 
-# Every state but red — green, unstamped, and absent (which keeps the found
-# binary's path when the pin is unreadable): section 11.4's handler, only at
-# the tracked root itself (strk runs only there), only for a strk command,
-# its first word ended by a blank as the shell ends it, and only when the
-# shell's strk is the binary (it checks that itself).
-[ -d .selftracked ] || exit 0
-# Only the strk the gate resolved is run, by its path (the function below):
-# the bare name would follow an empty or relative PATH component into the
-# working directory.
-[ -n "$GATE_PATH" ] || exit 0
-strk() { "$GATE_PATH" "$@"; }
-case $cmd in
-  strk[[:blank:]]*|strk) o=$(printf '%s' "$payload" | strk telemetry hook 2>/dev/null) && printf %s "$o" ;;
-esac
 exit 0

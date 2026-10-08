@@ -64,10 +64,6 @@ func clip(s string) string {
 // invocation is journalled at ERROR like any other exit-2 run.
 func Run(r *Registry, e *Env, args []string) (status int) { //nolint:nonamedreturns // the recover frame rewrites it
 	telemetry.ResetPublished()
-	// §11.4's hidden --x-corr is stripped before anything else sees args, so
-	// it never reaches cmd.argv's pre-clip copy below, verb/subverb
-	// resolution, or any sub's own FlagSet.
-	args, xc := extractXCorr(r, args)
 	rec := telemetry.Begin()
 	rec.Argv = clipAll(args)
 	// The dispatcher installs the absent sentinel before any verb runs, so
@@ -83,7 +79,7 @@ func Run(r *Registry, e *Env, args []string) (status int) { //nolint:nonamedretu
 		}
 		closeRecord(e, rec, status, code, message)
 	}()
-	status, code, message = runOnce(r, e, args, rec, xc)
+	status, code, message = runOnce(r, e, args, rec)
 
 	return status
 }
@@ -91,12 +87,9 @@ func Run(r *Registry, e *Env, args []string) (status int) { //nolint:nonamedretu
 // runOnce is Run's body: one dispatch, and the §6.1 outcome triple the
 // envelope and the journal both read. It is split out so the recover frame
 // above wraps a single call rather than the parsing itself.
-func runOnce(r *Registry, e *Env, args []string, rec *telemetry.Record, xc xCorrArg) (int, string, string) {
+func runOnce(r *Registry, e *Env, args []string, rec *telemetry.Record) (int, string, string) {
 	e.registry = r
-	err := judgeXCorr(r, args, rec, xc)
-	if err == nil {
-		err = dispatch(r, e, args, rec)
-	}
+	err := dispatch(r, e, args, rec)
 	if err == nil {
 		return 0, "", ""
 	}
@@ -121,12 +114,6 @@ func runOnce(r *Registry, e *Env, args []string, rec *telemetry.Record, xc xCorr
 // reports one. The two write markers come from the commit and the file
 // writes that happened, never from a verb's declaration.
 func closeRecord(e *Env, rec *telemetry.Record, status int, code, message string) {
-	// §6.1's one named exception (Sub.NoJournal): `telemetry hook` runs once
-	// per correlated call, and journalling that run too would double every
-	// one of them.
-	if rec.NoJournal {
-		return
-	}
 	state, touched := telemetry.Published()
 	if e.State != nil {
 		state = e.State
@@ -194,7 +181,6 @@ func dispatch(r *Registry, e *Env, args []string, rec *telemetry.Record) error {
 		return answered(rec, done, err)
 	}
 	rec.Sub = sub.Name
-	rec.NoJournal = sub.NoJournal
 	pos, remainder, done, err := splitPositionals(e, verb, sub, rest)
 	if done || err != nil {
 		return answered(rec, done, err)

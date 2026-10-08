@@ -84,13 +84,12 @@ func sample() *Record {
 }
 
 // TestRecordCarriesTheEightGroups is §6.1's shape: one wide record, the
-// `record_shape` scalar naming shape 3, eight groups — `corr` among them
-// once a hook injected an id — and nothing outside them but slog's own
-// framing.
+// `record_shape` scalar naming shape 4, eight groups — `corr` among them
+// once a trace context was inherited — and nothing outside them but slog's
+// own framing.
 func TestRecordCarriesTheEightGroups(t *testing.T) {
-	t.Setenv(envTraceparent, "")
+	t.Setenv(envTraceparent, "00-"+rawTraceID+"-"+rawSpanID+"-01")
 	r := sample()
-	r.Corr.Call = digest12("a-tool-use-id")
 	doc := decode(t, marshal(r))
 	for _, group := range []string{"inv", "sess", "caller", "corr", "cmd", "result", "state", "env"} {
 		if _, ok := doc[group]; !ok {
@@ -101,8 +100,8 @@ func TestRecordCarriesTheEightGroups(t *testing.T) {
 	if err := json.Unmarshal(doc["record_shape"], &shape); err != nil {
 		t.Fatalf("the record carries no integer record_shape: %v", err)
 	}
-	if shape != 3 {
-		t.Fatalf("record_shape = %d; want 3", shape)
+	if shape != 4 {
+		t.Fatalf("record_shape = %d; want 4", shape)
 	}
 	// slog's own framing keys are the only others admitted: a ninth group
 	// would be a field nobody declared.
@@ -547,30 +546,20 @@ func TestRecordCarriesNeitherTheSaltNorAnAbsolutePath(t *testing.T) {
 	t.Setenv(envClaudeSess, "a-session-id-nobody-may-read")
 	t.Setenv(envTraceparent, "00-"+rawTraceID+"-"+rawSpanID+"-01")
 
-	// §11.4's `telemetry hook` is what digests a raw id, and the dispatcher's
-	// parser refuses anything but a digest; by the time Close is reached,
-	// Corr already carries the digest, so this plants that digest, never the
-	// raw form, and checks it lands unchanged — a raw id never reaches the
-	// command in the first place.
-	const rawCorrID = "a-raw-tool-use-id-nobody-may-read"
 	r := sample()
-	r.Corr.Call = digest12(rawCorrID)
 	r.Close(1, "constraint", "#1 → DONE needs a closing note")
 
 	got := records(t)
 	if len(got) != 1 {
 		t.Fatalf("want one record, got %d", len(got))
 	}
-	for _, forbidden := range []string{salt, dir, "a-session-id-nobody-may-read", rawCorrID, rawTraceID, rawSpanID} {
+	for _, forbidden := range []string{salt, dir, "a-session-id-nobody-may-read", rawTraceID, rawSpanID} {
 		if strings.Contains(got[0], forbidden) {
 			t.Fatalf("the record carries %q:\n%s", forbidden, got[0])
 		}
 	}
 	if !strings.Contains(got[0], filepath.Base(dir)) {
 		t.Fatalf("the record carries no repository basename:\n%s", got[0])
-	}
-	if !strings.Contains(got[0], digest12(rawCorrID)) {
-		t.Fatalf("the record carries no digest of the injected correlation id:\n%s", got[0])
 	}
 	if !strings.Contains(got[0], digest12(rawSpanID)) {
 		t.Fatalf("the record carries no digest of the inherited span id:\n%s", got[0])
@@ -608,127 +597,12 @@ func TestDigestIfSaltedNeverCreatesTheSalt(t *testing.T) {
 	}
 }
 
-// TestCorrGroupIsPresentOnlyWithAnInjectedID is §11.4's `corr`: absent when
-// no hook injected an id, and — once one is — present with only the keys
-// that were actually given, each holding exactly the digest `telemetry
-// hook` already computed, never re-digested here.
-func TestCorrGroupIsPresentOnlyWithAnInjectedID(t *testing.T) {
+// TestCorrGroupIsAbsentWithoutATraceContext is §6.1's `corr`: absent when
+// the invocation inherited no trace context, its only source.
+func TestCorrGroupIsAbsentWithoutATraceContext(t *testing.T) {
 	t.Setenv(envTraceparent, "")
-	r := sample()
-	if _, ok := decode(t, marshal(r))["corr"]; ok {
-		t.Fatal("the corr group is present with no injected id")
-	}
-
-	r.Corr.Call = digest12("raw-call-id")
-	r.Corr.Turn = digest12("raw-turn-id")
-	corr := groupOf(t, r, "corr")
-	if len(corr) != 2 {
-		t.Fatalf("corr = %v; want exactly call and turn", corr)
-	}
-	var call string
-	if err := json.Unmarshal(corr["call"], &call); err != nil || call != digest12("raw-call-id") {
-		t.Fatalf("corr.call = %s; want the digest the parser already computed, unchanged", corr["call"])
-	}
-	if _, ok := corr["agent"]; ok {
-		t.Fatal("corr.agent is present without an injected agent id — the main-loop case")
-	}
-}
-
-// TestCorrGroupPresentOnRoleAlone is §11.4's presence rule: a valid
-// `--x-corr` that carried only `role` still produces the group, not just an
-// invocation that gave one of `call`/`turn`/`agent`.
-func TestCorrGroupPresentOnRoleAlone(t *testing.T) {
-	t.Setenv(envTraceparent, "")
-	r := sample()
-	r.Corr.Role = "Explore"
-	corr := groupOf(t, r, "corr")
-	if len(corr) != 1 {
-		t.Fatalf("corr = %v; want exactly role", corr)
-	}
-	var role string
-	if err := json.Unmarshal(corr["role"], &role); err != nil || role != "Explore" {
-		t.Fatalf("corr.role = %s; want %q", corr["role"], "Explore")
-	}
-}
-
-// TestCorrelationSwitch is §11.4's switch: STRK_CORRELATION=1 or the
-// persisted marker turn correlation on, OR'd, and any §6.1 off switch
-// silences it too.
-func TestCorrelationSwitch(t *testing.T) {
-	tracker(t)
-	if CorrelationEnabled() {
-		t.Fatal("correlation reports enabled with neither the variable nor the marker set")
-	}
-
-	t.Setenv(envCorrelation, "1")
-	if !CorrelationEnabled() {
-		t.Fatal("STRK_CORRELATION=1 did not enable correlation")
-	}
-	t.Setenv(envCorrelation, "")
-	if CorrelationEnabled() {
-		t.Fatal("correlation stayed enabled after the variable was unset")
-	}
-
-	if err := TurnCorrelationOn(); err != nil {
-		t.Fatal(err)
-	}
-	if !CorrelationEnabled() {
-		t.Fatal("the persisted marker did not enable correlation")
-	}
-
-	if err := TurnOff(); err != nil {
-		t.Fatal(err)
-	}
-	if CorrelationEnabled() {
-		t.Fatal("the journal-wide off switch did not silence correlation")
-	}
-	if err := TurnOn(); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := TurnCorrelationOff(); err != nil {
-		t.Fatal(err)
-	}
-	if CorrelationEnabled() {
-		t.Fatal("telemetry correlation off did not remove the marker")
-	}
-}
-
-// TestDataFilesListsTheObserverCounter: `telemetry clear` deletes the
-// PermissionRequest observer's own counter file exactly as it deletes every
-// other piece of journal data — unlike the off markers, which persist.
-func TestDataFilesListsTheObserverCounter(t *testing.T) {
-	tracker(t)
-	if err := os.MkdirAll(Dir(), dirMode); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(ObserverCounterPath(), []byte("1"), fileMode); err != nil {
-		t.Fatal(err)
-	}
-
-	files, err := DataFiles()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Contains(files, ObserverCounterPath()) {
-		t.Fatalf("DataFiles = %v; want the observer counter listed", files)
-	}
-}
-
-// TestIncrementObserverCountCreatesNothingWithoutATracker is write's own
-// "no tracker here means no journal here" rule, held against the observer
-// counter too: a directory with no `.selftracked` gets no journal directory
-// created under it just because a PermissionRequest was observed there.
-func TestIncrementObserverCountCreatesNothingWithoutATracker(t *testing.T) {
-	t.Chdir(t.TempDir())
-
-	IncrementObserverCount()
-
-	if _, err := os.Stat(instanceDirName); !os.IsNotExist(err) {
-		t.Fatalf("stat %s: %v; want the tracker directory absent", instanceDirName, err)
-	}
-	if ObserverCount() != 0 {
-		t.Fatalf("ObserverCount = %d; want 0 with no tracker here", ObserverCount())
+	if _, ok := decode(t, marshal(sample()))["corr"]; ok {
+		t.Fatal("the corr group is present with no trace context")
 	}
 }
 
@@ -1460,9 +1334,9 @@ func TestParseTraceparent(t *testing.T) {
 }
 
 // TestCorrCarriesTheTraceContext is §6.1's `corr.trace` and `corr.span`: the
-// digests of a valid TRACEPARENT's ids beside any `--x-corr` key, absent for
-// a rejected value, and `env` stating the variable's presence either way, so
-// a rejected value shows as present with no span.
+// digests of a valid TRACEPARENT's ids, absent for a rejected value, and
+// `env` stating the variable's presence either way, so a rejected value
+// shows as present with no span.
 func TestCorrCarriesTheTraceContext(t *testing.T) {
 	valid := "00-" + rawTraceID + "-" + rawSpanID + "-01"
 	for _, tc := range []struct {
@@ -1477,19 +1351,18 @@ func TestCorrCarriesTheTraceContext(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(envTraceparent, tc.value)
 			r := sample()
-			r.Corr.Role = "Explore"
-			corr := groupOf(t, r, "corr")
-			var span, trace string
-			_ = json.Unmarshal(corr["span"], &span)
-			_ = json.Unmarshal(corr["trace"], &trace)
-			if tc.wantSpan && (span != digest12(rawSpanID) || trace != digest12(rawTraceID)) {
-				t.Fatalf("corr = %v; want the digests of the trace and span ids", corr)
-			}
-			if !tc.wantSpan && (corr["span"] != nil || corr["trace"] != nil) {
-				t.Fatalf("corr = %v; want no trace context", corr)
-			}
-			if _, ok := corr["role"]; !ok {
-				t.Fatalf("corr = %v; the --x-corr key was lost beside the trace context", corr)
+			if !tc.wantSpan {
+				if _, ok := decode(t, marshal(r))["corr"]; ok {
+					t.Fatal("corr is present without a valid trace context")
+				}
+			} else {
+				corr := groupOf(t, r, "corr")
+				var span, trace string
+				_ = json.Unmarshal(corr["span"], &span)
+				_ = json.Unmarshal(corr["trace"], &trace)
+				if span != digest12(rawSpanID) || trace != digest12(rawTraceID) {
+					t.Fatalf("corr = %v; want the digests of the trace and span ids", corr)
+				}
 			}
 			var present bool
 			if err := json.Unmarshal(groupOf(t, r, "env")[envTraceparent], &present); err != nil || present != tc.wantPresence {
@@ -1500,8 +1373,8 @@ func TestCorrCarriesTheTraceContext(t *testing.T) {
 }
 
 // TestCorrIsPresentOnTheTraceContextAlone is §6.1's presence rule read the
-// other way: an invocation no hook rewrote still carries `corr` once it
-// inherited a valid trace context, with the two trace keys only.
+// other way: an invocation carries `corr` once it inherited a valid trace
+// context, with the two trace keys only.
 func TestCorrIsPresentOnTheTraceContextAlone(t *testing.T) {
 	t.Setenv(envTraceparent, "00-"+rawTraceID+"-"+rawSpanID+"-01")
 	corr := groupOf(t, sample(), "corr")
@@ -1523,7 +1396,6 @@ func TestTheSummaryReadsTheRecordTheWriterWrites(t *testing.T) {
 	t.Setenv(envClaudeCode, "1")
 	t.Setenv(envTraceparent, "00-"+rawTraceID+"-"+rawSpanID+"-01")
 	r := sample()
-	r.Corr.Call = digest12("a-tool-use-id")
 	added := `{"caller":{"kind":"claude"},"corr":{"call":"aaaaaaaaaaaa","depth":2,"hops":[1]}}` + "\n"
 	if err := os.MkdirAll(Dir(), dirMode); err != nil {
 		t.Fatal(err)
@@ -1531,7 +1403,7 @@ func TestTheSummaryReadsTheRecordTheWriterWrites(t *testing.T) {
 	plant(t, dayPath(now().UTC()), string(marshal(r))+added)
 
 	got := TodayCorrelationSummary()
-	want := CorrelationSummary{HasCorr: true, ClaudeTotal: 2, ClaudeWithoutCorr: 0, ClaudeWithoutTrace: 1}
+	want := CorrelationSummary{ClaudeTotal: 2, ClaudeWithoutTrace: 1}
 	if got != want {
 		t.Fatalf("summary = %+v; want %+v", got, want)
 	}

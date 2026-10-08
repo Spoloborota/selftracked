@@ -32,22 +32,6 @@ const (
 	offMarkerName  = "off"
 	pruneStampName = ".pruned"
 
-	// correlationMarkerName is the persisted switch `telemetry correlation
-	// on` writes (§11.4, amendment the-journal-record-carries-correlation).
-	// Like offMarkerName it is never one of DataFiles' entries — it names
-	// neither a day, the prune stamp, the close lock nor a temporary — so
-	// `telemetry clear` never removes a caller's own switch.
-	correlationMarkerName = "correlation-on"
-
-	// observerCounterName is the PermissionRequest observer's own counter
-	// file (§11.4's rewrite-detection hook): unlike the markers above,
-	// `telemetry clear` deletes it exactly as it deletes every other piece
-	// of journal data — two installed copies count twice, because the file
-	// is exactly this: one counter with no coordination beyond it. The
-	// counting itself lives outside this package; this only names where it
-	// persists.
-	observerCounterName = "permission-observer-count"
-
 	// dirMode and fileMode are the tracker's own owner-only posture: the
 	// journal must never be readable more widely than the database it
 	// describes. Every journal file is created 0600 whatever the directory's
@@ -121,11 +105,6 @@ const CloseLockName = closeLockName
 // can be printed to a caller (§14 forbids an absolute path on this surface)
 // and resolved against the working directory like the tracker itself.
 func Dir() string { return filepath.Join(instanceDirName, journalDirName) }
-
-// ObserverCounterPath is the PermissionRequest observer's counter file's
-// path, exported so the observer hook (outside this package) and
-// `telemetry clear` agree on where it lives.
-func ObserverCounterPath() string { return filepath.Join(Dir(), observerCounterName) }
 
 // now is the package's one clock, a variable so a test can pin the day a
 // close or a record sees.
@@ -728,9 +707,8 @@ func UnderCloseLock(fn func() error) error {
 
 // DataFiles lists the journal's DATA — day files, their gzipped
 // predecessors, the claims, temporaries and close lock a close leaves
-// behind, the prune stamp, and §11.4's PermissionRequest observer counter
-// — as relative paths, name-ordered. The off marker and §11.4's
-// correlation marker are deliberately not among them: `telemetry clear`
+// behind, and the prune stamp — as relative paths, name-ordered. The off
+// marker is deliberately not among them: `telemetry clear`
 // deletes what the journal recorded, never a switch a caller set (a clear
 // that silently re-enabled the writer would be the worst kind of surprise).
 func DataFiles() ([]string, error) {
@@ -746,7 +724,7 @@ func DataFiles() ([]string, error) {
 	for _, e := range entries {
 		name := e.Name()
 		_, ok := anyDay(name)
-		if !ok && name != pruneStampName && name != closeLockName && name != observerCounterName &&
+		if !ok && name != pruneStampName && name != closeLockName &&
 			!strings.HasPrefix(name, tmpPrefix) {
 			continue
 		}

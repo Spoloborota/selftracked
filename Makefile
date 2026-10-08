@@ -141,11 +141,11 @@ check-hook-fence: ## Fail when section 9's verbatim pre-commit block differs fro
 # spec-fence step's JSON sibling: the specification quotes a FRAGMENT of the
 # plugin's hooks.json with its own indentation, so there is no byte comparison
 # to make and the decoded members are what the copies share: section 11.1's
-# SessionStart command, section 11.4's hooks.PermissionRequest and section
-# 11.5's hooks.PreToolUse. The fixture synthesizes its own scratch tree — no tracked file is
-# read, written or diffed, and the gate itself writes no file at all.
+# SessionStart command and section 11.5's hooks.PreToolUse. The fixture
+# synthesizes its own scratch tree — no tracked file is read, written or
+# diffed, and the gate itself writes no file at all.
 .PHONY: check-settings-fence
-check-settings-fence: ## Fail when a hook member section 11.1, 11.4 or 11.5 quotes differs from the plugin's copy
+check-settings-fence: ## Fail when a hook member section 11.1 or 11.5 quotes differs from the plugin's copy
 	./scripts/check-settings-fence-fixture.sh
 	python3 scripts/check-settings-fence.py
 

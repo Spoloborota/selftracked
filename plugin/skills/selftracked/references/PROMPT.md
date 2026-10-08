@@ -54,11 +54,6 @@ Any script or hook that runs `strk` on an agent's behalf sets
 STRK_CALLER` at its head — so the invocation journal (spec §6.1) records
 that traffic as `hook` and not as the agent's.
 
-Never type `--x-corr` yourself: when correlation is on, the correlation
-hook (spec §11.4) inserts that hidden flag into your `strk` commands, and
-no agent supplies it. If a refused call's text shows that rewrite, report
-it — do not retry.
-
 ## The working loop
 
 **Start every session with `prime`** — the session-start read: active
@@ -316,9 +311,7 @@ The catalog, with signatures:
   · `telemetry status` · `telemetry on` · `telemetry off` ·
   `telemetry path` · `telemetry clear` ·
   `telemetry tail [--since REF] [--verb V] [--limit N]` (prints other
-  invocations' typed values, refused ones included) ·
-  `telemetry correlation on|off` · `telemetry hook` (the correlation
-  hook's own handler, never typed by hand) · `init [--force]` ·
+  invocations' typed values, refused ones included) · `init [--force]` ·
   `uninstall [--dry-run]` (the per-clone step of leaving: unsets this
   clone's `core.hooksPath` only when it names `.selftracked/hooks`, lists
   what a commit still has to remove; the dry run changes nothing).

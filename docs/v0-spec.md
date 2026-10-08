@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.191 — for owner review.**
+Status: **DRAFT, revision 3.194 — for owner review.**
 
 ## Revision history
 
@@ -2024,7 +2024,24 @@ unguarded PreToolUse member's assumption; §14 and both READMEs say what
 the approval record does not guard against
 (`round-461-stage-five-move-and-disclosures`, §9, §11.4, §14; epic
 `plugin-implementation`, story S4, tasks **#462** and **#472**)
-(rev 3.191) → this revision.
+(rev 3.191) → the correlation hook retires: §11.4 keeps only the hook
+commands' `PATH` rule, its correlation members, rewrite, flag and recipe
+removed; §11.1's member list and §11.5's dispatcher lose the handler
+(`the-correlation-hook-retires`, §11.1, §11.4, §11.5; epic `telemetry`,
+story S10, tasks **#377** and **#481**)
+(rev 3.192) → the journal
+record drops the hook keys: `corr` holds the trace context alone,
+`record_shape` 4, the `hook` and `correlation` subs and their status
+lines removed, `--x-corr` no longer a flag
+(`the-journal-record-drops-the-hook-keys`, §6.1, §6.2, §8.6, §9; epic
+`telemetry`, story S10, task **#481**)
+(rev 3.193) → the
+fence and the disclosures drop the correlation members: stage 7 offers
+none, §14 discloses none, §16's settings fence compares two rows, §17's
+`userConfig` deferral removed
+(`the-fence-and-the-disclosures-drop-the-correlation-members`, §9, §14,
+§16, §17; epic `telemetry`, story S10, task **#481**)
+(rev 3.194) → this revision.
 
 ## Markers and provenance
 
@@ -2894,8 +2911,7 @@ CREATE VIEW v_backlog AS
   read like readers. `strk help <verb> [<sub>]` and `strk <verb> [<sub>]
   --help` print that sub's **page**, byte-identical: summary, write
   marker, the §6.2 signature, each positional, every flag its FlagSet
-  declares with its description (`--json` included) except §11.4's
-  hidden `--x-corr`, at least one
+  declares with its description (`--json` included), at least one
   example, and the exit-code key; a form dispatched on a keyword positional
   prints one synopsis per form. `strk help <verb>` and `strk <verb>
   --help` on a two-level verb print its subverb index. A two-level verb
@@ -3090,15 +3106,15 @@ CREATE VIEW v_backlog AS
   change would then permanently lack one, and the field would be absent
   on exactly the installed base that most needs it.
 - **Every invocation is journalled** (amendment
-  `the-binary-keeps-a-journal-of-every-invocation`), except
-  `telemetry hook`'s own (§11.4), refused ones included: it is never
-  invoked by hand, and journalling it would double every correlated
-  call. The binary writes
+  `the-binary-keeps-a-journal-of-every-invocation`), refused ones
+  included. The binary writes
   **one wide `log/slog` JSON record per invocation** at the single
   dispatcher, at the process's own close — never a stream of lines
   inside a verb. The record carries one top-level integer,
-  `record_shape`, naming the shape it follows — **3** for the shape
-  stated here, **2** for it without `corr`'s `trace` and `span` and
+  `record_shape`, naming the shape it follows — **4** for the shape
+  stated here, **3** for it with `corr` also open to `call`, `turn`,
+  `agent`, `role` and `role_key` from the retired `--x-corr`, **2** for shape 3 without
+  `corr`'s `trace` and `span` and
   `env`'s `TRACEPARENT`, a record without the field being shape 1 — and then
   carries eight groups, nested two levels except the `flags` map inside `cmd`,
   one level deeper, forced by "flag names with their values" below:
@@ -3106,17 +3122,9 @@ CREATE VIEW v_backlog AS
   start, duration, pid/ppid, instance digest, repository basename,
   build, os/arch — never an absolute path), `sess` (session key and its
   source), `caller` (hook · claude · tty · other), `corr` (present when
-  a valid `--x-corr` (§11.4) was given or a valid trace context was
-  inherited, each key absent when its source did not give it: from
-  `--x-corr`, `call`, `turn` and `agent`, `digest12` of the harness's
-  tool-use, prompt and agent ids, `agent` absent in the main loop;
-  `role`, one of `Explore` · `Plan` · `general-purpose` · `claude` ·
-  `statusline-setup` · `claude-code-guide` · `plugin` (a value holding
-  `:`) · `custom` · `invalid` (outside §11.4's charset or cap); and
-  `role_key`, `digest12` of the raw role, for `plugin` and `custom`
-  only; from the trace context, `trace` and `span`, `digest12` of its
-  trace id and span id — advisory fields, a caller being able to type
-  the flag or set the variable),
+  a valid trace context was inherited: `trace` and `span`, `digest12` of
+  its trace id and span id — advisory fields, a caller being able to set
+  the variable),
   `cmd` (verb, subverb,
   positionals, flag names **with their values**, a `help` boolean, true
   only when the invocation was answered with a help page — a help or
@@ -3153,8 +3161,8 @@ CREATE VIEW v_backlog AS
   undocumented and never required, gap-based sessionization being the
   backstop. **The trace context** is `TRACEPARENT`, the W3C Trace
   Context carrier a harness with tracing on sets in the processes of
-  each tool call. It is read under the journal's switches alone, never
-  §11.4's, whatever the caller kind, and validated as written, nothing
+  each tool call. It is read under the journal's switches alone,
+  whatever the caller kind, and validated as written, nothing
   trimmed or case-folded: at most 256 bytes; the version two lowercase
   hex digits other than `ff`, version `00` exactly 55 characters in four
   `-`-separated fields, a higher version at least those four; the trace
@@ -3335,7 +3343,7 @@ predicate's own definition already draws.
 | `dump` / `load` | `dump [--stdout]` · `load [--force]` | §8. |
 | `verify` | `verify [--quiet] [--fast] [--install]` | §7. `--fast` and `--install` are two **partition selectors** and are alternatives: given together they are a verb-body refusal at exit 1, code `usage` (§6.1), naming the two partitions. |
 | `prime` | `prime` | §11.1 contract. |
-| `telemetry` | `telemetry status` · `on` · `off` · `path` · `clear` · `tail [--since REF] [--verb V] [--limit N]` · `correlation on\|off` · `hook` | The journal's verb family (§6.1; amendment `the-binary-keeps-a-journal-of-every-invocation`; task **#252**). `status` reports whether the writer is enabled, what disabled it (`DO_NOT_TRACK`, `STRK_NO_JOURNAL`, `off`), whether the directory is writable — probed by a zero-length append at the moment of asking, since a broken writer cannot report its own breakage — and whether today's file has reached the per-file cap (`capped`), past which each record is dropped, and §11.4's correlation — `on (env)`, `on (marker)` or `off`, an environment source being seen only by the process it was set for — whether today's file holds a record carrying §11.4's `corr` keys, the share of today's `caller=claude` records without them, the share of today's `caller=claude` records without `corr.span` (§6.1's trace context) — followed by a warning line when the journal is on, `status`'s own environment carries a valid `TRACEPARENT`, today's file holds `caller=claude` records and none of them carries `span`, so a machine with the journal or tracing off is never warned — and the count of permission requests met by rewritten calls, with the remedy beside a non-zero count; under an off switch it never creates the journal directory, and a directory that does not exist reads as not writable; `on`/`off` set the persisted switch; `correlation on`/`off` create or remove §11.4's marker, never the variable, `on` printing §11.4's recipe; `hook` is §11.4's handler, never typed; `path` prints the journal directory; `clear` deletes the journal files after naming them; `tail` prints recent records, filtered — the journal is never read whole — as recorded: the values other invocations typed, refused invocations' included, which exist nowhere else. An archive it cannot fully decode yields every complete record before the damage and one notice line on stderr, at exit 0. Analysis happens in a **separate** SQLite database, never the tracker's own. None writes a tracker row; `on`, `off`, `correlation`, `hook` and `clear` write per-machine gitignored state only. **Not** §17's deferred `stats`: that reports over tracker rows, this over invocations. |
+| `telemetry` | `telemetry status` · `on` · `off` · `path` · `clear` · `tail [--since REF] [--verb V] [--limit N]` | The journal's verb family (§6.1; amendment `the-binary-keeps-a-journal-of-every-invocation`; task **#252**). `status` reports whether the writer is enabled, what disabled it (`DO_NOT_TRACK`, `STRK_NO_JOURNAL`, `off`), whether the directory is writable — probed by a zero-length append at the moment of asking, since a broken writer cannot report its own breakage — and whether today's file has reached the per-file cap (`capped`), past which each record is dropped, and the share of today's `caller=claude` records without `corr.span` (§6.1's trace context) — followed by a warning line when the journal is on, `status`'s own environment carries a valid `TRACEPARENT`, today's file holds `caller=claude` records and none of them carries `span`, so a machine with the journal or tracing off is never warned; under an off switch it never creates the journal directory, and a directory that does not exist reads as not writable; `on`/`off` set the persisted switch; `path` prints the journal directory; `clear` deletes the journal files after naming them; `tail` prints recent records, filtered — the journal is never read whole — as recorded: the values other invocations typed, refused invocations' included, which exist nowhere else. An archive it cannot fully decode yields every complete record before the damage and one notice line on stderr, at exit 0. Analysis happens in a **separate** SQLite database, never the tracker's own. None writes a tracker row; `on`, `off` and `clear` write per-machine gitignored state only. **Not** §17's deferred `stats`: that reports over tracker rows, this over invocations. |
 | `state` | `state` | Regenerates `STATE.md` at the location §9's resolver reads (stage 5; amendment `the-state-file-records-its-own-location`), and prints `wrote <path>`, the path relative to the repository root — what the generated `pre-commit` stages (deterministic rendering: fixed sections, fixed ordering, last 10 events; R14 checks it matches the DB). |
 | `log` | `log <ref> [--limit N]` | Events for one entity. **An unknown reference is refused** (amendment `a-trail-reader-refuses-a-reference-that-names-nothing`): the verb resolves the reference against its own owning table — `tasks`, `epics`, `stories`, `artifacts` — before it reads the trail, and refuses the already-shipped `not-found` at exit 1 with nothing on stdout, the message `show` prints for that kind. An **empty trail at exit 0 is reserved for an entity that exists and has no events**, which is a real state: an imported epic that is not terminal, took no worklog rows and took no terminal story rows carries no per-epic events row at all (the `import` row above). The check is **existence, never a count** — an events-count test would refuse exactly that epic. Syntax is still checked first, so a malformed reference keeps its `usage` refusal and never opens the database. |
 | `gate` | `gate skip-mark` | Writes the gitignored `.selftracked/skip-pending` marker (called by the pre-commit skip path; no DB write mid-commit). The next write verb — or `load`, which is what runs after a divergence — converts the marker into a `gate-skip` events row; `verify` (incl. `--fast`, R15) reports a pending marker meanwhile. Honest limit: the marker is per-machine; a skip followed by *nothing* is visible only on the machine that skipped. |
@@ -4004,9 +4012,8 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
   as the recovery the persisting-mark refusal below names; a refusal whose
   named exit is itself gated would be a lock with the key inside). The
   `telemetry` verb's gate, every sub included, is (i) alone, as `load`'s
-  is: none of its subs opens the database, so (ii) has no subject, and a
-  migration run inside §11.4's hook would go unannounced and could be cut
-  by its timeout (amendment `the-telemetry-verb-never-migrates`).
+  is: none of its subs opens the database, so (ii) has no subject
+  (amendment `the-telemetry-verb-never-migrates`).
   `uninstall`'s gate runs neither comparison (amendment
   `exit-has-a-verb-and-the-trail-keeps-a-prefix`): it opens no database,
   and a tracked dump newer than this binary — the state an older binary
@@ -4315,9 +4322,7 @@ each answering a question a fresh agent otherwise pays for in its first hour
   replaces probing the environment: `strk prime` either answers
   or names its refusal. It also tells any script or hook that runs
   `strk` on an agent's behalf to set `STRK_CALLER=hook`, so §6.1's
-  journal records that traffic as `hook` and not as the agent's. It
-  tells the agent never to type `--x-corr`, and to report, not retry,
-  a refused call whose text shows §11.4's rewrite.
+  journal records that traffic as `hook` and not as the agent's.
 - **When a verb refuses because the epic is closed** — the terminal
   refusal class named by its code (`terminal`), what produces it (any
   write that would re-open one of §6.4's close conditions), and the
@@ -4484,13 +4489,8 @@ The stages are a **closed set**, in this order:
    completes stage 1 for teammates (`extraKnownMarketplaces` naming the
    marketplace at the same ref and sparse paths as the install line, beside
    the `enabledPlugins` entry stage 1 wrote), effective for each teammate
-   once they trust the folder; the legacy SessionStart member stage 2
-   found, offered for removal; and §11.4's two correlation members, as the
-   recipe `telemetry correlation on` prints them, offered only to a
-   repository that does not enable the plugin at project scope (no
-   `enabledPlugins` entry for it, from stage 1 or the team-enable fragment)
-   and has turned correlation on — never
-   written unasked (task **#420**). A cloud session loads no plugin: a repository
+   once they trust the folder; and the legacy SessionStart member stage 2
+   found, offered for removal. A cloud session loads no plugin: a repository
    that wants the state there commits the plugin-free SessionStart hook at
    this stage, which prints the guard's warning and the state — the stderr
    of `prime` and of `load` joined to it, so §8.6's notices reach the
@@ -4883,13 +4883,9 @@ stages; the **SessionStart hook** (§11.1); a **fail-open shim** under
 `plugin/scripts/`, reached by the plugin's hooks by path and never by name
 — the plugin has no `bin/` directory — which resolves `strk` on `PATH` and
 nowhere else and, finding none, prints the install instruction and exits 0;
-§11.4's **correlation hooks**, inert until their switch is on; and the
-**version gate** (§11.5): a PreToolUse dispatcher on every Bash call and
-the script it runs, which also runs §11.4's PreToolUse handler. The
-plugin README states §11.4's recipe, the working-loop skill carries §9's
-two `--x-corr` sentences, and §16's settings-fence step compares the
-plugin's PermissionRequest copy with §11.4 and its PreToolUse member — the
-dispatcher — with §11.5.
+and the **version gate** (§11.5): a PreToolUse dispatcher on every Bash
+call and the script it runs. §16's settings-fence step compares the
+plugin's PreToolUse member — the dispatcher — with §11.5.
 
 **The plugin and the binary carry one version.** A release is the owner's
 decision, never a schedule: one annotated tag `vX.Y.Z` on the chosen
@@ -5462,42 +5458,9 @@ surface in every future `prime`); if an in-progress story is what blocks,
 `story block --reason` it (freeing the WIP slot); do not pivot to
 out-of-scope work; never answer PO questions.
 
-### 11.4 Correlation hooks
+### 11.4 Hook commands and `PATH`
 
-```json
-{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "if": "Bash(strk *)", "timeout": 5, "command": "/bin/sh -c 'o=$(strk telemetry hook 2>/dev/null) && printf %s \"$o\"; exit 0'"}]}],
-  "PermissionRequest": [{"matcher": "Bash", "hooks": [{"type": "command", "if": "Bash(strk *)", "timeout": 5, "command": "/bin/sh -c 'case :$PATH: in *::*|*:[!/]*) exit 0;; esac; o=$(strk telemetry hook 2>/dev/null) && printf %s \"$o\"; exit 0'"}]}]}}
-```
-
-**Two hooks tie a journal record to its agent and turn** (amendment
-`the-journal-record-carries-correlation`; story S8). The plugin carries the
-PermissionRequest member as quoted and runs the PreToolUse handler from
-§11.5's dispatcher, after the gate, with the same input, the same output
-and the same exit 0 on any fault; the PreToolUse member quoted above is
-that handler's shape, carried verbatim by no shipped file since the
-scaffold's settings template retired (amendment
-`init-narrows-to-the-instance`); the recipe `telemetry correlation on`
-prints carries both members as quoted. **No adoption stage writes a
-correlation member unasked** (amendment
-`execution-paths-disclosed-and-correlation-members-on-demand`, task
-**#420**): the plugin's PermissionRequest member and its dispatcher's
-handler stay inert until the switch is on, and §9 stage 7 offers the two
-quoted members only to a repository that does not enable the plugin at
-project scope (no `enabledPlugins` entry for it, whether stage 1 or the
-team-enable fragment wrote it) and has turned correlation on — a repository with the plugin would otherwise run two
-copies, which count twice — so a committed hook that rewrites the agent's
-command exists only where correlation was chosen. Both are inert until **the switch** is on:
-`STRK_CORRELATION=1` (exactly `1`; any other value is off) in the
-environment Claude Code gives its hooks
-(per machine — a shell profile or the `env` key of the user's settings;
-a shared project file's `env` applies once the folder is trusted, so a
-trusted repository can turn it on), or `telemetry correlation on`'s
-marker in `.selftracked/journal/` (per repository; `correlation off`
-removes only the marker; `telemetry clear` keeps it, as it keeps
-`off`'s). Any §6.1 off switch silences both. The
-command exits 0 whatever `strk` does, so a binary without the subverb
-blocks nothing, and it never migrates the database: `telemetry`'s
-version gate is §8.6's comparison (i) alone. **No hook command of the
+**No hook command of the
 plugin runs a working-directory file through `PATH`** (amendment
 `hook-commands-rebuild-their-path`; task **#446**): every member the plugin
 carries, and the settings fragment's member (§9 stage 7), starts `/bin/sh`
@@ -5513,58 +5476,14 @@ and with an empty component the scripts ran working-directory `git`,
 fragment member committed before this amendment keeps its bare `sh` until
 the adopter replaces it through the settings stage (§9 stage 7), as §11.1
 says of older members.
-The PermissionRequest member keeps its guard and does nothing — no count,
-no message — under such a `PATH`, since its one command is the bare
-`strk`; the dispatcher of §11.5 runs `strk` by the path the gate resolved
+The dispatcher of §11.5 runs `strk` by the path the gate resolved
 among absolute components, and its tools through the rebuilt `PATH`.
 Residue: a system without `/bin/sh` — a few exist; macOS and the
 mainstream Linux distributions have it, and v0 targets POSIX environments
 (§9) — runs no hook of the plugin, and what the harness runs for commands
 of its own under such a `PATH` is the harness's. The rebuilt `PATH` keeps
 every absolute component in the user's order, so what an absolute directory
-there holds runs as the user's own; and the PreToolUse member quoted above,
-which carries no guard, assumes the user's `PATH` holds no empty, `.` or
-other relative component: where one is present and the working directory
-holds a `strk`, that working-directory `strk` runs on each `strk` Bash call
-the member sees (amendment
-`round-461-stage-five-move-and-disclosures`, task **#472**).
-
-**On PreToolUse**, `telemetry hook` rewrites a simple `strk` command —
-no separator, pipeline, substitution or redirection — to carry
-`--x-corr=call=…,turn=…,agent=…,role=…,role_key=…` right after its
-positionals, removing any caller-typed `--x-corr` first, and prints only
-`hookSpecificOutput` with `hookEventName` and an `updatedInput` that is
-the received `tool_input` with only `command` replaced, never a
-`permissionDecision`. It rewrites only when `strk` on its `PATH` is the
-binary running it, and leaves alone what it cannot resolve: an unknown
-verb, a help token, too few positionals. Each raw harness value is
-checked before digesting: ASCII letters, digits, `_`, `-` and `:`, at
-most 128 bytes; an id failing the check drops its key, a role failing it
-is `invalid`; when no key survives, it prints nothing. Ids are digested, so no raw harness id reaches the
-command. On any
-fault it prints nothing. Two installed copies compute the same rewrite.
-**On PermissionRequest** it decides nothing: it counts a request whose
-command carries the flag, in a file in `.selftracked/journal/` that
-`telemetry clear` deletes (two installed copies count twice), and prints a `systemMessage` naming the rewrite,
-which print mode does not show.
-
-The dispatcher accepts `--x-corr` on every sub and keeps it off help
-pages, `cmd.flags` and `cmd.argv` (before the clip). Its value is
-comma-separated `key=value` pairs, each of `call`, `turn`, `agent`,
-`role`, `role_key` at most once, `role` a §6.1 word, `role_key` only
-beside `role=plugin` or `role=custom`, and every other value exactly 12
-lowercase hex characters; anything else is a `usage` refusal.
-
-**`telemetry correlation on` prints the recipe**: an exact allow rule
-(`Bash(strk list)`) stops matching a rewritten call and prompts, or
-refuses in print mode, while `Bash(strk *)` and `Bash(strk <verb> *)`
-keep matching; the hook's and the shell's `strk` must be one build, else
-the flag is refused; compound commands stay uncorrelated; deny and ask
-rules see the rewritten text, which shows in prompts and denials; keep
-one installed copy; the two switch sources, the trust caveat, that
-the variable is turned off only where it was set, and — for a repository
-without the plugin, which carries no correlation member until it commits
-them — the two members quoted at the head of this section, verbatim.
+there holds runs as the user's own.
 
 ### 11.5 Version gate
 
@@ -5631,14 +5550,9 @@ install an older strk over a tracker the newer one has already migrated
 and steers the newer-binary case away from §8.6's forward-only wall.
 
 **The dispatcher is one hook command** (option 7C): the plugin's PreToolUse
-member runs `scripts/pre-tool-use.sh`, which evaluates the gate and then,
-when the command matches `Bash(strk *)` and the gate is not red, runs `strk
-telemetry hook` on the same input and prints its output unchanged — one
-member per Bash matcher, so the two never race; on any fault of the handler
-it prints nothing and exits 0, as §11.4 requires. The plugin-free settings
-file (§9 stage 7) carries its SessionStart hook and no gate, and §11.4's
-two correlation members only where stage 7 offered them (correlation on,
-no project-scope plugin).
+member runs `scripts/pre-tool-use.sh`, which evaluates the gate. The
+plugin-free settings file (§9 stage 7) carries its SessionStart hook and
+no gate.
 
 **Accepted gap, stated here and in the plugin README**: the version gate
 binds only the agent's Bash calls inside a Claude Code session with this
@@ -5775,15 +5689,13 @@ apostrophe).
 - Repo-tracked hooks execute on the committer's machine once activated —
   informed per-machine step (§9).
 - Hooks in a committed `.claude/settings.json` — the plugin-free
-  SessionStart member (§9 stage 7), and §11.4's correlation members where
-  a repository committed them — run as the user, in no sandbox, and with
+  SessionStart member (§9 stage 7) — run as the user, in no sandbox, and with
   no trust dialog in a `-p` or SDK session or when only a parent folder is
   trusted
   (`docs/research/2026-10-02-adoption-friction-group-d-trust-exit-security.md`,
   finding 11); whoever commits to the repository changes them. The
   plugin's members (§11) run once the repository enabled the plugin and
-  change with the plugin's release. No stage writes a correlation member
-  unasked (§11.4). Both READMEs list every path under "What runs on your machine"
+  change with the plugin's release. Both READMEs list every path under "What runs on your machine"
   (amendment `execution-paths-disclosed-and-correlation-members-on-demand`,
   task **#420**).
 - Runnable criteria (`$ …`, carried by the dump) execute on `criteria
@@ -5804,9 +5716,9 @@ apostrophe).
   carry an absolute path (`inv.repo` is a basename — §6.1), an
   environment variable's value, the instance salt or a verb's output; a
   value the caller typed into a flag or a positional is recorded as
-  typed, redacted only at export (§17), except `--x-corr` and
-  `TRACEPARENT`, which §6.1 records only as `corr`'s bounded values — so
-  the bullet above stays true of them. It is the owner's to read, to delete (`telemetry clear`) and to
+  typed, redacted only at export (§17), except `TRACEPARENT`, which §6.1
+  records only as `corr`'s bounded values — so
+  the bullet above stays true of it. It is the owner's to read, to delete (`telemetry clear`) and to
   export whole; a redaction door is deferred (§17), so an export is
   reviewed by hand as a public dump is.
 
@@ -5881,8 +5793,8 @@ Open: none.
   (§11.5): with a fake `strk` reporting another release-shaped version the
   dispatcher exits 2 naming both versions and the repair, and the session
   script prints the refusal and exits 0 with no rule and no state; with the
-  pinned version both exit 0 and the dispatcher passes a `strk` call to
-  §11.4's handler; with an unstamped build both exit 0 and the session
+  pinned version both exit 0 and the dispatcher lets a `strk` call
+  through; with an unstamped build both exit 0 and the session
   script prints the one notice line; under a red gate each allowlisted
   command exits 0 and a `git status` exits 2.
 - **Installed-copy drift step** (amendment
@@ -6137,17 +6049,12 @@ Open: none.
 - **Settings-fence step** (amendment `the-fence-covers-the-sessionstart-command`;
   task **#262**): `make gates` fails when the `SessionStart` command §11.1
   quotes differs from the command the plugin's `plugin/hooks/hooks.json`
-  carries; when the `PreToolUse` dispatcher member §11.5 quotes (located by
-  the §11.5 heading under the same rule) differs from the one that file
-  carries; or when the `PermissionRequest` member §11.4 quotes (located by
-  the §11.4 heading under the same rule) differs from the one that file
-  carries — the plugin's `PreToolUse` member is §11.5's dispatcher and is
-  held to §11.5 instead, and §11.4's `PreToolUse` member is carried
-  verbatim by no shipped file since the scaffold's settings template
-  retired (amendments `the-tracker-arrives-as-a-plugin`,
+  carries, or when the `PreToolUse` dispatcher member §11.5 quotes (located
+  by the §11.5 heading under the same rule) differs from the one that file
+  carries (amendments `the-tracker-arrives-as-a-plugin`,
   `the-plugin-pins-the-binary-it-was-released-with` and
   `init-narrows-to-the-instance`: the plugin's copies are the ones an
-  adopter runs, and they are the only copies). Three rows, two files each:
+  adopter runs, and they are the only copies). Two rows, two files each:
   the document and the plugin's `hooks.json`. It runs inside `gates`, this section's standing rule applying
   here as it does above. Three properties are normative. (1) The
   **extraction rule is §9's, and the comparison past it is over decoded
@@ -6159,13 +6066,12 @@ Open: none.
   things to keep true. Past the extraction the comparison **decodes** and
   does not `cmp`, and the reason is stated rather than left to the script:
   §11.1 quotes a **fragment** — the SessionStart member's command alone,
-  while `hooks.json` carries three hook events beside it — at its own
+  while `hooks.json` carries two hook events — at its own
   indentation, so there is no byte comparison between them that could
   exist, and the one thing the copies genuinely share is the decoded
-  members §11.1, §11.4 and §11.5 quote. Those members, and not the whole
+  members §11.1 and §11.5 quote. Those members, and not the whole
   `hooks` object, are what is compared: §11.1 documents the SessionStart
-  command alone, §11.4 the PermissionRequest member and §11.5 the
-  dispatcher, and a `hooks.json`
+  command alone and §11.5 the dispatcher, and a `hooks.json`
   that later carried a further hook event must not redden a block that never
   claimed to quote it. A disagreement names **every path compared** and the
   first differing byte of a canonical serialization, so the report points at
@@ -6176,14 +6082,13 @@ Open: none.
   valid JSON, a quoted member absent from any copy, and an absent file are each a
   **separate named failure** — never a skip. What it does not compare is
   **this repository's own `.claude/settings.json`**, which carries local
-  configuration the plugin's copies have no business receiving, the
-  **§11.4 `PreToolUse` member**, which no shipped file carries verbatim,
-  and the settings fragment's **`permissions`** object, whose contract is
+  configuration the plugin's copies have no business receiving, and the
+  settings fragment's **`permissions`** object, whose contract is
   §7's R18; the step says so on every run. (3) A
   **red fixture proves it fails**: on a scratch tree it synthesizes under its
   own temporary directory, identity exits 0 while a one-byte divergence in
-  the document, a one-byte divergence in the plugin's copy, a one-byte
-  divergence in a §11.4 member, an absent marker, a
+  the document, a one-byte divergence in the plugin's copy, an absent
+  marker, a
   doubled marker, a fence never closed, an undecodable body, an absent member
   and a missing side each exit non-zero **naming the failure**. The
   recovery is deliberate on either side: the specification's block changes
@@ -6310,7 +6215,6 @@ serves meanwhile); and a **debug or trace tier**, which would break the
 journal's size budget — a verb's internals go to a separate file behind
 a separate flag, never into the journal. `stats` above reports over
 tracker rows and `telemetry` over invocations, so that deferral is not
-violated here. Deferred by `the-journal-record-carries-correlation`
-(§11.4): a plugin `userConfig` source for the correlation switch, until
-the plugin ships, and a record of a call refused before it ran, until
-`PermissionDenied` is observed.
+violated here. Deferred by `the-journal-record-carries-correlation`:
+a record of a call refused before it ran, until `PermissionDenied` is
+observed.

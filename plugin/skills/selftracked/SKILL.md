@@ -87,10 +87,3 @@ If every remaining story is blocked and `in_review` is non-empty:
   future `prime`.
 - If an in-progress story is what blocks, `story block --reason` it to free
   the WIP slot.
-
-## Correlation
-
-Never type `--x-corr` yourself: when correlation is on, the plugin's
-correlation hook (spec §11.4) inserts that hidden flag into your `strk`
-commands, and no agent supplies it. If a refused call's text shows that
-rewrite, report it — do not retry.

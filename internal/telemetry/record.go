@@ -53,9 +53,11 @@ const (
 	// without the field is shape 1. The name is deliberately not `schema`:
 	// the `state` group already carries `schema_version`, the DATABASE's
 	// version, and two fields of different meaning under almost one name is
-	// the misreading this avoids. Shape 2 is this shape without `corr`'s
-	// `trace` and `span` and `env`'s TRACEPARENT.
-	RecordShape = 3
+	// the misreading this avoids. Shape 3 is this shape with `corr` also
+	// open to the retired `--x-corr` keys (`call`, `turn`, `agent`, `role`,
+	// `role_key`); shape 2 is shape 3 without `corr`'s `trace` and `span`
+	// and `env`'s TRACEPARENT.
+	RecordShape = 4
 
 	// recordMessage is the slog message every record carries. slog's shape
 	// requires one; the payload lives in the groups beside it.
@@ -117,25 +119,6 @@ type TouchedID struct {
 	ID string `json:"id"`
 }
 
-// Corr is the `--x-corr` part of §6.1's `corr` group, already in the form
-// the record writes it: the harness's own tool-use ("call"), prompt
-// ("turn") and agent ids, each `digest12` of the raw id, and `role` /
-// `role_key` (amendment the-journal-record-carries-correlation). `trace`
-// and `span` join the group from the trace context in `corrGroup`, not
-// from Corr. §11.4's `telemetry hook` digests
-// the raw ids before it writes the `--x-corr` flag, and the dispatcher's
-// parser (outside this package) accepts only values already in digest form,
-// so no raw harness id passes through this package. An empty field means the hook did not inject that id — never
-// a fabricated placeholder — so `corrGroup` omits the key rather than
-// recording an empty value for it.
-type Corr struct {
-	Call    string
-	Turn    string
-	Agent   string
-	Role    string
-	RoleKey string
-}
-
 // Record is one invocation as the journal describes it. The dispatcher
 // fills it as the invocation resolves; nothing here is authored by a verb.
 type Record struct {
@@ -170,15 +153,6 @@ type Record struct {
 	WroteFile bool
 	Touched   []TouchedID
 	State     *StateSnapshot
-	// Corr is §11.4's hook-injected correlation: digested by `telemetry
-	// hook`, validated by the dispatcher's `--x-corr` parser (outside this
-	// package) — empty on every invocation no valid flag was given.
-	Corr Corr
-	// NoJournal is the dispatcher's own copy of the resolved Sub's
-	// cli.Sub.NoJournal marker (§6.1's one named exception, §11.4): it never
-	// reaches attrs() or the written line, it only tells the dispatcher's
-	// close to skip write(r) entirely for `telemetry hook`'s own invocation.
-	NoJournal bool
 }
 
 // Begin captures what only the START of an invocation knows and hands back
@@ -203,8 +177,6 @@ func Begin() *Record {
 		WroteFile:   false,
 		Touched:     nil,
 		State:       nil,
-		Corr:        Corr{},
-		NoJournal:   false,
 	}
 }
 
@@ -254,8 +226,7 @@ func (r *Record) level() slog.Level {
 const exitRefusal = 1
 
 // attrs is the record's one top-level scalar, `record_shape`, then its eight
-// §6.1 groups, `corr` present only when a hook injected a correlation id or
-// a trace context was inherited.
+// §6.1 groups, `corr` present only when a trace context was inherited.
 // The `state` group is omitted when the invocation opened no database; every
 // other §6.1 group is always present, so a reader never has to distinguish
 // "absent" from "empty" for the fixed ones.
@@ -266,7 +237,7 @@ func (r *Record) attrs() []slog.Attr {
 		sessionGroup(),
 		slog.Group("caller", slog.String("kind", callerKind())),
 	}
-	if corr, ok := r.corrGroup(); ok {
+	if corr, ok := corrGroup(); ok {
 		out = append(out, corr)
 	}
 	out = append(out, r.cmdGroup(), r.resultGroup())
@@ -277,41 +248,17 @@ func (r *Record) attrs() []slog.Attr {
 	return append(out, envGroup())
 }
 
-// corrGroup is §6.1's `corr`: present whenever a valid `--x-corr` was given
-// — Role alone is enough — or a valid trace context was inherited, each
-// present key carrying a digest, never a raw id (§14), and each key simply
-// absent, never written empty, when its own source did not give it. The
-// `--x-corr` keys carry the value `telemetry hook` digested and the
-// dispatcher's parser validated; `trace` and `span` are read here, under
-// the journal's own switches and never §11.4's, whatever the caller kind.
-// `agent` is absent on a main-loop invocation without any code here
-// deciding that: the parser outside this package never sets Corr.Agent for
-// one.
-func (r *Record) corrGroup() (slog.Attr, bool) {
-	var parts []any
-	if r.Corr.Call != "" {
-		parts = append(parts, slog.String("call", r.Corr.Call))
-	}
-	if r.Corr.Turn != "" {
-		parts = append(parts, slog.String("turn", r.Corr.Turn))
-	}
-	if r.Corr.Agent != "" {
-		parts = append(parts, slog.String("agent", r.Corr.Agent))
-	}
-	if r.Corr.Role != "" {
-		parts = append(parts, slog.String("role", r.Corr.Role))
-	}
-	if r.Corr.RoleKey != "" {
-		parts = append(parts, slog.String("role_key", r.Corr.RoleKey))
-	}
-	if trace, span, ok := traceContext(); ok {
-		parts = append(parts, slog.String("trace", trace), slog.String("span", span))
-	}
-	if len(parts) == 0 {
+// corrGroup is §6.1's `corr`: present whenever a valid trace context was
+// inherited, its `trace` and `span` each carrying a digest, never a raw id
+// (§14). They are read here, under the journal's own switches alone,
+// whatever the caller kind.
+func corrGroup() (slog.Attr, bool) {
+	trace, span, ok := traceContext()
+	if !ok {
 		return slog.Attr{}, false
 	}
 
-	return slog.Group("corr", parts...), true
+	return slog.Group("corr", slog.String("trace", trace), slog.String("span", span)), true
 }
 
 // invGroup is the invocation's own identity: who ran, where, on what build.

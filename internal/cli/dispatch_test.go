@@ -183,6 +183,15 @@ func TestDispatchUsageMatrix(t *testing.T) {
 		t.Parallel()
 		wantUsage(t, "probe", "a", "b", "--bogus")
 	})
+	t.Run("retired-x-corr-is-an-unknown-flag", func(t *testing.T) {
+		t.Parallel()
+		// The correlation hook retired with its flag: a typed --x-corr is
+		// refused as any undeclared flag is, never stripped in silence.
+		msg := wantUsage(t, "probe", "a", "b", "--x-corr=call=aaaaaaaaaaaa")
+		if !strings.Contains(msg, "x-corr") {
+			t.Fatalf("message %q does not name the flag", msg)
+		}
+	})
 	t.Run("double-dash-honored-as-terminator", func(t *testing.T) {
 		t.Parallel()
 		// After the positionals, a literal -- ends flag parsing; what

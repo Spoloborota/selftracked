@@ -68,19 +68,6 @@ binary version it was released with; a mismatch in either direction stops
   carries `.selftracked/`, it refuses the call while the `strk` on `PATH`
   reports a release version other than the one this plugin pins (see
   Limitations).
-- **The correlation hooks** of the specification's section 11.4, inert until
-  their switch is on: `STRK_CORRELATION=1` (exactly `1`) in the environment
-  Claude Code gives its hooks — per machine, in a shell profile or the `env`
-  key of your user settings (a committed project `env` applies once the
-  folder is trusted) — or, per repository, the marker written by
-  `strk telemetry correlation on`, which also prints the full recipe. Two
-  caveats: an exact allow rule such as `Bash(strk list)` stops matching a
-  rewritten command and prompts (or refuses in print mode), while
-  `Bash(strk *)` and `Bash(strk <verb> *)` keep matching; and keep one
-  installed copy of the plugin, since two copies count each permission
-  request twice. A repository that enables the plugin and also commits the
-  two correlation members of section 11.4 counts each permission request
-  twice as well: keep one or the other.
 
 ## What the plugin does not carry
 
@@ -105,8 +92,7 @@ wait for a workspace-trust dialog once the repository enabled it:
 | Member | Command | When |
 |---|---|---|
 | `SessionStart` | `/bin/sh "${CLAUDE_PLUGIN_ROOT}/scripts/session-start.sh"` | every session start, resume, clear and compact |
-| `PreToolUse` (Bash) | `/bin/sh "${CLAUDE_PLUGIN_ROOT}/scripts/pre-tool-use.sh"` | before every Bash call the agent runs: the version gate first, then, for a `strk` command on a passing gate, `strk telemetry hook`, which rewrites it only when correlation is on |
-| `PermissionRequest` (Bash, `if: Bash(strk *)`) | `strk telemetry hook` | on a permission prompt for a `strk` command; counts and decides nothing. Under a `PATH` with an empty, `.` or relative component a guard at its start makes it do nothing, so a `strk` in the working directory is never run by it. Every member starts `/bin/sh` by absolute path, and each script above rebuilds `PATH` from its absolute components before its first external command, so no tool named in the working directory (`git`, `sed`, `grep`, `awk`, `head`, `wc`) is run by them either (specification section 11.4) |
+| `PreToolUse` (Bash) | `/bin/sh "${CLAUDE_PLUGIN_ROOT}/scripts/pre-tool-use.sh"` | before every Bash call the agent runs: the version gate. Every member starts `/bin/sh` by absolute path, and each script above rebuilds `PATH` from its absolute components before its first external command, so no tool named in the working directory (`git`, `sed`, `grep`, `awk`, `head`, `wc`) is run by them (specification section 11.4) |
 | the shim | `scripts/strk-shim` | called by the session script; runs the `strk` on your `PATH` |
 | runnable criteria (`$ …`) carried by the tracked dump, changed by whoever commits to the dump | each criterion's command, through `sh -c` | when `strk criteria check` or `strk epic close` runs them, and only after this machine approved each one's exact text (`strk criteria approve`; the record lives outside every checkout and guards against criterion text that arrives committed or imported, not against a process, an agent included, that can write under the git common directory or run `strk criteria add` and `strk criteria edit`, which approve the runnable text they store) |
 

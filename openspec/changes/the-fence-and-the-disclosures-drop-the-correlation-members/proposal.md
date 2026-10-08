@@ -251,8 +251,9 @@ none, §14 discloses none, §16's settings fence compares two rows, §17's
 
 Drafted 2026-10-08; size class **full**; review tier **FULL**, the
 pack's one round. Pack order: 3 of 3; Edit 11's Before is the history
-line pack member 2 leaves. Not yet accepted: the text waits for the
-owner's ratification.
+line pack member 2 leaves. Accepted 2026-10-08 on the
+ratification below; applied as revision 3.194 by the commit that carries
+the pack and its code; the round is not yet held.
 
 ## Ratification
 
@@ -260,3 +261,6 @@ Owner ruling, 2026-10-08, by meaning: option R1 of
 `docs/research/2026-10-08-377-correlation-hook-fate.md` — retire the
 hook. Beyond the ruling, this text decides: §17 keeps the deferral of a
 record of a refused call, which does not depend on the hook.
+
+The owner ratified the pack's text and the decisions beyond the
+ruling stated above as drafted, 2026-10-08, by meaning.

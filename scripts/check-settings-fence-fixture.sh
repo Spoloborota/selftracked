@@ -1,7 +1,7 @@
 #!/bin/sh
 # Red fixture for the settings-fence gate — docs/v0-spec.md §16, the
 # settings-fence step's property 3: identity exits 0 while a one-byte
-# divergence in the document, a one-byte divergence in a §11.4 member, a
+# divergence in the document, a one-byte divergence in a member, a
 # one-byte divergence in the golden, an absent marker, a doubled marker, a
 # marker not followed by a fence, a fence never closed, an undecodable body,
 # an undecodable side, an absent member and a missing side each exit
@@ -26,11 +26,10 @@
 # what couples to the tracked files.
 #
 # Several rows of the gate's table can share ONE fenced block in the
-# specification, as §11.4's PreToolUse and PermissionRequest members do
-# (§11.4 quotes both in a single JSON object). The scratch document therefore carries one fenced
-# section per DISTINCT marker, not per row: a marker with several members
-# gets one section whose decoded body merges all of them, mirroring the real
-# §11.4 block. Building the scratch tree from the gate's own table (--list)
+# specification, when one JSON object quotes several members. The scratch
+# document therefore carries one fenced section per DISTINCT marker, not per
+# row: a marker with several members gets one section whose decoded body
+# merges all of them, mirroring such a block. Building the scratch tree from the gate's own table (--list)
 # means a row added later — sharing an existing marker or introducing a new
 # one — needs no change here; the grouping is derived from the table on
 # every run.
@@ -127,7 +126,7 @@ member_value_bad() { printf 'Scratch %s value' "$1"; }
 
 # merge_json PAIR...  — PAIR is "dotted.path=jsonvalue". Builds one compact
 # JSON object holding every pair at its own nested path, merging paths that
-# share a prefix (both of §11.4's members nest under "hooks"). Delegated to
+# share a prefix (two members of one block nest under "hooks"). Delegated to
 # python3 rather than hand-built shell string surgery, because two members
 # sharing a parent object is exactly the case string splicing gets wrong.
 merge_json() {
@@ -400,7 +399,7 @@ fi
 # substring rather than a whole line: the note's own lines carry an em dash
 # and a section sign, and a case glob compares bytes in every locale.
 case "$out" in
-*"NOT compared"*".claude/settings.json"*"PreToolUse"*"permissions"*) ;;
+*"NOT compared"*".claude/settings.json"*"permissions"*) ;;
 *) fail "the gate must name this repository's own settings file and the permissions object as not compared; it printed:
 $out" ;;
 esac

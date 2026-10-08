@@ -126,11 +126,6 @@ func digest12(in string) string {
 	return hex.EncodeToString(sum[:])[:sessionKeyChars]
 }
 
-// Digest12 is digest12, exported for §11.4's `telemetry hook` (internal/verb),
-// which digests a raw harness id before it ever reaches the dispatcher's
-// `--x-corr` flag (§14: no raw harness id reaches the command).
-func Digest12(in string) string { return digest12(in) }
-
 // traceparentCap is the most of TRACEPARENT §6.1 reads: a longer value is
 // rejected unread, since an environment value has no bound of its own.
 const traceparentCap = 256

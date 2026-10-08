@@ -262,8 +262,9 @@ three proposals are listed here once.
 
 Drafted 2026-10-08; size class **full**; review tier **FULL** (hooks and
 code, `.claude/critic-lenses.md` §0), one round over the applied pack and
-its code. Pack order: 1 of 3, applied first. Not yet accepted: the text
-waits for the owner's ratification.
+its code. Pack order: 1 of 3, applied first. Accepted 2026-10-08 on the
+ratification below; applied as revision 3.192 by the commit that carries
+the pack and its code; the round is not yet held.
 
 ## Ratification
 
@@ -273,3 +274,6 @@ hook. Beyond the ruling, this text decides: §11.4 keeps its number and
 the `PATH` rule under a new title, so every existing citation of that
 rule still resolves; the change travels as a pack of three because of
 the size cap.
+
+The owner ratified the pack's text and the decisions beyond the
+ruling stated above as drafted, 2026-10-08, by meaning.

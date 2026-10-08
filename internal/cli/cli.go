@@ -92,13 +92,6 @@ type Sub struct {
 	EpicSlug  bool
 	EpicFlags []string
 
-	// NoJournal marks a sub whose own invocation the dispatcher must not
-	// journal (§6.1's amendment `the-binary-keeps-a-journal-of-every-
-	// invocation`, its one named exception, §11.4): `telemetry hook` runs
-	// once per correlated call, and journalling that run too would double
-	// every one of them. No other sub sets this.
-	NoJournal bool
-
 	// Help is the sub's declared help text (§6.1, the help surface): its
 	// summary, group, write marker, positional glosses and examples.
 	Help Help

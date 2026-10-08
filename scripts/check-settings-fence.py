@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Settings-fence gate — docs/v0-spec.md §16, amendment
-openspec/changes/the-fence-covers-the-sessionstart-command/, extended to
-§11.4's correlation hooks by amendment
-openspec/changes/the-journal-record-carries-correlation/ (Edit 7).
+openspec/changes/the-fence-covers-the-sessionstart-command/. The §11.4 row,
+added by amendment openspec/changes/the-journal-record-carries-correlation/,
+retired with the correlation hook (amendment
+openspec/changes/the-fence-and-the-disclosures-drop-the-correlation-members/).
 
 Each guarded hook member exists twice in this repository: its fenced block
-inside the specification (§11.1's SessionStart command, §11.4's
-PermissionRequest member, §11.5's PreToolUse dispatcher) and the plugin's
+inside the specification (§11.1's SessionStart command, §11.5's PreToolUse
+dispatcher) and the plugin's
 plugin/hooks/hooks.json, the copy an adopter runs. Until amendment
 init-narrows-to-the-instance the scaffold's settings template and its golden
 were the second and third copies; nothing held the specification's copy to
@@ -43,7 +44,7 @@ copies genuinely share is the decoded member each row names, so:
      row is selected from each by walking its dotted path, and the three
      values are compared with `==`. That member and not the whole `hooks`
      object is the comparison level: §11.1 documents the SessionStart member
-     alone and §11.4 its PreToolUse and PermissionRequest members, and a
+     alone and §11.5 the dispatcher, and a
      template that later carried a second hook event must not redden a
      block that never claimed to quote it.
 A disagreement names every path compared and the first differing byte of a
@@ -97,27 +98,20 @@ SH_BODY = "\0sh:"
 # Since amendment the-tracker-arrives-as-a-plugin the copies an adopter runs
 # are the plugin's (plugin/hooks/hooks.json): §11.1 quotes the plugin's
 # SessionStart command as a `sh` fence, compared with the command string at
-# a dotted path that indexes into the member's lists; §11.4's two members are
-# compared plugin<->document and plugin<->scaffold template, the template's
-# own golden leg staying until the scaffold retires the template. The
-# plugin's PreToolUse member is §11.5's dispatcher (the version gate, which
-# runs §11.4's handler itself), so §11.4's PreToolUse row keeps the
-# template<->golden leg only and §11.5's row holds the plugin's copy.
+# a dotted path that indexes into the member's lists; the plugin's
+# PreToolUse member is §11.5's dispatcher (the version gate), held by
+# §11.5's row.
 MEMBERS = """docs/v0-spec.md|### 11.1 SessionStart hook + `prime` contract|hooks.SessionStart.0.hooks.0.command|plugin/hooks/hooks.json|plugin/hooks/hooks.json
-docs/v0-spec.md|### 11.5 Version gate|hooks.PreToolUse|plugin/hooks/hooks.json|plugin/hooks/hooks.json
-docs/v0-spec.md|### 11.4 Correlation hooks|hooks.PermissionRequest|plugin/hooks/hooks.json|plugin/hooks/hooks.json"""
+docs/v0-spec.md|### 11.5 Version gate|hooks.PreToolUse|plugin/hooks/hooks.json|plugin/hooks/hooks.json"""
 
 # Printed on every run, green or red, for the reason the installed-copy step
 # names .claude/settings.json: "the settings fence is green" must not be read
 # as "the settings files match".
 NOT_COMPARED = f"""{NAME}: NOT compared — this repository's own .claude/settings.json,
   which carries local configuration the plugin's copies have no business
-  receiving; the §11.4 PreToolUse member, which no shipped file carries
-  verbatim since the scaffold's settings template retired — the plugin runs
-  that handler from §11.5's dispatcher, which is held to §11.5; and the
-  settings fragment's 'permissions' object, whose deny list is verify R18's
-  subject (§7). Green here means the guarded members match in the copies
-  above, not that the settings files do."""
+  receiving, and the settings fragment's 'permissions' object, whose deny
+  list is verify R18's subject (§7). Green here means the guarded members
+  match in the copies above, not that the settings files do."""
 
 RECONCILE = (
     "  read the difference first, then reconcile deliberately: either copy "

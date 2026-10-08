@@ -44,18 +44,15 @@
 #      alone when the repository's own SessionStart member runs strk prime —
 #      a synthetic member and the adoption fragment's own (an allow rule,
 #      another event's hook or a key of the member other than command does
-#      not count); and the dispatcher hands
-#      a strk command's payload to strk telemetry hook, passing its output
-#      through, and no other command;
+#      not count); and the dispatcher passes a strk command on a green
+#      gate silently and never runs strk telemetry;
 #   8. `claude plugin validate --strict` over the marketplace root and over
 #      plugin/, when the claude CLI is on PATH. When it is not, the step is
 #      NOT run and says so — CI installs the CLI, so the run that gates a
 #      merge always has it.
 #   9. a hostile PATH (run before step 8, beside the fakes): with an empty,
 #      a "." or a relative PATH component and a strk in the working
-#      directory, neither the shim nor the gate library finds that strk,
-#      and the PermissionRequest member of hooks.json does nothing — while
-#      under an absolute PATH it runs the strk found there.
+#      directory, neither the shim nor the gate library finds that strk.
 #  10. the PATH guard (section 11.4, amendment hook-commands-rebuild-their-
 #      path): with executables named sh, git, sed, grep, awk, head, wc,
 #      dirname, basename and strk planted in the working directory and the
@@ -283,7 +280,7 @@ mkstrk dev-1.2.3
 o=$(cd "$gt/repo" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$gt/bin:/usr/bin:/bin /bin/sh "$root/plugin/scripts/session-start.sh" 2>/dev/null | head -n 1)
 [ "$o" = "strk dev-1.2.3 is a development build; the plugin's version pin ($pin) is not enforced." ] || red "session-start with a version dev-1.2.3 must print the unstamped notice first; got: $o"
 
-# The working path (section 11.1) and the green dispatcher (section 11.4): a
+# The working path (section 11.1) and the green dispatcher (section 11.5): a
 # fake strk reports the pin, answers prime, load and telemetry from files
 # under $f and records the STRK_CALLER prime ran with; a fake git names a
 # hooks directory holding an active pre-commit while $f/hooks exists.
@@ -402,9 +399,8 @@ mkdir -p "$gt/keynodefer/.selftracked" "$gt/keynodefer/.claude"
 printf '%s\n' '{"hooks": {"SessionStart": [{"statusMessage": "strk prime", "hooks": [{"type": "command", "command": "echo hi"}]}]}}' > "$gt/keynodefer/.claude/settings.json"
 [ "$(session_out "$gt/keynodefer")" = "$exp_main" ] || red "session-start must not defer when strk prime stands in a SessionStart key other than command"
 rm -f "$f/telemetry.in"
-[ "$(dispatch "$gt/repo" 'strk list')" = 0 ] && [ "$(cat "$gt/out")" = telemetry-out ] && [ "$(cat "$f/telemetry.in" 2>/dev/null)" = '{"tool_name":"Bash","tool_input":{"command":"strk list"}}' ] || red "on a green gate a strk command must reach strk telemetry hook with the payload on stdin, and its stdout must pass through"
-rm -f "$f/telemetry.in"
-[ "$(dispatch "$gt/repo" 'git status')" = 0 ] && [ ! -e "$f/telemetry.in" ] || red "on a green gate a non-strk command must not reach strk telemetry hook"
+[ "$(dispatch "$gt/repo" 'strk list')" = 0 ] && [ ! -s "$gt/out" ] && [ ! -e "$f/telemetry.in" ] || red "on a green gate a strk command must pass with nothing printed and never reach strk telemetry"
+[ "$(dispatch "$gt/repo" 'git status')" = 0 ] && [ ! -s "$gt/out" ] || red "on a green gate a non-strk command must pass with nothing printed"
 
 # The shim on PATH (item 2): it hands every argument to the strk it finds,
 # and a copy of it first on PATH as strk ends instead of running itself (a
@@ -439,18 +435,6 @@ for p in ":/usr/bin:/bin" "/usr/bin::/bin" "/usr/bin:/bin:" ".:/usr/bin:/bin" "r
   o=$(cd "$hp" && PATH=$p /bin/sh -c '. "$1/plugin/scripts/version-gate.sh"; gate_eval "$1/plugin"; printf "%s|%s" "$GATE_STATE" "$GATE_PATH"' sh "$root" 2>/dev/null)
   [ "$o" = "absent|" ] && [ ! -e "$hp/ran" ] || red "the version gate must not find a working-directory strk through PATH=$p (got: $o)"
 done
-# The PermissionRequest member (section 11.4) runs strk by its bare name,
-# so it opens with a guard: under the same hostile PATH values it must do
-# nothing, and under an absolute PATH it must run the strk found there.
-pr=$(python3 -c 'import json; print(json.load(open("plugin/hooks/hooks.json"))["hooks"]["PermissionRequest"][0]["hooks"][0]["command"])')
-for p in ":/usr/bin:/bin" "/usr/bin::/bin" "/usr/bin:/bin:" ".:/usr/bin:/bin" "rel:/usr/bin:/bin" "./rel:/usr/bin:/bin" "/usr/bin:/bin:rel" "/usr/bin:.:/bin"; do
-  rm -f "$hp/ran"
-  o=$(cd "$hp" && PATH=$p /bin/sh -c "$pr" </dev/null 2>/dev/null; echo "x$?")
-  [ "$o" = x0 ] && [ ! -e "$hp/ran" ] || red "the PermissionRequest member must not run a working-directory strk through PATH=$p (got: $o)"
-done
-rm -f "$f/telemetry.in"
-o=$(cd "$hp" && printf 'payload' | PATH=$gt/bin:/usr/bin:/bin /bin/sh -c "$pr" 2>/dev/null; echo "x$?")
-[ "$o" = "telemetry-outx0" ] && [ "$(cat "$f/telemetry.in" 2>/dev/null)" = payload ] && [ ! -e "$hp/ran" ] || red "the PermissionRequest member under an absolute PATH must hand its input to the strk found there and print its output (got: $o)"
 
 # 10. the PATH guard: planted tools beside a hostile PATH, none may run
 pg=$gt/guard; rm -rf "$pg"; mkdir -p "$pg/.selftracked" "$pg/rel" "$pg/.claude"
@@ -468,9 +452,9 @@ for p in ":$gt/bin:/usr/bin:/bin" "$gt/bin:/usr/bin::/bin" "$gt/bin:/usr/bin:/bi
   o=$(cd "$pg" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$p STRK_CALLER= /bin/sh "$root/plugin/scripts/session-start.sh" 2>/dev/null; echo "x$?")
   case $o in *"state-line-1"*x0) ;; *) red "session-start under PATH=$p must still print the state and exit 0; got: $(printf '%s' "$o" | tail -c 200)" ;; esac
   [ -z "$(ran)" ] || red "session-start under PATH=$p ran a planted tool: $(ran)"
-  rm -f "$pg"/ran-* "$f/telemetry.in"
+  rm -f "$pg"/ran-*
   o=$(cd "$pg" && printf '{"tool_name":"Bash","tool_input":{"command":"strk list"}}' | CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$p /bin/sh "$root/plugin/scripts/pre-tool-use.sh" 2>/dev/null; echo "x$?")
-  [ "$o" = "telemetry-outx0" ] || red "the dispatcher under PATH=$p must still hand a strk command to strk telemetry hook; got: $o"
+  [ "$o" = "x0" ] || red "the dispatcher under PATH=$p must still pass a strk command on a green gate; got: $o"
   [ -z "$(ran)" ] || red "the dispatcher under PATH=$p ran a planted tool: $(ran)"
   rm -f "$pg"/ran-*
   o=$(cd "$pg" && PATH=$p /bin/sh "$root/plugin/scripts/strk-shim" --version 2>/dev/null; echo "x$?")
@@ -529,7 +513,7 @@ rm -f "$pg"/ran-*
 o=$(cd "$pg" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$sd:rel STRK_CALLER= /bin/sh "$root/plugin/scripts/session-start.sh" 2>/dev/null; echo "x$?")
 case $o in *"state-line-1"*x0) ;; *) red "session-start under PATH=$sd:rel must still print the state and exit 0; got: $(printf '%s' "$o" | tail -c 200)" ;; esac
 o=$(cd "$pg" && printf '{"tool_name":"Bash","tool_input":{"command":"strk list"}}' | CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$sd:rel /bin/sh "$root/plugin/scripts/pre-tool-use.sh" 2>/dev/null; echo "x$?")
-[ "$o" = "telemetry-outx0" ] || red "the dispatcher under PATH=$sd:rel must still hand a strk command to strk telemetry hook; got: $o"
+[ "$o" = "x0" ] || red "the dispatcher under PATH=$sd:rel must still pass a strk command on a green gate; got: $o"
 [ -z "$(ran)" ] || red "a runner under PATH=$sd:rel, whose one absolute directory lacks sed, ran a planted tool: $(ran)"
 # A guard library that is absent, or that sources cleanly and defines no
 # guard_path, is the plugin's fault: under a hostile PATH the session script
@@ -565,7 +549,7 @@ done
 for s in ./pre-tool-use.sh pre-tool-use.sh; do
   rm -f "$pg"/ran-*
   o=$(cd "$pl/scripts" && unset CLAUDE_PLUGIN_ROOT && printf '{"tool_name":"Bash","tool_input":{"command":"strk list"}}' | PATH=".:$gt/bin:/usr/bin:/bin" /bin/sh "$s" 2>/dev/null; echo "x$?")
-  [ "$o" = "telemetry-outx0" ] || red "the dispatcher run as $s with CLAUDE_PLUGIN_ROOT unset must hand a strk command to strk telemetry hook; got: $o"
+  [ "$o" = "x0" ] || red "the dispatcher run as $s with CLAUDE_PLUGIN_ROOT unset must pass a strk command on a green gate; got: $o"
   [ -z "$(ran)" ] || red "the dispatcher run as $s with CLAUDE_PLUGIN_ROOT unset ran a planted tool: $(ran)"
 done
 # every hook command starts /bin/sh
