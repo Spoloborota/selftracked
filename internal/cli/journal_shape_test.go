@@ -198,3 +198,20 @@ func TestInitIsJournalledAsARowAndAFileWrite(t *testing.T) {
 		t.Fatalf("wrote_row %v, wrote_file %v; want true, true", *rec.Result.WroteRow, *rec.Result.WroteFile)
 	}
 }
+
+// TestAnExplicitFlagReachesCmdFlags is §6.1's `cmd` group end to end: a flag
+// the caller set reaches `cmd.flags` with its value, through the
+// dispatcher's own population of the record.
+func TestAnExplicitFlagReachesCmdFlags(t *testing.T) {
+	code, _, cmd := runJournalled(t, []string{"probe", "a", "b", "--note", "n"})
+	if code != 0 {
+		t.Fatalf("probe exited %d", code)
+	}
+	var flags map[string]string
+	if err := json.Unmarshal(cmd["flags"], &flags); err != nil {
+		t.Fatal(err)
+	}
+	if flags["note"] != "n" {
+		t.Fatalf("cmd.flags = %+v; want note=n", flags)
+	}
+}

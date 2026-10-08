@@ -253,7 +253,9 @@ Drafted 2026-10-08; size class **full**; review tier **FULL**, the
 pack's one round. Pack order: 3 of 3; Edit 11's Before is the history
 line pack member 2 leaves. Accepted 2026-10-08 on the
 ratification below; applied as revision 3.194 by the commit that carries
-the pack and its code; the round is not yet held.
+the pack and its code. The owner replaced the FULL round with
+independent verifiers under the main loop's adjudication (2026-10-08):
+`docs/research/2026-10-08-481-verifier-review-outcome.md`.
 
 ## Ratification
 

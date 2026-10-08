@@ -264,7 +264,9 @@ Drafted 2026-10-08; size class **full**; review tier **FULL** (hooks and
 code, `.claude/critic-lenses.md` §0), one round over the applied pack and
 its code. Pack order: 1 of 3, applied first. Accepted 2026-10-08 on the
 ratification below; applied as revision 3.192 by the commit that carries
-the pack and its code; the round is not yet held.
+the pack and its code. The owner replaced the FULL round with
+independent verifiers under the main loop's adjudication (2026-10-08):
+`docs/research/2026-10-08-481-verifier-review-outcome.md`.
 
 ## Ratification
 

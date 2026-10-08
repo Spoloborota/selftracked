@@ -29,8 +29,8 @@
 # specification, when one JSON object quotes several members. The scratch
 # document therefore carries one fenced section per DISTINCT marker, not per
 # row: a marker with several members gets one section whose decoded body
-# merges all of them, mirroring such a block. Building the scratch tree from the gate's own table (--list)
-# means a row added later — sharing an existing marker or introducing a new
+# merges all of them, mirroring such a block. Building the scratch tree
+# from the gate's own table (--list) means a row added later — sharing an existing marker or introducing a new
 # one — needs no change here; the grouping is derived from the table on
 # every run.
 #

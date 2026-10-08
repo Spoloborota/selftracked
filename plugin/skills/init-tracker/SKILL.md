@@ -383,8 +383,7 @@ diff before every write.
    prompt once per call; `load`, `init --force` and the recovery verbs keep
    prompting. Write it to `.claude/settings.local.json` by default, or to
    `.claude/settings.json` by team choice. Declining means one approval per
-   subverb in manual mode. (A rewritten, correlated command still matches
-   `Bash(strk <verb> *)`.) Say, when presenting the list, that it approves
+   subverb in manual mode. Say, when presenting the list, that it approves
    `strk epic close`, which runs the approved runnable criteria (`$ …`) the
    tracked dump carries — commands a collaborator's commit can change — so
    the adopter approves that verb knowing it executes repository text under
