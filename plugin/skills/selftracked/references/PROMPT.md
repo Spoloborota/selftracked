@@ -175,9 +175,9 @@ raises the question, never what settles it.
 Git is the only sync channel: `.selftracked/dump.sql` and the generated docs
 travel through commits, and nothing else does. If this repo also lives under
 a file-sync service (Dropbox, iCloud, a synced Drive), **exclude
-`.selftracked/db.sqlite*` and `.selftracked/dump.hash` from it** — they are
-per-machine, and syncing them races two machines' databases and manufactures
-conflict copies. True two-writer accidents surface as textual conflicts in
+`.selftracked/db.sqlite*`, `.selftracked/dump.hash` and
+`.selftracked/journal/` from it** — they are per-machine, and syncing them
+races two machines' databases and manufactures conflict copies. True two-writer accidents surface as textual conflicts in
 `dump.sql` or duplicate-key `load` failures — loud by construction, never a
 silent automatic merge (no merge driver ships).
 

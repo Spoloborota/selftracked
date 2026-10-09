@@ -2,6 +2,7 @@ package verb_test
 
 import (
 	"encoding/json"
+	"flag"
 	"os"
 	"path/filepath"
 	"slices"
@@ -269,5 +270,58 @@ func TestPrimeAloneRecordsDivergenceAndStale(t *testing.T) {
 		if _, ok := list[key]; ok {
 			t.Errorf("list's record carries state.%s, which prime alone records", key)
 		}
+	}
+}
+
+// freeTextFlags are the shipped flags whose values §6.1 records as length
+// and digest. With telemetry.IsStructuredFlag and the boolean flags they
+// cover every flag the catalog registers, so a flag added later must be
+// classed here or there before this test passes (task #422).
+var freeTextFlags = map[string]bool{
+	"append-note": true, "criterion": true, "dod": true, "evidence": true,
+	"gate": true, "goal": true, "note": true, "reason": true,
+	"resolution": true, "review": true, "text": true, "title": true,
+	"why": true,
+}
+
+// TestEveryShippedFlagHasAJournalClass walks every sub of the catalog and
+// asserts each non-boolean flag is either structured (recorded as typed) or
+// a known free-text flag (recorded as length and digest), never both.
+func TestEveryShippedFlagHasAJournalClass(t *testing.T) {
+	seen := 0
+	// A refused call's argv reads a flag as boolean by its name alone, so a
+	// name must be boolean everywhere or nowhere.
+	boolean, valued := map[string]bool{}, map[string]bool{}
+	for _, v := range shippedRegistry(t).Verbs() {
+		for _, sub := range v.Subs {
+			if sub.Flags == nil {
+				continue
+			}
+			fs := flag.NewFlagSet(v.Name+" "+sub.Name, flag.ContinueOnError)
+			sub.Flags(fs)
+			fs.VisitAll(func(f *flag.Flag) {
+				if b, ok := f.Value.(interface{ IsBoolFlag() bool }); ok && b.IsBoolFlag() {
+					boolean[f.Name] = true
+
+					return
+				}
+				valued[f.Name] = true
+				seen++
+				structured, free := telemetry.IsStructuredFlag(f.Name), freeTextFlags[f.Name]
+				if structured == free {
+					t.Errorf("%s %s --%s: structured %v, free text %v; class it in exactly one list",
+						v.Name, sub.Name, f.Name, structured, free)
+				}
+			})
+		}
+	}
+	for name := range boolean {
+		if valued[name] {
+			t.Errorf("--%s is boolean in one sub and takes a value in another", name)
+		}
+	}
+	// The walk must have met the catalog's flags, or it proved nothing.
+	if seen < 40 {
+		t.Fatalf("the walk met %d non-boolean flags; the catalog declares more than 40", seen)
 	}
 }

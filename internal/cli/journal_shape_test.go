@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -200,8 +201,9 @@ func TestInitIsJournalledAsARowAndAFileWrite(t *testing.T) {
 }
 
 // TestAnExplicitFlagReachesCmdFlags is §6.1's `cmd` group end to end: a flag
-// the caller set reaches `cmd.flags` with its value, through the
-// dispatcher's own population of the record.
+// the caller set reaches `cmd.flags` through the dispatcher's own population
+// of the record — a free-text flag such as `--note` as its length and, when
+// the instance is salted, its digest (shape 6), never its text.
 func TestAnExplicitFlagReachesCmdFlags(t *testing.T) {
 	code, _, cmd := runJournalled(t, []string{"probe", "a", "b", "--note", "n"})
 	if code != 0 {
@@ -211,8 +213,8 @@ func TestAnExplicitFlagReachesCmdFlags(t *testing.T) {
 	if err := json.Unmarshal(cmd["flags"], &flags); err != nil {
 		t.Fatal(err)
 	}
-	if flags["note"] != "n" {
-		t.Fatalf("cmd.flags = %+v; want note=n", flags)
+	if !regexp.MustCompile(`^len:1( d:[0-9a-f]{12})?$`).MatchString(flags["note"]) {
+		t.Fatalf("cmd.flags = %+v; want note as len:1 with an optional digest", flags)
 	}
 }
 
@@ -259,5 +261,26 @@ func TestAFlagParseRefusalClipsTheToken(t *testing.T) {
 	}
 	if !strings.Contains(errb.String(), strings.Repeat("x", 30)) {
 		t.Fatalf("the refusal no longer names the token at all: %q", errb.String())
+	}
+}
+
+// TestARefusedCallsArgvDigestsAFreeTextValue is task #422 on the refused
+// path: the argv a usage refusal records keeps a free-text flag's value only
+// as its length and digest, in both spellings, and a positional after `--`
+// as typed.
+func TestARefusedCallsArgvDigestsAFreeTextValue(t *testing.T) {
+	_, rec, _ := runJournalled(t, []string{
+		"probe", "a", "b", "c", "--note", "hunter2", "--note=hunter2",
+		"--note", "-hunter2", "--commits", "legacy: hunter2", "--json",
+	})
+	if rec.Result.Code != telemetry.CodeUsage {
+		t.Fatalf("code %q; want a usage refusal", rec.Result.Code)
+	}
+	joined := strings.Join(rec.Cmd.Argv, " ")
+	if strings.Contains(joined, "hunter2") {
+		t.Fatalf("the refused call's argv kept the free-text value: %q", rec.Cmd.Argv)
+	}
+	if !slices.Contains(rec.Cmd.Argv, "len:7") && !regexp.MustCompile(`len:7 d:[0-9a-f]{12}`).MatchString(joined) {
+		t.Fatalf("argv %q carries no length-and-digest form", rec.Cmd.Argv)
 	}
 }

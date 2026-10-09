@@ -13,12 +13,15 @@ package telemetry
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"flag"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -61,7 +64,9 @@ const (
 	// `link`; shape 3 is shape 4 with `corr` also open to the retired
 	// `--x-corr` keys (`call`, `turn`, `agent`, `role`, `role_key`); shape 2
 	// is shape 3 without `corr`'s `trace` and `span` and `env`'s TRACEPARENT.
-	RecordShape = 5
+	// Shape 6 records a free-text flag's value as its length and a salted
+	// digest; shape 5 recorded every flag value as typed.
+	RecordShape = 6
 
 	// valueClip bounds each positional and flag value, messageClip the
 	// refusal message (§6.1): every field is bounded by the schema, never by
@@ -382,6 +387,70 @@ func (r *Record) cmdGroup() slog.Attr {
 	}
 
 	return slog.Group("cmd", parts...)
+}
+
+// structuredFlags names the flags whose value §6.1 records as typed: each
+// takes a number, a reference, a path, a commit citation or a member of a
+// closed set. Every other flag is free text — `--gate` and `--dod` among
+// them, their values being often prose — so a flag added later is digested
+// until it is named here.
+var structuredFlags = map[string]bool{
+	"commits": true, "consumes": true, "corrects": true, "dup-of": true,
+	"epic": true, "file": true, "format": true, "home": true,
+	"limit": true, "produces": true, "role": true, "since": true,
+	"state": true, "status": true, "story": true, "verb": true,
+}
+
+// legacyPrefix opens a commit citation's free-text form, `legacy: <why>`,
+// whose reason is digested like any free text (§6.1).
+const legacyPrefix = "legacy:"
+
+// IsStructuredFlag reports whether §6.1 records the named flag's value as
+// typed.
+func IsStructuredFlag(name string) bool { return structuredFlags[name] }
+
+// FlagValues is the `cmd.flags` group as §6.1 records it: the flags the
+// caller EXPLICITLY set (fs.Visit, never the registered defaults), a
+// boolean or structured flag's value as typed, and a free-text value as
+// `len:N d:<digest>` — or `len:N` while the instance has no salt.
+func FlagValues(fs *flag.FlagSet) map[string]string {
+	set := map[string]string{}
+	fs.Visit(func(f *flag.Flag) {
+		v := f.Value.String()
+		if b, ok := f.Value.(interface{ IsBoolFlag() bool }); ok && b.IsBoolFlag() {
+			set[f.Name] = v
+
+			return
+		}
+		set[f.Name] = StructuredOrDigest(f.Name, v)
+	})
+
+	return set
+}
+
+// StructuredOrDigest is one flag value as §6.1 records it: as typed for a
+// structured flag, a commit citation's `legacy:` reason excepted, and in the
+// length-and-digest form otherwise.
+func StructuredOrDigest(name, v string) string {
+	if !structuredFlags[name] {
+		return freeTextValue(v)
+	}
+	if name == "commits" && strings.HasPrefix(v, legacyPrefix) {
+		return legacyPrefix + " " + freeTextValue(strings.TrimPrefix(v, legacyPrefix))
+	}
+
+	return v
+}
+
+// freeTextValue is a free-text flag's recorded form: its rune count, and
+// the salted digest when the salt exists.
+func freeTextValue(v string) string {
+	out := fmt.Sprintf("len:%d", utf8.RuneCountInString(v))
+	if d, ok := instance.ValueDigestIfSalted(instanceDirName, v); ok {
+		out += " d:" + d
+	}
+
+	return out
 }
 
 // clipValues is the positionals as recorded: a fresh list, each value held

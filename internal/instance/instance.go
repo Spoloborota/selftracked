@@ -102,7 +102,21 @@ func DigestIfSalted(dir string) (string, bool) {
 	return digestOf(salt, path), true
 }
 
-// digestOf is the preimage rule both accessors share, spelled once: the
+// ValueDigestIfSalted is the journal's free-text flag digest (§6.1): the
+// same preimage rule over the instance salt and the value, read without
+// create, and ok=false when the salt does not exist yet, so a record keeps
+// the value's length alone rather than an unsalted digest a guess could
+// match.
+func ValueDigestIfSalted(dir, value string) (string, bool) {
+	salt, ok, _ := readSalt(filepath.Join(dir, saltFile))
+	if !ok {
+		return "", false
+	}
+
+	return digestOf(salt, value), true
+}
+
+// digestOf is the preimage rule the accessors share, spelled once: the
 // leading 48 bits of SHA-256(salt || path), hex. The buffer is fresh — an
 // append into salt's own backing array would silently corrupt any later
 // reader that retained the slice.

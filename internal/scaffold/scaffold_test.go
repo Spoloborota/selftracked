@@ -808,8 +808,9 @@ func TestInitJSONPreservedIsAnEmptyArray(t *testing.T) {
 }
 
 // TestInitTextQuietRunPrintsNoPreservedLine is TC-SCAF-52 at the verb: the
-// output is the two lines init always printed and no preserved line, which
-// the narrowed init never has a reason to print.
+// output is the lines init always prints — the journal line among them
+// (#422) — and no preserved line, which the narrowed init never has a
+// reason to print.
 func TestInitTextQuietRunPrintsNoPreservedLine(t *testing.T) {
 	out := initOutput(t, t.TempDir(), false)
 	if strings.Contains(out, "preserved") {
@@ -821,7 +822,7 @@ func TestInitTextQuietRunPrintsNoPreservedLine(t *testing.T) {
 	// from the helper the verb itself calls, on the root initOutput left the
 	// process in.
 	want := "initialized selftracked in .selftracked/ — run strk verify\n" +
-		hookActivation(context.Background(), ".") + "\n"
+		hookActivation(context.Background(), ".") + "\n" + journalLine + "\n"
 	if out != want {
 		t.Errorf("the quiet run's stdout is not byte-identical to its pre-amendment shape:\ngot  %q\nwant %q", out, want)
 	}

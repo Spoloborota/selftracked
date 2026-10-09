@@ -371,6 +371,27 @@ func (r *Registry) Verbs() []*Verb {
 	return verbs
 }
 
+// boolFlags names every flag some registered sub declares as boolean, the
+// shared --json included: the journal's argv reading needs to know which
+// flags take no value (task #422). A name boolean in one sub and valued in
+// another is read as boolean, which can only keep a positional as typed.
+func (r *Registry) boolFlags() map[string]bool {
+	out := map[string]bool{}
+	var discard bool
+	for _, v := range r.Verbs() {
+		for i := range v.Subs {
+			sub := &v.Subs[i]
+			flagSet(v.Name, sub.Name, sub, &discard).VisitAll(func(f *flag.Flag) {
+				if b, ok := f.Value.(interface{ IsBoolFlag() bool }); ok && b.IsBoolFlag() {
+					out[f.Name] = true
+				}
+			})
+		}
+	}
+
+	return out
+}
+
 // flagSet builds the FlagSet for one sub exactly as §3.2 (b) requires:
 // ContinueOnError so the JSON contract owns the exit, output discarded and
 // Usage suppressed because the package's own prints bypass both the JSON

@@ -74,5 +74,11 @@ func run(e *cli.Env, force bool) error {
 	}
 	_, _ = fmt.Fprintln(e.Stdout, "initialized selftracked in .selftracked/ — run strk verify")
 	_, _ = fmt.Fprintln(e.Stdout, hooks)
+	_, _ = fmt.Fprintln(e.Stdout, journalLine)
 	return nil
 }
+
+// journalLine is §9's one line naming the journal at init: where it lives,
+// what it keeps of free text, and the switch that stops it (§6.1).
+const journalLine = "Each strk call is journalled locally under .selftracked/journal/ " +
+	"(free-text flags as length and digest only); stop it with: strk telemetry off"

@@ -3,7 +3,10 @@ package telemetry
 import (
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -86,7 +89,7 @@ func sample() *Record {
 }
 
 // TestRecordCarriesTheEightGroups is §6.1's shape: one wide record, the
-// `record_shape` scalar naming shape 5, eight groups — `corr` among them
+// `record_shape` scalar naming shape 6, eight groups — `corr` among them
 // once a trace context was inherited — and nothing outside them but slog's
 // own framing.
 func TestRecordCarriesTheEightGroups(t *testing.T) {
@@ -102,8 +105,8 @@ func TestRecordCarriesTheEightGroups(t *testing.T) {
 	if err := json.Unmarshal(doc["record_shape"], &shape); err != nil {
 		t.Fatalf("the record carries no integer record_shape: %v", err)
 	}
-	if shape != 5 {
-		t.Fatalf("record_shape = %d; want 5", shape)
+	if shape != 6 {
+		t.Fatalf("record_shape = %d; want 6", shape)
 	}
 	// slog's own framing keys are the only others admitted: a ninth group
 	// would be a field nobody declared.
@@ -1519,6 +1522,67 @@ func TestShapeFiveBoundsAndFields(t *testing.T) {
 	}
 	if _, ok := plainState["divergence"]; ok {
 		t.Error("state.divergence is present on a record that did not measure it")
+	}
+}
+
+// TestAFreeTextFlagIsJournalledAsLengthAndDigest is shape 6 (task #422): a
+// boolean or structured flag keeps its value, a free-text flag becomes its
+// rune count, with a salted digest once the instance has a salt, so equal
+// values share a digest and the text is gone.
+func TestAFreeTextFlagIsJournalledAsLengthAndDigest(t *testing.T) {
+	tracker(t)
+	parse := func(args ...string) map[string]string {
+		t.Helper()
+		fs := flag.NewFlagSet("t", flag.ContinueOnError)
+		fs.String("note", "", "")
+		fs.String("status", "", "")
+		fs.Bool("force", false, "")
+		if err := fs.Parse(args); err != nil {
+			t.Fatal(err)
+		}
+
+		return FlagValues(fs)
+	}
+
+	unsalted := parse("--note", "pässword", "--status", "OPEN", "--force")
+	if unsalted["note"] != "len:8" || unsalted["status"] != "OPEN" || unsalted["force"] != "true" {
+		t.Fatalf("without a salt: %v; want note len:8, status OPEN, force true", unsalted)
+	}
+	if _, err := os.Stat(filepath.Join(instanceDirName, "instance.salt")); !os.IsNotExist(err) {
+		t.Fatalf("recording a free-text flag created the salt (stat err %v)", err)
+	}
+
+	if _, ok := instance.Digest(instanceDirName); !ok {
+		t.Fatal("the scratch tracker could not be salted")
+	}
+	first, second := parse("--note", "pässword"), parse("--note", "pässword")
+	if !regexp.MustCompile(`^len:8 d:[0-9a-f]{12}$`).MatchString(first["note"]) {
+		t.Fatalf("with a salt: note = %q; want len:8 and a 12-hex digest", first["note"])
+	}
+	if first["note"] != second["note"] {
+		t.Fatalf("one value digested twice differs: %q, %q", first["note"], second["note"])
+	}
+	if other := parse("--note", "another")["note"]; other == first["note"] {
+		t.Fatal("two different values share a recorded form")
+	}
+	if strings.Contains(first["note"], "pässword") {
+		t.Fatal("the free-text value reached the record")
+	}
+	salt, err := os.ReadFile(filepath.Join(instanceDirName, "instance.salt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	salt = bytes.TrimRight(salt, "\n") // the salt is the file's content, its newline dropped (§11.1)
+	sum := sha256.Sum256(append(append([]byte{}, salt...), "pässword"...))
+	if want := "len:8 d:" + hex.EncodeToString(sum[:])[:12]; first["note"] != want {
+		t.Fatalf("note = %q; want %q, SHA-256 over the salt's bytes then the value's", first["note"], want)
+	}
+	legacy := regexp.MustCompile(`^legacy: len:17 d:[0-9a-f]{12}$`)
+	if got := StructuredOrDigest("commits", "legacy: imported by hand"); !legacy.MatchString(got) {
+		t.Fatalf("a legacy citation is recorded as %q; want its reason digested", got)
+	}
+	if got := StructuredOrDigest("commits", "abc1234..def5678"); got != "abc1234..def5678" {
+		t.Fatalf("a commit range is recorded as %q; want it as typed", got)
 	}
 }
 

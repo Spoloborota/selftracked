@@ -87,10 +87,12 @@ repository, and keep anything private out of titles and notes.
 
 The binary also keeps a **journal** of every invocation under
 `.selftracked/journal/`: gitignored, one file per day, pruned after 180
-days, never committed. It records each invocation — the verb, its flags and
-values, the outcome and timing — for the project's own usage evidence (spec
-§6.1); the three off switches are `DO_NOT_TRACK` (any
-non-empty value), `STRK_NO_JOURNAL`, and `strk telemetry off`. If the
+days, never committed. It records each invocation — the verb, its flags,
+the outcome and timing — for the project's own usage evidence (spec §6.1);
+a free-text flag such as `--note` or `--title` is kept only as its length
+and a digest salted per tracker, never its text; the three off switches
+are `DO_NOT_TRACK` (any non-empty value), `STRK_NO_JOURNAL`, and
+`strk telemetry off`. If the
 repository also lives under a file-sync service (Dropbox, iCloud, a synced
 Drive), exclude `.selftracked/db.sqlite*`, `.selftracked/dump.hash` and
 `.selftracked/journal/` from it: they are per-machine, and syncing them races

@@ -65,7 +65,7 @@ func clip(s string) string {
 func Run(r *Registry, e *Env, args []string) (status int) { //nolint:nonamedreturns // the recover frame rewrites it
 	telemetry.ResetPublished()
 	rec := telemetry.Begin()
-	rec.Argv = clipAll(args)
+	rec.Argv = clipAll(journalArgv(args, r.boolFlags()))
 	// The dispatcher installs the absent sentinel before any verb runs, so
 	// a verb that reports no row count is recorded as having reported none
 	// rather than as having produced zero rows.
@@ -138,6 +138,40 @@ func clipWords(msg string) string {
 	return strings.Join(words, " ")
 }
 
+// journalArgv is the argv §6.1 records on a shape violation: a flag's value
+// takes the form an accepted call's flags take (telemetry.StructuredOrDigest)
+// — the part after `=` in `--note=…`, and the token after any flag that is
+// not boolean, whatever that token starts with, since flag.Parse takes it as
+// the value — so a refused call keeps no more of the text than an accepted
+// one (task #422). A flag no sub registers is read as taking a value, which
+// can only digest more. Tokens after `--` are positionals and stay as typed.
+// It is a fresh slice; the caller's argv is never rewritten.
+func journalArgv(args []string, boolFlags map[string]bool) []string {
+	out := slices.Clone(args)
+	for i := 0; i < len(out); i++ {
+		tok := out[i]
+		if tok == "--" {
+			break
+		}
+		if len(tok) < 2 || tok[0] != '-' {
+			continue
+		}
+		name, value, inline := strings.Cut(strings.TrimLeft(tok, "-"), "=")
+		if inline {
+			out[i] = tok[:len(tok)-len(value)] + telemetry.StructuredOrDigest(name, value)
+
+			continue
+		}
+		if boolFlags[name] || i+1 >= len(out) {
+			continue
+		}
+		i++
+		out[i] = telemetry.StructuredOrDigest(name, out[i])
+	}
+
+	return out
+}
+
 // clipAll is clip over a whole argv: the copy §6.1's `cmd.argv` records,
 // each token held to the bound a refusal echo is (owner ruling J-2). It is a
 // fresh slice, so the caller's argv is never rewritten.
@@ -207,7 +241,7 @@ func dispatch(r *Registry, e *Env, args []string, rec *telemetry.Record) error {
 	if done || err != nil {
 		return answered(rec, done, err)
 	}
-	rec.Flags = flagsAsSet(fs)
+	rec.Flags = telemetry.FlagValues(fs)
 
 	// §6.1: every verb begins with the version gate — refusal, migration
 	// escalation, or pass — before any verb code and before the §8.4
@@ -243,18 +277,6 @@ func unresolved(args []string) string {
 	}
 
 	return telemetry.UnknownVerb
-}
-
-// flagsAsSet is the `cmd.flags` group: the flags the caller EXPLICITLY set,
-// with their values, which is what fs.Visit walks (fs.VisitAll would report
-// every registered flag's default and say nothing about the invocation).
-// The values are the owner's own words — `--gate 'make gates'` is the half
-// of a record a prompt fix is written from (owner ruling J-1).
-func flagsAsSet(fs *flag.FlagSet) map[string]string {
-	set := map[string]string{}
-	fs.Visit(func(f *flag.Flag) { set[f.Name] = f.Value.String() })
-
-	return set
 }
 
 // runSub is the last two steps, kept together because they are one rule read

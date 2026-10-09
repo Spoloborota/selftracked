@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.197 — for owner review.**
+Status: **DRAFT, revision 3.198 — for owner review.**
 
 ## Revision history
 
@@ -2058,7 +2058,14 @@ the total since the last `clear`
 residual names a claim: without locks two closes can lose a claim's lines
 together (`the-lockless-residual-names-a-claim`, §6.1; epic `telemetry`,
 story S11, task **#487**)
-(rev 3.197) → this revision.
+(rev 3.197) → free-text
+flags are journalled as length and digest: `record_shape` 6; a value as
+typed only for a boolean, a number, a reference, a path, a commit
+citation or a closed-set member, in `argv` too; `init` names the
+journal; the file-sync exclusion names it
+(`free-text-flags-are-journalled-as-length-and-digest`, §6.1, §6.2,
+§8.4, §9, §14; epic `plugin-implementation`, story S5, task **#422**)
+(rev 3.198) → this revision.
 
 ## Markers and provenance
 
@@ -3128,8 +3135,9 @@ CREATE VIEW v_backlog AS
   **one wide `log/slog` JSON record per invocation** at the single
   dispatcher, at the process's own close — never a stream of lines
   inside a verb. The record carries one top-level integer,
-  `record_shape`, naming the shape it follows — **5** for the shape
-  stated here, **4** for it with `start` in whole seconds, no `rev`,
+  `record_shape`, naming the shape it follows — **6** for the shape
+  stated here, **5** for it with every flag value recorded as typed and
+  clipped, **4** for shape 5 with `start` in whole seconds, no `rev`,
   `clipped` or `divergence`, a help topic unrecorded, positionals, flag
   values and `message` unbounded and `touched` open to `criterion` and
   `link`, **3** for shape 4 with `corr` also open to `call`, `turn`,
@@ -3149,10 +3157,19 @@ CREATE VIEW v_backlog AS
   its trace id and span id — advisory fields, a caller being able to set
   the variable),
   `cmd` (verb, subverb,
-  positionals, flag names **with their values** (each positional and
-  flag value clipped to 200 runes with §5.9's `…` marker, and `clipped`
-  true when one was, absent otherwise; a clipped help topic or message
-  is told by its marker alone), a `help` boolean, true
+  positionals, flag names **with their values** — a value as typed only
+  for a boolean flag and for a flag that takes a number, a reference, a
+  path, a commit citation or a member of a closed set, a commit
+  citation's `legacy:` reason excepted; every other flag's value, free
+  text such as `--note`, `--title`, `--goal`, `--why`, `--evidence`,
+  `--gate` or `--dod`, recorded as `len:N`, N its rune count, followed by
+  ` d:` and the first 12 hex digits of SHA-256 over the instance salt's
+  bytes followed by the value's UTF-8 bytes when the salt exists (§11.1),
+  so a repeat is visible and the text is not; a `legacy:` reason is
+  recorded as `legacy: ` and that form (each positional and each value
+  recorded as typed clipped to 200 runes with §5.9's `…` marker, and `clipped` true when one was,
+  absent otherwise; a clipped help topic or message is told by its
+  marker alone), a `help` boolean, true
   only when the invocation was answered with a help page — a help or
   version token in the verb slot is recorded as the verb `<help>`, the
   tokens after it as its positionals, each clipped to 40 runes with the
@@ -3162,7 +3179,9 @@ CREATE VIEW v_backlog AS
   record; a bare `strk` or a two-level verb given no subverb prints its
   page and is a `usage` refusal at exit 2, `help` false —
   and `argv` **only** when the code is `usage` or the verb is unknown,
-  each token clipped to 40 runes with §5.9's `…` marker), `result`
+  each token clipped to 40 runes with §5.9's `…` marker, the token after
+  a flag that takes a value, or the value after its `=`, recorded as that
+  flag's value is above), `result`
   (exit, code, message clipped to 300 runes with the marker, row count, `wrote_row` — the invocation
   committed a tracker row — and `wrote_file` — it replaced the database
   file or regenerated the tracked dump or `STATE.md` — so `load` sets
@@ -3380,7 +3399,7 @@ predicate's own definition already draws.
 | `dump` / `load` | `dump [--stdout]` · `load [--force]` | §8. |
 | `verify` | `verify [--quiet] [--fast] [--install]` | §7. `--fast` and `--install` are two **partition selectors** and are alternatives: given together they are a verb-body refusal at exit 1, code `usage` (§6.1), naming the two partitions. |
 | `prime` | `prime` | §11.1 contract. |
-| `telemetry` | `telemetry status` · `on` · `off` · `path` · `clear` · `tail [--since REF] [--verb V] [--limit N]` | The journal's verb family (§6.1; amendment `the-binary-keeps-a-journal-of-every-invocation`; task **#252**). `status` reports whether the writer is enabled, what disabled it (`DO_NOT_TRACK`, `STRK_NO_JOURNAL`, `off`), whether the directory is writable — probed by a zero-length append at the moment of asking, since a broken writer cannot report its own breakage — and whether today's file has reached the per-file cap (`capped`), past which each record is dropped, how many records the writer dropped today and since the journal was last cleared (`dropped`, `dropped_today` and `dropped_total` under `--json`, read from §6.1's drop file), and the share of today's `caller=claude` records without `corr.span` (§6.1's trace context) — followed by a warning line when the journal is on, `status`'s own environment carries a valid `TRACEPARENT`, today's file holds `caller=claude` records and none of them carries `span`, so a machine with the journal or tracing off is never warned; under an off switch it never creates the journal directory, and a directory that does not exist reads as not writable; `on`/`off` set the persisted switch; `path` prints the journal directory; `clear` deletes the journal files, the drop file among them, after naming them; `tail` prints recent records, filtered — the journal is never read whole — as recorded: the values other invocations typed, refused invocations' included, which exist nowhere else. An archive it cannot fully decode yields every complete record before the damage and one notice line on stderr, at exit 0. Analysis happens in a **separate** SQLite database, never the tracker's own. None writes a tracker row; `on`, `off` and `clear` write per-machine gitignored state only. **Not** §17's deferred `stats`: that reports over tracker rows, this over invocations. |
+| `telemetry` | `telemetry status` · `on` · `off` · `path` · `clear` · `tail [--since REF] [--verb V] [--limit N]` | The journal's verb family (§6.1; amendment `the-binary-keeps-a-journal-of-every-invocation`; task **#252**). `status` reports whether the writer is enabled, what disabled it (`DO_NOT_TRACK`, `STRK_NO_JOURNAL`, `off`), whether the directory is writable — probed by a zero-length append at the moment of asking, since a broken writer cannot report its own breakage — and whether today's file has reached the per-file cap (`capped`), past which each record is dropped, how many records the writer dropped today and since the journal was last cleared (`dropped`, `dropped_today` and `dropped_total` under `--json`, read from §6.1's drop file), and the share of today's `caller=claude` records without `corr.span` (§6.1's trace context) — followed by a warning line when the journal is on, `status`'s own environment carries a valid `TRACEPARENT`, today's file holds `caller=claude` records and none of them carries `span`, so a machine with the journal or tracing off is never warned; under an off switch it never creates the journal directory, and a directory that does not exist reads as not writable; `on`/`off` set the persisted switch; `path` prints the journal directory; `clear` deletes the journal files, the drop file among them, after naming them; `tail` prints recent records, filtered — the journal is never read whole — as recorded: the positionals and structured flag values other invocations typed, refused invocations' included, which exist nowhere else, and a free-text flag's length and digest, never its text. An archive it cannot fully decode yields every complete record before the damage and one notice line on stderr, at exit 0. Analysis happens in a **separate** SQLite database, never the tracker's own. None writes a tracker row; `on`, `off` and `clear` write per-machine gitignored state only. **Not** §17's deferred `stats`: that reports over tracker rows, this over invocations. |
 | `state` | `state` | Regenerates `STATE.md` at the location §9's resolver reads (stage 5; amendment `the-state-file-records-its-own-location`), and prints `wrote <path>`, the path relative to the repository root — what the generated `pre-commit` stages (deterministic rendering: fixed sections, fixed ordering, last 10 events; R14 checks it matches the DB). |
 | `log` | `log <ref> [--limit N]` | Events for one entity. **An unknown reference is refused** (amendment `a-trail-reader-refuses-a-reference-that-names-nothing`): the verb resolves the reference against its own owning table — `tasks`, `epics`, `stories`, `artifacts` — before it reads the trail, and refuses the already-shipped `not-found` at exit 1 with nothing on stdout, the message `show` prints for that kind. An **empty trail at exit 0 is reserved for an entity that exists and has no events**, which is a real state: an imported epic that is not terminal, took no worklog rows and took no terminal story rows carries no per-epic events row at all (the `import` row above). The check is **existence, never a count** — an events-count test would refuse exactly that epic. Syntax is still checked first, so a malformed reference keeps its `usage` refusal and never opens the database. |
 | `gate` | `gate skip-mark` | Writes the gitignored `.selftracked/skip-pending` marker (called by the pre-commit skip path; no DB write mid-commit). The next write verb — or `load`, which is what runs after a divergence — converts the marker into a `gate-skip` events row; `verify` (incl. `--fast`, R15) reports a pending marker meanwhile. Honest limit: the marker is per-machine; a skip followed by *nothing* is visible only on the machine that skipped. |
@@ -3907,8 +3926,9 @@ mechanically, not by hope:
   conflicts in `dump.sql` or duplicate-PK `load` failures — loud by
   construction; no auto-merge driver is shipped, deliberately.
 - Repos synced by file-sync services: the generated docs instruct that git
-  is the only sync medium and that `.selftracked/db.sqlite*` and the sidecar
-  must be **excluded from the file-sync tool** — they are per-machine.
+  is the only sync medium and that `.selftracked/db.sqlite*`, the sidecar
+  and the journal directory `.selftracked/journal/` must be **excluded
+  from the file-sync tool** — they are per-machine.
   §8.6's automatic session-start migration makes a file-synced DB actively
   dangerous: two devices can race the EXCLUSIVE rebuild and the sync service
   manufactures conflict copies.
@@ -4557,6 +4577,8 @@ conventions and §7's rule table.
 `init` prints the per-machine activation
 (`git config core.hooksPath .selftracked/hooks`) with the trust note:
 repo-tracked hooks execute on your machine — enable only on repos you trust.
+It also prints one line naming the journal (§6.1): where it lives, that a
+free-text flag is kept as its length and digest, and `strk telemetry off`.
 **If `core.hooksPath` is already set, or the incumbent hook location is
 non-empty, `init` does not print the takeover command** — it prints a
 chaining recipe instead, covering **both hooks**: one line in the incumbent
@@ -5747,13 +5769,15 @@ apostrophe).
   approve the runnable text they store.
 - `load` treats all dump content as untrusted (§8.5).
 - The §6.1 **journal is local, untracked and project-touching**: it
-  records flag values, positionals, refusal messages and the repository
-  directory's basename, so it holds whatever was typed. It never enters
+  records positionals, structured flag values, refusal messages and the
+  repository directory's basename, so it holds much of what was typed,
+  and of a free-text flag its length and a salted digest only. It never enters
   `dump.sql`, `STATE.md` or any tracked file, and its own fields never
   carry an absolute path (`inv.repo` is a basename — §6.1), an
   environment variable's value, the instance salt or a verb's output; a
-  value the caller typed into a flag or a positional is recorded as
-  typed, redacted only at export (§17), except `TRACEPARENT`, which §6.1
+  positional and a structured flag value the caller typed are recorded as
+  typed, clipped (§6.1), and redacted only at export (§17). A free-text
+  flag's text is never recorded, and neither is `TRACEPARENT`, which §6.1
   records only as `corr`'s bounded values — so
   the bullet above stays true of it. It is the owner's to read, to delete (`telemetry clear`) and to
   export whole; a redaction door is deferred (§17), so an export is
