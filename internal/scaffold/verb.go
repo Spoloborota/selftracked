@@ -75,6 +75,7 @@ func run(e *cli.Env, force bool) error {
 	_, _ = fmt.Fprintln(e.Stdout, "initialized selftracked in .selftracked/ — run strk verify")
 	_, _ = fmt.Fprintln(e.Stdout, hooks)
 	_, _ = fmt.Fprintln(e.Stdout, journalLine)
+	_, _ = fmt.Fprintln(e.Stdout, singleWriterLine)
 	return nil
 }
 
@@ -82,3 +83,9 @@ func run(e *cli.Env, force bool) error {
 // what it keeps of free text, and the switch that stops it (§6.1).
 const journalLine = "Each strk call is journalled locally under .selftracked/journal/ " +
 	"(free-text flags as length and digest only); stop it with: strk telemetry off"
+
+// singleWriterLine is §9's line stating the single-writer thesis (§17):
+// two branches that both write the tracker conflict on every pair of
+// writes, so the adopter hears it before a second writer exists (#416).
+const singleWriterLine = "One writer at a time: two branches that both write the tracker " +
+	"conflict on every pair of writes"

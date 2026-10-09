@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 107, 2026-10-09.
+Revision 108, 2026-10-09.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1573,6 +1573,12 @@ rev 3.199, task **#415**), under which R5 reads an original worklog row
 and its correction rows as one family, through the family's latest
 non-empty commits cell. Five `contract` rows are added, `TC-WLOG-55`
 through `TC-WLOG-59`; §13's totals are recounted.
+
+Revision 108 follows the amendment `init-states-the-single-writer-thesis`
+(spec rev 3.200, task **#416**), which makes `init` print one more line,
+stating the single-writer thesis. No row is added, deleted or
+reclassified; `TC-SCAF-52` is amended in place to name it. §13's totals
+are unchanged.
 
 
 ## 1. How to read this document
@@ -3734,7 +3740,7 @@ tolerance.
 | TC-SCAF-49 | `E-SCAFFOLD / present × an adoption stage — the preserved-list line` | contract | cli | at least one adopter-owned file a stage would have written already present → the stage-9 summary names every preserved relative path; the preservation is the never-overwrite rule working, reported and never refused, no exit status changed | spec:§9, `#222` |
 | TC-SCAF-50 | `E-SCAFFOLD / present .claude/settings.json × the settings stage — consequence and recipe` | contract | cli | `.claude/settings.json` present before the settings stage → the summary states which members were not merged and prints the object to merge, rendered from the plugin's settings fragment the stage would have written | spec:§9, spec:§11.1, `#222` |
 | TC-SCAF-51 | `E-SCAFFOLD / init --json — the preserved field` | contract | cli | `init --json` on any repository → the document carries `preserved`, an empty array, never null: the narrowed `init` writes into no adopter-owned file and has nothing to preserve | spec:§9, `#222` |
-| TC-SCAF-52 | `E-SCAFFOLD / init — the quiet run` | contract | cli | a proceeding `init` prints its lines — the initialised line, the hook activation and the line naming the journal — and no preserved line, whatever the repository holds | spec:§9, `#222`, `#422` |
+| TC-SCAF-52 | `E-SCAFFOLD / init — the quiet run` | contract | cli | a proceeding `init` prints its lines — the initialised line, the hook activation, the line naming the journal and the single-writer line — and no preserved line, whatever the repository holds | spec:§9, `#222`, `#422`, `#416` |
 | TC-SCAF-53 | `E-SCAFFOLD / the plugin-free SessionStart hook (the settings fragment's) × SessionStart — the gate is live` | contract | cli | `core.hooksPath` at a `.selftracked/hooks` holding both generated hooks executable → the shipped SessionStart command → exit 0, the `prime` payload alone, **no warning line**: the first R11 clause satisfied is silence | spec:§9, spec:§11.1, `#231` |
 | TC-SCAF-54 | `E-SCAFFOLD / the plugin-free SessionStart hook (the settings fragment's) × SessionStart — unset and unchained` | contract | cli | `core.hooksPath` unset and the incumbent hook location holding no `pre-commit` → exit 0, one warning line **before** the payload, naming `git config core.hooksPath .selftracked/hooks` **and** the chaining alternative **and** the trust note; the payload bytes that follow it are unchanged (the case asserts bytes only; the delivery mode the whole stdout then takes is `TC-SCAF-61`'s subject) | spec:§9, spec:§11.1, `#231` |
 | TC-SCAF-55 | `E-SCAFFOLD / the plugin-free SessionStart hook (the settings fragment's) × SessionStart — a chained incumbent` | contract | cli | `core.hooksPath` unset and an executable incumbent `pre-commit` carrying the line `init` prints (`[ ! -x .selftracked/hooks/pre-commit ] \|\| .selftracked/hooks/pre-commit \|\| exit $?`) → exit 0, **no warning line**. The row exists for the false positive: a predicate reading `core.hooksPath` alone would warn every session at an adopter who chained exactly as §9 told them to | spec:§9, spec:§11.1, `#231` |
@@ -4904,7 +4910,7 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 107: **1941 cases** across 29 section prefixes —
+As of revision 108: **1941 cases** across 29 section prefixes —
 `contract` 1713, `char` 175, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |

@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.199 — for owner review.**
+Status: **DRAFT, revision 3.200 — for owner review.**
 
 ## Revision history
 
@@ -2070,7 +2070,11 @@ correction row: an original and its corrections are one family, read
 through its latest non-empty commits cell, so an orphaned citation has a
 verb-made repair (`r5-honours-a-correction-row`, §5.7, §7; epic
 `plugin-implementation`, story S5, task **#415**)
-(rev 3.199) → this revision.
+(rev 3.199) → `init` states the
+single-writer thesis, and §17 names hash-style ids and a merge driver as
+non-goals (`init-states-the-single-writer-thesis`, §9, §17; epic
+`plugin-implementation`, story S5, task **#416**)
+(rev 3.200) → this revision.
 
 ## Markers and provenance
 
@@ -4585,6 +4589,9 @@ conventions and §7's rule table.
 repo-tracked hooks execute on your machine — enable only on repos you trust.
 It also prints one line naming the journal (§6.1): where it lives, that a
 free-text flag is kept as its length and digest, and `strk telemetry off`.
+Then one line states the single-writer thesis (§17): one writer at a
+time, since two branches that both write the tracker conflict on every
+pair of writes.
 **If `core.hooksPath` is already set, or the incumbent hook location is
 non-empty, `init` does not print the takeover command** — it prints a
 chaining recipe instead, covering **both hooks**: one line in the incumbent
@@ -6270,7 +6277,10 @@ preupdate-hook auto-events · `story move`/
 ASC) · epic reopen (never — post-close work is V-rows; a revived goal is a
 new epic) · a curated human roadmap/changelog view beyond STATE.md ·
 first-class references to external trackers or suffixed id schemes (they live
-in notes) · multi-writer anything (never, by thesis).
+in notes) · multi-writer anything (never, by thesis), hash-style ids and a
+regenerating merge driver included: the first still collides on the
+events sequence, and GitHub's server-side merge ignores the second
+(amendment `init-states-the-single-writer-thesis`).
 
 Deferred by `the-binary-keeps-a-journal-of-every-invocation` (§6.1), so
 the boundary is read rather than inferred: the **anonymised aggregate
