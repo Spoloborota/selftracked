@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.202 — for owner review.**
+Status: **DRAFT, revision 3.203 — for owner review.**
 
 ## Revision history
 
@@ -2085,7 +2085,11 @@ names the safe load: when the database's own dump is the tracked dump at
 a commit a ref names, `prime` carries `safe_load` and the refusals name
 `load --force` as the recovery (`a-divergence-names-the-safe-load`, §8.4,
 §11; epic `plugin-implementation`, story S5, task **#414**)
-(rev 3.202) → this revision.
+(rev 3.202) → the dump's diff
+counts follow the header digest
+(`dump-diff-counts-follow-the-header-digest`, §8.2; epic
+`plugin-implementation`, story S6, task **#426**)
+(rev 3.203) → this revision.
 
 ## Markers and provenance
 
@@ -3798,10 +3802,13 @@ place for it to go stale (amendment
 
 ### 8.2 Review surface — honest claims
 
-A status flip diffs as two lines (state row + events row in the tail).
-Verbs that create entities also bump the seq header comment (one more line);
-`story done` is three lines (story, worklog, events); `story unblock` is the
-two-line shape with its resolution prose riding in the events line — same
+A status flip diffs as three lines: the header, whose `body_sha256`
+changes on every write (§8.1), the state row and the events row in the
+tail. A verb that creates a task or an artifact bumps its high-water
+count in that same header line, so `create` is three lines too; `story
+done` is four
+(header, story, worklog, events); `story unblock` is the three-line
+shape with its resolution prose riding in the events line — same
 size blessing as worklog notes below. Worklog `note` prose is
 as large as its author writes it — teams that write essay-sized episode notes
 get essay-sized diffs; that is the worklog carrying real content, not noise.

@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 111, 2026-10-09.
+Revision 112, 2026-10-09.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1600,6 +1600,12 @@ through the repairs the refusals name. No amendment: the refusal texts
 it completed are not fixed by the specification. §13's totals are
 recounted.
 
+Revision 112 follows the amendment
+`dump-diff-counts-follow-the-header-digest` (spec rev 3.203, task
+**#426**): each diff count of §8.2 gains the header line. No row is
+added, deleted or reclassified; `TC-EVENT-48`, `TC-OBS-62`, `TC-OBS-63`
+and `TC-OBS-64` are amended in place. §13's totals are unchanged.
+
 
 ## 1. How to read this document
 
@@ -3193,7 +3199,7 @@ cells that carry them live.
 | TC-EVENT-45 | this reference §6.5.1 / `log <ref>` | char | cli | `log <ref>` invoked without `--limit` → pin the number of rows returned | SS-41 |
 | TC-EVENT-46 | this reference §6.5.1 / `log <ref>` | char | cli | entity with events written out of seq order relative to `at` → `log <ref>` → pin the output ordering | SS-48 |
 | TC-EVENT-47 | this reference §6.5.1 / `STATE.md` | contract | cli | instance with more than ten events → `state` → `STATE.md`'s events section carries the last ten | spec:§6.2 |
-| TC-EVENT-48 | this reference §6.5.1 / the dump's tail | contract | cli | one status flip → `dump` → the diff against the previous dump is two lines, the state row and the events row | spec:§8.2 |
+| TC-EVENT-48 | this reference §6.5.1 / the dump's tail | contract | cli | one status flip → `dump` → the diff against the previous dump is three lines, the header, the state row and the events row | spec:§8.2, `#426` |
 | TC-EVENT-49 | this reference §6.5.1 / R12 | contract | cli | terminal task whose matching events row is missing → `verify` → R12 red | spec:§7 |
 | TC-EVENT-50 | E-EVENT / `log <ref>` — site 11 | contract | cli | an `events.detail` carrying `U+001B` renders `\u{1B}` on the trail line, with the `seq`, the `at` timestamp and the schema-pinned `event` vocabulary beside it byte-identical | `#198`, `spec:§11.1`, `spec:§5.9` |
 
@@ -4379,9 +4385,9 @@ cases assert determinism and diff shape.
 | TC-OBS-60 | this reference §9 / `state` / `STATE.md` | contract | cli | R1's third conjunct: a hand-edited `STATE.md` no longer byte-equals its render → `verify` red, and this conjunct runs even when conjunct 2 is gated shut | spec:§7 R1 |
 | TC-OBS-61 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | unit | fixed table order with `events` **last**, and rows `ORDER BY` the full primary key — asserted against a fixture inserted in a different order | spec:§8.1 |
 | TC-OBS-166 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | unit | the serializer's table order is **parents before children** over every foreign key the compiled-in DDL declares — each referenced table emitted before the table that references it, a self-reference exempt — read from `pragma_foreign_key_list` rather than restated, so a schema change that adds a reference to a later table fails here instead of in the first dump that holds the reference. Fail-before: the order of 2d426c1 emits `tasks` before `stories` | spec:§8.1, spec:§6.2; #344 |
-| TC-OBS-62 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | cli | a status flip diffs as **two** lines against the previous dump | spec:§8.2 |
-| TC-OBS-63 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | cli | `story done` diffs as **three** lines | spec:§8.2 |
-| TC-OBS-64 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | cli | `story unblock` diffs as the **two-line** shape, its resolution prose riding in the events line rather than in a third line | spec:§8.2 |
+| TC-OBS-62 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | cli | a status flip diffs as **three** lines against the previous dump, the header among them | spec:§8.2, `#426` |
+| TC-OBS-63 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | cli | `story done` diffs as **four** lines: the header, the story, the worklog row and the events row | spec:§8.2, `#426` |
+| TC-OBS-64 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | cli | `story unblock` diffs as the **three-line** shape, the header among them, its resolution prose riding in the events line rather than in a fourth line | spec:§8.2, `#426` |
 | TC-OBS-65 | this reference §9 / `dump [--stdout]` and the tracked dump | char | cli | whether `dump --stdout` updates the divergence sidecar is unstated — pin the sidecar's value before and after as identical, the verb returning before `WriteFiles` so neither the dump file nor the sidecar moves | SS-33, audit:first-pass §4 |
 | TC-OBS-66 | this reference §9 / `dump [--stdout]` and the tracked dump | char | cli | whether `dump` also rewrites `STATE.md` is unstated (the hook invokes `dump` and `state` separately) — pin `STATE.md`'s mtime and content across a bare `dump` as untouched, `dump` writing `dump.sql` and its sidecar alone | SS-27, audit:first-pass §4 |
 | TC-OBS-67 | this reference §9 / the migration's stderr notice | contract | cli | an invocation that migrates prints `vK→vN` to **stderr**; one that does not prints nothing | spec:§8.6 |
@@ -4935,7 +4941,7 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 111: **1946 cases** across 29 section prefixes —
+As of revision 112: **1946 cases** across 29 section prefixes —
 `contract` 1717, `char` 175, `regression` 54, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
