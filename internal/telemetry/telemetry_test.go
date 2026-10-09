@@ -573,6 +573,75 @@ func TestAFailedWriteIsADroppedRecord(t *testing.T) {
 	}
 }
 
+// TestATornFragmentDoesNotSwallowTheNextRecord is task #487's full-disk
+// case: a short write left a fragment with no newline, and the next append
+// starts a line of its own, so tail still reads that record whole.
+func TestATornFragmentDoesNotSwallowTheNextRecord(t *testing.T) {
+	tracker(t)
+	if err := os.MkdirAll(Dir(), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	at := pinClock(t)
+	plant(t, dayPath(at), `{"time":"2026-01-01T00:00:00Z","msg":"invo`)
+
+	sample().Close(0, "", "")
+
+	got, err := Tail(TailOptions{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var whole int
+	for _, line := range got.Lines {
+		if json.Valid([]byte(line)) {
+			whole++
+		}
+	}
+	if whole != 1 {
+		t.Fatalf("tail read %d whole records after a torn fragment; want the new one: %q", whole, got.Lines)
+	}
+}
+
+// TestTailSkipsALineThatIsNoJSON is task #489: a plain day file's line that
+// does not decode is no record, so tail skips it and reports the file as
+// damaged instead of printing it.
+func TestTailSkipsALineThatIsNoJSON(t *testing.T) {
+	tracker(t)
+	if err := os.MkdirAll(Dir(), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	at := pinClock(t)
+	plant(t, dayPath(at), "{\"n\":1}\nnot json at all\n{\"n\":2}\n")
+
+	got, err := Tail(TailOptions{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{`{"n":1}`, `{"n":2}`}; !slices.Equal(got.Lines, want) {
+		t.Fatalf("tail printed %q; want only the records %q", got.Lines, want)
+	}
+	if len(got.Damaged) != 1 {
+		t.Fatalf("tail reported %v as damaged; want the day file", got.Damaged)
+	}
+}
+
+// TestStdoutAtTheNullDeviceIsNoTerminal is task #489: output sent to the
+// null device is a script's, so the caller is other, not tty.
+func TestStdoutAtTheNullDeviceIsNoTerminal(t *testing.T) {
+	t.Setenv(envCaller, "")
+	t.Setenv(envClaudeCode, "")
+	null, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := os.Stdout
+	os.Stdout = null
+	t.Cleanup(func() { os.Stdout = saved; _ = null.Close() })
+
+	if got := callerKind(); got != callerOther {
+		t.Fatalf("caller with stdout at %s = %q; want %q", os.DevNull, got, callerOther)
+	}
+}
+
 // TestPruneRemovesExpiredDaysAndStamps: retention is enforced at most once
 // per UTC day, and the stamp is what makes that true.
 func TestPruneRemovesExpiredDaysAndStamps(t *testing.T) {

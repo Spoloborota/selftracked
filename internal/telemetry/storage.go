@@ -292,7 +292,7 @@ const (
 // the writer can count a record it dropped.
 func appendLine(path string, line []byte) bool {
 	for range appendAttempts {
-		f, err := openJournal(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fileMode)
+		f, err := openJournal(path, os.O_RDWR|os.O_APPEND|os.O_CREATE, fileMode)
 		if err != nil {
 			return false
 		}
@@ -301,7 +301,7 @@ func appendLine(path string, line []byte) bool {
 		}
 		_ = f.Close()
 	}
-	f, err := openJournal(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fileMode)
+	f, err := openJournal(path, os.O_RDWR|os.O_APPEND|os.O_CREATE, fileMode)
 	if err != nil {
 		return false
 	}
@@ -310,12 +310,35 @@ func appendLine(path string, line []byte) bool {
 }
 
 // writeWhole writes the line and closes the file, reporting whether the
-// whole line was written: a short or failed write is a dropped record.
+// whole line was written: a short or failed write is a dropped record. A
+// file whose last byte is not a newline holds the fragment an earlier short
+// write left (a full disk); the line then starts with a newline of its own,
+// so the fragment stays one undecodable line instead of swallowing this
+// record.
 func writeWhole(f *os.File, line []byte) bool {
+	if endsTorn(f) {
+		line = append([]byte{'\n'}, line...)
+	}
 	n, err := f.Write(line)
 	_ = f.Close()
 
 	return err == nil && n == len(line)
+}
+
+// endsTorn reports whether the open file is non-empty and does not end in a
+// newline. pread ignores O_APPEND, so the append descriptor reads its own
+// last byte.
+func endsTorn(f *os.File) bool {
+	st, err := f.Stat()
+	if err != nil || st.Size() == 0 {
+		return false
+	}
+	last := make([]byte, 1)
+	if _, err := f.ReadAt(last, st.Size()-1); err != nil {
+		return false
+	}
+
+	return last[0] != '\n'
 }
 
 // appendHeld reports whether the opened file may take the line now: the

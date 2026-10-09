@@ -69,7 +69,8 @@ func envGroup() slog.Attr {
 //	       indistinguishable from a session's;
 //	claude Claude Code's own CLAUDECODE, undocumented and therefore never
 //	       required — its disappearance degrades this field, nothing else;
-//	tty    stdout is a character device, so a human is watching;
+//	tty    stdout is a character device other than the null device, so a
+//	       human is watching;
 //	other  everything else: CI, a pipe, a wrapper.
 //
 // The terminal test is os.Stdout's own mode rather than a dependency: the
@@ -83,11 +84,20 @@ func callerKind() string {
 		return callerAgent
 	}
 	st, err := os.Stdout.Stat()
-	if err == nil && st.Mode()&os.ModeCharDevice != 0 {
+	if err == nil && st.Mode()&os.ModeCharDevice != 0 && !isDevNull(st) {
 		return callerTTY
 	}
 
 	return callerOther
+}
+
+// isDevNull reports whether stdout is the null device, the one character
+// device a caller routinely sends output to with nobody watching (task
+// #489): `strk ... >/dev/null` is a script, not a human.
+func isDevNull(st os.FileInfo) bool {
+	null, err := os.Stat(os.DevNull)
+
+	return err == nil && os.SameFile(st, null)
 }
 
 // sessionGroup is §6.1's session correlation without a server: Claude

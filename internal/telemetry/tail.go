@@ -39,7 +39,8 @@ type TailResult struct {
 }
 
 // errUndecodable marks a read that salvaged what came before damaged data,
-// as opposed to one that could not open the file at all.
+// or skipped a line that is no JSON, as opposed to one that could not open
+// the file at all.
 var errUndecodable = errors.New("undecodable journal data")
 
 // errPastCap is the damage a member walk meets at archiveCapBytes.
@@ -187,15 +188,27 @@ func matchingLines(path, verb string, want int) ([]string, bool) {
 
 // readLines returns a day file's records, in file order, blank lines
 // dropped. Both storage forms are read through one function so a caller can
-// never have to know which one a day is in. On errUndecodable the lines
-// salvaged before the damage are returned with it.
+// never have to know which one a day is in. A line that is no JSON — the
+// fragment a short write left — is no record: it is skipped and the file
+// reported as damaged (task #489). On errUndecodable the lines salvaged are
+// returned with it.
 func readLines(path string) ([]string, error) {
 	raw, err := readWhole(path)
 	var out []string
+	skipped := false
 	for line := range strings.SplitSeq(string(raw), "\n") {
-		if strings.TrimSpace(line) != "" {
-			out = append(out, line)
+		if strings.TrimSpace(line) == "" {
+			continue
 		}
+		if !json.Valid([]byte(line)) {
+			skipped = true
+
+			continue
+		}
+		out = append(out, line)
+	}
+	if err == nil && skipped {
+		err = errUndecodable
 	}
 
 	return out, err
