@@ -276,6 +276,21 @@ Then two more choices, each shown with its default:
   (`src/** lib/**` for a Python or JavaScript tree, `internal/** cmd/**` for
   Go, and so on), and name the opt-out: an empty value disables the warning.
   Apply with `strk config set production_globs "<globs>"` on a yes.
+- **`.gitattributes`** — offer two lines for the repository's
+  `.gitattributes` (the user's file: append, diff first), naming
+  `STATE.md` where the choice above put it:
+
+  ```gitattributes
+  .selftracked/dump.sql linguist-generated=true eol=lf
+  .selftracked/STATE.md linguist-generated=true eol=lf
+  ```
+
+  On "root", the second line is `/STATE.md linguist-generated=true eol=lf`.
+
+  `linguist-generated` folds the two files out of a pull request's diff on
+  GitHub; `eol=lf` keeps a clone made with `core.autocrlf=true` from
+  checking the dump out with CRLF, which `strk load` refuses. Nothing
+  records the answer.
 
 ---
 
@@ -497,7 +512,7 @@ selftracked adoption — summary
   enabled       : project scope (.claude/settings.json)
   binary        : <channel>, <version>, <resolved path>, on PATH: yes/no
   instance      : .selftracked/ created (init)
-  layout        : <contained|mapped>, STATE.md <instance|root>, production_globs <value>
+  layout        : <contained|mapped>, STATE.md <instance|root>, production_globs <value>, attributes <added|declined>
   instructions  : <file written, or "declined">
   settings      : deny <added|present|declined>; allow list <added|declined>; team-enable <added|declined>; plugin-free hook <added|none>
   git hooks     : <mode>  (core.hooksPath = <value or unset>)

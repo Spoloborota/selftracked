@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.205 — for owner review.**
+Status: **DRAFT, revision 3.206 — for owner review.**
 
 ## Revision history
 
@@ -2095,7 +2095,11 @@ story S6, task **#455**)
 (rev 3.204) → four wording gaps
 after round 445 (`four-wording-gaps-after-round-445`, §9, §11.2; epic
 `plugin-implementation`, story S6, task **#457**)
-(rev 3.205) → this revision.
+(rev 3.205) → the layout stage
+offers the attributes: `linguist-generated=true eol=lf` for the tracked
+dump and `STATE.md` (`the-layout-stage-offers-the-attributes`, §9; epic
+`plugin-implementation`, story S6, task **#417**)
+(rev 3.206) → this revision.
 
 ## Markers and provenance
 
@@ -4578,7 +4582,15 @@ The stages are a **closed set**, in this order:
    also asks which paths count as production for the post-commit
    untraced-commit warning (`production_globs`): the default is shown with a
    suggestion shaped by the repository's language, and the empty value is
-   the opt-out.
+   the opt-out. The stage also offers two lines for the repository's
+   `.gitattributes`, the adopter's file, diff first (amendment
+   `the-layout-stage-offers-the-attributes`): the tracked dump, and
+   `STATE.md` where the stage just put it, each marked
+   `linguist-generated=true eol=lf` — the first attribute folds them out
+   of a pull request's diff on GitHub, the second keeps a clone made with
+   `core.autocrlf=true` from checking the dump out with CRLF, which `load`
+   refuses. Nothing records the answer: the file is the adopter's and no
+   rule reads it.
 6. **Instructions** — where the working instructions live: an appended section
    in the repository's own `CLAUDE.md`, an `AGENTS.md` for harnesses that read
    one, `.claude/rules/selftracked.md`, or nothing at all — relying on the plugin's
