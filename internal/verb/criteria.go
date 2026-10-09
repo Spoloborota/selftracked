@@ -332,8 +332,7 @@ func closeUnused(app *approval.Appender) {
 // fails only to stderr) and the tail's error is the door's to return; any
 // other error committed nothing, and the handle is closed unused.
 func settleFailedWrite(e *cli.Env, app *approval.Appender, err error, slug string, seq int64, text string) {
-	var tail *postCommitError
-	if errors.As(err, &tail) {
+	if _, ok := errors.AsType[*postCommitError](err); ok {
 		approveStored(e, app, slug, seq, text)
 		return
 	}

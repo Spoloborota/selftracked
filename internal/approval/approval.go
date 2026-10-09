@@ -230,8 +230,7 @@ func recordErr(path, format string, args ...any) *RecordError {
 // bare drops the path an *fs.PathError carries and keeps the operation's own
 // cause, so a sentence built from it names the record by its role alone.
 func bare(err error) error {
-	var pe *fs.PathError
-	if errors.As(err, &pe) {
+	if pe, ok := errors.AsType[*fs.PathError](err); ok {
 		return pe.Err
 	}
 	return err

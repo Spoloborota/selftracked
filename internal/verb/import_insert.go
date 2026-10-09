@@ -704,8 +704,7 @@ func (im *importer) resolveCloseSweep(e epicRow, where string) (closeSweepForms,
 // class. A non-coded error (there is none on this path today) rides through
 // unchanged rather than losing its identity to a wrap.
 func locateDate(where, field string, err error) error {
-	var coded *cli.CodedError
-	if errors.As(err, &coded) {
+	if coded, ok := errors.AsType[*cli.CodedError](err); ok {
 		return refuseHint(coded.Code, coded.Hint, "%s %s: %s", where, field, coded.Message)
 	}
 	return err

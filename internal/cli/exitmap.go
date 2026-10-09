@@ -37,12 +37,10 @@ const (
 
 // classify maps a verb error to (exit status, error code string).
 func classify(err error) (int, string) {
-	var coded *CodedError
-	if errors.As(err, &coded) {
+	if coded, ok := errors.AsType[*CodedError](err); ok {
 		return coded.Status, coded.Code
 	}
-	var se *sqlite.Error
-	if errors.As(err, &se) {
+	if se, ok := errors.AsType[*sqlite.Error](err); ok {
 		switch se.Code() & sqlitePrimaryMask {
 		case sqliteConstraint:
 			return exitRefusal, "constraint"

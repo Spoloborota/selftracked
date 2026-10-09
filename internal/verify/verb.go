@@ -66,8 +66,7 @@ func run(e *cli.Env, quiet, fast, install bool) error {
 	}
 	rep, err := Run(context.Background(), instanceDir, partitionOf(fast, install))
 	if err != nil {
-		var nf *notFoundError
-		if errors.As(err, &nf) {
+		if nf, ok := errors.AsType[*notFoundError](err); ok {
 			// The CLI invocation is by construction rooted at the working
 			// directory (it passed the relative instanceDir above), so HERE
 			// the §6.1 resolution walk applies: name the root it found

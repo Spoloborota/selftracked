@@ -93,8 +93,7 @@ func runOnce(r *Registry, e *Env, args []string, rec *telemetry.Record) (int, st
 	if err == nil {
 		return 0, "", ""
 	}
-	var coded *CodedError
-	if errors.As(err, &coded) {
+	if coded, ok := errors.AsType[*CodedError](err); ok {
 		emitError(e.Stderr, coded.Code, coded.Message, coded.Hint)
 
 		return coded.Status, coded.Code, coded.Message

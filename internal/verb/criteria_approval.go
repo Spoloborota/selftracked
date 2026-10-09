@@ -50,8 +50,7 @@ const (
 // classes gitFailure already draws for `stale`.
 func approvalRecordPath(ctx context.Context) (string, error) {
 	path, err := approval.Locate(ctx, ".")
-	var gerr *approval.GitError
-	if errors.As(err, &gerr) {
+	if gerr, ok := errors.AsType[*approval.GitError](err); ok {
 		return "", gitFailure(gerr.Args, gerr.Err)
 	}
 	if err != nil {
@@ -63,8 +62,7 @@ func approvalRecordPath(ctx context.Context) (string, error) {
 // recordRefusal maps the package's *RecordError to the `record` refusal and
 // leaves every other error as it is.
 func recordRefusal(err error) error {
-	var rerr *approval.RecordError
-	if errors.As(err, &rerr) {
+	if rerr, ok := errors.AsType[*approval.RecordError](err); ok {
 		return refuse(codeRecord, "%s", rerr.Cause)
 	}
 	return err

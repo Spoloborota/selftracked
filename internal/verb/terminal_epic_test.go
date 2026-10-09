@@ -73,8 +73,7 @@ func refusalCode(err error) string {
 	if err == nil {
 		return ""
 	}
-	var coded *cli.CodedError
-	if errors.As(err, &coded) {
+	if coded, ok := errors.AsType[*cli.CodedError](err); ok {
 		return coded.Code
 	}
 	return "not-a-refusal"

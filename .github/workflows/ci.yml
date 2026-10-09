@@ -23,7 +23,7 @@ permissions:
   contents: read
 
 env:
-  GOTOOLCHAIN: go1.26.6
+  GOTOOLCHAIN: go1.27.2
   CGO_ENABLED: "0"
 
 jobs:

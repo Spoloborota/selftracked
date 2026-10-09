@@ -88,12 +88,10 @@ func TestLocateOutsideARepositoryIsAGitError(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(dir))
 	_, err := Locate(t.Context(), dir)
-	var gerr *GitError
-	if !errors.As(err, &gerr) {
+	if _, ok := errors.AsType[*GitError](err); !ok {
 		t.Fatalf("err = %v, want *GitError", err)
 	}
-	var exitErr *exec.ExitError
-	if !errors.As(err, &exitErr) {
+	if _, ok := errors.AsType[*exec.ExitError](err); !ok {
 		t.Fatalf("err = %v does not carry the exit error of a git that ran", err)
 	}
 }

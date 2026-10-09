@@ -16,6 +16,7 @@ linters:
     # Every struct literal must set every field. Zero values are load-bearing
     # here — the schema's defaults mirror them deliberately.
     - exhaustruct
+    - exhaustruct_v5
     # Minimum identifier length. Short names in short scopes read better,
     # and this codebase is full of them (tx, db, id, fh).
     - varnamelen

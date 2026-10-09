@@ -42,16 +42,13 @@ func Verb() cli.Verb {
 // token a script can key on. Any other error passes through unchanged and
 // is an environment fault.
 func refusal(err error) error {
-	var ex *existsError
-	if errors.As(err, &ex) {
+	if ex, ok := errors.AsType[*existsError](err); ok {
 		return &cli.CodedError{Code: "exists", Message: ex.Error(), Status: 1}
 	}
-	var clone *cloneError
-	if errors.As(err, &clone) {
+	if clone, ok := errors.AsType[*cloneError](err); ok {
 		return &cli.CodedError{Code: "clone", Message: clone.Error(), Status: 1}
 	}
-	var nr *notRegularError
-	if errors.As(err, &nr) {
+	if nr, ok := errors.AsType[*notRegularError](err); ok {
 		return &cli.CodedError{Code: "not-regular", Message: nr.Error(), Status: 1}
 	}
 	return err

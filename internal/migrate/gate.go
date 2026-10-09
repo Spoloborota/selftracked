@@ -401,9 +401,8 @@ func redump(ctx context.Context, dir, dbPath string) error {
 }
 
 func isBusy(err error) bool {
-	var se *sqlite.Error
 	const primaryMask, busy, locked = 0xff, 5, 6
-	if errors.As(err, &se) {
+	if se, ok := errors.AsType[*sqlite.Error](err); ok {
 		c := se.Code() & primaryMask
 		return c == busy || c == locked
 	}

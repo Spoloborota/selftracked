@@ -202,7 +202,9 @@ func TestDumpCarriesNothingTheHostChose(t *testing.T) {
 		t.Parallel()
 		requirePresent(t, text, "'a title with an '' escaped quote'",
 			"the doubled quote is §8.1's only escape")
-		requirePresent(t, text, ", NULL, NULL, ", "tasks.dup_of and tasks.epic must emit a bare NULL")
+		// Two adjacent NULL columns are the fixture, not a typo.
+		requirePresent(t, text, ", NULL, NULL, ", //nolint:dupword // see above
+			"tasks.dup_of and tasks.epic must emit a bare NULL")
 		requirePresent(t, text, ", NULL, '');", "worklog.corrects must emit a bare NULL")
 	})
 

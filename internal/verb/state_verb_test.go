@@ -118,8 +118,7 @@ func TestStateRefusesOutsideTracker(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected a refusal outside a tracker")
 	}
-	var coded *cli.CodedError
-	if !errors.As(err, &coded) {
+	if _, ok := errors.AsType[*cli.CodedError](err); !ok {
 		t.Fatalf("want a coded refusal, got %v", err)
 	}
 }

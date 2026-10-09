@@ -337,8 +337,8 @@ func TestPrimeTotalsAndNoProseScan(t *testing.T) {
 	if tv.NumField() != len(wantFields) {
 		t.Fatalf("totals has %d fields, want %d", tv.NumField(), len(wantFields))
 	}
-	for i := range tv.NumField() {
-		tag := tv.Field(i).Tag.Get("json")
+	for field := range tv.Fields() {
+		tag := field.Tag.Get("json")
 		if !wantFields[tag] {
 			t.Fatalf("unexpected totals field %q", tag)
 		}
@@ -414,8 +414,7 @@ func stringJSONFields(t reflect.Type) map[string]bool {
 		case reflect.Pointer:
 			walk(rt.Elem(), tag)
 		case reflect.Struct:
-			for i := range rt.NumField() {
-				f := rt.Field(i)
+			for f := range rt.Fields() {
 				name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
 				walk(f.Type, name)
 			}

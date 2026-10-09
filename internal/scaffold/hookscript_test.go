@@ -140,8 +140,7 @@ func runScript(t *testing.T, path, workdir string, env map[string]string, pathVa
 	err := cmd.Run()
 	code := 0
 	if err != nil {
-		var ee *exec.ExitError
-		if errors.As(err, &ee) {
+		if ee, ok := errors.AsType[*exec.ExitError](err); ok {
 			code = ee.ExitCode()
 		} else {
 			t.Fatalf("run %s: %v", path, err)

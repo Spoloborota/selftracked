@@ -237,8 +237,7 @@ func (r *criteriaRun) execute(ctx context.Context, tx *sql.Tx, slug string, runn
 func (r *criteriaRun) gate(ctx context.Context, runnables []crit, approved approvalCheck) error {
 	isApproved, err := approved(ctx)
 	if err != nil {
-		var rerr *approval.RecordError
-		if errors.As(err, &rerr) {
+		if rerr, ok := errors.AsType[*approval.RecordError](err); ok {
 			r.recordErr = rerr
 			return nil
 		}
