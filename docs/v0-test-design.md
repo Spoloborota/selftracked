@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 106, 2026-10-09.
+Revision 107, 2026-10-09.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1568,6 +1568,12 @@ row is added, deleted or reclassified; `TC-SCAF-52` is amended in place to
 name the quiet run's lines, the journal line among them. §13's totals are
 unchanged.
 
+Revision 107 follows the amendment `r5-honours-a-correction-row` (spec
+rev 3.199, task **#415**), under which R5 reads an original worklog row
+and its correction rows as one family, through the family's latest
+non-empty commits cell. Five `contract` rows are added, `TC-WLOG-55`
+through `TC-WLOG-59`; §13's totals are recounted.
+
 
 ## 1. How to read this document
 
@@ -2377,6 +2383,11 @@ refusals the same subsection declares.**
 | TC-WLOG-52 | E-WORKLOG / Invariant (f) × R5 (the two messages) | contract | unit | one tracker carrying an unresolvable sha-shaped token, an unreachable-but-resolvable object and a `legacy:` cell → `verify` → exactly two R5 violations, each with its own message, the `legacy:` cell exempt | spec:§7, `#237` |
 | TC-WLOG-53 | E-WORKLOG / Invariant (f) × R5 (NUL-byte token) | contract | unit | commits cell holding a well-formed reachable sha and a second token containing a NUL byte → `verify` → exactly one R5 violation, the NUL token carrying the "is not a revision" message and the other token judged clean, on its own | spec:§7, `#237` |
 | TC-WLOG-54 | E-WORKLOG / Invariant (f) × R5 (range endpoint reachability) | contract | unit | commits cell `HEAD..<orphan>` where the orphan is a parentless commit pointed at by no ref → `verify` → exactly one R5 violation, naming the orphan endpoint with the reachable-from-no-ref message, `HEAD` judged clean | spec:§7, `#237` |
+| TC-WLOG-55 | E-WORKLOG / Invariant (f) × R5 (a correction supersedes) | contract | unit | DONE row citing an orphaned commit, then a `--corrects` row of it citing a reachable commit → `verify` → R5 green | spec:§7, `#415` |
+| TC-WLOG-56 | E-WORKLOG / Invariant (f) × R5 (a `legacy:` correction) | contract | unit | DONE row citing an orphaned commit, then a `--corrects` row of it citing `legacy: <why>` → `verify` → R5 green | spec:§7, `#415` |
+| TC-WLOG-57 | E-WORKLOG / Invariant (f) × R5 (an empty correction) | contract | unit | DONE row citing an orphaned commit, then a `--corrects` row of it with an empty commits cell → `verify` → R5 red naming the orphan | spec:§7, `#415` |
+| TC-WLOG-58 | E-WORKLOG / Invariant (f) × R5 (the family's latest cell) | contract | unit | an orphaned original corrected twice, once with a reachable and once with an unresolvable citation, in either order → `verify` → R5 judges only the later correction's citation | spec:§7, `#415` |
+| TC-WLOG-59 | E-WORKLOG / Invariant (f) × R5 (another family) | contract | unit | DONE row citing an orphaned commit, a later original row and a correction of that later row, both reachable → `verify` → R5 red naming the orphan | spec:§7, `#415` |
 
 **D — Creation producers and the remaining invariants.**
 
@@ -4893,15 +4904,15 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 106: **1936 cases** across 29 section prefixes —
-`contract` 1708, `char` 175, `regression` 53, and no `pending` row left.
+As of revision 107: **1941 cases** across 29 section prefixes —
+`contract` 1713, `char` 175, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
 | TC-EPIC | 179 | TC-SALT | 19 |
 | TC-CRIT | 93 | TC-DB | 78 |
 | TC-STORY | 121 | TC-SIDE | 55 |
-| TC-WLOG | 54 | TC-SKIP | 23 |
+| TC-WLOG | 59 | TC-SKIP | 23 |
 | TC-TASK | 212 | TC-HOOKS | 59 |
 | TC-TLINK | 46 | TC-SCAF | 65 |
 | TC-ART | 57 | TC-PAIR | 56 |

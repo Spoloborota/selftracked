@@ -165,6 +165,14 @@ that both touched `.selftracked/`. See the agent contract's Sync section
 (§8.4; `plugin/skills/selftracked/references/PROMPT.md`) for the recovery
 recipe when two branches diverge anyway.
 
+Merge mode matters for evidence too. A squash or rebase merge of a branch
+whose worklog cites its own commits leaves full `strk verify` red: the
+cited commits are reachable from no ref once the branch is gone. Use merge
+commits, or run `story done` after the merge, citing the commit on the
+main line; a citation orphaned anyway is repaired by a `worklog add SLUG
+--story SID --state DONE --corrects N --commits <sha>` row, whose
+citation supersedes the original's.
+
 ### Production paths in a non-Go repository
 
 The scaffolded `post-commit` hook warns when a commit touches a production

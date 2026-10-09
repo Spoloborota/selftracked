@@ -422,12 +422,23 @@ type r5Row struct {
 	refs []string
 }
 
-// r5Citations reads every non-`legacy:` commits cell. The `legacy:`
+// r5Citations reads every non-`legacy:` commits cell that no later row of
+// its family supersedes (amendment
+// `r5-honours-a-correction-row`): an original row and the correction rows
+// naming it are one family, keyed by the original's seq, and only the
+// family's latest row with a non-empty commits cell is read — so a
+// citation a squash or rebase merge orphaned is repaired by `worklog add
+// --corrects N --commits <the commit on the main line>`, and a correction
+// citing `legacy: <why>` retires it as any legacy cell is. The `legacy:`
 // exclusion is by name in the SQL and is untouched in both directions.
 func r5Citations(ctx context.Context, db schema.Queryer) ([]r5Row, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT epic, seq, commits FROM worklog
-		WHERE commits <> '' AND commits NOT LIKE 'legacy:%'`)
+		SELECT w.epic, w.seq, w.commits FROM worklog w
+		WHERE w.commits <> '' AND w.commits NOT LIKE 'legacy:%'
+		AND NOT EXISTS (
+			SELECT 1 FROM worklog c
+			WHERE c.epic = w.epic AND c.commits <> '' AND c.seq > w.seq
+			AND COALESCE(c.corrects, c.seq) = COALESCE(w.corrects, w.seq))`)
 	if err != nil {
 		return nil, fmt.Errorf("R5: %w", err)
 	}

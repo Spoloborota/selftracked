@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.198 — for owner review.**
+Status: **DRAFT, revision 3.199 — for owner review.**
 
 ## Revision history
 
@@ -2065,7 +2065,12 @@ citation or a closed-set member, in `argv` too; `init` names the
 journal; the file-sync exclusion names it
 (`free-text-flags-are-journalled-as-length-and-digest`, §6.1, §6.2,
 §8.4, §9, §14; epic `plugin-implementation`, story S5, task **#422**)
-(rev 3.198) → this revision.
+(rev 3.198) → R5 honours a
+correction row: an original and its corrections are one family, read
+through its latest non-empty commits cell, so an orphaned citation has a
+verb-made repair (`r5-honours-a-correction-row`, §5.7, §7; epic
+`plugin-implementation`, story S5, task **#415**)
+(rev 3.199) → this revision.
 
 ## Markers and provenance
 
@@ -2640,7 +2645,9 @@ CREATE TABLE worklog (
 -- may target any story incl. terminal ones, must name the corrected seq —
 -- always the seq of an ORIGINAL (non-correction) row: correcting a
 -- correction is a second correction of the same original, so chains cannot
--- form and "what a correction means" never recurses. Correction volume is
+-- form and "what a correction means" never recurses. For R5 an original and
+-- its corrections are one family, read through its latest non-empty commits
+-- cell (§7, amendment `r5-honours-a-correction-row`). Correction volume is
 -- unbounded by design; the dump diff is where a correction flood is visible
 -- (no rule treats N corrections of one row as anomalous). A correction row
 -- is excluded from state-consistency accounting BY NAME: from R6, from R10's
@@ -2670,12 +2677,11 @@ CREATE TABLE worklog (
 -- write verbs gain no git dependency and R5 keeps the resolution obligation
 -- post-hoc. The enforcement landed (amendment
 -- `landed-code-clears-its-riders`). Why the gate is worth a
--- sentence: without it a mistyped cell exits 0 and permanently reddens the
--- instance — the worklog is append-only, R5 reads every non-`legacy:` row with
--- no notion of supersession and splits prose into one violation per word, and
--- the only repair is an owner-authorised dump edit through the §8.5 `load
--- --force` door the security posture wants rare. The gate converts a permanent
--- integrity red into an immediate, correctable refusal.
+-- sentence: without it a mistyped cell exits 0 and reddens the instance —
+-- R5 splits prose into one violation per word, and the worklog being
+-- append-only, the repair is one more row, a correction whose own commits
+-- cell supersedes the typo (§7). The gate converts that lasting red into an
+-- immediate, correctable refusal.
 
 -- 5.8 artifacts & links
 CREATE TABLE artifacts (
@@ -3604,7 +3610,7 @@ Stage 1:
 | R2 | Every path root exists — resolved against the repository root, the one resolution base every consumer of `path_dictionary.root` shares (amendment `path-roots-are-bounded-to-the-repository`); a root outside the §5.2 bound is reported here as out-of-bound, never resolved |
 | R3 | Every non-archived artifact of a non-ephemeral class resolves — against the same repository-root base |
 | R4 | `worklog.story` ∈ stories(epic) or `V-[0-9]+` (V only on CLOSED epics); `corrects` targets an existing smaller seq of the same story, the target is itself a **non-correction** row (the no-chains backstop — same shape as R7's dup-chain rule), AND the correction's state equals the corrected row's state. Of that set the **original-row** and **matching-state** clauses are the verb-level rules (§5.7/§6.2) re-checked here; the **smaller-seq** clause is enforced by the insert mechanism and not by a verb-level test (amendment `worklog-add-prose-matches-the-verb`) — an appended row's `seq` is the epic's `MAX(seq)+1`, so it exceeds every existing seq and no verb call can name a target that is not smaller. R4 still checks it, which is what makes it a rule about the **table**: a raw-SQL or migration-produced row can violate the clause where a verb cannot |
-| R5 | Non-`legacy:` commits **resolve and are reachable** (amendment `r5-reachable-not-merely-resolvable`): every cited sha — both endpoints of a range — resolves via `git cat-file` **and** is **reachable from at least one ref or from `HEAD`**. The clause fixes the predicate and not the command, so an implementation is free to answer it for every citation in one batch pass. Store resolution alone is not evidence: a parentless object pointed at by no ref resolves in the local store, is transported by no fetch or clone that negotiates a pack, and is gc-eligible — so a citation the local run blessed goes red on §16's full-history CI checkout and in every fresh clone, which is the failure this clause exists to catch at the source. **`refs/remotes` counts**: a commit only a remote-tracking ref reaches is one this repository has evidence is *already on the remote*, which is exactly what CI's clone holds, so excluding remotes would turn the best available published-ness evidence into a false red. **Reflog-only survival does not count**: a reflog entry expires and is per-machine, so it is exactly the survival a fresh clone will not reproduce. The two failures carry **two messages** — a token that resolves nowhere keeps the existing "does not resolve", a token nothing reaches is reported as reachable from no ref — because the repairs differ: the first is a typo in the cell, the second is an **orphaned or rewritten-away** commit. **Stated residue**: reachability is necessary, not sufficient. The rule asks about the commit object's reachability and never about object-graph completeness, so a reachable commit whose tree or blob objects are missing passes here and still cannot be cloned — that is `git fsck`'s subject, not R5's, and a green R5 is not a transport guarantee. Nor is it a claim of published-ness: a commit on a local branch that was never pushed is reachable and green, which is correct, because when a worklog row is written the commit is by definition not yet pushed |
+| R5 | Non-`legacy:` commits **resolve and are reachable** (amendment `r5-reachable-not-merely-resolvable`): every cited sha — both endpoints of a range — resolves via `git cat-file` **and** is **reachable from at least one ref or from `HEAD`**. The clause fixes the predicate and not the command, so an implementation is free to answer it for every citation in one batch pass. Store resolution alone is not evidence: a parentless object pointed at by no ref resolves in the local store, is transported by no fetch or clone that negotiates a pack, and is gc-eligible — so a citation the local run blessed goes red on §16's full-history CI checkout and in every fresh clone, which is the failure this clause exists to catch at the source. **`refs/remotes` counts**: a commit only a remote-tracking ref reaches is one this repository has evidence is *already on the remote*, which is exactly what CI's clone holds, so excluding remotes would turn the best available published-ness evidence into a false red. **Reflog-only survival does not count**: a reflog entry expires and is per-machine, so it is exactly the survival a fresh clone will not reproduce. The two failures carry **two messages** — a token that resolves nowhere keeps the existing "does not resolve", a token nothing reaches is reported as reachable from no ref — because the repairs differ: the first is a typo in the cell, the second is an **orphaned or rewritten-away** commit. **A correction row supersedes** (amendment `r5-honours-a-correction-row`): an original row and the correction rows naming it (`--corrects N`, §5.7) are one family, and R5 reads only the family's latest row whose commits cell is non-empty — so a citation a squash or rebase merge orphaned is repaired by `worklog add SLUG --story SID --state DONE --corrects N --commits <the commit on the main line>`, a correction citing `legacy: <why>` retires it as any `legacy:` cell is skipped, and a correction with an empty commits cell, which corrects another column, leaves the citation in force. **Stated residue**: reachability is necessary, not sufficient. The rule asks about the commit object's reachability and never about object-graph completeness, so a reachable commit whose tree or blob objects are missing passes here and still cannot be cloned — that is `git fsck`'s subject, not R5's, and a green R5 is not a transport guarantee. Nor is it a claim of published-ness: a commit on a local branch that was never pushed is reachable and green, which is correct, because when a worklog row is written the commit is by definition not yet pushed |
 | R6 | DONE story ⇔ DONE worklog row with commits, both directions (correction rows excluded from the count) |
 | R7 | duplicates links ⇔ dup_of, one-to-one; no dup_of target is itself DUPLICATE (no chains/cycles) |
 | R8 | Every `events.entity` resolves (grammar + existence) — except `paths`/`config`/`gate-skip` events, instance-scoped by design: their entity is the affected token verbatim (or, for `gate-skip`, a fixed instance token), skipped by event type. **One further exception is scoped by event type *and* token** (amendment `import-tasks-refuse-a-repeat-corpus`): an `import` event whose entity is the corpus fingerprint `corpus:<64 lowercase hex>` names no entity and is exempt from the existence half — the token is the SHA-256 of a corpus's bytes, and §6.2's `import` row makes it the re-import guard's key. The exemption is **narrow on purpose and is a shape check, not a skip**: the entity must match that grammar exactly — `corpus:` followed by exactly 64 characters of `[0-9a-f]` — and an `import` event whose entity merely *starts* `corpus:` without matching it is judged as any other reference and is red. Qualifying on the event type keeps the importer's own rows in scope, since a task row's `#NN` and an epic row's `epic:SLUG` are §4 references R8 must still resolve, and it keeps a genuine artifact of class `corpus` in scope too, no artifact ever receiving an `import` event. **R8's placement is unchanged**: red, in `DBOnly`, so `load` applies the same exemption and a dump carrying a fingerprint row still rebuilds. **A third exemption covers the path-dictionary token** (amendment `import-events-cover-stories-and-paths`), needed once import began writing one `import` row per imported path-dictionary row: `dictToken`'s own form (`CLASS` or `CLASS@SCOPE`) carries no colon and is not a §4 reference at all — `paths`/`config`/`gate-skip` events already skip this token by event name, but the new row's event is `import`, outside that skip. An `import` event whose entity fails the §4 grammar is tried once more as a path-dictionary token, split on `@`, and resolved by **existence against `path_dictionary(class, scope)` directly** — unlike the fingerprint exemption, this one performs the existence check R8 promises, because the token names a real row and not a guard key; an entity that resolves to neither a §4 reference nor a live path-dictionary row is still red. A story's own new entity, `epic:SLUG/SID`, needs no exemption at all — it is an ordinary §4 reference and resolves through the existing story-existence check |

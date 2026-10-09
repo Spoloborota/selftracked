@@ -58,6 +58,9 @@ section named, not the whole file.
    the verb that records it: a gate string recorded before the result is
    read is a claim in an append-only worklog, repairable only by a
    `--corrects` row.
+   On a branch that will be squash- or rebase-merged, run `story done`
+   after the merge, citing the commit on the main line: the branch's own
+   commits do not survive the merge (Sync).
 5. **At epic end:** `epic close` (it lists every runnable criterion not yet
    approved on this machine as a blocker — `criteria approve` each first —
    then runs the approved criteria, sweeps the stories, and stamps the close

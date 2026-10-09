@@ -181,6 +181,13 @@ races two machines' databases and manufactures conflict copies. True two-writer 
 `dump.sql` or duplicate-key `load` failures — loud by construction, never a
 silent automatic merge (no merge driver ships).
 
+A squash or rebase merge rewrites the commits a branch's worklog cites,
+and full `verify` (R5) then reports them as reachable from no ref. Where
+the repository merges that way, record `story done` after the merge,
+citing the commit on the main line. A citation orphaned anyway is
+repaired with a correction row whose own commits supersede it: `worklog
+add SLUG --story SID --state DONE --corrects N --commits <sha on main>`.
+
 ## The rule (§11.2)
 
 **State changes only through verbs.** Never run `sqlite3` against
