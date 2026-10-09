@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 109, 2026-10-09.
+Revision 110, 2026-10-09.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1587,6 +1587,12 @@ lacks instead of totals, and the database-side recovery says what it
 reverts. `TC-REG-48` is amended in place for the new announcement,
 `TC-HOOKS-57` and `TC-PAIR-30` for the recovery's new wording, and one `contract` row is added, `TC-LOAD-40`, for a
 database ahead of its dump; §13's totals are recounted.
+
+Revision 110 follows the amendment `a-divergence-names-the-safe-load`
+(spec rev 3.202, task **#414**): a divergence whose database is all in
+a commit names `load --force` as the recovery. Three `contract` rows
+are added, `TC-HOOKS-60`, `TC-PAIR-57` and `TC-PAIR-58`; §13's totals
+are recounted.
 
 
 ## 1. How to read this document
@@ -3655,6 +3661,7 @@ defect verdict.
 | TC-HOOKS-57 | `E-HOOKS / §8.4 divergence check — what the refusal says` | contract | unit | hooks activated, `prime --json` reporting `"dump_divergence":true` → the refusal message states that the tracked dump changed under this database, names `strk load --force` **with its discard** ("discarding every unsynced local write"), names `strk dump` with "keeps the database and reverts any rows the pull brought", and says the hook **chose neither** recovery: §8.4 reserves the direction for the operator, and a message naming one recovery would make the choice by omission. Topic and those phrases only; `TC-PAIR-30` keeps the exit and non-overwrite contract, so wording and refusal fail separately | spec:§8.4, spec:§9, `#185` |
 | TC-HOOKS-58 | `E-HOOKS / §7 R11 — partition-dependent severity` | contract | unit | ON THE SAME STATE (a fresh repository with no chained hooks) R11 is **advisory** under full `verify`, **red** under `--install`, and absent from `--fast`. It is the only rule whose severity depends on who asked: its own detection is documented best-effort with a stated false-negative ceiling and must not fail an ordinary run, while `--install` is the partition whose entire question it answers | spec:§7 R11; #232 |
 | TC-HOOKS-59 | `E-HOOKS / §7 R11 — the recorded silence` | contract | unit | a RECORDED `adopt.hooks_mode = none` silences R11 in both partitions that run it — a warning about an absence the operator chose and recorded is noise, not a finding — while any other recorded value leaves it speaking, and the EMPTY seed silences nothing: only a recorded decision can | spec:§7 R11, spec:§6.2; #232 |
+| TC-HOOKS-60 | `E-HOOKS / §8.4 divergence check — the safe load` | contract | unit | hooks activated, `prime --json` reporting `"dump_divergence":true` with `"safe_load":"HEAD@{1}"` → the commit is refused, exit 1, the message naming the ref and that `strk load --force` loses nothing, and not saying the hook chose neither | spec:§8.4, `#414` |
 
 ### 5.7 TC-SCAF — E-SCAFFOLD (the reference §7.7)
 
@@ -3844,6 +3851,8 @@ write that creates an entity (high-water bumps) / a write that creates none
 | TC-PAIR-54 | `PAIR / §7.8 bounding property — R1 in --fast` | contract | cli | stale pair → `verify --fast` → R1 not evaluated, no dirty-dump finding; the same tree under a full `verify` goes red | spec:§7 |
 | TC-PAIR-55 | `PAIR / §7.8 closing silences` | char | cli | fresh pair → `dump --stdout` → pin whether the sidecar is updated | SS-33 |
 | TC-PAIR-56 | `PAIR / fresh (both equal their regeneration) × load — §16's tracked-tracker CI step` | contract | cli | a full-history checkout carrying the tracked dump and **no** database → `load` → full `verify` → exit 0, the run's advisories (R11 gate-inactive, R13 no-home) not affecting it; the same sequence on a tracker carrying a planted R2, R3 or R5 violation exits 1 — the fast partition's red-capable residue, which the commit gate waves through (§7) and this step is the only thing that re-checks. A shallow checkout is the boundary partner: R5 resolves cited commits against git, so a depth-1 clone reports them absent wholesale | spec:§7, spec:§16, `#46` |
+| TC-PAIR-57 | `PAIR / externally changed, the database committed × prime and a write verb` | contract | cli | a write committed on a second branch, then a forced checkout of the first → `prime --json` reports `dump_divergence` true and `safe_load` `HEAD@{1}`; a write verb is refused exit 1 naming the ref and that `strk load --force` loses nothing; after `load --force`, `prime` reports no divergence | spec:§8.4, `#414` |
+| TC-PAIR-58 | `PAIR / externally changed, an uncommitted write × prime and a write verb` | contract | cli | a write left uncommitted on a second branch, then a forced checkout of the first → `prime --json` reports `dump_divergence` true and no `safe_load`; a write verb's refusal names both recoveries and not the safe load | spec:§8.4, `#414` |
 
 
 ## 6. The dispatcher and the shared invariants
@@ -4919,8 +4928,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 109: **1942 cases** across 29 section prefixes —
-`contract` 1714, `char` 175, `regression` 53, and no `pending` row left.
+As of revision 110: **1945 cases** across 29 section prefixes —
+`contract` 1717, `char` 175, `regression` 53, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4928,9 +4937,9 @@ As of revision 109: **1942 cases** across 29 section prefixes —
 | TC-CRIT | 93 | TC-DB | 78 |
 | TC-STORY | 121 | TC-SIDE | 55 |
 | TC-WLOG | 59 | TC-SKIP | 23 |
-| TC-TASK | 212 | TC-HOOKS | 59 |
+| TC-TASK | 212 | TC-HOOKS | 60 |
 | TC-TLINK | 46 | TC-SCAF | 65 |
-| TC-ART | 57 | TC-PAIR | 56 |
+| TC-ART | 57 | TC-PAIR | 58 |
 | TC-ALINK | 24 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
 | TC-META | 63 | TC-OBS | 174 |

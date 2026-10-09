@@ -187,7 +187,7 @@ func TestPrimeDivergenceReportReadsOneInstant(t *testing.T) {
 	}
 	t.Cleanup(func() { readInstantSeam = nil })
 
-	diverged, err := divergenceReport(context.Background(), db, instanceDir)
+	diverged, _, err := divergenceReport(context.Background(), db, instanceDir)
 	if err != nil {
 		t.Fatalf("divergenceReport: %v", err)
 	}

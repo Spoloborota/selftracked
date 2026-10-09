@@ -52,8 +52,13 @@ type primeOutput struct {
 	Notices      []notice     `json:"notices"`
 	Totals       primeTotals  `json:"totals"`
 
-	DumpDivergence          bool `json:"dump_divergence"`
-	DumpRequiresNewerBinary bool `json:"dump_requires_newer_binary"`
+	DumpDivergence bool `json:"dump_divergence"`
+	// SafeLoad names the ref holding this database's own dump when the
+	// tracker has diverged (§8.4's safe-load test, amendment
+	// `a-divergence-names-the-safe-load`): `load --force` then loses
+	// nothing. Absent otherwise.
+	SafeLoad                string `json:"safe_load,omitempty"`
+	DumpRequiresNewerBinary bool   `json:"dump_requires_newer_binary"`
 	// Migrated is present only when this invocation migrated (§8.6): the
 	// dispatcher's gate hands the outcome in through Env (the slot was
 	// built at S8c, its value landed at S11 with the migration engine —
@@ -575,7 +580,7 @@ func fillNotices(ctx context.Context, db *sql.DB, out *primeOutput, _ int) error
 // dump_requires_newer_binary (the tracked dump's header schema_version is
 // ahead of this binary, §8.6). Neither writes the DB or the dump (INV-361).
 func fillDivergence(ctx context.Context, db *sql.DB, out *primeOutput, _ int) error {
-	diverged, err := divergenceReport(ctx, db, instanceDir)
+	diverged, regen, err := divergenceReport(ctx, db, instanceDir)
 	if err != nil {
 		return err
 	}
@@ -586,6 +591,11 @@ func fillDivergence(ctx context.Context, db *sql.DB, out *primeOutput, _ int) er
 		out.dumpVersion, _ = dump.TrackedHeaderVersion(instanceDir)
 		out.dumpSince = dump.TrackedHeaderSince(instanceDir)
 	}
+	// A newer dump cannot be loaded by this binary, so no ref makes the
+	// load safe; otherwise the test runs only on a divergence.
+	if diverged && regen != nil && !out.DumpRequiresNewerBinary {
+		out.SafeLoad = safeLoadRef(ctx, regen)
+	}
 	return nil
 }
 
@@ -594,7 +604,10 @@ func fillDivergence(ctx context.Context, db *sql.DB, out *primeOutput, _ int) er
 // write verb's job (divergenceCore in the write pipeline); prime only reports.
 // True means the tracked dump differs from both the sidecar hash and this
 // DB's serialization — the "someone pulled a new dump.sql" case (§8.4/INV-455).
-func divergenceReport(ctx context.Context, db *sql.DB, dir string) (bool, error) {
+//
+// When it reports a divergence it also returns the regeneration it compared,
+// which §8.4's safe-load test reads; it is nil on the missing-file arm.
+func divergenceReport(ctx context.Context, db *sql.DB, dir string) (bool, []byte, error) {
 	tracked, trackedErr := os.ReadFile(filepath.Join(dir, dumpFile)) //nolint:gosec // fixed .selftracked path
 	sidecar, sidecarErr := os.ReadFile(filepath.Join(dir, hashFile)) //nolint:gosec // fixed .selftracked path
 	if sidecarErr != nil || trackedErr != nil {
@@ -602,11 +615,11 @@ func divergenceReport(ctx context.Context, db *sql.DB, dir string) (bool, error)
 		// safe read-only report is "divergent" (§8.4's missing-sidecar
 		// default). The read errors are the report's DATA, not a run failure.
 		//nolint:nilerr // a missing file is a divergent report, not an error
-		return true, nil
+		return true, nil, nil
 	}
 	sum := sha256.Sum256(tracked)
 	if hex.EncodeToString(sum[:]) == strings.TrimSpace(string(sidecar)) {
-		return false, nil // tracked dump matches its sidecar: no external change
+		return false, nil, nil // tracked dump matches its sidecar: no external change
 	}
 	// Mismatch: regenerate from the DB (in memory) and compare. Equal ⇒ crash
 	// residue (DB and dump agree, only the sidecar is stale) ⇒ not divergent.
@@ -617,7 +630,7 @@ func divergenceReport(ctx context.Context, db *sql.DB, dir string) (bool, error)
 	// outside the lock.
 	tx, err := schema.BeginRead(ctx, db)
 	if err != nil {
-		return false, fmt.Errorf("prime: divergence report: %w", err)
+		return false, nil, fmt.Errorf("prime: divergence report: %w", err)
 	}
 	atSeam(seamPrimeOpen, tx)
 	regen, serr := dump.Serialize(ctx, tx)
@@ -627,12 +640,12 @@ func divergenceReport(ctx context.Context, db *sql.DB, dir string) (bool, error)
 	_ = tx.Rollback()
 	atSeam(seamPrimeClosed, tx)
 	if serr != nil {
-		return false, fmt.Errorf("prime: divergence report: %w", serr)
+		return false, nil, fmt.Errorf("prime: divergence report: %w", serr)
 	}
 	if string(regen) == string(tracked) {
-		return false, nil
+		return false, nil, nil
 	}
-	return true, nil // the tracked dump changed under this DB
+	return true, regen, nil // the tracked dump changed under this DB
 }
 
 // dumpNeedsNewerBinary reports whether the tracked dump's header is
@@ -741,6 +754,16 @@ func printPrimeDigest(e *cli.Env, out *primeOutput) {
 			_, _ = fmt.Fprintln(e.Stdout,
 				"dump_divergence: the newer dump differs from this database; neither recovery applies — the upgrade reconciles it")
 		}
+		return
+	}
+	printDivergence(e, out)
+}
+
+// printDivergence renders §8.4's divergence lines: the one recovery when the
+// safe-load test settled it, else both recoveries and the selecting test.
+func printDivergence(e *cli.Env, out *primeOutput) {
+	if out.DumpDivergence && out.SafeLoad != "" {
+		_, _ = fmt.Fprintln(e.Stdout, "dump_divergence: "+safeLoadSentence(out.SafeLoad)+", then re-run strk prime")
 		return
 	}
 	if out.DumpDivergence {

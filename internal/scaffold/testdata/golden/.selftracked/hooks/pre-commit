@@ -20,6 +20,10 @@ elif [ "$rc" != 0 ]; then
 fi
 divergence=$(strk prime --json) || { echo "strk: prime did not complete (rc=$? — the divergence check could not run) — re-run; not bypassable as RED" >&2; exit 1; }
 if printf '%s' "$divergence" | grep -q '"dump_divergence":true'; then
+  case $divergence in *'"safe_load":"'*)
+    ref=${divergence#*\"safe_load\":\"}; ref=${ref%%\"*}
+    echo "strk: the tracked dump changed under this database (a pull or a checkout); everything this database holds is committed at $ref, so 'strk load --force' loses nothing — run it, then commit" >&2; exit 1 ;;
+  esac
   echo "strk: the tracked dump changed under this database (a pull or a checkout) — refusing to overwrite it; this hook chose neither recovery and the choice is yours: if the tracked dump is the good side run 'strk load --force' (it replaces the local database, discarding every unsynced local write), if the local database is the good side run 'strk dump' (it keeps the database and reverts any rows the pull brought), then 'strk verify' and the 'strk state' its R1 may name, then commit; 'strk prime' says what this database holds" >&2; exit 1
 fi
 strk dump  || { echo "strk: dump refresh FAILED — aborting commit" >&2; exit 1; }

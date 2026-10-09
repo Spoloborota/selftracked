@@ -383,6 +383,11 @@ func TestPrimeTotalsAndNoProseScan(t *testing.T) {
 		// §11.1's two-prose-fields rule holds. `next` deliberately carries
 		// no title: that would be a third naming field.
 		"id": true, "status": true,
+		// safe_load: a git ref name (`HEAD`, `HEAD@{1}` or a full
+		// `refs/...` name) that git itself listed; git's ref-name rules
+		// forbid spaces, so it cannot carry a sentence — an identifier
+		// (amendment `a-divergence-names-the-safe-load`).
+		"safe_load": true,
 		// the ONLY two prose fields (INV-469):
 		"goal": true, "title": true,
 	}

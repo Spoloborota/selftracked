@@ -50,7 +50,9 @@ case "$1" in
     # class. The default is the NON-divergent answer, so every pre-existing
     # branch row keeps testing what it names.
     if [ "${STUB_PRIME_RC:-0}" != 0 ]; then exit "${STUB_PRIME_RC}"; fi
-    if [ "${STUB_DIVERGENT:-0}" = 1 ]; then
+    if [ "${STUB_DIVERGENT:-0}" = safe ]; then
+      printf '%s' '{"ref":"","dump_divergence":true,"safe_load":"HEAD@{1}","totals":{}}'
+    elif [ "${STUB_DIVERGENT:-0}" = 1 ]; then
       printf '%s' '{"ref":"","dump_divergence":true,"totals":{}}'
     else
       printf '%s' '{"ref":"","dump_divergence":false,"totals":{}}'
@@ -260,6 +262,19 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 				"'strk dump' (it keeps the database and reverts any rows the pull brought)",
 			},
 			nil,
+		},
+		{
+			// Amendment `a-divergence-names-the-safe-load`: when every row of
+			// the database is in a commit, the choice is provably empty and
+			// the hook names the one recovery instead of presenting it.
+			"divergent pair whose database is committed names the safe load",
+			map[string]string{"STUB_DIVERGENT": "safe"},
+			true, true, 1,
+			[]string{
+				"everything this database holds is committed at HEAD@{1}",
+				"'strk load --force' loses nothing",
+			},
+			[]string{"chose neither recovery"},
 		},
 		{
 			// A divergence check that could not run is not evidence the tree

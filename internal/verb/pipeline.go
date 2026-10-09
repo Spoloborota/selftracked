@@ -501,12 +501,30 @@ func divergenceCore(ctx context.Context, dbPath string) error {
 	// would clobber it with stale-DB content. Refuse, naming BOTH
 	// recoveries and the test that selects between them — which side is
 	// good is not a fact this verb owns (§8.4).
+	// Where §8.4's safe-load test holds, the choice is provably empty and
+	// the refusal names the one recovery (amendment
+	// `a-divergence-names-the-safe-load`).
+	if ref := safeLoadRef(ctx, regen); ref != "" {
+		return &cli.CodedError{
+			Code: codeDiverged,
+			Message: "the tracked dump changed under this database and writing would clobber it; " +
+				safeLoadSentence(ref) + ", then retry",
+			Status: refusal,
+		}
+	}
 	return &cli.CodedError{
 		Code: codeDiverged,
 		Message: "the tracked dump changed under this database and writing would clobber it with stale-database content; " +
 			divergenceRecoveries + "; " + divergenceSelectingTest,
 		Status: refusal,
 	}
+}
+
+// safeLoadSentence is the one recovery §8.4 names when its safe-load test
+// holds: every row of this database is in a commit, at ref.
+func safeLoadSentence(ref string) string {
+	return "everything this database holds is committed at " + ref +
+		", so strk load --force loses nothing — run it"
 }
 
 // blankText reports whether a free-text flag value carries no text at all:

@@ -98,6 +98,10 @@ strk prime                            # what does the database hold?
 The rule you apply to those facts: **the good side is the one holding
 work that exists nowhere else.**
 
+**When `prime` reports `safe_load`, the test is already answered**: every
+row of the database is in the commit that ref names, so `strk load
+--force` loses nothing. Run it and carry on; the refusals say the same.
+
 **The tracked dump is the good side** — a `git pull` brought another
 machine's newer state and the local database is stale. `load --force`
 replaces the local database with the tracked dump (it prints what it

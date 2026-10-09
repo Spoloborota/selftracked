@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.201 — for owner review.**
+Status: **DRAFT, revision 3.202 — for owner review.**
 
 ## Revision history
 
@@ -2080,7 +2080,12 @@ database and reverts any rows a pull brought, and `load --force`
 announces the local rows the tracked dump lacks, per table, instead of
 totals (`divergence-recovery-says-what-it-reverts`, §8.3, §8.4; epic
 `plugin-implementation`, story S5, task **#414**)
-(rev 3.201) → this revision.
+(rev 3.201) → a divergence
+names the safe load: when the database's own dump is the tracked dump at
+a commit a ref names, `prime` carries `safe_load` and the refusals name
+`load --force` as the recovery (`a-divergence-names-the-safe-load`, §8.4,
+§11; epic `plugin-implementation`, story S5, task **#414**)
+(rev 3.202) → this revision.
 
 ## Markers and provenance
 
@@ -3898,7 +3903,20 @@ mechanically, not by hope:
   comparison can decide it, and the measured defect was never a wrong
   recovery but a reader who was never told a decision existed. When both
   sides hold unique work, that is the two-writer accident below, and the
-  recipe stops there rather than presenting either branch as safe. A missing
+  recipe stops there rather than presenting either branch as safe.
+  **Where the choice is provably empty, it is named** (amendment
+  `a-divergence-names-the-safe-load`): when this database's own dump
+  serialization is byte-identical to `.selftracked/dump.sql` at a commit
+  that `HEAD`, `HEAD@{1}`, a local branch, a remote-tracking ref or a tag
+  names, every row the database holds exists in git, so `load --force`
+  loses nothing while that ref stays. `prime --json` then carries
+  `safe_load`, the first such
+  ref in that order, and `prime`'s digest, the write verbs' `diverged`
+  refusal and the pre-commit hook name `load --force` as the recovery
+  instead of presenting the choice; nothing is loaded for the operator.
+  The test runs only on a divergence and only reads git; a git failure
+  leaves the choice as above. `refs/stash` is never read: a stash holds a
+  working tree, not a decision to keep it. A missing
   sidecar is treated as divergent (safe default; fresh
   clones run `load` once). The sidecar (SHA-256) is written by `init`, by
   every write verb's dump-regeneration tail, and by `dump` and `load`. The
@@ -4687,6 +4705,10 @@ elif [ "$rc" != 0 ]; then
 fi
 divergence=$(strk prime --json) || { echo "strk: prime did not complete (rc=$? — the divergence check could not run) — re-run; not bypassable as RED" >&2; exit 1; }
 if printf '%s' "$divergence" | grep -q '"dump_divergence":true'; then
+  case $divergence in *'"safe_load":"'*)
+    ref=${divergence#*\"safe_load\":\"}; ref=${ref%%\"*}
+    echo "strk: the tracked dump changed under this database (a pull or a checkout); everything this database holds is committed at $ref, so 'strk load --force' loses nothing — run it, then commit" >&2; exit 1 ;;
+  esac
   echo "strk: the tracked dump changed under this database (a pull or a checkout) — refusing to overwrite it; this hook chose neither recovery and the choice is yours: if the tracked dump is the good side run 'strk load --force' (it replaces the local database, discarding every unsynced local write), if the local database is the good side run 'strk dump' (it keeps the database and reverts any rows the pull brought), then 'strk verify' and the 'strk state' its R1 may name, then commit; 'strk prime' says what this database holds" >&2; exit 1
 fi
 strk dump  || { echo "strk: dump refresh FAILED — aborting commit" >&2; exit 1; }
@@ -5173,6 +5195,9 @@ payload**, the two being renderings of one predicate rather than a
 coincidence), `epics_paused[]` (slugs),
 `epics_backlog[]` (slugs), `ready[]`, `triage[]` (NEEDS-TRIAGE queue),
 `in_review[]`, `stale[]`, `totals{}`, `dump_divergence` (bool),
+`safe_load` (a git ref name, present only under a divergence that §8.4's
+safe-load test settles; git's ref-name rules keep it free of spaces, so
+it is an identifier and not prose),
 `dump_requires_newer_binary` (bool — §8.6 forward-only surfaced at session
 start), `migrated` (present only when this invocation migrated, §8.6),
 `sprint_goals[]` (every IN-PROGRESS story — **including one whose epic is
