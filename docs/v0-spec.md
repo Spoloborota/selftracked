@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.196 — for owner review.**
+Status: **DRAFT, revision 3.197 — for owner review.**
 
 ## Revision history
 
@@ -2054,7 +2054,11 @@ could not append to the journal's drop file, `status` reports today's and
 the total since the last `clear`
 (`telemetry-status-counts-dropped-records`, §6.1, §6.2; epic
 `telemetry`, story S11, task **#486**)
-(rev 3.196) → this revision.
+(rev 3.196) → the lockless
+residual names a claim: without locks two closes can lose a claim's lines
+together (`the-lockless-residual-names-a-claim`, §6.1; epic `telemetry`,
+story S11, task **#487**)
+(rev 3.197) → this revision.
 
 ## Markers and provenance
 
@@ -3214,7 +3218,8 @@ CREATE VIEW v_backlog AS
   where advisory file locks are unavailable — a platform without them, v0
   targeting POSIX (§9), or a filesystem refusing them — the close claims
   and merges without the lock, so an append racing a close, or two calls
-  closing the same day at once, can lose lines there. **Fail-open is
+  closing the same day at once, can lose lines there, up to all the
+  lines of a claim two closes merge at once. **Fail-open is
   absolute for the writer**: any journal failure — read-only
   filesystem, full disk, permissions, a marshalling error — is
   swallowed, and no verb changes its exit code or its output because of
