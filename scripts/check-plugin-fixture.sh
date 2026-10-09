@@ -181,4 +181,7 @@ scan = r'''  { s = s $0 "\n" }
 open(p, "w").write(s[:i] + scan + s[j:])
 PY
 expect_red "a session script whose settings scan is the earlier quadratic whole-file form" "the scan must be linear"
+fresh; sed 's/GATE_BIN=$(STRK_CALLER=hook "$GATE_PATH"/GATE_BIN=$("$GATE_PATH"/' "$here/plugin/scripts/version-gate.sh" > "$tmp/t/plugin/scripts/version-gate.sh"
+! grep -q 'STRK_CALLER=hook "$GATE_PATH"' "$tmp/t/plugin/scripts/version-gate.sh" || { echo "check-plugin-fixture: the caller-mark plant did not apply" >&2; exit 1; }
+expect_red "a version gate whose --version call carries no caller mark" "must carry STRK_CALLER=hook"
 echo "check-plugin-fixture: every planted defect was named; identity green"

@@ -39,7 +39,7 @@
 #      session script prints the rule, then the state (a pointer past the
 #      limit, which counts the bytes of every line printed, the unstamped
 #      notice included, under a UTF-8 locale too; load, then prime again,
-#      when prime fails; prime run with STRK_CALLER=hook), the hooks warning first where no active pre-commit
+#      when prime fails; every strk call the gate and the session script make run with STRK_CALLER=hook), the hooks warning first where no active pre-commit
 #      hook is found, the ancestor notice in a subdirectory, and the rule
 #      alone when the repository's own SessionStart member runs strk prime —
 #      a synthetic member and the adoption fragment's own (an allow rule,
@@ -282,13 +282,16 @@ o=$(cd "$gt/repo" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$gt/bin:/usr/bin:/bin 
 
 # The working path (section 11.1) and the green dispatcher (section 11.5): a
 # fake strk reports the pin, answers prime, load and telemetry from files
-# under $f and records the STRK_CALLER prime ran with; a fake git names a
-# hooks directory holding an active pre-commit while $f/hooks exists.
+# under $f, records the STRK_CALLER prime ran with, and logs every call with
+# its STRK_CALLER to $f/calls (task #484: a hook call journalled without the
+# mark reads as the agent's); a fake git names a hooks directory holding an
+# active pre-commit while $f/hooks exists.
 f=$gt/f; mkdir -p "$f/hooks" "$gt/repo/sub"
 printf '%s\n' "$pin" > "$f/version"
 printf 'state-line-1\nstate-line-2\n' > "$f/state"
 printf '#!/bin/sh\n: strk-gate\n' > "$f/hooks/pre-commit"; chmod +x "$f/hooks/pre-commit"
 { printf '#!/bin/sh\nf=%s\n' "'$f'"; cat <<'FAKE'
+printf '%s %s\n' "${1:-}" "${STRK_CALLER:-}" >> "$f/calls"
 case ${1:-} in
   --version) echo "strk $(cat "$f/version")" ;;
   prime) printf '%s\n' "${STRK_CALLER:-}" > "$f/caller"
@@ -430,7 +433,7 @@ hp=$gt/hostile; mkdir -p "$hp/rel"
 printf '#!/bin/sh\n: > "%s/ran"\necho "strk %s"\n' "$hp" "$pin" > "$hp/strk"; chmod +x "$hp/strk"; cp "$hp/strk" "$hp/rel/strk"
 for p in ":/usr/bin:/bin" "/usr/bin::/bin" "/usr/bin:/bin:" ".:/usr/bin:/bin" "rel:/usr/bin:/bin" "./rel:/usr/bin:/bin"; do
   rm -f "$hp/ran"
-  o=$(cd "$hp" && PATH=$p /bin/sh "$root/plugin/scripts/strk-shim" --version 2>/dev/null; echo "x$?")
+  o=$(cd "$hp" && PATH=$p STRK_CALLER=harness /bin/sh "$root/plugin/scripts/strk-shim" --version 2>/dev/null; echo "x$?")
   [ "$o" = x0 ] && [ ! -e "$hp/ran" ] || red "the shim must not run a working-directory strk through PATH=$p"
   o=$(cd "$hp" && PATH=$p /bin/sh -c '. "$1/plugin/scripts/version-gate.sh"; gate_eval "$1/plugin"; printf "%s|%s" "$GATE_STATE" "$GATE_PATH"' sh "$root" 2>/dev/null)
   [ "$o" = "absent|" ] && [ ! -e "$hp/ran" ] || red "the version gate must not find a working-directory strk through PATH=$p (got: $o)"
@@ -457,7 +460,7 @@ for p in ":$gt/bin:/usr/bin:/bin" "$gt/bin:/usr/bin::/bin" "$gt/bin:/usr/bin:/bi
   [ "$o" = "x0" ] || red "the dispatcher under PATH=$p must still pass a strk command on a green gate; got: $o"
   [ -z "$(ran)" ] || red "the dispatcher under PATH=$p ran a planted tool: $(ran)"
   rm -f "$pg"/ran-*
-  o=$(cd "$pg" && PATH=$p /bin/sh "$root/plugin/scripts/strk-shim" --version 2>/dev/null; echo "x$?")
+  o=$(cd "$pg" && PATH=$p STRK_CALLER=harness /bin/sh "$root/plugin/scripts/strk-shim" --version 2>/dev/null; echo "x$?")
   case $o in "strk ${pin}"*x0) ;; *) red "the shim under PATH=$p must still run the strk found in an absolute component; got: $o" ;; esac
   [ -z "$(ran)" ] || red "the shim under PATH=$p ran a planted tool: $(ran)"
   rm -f "$pg"/ran-*
@@ -478,7 +481,7 @@ for p in "" "." "rel" ".:rel"; do
   [ "$o" = x0 ] || red "the dispatcher under PATH=$p must exit 0 and print nothing; got: $o"
   [ -z "$(ran)" ] || red "the dispatcher under PATH=$p ran a planted tool: $(ran)"
   rm -f "$pg"/ran-*
-  o=$(cd "$pg" && PATH=$p /bin/sh "$root/plugin/scripts/strk-shim" --version 2>/dev/null; echo "x$?")
+  o=$(cd "$pg" && PATH=$p STRK_CALLER=harness /bin/sh "$root/plugin/scripts/strk-shim" --version 2>/dev/null; echo "x$?")
   [ "$o" = x0 ] || red "the shim under PATH=$p must exit 0 and print nothing on stdout; got: $o"
   [ -z "$(ran)" ] || red "the shim under PATH=$p ran a planted tool: $(ran)"
   rm -f "$pg"/ran-*
@@ -530,7 +533,7 @@ for lib in absent noguard; do
   [ "$o" = x0 ] || red "session-start with $d must print nothing and exit 0; got: $(printf '%s' "$o" | tail -c 200)"
   o=$(cd "$pg" && printf '{"tool_name":"Bash","tool_input":{"command":"strk list"}}' | CLAUDE_PLUGIN_ROOT=$r PATH=".:$gt/bin:/usr/bin:/bin" /bin/sh "$r/scripts/pre-tool-use.sh" 2>&1; echo "x$?")
   [ "$o" = x0 ] || red "the dispatcher with $d must print nothing and exit 0; got: $(printf '%s' "$o" | tail -c 200)"
-  o=$(cd "$pg" && PATH=".:$gt/bin:/usr/bin:/bin" /bin/sh "$r/scripts/strk-shim" --version 2>"$gt/shim.err"; echo "x$?")
+  o=$(cd "$pg" && PATH=".:$gt/bin:/usr/bin:/bin" STRK_CALLER=harness /bin/sh "$r/scripts/strk-shim" --version 2>"$gt/shim.err"; echo "x$?")
   [ "$o" = x0 ] && [ "$(wc -l < "$gt/shim.err" | tr -d ' ')" = 1 ] || red "the shim with $d must exit 0 with nothing on stdout and one stderr line; got: $o, stderr: $(head -c 200 "$gt/shim.err")"
   [ -z "$(ran)" ] || red "a runner with $d ran a planted tool: $(ran)"
 done
@@ -580,6 +583,13 @@ t1=$(date +%s)
 [ "$o" = "$(rule_text; echo x0)" ] || red "session-start must defer to the member a 600 KB settings file carries and print the rule alone; got: $(printf '%s' "$o" | tail -c 200)"
 [ $((t1 - t0)) -le 10 ] || red "session-start took $((t1 - t0)) s over a 600 KB settings file; the scan must be linear (hook timeout 20 s)"
 rm -f "$pg/.claude/settings.json"
+# Every strk call the hook scripts made above, through the version gate and
+# the session script alike, carried STRK_CALLER=hook (task #484).
+[ -s "$f/calls" ] || red "the fake strk logged no call; the caller-mark check measured nothing"
+# The gate's own direct shim calls stand for an agent's and carry the mark
+# harness, so they are left out.
+unmarked=$(grep -v -e ' hook$' -e ' harness$' "$f/calls" | sort -u | head -n 3)
+[ -z "$unmarked" ] || red "every strk call a hook script makes must carry STRK_CALLER=hook; unmarked: $unmarked"
 # the "reports no version" notice: a version line that fails the character test
 printf '#!/bin/sh\ncase $1 in --version) echo "strk ??? what";; esac\nexit 0\n' > "$gt/bin/strk"; chmod +x "$gt/bin/strk"
 o=$(cd "$gt/repo" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$gt/bin:/usr/bin:/bin /bin/sh "$root/plugin/scripts/session-start.sh" 2>/dev/null | head -n 1)
