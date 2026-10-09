@@ -257,7 +257,7 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 				"chose neither recovery",
 				"'strk load --force'",
 				"discarding every unsynced local write",
-				"'strk dump' (it discards nothing)",
+				"'strk dump' (it keeps the database and reverts any rows the pull brought)",
 			},
 			nil,
 		},

@@ -418,7 +418,8 @@ const divergenceSelectingTest = "the good side is the one holding work that exis
 // (amendment `divergence-refusals-state-both-directions`).
 const divergenceRecoveries = "if the tracked dump is the good side, run strk load --force " +
 	"(it replaces the local database, discarding every unsynced local write), then re-apply those writes through verbs; " +
-	"if the local database is the good side, run strk dump (it discards nothing), then strk verify and " +
+	"if the local database is the good side, run strk dump " +
+	"(it keeps the database and reverts any rows the pull brought), then strk verify and " +
 	"the bookkeeping commit that stages the tracked pair"
 
 // divergenceCore is §8.4's decision procedure, the S5a core only:

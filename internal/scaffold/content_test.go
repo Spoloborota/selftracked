@@ -231,7 +231,8 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		{"#45", "PROMPT.md", "the rule that selects a branch", "the one holding\nwork that exists nowhere else"},
 		{"#45", "PROMPT.md", "the dump-is-good branch is labelled", "The tracked dump is the good side"},
 		{"#45", "PROMPT.md", "the database-is-good branch is labelled", "The local database is the good side"},
-		{"#45", "PROMPT.md", "the database-side recovery discards nothing", "Discard nothing; re-derive"},
+		{"#45", "PROMPT.md", "the database-side recovery keeps the database", "Keep the database and\nre-derive"},
+		{"#414", "PROMPT.md", "the recovery names what it reverts", "any rows a pull brought into the\ndump"},
 		{"#45", "PROMPT.md", "the database-side recovery re-derives the dump", "strk dump\nstrk verify"},
 		{"#45", "PROMPT.md", "the expected R1 line is stated", "run strk state"},
 		{"#45", "PROMPT.md", "R1 red is part of the procedure", "part of this procedure, not\na new failure"},
@@ -373,7 +374,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 			doc: "PROMPT.md", label: "**The local database is the good side**",
 			next: "**Both sides hold unique work**",
 			must: []string{
-				"Discard nothing", "strk dump", "strk verify",
+				"Keep the database", "strk dump", "strk verify",
 				"run strk state",
 				`git add .selftracked/dump.sql .selftracked/STATE.md && git commit`,
 			},

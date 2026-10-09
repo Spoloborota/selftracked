@@ -110,8 +110,9 @@ strk load --force
 
 **The local database is the good side** — the working-tree dump was
 clobbered by a checkout, a merge resolution or a hand edit, while the
-database holds writes that never reached git. Discard nothing; re-derive
-the tracked dump from the database:
+database holds writes that never reached git. Keep the database and
+re-derive the tracked dump from it; any rows a pull brought into the
+dump are reverted:
 
 ```sh
 strk dump

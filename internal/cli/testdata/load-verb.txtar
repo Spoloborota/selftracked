@@ -13,7 +13,7 @@ expectexit 0 strk dump
 expectexit 1 strk load
 stderr '"code":"exists"'
 expectexit 0 strk load --force
-stderr 'discarding local database:'
+stderr 'discarding nothing the tracked dump lacks'
 stdout 'loaded'
 expectexit 0 strk dump --stdout
 cp stdout after.out

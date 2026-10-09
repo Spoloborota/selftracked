@@ -15,10 +15,8 @@
 package surface_test
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,7 +25,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/Spoloborota/selftracked/internal/schema"
 	"github.com/Spoloborota/selftracked/test/expectfail"
 	"github.com/Spoloborota/selftracked/test/scratch"
 )
@@ -163,7 +160,7 @@ func TestWartsChecklist(t *testing.T) {
 
 		r := inst.Run("load", "--force")
 		require.Equal(t, 2, r.Code, "a refused dump is §8.5's exit 2")
-		assert.NotContains(t, r.Stderr, "discarding local database",
+		assert.NotContains(t, r.Stderr, "discarding ",
 			"nothing was discarded: the announcement must not outlive the load that refused")
 	})
 
@@ -254,7 +251,7 @@ func TestLoadForceAnnouncesTheDiscardLast(t *testing.T) {
 		assert.Equal(t, "refused", code, "the refusal class is unchanged by the reorder")
 
 		for _, announcement := range []string{
-			"discarding local database",
+			"discarding ",
 			"replacing an unreadable local database",
 			"replacing a local database that resists inspection",
 		} {
@@ -271,16 +268,27 @@ func TestLoadForceAnnouncesTheDiscardLast(t *testing.T) {
 
 	t.Run("2-a-passing-dump-still-announces-the-discard-once", func(t *testing.T) {
 		require.NoError(t, os.WriteFile(dumpPath, valid, 0o600))
-		tasks, epics, events := countRows(t, dbPath)
-		want := fmt.Sprintf("discarding local database: %d task(s), %d epic(s), %d event(s)",
-			tasks, epics, events)
 
 		r := inst.Run("load", "--force")
 		require.Equal(t, 0, r.Code, "a dump every gate passes loads: %s", r.Stderr)
-		assert.Equal(t, 1, strings.Count(r.Stderr, "discarding local database"),
+		assert.Equal(t, 1, strings.Count(r.Stderr, "discarding "),
 			"the discard is announced exactly once")
-		assert.Contains(t, r.Stderr, want+"\n",
-			"the announcement's text is unchanged by the reorder, counts included")
+		assert.Contains(t, r.Stderr, "discarding nothing the tracked dump lacks: every local row is in it\n",
+			"a database the dump holds row for row discards nothing")
+	})
+
+	// The announcement names what only the database holds (amendment
+	// `divergence-recovery-says-what-it-reverts`): a write the tracked dump
+	// never saw is counted per table, not hidden in a total.
+	t.Run("3-the-announcement-counts-the-unsynced-rows", func(t *testing.T) {
+		inst.MustRun("create", "--title", "unsynced task")
+		require.NoError(t, os.WriteFile(dumpPath, valid, 0o600))
+
+		r := inst.Run("load", "--force")
+		require.Equal(t, 0, r.Code, "a dump every gate passes loads: %s", r.Stderr)
+		assert.Contains(t, r.Stderr,
+			"discarding 2 local row(s) the tracked dump lacks or holds differently: tasks 1, events 1\n",
+			"the unsynced task and its events row are what the load discards")
 	})
 }
 
@@ -304,30 +312,6 @@ func bogusStatusDump(t *testing.T, text string) string {
 	require.Equal(t, 1, edited, "the fixture needs exactly one tasks row to spoil")
 
 	return strings.Join(lines, "\n")
-}
-
-// countRows reads the incumbent database the way printDiscardSummary does,
-// so the expected announcement is the rendering of the real counts.
-func countRows(t *testing.T, dbPath string) (int64, int64, int64) {
-	t.Helper()
-
-	db, err := schema.OpenRead(dbPath)
-	require.NoError(t, err)
-	defer func() { require.NoError(t, db.Close()) }()
-
-	var tasks, epics, events int64
-	for _, q := range []struct {
-		dst   *int64
-		query string
-	}{
-		{&tasks, `SELECT COUNT(*) FROM tasks`},
-		{&epics, `SELECT COUNT(*) FROM epics`},
-		{&events, `SELECT COUNT(*) FROM events`},
-	} {
-		require.NoError(t, db.QueryRowContext(context.Background(), q.query).Scan(q.dst))
-	}
-
-	return tasks, epics, events
 }
 
 // lastLine returns the final non-empty line of a stream: the §6.1 error

@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.200 — for owner review.**
+Status: **DRAFT, revision 3.201 — for owner review.**
 
 ## Revision history
 
@@ -2074,7 +2074,13 @@ verb-made repair (`r5-honours-a-correction-row`, §5.7, §7; epic
 single-writer thesis, and §17 names hash-style ids and a merge driver as
 non-goals (`init-states-the-single-writer-thesis`, §9, §17; epic
 `plugin-implementation`, story S5, task **#416**)
-(rev 3.200) → this revision.
+(rev 3.200) → the divergence
+recovery says what it reverts: the database-side recovery keeps the
+database and reverts any rows a pull brought, and `load --force`
+announces the local rows the tracked dump lacks, per table, instead of
+totals (`divergence-recovery-says-what-it-reverts`, §8.3, §8.4; epic
+`plugin-implementation`, story S5, task **#414**)
+(rev 3.201) → this revision.
 
 ## Markers and provenance
 
@@ -3831,7 +3837,13 @@ stale, and the next write (or pre-commit hook) regenerates them. `load
 announces that discard **last**: the divergence summary is printed only
 after every §8.5 gate has passed, immediately before the atomic rename that
 performs the discard, so **no gate can refuse after the announcement has
-been made**. A dump that parses and then fails a build-stage gate refuses in
+been made**. The announcement names what only the local database holds
+(amendment `divergence-recovery-says-what-it-reverts`): the rows its
+dump serialization carries that the incoming database's does not, line
+for line, counted per table in the dump's table order — or that there
+are none. Totals would not say which side holds work that exists
+nowhere else, which is the test §8.4 selects a recovery by. A dump that
+parses and then fails a build-stage gate refuses in
 silence on that message. The one path that can still leave the announcement
 standing over an unchanged database is the rename itself failing, which is
 an infrastructure error (exit 2) that names itself, not a refusal. `load`
@@ -3865,8 +3877,9 @@ mechanically, not by hope:
   re-apply unsynced local writes through verbs. If the **local
   database** is the good side — the working-tree dump was clobbered by a
   checkout, a merge resolution or a hand edit, while the database holds
-  writes that never reached git — the recovery discards nothing and
-  re-derives the dump from the database: `strk dump`, then
+  writes that never reached git — the recovery keeps the database and
+  re-derives the dump from it, reverting any rows a pull brought into
+  the dump (git history still holds them): `strk dump`, then
   `strk verify`, whose R1 names its own repair when `STATE.md`
   was clobbered alongside the dump, then the bookkeeping commit that
   stages the tracked pair (until that lands, the divergence is
@@ -4674,7 +4687,7 @@ elif [ "$rc" != 0 ]; then
 fi
 divergence=$(strk prime --json) || { echo "strk: prime did not complete (rc=$? — the divergence check could not run) — re-run; not bypassable as RED" >&2; exit 1; }
 if printf '%s' "$divergence" | grep -q '"dump_divergence":true'; then
-  echo "strk: the tracked dump changed under this database (a pull or a checkout) — refusing to overwrite it; this hook chose neither recovery and the choice is yours: if the tracked dump is the good side run 'strk load --force' (it replaces the local database, discarding every unsynced local write), if the local database is the good side run 'strk dump' (it discards nothing), then 'strk verify' and the 'strk state' its R1 may name, then commit; 'strk prime' says what this database holds" >&2; exit 1
+  echo "strk: the tracked dump changed under this database (a pull or a checkout) — refusing to overwrite it; this hook chose neither recovery and the choice is yours: if the tracked dump is the good side run 'strk load --force' (it replaces the local database, discarding every unsynced local write), if the local database is the good side run 'strk dump' (it keeps the database and reverts any rows the pull brought), then 'strk verify' and the 'strk state' its R1 may name, then commit; 'strk prime' says what this database holds" >&2; exit 1
 fi
 strk dump  || { echo "strk: dump refresh FAILED — aborting commit" >&2; exit 1; }
 statepath=$(strk state) || { echo "strk: STATE.md refresh FAILED — aborting commit" >&2; exit 1; }

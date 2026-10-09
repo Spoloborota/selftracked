@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/derived"
@@ -157,7 +158,7 @@ func land(
 	// Every §8.5 gate has passed and the only step left is the rename that
 	// performs the discard, so the announcement is true when it is made.
 	if exists {
-		if err := printDiscardSummary(ctx, e, dbPath); err != nil {
+		if err := printDiscardSummary(ctx, e, dbPath, built); err != nil {
 			_ = os.Remove(built)
 
 			return err
@@ -263,30 +264,93 @@ func classifyRefusal(err error) error {
 	return err
 }
 
-func printDiscardSummary(ctx context.Context, e *cli.Env, dbPath string) error {
+// printDiscardSummary announces what `load --force` discards: the rows of
+// the local database that the database about to replace it does not hold
+// as they stand, counted per table (amendment
+// `divergence-recovery-says-what-it-reverts`, §8.3). Totals said nothing
+// about which way to choose; the delta is what exists nowhere else. Both
+// sides are compared as their dump serializations — one line per row, the
+// same writer for both — so a row changed locally counts as one the
+// tracked dump lacks.
+func printDiscardSummary(ctx context.Context, e *cli.Env, dbPath, built string) error {
 	db, err := schema.OpenRead(dbPath)
 	if err != nil {
 		// The file exists but does not open: nothing meaningful to
 		// summarize, and --force is exactly for replacing wreckage.
 		_, _ = fmt.Fprintln(e.Stderr, "replacing an unreadable local database")
-		return nil
+		return nil //nolint:nilerr // wreckage is announced, not refused: --force exists to replace it
+	}
+	local, err := dump.Serialize(ctx, db)
+	_ = db.Close()
+	if err != nil {
+		_, _ = fmt.Fprintln(e.Stderr, "replacing a local database that resists inspection")
+		return nil //nolint:nilerr // as above
+	}
+	incoming, err := serializeAt(ctx, built)
+	if err != nil {
+		return fmt.Errorf("load: %w", err)
+	}
+	_, _ = fmt.Fprintln(e.Stderr, discardLine(rowsOnlyIn(local, incoming)))
+	return nil
+}
+
+// serializeAt is the dump serialization of the database at path, read
+// through a read-only connection.
+func serializeAt(ctx context.Context, path string) ([]byte, error) {
+	db, err := schema.OpenRead(path)
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", filepath.Base(path), err)
 	}
 	defer func() { _ = db.Close() }()
-	var tasks, epics, events int64
-	for _, q := range []struct {
-		dst   *int64
-		query string
-	}{
-		{&tasks, `SELECT COUNT(*) FROM tasks`},
-		{&epics, `SELECT COUNT(*) FROM epics`},
-		{&events, `SELECT COUNT(*) FROM events`},
-	} {
-		if err := db.QueryRowContext(ctx, q.query).Scan(q.dst); err != nil {
-			_, _ = fmt.Fprintln(e.Stderr, "replacing a local database that resists inspection")
-			return nil
+
+	text, err := dump.Serialize(ctx, db)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", filepath.Base(path), err)
+	}
+	return text, nil
+}
+
+// rowsOnlyIn counts, per table, the row lines of a that b does not hold,
+// each line of b matching at most one of a.
+func rowsOnlyIn(a, b []byte) map[string]int {
+	have := map[string]int{}
+	for line := range strings.SplitSeq(string(b), "\n") {
+		if strings.HasPrefix(line, rowPrefix) {
+			have[line]++
 		}
 	}
-	_, _ = fmt.Fprintf(e.Stderr, "discarding local database: %d task(s), %d epic(s), %d event(s)\n",
-		tasks, epics, events)
-	return nil
+	only := map[string]int{}
+	for line := range strings.SplitSeq(string(a), "\n") {
+		if !strings.HasPrefix(line, rowPrefix) {
+			continue
+		}
+		if have[line] > 0 {
+			have[line]--
+
+			continue
+		}
+		table, _, _ := strings.Cut(strings.TrimPrefix(line, rowPrefix), " ")
+		only[table]++
+	}
+	return only
+}
+
+// rowPrefix opens every data line of a dump (§8.1).
+const rowPrefix = "INSERT INTO "
+
+// discardLine renders the per-table delta in the dump's table order.
+func discardLine(only map[string]int) string {
+	var parts []string
+	total := 0
+	for _, t := range dump.TableOrder() {
+		if n := only[t]; n > 0 {
+			parts = append(parts, fmt.Sprintf("%s %d", t, n))
+			total += n
+		}
+	}
+	if total == 0 {
+		return "discarding nothing the tracked dump lacks: every local row is in it"
+	}
+	return fmt.Sprintf("discarding %d local row(s) the tracked dump lacks or holds differently: %s",
+		total, strings.Join(parts, ", "))
 }
