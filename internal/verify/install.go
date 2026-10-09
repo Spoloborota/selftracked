@@ -303,13 +303,17 @@ func instructionHost(root, value string) (bool, string) {
 		case err != nil:
 			found = append(found, home+" is missing or unreadable")
 		case !carriesSection(body):
-			found = append(found, home+" exists but carries no selftracked section")
+			found = append(found, home+" exists but carries no selftracked section (a heading such as `## selftracked`)")
 		default:
 			return true, home + " exists and carries the selftracked section"
 		}
 	}
 	return false, strings.Join(found, ", and ")
 }
+
+// byteOrderMark is UTF-8's byte-order mark, which some editors write at a
+// file's start.
+const byteOrderMark = "\ufeff"
 
 // sectionWord is the word the selftracked section's heading begins with.
 const sectionWord = "selftracked"
@@ -324,9 +328,13 @@ const maxHeadingLevel = 6
 // mention of the word anywhere else, a `.selftracked/` path, or a heading
 // inside a fenced code block is not the section. Setext headings are not
 // read: the skill writes none.
+//
+// A UTF-8 byte-order mark at the file's start is read past, as a Markdown
+// renderer reads past it, so a heading on the first line still counts
+// (task #458).
 func carriesSection(body []byte) bool {
 	fenced := false
-	for line := range strings.SplitSeq(string(body), "\n") {
+	for line := range strings.SplitSeq(strings.TrimPrefix(string(body), byteOrderMark), "\n") {
 		t := strings.TrimSpace(line)
 		if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
 			fenced = !fenced

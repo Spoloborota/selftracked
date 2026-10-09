@@ -389,7 +389,7 @@ func TestR18PredicatePerKey(t *testing.T) {
 			// The file is there and mentions the word, but carries no
 			// section heading.
 			name: "instruction host, a mention but no section", key: "adopt.instruction_host", value: "agents_md",
-			want: "AGENTS.md exists but carries no selftracked section",
+			want: "AGENTS.md exists but carries no selftracked section (a heading such as `## selftracked`)",
 			seedRed: func(h *harness) {
 				writeRepoFile(h, "AGENTS.md", "We do not use selftracked in this repository.\n")
 			},
@@ -735,6 +735,10 @@ func TestR18InstructionHostReadsTheSectionHeading(t *testing.T) {
 		{"```\n# selftracked\n```\n", false},
 		{"#selftracked\n", false},
 		{"## selftracked-like tools\n", false},
+		// A byte-order mark before the first line's heading is read past
+		// (task #458); one anywhere else is text.
+		{"\ufeff# selftracked\n", true},
+		{"intro\n\ufeff# selftracked\n", false},
 	} {
 		writeRepoFile(h, "AGENTS.md", tc.body)
 		if red := hasRule(h.verify(false).Red, "R18"); red == tc.section {

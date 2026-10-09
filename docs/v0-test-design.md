@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 112, 2026-10-09.
+Revision 113, 2026-10-09.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1605,6 +1605,14 @@ Revision 112 follows the amendment
 **#426**): each diff count of §8.2 gains the header line. No row is
 added, deleted or reclassified; `TC-EVENT-48`, `TC-OBS-62`, `TC-OBS-63`
 and `TC-OBS-64` are amended in place. §13's totals are unchanged.
+
+Revision 113 records three tasks of story S6 that change no
+specification text: R18's section recogniser reads past a byte-order
+mark and its finding names an accepted heading form (**#458**), the
+adoption skill's bookkeeping commit is tied to the roots `init` seeds
+(**#459**), and R18's instruction-host homes to the skill's stage 6
+(**#319**). Three `contract` rows are added, `TC-OBS-175`, `TC-OBS-176`
+and `TC-SCAF-66`; §13's totals are recounted.
 
 
 ## 1. How to read this document
@@ -3781,6 +3789,7 @@ tolerance.
 | TC-SCAF-63 | `E-SCAFFOLD / the plugin-free SessionStart hook (the settings fragment's) × SessionStart — divergence survives the channel change` | contract | cli | a present database whose tracked dump has moved under it → exit 0, the digest's `dump_divergence: stop and reconcile before working` line **and** its `recoveries:` and `selecting test:` lines, and no fall through to `load` or the failure branch (INV-455). The JSON flag was one boolean; the row exists because the digest states it in prose and a channel change must not lose §8.4's two-direction recipe | spec:§8.4, spec:§11.1, `#233` |
 | TC-SCAF-64 | `E-SCAFFOLD / field 2 (skill file)` | contract | unit | the plugin's working-loop skill's step 3 sends the reader to the contract's `rel` and `set-status` lines for WHEN a link or a DUPLICATE is recorded, before `after #NNN` or `same as #N` goes into a note — asserted on the whitespace-normalised fragment (amendment `the-contract-says-when-a-link-is-made`) | `spec:§11.3`, `#344` |
 | TC-SCAF-65 | `E-SCAFFOLD / the agent contract` — the verb catalog against the registry | contract | unit | the plugin's `references/PROMPT.md` → every registered subverb opens a code span of the catalog, and every flag its FlagSet declares stands in a span that subverb opens; `--json` is not looked for and a flag declared only to be refused (its description opening `retired`) is skipped. The set is compared, not the spelling: the check that found `verify --install`, `stale --quiet`, `init --force` and two `telemetry` subverbs missing | `spec:§6.2`, `#395` |
+| TC-SCAF-66 | `E-SCAFFOLD / the adoption skill's bookkeeping commit` | contract | unit | the skill's keeper-staging `git add` line stages exactly the `.gitkeep` of each root `init` seeds, no other keeper under the instance, and the prose before it names each root | spec:§9, `#459` |
 
 ### 5.8 TC-PAIR — the derived pair (the reference §7.8)
 
@@ -4422,6 +4431,8 @@ cases assert determinism and diff shape.
 | TC-OBS-172 | this reference §16 / `make gates` — the schema-fence step | contract | cli | the comparison is **over lines with comments removed, and tolerates nothing else**: a difference in `--` comments alone, on either side, exits 0; a one-character difference in a statement, a statement present on one side only (each direction), two statements exchanged and a changed indentation each exit non-zero naming both paths and the first differing line of each with its line number, or that one side has no further line | spec:§16, `#345` |
 | TC-OBS-173 | this reference §16 / `make gates` — the schema-fence step | contract | cli | the comment pass is **one pass that tracks single-quoted literals**: a difference standing after a `--` inside a string literal exits non-zero — the literal is content, so cutting the line at the dashes would miss it — while an apostrophe inside a comment and a doubled quote inside a literal leave identity green; a literal never closed is a named failure | spec:§16, `#345` |
 | TC-OBS-174 | this reference §16 / `make gates` — the schema-fence step | contract | cli | the step **fails closed and names what it does not compare**: an absent heading, a heading occurring twice, a section holding no `sql` block, a fence never closed inside the section and each of the two files missing in turn are each a separate named failure at a non-zero exit; every run, green or red, prints that comments are not compared | spec:§16, `#345` |
+| TC-OBS-175 | this reference §9 / `verify` — R18's instruction-host section | contract | unit | `adopt.instruction_host = agents_md` and `AGENTS.md` opening with a UTF-8 byte-order mark then `# selftracked` → R18 green; the mark before a later line's heading → R18 red; a red finding names an accepted heading form, `## selftracked` | spec:§7 (R18), `#458` |
+| TC-OBS-176 | this reference §9 / `verify` — R18's instruction-host homes | contract | unit | every home R18 reads for a recorded instruction host (`CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `.claude/rules/selftracked.md`) is spelled in the adoption skill's stage 6, and every value naming a file is recorded there | spec:§7 (R18), spec:§9, `#319` |
 
 ### 8.5 TC-OBS — the reading rules (the reference §9.1)
 
@@ -4941,8 +4952,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 112: **1946 cases** across 29 section prefixes —
-`contract` 1717, `char` 175, `regression` 54, and no `pending` row left.
+As of revision 113: **1949 cases** across 29 section prefixes —
+`contract` 1720, `char` 175, `regression` 54, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4951,11 +4962,11 @@ As of revision 112: **1946 cases** across 29 section prefixes —
 | TC-STORY | 121 | TC-SIDE | 55 |
 | TC-WLOG | 59 | TC-SKIP | 23 |
 | TC-TASK | 212 | TC-HOOKS | 60 |
-| TC-TLINK | 46 | TC-SCAF | 65 |
+| TC-TLINK | 46 | TC-SCAF | 66 |
 | TC-ART | 57 | TC-PAIR | 58 |
 | TC-ALINK | 24 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
-| TC-META | 63 | TC-OBS | 174 |
+| TC-META | 63 | TC-OBS | 176 |
 | TC-EVENT | 50 | TC-IMP | 132 |
 | TC-SEQ | 14 | TC-LOAD | 40 |
 | TC-INST | 33 | TC-MIG | 16 |
