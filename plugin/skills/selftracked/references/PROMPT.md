@@ -64,8 +64,9 @@ below says how, and which recovery is right is a **decision, not a
 command**. Work then goes through verbs; commits reference tasks by
 `#NN` and/or the epic slug in the message.
 
-**End every session with a bookkeeping commit**, so the dump refreshed by
-your last write reaches git — and stage the pair explicitly:
+**End every session that wrote the tracker with a bookkeeping commit**, so
+the dump refreshed by your last write reaches git (a session that wrote
+nothing owes none) — and stage the pair explicitly:
 
 ```sh
 git add .selftracked/dump.sql .selftracked/STATE.md && git commit -m "Bookkeeping: ..."
@@ -156,15 +157,17 @@ write**, never guessed at:
 
 - Work that advances an **ACTIVE epic's goal** is a **story** under that
   epic. Opening one is a **scope change**: the owner authorizes it, and an
-  implementing agent never authorizes its own.
+  implementing agent never authorizes its own. An owner's request in the
+  conversation is that authorization; stop to ask only about work you
+  start yourself.
 - Work that does **not** advance an active epic's goal — a defect, a
   question, a follow-up, anything standalone — is a **task**
   (`create --title …`), homed to an epic with `--epic` only when it
   genuinely belongs to one.
-- Work matching **no existing task, story or epic** is said out loud before
-  the first write and the choice put to the owner, rather than worked
-  off-book. `prime` names the epic-scoped case — an active epic with no
-  story that can receive work — as a `no-workable-story` notice; the rest
+- Work matching **no existing task, story or epic** becomes a `create`,
+  said out loud before the first write, rather than worked off-book.
+  `prime` names the epic-scoped case — an active epic with no story that
+  can receive work — as a `no-workable-story` notice; the rest
   is your own judgement, unenforced, until the v0.1 interactive protocol.
 
 "Advances the epic's goal" is a judgement, and a wrong call is cheap to

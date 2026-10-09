@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.206 — for owner review.**
+Status: **DRAFT, revision 3.207 — for owner review.**
 
 ## Revision history
 
@@ -2099,7 +2099,12 @@ after round 445 (`four-wording-gaps-after-round-445`, §9, §11.2; epic
 offers the attributes: `linguist-generated=true eol=lf` for the tracked
 dump and `STATE.md` (`the-layout-stage-offers-the-attributes`, §9; epic
 `plugin-implementation`, story S6, task **#417**)
-(rev 3.206) → this revision.
+(rev 3.206) → the working loop
+narrows to the tracker: an owner's request authorizes its story,
+unmatched work becomes a `create`, and the bookkeeping commit follows a
+session that wrote the tracker (`the-working-loop-narrows-to-the-tracker`,
+§8.3, §11.3; epic `plugin-implementation`, story S6, task **#418**)
+(rev 3.207) → this revision.
 
 ## Markers and provenance
 
@@ -3874,7 +3879,8 @@ never land).
 
 **State trails git by at most one commit**: the dump refreshed by the last
 write of a session rides in the *next* commit; the skill therefore ends every
-session with a bookkeeping commit (§11.3), and `verify` reports a dirty dump.
+session that wrote the tracker with a bookkeeping commit (§11.3), and
+`verify` reports a dirty dump.
 
 ### 8.4 Sync, divergence, and conflict semantics
 
@@ -5555,15 +5561,19 @@ choose explicitly, never silently — and only with **no** active epic, or
 when every active epic reports `no-workable-story`, does the pick come
 from the task queue `ready[]` →
 `story start` → work → commit with `#NN`/slug → `story done --commits …
---gate …` → at epic end `epic close` → **end every session with a
-bookkeeping commit** (the dump refreshed by the session's last write must
-reach git — §8.3). **Work that did not come from `ready[]`** — an owner's
+--gate …` → at epic end `epic close` → **end every session that wrote
+the tracker with a bookkeeping commit** (the dump refreshed by the
+session's last write must reach git — §8.3; a session that wrote nothing
+owes none). **Work that did not come from `ready[]`** — an owner's
 request, a defect found mid-task, a follow-up, which is how most work
 arrives — is classified before any write by the rule the generated
 contract states (amendment `contract-says-where-new-work-goes`): work
 advancing an ACTIVE epic's goal is a story under it, and **opening one is
-a scope change the owner authorizes**, never the implementing agent;
-anything else is a task; work matching no existing task, story or epic is
+a scope change the owner authorizes**, never the implementing agent on
+its own initiative — an owner's request in the conversation is that
+authorization, so the loop stops only for work the agent starts itself
+(amendment `the-working-loop-narrows-to-the-tracker`); anything else is
+a task; work matching no existing task, story or epic becomes a `create`,
 named out loud before the first write. Of that last case v0 mechanizes
 exactly one part — `prime` names the epic-scoped instance as a
 `no-workable-story` notice (§11.1); the rest is the agent's own judgement,

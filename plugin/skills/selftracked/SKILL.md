@@ -37,13 +37,15 @@ section named, not the whole file.
    **Work that did not come from `ready[]`** — an owner's request, a defect
    found mid-task, a follow-up, which is how most work arrives — is
    classified before any write by the reference's "Where new work goes":
-   work advancing an ACTIVE epic's goal is a **story** under it, and that
-   branch **stops for the owner**, because opening a story is a scope change
-   an implementing agent never authorizes for itself; anything else is a
-   **task**. Work matching no existing task, story or epic is named out
-   loud first — `prime`'s `no-workable-story` notice names the epic-scoped
-   case. This branch is for work you are **taking up now**; work you merely
-   *notice* while a story is in progress is the drift rule below.
+   work advancing an ACTIVE epic's goal is a **story** under it, and
+   opening one is a scope change the owner authorizes: an owner's request
+   in the conversation is that authorization, so the branch **stops for
+   the owner** only for work you start yourself; anything else is a
+   **task**. Work matching no existing task, story or epic becomes a
+   `create`, named out loud first — `prime`'s `no-workable-story` notice
+   names the epic-scoped case. This branch is for work you are **taking
+   up now**; work you merely *notice* while a story is in progress is the
+   drift rule below.
    **Work touching an epic `prime` reports as neither active nor paused**
    may be homed to a terminal one (`CLOSED` or `DISSOLVED`), whose writes
    refuse with `{"code":"terminal"}`, exit 1. Do not re-shape the write
@@ -65,9 +67,10 @@ section named, not the whole file.
    approved on this machine as a blocker — `criteria approve` each first —
    then runs the approved criteria, sweeps the stories, and stamps the close
    in one transaction).
-6. **End every session with a bookkeeping commit** — the dump refreshed by
-   your last write must reach git, or the next `verify` reports a dirty
-   dump. Stage explicitly (`git add .selftracked/dump.sql .selftracked/STATE.md && git
+6. **End every session that wrote the tracker with a bookkeeping commit**
+   — the dump refreshed by your last write must reach git, or the next
+   `verify` reports a dirty dump; a session that wrote nothing owes none.
+   Stage explicitly (`git add .selftracked/dump.sql .selftracked/STATE.md && git
    commit`; `STATE.md` at the root instead where the layout stage put it):
    a commit whose only content is what the pre-commit hook stages is
    refused by git when the index started empty.
