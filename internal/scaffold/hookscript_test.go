@@ -36,6 +36,13 @@ case "$1" in
         'but this binary compiles v3 — upgrade strk (§8.6 forward-only)"}}' >&2
       exit 2
     fi
+    # STUB_VERIFY_OLDER: the needs-migration refusal of an older schema
+    # (amendment a-schema-bump-is-an-explicit-act).
+    if [ "${STUB_VERIFY_OLDER:-0}" = 1 ]; then
+      echo '{"error":{"code":"needs-migration","message":"the database is schema v2 and this binary' \
+        'compiles v3 — strk migrate migrates it","hint":"strk migrate"}}' >&2
+      exit 2
+    fi
     exit ${STUB_VERIFY_RC:-0} ;;
   gate)
     if [ "$2" = skip-mark ]; then
@@ -223,6 +230,20 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 			true, false, 1,
 			[]string{"carries a schema newer than this strk"},
 			[]string{"the tracked dump was written", "not bypassable as RED"},
+		},
+		{
+			// Amendment a-schema-bump-is-an-explicit-act: an older schema
+			// is refused needs-migration, and the hook names strk migrate
+			// and the team consequence, never the interrupted class.
+			"verify refuses needs-migration",
+			map[string]string{"STUB_VERIFY_OLDER": "1"},
+			true, false, 1,
+			[]string{
+				`"needs-migration"`,
+				"carries a schema older than this strk",
+				"run 'strk migrate', commit the dump it rewrites on its own",
+			},
+			[]string{"not bypassable as RED", "carries a schema newer"},
 		},
 		{
 			"verify signal death rc=130 (INV-428)",

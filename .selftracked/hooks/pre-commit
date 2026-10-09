@@ -15,6 +15,8 @@ if [ "$rc" = 1 ]; then
 elif [ "$rc" != 0 ]; then
   case $verr in *'"needs-newer-binary"'*)
     echo "strk: the tracked dump, or this database, carries a schema newer than this strk (the line above names which, and the release when the dump's header carries one) — upgrade strk, then commit; STRK_SKIP=1 commits without the gate, and this strk cannot record the skip" >&2; exit 1 ;;
+  *'"needs-migration"'*)
+    echo "strk: this database, or the tracked dump, carries a schema older than this strk (the line above names which) — run 'strk migrate', commit the dump it rewrites on its own, then commit; every teammate then needs this strk or newer to commit" >&2; exit 1 ;;
   esac
   echo "strk: verify did not complete (rc=$rc — interrupted or environment failure) — re-run; not bypassable as RED" >&2; exit 1
 fi

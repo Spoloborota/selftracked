@@ -363,7 +363,7 @@ func TestPrimeTotalsAndNoProseScan(t *testing.T) {
 	want := map[string]bool{
 		// identifiers / paths (not prose):
 		"epics_paused": true, "epics_backlog": true, "ready": true,
-		"triage": true, "in_review": true, "stale": true, "migrated": true,
+		"triage": true, "in_review": true, "stale": true,
 		"slug": true, "story": true, "epic": true, "blocked": true,
 		// notices[].code: a fixed enumeration token (v0 defines exactly one,
 		// `no-workable-story`), classified here as an IDENTIFIER — it is
@@ -509,9 +509,10 @@ func TestPrimeEmptyTrackerShape(t *testing.T) {
 			t.Fatalf("empty list not rendered as []: missing %s in\n%s", list, blob)
 		}
 	}
-	// migrated is omitempty and absent at S8c (nothing migrates).
+	// prime carries no migrated field: only `migrate` migrates (amendment
+	// a-schema-bump-is-an-explicit-act).
 	if strings.Contains(blob, "migrated") {
-		t.Fatalf("migrated must be absent at S8c:\n%s", blob)
+		t.Fatalf("prime must carry no migrated field:\n%s", blob)
 	}
 }
 
@@ -941,24 +942,6 @@ func replaceSchemaVersion(t *testing.T, header string, v int) string {
 		t.Fatalf("header schema_version not space-terminated: %q", header)
 	}
 	return before + key + strconv.Itoa(v) + " " + after
-}
-
-// TestPrimeDigestMigratedLine pins the digest's one line under a migration
-// (amendment schema-migration-is-honest-and-self-describing, #412): the
-// SessionStart hook carries the digest, so this line is where a session
-// learns the tracked dump changed schema and what that binds teammates to.
-func TestPrimeDigestMigratedLine(t *testing.T) {
-	var buf strings.Builder
-	printPrimeDigest(&cli.Env{Stdout: &buf}, &primeOutput{Migrated: "v2→v3"})
-	got := buf.String()
-	if !strings.Contains(got, "migrated: schema v2→v3 — "+migratedConsequence) {
-		t.Fatalf("the digest lacks the migrated line:\n%s", got)
-	}
-	var quiet strings.Builder
-	printPrimeDigest(&cli.Env{Stdout: &quiet}, &primeOutput{})
-	if strings.Contains(quiet.String(), "migrated:") {
-		t.Fatalf("a digest without a migration must not print the line:\n%s", quiet.String())
-	}
 }
 
 // TestPrimeDigestNewerDumpComesFirstWithoutRecoveries: a newer tracked dump

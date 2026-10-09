@@ -121,6 +121,8 @@ func writeSubArgv() []writeSubCase {
 			epic, activate, story, story2, dissolve1, dissolve2, runnable, closeEpic),
 		sub(cmd("import", "--file", scratchCorpus)),
 		sub(cmd("dump")),
+		// On a current tracker: nothing to migrate, so nothing written.
+		sub(cmd("migrate")),
 		// With a skip marker pending, so the rebuild also commits the one
 		// row §6.1 lets `load` commit, and that row's entity is the marker.
 		sub(cmd("load", "--force"), cmd("gate", "skip-mark")),

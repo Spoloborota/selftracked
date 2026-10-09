@@ -321,6 +321,9 @@ The catalog, with signatures:
 - **Maintenance & state:** `prime` (the session-start read) ·
   `verify [--quiet] [--fast] [--install]` · `log <ref> [--limit N]` ·
   `stale [--since REF] [--quiet]` · `dump [--stdout]` · `load [--force]` ·
+  `migrate` (the one verb that migrates an older schema and re-dumps;
+  every other verb refuses `needs-migration` naming it — commit the dump
+  it rewrites on its own) ·
   `state` ·
   `gate skip-mark` · `import --file F [--format md-table|json] [--legacy]`
   · `telemetry status` · `telemetry on` · `telemetry off` ·

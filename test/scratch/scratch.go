@@ -24,13 +24,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	shipped "github.com/Spoloborota/selftracked/internal/catalog"
 	"github.com/Spoloborota/selftracked/internal/cli"
-	"github.com/Spoloborota/selftracked/internal/dump"
-	"github.com/Spoloborota/selftracked/internal/load"
 	"github.com/Spoloborota/selftracked/internal/migrate"
-	"github.com/Spoloborota/selftracked/internal/scaffold"
-	"github.com/Spoloborota/selftracked/internal/verb"
-	"github.com/Spoloborota/selftracked/internal/verify"
 )
 
 // dirMode matches the repository's convention for scratch directories.
@@ -127,11 +123,7 @@ func (i *Instance) WriteFile(rel, content string) {
 // what the catalog is.
 func Catalog() (*cli.Registry, error) {
 	r := &cli.Registry{}
-	base := []cli.Verb{dump.Verb(), load.Verb(verb.ConvertSkipMarker), verify.Verb(), scaffold.Verb()}
-	all := make([]cli.Verb, 0, len(base)+len(verb.Verbs()))
-	all = append(all, base...)
-	all = append(all, verb.Verbs()...)
-	for _, v := range all {
+	for _, v := range shipped.Verbs() {
 		if err := r.Register(v); err != nil {
 			return nil, err //nolint:wrapcheck // the registry's own error is the whole diagnosis
 		}

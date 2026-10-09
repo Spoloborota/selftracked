@@ -75,12 +75,16 @@ func TestGoldenCorpusMigratesToTheFrozenExpectedDump(t *testing.T) {
 			require.NoError(t, os.WriteFile(trackedDump, []byte(old), 0o600))
 
 			res := i.MustRun("load", "--force")
-			require.Contains(t, res.Stderr, fmt.Sprintf("schema migrated v%d→v%d", version, schema.Version),
-				"load did not report the migration")
+			require.Contains(t, res.Stderr,
+				fmt.Sprintf("built the database at schema v%d from the v%d tracked dump", schema.Version, version),
+				"load did not report the build")
 
-			// Re-serialize through the shipped verb, then compare to the
-			// frozen expectation byte for byte.
-			i.MustRun("dump")
+			// Re-serialize through the shipped verb that owns it — only
+			// `migrate` rewrites the dump for a schema (amendment
+			// a-schema-bump-is-an-explicit-act) — then compare to the frozen
+			// expectation byte for byte.
+			res = i.MustRun("migrate")
+			require.Contains(t, res.Stdout, fmt.Sprintf("re-dumped: schema v%d", schema.Version))
 			got, err := os.ReadFile(trackedDump)
 			require.NoError(t, err)
 			require.Equal(t, expected, string(got),
@@ -339,33 +343,57 @@ var packageDir = func() string {
 	return filepath.Dir(file)
 }()
 
-// TestFreshCloneOfAnOlderDumpSaysMigratedAndAssertsNoCrash is #412's
-// fresh-clone leg (amendment schema-migration-is-honest-and-self-describing):
-// `load` of the frozen v2 dump reports the migration on stderr, and the next
-// `prime`, meeting the database ahead of the tracked dump — the very state a
-// crash before the re-dump leaves — re-dumps with a notice that names both
-// causes and asserts no crash. The digest carries no `migrated` line: a
-// re-dump is not a migration.
-func TestFreshCloneOfAnOlderDumpSaysMigratedAndAssertsNoCrash(t *testing.T) {
+// TestFreshCloneOfAnOlderDumpIsMigratedExplicitly is the fresh-clone leg
+// (amendments schema-migration-is-honest-and-self-describing and
+// a-schema-bump-is-an-explicit-act): `load` of the frozen v2 dump builds the
+// database and says the dump is still v2; the next `prime`, meeting the
+// database ahead of the tracked dump, is refused needs-migration with a
+// message naming both causes and no crash, the dump untouched; `migrate`
+// re-dumps it. A clone that runs `migrate` first builds and re-dumps in one
+// step.
+func TestFreshCloneOfAnOlderDumpIsMigratedExplicitly(t *testing.T) {
 	old, _ := corpusPair(t, 2)
 	i := scratch.New(t)
 	i.Init()
 	trackedDump := filepath.Join(instanceDir, dumpFile)
+	dbPath := filepath.Join(instanceDir, "db.sqlite")
 	require.NoError(t, os.WriteFile(trackedDump, []byte(old), 0o600))
 	// A clone carries the tracked pair and no database.
-	require.NoError(t, os.Remove(filepath.Join(instanceDir, "db.sqlite")))
+	require.NoError(t, os.Remove(dbPath))
 
 	res := i.MustRun("load")
-	require.Contains(t, res.Stderr, fmt.Sprintf("schema migrated v2→v%d", schema.Version))
+	require.Contains(t, res.Stderr,
+		fmt.Sprintf("built the database at schema v%d from the v2 tracked dump", schema.Version))
 
-	res = i.MustRun("prime")
-	require.Contains(t, res.Stderr, fmt.Sprintf("strk: schema v%d re-dump completed", schema.Version))
+	res = i.Run("prime")
+	require.Equal(t, 2, res.Code, "prime over an unmigrated dump must refuse: %s", res.Stderr)
+	require.Contains(t, res.Stderr, `"needs-migration"`)
 	require.Contains(t, res.Stderr, "a load of an older dump or a migration cut before its re-dump")
 	require.Contains(t, res.Stderr, "every teammate needs this strk or newer to commit")
-	require.NotContains(t, res.Stderr, "crash residue healed")
-	require.NotContains(t, res.Stdout, "migrated:")
+	require.NotContains(t, res.Stderr, "crash residue")
 	got, err := os.ReadFile(trackedDump)
 	require.NoError(t, err)
-	require.True(t, strings.HasPrefix(string(got), fmt.Sprintf("-- selftracked dump schema_version=%d ", schema.Version)),
+	require.Equal(t, old, string(got), "a refused prime rewrote the tracked dump")
+
+	res = i.MustRun("migrate")
+	require.Contains(t, res.Stderr, fmt.Sprintf("strk: schema v%d re-dump completed", schema.Version))
+	requireHeaderAt(t, trackedDump, schema.Version)
+	i.MustRun("prime")
+
+	// The one-step clone: no database, `migrate` straight away.
+	require.NoError(t, os.WriteFile(trackedDump, []byte(old), 0o600))
+	require.NoError(t, os.Remove(dbPath))
+	res = i.MustRun("migrate")
+	require.Contains(t, res.Stdout, fmt.Sprintf("migrated: schema v2→v%d", schema.Version))
+	require.NotContains(t, res.Stderr, "strk migrate re-dumps", "migrate must not print load's line naming itself")
+	requireHeaderAt(t, trackedDump, schema.Version)
+}
+
+// requireHeaderAt asserts the tracked dump's header names version v.
+func requireHeaderAt(t *testing.T, path string, v int) {
+	t.Helper()
+	got, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.True(t, strings.HasPrefix(string(got), fmt.Sprintf("-- selftracked dump schema_version=%d ", v)),
 		"the re-dump did not land: %q", strings.SplitN(string(got), "\n", 2)[0])
 }

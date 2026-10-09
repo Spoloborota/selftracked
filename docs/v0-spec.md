@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.208 — for owner review.**
+Status: **DRAFT, revision 3.209 — for owner review.**
 
 ## Revision history
 
@@ -2109,7 +2109,12 @@ are not enumerated: R9's row and finding say "every schema version so
 far", §8.5's key set "every version from v2 so far"
 (`schema-versions-are-not-enumerated`, §7, §8.5; epic `schema-review`,
 story S3, task **#400**)
-(rev 3.208) → this revision.
+(rev 3.208) → a schema bump is
+an explicit act: only `strk migrate` migrates, every other verb refuses
+an older schema `needs-migration` naming it, and `prime`'s `migrated`
+field is withdrawn (`a-schema-bump-is-an-explicit-act`, §3.1, §6.1, §6.2,
+§8.4-§8.6, §9, §11.1; epic `plugin-implementation`, story S5, task **#413**)
+(rev 3.209) → this revision.
 
 ## Markers and provenance
 
@@ -2259,7 +2264,7 @@ prose documents.
   deadlock or starve permanently (observed empirically at S11);
   `synchronous` stays at the driver default because the connection's one
   durable write is the sentinel mark, whose loss on crash is safe — the
-  next verb re-migrates (amendment `migration-gate-mechanics`).
+  next `migrate` re-migrates (amendment `migration-gate-mechanics`).
 - A verb that composes a **durable artifact or a verdict** from the database
   reads it inside **one deferred transaction**, so the artifact describes
   **one instant**: the standalone `dump` verb's whole serialization pass and
@@ -3158,11 +3163,9 @@ CREATE VIEW v_backlog AS
   dump-divergence sidecar (§8.4) → EXCLUSIVE connection →
   transaction (mutate + events) → commit → regenerate `dump.sql` + `STATE.md`
   → update `.selftracked/dump.hash` → `PRAGMA optimize`.
-- Read verbs: the same §8.6 version gate runs first and may escalate into a
-  migration (which rewrites DB and dump — §8.6) or perform the §8.4
-  crash-residue redump heal (which rewrites the dump and sidecar; inert
-  until a second schema version exists) — both are gate writes, outside
-  the verb body this bullet governs; the verb's own body then
+- Read verbs: the same §8.6 version gate runs first and refuses an older
+  schema `needs-migration`, naming `strk migrate` (amendment
+  `a-schema-bump-is-an-explicit-act`); the verb's own body then
   runs `query_only`, no side effects on tracker state — with **exactly one
   named exception**: `prime` creates `.selftracked/instance.salt` when it
   is absent (amendment `a-tracker-carries-a-name`). The file is
@@ -3442,6 +3445,7 @@ predicate's own definition already draws.
 | `stale` | `stale [--since REF] [--quiet]` | git-changed files ∩ resolved non-ephemeral artifact links of non-terminal work — a task's while it is not DONE, WONT-DO or DUPLICATE, an epic's while it is not CLOSED or DISSOLVED, a story's while it is not DONE or DISSOLVED, an archived artifact never (amendment `a-story-link-is-read-where-its-siblings-are`); output ordered path ASC (deterministic). `--since` refuses a value beginning with `-` **before git runs** — a `usage` refusal at exit 2 under either flag syntax (amendment `stale-since-guard-is-stated`): such a value would reach `git diff` as an option rather than a revision, and `--output=PATH` is a file-writing sink; no revision has that shape, so the guard costs no legitimate input. |
 | `import` | `import --file F [--format md-table\|json] [--legacy]` | Batch creation (tasks, epics, stories, worklog). `--legacy`: synthesized timestamps (events-marked), `commits='legacy: …'` accepted, terminal states insertable. Timestamps are taken **per row from the best primary source, git first**: (1) the newest cited commit that both **resolves and is reachable** — R5's own predicate (§7), a commit reachable from at least one ref or from `HEAD` — taken at its git **author** date (author over committer — a rebase must not rewrite worklog chronology; "newest" because a multi-commit or `a..b` citation dates the increment by its finish); (2) else the row's explicit date field; (3) else the import time. Git outranks explicit dates deliberately — narrative-contaminated date fields are the §5 drift class, and imported narratives carry it too; when sources (1) and (2) both exist and disagree **on the calendar day (UTC)**, the importer warns and git wins, both values recorded (the modal contamination is exactly an adjacent-day midnight drift, which a "more than N days" threshold would sleep through; the recorded disagreement is the audit trail, not a correction). Best-effort honesty: plain rebases preserve author dates, squash-merges rewrite them — recovered dates are primary-source approximations. Non-sha placeholder tokens in a commits cell (prose like "see commit", template leftovers) resolve nothing and fall through, becoming `commits='legacy: …'`; a sha-SHAPED token that does not resolve (a typo) or that resolves to an unreachable object (an orphaned or rewritten-away commit) is left verbatim instead, each named in its own bounded warning — the two repairs differ exactly as R5's two messages differ — R5 flags it in full `verify`, and rewriting it to `legacy:` would mask the typo. **That conversion is DONE-only, and the drop it replaces is loud** (amendment `import-prose-matches-the-landed-door`): a placeholder cell on a **DONE** row becomes `legacy: <why>` and needs `--legacy` (without it the row is refused `legacy-required`), while a placeholder cell on a row in any other state stores **no** commits value and its text is dropped with a **bounded warning** on stderr naming the row, the cell and the state — nothing downstream can report a value no column holds, so the drop is the strictly less recoverable case and is never silent. A bare `legacy:` prefix is canonicalised from the row's own `legacy_reason`, else the documented default, because R5 skips every `legacy:`-prefixed cell by name and an unexplained prefix would otherwise ride through full `verify` as if it were evidence. The **per-epic** import events row (§10 — one row for each epic that is terminal, received worklog rows, or received terminal story rows, amendments `import-events-obligations-match-the-writer` and, for the third clause, `r12-story-half-names-its-discriminator`, which is what a DISSOLVED story imported with no worklog row matches on) carries a compact per-worklog-row source map (one short `seq:source` code per row, worklog seq order — deterministic on a fresh instance, where two imports of the same file byte-agree; seq continues from the instance's high-water, which for an existing epic is that epic's zero — the one shape in which an epic already in the instance still takes imported worklog rows, because **a corpus supplying worklog rows for an epic that already carries worklog rows is refused** — `{"code":"worklog-exists"}`, exit 1, the whole batch rejected before any row is written (amendment `reimport-into-a-carrying-epic-refuses`); the worklog is append-only, so rows appended a second time cannot be withdrawn by any verb, which is why this door closes rather than warns), making date provenance auditable after the fact; a flat batch-time stamp is forbidden (real chronology recoverable from git must not be flattened into one synthetic epoch). Two stated scopes: import rows' `date` means "when the increment finished (best primary approximation)" while live rows mean "when recorded" — one column, two regimes, read uniformly downstream; and task rows have no commits cell at all, so task dates come from explicit fields or import time — task-level narrative contamination is out of git-first's reach in v0 — deriving those dates from the source file's git history was evaluated and rejected: a maintained markdown backlog gets renamed and reformatted, and each sweep resets the apparent age of the lines it touches. What the importer does instead is bound what it cannot derive: **a date later than the import moment is refused** (a future date is provably not an event date, and a session crossing midnight writing tomorrow's date all day is the documented failure this catches), and **a date earlier than the earliest commit touching the source file is reported, not refused** — an older record can legitimately be transcribed into a new file, but the bound it broke is stated rather than absorbed. Neither bound computes a date; they only reject impossible ones. The importer must append worklog rows in ascending per-epic order (the contiguity trigger fires on INSERT) — an order it **produces, not inherits** (amendment `import-worklog-ordering-is-an-operation`): within each epic the resolved episodes are sorted by resolved date (git-derived, else explicit, else import time) before seq is assigned, and corpus order survives only as the tiebreak between rows resolving to the same date — and materialize stories for every referenced id. **A materialized story takes the status its own ledger implies** (amendment `import-prose-matches-the-landed-door`), read off its **last** episode in that same appended order: DONE, DISSOLVED and IN-PROGRESS each settle the status, while a trailing BLOCKED-ON-OWNER row does **not** — `story unblock` appends nothing, so that row is equally the signature of a BLOCKED story and of an unblocked one — and falls to the **PLANNED floor**, which claims neither and fabricates no block reason. Writing every materialized story PLANNED was the defect: a corpus whose worklog carried a DONE episode imported green and went R6-red immediately after. Because IN-PROGRESS is now reachable from the worklog and `wip_one_per_epic` (§5.7) admits one such story per epic, **a corpus whose worklog leaves two of an epic's stories mid-flight is refused `wip`**, both story ids named and bounded, the way `story start` refuses it — the door speaks rather than the partial index. The counts line's `N story(ies)` counts the story rows the import actually wrote, declared **and** materialized. **A corpus from which no row of any kind was inserted is refused** — `{"code":"format"}`, exit 1 (amendment `an-import-that-inserted-nothing-refuses`). The test is over **every** section the importer writes, path-dictionary rows included and not the four entity counters, so a legitimate paths-only corpus still imports green; the rule sits at the verb, not in a reader, because both readers produce the empty corpus (`md-table` with no recognized heading, `json` decoding `{}`) and a per-parser fix would leave the other standing. The message distinguishes the two reasons a corpus can be empty, since they call for different actions: **nothing recognized** — the file yielded no section the reader knows, so the message names the format used and the headings that format accepts, redirecting a reader who wrote a bare table with no heading; and **recognized but no rows** — every section found was empty, which for a batch verb whose purpose is insertion is treated as a mistake. A **mis-cased or otherwise unknown heading never reaches this branch** (amendment `unknown-section-refusals-name-the-vocabulary`): the md-table reader refuses it first, and that reader-level `format` refusal is the stated home for the mistake — its message therefore carries the same contract, naming the unknown section (**bounded** — a corpus-supplied token never reaches a refusal message unbounded), the format in use, and the headings the format accepts (the message landed with its routed task); an unknown-vocabulary refusal that names only the stranger sends the reader to guess at a closed list the binary already holds. The counts line names all five kinds: `imported N path(s), N epic(s), N story(ies), N task(s), N worklog row(s) from F` — the path count is part of the same change because after the refusal lands, a paths-only import is the only remaining green exit whose counts line would otherwise be all zeros. **The corpus file is validated as bytes before either reader runs** (amendment `invalid-utf8-is-refused-at-every-text-door`): a file that is not valid UTF-8 is refused — `{"code":"format"}`, exit 1 — naming the byte offset of the first invalid sequence and nothing of its content. The check sits above the reader selection and not inside a reader, for the same reason the empty-corpus refusal does: the two readers fail **differently** — md-table carries the raw bytes through to the write-time gate, while the JSON reader has already replaced them with U+FFFD by the time it returns — so a check inside either one would leave the other's failure standing, and the JSON half is not catchable downstream at all, its evidence having been consumed by the decoder. **The corpus path may be any readable file, and it is opened without waiting for a writer** (amendment `import-opens-the-corpus-before-it-reads-it`): on unix the file is opened with `O_NONBLOCK` and then read to its end with the descriptor back in blocking mode, so a **named pipe with no writer attached** yields zero bytes and lands in the empty-corpus refusal above — the same code, the same message, the same exit — instead of blocking the verb with no timeout and no output, while a pipe whose writer is already attached is read to its end however slowly it is filled. **No new refusal token**: a drained pipe is an empty corpus and the door that already names that case answers it. The **kind** of file is never inspected: a `Stat`-based refusal of non-regular files was considered and rejected because process substitution (`<(…)`) and `/dev/stdin` are supported corpus sources and a kind check would refuse both. What "opened without waiting" costs is stated with it — a writer that attaches **after** the open reads as an empty corpus rather than as a wait, which is the shape of "does not block" and not a defect in it. Off unix the platform's plain read stands, FIFO open semantics being a unix concern. **What is read is bounded at 67108864 bytes (64 MiB)** (amendment `import-bounds-the-corpus-it-reads`): the corpus is read through a limit of one byte past that bound and a read that yields more than the bound is refused — `{"code":"too-large"}`, exit 1 — the message naming the corpus path (**bounded**, §11.1) and the bound in bytes, and nothing of the content. The bound is enforced by the **read**, never by a size or kind pre-check: the same `Stat` objection above applies to a size pre-check, since a FIFO, a `/dev/fd/<n>` from `<(…)` and `/dev/stdin` carry no meaningful declared size, so a bounded read is what covers every supported corpus source with one rule and one message. The refusal precedes the empty-corpus and UTF-8 judgements because it is a property of the read and not of the content — a corpus over the bound is refused whether or not it would have parsed. The message cannot name the file's actual size, the read having stopped at the bound; naming the bound is what tells the operator what to do. The bound exists to keep the door's allocation finite, not to police corpus size: `import` is the one backfill door (§10), and a corpus past 64 MiB is one it was not built for. **What is read is also bounded in TIME, at 30 seconds of no delivery** (amendment `import-gives-up-on-a-source-that-stops`): the corpus is read in chunks, and a source that delivers no byte for 30 seconds is refused — `{"code":"timeout"}`, exit 1 — the message naming the corpus path (**bounded**, §11.1) and the idle bound, and nothing of the content or of how much of it had arrived. The bound is **idle and not total**: it measures the gap between successive deliveries, so a pipe whose writer is attached is still read to its end however slowly it is filled, which is the property the clause above states and this one must not withdraw. It covers the **read** only: the open is already non-blocking on unix, a writer-less pipe still yields zero bytes and still lands in the empty-corpus refusal, and no new token names that case. Bytes already received are **discarded** — a corpus is read whole or not at all, and a partially delivered corpus is not a smaller corpus. The two read bounds cannot both fire: the byte bound is reached only by bytes actually delivered, so a source that reaches it has by definition not been idle and the read returns at the limit for `too-large` to answer; the time bound is reached only when the read did not return at all. Off unix the same idle bound applies, the mechanism being a plain read loop rather than a platform facility. **A code block is data to this reader, so a corpus may not hide records in one** (amendment `a-corpus-is-data-not-documentation`). A known section heading or a pipe row that occurs inside a **fenced** code block (a line of three or more backticks or tildes, up to its close — CommonMark's rule, a run of the same character at least as long as the opening one) or inside an **indented** code block (a line beginning with four spaces or a tab) is refused — `{"code":"format"}`, exit 1 — the message naming the construct it was found in, whether it was a heading or a row, the **1-based line number** in the corpus file, and the offending line **bounded** the way every corpus-supplied token this door quotes is bounded (§11.1, §6.1). The rule sits **inside the md-table reader** and not above the reader selection, which is the opposite of the empty-corpus and UTF-8 file checks: those two sit above because **both** readers reach the failure, while a code block is a markdown construct the JSON reader has no concept of, so a check above the selection would be a rule about a format only one reader parses. It is the loud-refusal contract's mirror case: that contract makes the reader refuse rather than read **less** than the file says, and this clause makes it refuse rather than read **more**. Refusal rather than silent skipping is the deliberate choice — both need the same detector, and a detector bug then refuses a lawful corpus loudly instead of dropping a lawful row silently, which is the failure this reader already ruled out once. **An HTML comment is data to this reader too** (amendment `an-html-comment-is-data-to-the-reader`). A known section heading or a pipe row that occurs inside an **HTML comment** — from a line whose first non-space characters are `<!--` at fewer than four spaces of indentation, through the first line that **contains** `-->`, that closing line included, which is CommonMark's own HTML-block rule for comments, and to the end of the file where no line closes it — is refused exactly as a record inside a code block is: `{"code":"format"}`, exit 1, the message naming the construct it was found in, whether it was a heading or a row, the **1-based line number** and the offending line **bounded** (§11.1, §6.1). **No new refusal token**: `format` already names a corpus the reader cannot take as data, and a corpus author matching on `code` learns nothing from a fourth token routing to the same repair — delete the record, or move the illustration to a document that is not the corpus. The three constructs do not overlap: **whichever opened first owns the lines until its own close condition**, so a comment marker inside an open fence or an indented block is inert, and a fence marker or an indented line inside an open comment is comment text. A comment that opens and closes on **one line** is that one line's block, and a heading or a row written on it is not hidden by it: the reader's heading grammar requires the line to begin with `## ` and its row grammar a leading `\|`, so `<!-- ## tasks -->` is read as neither and keeps the refusal it already meets. **A corpus this instance has already imported is refused** (amendment `import-tasks-refuse-a-repeat-corpus`): the corpus bytes as read are hashed with SHA-256, and a corpus whose fingerprint already carries an `import` events row under the entity `corpus:<64 lowercase hex>` is refused — `{"code":"corpus-already-imported"}`, exit 1, the whole batch rejected before any row is written — the message naming the recorded base name (**bounded**, §11.1) and the `at` of the earlier import. `tasks[]` is why the door is needed: every other entity the importer writes has a collision door (`epic-exists`, `story-exists`, `worklog-exists`) while a task row has no natural key and no uniqueness constraint (§5.5), so a corpus run twice inserted every task twice at exit 0. The registry is the **append-only trail and not a new table**: one `import` events row is appended per committed corpus, ahead of the per-task and per-epic import rows and in the same transaction as the check, its `detail` carrying the corpus format and its bounded base name — so a refused batch records nothing, a committed one is recorded exactly once, and the guard rides into every clone through the dump that already serializes `events`. §7's R8 carries the matching exemption, the fingerprint naming no entity. The bar is **byte identity, and the clause claims nothing more**: a corpus edited by one character re-asserts the same tasks under a different hash and still lands — which is also what keeps §10's sanctioned delta round working, a second pass over a moved corpus differing in bytes by construction. There is **no override flag**: a corpus that should land is a different corpus, and an override would restore the silent duplication this door exists to end. **A worklog row may carry increments or its own commit cells, never both** (amendment `worklog-mixed-increments-shape-is-refused`): a row with a non-empty `increments[]` **and** a non-empty top-level `commits` or `gate` is refused — a `usage` refusal at exit 1, the whole import aborted before any row is written — the message naming the epic, the story, the row's **1-based position in the corpus's worklog section** and **both** offending field names, every corpus-supplied value **bounded** (§11.1). The refusal precedes the split, which is the point: the splitter builds one episode per increment from that increment's own cells, so a bundling row's top-level cells reached no episode and no column, and the loss was invisible to `verify` afterwards — nothing downstream can report a value no column holds. Refusal rather than a merge is deliberate: merging would have to place the top-level cell first or last among the increments, and that choice moves `seq` order and, through git-first dating, the resolved dates of its neighbours — a question the corpus author can answer and the importer cannot. **No new refusal token**: the row decodes correctly and the mistake is a field combination, which is what `usage` already names at this door for a criterion carrying one field under two names, for a `future_increment` naming no epic, and for a commits cell matching none of the three forms; `format` stays the readers' token for a corpus that cannot be read as data. The rule sits at the **verb** and not in a reader because it is a property of a decoded row; the md-table reader cannot express an increment at all, so the shape is reachable only from a JSON corpus. **A JSON corpus may not repeat a key inside one object** (amendment `corpus-json-refuses-duplicate-keys`): the JSON reader walks the corpus once before it decodes it, keeping a stack of the keys seen in each open object, and the first key repeated **within the same object** is refused — `{"code":"format"}`, exit 1, before any row is read — the message naming the duplicated key (**bounded**, §11.1 — a corpus-supplied token never reaches a refusal message unbounded) and the object it was found in, rendered from that stack as a path such as `tasks[2]` or `epics[0].criteria[1]`. The stack is what makes the rule correct rather than merely strict: the same key name in a sibling or a nested object is lawful and stays lawful. The decoder alone cannot answer this — the unknown-field gate rejects a key with **no** matching field and says nothing about a **known** field written twice, which the standard decoder resolves last-wins, so a typo'd corpus imported its second value at exit 0 with nothing on either stream. **No new refusal token**: `format` already names a corpus the reader cannot take as data, and a repeated key is exactly that — the file admits two answers to one question and the reader may not pick one. The check belongs to the **JSON reader**, not above the reader selection: a repeated key is a JSON construct the md-table reader has no concept of, the mirror of the code-block rule's placement inside the md-table reader. Its cost is one extra linear pass over bytes already read, inside a door already bounded at 64 MiB and at 30 seconds of idle read. **Every declared or materialized story, and every imported path-dictionary row, gets its own `import` events row** (amendment `import-events-cover-stories-and-paths`): the per-story row's entity is `epic:SLUG/SID` (`storyEntity`'s own §4 form, the one `story add`/`story start` write for a live transition) and its detail is `import <status>`, the status being the one the row was written with — corpus-declared for an explicit `stories[]` row, worklog-derived for a materialized one; the per-path row's entity is the row's own `dictToken` (`CLASS` or `CLASS@SCOPE`, the identical token live `paths set`/`move` already address in `events`) and its detail is `import <token> -> <root>`. Neither row is conditional on anything: a story or a path row that is written at all gets its events row, mirroring the unconditional per-task row above and closing the two gaps a rehearsal import surfaced (89 events rows against 199 imported entities). Both slices are sorted before they reach the returned batch — stories by their `epic:SLUG/SID` entity, paths by their `dictToken` entity — so the trail's order does not depend on corpus authoring order. **§7's R8 carries a matching second exemption, narrower than the corpus-fingerprint one**: an `import` event whose entity fails the §4 grammar is tried once more as a path-dictionary token (split on `@`) and judged by existence against `path_dictionary(class, scope)` directly, since that token was never a §4 reference to begin with — a story's new entity needs no such exemption, it already resolves through the ordinary story-existence check. **A worklog row still gets no row of its own**: the §4 grammar has no production for one, live `worklog add` folds it into its epic or story's entity exactly as import already does, and this clause does not change that. **A JSON task row may carry `links[]` and `artifacts[]`** (amendment `corpus-tasks-carry-links-and-artifacts`): `links[].type` is one of `depends`/`relates`/`supersedes` — never `duplicates`, which `dup_of` already owns — and `.target` is either an absolute, already-present `#id` (the same shape `dup_of` resolves against — a task that existed **before this batch**) or a same-batch positional `tasks[N]`, a 0-based index into this corpus's own `tasks[]` array, resolved once every task in the batch has an assigned id; the two spellings are disjoint id spaces, and an absolute `#id` that resolves to a task this same batch inserted is refused `usage`, naming the `tasks[N]` position to use instead, since a corpus author cannot know a batch's assigned id in advance; `artifacts[].role` is one of §5.8's closed vocabulary and `.path` is a §4 artifact reference (`CLASS[@SCOPE]:RELPATH`), resolved and required to exist on disk exactly as a live `link` call resolves and requires one, including the on-disk existence check for a non-ephemeral class. Validation runs shape, then vocabulary, then target resolution, then artifact existence, **all before any row is written**, so a corpus with one bad entry anywhere in `tasks[]` writes nothing. Refusals reuse existing tokens: `usage` for a malformed shape or an unrecognized `type`/target spelling, `constraint` for a role outside §5.8's vocabulary or a link target equal to its own task (mirroring `task_links`' own `CHECK (from_task <> to_task)`), `not-found` for an unresolvable absolute id, out-of-range positional index, unregistered artifact root, or missing file. **No new events row is written for a link or an artifact**: the per-task `import` row this door already writes covers the write, the way it already covers every other field on the same row. **JSON-only, by the existing `criteria` precedent**: md-table has no construct for a nested array on a row, so a task authored in md-table cannot carry either field, exactly as an epic authored in md-table cannot carry `criteria` today. |
 | `dump` / `load` | `dump [--stdout]` · `load [--force]` | §8. |
+| `migrate` | `migrate` | §8.6's one migrating verb (amendment `a-schema-bump-is-an-explicit-act`): migrates an older database, or builds one from the tracked dump where there is none, re-dumps, and prints the consequence line; exit 0 with nothing to migrate. Under `--json` one document `{"action", "from", "to"}`, `action` one of `migrated`, `migrated-database-only`, `re-dumped`, `none`. |
 | `verify` | `verify [--quiet] [--fast] [--install]` | §7. `--fast` and `--install` are two **partition selectors** and are alternatives: given together they are a verb-body refusal at exit 1, code `usage` (§6.1), naming the two partitions. |
 | `prime` | `prime` | §11.1 contract. |
 | `telemetry` | `telemetry status` · `on` · `off` · `path` · `clear` · `tail [--since REF] [--verb V] [--limit N]` | The journal's verb family (§6.1; amendment `the-binary-keeps-a-journal-of-every-invocation`; task **#252**). `status` reports whether the writer is enabled, what disabled it (`DO_NOT_TRACK`, `STRK_NO_JOURNAL`, `off`), whether the directory is writable — probed by a zero-length append at the moment of asking, since a broken writer cannot report its own breakage — and whether today's file has reached the per-file cap (`capped`), past which each record is dropped, how many records the writer dropped today and since the journal was last cleared (`dropped`, `dropped_today` and `dropped_total` under `--json`, read from §6.1's drop file), and the share of today's `caller=claude` records without `corr.span` (§6.1's trace context) — followed by a warning line when the journal is on, `status`'s own environment carries a valid `TRACEPARENT`, today's file holds `caller=claude` records and none of them carries `span`, so a machine with the journal or tracing off is never warned; under an off switch it never creates the journal directory, and a directory that does not exist reads as not writable; `on`/`off` set the persisted switch; `path` prints the journal directory; `clear` deletes the journal files, the drop file among them, after naming them; `tail` prints recent records, filtered — the journal is never read whole — as recorded: the positionals and structured flag values other invocations typed, refused invocations' included, which exist nowhere else, and a free-text flag's length and digest, never its text. An archive it cannot fully decode yields every complete record before the damage and one notice line on stderr, at exit 0. Analysis happens in a **separate** SQLite database, never the tracker's own. None writes a tracker row; `on`, `off` and `clear` write per-machine gitignored state only. **Not** §17's deferred `stats`: that reports over tracker rows, this over invocations. |
@@ -3972,12 +3976,10 @@ mechanically, not by hope:
   a database ahead of its dump — what a `load` of an older dump leaves (§8.5's
   hydration source rewrites no tracked file) and what a crash between the DB
   swap and its re-dump leaves, two states no marker tells apart —
-  healed by re-running the re-dump — a heal the version gate may perform
-  from **any** verb, read verbs included: the gate runs before the verb
-  body, `prime`'s read-only contract (§6.1) binds the body alone, and
-  this sentence is the owner-ratified sanction of that write rather than
-  an editorial aside (amendment `migration-gate-edge-cases-are-stated`;
-  live once a second schema version exists). Tracked dump **does not match** the
+  healed by re-running the re-dump — a re-dump only `strk migrate`
+  performs: every other verb is refused `needs-migration` in this state
+  (§8.6, amendment `a-schema-bump-is-an-explicit-act`, which supersedes
+  the any-verb heal of `migration-gate-edge-cases-are-stated`). Tracked dump **does not match** the
   sidecar → regenerate-and-compare as above: equal → crash residue, heal the
   sidecar; different → external change (covering crash-*plus*-pull too) →
   refuse. A migration triggered in the externally-changed state completes
@@ -3998,7 +4000,7 @@ mechanically, not by hope:
   is the only sync medium and that `.selftracked/db.sqlite*`, the sidecar
   and the journal directory `.selftracked/journal/` must be **excluded
   from the file-sync tool** — they are per-machine.
-  §8.6's automatic session-start migration makes a file-synced DB actively
+  §8.6's migration makes a file-synced DB actively
   dangerous: two devices can race the EXCLUSIVE rebuild and the sync service
   manufactures conflict copies.
 
@@ -4083,7 +4085,7 @@ mechanically, not by hope:
    v2 header produces the forward-only "upgrade strk" refusal below. The build then stamps `PRAGMA
    user_version`/`application_id` from the `meta.schema_version` row (the
    dump carries no PRAGMAs, and a freshly built DB defaults to 0 — without
-   this stamp the next verb would spuriously re-migrate a current DB) and
+   this stamp the next verb would take a current DB for an older one) and
    applies the §8.2 load guard; then Stage-0 verify **plus the DB-only rule
    set of §7 `--fast`** (R6–R9, R12 — a boundary forgery or trail-less
    terminal state never survives to the rename), then atomic rename. (`SQLITE_DBCONFIG_DEFENSIVE` is unreachable through the
@@ -4132,7 +4134,9 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
   runs *before* the §8.4 divergence check. The gate is two ordered
   comparisons: (i) the tracked dump's header `schema_version` vs the
   binary's N — newer triggers the forward-only refusal below; then (ii) the
-  DB's `user_version` vs N — older triggers migration (`load` on a fresh
+  DB's `user_version` vs N — older is refused `needs-migration`, exit 2,
+  naming `strk migrate` (amendment `a-schema-bump-is-an-explicit-act`)
+  (`load` on a fresh
   clone has no DB to gate: (i), then rebuild — and `load`'s gate skips
   comparison (ii) **always**, precisely so `load --force` stays reachable
   as the recovery the persisting-mark refusal below names; a refusal whose
@@ -4150,11 +4154,14 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
   `migration-gate-edge-cases-are-stated`): a `user_version` for which the
   binary carries **no transform chain** — a file that is not a selftracked
   database, or one older than any shipped version — refuses
-  `no-transform`, exit 2, instead of migrating. A read verb finding
-  `user_version` behind escalates for the migration only: it drops
-  `query_only`, opens the write connection, takes the EXCLUSIVE lock,
-  migrates, then reopens read-only — so the first post-upgrade `prime`
-  (SessionStart) migrates, not just the first write. Migration: hydrate rows
+  `no-transform`, exit 2, instead of migrating. **Only `strk migrate`
+  migrates**: a schema bump rewrites the committed, shared dump, so it is
+  an act the operator takes and commits on its own, never a side effect
+  of a read (finding 3 of
+  `docs/research/2026-10-02-adoption-friction-group-b-binary-and-schema.md`).
+  `migrate`'s gate is (i) alone; it takes the EXCLUSIVE lock, takes no
+  flag, says so and exits 0 with nothing to migrate, and with no database
+  builds one from the tracked dump as `load` does. Migration: hydrate rows
   (from the live DB, or from an old dump via the versioned whitelist — same
   engine, two sources) → run the transform chain → build a fresh DB from
   DDL(N) in a temp file, which lands at mode 0600 — the temp-file API's
@@ -4169,9 +4176,7 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
   Stage-0 + the §8.5 load battery (the DB-only rule set — R1/R14 compare
   derived files the re-serialize step below has not rewritten yet; full
   verify covers the migrated instance at its next invocation) →
-  atomic rename → the verb reopens the renamed file
-  on a fresh connection appropriate to itself (write verbs: EXCLUSIVE;
-  escalated read verbs: back to `query_only`) — the swap gap is benign under
+  atomic rename — the swap gap is benign under
   the single-writer axiom, an intruding writer surfaces as §8.4 divergence →
   then, **only if the §8.4 check finds no external change**, re-serialize
   with the current serializer → sidecar update (in the externally-changed
@@ -4180,24 +4185,25 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
   regenerate-and-compare needs the OLD version's serializer, which the
   binary does not carry — so a crash-residue mismatch also stays DB-side
   (safe; it reconciles through `load --force` plus the next migration's
-  re-dump). Automatic, no user-facing
-  `migrate` command; the notice line always goes to stderr (no
-  output-limiting flag suppresses it), and `prime` additionally reports
-  `"migrated": "vK→vN"` in its JSON and prints, in its text digest, one
+  re-dump). The notice line always goes to stderr (no
+  output-limiting flag suppresses it), and `migrate` prints on stdout one
   line stating the migration and its consequence: the tracked dump now
   carries the new schema, it is committed on its own, and every teammate
   needs this `strk` or newer to commit (amendment
-  `schema-migration-is-honest-and-self-describing`, task **#412**). The
-  branch-(5) re-dump's notice names the state and not a cause: a database
+  `schema-migration-is-honest-and-self-describing`, task **#412**). A
+  database at N beside a tracked dump at an older version is refused
+  `needs-migration` too, and `migrate` re-dumps it. The refusal and
+  `migrate`'s re-dump notice name the state and not a cause: a database
   ahead of the tracked dump is what a `load` of an older dump leaves (the
   dump-side hydration source rewrites no tracked file) as much as what a
-  crash before the re-dump leaves, and the notice says both and ends with the
-  migration line's consequence, since on a fresh clone of an older dump this
-  notice is the one a session reads (§8.4 names the state the same way). Two same-machine read verbs may race
-  the escalation: the winner marks the superseded file with a negative
+  crash before the re-dump leaves; both say both and end with the
+  migration line's consequence, since on a fresh clone of an older dump the
+  refusal is what a session reads (§8.4 names the state the same way). Two same-machine `migrate` runs may race
+  the lock: the winner marks the superseded file with a negative
   `user_version` (`-K`) inside its transaction before releasing the lock
   and renaming, so the loser that blocked re-checks `user_version` on its
-  own handle after the wait, sees the outcome, and proceeds read-only; a
+  own handle after the wait, sees the outcome, and reports nothing left
+  to migrate; a
   BUSY that survives the `busy_timeout` budget exits 2 with a hint that
   another process may be migrating — retry. A persisting mark (a crash
   between commit and rename, or a swap in flight) makes every verb **but
@@ -4207,8 +4213,8 @@ wrapping conflicts with `foreign_keys=OFF` exactly where rebuilds need it.
   `telemetry`'s skips it because none of its subs opens the database
   (amendment
   `migration-gate-edge-cases-are-stated`); a FAILED rename restores the
-  mark to `K` **when the restore itself succeeds**, so the next verb
-  simply re-migrates — never a forced discard (amendment
+  mark to `K` **when the restore itself succeeds**, so the next
+  `migrate` simply re-migrates — never a forced discard (amendment
   `migration-gate-mechanics`). The double failure — rename failed AND the
   restore write failed — is named rather than left implicit: the file
   stays marked `-K`, every later verb refuses exit 2, and the refusal's
@@ -4629,8 +4635,9 @@ The stages are a **closed set**, in this order:
    this stage, which prints the guard's warning and the state — the stderr
    of `prime` and of `load` joined to it, so §8.6's notices reach the
    session (amendment
-   `schema-migration-is-honest-and-self-describing`, task **#412**) — and
-   never the
+   `schema-migration-is-honest-and-self-describing`, task **#412**), and a
+   `prime` refused `needs-migration` printed in the state's place (amendment
+   `a-schema-bump-is-an-explicit-act`) — and never the
    rule, and installs `strk` in the cloud environment's setup script; the
    rule reaches such a session through the instructions stage 6 wrote into
    the repository, and through nothing where stage 6 wrote none.
@@ -4736,6 +4743,8 @@ if [ "$rc" = 1 ]; then
 elif [ "$rc" != 0 ]; then
   case $verr in *'"needs-newer-binary"'*)
     echo "strk: the tracked dump, or this database, carries a schema newer than this strk (the line above names which, and the release when the dump's header carries one) — upgrade strk, then commit; STRK_SKIP=1 commits without the gate, and this strk cannot record the skip" >&2; exit 1 ;;
+  *'"needs-migration"'*)
+    echo "strk: this database, or the tracked dump, carries a schema older than this strk (the line above names which) — run 'strk migrate', commit the dump it rewrites on its own, then commit; every teammate then needs this strk or newer to commit" >&2; exit 1 ;;
   esac
   echo "strk: verify did not complete (rc=$rc — interrupted or environment failure) — re-run; not bypassable as RED" >&2; exit 1
 fi
@@ -5142,7 +5151,9 @@ hooks-active guard above; in both cases it exports `STRK_CALLER=hook` and
 prints the rule text; and where it does not defer it calls `strk`
 through the shim by full path — `prime`, or `load` then `prime` on a fresh
 clone, the stderr of `prime` and of `load` joined to the state it prints,
-so §8.6's migration and re-dump notices reach the session (amendment
+and a `prime` refused `needs-migration` printed in the state's place
+(amendment `a-schema-bump-is-an-explicit-act`),
+so §8.6's notices reach the session (amendment
 `schema-migration-is-honest-and-self-describing`, task **#412**; before it
 both hooks sent that stderr to `/dev/null`, and the migration a session
 start performs was invisible) — with a binary-absent branch that prints the install instruction
@@ -5235,7 +5246,7 @@ coincidence), `epics_paused[]` (slugs),
 safe-load test settles; git's ref-name rules keep it free of spaces, so
 it is an identifier and not prose),
 `dump_requires_newer_binary` (bool — §8.6 forward-only surfaced at session
-start), `migrated` (present only when this invocation migrated, §8.6),
+start),
 `sprint_goals[]` (every IN-PROGRESS story — **including one whose epic is
 PAUSED**, deliberately: `ready[]`/`blocked[]` nest under `epics_active[]`
 only, so this entry is the one window into a paused epic's in-flight work,
@@ -5889,7 +5900,7 @@ Resolved (owner can veto; evidence in `docs/research/`):
 | D9 | Scopes solve multi-root classes | first-client fit analyses (private archive; the multi-root requirement and importer obligations they established are summarized in §10) |
 | D10 | Ratchet register deferred; named in §17 | forks-evidence §D10 |
 | D11 | Go stack: stdlib CLI + hand-written DB layer; no framework / sqlc / config lib; pinned toolchain (§3.2) | go-stack |
-| D12 | Schema evolution = versioned rebuild, forward-only dumps; no migration tool (§8.6) | db-migrations |
+| D12 | Schema evolution = versioned rebuild, forward-only dumps; no migration tool; the bump is the explicit `strk migrate` (§8.6) | db-migrations, adoption-friction-group-b |
 | D13 | Pilot ladder: testscript synthetics → self-host → gitignored-clone import rehearsal → colocated live install (§16) | pilot-and-testing-flow |
 | D14 | Default scaffold kept; runbook/guide/rfc/src/external documented as opt-ins (§9) | repo-scaffold-taxonomy |
 | D15 | Events-archive boundary reserved in v0 (§8.2); `events(entity)` index; `prime` caps; activation triggers documented | long-horizon-scale |

@@ -59,11 +59,6 @@ type primeOutput struct {
 	// nothing. Absent otherwise.
 	SafeLoad                string `json:"safe_load,omitempty"`
 	DumpRequiresNewerBinary bool   `json:"dump_requires_newer_binary"`
-	// Migrated is present only when this invocation migrated (§8.6): the
-	// dispatcher's gate hands the outcome in through Env (the slot was
-	// built at S8c, its value landed at S11 with the migration engine —
-	// amendment migrated-field-rides-migration-at-s11).
-	Migrated string `json:"migrated,omitempty"`
 	// dumpSince is the tracked header's `since` release (§8.1), read beside
 	// DumpRequiresNewerBinary for the digest's upgrade line alone: the JSON
 	// contract is untouched (amendment
@@ -167,9 +162,9 @@ type primeTotals struct {
 // PrimeVerb returns §6.2/§11.1's `prime`: the session-start read that reports
 // the whole active surface as one stable JSON object. prime's own body is
 // read-only — its divergence report never writes the DB or the dump
-// (INV-361) — but the dispatcher's §8.6 gate runs before every verb, and
-// for prime it may migrate or heal (the spec-sanctioned escalation: the
-// first post-upgrade prime is exactly the invocation that migrates).
+// (INV-361) — and the dispatcher's §8.6 gate before it refuses an older
+// schema rather than migrating it (amendment
+// a-schema-bump-is-an-explicit-act): only `migrate` migrates.
 func PrimeVerb() cli.Verb {
 	return cli.Verb{Name: "prime", Subs: []cli.Sub{{
 		Arity: 0,
@@ -184,10 +179,6 @@ func PrimeVerb() cli.Verb {
 func primeRun(e *cli.Env) error {
 	ctx := context.Background()
 	var out primeOutput
-	// The dispatcher's version gate ran before this verb (§6.1); when it
-	// migrated, this invocation reports it (§11.1) — the field's value
-	// arrives here, its contract slot was built at S8c.
-	out.Migrated = e.Migrated
 	err := Read(ctx, func(ctx context.Context, db *sql.DB) error {
 		return buildPrime(ctx, db, &out)
 	})
@@ -740,9 +731,6 @@ func printPrimeDigest(e *cli.Env, out *primeOutput) {
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "sprint goals: %d · ready: %d · triage: %d · in review: %d · stale: %d · parked: %d\n",
 		len(out.SprintGoals), out.Totals.Ready, out.Totals.Triage, out.Totals.InReview, out.Totals.Stale, out.Totals.Parked)
-	if out.Migrated != "" {
-		_, _ = fmt.Fprintln(e.Stdout, "migrated: schema "+out.Migrated+" — "+migratedConsequence)
-	}
 	// A newer dump first (§8.6): it differs from this database by
 	// construction, and both divergence recoveries are refused by this
 	// binary, so naming them would send the reader to two refusals.
@@ -773,11 +761,6 @@ func printDivergence(e *cli.Env, out *primeOutput) {
 		_, _ = fmt.Fprintln(e.Stdout, "  selecting test: "+divergenceSelectingTest)
 	}
 }
-
-// migratedConsequence is the digest's sentence under a migration (§8.6):
-// the tracked dump now carries the new schema, which binds every teammate.
-const migratedConsequence = "the tracked dump now carries the new schema; commit it on its own, " +
-	"and every teammate needs this strk or newer to commit"
 
 // noticeSentence renders one notice for the human digest. The sentence lives
 // here and not in the JSON on purpose: the digest is explicitly outside the

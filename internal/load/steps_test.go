@@ -248,7 +248,8 @@ func TestLoadDoorMigratesAnOldDump(t *testing.T) {
 	if err := run(env, false, noConvert); err != nil {
 		t.Fatalf("load of a v%d dump under a v%d binary: %v", cur, next, err)
 	}
-	if !strings.Contains(stderr.String(), fmt.Sprintf("schema migrated v%d→v%d", cur, next)) {
+	built := fmt.Sprintf("strk: built the database at schema v%d from the v%d tracked dump", next, cur)
+	if !strings.Contains(stderr.String(), built) {
 		t.Fatalf("stderr lacks the migration notice: %q", stderr.String())
 	}
 

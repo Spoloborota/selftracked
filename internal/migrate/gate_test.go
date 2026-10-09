@@ -196,7 +196,7 @@ func TestGateMigratesABehindDatabase(t *testing.T) {
 	inst := newInstance(t)
 	syntheticBump(t)
 
-	res, err := Gate(context.Background(), inst, Mode{})
+	res, err := Gate(context.Background(), inst, Mode{Migrate: true})
 	if err != nil {
 		t.Fatalf("gate: %v", err)
 	}
@@ -233,6 +233,38 @@ func TestGateMigratesABehindDatabase(t *testing.T) {
 	}
 }
 
+// TestGateRefusesAnOlderSchemaOutsideMigrate pins the refusal every verb
+// but migrate meets (amendment a-schema-bump-is-an-explicit-act): a
+// database behind the binary, and §8.4's branch-(5) state, are refused
+// needs-migration at exit 2 with strk migrate as the hint, and nothing is
+// rewritten.
+func TestGateRefusesAnOlderSchemaOutsideMigrate(t *testing.T) {
+	inst := newInstance(t)
+	syntheticBump(t)
+	_, err := Gate(context.Background(), inst, Mode{})
+	if code, status := gateErrCode(t, err); code != codeNeedsMigration || status != 2 {
+		t.Fatalf("behind database: code %q status %d, want %q 2", code, status, codeNeedsMigration)
+	}
+	var coded *cli.CodedError
+	if !errors.As(err, &coded) || coded.Hint != "strk migrate" {
+		t.Fatalf("the refusal must hint strk migrate: %+v", coded)
+	}
+	if uv, _ := readUserVersion(context.Background(), filepath.Join(inst, dbFile)); uv != cv {
+		t.Fatalf("a refused gate migrated: user_version %d", uv)
+	}
+
+	execOnDB(t, inst, "UPDATE meta SET value = '"+nvs+"' WHERE key = 'schema_version'")
+	execOnDB(t, inst, "PRAGMA user_version = "+nvs)
+	before := firstLine(t, filepath.Join(inst, dumpFile))
+	_, err = Gate(context.Background(), inst, Mode{})
+	if code, _ := gateErrCode(t, err); code != codeNeedsMigration {
+		t.Fatalf("branch (5): code %q, want %q", code, codeNeedsMigration)
+	}
+	if got := firstLine(t, filepath.Join(inst, dumpFile)); got != before {
+		t.Fatalf("a refused gate re-dumped: %q", got)
+	}
+}
+
 func TestGateStaysDBSideWhenDiverged(t *testing.T) {
 	inst := newInstance(t)
 	syntheticBump(t)
@@ -242,7 +274,7 @@ func TestGateStaysDBSideWhenDiverged(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res, err := Gate(context.Background(), inst, Mode{})
+	res, err := Gate(context.Background(), inst, Mode{Migrate: true})
 	if err != nil {
 		t.Fatalf("gate: %v", err)
 	}
@@ -280,7 +312,7 @@ func TestTheSwapIsJournalledAsAFileWrite(t *testing.T) {
 	telemetry.ResetPublished()
 	t.Cleanup(telemetry.ResetPublished)
 
-	res, err := Gate(context.Background(), inst, Mode{})
+	res, err := Gate(context.Background(), inst, Mode{Migrate: true})
 	if err != nil || !res.Migrated {
 		t.Fatalf("gate: res=%+v err=%v, want a migration", res, err)
 	}
@@ -305,7 +337,7 @@ func TestGateHealsBranchFiveResidue(t *testing.T) {
 	execOnDB(t, inst, "UPDATE meta SET value = '"+nvs+"' WHERE key = 'schema_version'")
 	execOnDB(t, inst, "PRAGMA user_version = "+nvs)
 
-	res, err := Gate(context.Background(), inst, Mode{})
+	res, err := Gate(context.Background(), inst, Mode{Migrate: true})
 	if err != nil {
 		t.Fatalf("gate: %v", err)
 	}
@@ -320,7 +352,7 @@ func TestGateHealsBranchFiveResidue(t *testing.T) {
 	}
 
 	// Idempotence: the healed state passes the gate silently.
-	res, err = Gate(context.Background(), inst, Mode{})
+	res, err = Gate(context.Background(), inst, Mode{Migrate: true})
 	if err != nil || res != (Result{}) {
 		t.Fatalf("gate after heal: res=%+v err=%v, want zero/nil", res, err)
 	}
@@ -477,7 +509,7 @@ func TestGateRefusesBusy(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err = Gate(ctx, inst, Mode{})
+	_, err = Gate(ctx, inst, Mode{Migrate: true})
 	code, status := gateErrCode(t, err)
 	if code != "busy" || status != 2 {
 		t.Fatalf("code=%s status=%d, want busy/2", code, status)
@@ -506,7 +538,7 @@ func TestGateRaceOneWinner(t *testing.T) {
 	for range 2 {
 		wg.Go(func() {
 			<-start
-			res, err := Gate(context.Background(), inst, Mode{})
+			res, err := Gate(context.Background(), inst, Mode{Migrate: true})
 			results <- outcome{res, err}
 		})
 	}
@@ -575,45 +607,81 @@ func TestLoserOutcomeInterpretsTheMark(t *testing.T) {
 	}
 }
 
-// TestCLIGateReportsMigrationThroughPrime drives the full chain a session
-// start would: dispatcher → gate → migration → prime, asserting the §11.1
-// contract — a migrating invocation reports migrated:vK→vN, the next one
-// omits the field — and the §8.6 stderr notice.
-func TestCLIGateReportsMigrationThroughPrime(t *testing.T) {
+// TestPrimeRefusesAndMigrateMigrates drives the full chain a session start
+// would (amendment a-schema-bump-is-an-explicit-act): prime meets a
+// database behind the binary and is refused needs-migration at exit 2,
+// naming strk migrate and the team consequence, with the database left
+// unmigrated; migrate then migrates and re-dumps with the §8.6 notice on
+// stderr and its line on stdout, and the next prime passes with no
+// migrated field.
+func TestPrimeRefusesAndMigrateMigrates(t *testing.T) {
 	inst := newInstance(t)
 	syntheticBump(t)
 	t.Chdir(filepath.Dir(inst))
-
-	reg := &cli.Registry{}
-	if err := reg.Register(verb.PrimeVerb()); err != nil {
-		t.Fatal(err)
-	}
-	old := cli.VersionGate
-	cli.VersionGate = CLIGate
-	t.Cleanup(func() { cli.VersionGate = old })
+	reg := chainRegistry(t)
 
 	var stdout, stderr strings.Builder
 	env := &cli.Env{Stdout: &stdout, Stderr: &stderr}
-	if code := cli.Run(reg, env, []string{primeVerbName, "--json"}); code != 0 {
-		t.Fatalf("prime exited %d, stderr: %s", code, stderr.String())
+	if code := cli.Run(reg, env, []string{primeVerbName, "--json"}); code != 2 {
+		t.Fatalf("prime over a behind database exited %d, want 2; stderr: %s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), fmt.Sprintf(`"migrated":"v%d→v%d"`, cv, nv)) {
-		t.Fatalf("prime JSON lacks migrated:v%d→v%d: %s", cv, nv, stdout.String())
+	wants := []string{`"needs-migration"`, `"hint":"strk migrate"`, "every teammate needs this strk or newer"}
+	for _, want := range wants {
+		if !strings.Contains(stderr.String(), want) {
+			t.Fatalf("the refusal lacks %s: %s", want, stderr.String())
+		}
+	}
+	if uv, err := readUserVersion(context.Background(), filepath.Join(inst, dbFile)); err != nil || uv != cv {
+		t.Fatalf("a refused prime migrated: user_version %d (%v), want %d", uv, err, cv)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := cli.Run(reg, env, []string{"migrate"}); code != 0 {
+		t.Fatalf("migrate exited %d, stderr: %s", code, stderr.String())
 	}
 	if !strings.Contains(stderr.String(), fmt.Sprintf("schema migrated v%d→v%d", cv, nv)) {
 		t.Fatalf("stderr lacks the §8.6 notice: %q", stderr.String())
 	}
+	want := fmt.Sprintf("migrated: schema v%d→v%d — %s", cv, nv, migratedConsequence)
+	if !strings.Contains(stdout.String(), want) {
+		t.Fatalf("migrate's line = %q, want %q", stdout.String(), want)
+	}
+	if got := firstLine(t, filepath.Join(inst, dumpFile)); !strings.Contains(got, "schema_version="+nvs) {
+		t.Fatalf("dump header after migrate: %q, want schema_version=%d", got, nv)
+	}
 
-	// The next invocation did not migrate: the field is absent (§11.1).
 	stdout.Reset()
 	stderr.Reset()
-	env2 := &cli.Env{Stdout: &stdout, Stderr: &stderr}
-	if code := cli.Run(reg, env2, []string{primeVerbName, "--json"}); code != 0 {
-		t.Fatalf("second prime exited %d, stderr: %s", code, stderr.String())
+	if code := cli.Run(reg, env, []string{primeVerbName, "--json"}); code != 0 {
+		t.Fatalf("prime after migrate exited %d, stderr: %s", code, stderr.String())
 	}
 	if strings.Contains(stdout.String(), `"migrated"`) {
-		t.Fatalf("non-migrating prime still reports migrated: %s", stdout.String())
+		t.Fatalf("prime reports a migrated field: %s", stdout.String())
 	}
+
+	stdout.Reset()
+	if code := cli.Run(reg, env, []string{"migrate", "--json"}); code != 0 {
+		t.Fatalf("a second migrate exited %d", code)
+	}
+	if !strings.Contains(stdout.String(), `"action":"none"`) {
+		t.Fatalf("a second migrate must report nothing to migrate: %s", stdout.String())
+	}
+}
+
+// chainRegistry registers prime and migrate behind the real CLI gate.
+func chainRegistry(t *testing.T) *cli.Registry {
+	t.Helper()
+	reg := &cli.Registry{}
+	for _, v := range []cli.Verb{verb.PrimeVerb(), Verb()} {
+		if err := reg.Register(v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := cli.VersionGate
+	cli.VersionGate = CLIGate
+	t.Cleanup(func() { cli.VersionGate = old })
+	return reg
 }
 
 func TestGateModeSkipsMigrationForLoad(t *testing.T) {
@@ -714,10 +782,10 @@ func TestTelemetryPassesOverAPersistingMark(t *testing.T) {
 func TestGateIsIdempotentAfterAMigration(t *testing.T) {
 	inst := newInstance(t)
 	syntheticBump(t)
-	if _, err := Gate(context.Background(), inst, Mode{}); err != nil {
+	if _, err := Gate(context.Background(), inst, Mode{Migrate: true}); err != nil {
 		t.Fatal(err)
 	}
-	res, err := Gate(context.Background(), inst, Mode{})
+	res, err := Gate(context.Background(), inst, Mode{Migrate: true})
 	if err != nil || res != (Result{}) {
 		t.Fatalf("second gate: res=%+v err=%v, want zero/nil", res, err)
 	}
@@ -751,7 +819,7 @@ func TestMigrationCommutesAcrossSources(t *testing.T) {
 	ctx := context.Background()
 
 	// Source A: the live database, through the gate.
-	if _, err := Gate(ctx, inst, Mode{}); err != nil {
+	if _, err := Gate(ctx, inst, Mode{Migrate: true}); err != nil {
 		t.Fatal(err)
 	}
 	viaDB := serializeDB(t, filepath.Join(inst, dbFile))
@@ -791,48 +859,48 @@ func serializeDB(t *testing.T, dbPath string) string {
 	return string(text)
 }
 
-// TestCLIGateHealsThroughPrime drives §8.4 branch (5) through the full
-// session-start chain: a crashed migration's residue is healed by the
-// gate in front of prime, the notice reaches stderr, and prime's JSON
-// carries no migrated field (nothing migrated on THIS invocation).
-func TestCLIGateHealsThroughPrime(t *testing.T) {
+// TestPrimeRefusesBranchFiveAndMigrateReDumps drives §8.4 branch (5)
+// through the session-start chain (amendment
+// a-schema-bump-is-an-explicit-act): prime is refused needs-migration with
+// a message naming the state and both of its causes and no crash (#412),
+// the dump untouched; migrate re-dumps with the notice on stderr and the
+// sidecar follows.
+func TestPrimeRefusesBranchFiveAndMigrateReDumps(t *testing.T) {
 	inst := newInstance(t)
 	syntheticBump(t)
 	execOnDB(t, inst, "UPDATE meta SET value = '"+nvs+"' WHERE key = 'schema_version'")
 	execOnDB(t, inst, "PRAGMA user_version = "+nvs)
 	t.Chdir(filepath.Dir(inst))
-
-	reg := &cli.Registry{}
-	if err := reg.Register(verb.PrimeVerb()); err != nil {
-		t.Fatal(err)
-	}
-	old := cli.VersionGate
-	cli.VersionGate = CLIGate
-	t.Cleanup(func() { cli.VersionGate = old })
+	reg := chainRegistry(t)
 
 	var stdout, stderr strings.Builder
 	env := &cli.Env{Stdout: &stdout, Stderr: &stderr}
-	if code := cli.Run(reg, env, []string{primeVerbName, "--json"}); code != 0 {
-		t.Fatalf("prime exited %d, stderr: %s", code, stderr.String())
+	if code := cli.Run(reg, env, []string{primeVerbName, "--json"}); code != 2 {
+		t.Fatalf("prime over branch (5) exited %d, want 2; stderr: %s", code, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "re-dump completed") {
-		t.Fatalf("stderr lacks the heal notice: %q", stderr.String())
+	if !strings.Contains(stderr.String(), `"needs-migration"`) ||
+		!strings.Contains(stderr.String(), "a load of an older dump or a migration cut before its re-dump") ||
+		strings.Contains(stderr.String(), "crash residue") {
+		t.Fatalf("the refusal must be needs-migration naming both causes and no crash: %q", stderr.String())
 	}
-	// The notice names the state and both of its causes (#412): the state a
-	// load of an older dump leaves is byte-identical to crash residue, so
-	// asserting a crash would mislabel every fresh clone.
-	if !strings.Contains(stderr.String(), "a load of an older dump or a migration cut before its re-dump") ||
-		strings.Contains(stderr.String(), "crash residue healed") {
-		t.Fatalf("the heal notice must name both causes and assert no crash: %q", stderr.String())
+	if got := firstLine(t, filepath.Join(inst, dumpFile)); strings.Contains(got, "schema_version="+nvs) {
+		t.Fatalf("a refused prime re-dumped: %q", got)
 	}
-	if strings.Contains(stdout.String(), `"migrated"`) {
-		t.Fatalf("a heal is not a migration; prime reported: %s", stdout.String())
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := cli.Run(reg, env, []string{"migrate"}); code != 0 {
+		t.Fatalf("migrate exited %d, stderr: %s", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "re-dump completed") ||
+		!strings.Contains(stdout.String(), "re-dumped: schema v"+nvs) {
+		t.Fatalf("migrate must report the re-dump: stdout %q stderr %q", stdout.String(), stderr.String())
 	}
 	if got := firstLine(t, filepath.Join(inst, dumpFile)); !strings.Contains(got, "schema_version="+nvs) {
-		t.Fatalf("dump header after the heal: %q, want schema_version=%d", got, nv)
+		t.Fatalf("dump header after the re-dump: %q, want schema_version=%d", got, nv)
 	}
 	if !sidecarMatchesTracked(inst) {
-		t.Fatal("sidecar does not match the healed dump")
+		t.Fatal("sidecar does not match the re-dumped dump")
 	}
 }
 
@@ -878,7 +946,7 @@ func TestSwapFailureRestoresTheMark(t *testing.T) {
 	}
 	// And the instance is fully operational again: the gate simply
 	// migrates on the next invocation.
-	res, err := Gate(ctx, inst, Mode{})
+	res, err := Gate(ctx, inst, Mode{Migrate: true})
 	if err != nil || !res.Migrated {
 		t.Fatalf("gate after restore: res=%+v err=%v, want a clean migration", res, err)
 	}
@@ -926,5 +994,30 @@ func TestCLIGateLetsUninstallPassANewerDump(t *testing.T) {
 	}
 	if err := CLIGate(&cli.Env{Stdout: &strings.Builder{}, Stderr: &stderr}, "list"); err == nil {
 		t.Fatal("a read verb's gate must still refuse the newer dump")
+	}
+}
+
+// TestReportNamesEveryOutcome pins migrate's line per gate outcome
+// (amendment a-schema-bump-is-an-explicit-act): a database-only migration
+// and a later run over the still-older, diverged dump never claim the dump
+// was rewritten or that nothing is left.
+func TestReportNamesEveryOutcome(t *testing.T) {
+	cases := []struct {
+		res     Result
+		headerV int
+		action  string
+		want    string
+	}{
+		{Result{Migrated: true, Redumped: true, From: 1, To: 2}, 2, "migrated", "migrated: schema v1→v2 — "},
+		{Result{Migrated: true, From: 1, To: 2}, 1, "migrated-database-only", "the database only"},
+		{Result{Healed: true, To: 2}, 2, "re-dumped", "re-dumped: schema v2 — "},
+		{Result{}, currentVersion - 1, "none", "changed outside strk"},
+		{Result{}, currentVersion, "none", "nothing to migrate: the database is at schema"},
+	}
+	for _, c := range cases {
+		out, line := report(c.res, c.headerV)
+		if out.Action != c.action || !strings.Contains(line, c.want) {
+			t.Errorf("report(%+v, %d) = %q %q, want %q containing %q", c.res, c.headerV, out.Action, line, c.action, c.want)
+		}
 	}
 }

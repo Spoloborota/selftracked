@@ -9,27 +9,17 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Spoloborota/selftracked/internal/catalog"
 	"github.com/Spoloborota/selftracked/internal/cli"
-	"github.com/Spoloborota/selftracked/internal/dump"
-	"github.com/Spoloborota/selftracked/internal/load"
-	"github.com/Spoloborota/selftracked/internal/scaffold"
-	"github.com/Spoloborota/selftracked/internal/verb"
-	"github.com/Spoloborota/selftracked/internal/verify"
 )
 
 // The help surface held against the shipped catalog (§6.1, the help
 // surface): what the fixture tests prove of the renderer, these prove of the
 // text every real sub declares.
 
-// catalogVerbs is the catalog cmd/strk installs, in the order main appends
-// it. The testscript entry registers the same list.
-func catalogVerbs() []cli.Verb {
-	rest := verb.Verbs()
-	base := make([]cli.Verb, 0, 4+len(rest))
-	base = append(base, dump.Verb(), load.Verb(verb.ConvertSkipMarker), verify.Verb(), scaffold.Verb())
-
-	return append(base, rest...)
-}
+// catalogVerbs is the catalog cmd/strk installs, read from the one list it
+// registers. The testscript entry registers the same list.
+func catalogVerbs() []cli.Verb { return catalog.Verbs() }
 
 // catalogRegistry registers the shipped catalog; a sub the registry refuses
 // fails the test that asked for it.

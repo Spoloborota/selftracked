@@ -26,7 +26,8 @@ not by re-reading prose.
 >
 > **No compatibility promises yet.** The schema and the verb surface may
 > change between commits. Trackers are schema-versioned, and a newer binary
-> migrates an older tracker forward automatically (forward-only — an older
+> migrates an older tracker forward when you run `strk migrate` — every
+> other verb refuses an older schema until then (forward-only — an older
 > binary refuses newer data rather than touching it; spec §8.6), but until a
 > first tagged release, pin the commit you build from.
 

@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 113, 2026-10-09.
+Revision 114, 2026-10-09.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1614,6 +1614,16 @@ adoption skill's bookkeeping commit is tied to the roots `init` seeds
 (**#319**). Three `contract` rows are added, `TC-OBS-175`, `TC-OBS-176`
 and `TC-SCAF-66`; §13's totals are recounted.
 
+Revision 114 follows the amendment `a-schema-bump-is-an-explicit-act`
+(spec rev 3.209, task **#413**): only `migrate` migrates, every other
+verb refuses an older schema `needs-migration`, and `prime`'s `migrated`
+field is withdrawn. `TC-DB-15`, `TC-DB-20` to `TC-DB-22`, `TC-DB-27`,
+`TC-DB-29`, `TC-DB-30`, `TC-DB-47`, `TC-DB-50`, `TC-DB-52`, `TC-SIDE-02`, `TC-SW-09`, `TC-META-54`, `TC-OBS-01`,
+`TC-OBS-04`, `TC-OBS-69`, `TC-OBS-86`, `TC-SW-06` and the sixteen
+`TC-MIG-01` to `TC-MIG-16`, whose target no longer says automatic, are
+amended in place; seven `contract` rows are added, `TC-DB-79` to `TC-DB-82`,
+`TC-HOOKS-61`, `TC-OBS-177` and `TC-SCAF-67`; §13's totals are recounted.
+
 
 ## 1. How to read this document
 
@@ -3133,7 +3143,7 @@ produces.
 | TC-META-51 | E-META / `active_verb` present × any close-stamping UPDATE without it | contract | unit | `active_verb` present inside the close transaction → the close's own stamping UPDATE → `epics_close_gate` passes; the sanctioned window | spec:§5, spec:§5.1 |
 | TC-META-52 | this reference §6.4.2 / `config ls` | char | cli | seeded instance → `config ls` → pin whether the listing is scoped to the three configuration keys or covers the system keys too | SS-58 |
 | TC-META-53 | this reference §6.4.2 / `config ls` | char | cli | seeded instance → `config ls` → pin the ordering and whether any cap applies | SS-48 |
-| TC-META-54 | this reference §6.4.2 / observation | contract | cli | instance at schema v1 → `dump` header and `prime` after a migration → `schema_version` surfaces in the header and in `prime.migrated` as `vK→vN` | spec:§8.1, spec:§11.1 |
+| TC-META-54 | this reference §6.4.2 / observation | contract | cli | instance at schema v1 → `dump` header and `migrate`'s line after a migration → `schema_version` surfaces in the header and in `migrate`'s line as `vK→vN` | spec:§8.1, spec:§8.6 |
 | TC-META-55 | this reference §6.4.2 / observation | contract | cli | instance at schema v1 → `verify` → `events_archived_through` surfaces only through R9, no verb printing the row | spec:§7 |
 | TC-META-56 | this reference §6.4 / E-META field 3 — the adoption population | contract | unit | each of the six `adopt.*` keys admits exactly its §6.2 closed vocabulary through `config set`, and the accepted value is stored VERBATIM — `config set` is the only writer of a recorded choice, so a value it accepts is one R18 reads back | spec:§6.2; #232 |
 | TC-META-57 | this reference §6.4 / E-META field 3 — the adoption population | contract | unit | a value outside a key's vocabulary is the verb-body refusal §6.1 fixes for that class — exit 1, the message naming the key's domain — and the row is left exactly as it was, a refused `config set` never half-writing | spec:§6.2, spec:§6.1; #232 |
@@ -3391,22 +3401,22 @@ still use.
 | TC-DB-12 | E-DB / current (`user_version` = N) × gate (ii): `user_version` < N | contract | cli | `user_version` = N → the `< N` branch never fires; assert no migration notice on stderr for any verb | spec:§8.6 |
 | TC-DB-13 | E-DB / current (`user_version` = N) × gate (ii): `user_version` = N | contract | cli | `user_version` = N, dump header = N → any verb → the gate passes and the verb proceeds, exit 0 | spec:§8.6 |
 | TC-DB-14 | E-DB / current (`user_version` = N) × gate (ii): `user_version` > N | contract | cli | `user_version` = N → the `> N` branch never fires; no forward-only refusal is emitted | spec:§8.6 |
-| TC-DB-15 | E-DB / current (`user_version` = N) × migration commits, rename succeeds | contract | cli | current database → any verb → no migration is triggered, so no rename occurs and `prime` reports no `migrated` field | spec:§8.6 |
+| TC-DB-15 | E-DB / current (`user_version` = N) × migration commits, rename succeeds | contract | cli | current database → any verb → no migration is triggered, so no rename occurs and `prime` carries no `migrated` field | spec:§8.6 |
 | TC-DB-16 | E-DB / current (`user_version` = N) × migration commits, rename fails | contract | cli | current database → no migration, so no rename to fail; the database file is never replaced | spec:§8.6 |
 | TC-DB-17 | E-DB / current (`user_version` = N) × crash between commit and rename | contract | cli | current database, verb killed mid-run → no sentinel mark is written, so no negative mark can appear; the next verb proceeds normally | spec:§3.1, spec:§8.6 |
 | TC-DB-18 | E-DB / current (`user_version` = N) × a second verb arrives during the swap | contract | cli | current database, two concurrent verbs → no swap exists to arrive during; contention resolves by the ordinary lock path, not by the migration gate | spec:§3.1, spec:§8.6 |
 | TC-DB-19 | E-DB / behind (`user_version` < N) × gate (i): dump header newer than N | contract | cli | `user_version` = N-1 **and** tracked dump header > N → any verb → the dump check runs first and refuses exit 2; no migration is attempted | spec:§8.6 |
-| TC-DB-20 | E-DB / behind (`user_version` < N) × gate (ii): `user_version` < N | contract | cli | `user_version` = N-1, dump header = N → a write verb → hydrate from the live database, run the transform chain, build a fresh DDL(N) database in a temp file, run Stage 0 plus the §8.5 battery, rename atomically, then reopen on a write connection | spec:§8.6 |
-| TC-DB-21 | E-DB / behind (`user_version` < N) × gate (ii): `user_version` < N | contract | cli | fresh clone whose tracked dump sits below N → `load` → the same engine hydrates from the **old dump via the versioned whitelist** instead of from a live database | spec:§8.6 |
-| TC-DB-22 | E-DB / behind (`user_version` < N) × gate (ii): `user_version` < N | contract | cli | `user_version` = N-1 → a **read** verb → it drops `query_only`, takes the EXCLUSIVE lock, migrates, then reopens read-only for its own body | spec:§6.1, spec:§8.6 |
+| TC-DB-20 | E-DB / behind (`user_version` < N) × gate (ii): `user_version` < N | contract | cli | `user_version` = N-1, dump header = N → `migrate` → hydrate from the live database, run the transform chain, build a fresh DDL(N) database in a temp file, run Stage 0 plus the §8.5 battery, rename atomically, then re-dump | spec:§8.6 |
+| TC-DB-21 | E-DB / behind (`user_version` < N) × gate (ii): `user_version` < N | contract | cli | fresh clone whose tracked dump sits below N → `load` → the same engine hydrates from the **old dump via the versioned whitelist** instead of from a live database, and the tracked dump is not rewritten | spec:§8.6 |
+| TC-DB-22 | E-DB / behind (`user_version` < N) × gate (ii): `user_version` < N | contract | cli | `user_version` = N-1 → a **read** verb → refused `needs-migration`, exit 2, hint `strk migrate`, the message stating the team consequence; the database stays at N-1 and its body does not run | spec:§6.1, spec:§8.6 |
 | TC-DB-23 | E-DB / behind (`user_version` < N) × gate (ii): `user_version` = N | contract | cli | `user_version` = N-1 → the `= N` branch never fires; the verb does not proceed without migrating | spec:§8.6 |
 | TC-DB-24 | E-DB / behind (`user_version` < N) × gate (ii): `user_version` > N | contract | cli | `user_version` = N-1 → the `> N` branch never fires; no forward-only refusal is emitted | spec:§8.6 |
 | TC-DB-25 | E-DB / behind (`user_version` < N) × migration commits, rename succeeds | contract | cli | `user_version` = N-1, sidecar arm finds no external change → migration completes → state is `current`, the dump is re-serialized with the current serializer and the sidecar is updated | spec:§8.4, spec:§8.6 |
 | TC-DB-26 | E-DB / behind (`user_version` < N) × migration commits, rename succeeds | contract | cli | `user_version` = N-1, tracked dump changed externally before the swap → migration completes → state is `current` but the migration stays **DB-side only**: the tracked dump and the sidecar are untouched | spec:§8.4, spec:§8.6 |
-| TC-DB-27 | E-DB / behind (`user_version` < N) × migration commits, rename fails | contract | cli | `user_version` = N-1, rename made to fail → the mark is restored to K and the state is `behind`; the next verb simply re-migrates and nothing is discarded | spec:§8.6 |
+| TC-DB-27 | E-DB / behind (`user_version` < N) × migration commits, rename fails | contract | cli | `user_version` = N-1, rename made to fail → the mark is restored to K and the state is `behind`; the next `migrate` simply re-migrates and nothing is discarded | spec:§8.6 |
 | TC-DB-28 | E-DB / behind (`user_version` < N) × crash between commit and rename | contract | cli | crash injected after commit and before rename, sentinel mark **persisting** → the state is `negative-marked` and the next verb meets the mark rule | spec:§8.6 |
-| TC-DB-29 | E-DB / behind (`user_version` < N) × crash between commit and rename | contract | cli | same crash, sentinel mark **not durable** (`synchronous` at the driver default) → the state is still `behind` and the next verb re-migrates; the loss is safe by design | spec:§3.1, spec:§8.6 |
-| TC-DB-30 | E-DB / behind (`user_version` < N) × a second verb arrives during the swap | contract | prop | two same-machine **read** verbs racing the escalation → the loser blocks on the lock, re-checks `user_version` on its own handle, sees the completed migration and proceeds read-only | spec:§8.6 |
+| TC-DB-29 | E-DB / behind (`user_version` < N) × crash between commit and rename | contract | cli | same crash, sentinel mark **not durable** (`synchronous` at the driver default) → the state is still `behind` and the next `migrate` re-migrates; the loss is safe by design | spec:§3.1, spec:§8.6 |
+| TC-DB-30 | E-DB / behind (`user_version` < N) × a second verb arrives during the swap | contract | prop | two same-machine `migrate` runs racing → the loser blocks on the lock, re-checks `user_version` on its own handle, sees the completed migration and reports nothing left to migrate | spec:§8.6 |
 | TC-DB-31 | E-DB / behind (`user_version` < N) × a second verb arrives during the swap | char | unit | drive the gate function `loserOutcome` directly and pin its three recorded branches — a re-check that sees the current version proceeds; a negative sentinel gives the stated `migration-interrupted`-class refusal; a version changed under the lock gives `migration-race`, "the database changed to schema v`<N>` under the migration lock — re-run", exit 2 — the race itself being unreachable in a shipped binary, which compiles one schema version and ships an empty `Steps` registry | SS-55, audit:second-pass §3 |
 | TC-DB-32 | E-DB / ahead (`user_version` > N) × gate (i): dump header newer than N | contract | cli | `user_version` = N+1 **and** dump header > N → any verb → the gate-(i) refusal fires first, exit 2, forward-only | spec:§8.6 |
 | TC-DB-33 | E-DB / ahead (`user_version` > N) × gate (ii): `user_version` < N | contract | cli | `user_version` = N+1 → the `< N` branch never fires; no migration is attempted | spec:§8.6 |
@@ -3423,12 +3433,12 @@ still use.
 | TC-DB-44 | E-DB / negative-marked (`-K`) × gate (ii): `user_version` = N | contract | cli | `user_version` = `-K` → the `= N` branch never fires; schema versions start at 1, so a negative mark is never equal to N | spec:§8.6 |
 | TC-DB-45 | E-DB / negative-marked (`-K`) × gate (ii): `user_version` > N | contract | cli | `user_version` = `-K` → the `> N` branch never fires; a negative mark is never above N | spec:§8.6 |
 | TC-DB-46 | E-DB / negative-marked (`-K`) × migration commits, rename succeeds | contract | cli | marked (superseded) file, migration's rename completes → the marked file is replaced by the DDL(N) build and the state is `current` | spec:§8.6 |
-| TC-DB-47 | E-DB / negative-marked (`-K`) × migration commits, rename fails | contract | cli | marked file, rename made to fail → the mark is restored to K and the state is `behind`; the next verb re-migrates, never a forced discard | spec:§8.6 |
+| TC-DB-47 | E-DB / negative-marked (`-K`) × migration commits, rename fails | contract | cli | marked file, rename made to fail → the mark is restored to K and the state is `behind`; the next `migrate` re-migrates, never a forced discard | spec:§8.6 |
 | TC-DB-48 | E-DB / negative-marked (`-K`) × crash between commit and rename | contract | cli | mark persisting after a crash → every verb refuses exit 2 with a retryable message naming `load --force` as the last-resort rebuild | spec:§8.6 |
 | TC-DB-49 | E-DB / negative-marked (`-K`) × a second verb arrives during the swap | contract | cli | swap in flight, a second verb arrives and its BUSY survives the `busy_timeout` budget → exit 2 with a hint that another process may be migrating, advising retry | spec:§3.1, spec:§8.6 |
-| TC-DB-50 | E-DB / this reference §7.3.1, declared list 1 (migration notices) | contract | cli | any binary → `strk migrate` → rejected as an unknown verb; migration is automatic and no user-facing command exists | spec:§8.6 |
+| TC-DB-50 | E-DB / this reference §7.3.1, declared list 1 (migration notices) | contract | cli | `strk migrate` is a registered verb, the one that migrates; every other verb meeting an older schema is refused `needs-migration` naming it | spec:§6.2, spec:§8.6 |
 | TC-DB-51 | E-DB / this reference §7.3.1, declared list 1 (migration notices) | contract | cli | migration triggered under every output-limiting flag the verb accepts → the notice line appears on stderr every time; no flag suppresses it | spec:§8.6 |
-| TC-DB-52 | E-DB / this reference §7.3.1, declared list 1 (migration notices) | contract | cli | migration triggered by `prime` → its JSON additionally carries `"migrated": "vK→vN"` | spec:§8.6 |
+| TC-DB-52 | E-DB / this reference §7.3.1, declared list 1 (migration notices) | contract | cli | migration run by `migrate` → its stdout line names `vK→vN` and the team consequence, and its JSON carries `"action": "migrated"` with `from` and `to` | spec:§8.6 |
 | TC-DB-53 | E-DB / this reference §7.3.1, declared list 2 (hydration obligations) | contract | unit | transform emitting rows out of serializer PK order → the rebuild's INSERT-firing gates abort; ordered emission of the same rows succeeds | spec:§8.6 |
 | TC-DB-54 | E-DB / this reference §7.3.1, declared list 2 (hydration obligations) | contract | unit | transform that renumbers worklog rows leaving a gap in an epic's seq → rebuild aborts on `worklog_seq_contiguous`; the contiguous re-emission of the same rows succeeds | spec:§8.6 |
 | TC-DB-55 | E-DB / Creation | contract | unit | empty directory → `init` → the database is stamped `application_id` = the project magic and `user_version` = N | spec:§3.1, spec:§9 |
@@ -3456,6 +3466,10 @@ still use.
 | TC-DB-76 | E-DB / the schema's own teeth — `tasks_inreview_exit_note` at schema v2 | contract | unit | a raw `UPDATE` leaving IN-REVIEW with a WHITESPACE-ONLY `status_note` is refused by the trigger, an EMPTY one is still refused, and a real verdict is still admitted. The refusal is identified by the trigger's own RAISE text and not by "an error happened" — several other teeth on this table abort too — and the case is carried in the DDL package's own gate corpus as well, which is where the raw-UPDATE floor belongs. No verb's behaviour changes — the verb path has refused a blank verdict since rev 3.93 — what rose is the raw-UPDATE floor, and the edit could move only with the first §8.6 schema-version bump | spec:§5, spec:§8.6; #261 |
 | TC-DB-77 | E-DB / Creation — the database file's mode | contract | unit | empty directory → `init`'s build → `db.sqlite` is at mode 0600 whatever the process umask, the file being created owner-only before SQLite opens it rather than left to the umask | spec:§9; #329 |
 | TC-DB-78 | E-DB / Creation — the database file's mode | contract | unit | tracked dump → `load`'s build → the database it puts in place is at mode 0600 whatever the process umask, the temp file the build makes being the one SQLite fills and the one the rename lands. The §8.6 migration rebuild reaches the same `load.Build` and is pinned by this row, not by one of its own | spec:§8.6, spec:§9; #329 |
+| TC-DB-79 | E-DB / current (`user_version` = N) × tracked dump header below N, sidecar matching | contract | cli | §8.4 branch (5) → any verb but `migrate` → refused `needs-migration`, exit 2, the message naming the state and both causes and no crash; the tracked dump is untouched | spec:§8.4, spec:§8.6 |
+| TC-DB-80 | E-DB / current (`user_version` = N) × tracked dump header below N, sidecar matching | contract | cli | §8.4 branch (5) → `migrate` → re-dump with the stderr notice and the `re-dumped` line; dump header at N, sidecar follows | spec:§8.4, spec:§8.6 |
+| TC-DB-81 | E-DB / absent (fresh clone) × tracked dump below N | contract | cli | no database → `migrate` → builds the database from the tracked dump as `load` does, then re-dumps at N | spec:§8.6 |
+| TC-DB-82 | E-DB / current (`user_version` = N) × `migrate` | contract | cli | current database and dump → `migrate` → exit 0, `nothing to migrate`, JSON `"action": "none"`, nothing written | spec:§8.6 |
 
 ### 5.4 TC-SIDE — E-SIDECAR (the reference §7.4)
 
@@ -3484,7 +3498,7 @@ is the good side; both sides hold unique work, where the recipe stops.
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
 | TC-SIDE-01 | E-SIDECAR / sidecar matches the tracked dump × a write verb starts | contract | cli | matching triple → a write verb → no external change is found, the verb proceeds, and its dump-regeneration tail rewrites the sidecar, leaving `matching` | spec:§8.3, spec:§8.4 |
-| TC-SIDE-02 | E-SIDECAR / sidecar matches the tracked dump × a write verb starts | contract | cli | matching triple whose database `user_version` is ahead of the tracked dump's header version (two states no marker tells apart, §8.4) → re-running the re-dump heals it; the verb is not refused for it | spec:§8.4, spec:§8.6 |
+| TC-SIDE-02 | E-SIDECAR / sidecar matches the tracked dump × a write verb starts | contract | cli | matching triple whose database `user_version` is ahead of the tracked dump's header version (two states no marker tells apart, §8.4) → the write verb is refused `needs-migration`, exit 2, naming `strk migrate`, which alone re-dumps it | spec:§8.4, spec:§8.6 |
 | TC-SIDE-03 | E-SIDECAR / sidecar matches the tracked dump × `prime` | contract | cli | matching triple → `prime` → `"dump_divergence": false`, read-only, and the triple is unchanged afterwards | spec:§11.1 |
 | TC-SIDE-04 | E-SIDECAR / sidecar matches the tracked dump × `dump` | contract | cli | matching triple → `dump` → the dump is re-serialized and the sidecar rewritten, leaving `matching` | spec:§8.3, spec:§8.4 |
 | TC-SIDE-05 | E-SIDECAR / sidecar matches the tracked dump × `load` | char | cli | matching triple with a database present → plain `load` → pin the refusal as the recorded exit 1 with JSON `code` `exists`; the specification states neither | SS-28, audit:first-pass §4 |
@@ -3682,6 +3696,7 @@ defect verdict.
 | TC-HOOKS-58 | `E-HOOKS / §7 R11 — partition-dependent severity` | contract | unit | ON THE SAME STATE (a fresh repository with no chained hooks) R11 is **advisory** under full `verify`, **red** under `--install`, and absent from `--fast`. It is the only rule whose severity depends on who asked: its own detection is documented best-effort with a stated false-negative ceiling and must not fail an ordinary run, while `--install` is the partition whose entire question it answers | spec:§7 R11; #232 |
 | TC-HOOKS-59 | `E-HOOKS / §7 R11 — the recorded silence` | contract | unit | a RECORDED `adopt.hooks_mode = none` silences R11 in both partitions that run it — a warning about an absence the operator chose and recorded is noise, not a finding — while any other recorded value leaves it speaking, and the EMPTY seed silences nothing: only a recorded decision can | spec:§7 R11, spec:§6.2; #232 |
 | TC-HOOKS-60 | `E-HOOKS / §8.4 divergence check — the safe load` | contract | unit | hooks activated, `prime --json` reporting `"dump_divergence":true` with `"safe_load":"HEAD@{1}"` → the commit is refused, exit 1, the message naming the ref and that `strk load --force` loses nothing, and not saying the hook chose neither | spec:§8.4, `#414` |
+| TC-HOOKS-61 | `E-HOOKS / pre-commit verify — an older schema` | contract | unit | `verify --fast` refused `needs-migration` → the hook re-echoes the refusal, names `strk migrate`, the dump commit on its own and the team consequence, exits 1, and claims no interrupted class | spec:§9, spec:§8.6 |
 
 ### 5.7 TC-SCAF — E-SCAFFOLD (the reference §7.7)
 
@@ -3790,6 +3805,7 @@ tolerance.
 | TC-SCAF-64 | `E-SCAFFOLD / field 2 (skill file)` | contract | unit | the plugin's working-loop skill's step 3 sends the reader to the contract's `rel` and `set-status` lines for WHEN a link or a DUPLICATE is recorded, before `after #NNN` or `same as #N` goes into a note — asserted on the whitespace-normalised fragment (amendment `the-contract-says-when-a-link-is-made`) | `spec:§11.3`, `#344` |
 | TC-SCAF-65 | `E-SCAFFOLD / the agent contract` — the verb catalog against the registry | contract | unit | the plugin's `references/PROMPT.md` → every registered subverb opens a code span of the catalog, and every flag its FlagSet declares stands in a span that subverb opens; `--json` is not looked for and a flag declared only to be refused (its description opening `retired`) is skipped. The set is compared, not the spelling: the check that found `verify --install`, `stale --quiet`, `init --force` and two `telemetry` subverbs missing | `spec:§6.2`, `#395` |
 | TC-SCAF-66 | `E-SCAFFOLD / the adoption skill's bookkeeping commit` | contract | unit | the skill's keeper-staging `git add` line stages exactly the `.gitkeep` of each root `init` seeds, no other keeper under the instance, and the prose before it names each root | spec:§9, `#459` |
+| TC-SCAF-67 | the adoption fragment's plugin-free SessionStart hook × an older schema | contract | cli | `prime` refused `needs-migration` → the hook prints the refusal after `strk: ` in the state's place without running `load`; on a fresh clone of an older dump, `load`'s line then the refusal; never the state-unavailable line | spec:§9, spec:§8.6 |
 
 ### 5.8 TC-PAIR — the derived pair (the reference §7.8)
 
@@ -4240,10 +4256,10 @@ reference to a payload struct — `T-8`, pinned once below and never resolved.
 
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
-| TC-OBS-01 | this reference §9 / `prime` | contract | cli | `prime --json` on a seeded tracker → the payload carries exactly the fourteen named fields, `migrated` excepted per TC-OBS-03 | spec:§11.1 |
+| TC-OBS-01 | this reference §9 / `prime` | contract | cli | `prime --json` on a seeded tracker → the payload carries exactly the fourteen named fields and no `migrated` field | spec:§11.1 |
 | TC-OBS-02 | this reference §9 / `prime` | contract | cli | field-order pin 1: `instance` is the **first** field of the payload, immediately before `epics_active[]` | spec:§11.1 |
 | TC-OBS-03 | this reference §9 / `prime` | contract | cli | field-order pin 2: `notices[]` sits immediately after `sprint_goals[]` and immediately before `totals{}` | spec:§11.1 |
-| TC-OBS-04 | this reference §9 / `prime` | contract | cli | `migrated` is **absent** on an invocation that did not migrate and **present** on the one that did | spec:§11.1, §8.6 |
+| TC-OBS-04 | this reference §9 / `prime` | contract | cli | `migrated` is **absent** on every invocation: `prime` never migrates, and an older schema refuses it `needs-migration` | spec:§11.1, §8.6 |
 | TC-OBS-05 | this reference §9 / `prime` | char | cli | the order of every field other than the two pinned adjacencies is stated by struct reference only — pin the emitted order so drift is detectable | T-8 |
 | TC-OBS-06 | this reference §9 / `prime` | contract | cli | cap boundary: exactly `prime_cap` (default 20) backlog rows → all 20 returned; `totals{}` reads 20 | spec:§11.1 |
 | TC-OBS-07 | this reference §9 / `prime` | contract | cli | cap boundary + 1: 21 backlog rows → 20 returned, `totals{}` reads **21** — the list is a capped sample, the total is authoritative | spec:§11.1 |
@@ -4401,7 +4417,7 @@ cases assert determinism and diff shape.
 | TC-OBS-66 | this reference §9 / `dump [--stdout]` and the tracked dump | char | cli | whether `dump` also rewrites `STATE.md` is unstated (the hook invokes `dump` and `state` separately) — pin `STATE.md`'s mtime and content across a bare `dump` as untouched, `dump` writing `dump.sql` and its sidecar alone | SS-27, audit:first-pass §4 |
 | TC-OBS-67 | this reference §9 / the migration's stderr notice | contract | cli | an invocation that migrates prints `vK→vN` to **stderr**; one that does not prints nothing | spec:§8.6 |
 | TC-OBS-68 | this reference §9 / the migration's stderr notice | contract | cli | **no output-limiting flag suppresses it**: the notice still appears under `--json` and under `--quiet` | spec:§8.6 |
-| TC-OBS-69 | this reference §9 / the migration's stderr notice | contract | cli | `prime`'s `migrated` field and the stderr notice report the same migration on the same invocation | spec:§8.6, §11.1 |
+| TC-OBS-69 | this reference §9 / the migration's stderr notice | contract | cli | `migrate`'s stdout line and the stderr notice report the same migration on the same invocation | spec:§8.6 |
 | TC-OBS-70 | this reference §9 / the post-commit hook's sidecar comparison | contract | cli | a commit carrying a stale `dump.sql` → the post-commit hook warns on the blob/sidecar mismatch — the only in-repo trace a `git commit -n` bypass leaves | spec:§9 |
 | TC-OBS-71 | this reference §9 / the post-commit hook's sidecar comparison | contract | cli | warn-only: the comparison never fails a commit, the commit having already happened — exit 0 with the warning present | spec:§9 |
 | TC-OBS-72 | this reference §9 / `git log -p .selftracked/dump.sql` | contract | cli | a fresh clone → `git log -p .selftracked/dump.sql` reproduces every state change in git's own ordering, with no local database present | spec:§12 |
@@ -4433,6 +4449,7 @@ cases assert determinism and diff shape.
 | TC-OBS-174 | this reference §16 / `make gates` — the schema-fence step | contract | cli | the step **fails closed and names what it does not compare**: an absent heading, a heading occurring twice, a section holding no `sql` block, a fence never closed inside the section and each of the two files missing in turn are each a separate named failure at a non-zero exit; every run, green or red, prints that comments are not compared | spec:§16, `#345` |
 | TC-OBS-175 | this reference §9 / `verify` — R18's instruction-host section | contract | unit | `adopt.instruction_host = agents_md` and `AGENTS.md` opening with a UTF-8 byte-order mark then `# selftracked` → R18 green; the mark before a later line's heading → R18 red; a red finding names an accepted heading form, `## selftracked` | spec:§7 (R18), `#458` |
 | TC-OBS-176 | this reference §9 / `verify` — R18's instruction-host homes | contract | unit | every home R18 reads for a recorded instruction host (`CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `.claude/rules/selftracked.md`) is spelled in the adoption skill's stage 6, and every value naming a file is recorded there | spec:§7 (R18), spec:§9, `#319` |
+| TC-OBS-177 | this reference §9 / the SessionStart script | contract | cli | a fresh clone of an older dump → the script's `load` builds the database, the next `prime` is refused `needs-migration` → the script prints `load`'s line and the refusal after `strk: ` in the state's place, and not the state-unavailable line | spec:§11.1, spec:§8.6 |
 
 ### 8.5 TC-OBS — the reading rules (the reference §9.1)
 
@@ -4459,7 +4476,7 @@ CLI also accepts), `epic:SLUG`, `SLUG/SID`.
 | TC-OBS-83 | this reference §9.1 / Note, verdict, reason and DoD text never ride in `prime` | contract | cli | a task with a note, a story with a DoD and a blocked story with a reason → none of those strings appears in `prime`'s payload; each is reachable via `show`/`log` | spec:§11.1 |
 | TC-OBS-84 | this reference §9.1 / JSON renders tasks as `"#14"` | contract | cli | JSON output renders a task id as the string `"#14"`; the CLI accepts `14`, `#14`, `epic:SLUG` and `SLUG/SID` as refs, an unquoted `#` starting a shell comment | spec:§4 |
 | TC-OBS-85 | this reference §9.1 / `prime` is read-only except for creating the salt | contract | cli | `prime` on a tracker with no salt → the salt is created and nothing else is written; the verb's own body is otherwise read-only | spec:§6.1, §11.1 |
-| TC-OBS-86 | this reference §9.1 / `prime` is read-only except for creating the salt | contract | cli | the version gate escalates ahead of the body: a read verb against an older `user_version` migrates, then runs its body `query_only` | spec:§6.1, §8.6 |
+| TC-OBS-86 | this reference §9.1 / `prime` is read-only except for creating the salt | contract | cli | the version gate runs ahead of the body: a read verb against an older `user_version` is refused `needs-migration` and its body does not run | spec:§6.1, §8.6 |
 | TC-OBS-87 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | unit | fixed corpus of planted rows (no clock, no git object) built into a fresh database → serialize twice in ONE process → byte-equal; catches per-call iteration order | spec:§8.1, spec:§16 |
 | TC-OBS-88 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | unit | the same corpus built by TWO fresh processes, each into its own database → the two dumps' digests agree with each other and with the spawning process's; catches per-process randomness one process cannot observe | spec:§8.1, spec:§16 |
 | TC-OBS-89 | this reference §9 / `dump [--stdout]` and the tracked dump | contract | unit | the same dump → no carriage return anywhere and a trailing newline; §8.1 fixes LF on every platform | spec:§8.1, spec:§16 |
@@ -4736,22 +4753,22 @@ producers that carry it.
 
 | id | target | class | vehicle | case | cites |
 |---|---|---|---|---|---|
-| TC-MIG-01 | this reference §10 / schema migration (automatic, §8.6) × Bypasses | contract | unit | rows in terminal statuses hydrated into the DDL(N) build → no transition matrix is consulted (the hydration path is INSERT-based), rebuild succeeds | spec:§8.5, §8.6 |
-| TC-MIG-02 | this reference §10 / schema migration (automatic, §8.6) × Can produce | contract | unit | migration from version 1 to a synthetic version 2 → the renamed file is a database at DDL(2) carrying every hydrated row | spec:§8.6 |
-| TC-MIG-03 | this reference §10 / schema migration (automatic, §8.6) × Compensating control | contract | unit | hydration sourced from the live DB → rows emitted in serializer PK order → the INSERT-firing gates pass | spec:§8.6 |
-| TC-MIG-04 | this reference §10 / schema migration (automatic, §8.6) × Compensating control | contract | unit | hydration sourced from an old dump through the versioned whitelist (the fresh-clone path where the tracked dump sits below N) → same gates, rebuild succeeds | spec:§8.6 |
-| TC-MIG-05 | this reference §10 / schema migration (automatic, §8.6) × Compensating control | contract | unit | transform emitting rows out of serializer PK order → the rebuild aborts on the INSERT-firing gate | spec:§8.6 |
-| TC-MIG-06 | this reference §10 / schema migration (automatic, §8.6) × Compensating control | contract | unit | transform renumbering worklog rows and leaving a gap in one epic's `seq` → rebuild aborts on `worklog_seq_contiguous` | spec:§8.6 |
-| TC-MIG-07 | this reference §10 / schema migration (automatic, §8.6) × Compensating control | contract | unit | transform splitting one worklog row into two with each epic's `seq` re-emitted contiguously → rebuild passes | spec:§8.6 |
-| TC-MIG-08 | this reference §10 / schema migration (automatic, §8.6) × Compensating control | contract | unit | hydrated build failing Stage-0 → abort before the atomic rename, the original database untouched | spec:§8.5, §8.6 |
-| TC-MIG-09 | this reference §10 / schema migration (automatic, §8.6) × Compensating control | contract | unit | hydrated build carrying a boundary forgery R6–R9 catches → abort before the rename | spec:§8.5, §8.6 |
-| TC-MIG-10 | this reference §10 / schema migration (automatic, §8.6) × Compensating control | contract | unit | hydrated build carrying a trail-less terminal state R12 catches → abort before the rename | spec:§8.5, §8.6 |
-| TC-MIG-11 | this reference §10 / schema migration (automatic, §8.6) × Compensating control | char | unit | hydrated build carrying both a malformed correction row (R4) and an R10 violation → pin which of the two, if either, the pre-rename battery catches, for the migration and for `load` step 6 alike | T-17 |
-| TC-MIG-12 | this reference §10 / schema migration (automatic, §8.6) × the §16 golden corpus | contract | cli | each frozen historical dump (v1 and v2) loads under ITS OWN grammar, migrates through the chain, passes full `verify`, and re-serializes **byte-equal to its frozen expected dump at this binary's version** — the expected output being frozen too is what makes the byte-determinism claim checkable rather than self-referential, a test comparing a re-serialization against its own asserting nothing. A second serialization of the same database is the same bytes | spec:§8.6, spec:§16; #232 |
-| TC-MIG-13 | this reference §10 / schema migration (automatic, §8.6) × transform output order | contract | unit | `T_1` lands the six `adopt.*` rows in `meta`'s **key order** and not appended: the serializer orders that table by `key` and `adopt.binary_channel` sorts ahead of `events_archived_through`, while `meta` carries no INSERT-firing gate — so a naive append does not abort the rebuild, it produces a database whose next dump differs from the golden one for a reason no gate would explain | spec:§8.6; #232, #169 |
-| TC-MIG-14 | this reference §10 / schema migration (automatic, §8.6) × commutativity | contract | unit | migrating via the live database and via the dump reach the same bytes, and both reach the frozen expected dump — asserted at `events_archived_through = 0`, the only v0 state (D7 revisits). Run per corpus version, the live-database source is materialized from that version's FROZEN DDL plus the frozen dump's own rows, with no transform run before hydration, and the case guards that (the source's `schema_version` row and the absence of what that version's transform introduces — `T_1`'s `adopt.*` rows, `T_2`'s `story_artifacts` table — are asserted): a source built by migrating first would leave both sides of the comparison descended from one transformed corpus | spec:§8.6, spec:§16; #232 |
-| TC-MIG-15 | this reference §10 / schema migration (automatic, §8.6) × forward-only | contract | unit | the corpus's refusal leg: a header-only dump declaring one version PAST this binary is refused forward-only before any data is read — the parser resolves the version first, so the absent DDL block never gets a say | spec:§8.6, spec:§16 |
-| TC-MIG-16 | this reference §10 / schema migration (automatic, §8.6) × `T_2` | contract | unit | `T_2` on one row per table: `tasks` gains `story` NULL right after `epic`; `epic_criteria` gains `commits` empty in last position; a story row loses `consumes`/`produces`, a non-empty pair folded into `dod` as `inputs: C; outputs: P` — an empty half omitted with its label, both empty leaving `dod` as it was, a non-empty `dod` keeping its text with the line appended behind ` --- ` — and nothing parsed into `story_artifacts`; a row of the wrong width in any of the three tables, or a non-text `dod`/`consumes`/`produces`, is refused rather than reshaped | spec:§8.6, `#292` |
+| TC-MIG-01 | this reference §10 / schema migration (`migrate`, §8.6) × Bypasses | contract | unit | rows in terminal statuses hydrated into the DDL(N) build → no transition matrix is consulted (the hydration path is INSERT-based), rebuild succeeds | spec:§8.5, §8.6 |
+| TC-MIG-02 | this reference §10 / schema migration (`migrate`, §8.6) × Can produce | contract | unit | migration from version 1 to a synthetic version 2 → the renamed file is a database at DDL(2) carrying every hydrated row | spec:§8.6 |
+| TC-MIG-03 | this reference §10 / schema migration (`migrate`, §8.6) × Compensating control | contract | unit | hydration sourced from the live DB → rows emitted in serializer PK order → the INSERT-firing gates pass | spec:§8.6 |
+| TC-MIG-04 | this reference §10 / schema migration (`migrate`, §8.6) × Compensating control | contract | unit | hydration sourced from an old dump through the versioned whitelist (the fresh-clone path where the tracked dump sits below N) → same gates, rebuild succeeds | spec:§8.6 |
+| TC-MIG-05 | this reference §10 / schema migration (`migrate`, §8.6) × Compensating control | contract | unit | transform emitting rows out of serializer PK order → the rebuild aborts on the INSERT-firing gate | spec:§8.6 |
+| TC-MIG-06 | this reference §10 / schema migration (`migrate`, §8.6) × Compensating control | contract | unit | transform renumbering worklog rows and leaving a gap in one epic's `seq` → rebuild aborts on `worklog_seq_contiguous` | spec:§8.6 |
+| TC-MIG-07 | this reference §10 / schema migration (`migrate`, §8.6) × Compensating control | contract | unit | transform splitting one worklog row into two with each epic's `seq` re-emitted contiguously → rebuild passes | spec:§8.6 |
+| TC-MIG-08 | this reference §10 / schema migration (`migrate`, §8.6) × Compensating control | contract | unit | hydrated build failing Stage-0 → abort before the atomic rename, the original database untouched | spec:§8.5, §8.6 |
+| TC-MIG-09 | this reference §10 / schema migration (`migrate`, §8.6) × Compensating control | contract | unit | hydrated build carrying a boundary forgery R6–R9 catches → abort before the rename | spec:§8.5, §8.6 |
+| TC-MIG-10 | this reference §10 / schema migration (`migrate`, §8.6) × Compensating control | contract | unit | hydrated build carrying a trail-less terminal state R12 catches → abort before the rename | spec:§8.5, §8.6 |
+| TC-MIG-11 | this reference §10 / schema migration (`migrate`, §8.6) × Compensating control | char | unit | hydrated build carrying both a malformed correction row (R4) and an R10 violation → pin which of the two, if either, the pre-rename battery catches, for the migration and for `load` step 6 alike | T-17 |
+| TC-MIG-12 | this reference §10 / schema migration (`migrate`, §8.6) × the §16 golden corpus | contract | cli | each frozen historical dump (v1 and v2) loads under ITS OWN grammar, migrates through the chain, passes full `verify`, and re-serializes **byte-equal to its frozen expected dump at this binary's version** — the expected output being frozen too is what makes the byte-determinism claim checkable rather than self-referential, a test comparing a re-serialization against its own asserting nothing. A second serialization of the same database is the same bytes | spec:§8.6, spec:§16; #232 |
+| TC-MIG-13 | this reference §10 / schema migration (`migrate`, §8.6) × transform output order | contract | unit | `T_1` lands the six `adopt.*` rows in `meta`'s **key order** and not appended: the serializer orders that table by `key` and `adopt.binary_channel` sorts ahead of `events_archived_through`, while `meta` carries no INSERT-firing gate — so a naive append does not abort the rebuild, it produces a database whose next dump differs from the golden one for a reason no gate would explain | spec:§8.6; #232, #169 |
+| TC-MIG-14 | this reference §10 / schema migration (`migrate`, §8.6) × commutativity | contract | unit | migrating via the live database and via the dump reach the same bytes, and both reach the frozen expected dump — asserted at `events_archived_through = 0`, the only v0 state (D7 revisits). Run per corpus version, the live-database source is materialized from that version's FROZEN DDL plus the frozen dump's own rows, with no transform run before hydration, and the case guards that (the source's `schema_version` row and the absence of what that version's transform introduces — `T_1`'s `adopt.*` rows, `T_2`'s `story_artifacts` table — are asserted): a source built by migrating first would leave both sides of the comparison descended from one transformed corpus | spec:§8.6, spec:§16; #232 |
+| TC-MIG-15 | this reference §10 / schema migration (`migrate`, §8.6) × forward-only | contract | unit | the corpus's refusal leg: a header-only dump declaring one version PAST this binary is refused forward-only before any data is read — the parser resolves the version first, so the absent DDL block never gets a say | spec:§8.6, spec:§16 |
+| TC-MIG-16 | this reference §10 / schema migration (`migrate`, §8.6) × `T_2` | contract | unit | `T_2` on one row per table: `tasks` gains `story` NULL right after `epic`; `epic_criteria` gains `commits` empty in last position; a story row loses `consumes`/`produces`, a non-empty pair folded into `dod` as `inputs: C; outputs: P` — an empty half omitted with its label, both empty leaving `dod` as it was, a non-empty `dod` keeping its text with the line appended behind ` --- ` — and nothing parsed into `story_artifacts`; a row of the wrong width in any of the three tables, or a non-text `dod`/`consumes`/`produces`, is refused rather than reshaped | spec:§8.6, `#292` |
 
 
 ## 10. Regression cases — the adjudicated defects
@@ -4887,10 +4904,10 @@ cell-address form for the `target` column, and no other row may take it.
 | TC-SW-03 | E-SIDECAR / absent × write verb, then `init --force` | contract | cli | delete `.selftracked/dump.hash` → a write verb refuses outright (the first pre-comparison arm) → `init --force` regenerates the derived pair and sidecar from the read-only DB → the write verb succeeds | spec:§8.4 (rev 3.56), spec:§9 (rev 3.47) |
 | TC-SW-04 | E-SIDECAR / tracked dump absent × write verb | contract | cli | delete tracked `dump.sql` with the sidecar present → the write verb's refusal is the second pre-comparison arm's own message, distinct from TC-SW-03's | spec:§8.4 (rev 3.56) |
 | TC-SW-05 | E-SIDECAR / pulled-dump-is-good recovery, then the skip marker | contract | cli | diverged state with a skip marker pending → `load --force` (the pulled-dump-is-good recovery) → the database is rebuilt and the marker is converted into its `gate-skip` events row; plain `load`'s behaviour in this state is pinned by TC-SKIP-10 and TC-PAIR-32, not asserted here | spec:§6.2, §7 R15, §8.4 |
-| TC-SW-06 | E-DB / behind × any verb, then the same verb again | contract | cli | open a v(N−1) database → any verb migrates first (stderr `vK→vN`, `prime.migrated` present) → the same verb re-run migrates nothing and prints no notice | spec:§8.6, §11.1 |
+| TC-SW-06 | E-DB / behind × any verb, then the same verb again | contract | cli | open a v(N−1) database → any verb but `migrate` is refused `needs-migration` → `migrate` migrates (stderr `vK→vN`, its stdout line) → `migrate` re-run reports nothing to migrate and prints no notice, and the first verb now runs | spec:§8.6, §11.1 |
 | TC-SW-07 | E-DB / negative-marked × verb, then `load --force` | contract | cli | a `-K`-marked database → any verb refuses exit 2, retryable, naming `load --force` → `load --force` rebuilds → the verb succeeds | spec:§8.6 |
 | TC-SW-08 | E-DB / the gate's (ii) comparison against the mark | char | unit | a `-K` mark is arithmetically older than N: pin that the gate refuses rather than migrating — the step §8.6 implies and never writes | T-15 |
-| TC-SW-09 | E-DB / two read verbs race the migration | contract | prop | two same-machine read verbs on a behind database → the loser blocks on the lock, re-checks `user_version` on its own handle, proceeds read-only without a second migration | spec:§8.6 |
+| TC-SW-09 | E-DB / two `migrate` runs race the migration | contract | prop | two same-machine `migrate` runs on a behind database → the loser blocks on the lock, re-checks `user_version` on its own handle, reports nothing left to migrate without a second migration | spec:§8.6 |
 | TC-SW-10 | E-DB / a write verb loses the same race | char | prop | two same-machine verbs, one a write verb, contending on the gate lock with no migration pending — the one interleaving reachable in this build → pin that the loser blocks, re-checks `user_version` on its own handle and proceeds into its own body; the migration-race interleaving itself is unreachable in a shipped binary (one compiled schema version, empty transform registry) and its loser outcomes are pinned at the gate function by TC-DB-31 | SS-55, `audit:second-pass §3` |
 | TC-SW-11 | E-SKIP / pending × next write verb | contract | cli | `STRK_SKIP=1 git commit` writes the marker → the next write verb converts it into a `gate-skip` events row and removes the file → `verify` reports nothing pending | spec:§7 R15, §9 |
 | TC-SW-12 | E-SKIP / the two traceless bypasses | contract | cli | `git commit -n` (whole chain skipped) and a commit with the binary absent (first-branch exit 0) → no marker, no `gate-skip` event — the absence asserted by events count before/after | spec:§9; the reference §7.5 |
@@ -4952,21 +4969,21 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 113: **1949 cases** across 29 section prefixes —
-`contract` 1720, `char` 175, `regression` 54, and no `pending` row left.
+As of revision 114: **1956 cases** across 29 section prefixes —
+`contract` 1727, `char` 175, `regression` 54, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
 | TC-EPIC | 179 | TC-SALT | 19 |
-| TC-CRIT | 93 | TC-DB | 78 |
+| TC-CRIT | 93 | TC-DB | 82 |
 | TC-STORY | 121 | TC-SIDE | 55 |
 | TC-WLOG | 59 | TC-SKIP | 23 |
-| TC-TASK | 212 | TC-HOOKS | 60 |
-| TC-TLINK | 46 | TC-SCAF | 66 |
+| TC-TASK | 212 | TC-HOOKS | 61 |
+| TC-TLINK | 46 | TC-SCAF | 67 |
 | TC-ART | 57 | TC-PAIR | 58 |
 | TC-ALINK | 24 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
-| TC-META | 63 | TC-OBS | 176 |
+| TC-META | 63 | TC-OBS | 177 |
 | TC-EVENT | 50 | TC-IMP | 132 |
 | TC-SEQ | 14 | TC-LOAD | 40 |
 | TC-INST | 33 | TC-MIG | 16 |

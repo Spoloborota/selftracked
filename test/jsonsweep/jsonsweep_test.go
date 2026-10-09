@@ -141,6 +141,7 @@ func scriptSteps() []step {
 		{covers: "uninstall", args: []string{"uninstall", "--dry-run"}},
 		{covers: "verify", args: []string{"verify"}},
 		{covers: "dump", args: []string{"dump"}},
+		{covers: "migrate", args: []string{"migrate"}},
 
 		// The batch and instance doors. `import` runs before `load` so the
 		// tracked dump it regenerates is the one `load --force` reads back.

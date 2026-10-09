@@ -62,7 +62,7 @@ import sys; p = sys.argv[1]; s = open(p).read(); w = "  deferred=1\n"; assert w 
 PY
 expect_red "a session script that drops the rule when it defers" "must print the rule alone"
 fresh; python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'
-import sys; p = sys.argv[1]; s = open(p).read(); w = "state=$(strk prime 2>&1) || state=\nif"; assert w in s; open(p, "w").write(s.replace(w, "state=$(strk prime 2>/dev/null) || state=\nif"))
+import sys; p = sys.argv[1]; s = open(p).read(); w = "state=$(strk prime 2>&1) || { needs_migration \"$state\"; state=; }\nif"; assert w in s; open(p, "w").write(s.replace(w, "state=$(strk prime 2>/dev/null) || { needs_migration \"$state\"; state=; }\nif"))
 PY
 expect_red "a session script that discards strk's stderr" "print strk's stderr with the state"
 fresh; python3 - "$tmp/t/plugin/scripts/session-start.sh" <<'PY'

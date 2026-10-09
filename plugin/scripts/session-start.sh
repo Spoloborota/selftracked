@@ -165,19 +165,29 @@ fi
 # --- 7. The state: prime, or load then prime on a fresh clone -----------
 # When what was printed above plus the state would pass the harness limit,
 # a pointer and the head of the state's first line beat a cut digest.
-# strk's stderr is joined to the state (section 8.6): the migration and
-# re-dump notices go there, and a hook that discarded them made a session
-# start's schema migration invisible. A failed prime contributes nothing; a
-# failed load's stderr — the refusal of a newer dump names the release to
-# upgrade to — is printed after "strk: " ahead of the state-unavailable
-# line, so the coded error object never opens a line of its own.
+# strk's stderr is joined to the state (section 8.6), so its notices reach
+# the session. A prime refused needs-migration is printed in the state's
+# place, after "strk: " and the line load printed when there was one: load
+# would only rebuild the same older schema, and strk migrate is the one
+# verb that moves it (section 8.6). Any other failed prime contributes
+# nothing; a failed load's stderr — the refusal of a newer dump names the
+# release to upgrade to — is printed after "strk: " ahead of the
+# state-unavailable line, so the coded error object never opens a line of
+# its own.
 nl='
 '
 refused=
-state=$(strk prime 2>&1) || state=
+needs_migration() {
+  case $1 in *'"needs-migration"'*)
+    [ -z "${2:-}" ] || printf '%s\n' "$2"
+    printf 'strk: %s\n' "$1"
+    exit 0 ;;
+  esac
+}
+state=$(strk prime 2>&1) || { needs_migration "$state"; state=; }
 if [ -z "$state" ]; then
   if loaded=$(strk load 2>&1 >/dev/null); then
-    state=$(strk prime 2>&1) || state=
+    state=$(strk prime 2>&1) || { needs_migration "$state" "$loaded"; state=; }
     if [ -n "$state" ] && [ -n "$loaded" ]; then
       state=$loaded${nl}$state
     fi

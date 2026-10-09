@@ -296,9 +296,13 @@ case ${1:-} in
   --version) echo "strk $(cat "$f/version")" ;;
   prime) printf '%s\n' "${STRK_CALLER:-}" > "$f/caller"
     if [ -e "$f/primefail" ] && [ ! -e "$f/loaded" ]; then exit 1; fi
-    [ -e "$f/notice" ] && echo "strk: schema v3 re-dump completed" >&2
+    if [ -e "$f/needsmig" ] || { [ -e "$f/needsmig-loaded" ] && [ -e "$f/loaded" ]; }; then
+      echo '{"error":{"code":"needs-migration","message":"the database is schema v2","hint":"strk migrate"}}' >&2
+      exit 2
+    fi
+    [ -e "$f/notice" ] && echo "strk: a stderr notice" >&2
     cat "$f/state" ;;
-  load) [ -e "$f/notice" ] && echo "strk: schema migrated v2→v3" >&2
+  load) [ -e "$f/notice" ] && echo "strk: built the database at schema v3 from the v2 tracked dump" >&2
     : > "$f/loaded" ;;
   telemetry) cat > "$f/telemetry.in"; echo telemetry-out ;;
 esac
@@ -322,7 +326,7 @@ o=$(session_out "$gt/repo")
 # the state's own first line still follows it.
 : > "$f/notice"
 o=$(session_out "$gt/repo")
-[ "$o" = "$(rule_text; printf 'strk: schema v3 re-dump completed\nstate-line-1\nstate-line-2\n'; echo x0)" ] || red "session-start must print strk's stderr with the state; got: $(printf '%s' "$o" | tail -n 4 | head -c 400)"
+[ "$o" = "$(rule_text; printf 'strk: a stderr notice\nstate-line-1\nstate-line-2\n'; echo x0)" ] || red "session-start must print strk's stderr with the state; got: $(printf '%s' "$o" | tail -n 4 | head -c 400)"
 rm -f "$f/notice"
 awk 'BEGIN { print "big-head"; for (i = 0; i < 200; i++) print "0123456789012345678901234567890123456789012345678" }' > "$f/state"
 o=$(session_out "$gt/repo")
@@ -367,12 +371,34 @@ printf 'state-line-1\nstate-line-2\n' > "$f/state"
 : > "$f/primefail"; rm -f "$f/loaded"
 o=$(session_out "$gt/repo")
 [ "$o" = "$exp_main" ] && [ -e "$f/loaded" ] || red "session-start must run strk load, then strk prime again, when the first prime fails; got: $(printf '%s' "$o" | tail -n 3 | head -c 400)"
-# On that fresh-clone path load's stderr (the migration notice) comes first,
+# On that fresh-clone path load's stderr (the build notice) comes first,
 # then prime's, then the state (section 8.6).
 : > "$f/primefail"; : > "$f/notice"; rm -f "$f/loaded"
 o=$(session_out "$gt/repo")
-[ "$o" = "$(rule_text; printf 'strk: schema migrated v2→v3\nstrk: schema v3 re-dump completed\nstate-line-1\nstate-line-2\n'; echo x0)" ] || red "session-start must print load's stderr, then prime's, then the state on a fresh clone; got: $(printf '%s' "$o" | tail -n 5 | head -c 400)"
-rm -f "$f/primefail" "$f/loaded" "$f/notice"
+[ "$o" = "$(rule_text; printf 'strk: built the database at schema v3 from the v2 tracked dump\nstrk: a stderr notice\nstate-line-1\nstate-line-2\n'; echo x0)" ] || red "session-start must print load's stderr, then prime's, then the state on a fresh clone; got: $(printf '%s' "$o" | tail -n 5 | head -c 400)"
+# A prime refused needs-migration (section 8.6, amendment
+# a-schema-bump-is-an-explicit-act) is printed after "strk: " in the
+# state's place, and load does not run; on the fresh-clone path load's line
+# comes first.
+rm -f "$f/primefail" "$f/notice" "$f/loaded"; : > "$f/needsmig"
+refusal='strk: {"error":{"code":"needs-migration","message":"the database is schema v2","hint":"strk migrate"}}'
+o=$(session_out "$gt/repo")
+[ "$o" = "$(rule_text; printf '%s\n' "$refusal"; echo x0)" ] && [ ! -e "$f/loaded" ] || red "session-start must print a needs-migration refusal in the state's place and not run load; got: $(printf '%s' "$o" | tail -n 3 | head -c 400)"
+: > "$f/primefail"; : > "$f/notice"; : > "$f/needsmig-loaded"; rm -f "$f/needsmig" "$f/loaded"
+o=$(session_out "$gt/repo")
+[ "$o" = "$(rule_text; echo 'strk: built the database at schema v3 from the v2 tracked dump'; printf '%s\n' "$refusal"; echo x0)" ] || red "session-start must print load's line, then the needs-migration refusal, on a fresh clone of an older dump; got: $(printf '%s' "$o" | tail -n 3 | head -c 400)"
+rm -f "$f/primefail" "$f/loaded" "$f/notice" "$f/needsmig-loaded"
+# The plugin-free hook of the adoption fragment (section 9 stage 7) prints the
+# same refusal in the state's place, on both prime positions.
+frag_cmd=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["hooks"]["SessionStart"][0]["hooks"][0]["command"])' "$root/plugin/skills/init-tracker/settings-fragment.json")
+frag_out() { (cd "$gt/repo" && PATH=$gt/bin:/usr/bin:/bin /bin/sh -c "$frag_cmd" 2>/dev/null) | tail -n 2; }
+: > "$f/needsmig"
+o=$(frag_out)
+[ "$o" = "$refusal" ] && [ ! -e "$f/loaded" ] || red "the fragment's hook must print a needs-migration refusal in the state's place and not run load; got: $(printf '%s' "$o" | head -c 400)"
+rm -f "$f/needsmig"; : > "$f/primefail"; : > "$f/notice"; : > "$f/needsmig-loaded"
+o=$(frag_out)
+[ "$o" = "$(echo 'strk: built the database at schema v3 from the v2 tracked dump'; printf '%s\n' "$refusal")" ] || red "the fragment's hook must print load's line, then the needs-migration refusal, on a fresh clone of an older dump; got: $(printf '%s' "$o" | head -c 400)"
+rm -f "$f/primefail" "$f/loaded" "$f/notice" "$f/needsmig-loaded"
 mv "$f/hooks" "$f/hooks.off"
 o=$(session_out "$gt/repo")
 case $o in "strk: WARNING git hooks are NOT active in this clone"*"state-line-2"*x0) ;; *) red "session-start must print the hooks warning first where no active pre-commit hook is found; got: $(printf '%s' "$o" | head -c 200)" ;; esac

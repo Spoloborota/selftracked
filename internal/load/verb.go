@@ -224,8 +224,8 @@ func refuseUnforcedReplace(dbPath string, exists, force bool) error {
 // migrates through the same transform chain the live-DB path runs, and
 // builds at the current version. The tracked dump file is deliberately
 // NOT rewritten here — load's sidecar records the bytes it loaded, which
-// leaves exactly the §8.4 branch-(5) state, and the next gated verb
-// re-dumps.
+// leaves exactly the §8.4 branch-(5) state, which every verb but
+// `migrate` refuses until `migrate` re-dumps.
 func parseAndMigrate(e *cli.Env, text []byte) (*Dump, error) {
 	parsed, err := Parse(text)
 	if err != nil {
@@ -248,8 +248,32 @@ func parseAndMigrate(e *cli.Env, text []byte) (*Dump, error) {
 	if err != nil {
 		return nil, classifyRefusal(err)
 	}
-	_, _ = fmt.Fprintf(e.Stderr, "strk: schema migrated v%d→v%d\n", from, current)
+	// The database is built at the current version and the tracked dump
+	// stays as committed: only `migrate` rewrites it, and every other verb
+	// refuses the state this leaves until it has (amendment
+	// a-schema-bump-is-an-explicit-act).
+	_, _ = fmt.Fprintf(e.Stderr,
+		"strk: built the database at schema v%d from the v%d tracked dump — strk migrate re-dumps the dump at v%d\n",
+		current, from, current)
 	return parsed, nil
+}
+
+// BuildFromTracked is `migrate`'s source where there is no database: the
+// tracked dump built into a fresh database exactly as `load` builds it,
+// sidecar included, so the gate then finds §8.4's branch-(5) state and
+// re-dumps (amendment a-schema-bump-is-an-explicit-act). It refuses as
+// `load` does when there is no dump to build from.
+func BuildFromTracked(e *cli.Env) error {
+	dir := instanceDir
+	text, err := readTrackedDump(filepath.Join(dir, dumpFile))
+	if err != nil {
+		return err
+	}
+	parsed, err := parseAndMigrate(e, text)
+	if err != nil {
+		return err
+	}
+	return land(context.Background(), e, dir, filepath.Join(dir, dbFile), text, parsed, false)
 }
 
 // errNeedsNewerBinary marks the refusal of a dump newer than this binary,

@@ -43,6 +43,10 @@ const (
 	// codeInterrupted marks the persisted migration sentinel: a writer
 	// crashed between its commit and its rename, or is completing now.
 	codeInterrupted = "migration-interrupted"
+	// codeNeedsMigration marks an older schema met by any verb but
+	// `migrate` (amendment a-schema-bump-is-an-explicit-act): only
+	// `migrate` rewrites the shared dump for a schema.
+	codeNeedsMigration = "needs-migration"
 )
 
 // currentVersion is the binary's compiled-in schema version. A variable
@@ -56,21 +60,48 @@ var currentVersion = schema.Version
 // five real seconds.
 var busyTimeoutMS = 5000
 
-// Mode selects the two per-verb exemptions §8.6 names: prime surfaces a
+// Mode selects the per-verb exemptions §8.6 names: prime surfaces a
 // newer-than-binary dump non-fatally instead of refusing (§11.1), and
-// load skips comparison (ii) — "(i), then rebuild".
+// load skips comparison (ii) — "(i), then rebuild". Migrate is `migrate`'s
+// own mode: the one caller that migrates or re-dumps an older schema
+// instead of refusing it (amendment a-schema-bump-is-an-explicit-act).
 type Mode struct {
 	SkipNewerRefusal bool
 	SkipMigration    bool
+	Migrate          bool
 }
 
-// Result reports what the gate did: a migration (Migrated, From→To), a
-// branch-(5) re-dump heal (Healed, To), or nothing (the zero value — the
-// common case).
+// Result reports what the gate did: a migration (Migrated, From→To, and
+// Redumped when the §8.4 check let the re-dump run), a branch-(5) re-dump
+// (Healed, To), or nothing (the zero value — the common case).
 type Result struct {
 	From, To int
 	Migrated bool
+	Redumped bool
 	Healed   bool
+}
+
+// consequence is the team consequence of a schema bump (§8.6), carried by
+// the needs-migration refusals and by `migrate`'s own line.
+const consequence = "commit the tracked dump it rewrites on its own, " +
+	"and every teammate needs this strk or newer to commit"
+
+// refuseOlderDatabase is the needs-migration refusal of a database behind
+// the binary (amendment a-schema-bump-is-an-explicit-act).
+func refuseOlderDatabase(uv int) error {
+	return refuse(codeNeedsMigration,
+		"the database is schema v%d and this binary compiles v%d — strk migrate migrates it; %s",
+		uv, currentVersion, consequence).WithHint("strk migrate")
+}
+
+// refuseOlderDump is the needs-migration refusal of §8.4's branch-(5)
+// state: a database at N beside a tracked dump at an older version. It
+// names the state and not a cause (§8.6).
+func refuseOlderDump(headerV int) error {
+	return refuse(codeNeedsMigration,
+		"the database is schema v%d but the tracked dump is v%d, as a load of an older dump or a migration "+
+			"cut before its re-dump leaves it — strk migrate re-dumps it; %s",
+		currentVersion, headerV, consequence).WithHint("strk migrate")
 }
 
 func refuse(code, format string, args ...any) *cli.CodedError {
@@ -168,12 +199,15 @@ func Gate(ctx context.Context, dir string, mode Mode) (Result, error) {
 	if err != nil {
 		return Result{}, notADatabaseOr(dir, dbPath, info, err)
 	}
-	return gateDatabase(ctx, dir, dbPath, uv, headerV, headerOK)
+	return gateDatabase(ctx, dir, dbPath, uv, headerV, headerOK, mode.Migrate)
 }
 
 // gateDatabase is comparison (ii): the database's user_version vs the
-// binary's compiled-in version.
-func gateDatabase(ctx context.Context, dir, dbPath string, uv, headerV int, headerOK bool) (Result, error) {
+// binary's compiled-in version. Only `migrate` acts on an older schema;
+// every other verb is refused (amendment a-schema-bump-is-an-explicit-act).
+func gateDatabase(
+	ctx context.Context, dir, dbPath string, uv, headerV int, headerOK, migrate bool,
+) (Result, error) {
 	switch {
 	case uv < 0:
 		// The sentinel a migration writer leaves on the old inode before
@@ -189,18 +223,40 @@ func gateDatabase(ctx context.Context, dir, dbPath string, uv, headerV int, head
 			uv, currentVersion)
 	case uv == currentVersion:
 		// §8.4 branch (5): the dump matches its sidecar but the DB is
-		// ahead of the dump's header — a crash between the migration's
-		// DB swap and its re-dump. Healed by re-running the re-dump.
+		// ahead of the dump's header — a load of an older dump, or a crash
+		// between the migration's DB swap and its re-dump.
 		if headerOK && headerV < uv && sidecarMatchesTracked(dir) {
-			if err := redump(ctx, dir, dbPath); err != nil {
-				return Result{}, err
-			}
-			return Result{Healed: true, To: uv}, nil
+			return redumpOlderDump(ctx, dir, dbPath, headerV, migrate)
 		}
 		return Result{}, nil
 	default: // uv < currentVersion
+		if !migrate {
+			return Result{}, refuseBehind(uv)
+		}
 		return runMigration(ctx, dir, dbPath, uv)
 	}
+}
+
+// redumpOlderDump is branch (5)'s outcome: `migrate` re-dumps, every other
+// verb is refused needs-migration.
+func redumpOlderDump(ctx context.Context, dir, dbPath string, headerV int, migrate bool) (Result, error) {
+	if !migrate {
+		return Result{}, refuseOlderDump(headerV)
+	}
+	if err := redump(ctx, dir, dbPath); err != nil {
+		return Result{}, err
+	}
+	return Result{Healed: true, To: currentVersion}, nil
+}
+
+// refuseBehind is the refusal a database behind the binary meets outside
+// `migrate`: no-transform where no chain starts from it, else
+// needs-migration.
+func refuseBehind(uv int) error {
+	if _, ok := load.Steps[uv]; !ok {
+		return noTransform(uv)
+	}
+	return refuseOlderDatabase(uv)
 }
 
 // runMigration is §8.6's escalation: EXCLUSIVE lock, hydrate the locked
@@ -212,9 +268,7 @@ func gateDatabase(ctx context.Context, dir, dbPath string, uv, headerV int, head
 func runMigration(ctx context.Context, dir, dbPath string, from int) (Result, error) {
 	st, ok := load.Steps[from]
 	if !ok {
-		return Result{}, refuse("no-transform",
-			"the database reports schema v%d and this binary (v%d) carries no transform chain from it — "+
-				"not a selftracked database, or an incompatible build", from, currentVersion)
+		return Result{}, noTransform(from)
 	}
 	// The §8.4 decision is snapshotted BEFORE the swap: afterwards the
 	// old serialization is gone, and a regenerate-and-compare against the
@@ -277,6 +331,14 @@ func runMigration(ctx context.Context, dir, dbPath string, from int) (Result, er
 	return finishMigration(ctx, dir, dbPath, from, divergedBefore)
 }
 
+// noTransform is the migrate arm's floor (§8.6): a user_version no
+// transform chain starts from.
+func noTransform(from int) error {
+	return refuse("no-transform",
+		"the database reports schema v%d and this binary (v%d) carries no transform chain from it — "+
+			"not a selftracked database, or an incompatible build", from, currentVersion)
+}
+
 // finishMigration is the §8.6 tail decision: re-dump only when the
 // pre-migration state showed no external change (§8.4 branch (6)).
 func finishMigration(ctx context.Context, dir, dbPath string, from int, divergedBefore bool) (Result, error) {
@@ -285,7 +347,7 @@ func finishMigration(ctx context.Context, dir, dbPath string, from int, diverged
 			return Result{}, err
 		}
 	}
-	return Result{Migrated: true, From: from, To: currentVersion}, nil
+	return Result{Migrated: true, Redumped: !divergedBefore, From: from, To: currentVersion}, nil
 }
 
 // rebuildCurrent hydrates the locked snapshot, runs the transform chain,

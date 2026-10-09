@@ -29,11 +29,6 @@ type Env struct {
 	// every verb (§6.1: "--json on every verb") and dispatch fills this in
 	// before the verb runs.
 	JSON bool
-	// Migrated carries the version gate's §8.6 outcome ("vK→vN") into the
-	// one verb that reports it in JSON — prime (§11.1). Empty on every
-	// invocation that did not migrate.
-	Migrated string
-
 	// The three carriers §6.1's journal reads at the close of an
 	// invocation. They are the verb's to fill and nothing else's: no verb
 	// reads them, no output depends on them, and a verb that fills none is
