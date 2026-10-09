@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 52, 2026-10-09.
+Revision 53, 2026-10-09.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -947,6 +947,13 @@ Revision 48 said read as of 3.146, are not reopened by this pass. The
 test design (`docs/v0-test-design.md`) gains no journal cases: the
 journal's tests cite §6.1 directly, and a test-design pass is its own
 task.
+
+**Revision 53** follows the amendment `schema-versions-are-not-enumerated`
+(spec revision 3.208, task **#400**): the three passages that named the
+schema versions an archive boundary of 0 and the closed `meta` key set
+hold for, and stopped at 2 while the schema is at 3, now say "every
+schema version so far" and "every version from v2 so far". No card's state machine
+changes, and no `SS-n` or `T-n` id is added, deleted or renumbered.
 
 ## Provenance grammar, section references, and contents
 
@@ -3194,7 +3201,7 @@ the dictionary rows: `SS-48`. R2 in `verify` `spec:§7`.
    via `config`** `spec:§5.1`, `spec:§6.2`.
 4. **Invariants** — (a) new configuration keys arrive only with a schema
    version `spec:§6.2`; (b) `events_archived_through` must be present, a
-   non-negative integer, and **= 0 in schema v1 and v2** — no verb can write it,
+   non-negative integer, and **= 0 in every schema version so far** — no verb can write it,
    so any other value is the raw-SQL tamper signature, red in R9
    `spec:§7`; what the specification leaves unreconciled about an absent
    row is the **pipeline** — §8.2's serializer tolerance lets a database
@@ -3237,7 +3244,7 @@ the dictionary rows: `SS-48`. R2 in `verify` `spec:§7`.
    explicit) or whose `schema_version` disagrees with the header
    `spec:§8.5`, `spec:§8.1` — **and, as of rev 3.52/3.65, a dump carrying
    any key outside the closed key set OF THE DUMP'S OWN SCHEMA VERSION —
-   v1's five, v2's eleven (rev 3.132) — or any configuration or
+   v1's five, eleven in every version from v2 so far (rev 3.132, 3.208) — or any configuration or
    adoption value outside `config set`'s domain**: the grammar
    whitelist constrains statement *shape*, never key *vocabulary* or
    value, so the door admitted a crafted `active_verb` row (see field 7)
@@ -3455,7 +3462,7 @@ R8 and R12 in `verify` `spec:§7`.
    into the dump — "`sqlite_sequence` is not serialized at all" `spec:§8.1`.
 
 Not stateful. One reserved D7-era behaviour is stated and inactive at
-schema v1 and v2: `load` seeds the events high-water to `max(boundary, MAX(live
+every schema version so far: `load` seeds the events high-water to `max(boundary, MAX(live
 seq))`, covering a dump whose events were all archived, where zero live
 rows give the explicit-id mechanism nothing to work with `spec:§8.2`.
 
