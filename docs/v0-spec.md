@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.204 — for owner review.**
+Status: **DRAFT, revision 3.205 — for owner review.**
 
 ## Revision history
 
@@ -2092,7 +2092,10 @@ counts follow the header digest
 (rev 3.203) → R18 states what
 it reads (`r18-states-what-it-reads`, §7; epic `plugin-implementation`,
 story S6, task **#455**)
-(rev 3.204) → this revision.
+(rev 3.204) → four wording gaps
+after round 445 (`four-wording-gaps-after-round-445`, §9, §11.2; epic
+`plugin-implementation`, story S6, task **#457**)
+(rev 3.205) → this revision.
 
 ## Markers and provenance
 
@@ -4578,9 +4581,9 @@ The stages are a **closed set**, in this order:
    the opt-out.
 6. **Instructions** — where the working instructions live: an appended section
    in the repository's own `CLAUDE.md`, an `AGENTS.md` for harnesses that read
-   one, a `.claude/rules/` entry, or nothing at all — relying on the plugin's
+   one, `.claude/rules/selftracked.md`, or nothing at all — relying on the plugin's
    skill and session hook. Each option shows its exact text before writing,
-   and each legacy copy stage 2 found is offered for removal, diff first.
+   and each legacy copy stage 2 found is offered for removal, diff first, except the file the chosen option writes (`AGENTS.md` or `.claude/rules/selftracked.md`), which is then R18's evidence.
 7. **Settings** — merged into `.claude/settings.json` (created when absent,
    never clobbered when present): the `permissions.deny` entry for raw SQL
    access, which a plugin cannot ship, path-scoped to the instance
@@ -5494,7 +5497,7 @@ so the story-side row reads on its own.
 
 The rule is no longer scaffolded as `.claude/rules/selftracked.md`
 (amendment `the-tracker-arrives-as-a-plugin`): it is stated by the plugin's
-session hook every session — rule text plus state, in a tracked repository
+session hook in every session started at the repository's root (§11.1) — rule text plus state, in a tracked repository
 only (owner ruling 2026-09-06, forks P-D1 and P-D2) — and, when the adopter
 chooses an instruction host at §9's stage 6, recorded there in the adopter's
 own file. The rule text the hook prints is this section's and nothing more:
