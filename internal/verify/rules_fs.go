@@ -71,7 +71,8 @@ func r1(ctx context.Context, db schema.Queryer, dir string, dbOnlyClean bool) ([
 		// An unreadable tracked dump is a rule VIOLATION (the review surface
 		// is gone), not an infrastructure failure — hence a nil error here.
 		//nolint:nilerr // the missing dump is data in the report, not a run failure
-		return []rules.Violation{{Rule: "R1", Message: "tracked dump.sql is unreadable: " + err.Error()}}, nil
+		return []rules.Violation{{Rule: "R1", Message: "tracked dump.sql is unreadable: " + err.Error() +
+			"; run strk dump to re-derive it from the database"}}, nil
 	}
 	if !bytes.Equal(regen, tracked) {
 		out = append(out, rules.Violation{
@@ -126,7 +127,8 @@ func r1StateCheck(ctx context.Context, db schema.Queryer, dir string) ([]rules.V
 		// An unreadable STATE.md is a rule VIOLATION (the projection is gone),
 		// not an infrastructure failure — the missing file is report data.
 		//nolint:nilerr // the missing STATE.md is data in the report, not a run failure
-		return append(out, rules.Violation{Rule: "R1", Message: path + " is unreadable: " + err.Error()}), nil
+		return append(out, rules.Violation{Rule: "R1", Message: path + " is unreadable: " + err.Error() +
+			"; run strk state to re-derive it"}), nil
 	}
 	if !bytes.Equal(rendered, tracked) {
 		out = append(out, rules.Violation{

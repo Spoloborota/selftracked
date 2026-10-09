@@ -252,6 +252,18 @@ func parseAndMigrate(e *cli.Env, text []byte) (*Dump, error) {
 	return parsed, nil
 }
 
+// errNeedsNewerBinary marks the refusal of a dump newer than this binary,
+// whose text it carries.
+var errNeedsNewerBinary = errors.New("requires a newer binary")
+
+// restoreClause names the repair for a damaged tracked dump, which is git's
+// and not a verb's: the same clause `init`'s clone refusal carries, so the
+// two doors a user with an unusable dump meets name one way out (task
+// #454). Where the file is not tracked, the command fails and changes
+// nothing.
+const restoreClause = "; if the tracked dump was damaged, git checkout HEAD -- " + instance.DirName + "/" + dumpFile +
+	" restores its committed version (uncommitted edits to it are lost)"
+
 // classifyRefusal maps parser/build refusals to the §6.1 contract: a
 // refused dump is exit 2 (§8.5 names the exit explicitly — untrusted
 // input that failed the boundary is an environment problem, not a clean
@@ -259,7 +271,13 @@ func parseAndMigrate(e *cli.Env, text []byte) (*Dump, error) {
 func classifyRefusal(err error) error {
 	if errors.Is(err, ErrRefused) {
 		const infra = 2
-		return &cli.CodedError{Code: "refused", Message: err.Error(), Status: infra}
+		msg := err.Error()
+		if !errors.Is(err, errNeedsNewerBinary) {
+			// A newer dump is no damage: its repair is an upgrade, which
+			// the message already names.
+			msg += restoreClause
+		}
+		return &cli.CodedError{Code: "refused", Message: msg, Status: infra}
 	}
 	return err
 }

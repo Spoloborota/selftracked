@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -92,6 +93,46 @@ func refuseEmpty(dir string) error {
 	return refuse("no-transform", empty+"remove the file and run strk init")
 }
 
+// refuseNotADatabase is the corrupt refusal for a database file that does
+// not start with SQLite's header: no database at all, so nothing in it can
+// be read or kept, and the message names the repair as refuseEmpty does
+// (task #454). The code stays the mapper's `corrupt`.
+func refuseNotADatabase(dir string) error {
+	const garbled = "the database file " + dbFile + " is not a SQLite database — "
+	if _, err := os.Stat(filepath.Join(dir, dumpFile)); err == nil {
+		return refuse("corrupt", garbled+"strk load --force rebuilds it from "+dumpFile).
+			WithHint("strk load --force")
+	}
+	return refuse("corrupt", garbled+"remove the file and run strk init")
+}
+
+// notADatabaseOr is the user_version read's failure: the corrupt refusal
+// that names a repair when the file is no SQLite database at all, else err.
+func notADatabaseOr(dir, dbPath string, info os.FileInfo, err error) error {
+	if info.Mode().IsRegular() && !sqliteHeader(dbPath) {
+		return refuseNotADatabase(dir)
+	}
+	return err
+}
+
+// sqliteHeader reports whether path starts with the 16-byte header every
+// SQLite database file carries.
+func sqliteHeader(path string) bool {
+	f, err := os.Open(path) //nolint:gosec // the instance's own database path
+	if err != nil {
+		return true // unreadable is not evidence of garbage; keep the driver's error
+	}
+	defer func() { _ = f.Close() }()
+	head := make([]byte, len(sqliteMagic))
+	if _, err := io.ReadFull(f, head); err != nil {
+		return false
+	}
+	return string(head) == sqliteMagic
+}
+
+// sqliteMagic is the SQLite file format's header string.
+const sqliteMagic = "SQLite format 3\x00"
+
 const interruptedMessage = "a schema migration here was interrupted or is completing in another process — " +
 	"re-run; if this persists, strk load --force rebuilds from the tracked dump"
 
@@ -125,7 +166,7 @@ func Gate(ctx context.Context, dir string, mode Mode) (Result, error) {
 	}
 	uv, err := readUserVersion(ctx, dbPath)
 	if err != nil {
-		return Result{}, err
+		return Result{}, notADatabaseOr(dir, dbPath, info, err)
 	}
 	return gateDatabase(ctx, dir, dbPath, uv, headerV, headerOK)
 }

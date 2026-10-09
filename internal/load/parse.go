@@ -109,8 +109,8 @@ func parsePreamble(s string) (int, string, error) {
 		return 0, "", err
 	}
 	if version > current {
-		return 0, "", fmt.Errorf("%w: dump schema_version=%d requires a newer binary (this one compiles v%d)",
-			ErrRefused, version, current)
+		return 0, "", fmt.Errorf("%w: dump schema_version=%d %w (this one compiles v%d)",
+			ErrRefused, version, errNeedsNewerBinary, current)
 	}
 	g, known := grammarFor(version)
 	if !known {

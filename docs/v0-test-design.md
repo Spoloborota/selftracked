@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 110, 2026-10-09.
+Revision 111, 2026-10-09.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1593,6 +1593,12 @@ Revision 110 follows the amendment `a-divergence-names-the-safe-load`
 a commit names `load --force` as the recovery. Three `contract` rows
 are added, `TC-HOOKS-60`, `TC-PAIR-57` and `TC-PAIR-58`; §13's totals
 are recounted.
+
+Revision 111 records task **#454**, the repair matrix: one `regression`
+row, `TC-REG-54`, walks every damaged-instance state to a green `verify`
+through the repairs the refusals name. No amendment: the refusal texts
+it completed are not fixed by the specification. §13's totals are
+recounted.
 
 
 ## 1. How to read this document
@@ -4835,6 +4841,7 @@ one task #31's ruling routed out of its own scope).
 | TC-REG-51 | `#263` — `spec:§9` / the generated `post-commit`; the untraced-production warning's glob loop | regression | unit | a commit touching a path NESTED under a `meta.production_globs` glob (`internal/sub/y.go` against `internal/**`), message carrying neither `#NN` nor an epic slug → the hook warns. The nesting is the assertion: with pathname expansion left on the loop words, the stored glob is replaced by the entries of a directory that exists, so `case` compares a path against a path and matches only at the depth the expansion happens to reach — which is why `TC-HOOKS-35`'s one-level fixture went green against the defect. NEGATIVE CONTROL in the same case: a commit touching no `production_globs` path stays silent, so suppressing the expansion cannot be mistaken for warning unconditionally. The hook still exits 0 in both legs | `#263`, `spec:§9` |
 | TC-REG-52 | `#285` — `spec:§6.1` / `set-status`; a target outside the task-status vocabulary | regression | cli | a positional the closed set does not contain (`BOGUS`, the case typo `open`, the plausible-but-absent `IN-PROGRESS`) → exit 1, code `constraint`, and a message the tool composed: the task by `#NN`, the token given, and the seven statuses — with NONE of `illegal status transition`, `constraint failed:` or `1811`, where the trigger's own text used to ride to the caller verbatim. ORDERING: a LABEL row given `BOGUS` takes this refusal and not `screenLabelEdge`'s, which would otherwise call the row unable to "become BOGUS" as though BOGUS were a status — vocabulary first, combination second. NEGATIVE CONTROL in the same fixture: a matrix-illegal edge between two REAL statuses (DONE → WONT-DO) still prints `illegal status transition DONE -> WONT-DO`, separating "composed a message" from "moved an edge" | `#285`, `spec:§6.1`, `SS-26` |
 | TC-REG-53 | `#217` — `spec:§3.1` / a write verb; the pre-write divergence check's regeneration | regression | unit | the same shape as `TC-REG-49` on the write pipeline's own check, driven at a SEAM inside `divergenceCore` rather than probabilistically. Fixture: §8.4's crash-residue state — the tracked dump byte-equals the database's serialization and only the sidecar is stale — which is the ONE state that reaches the regeneration and whose correct verdict is "proceed"; the tracked dump and the sidecar are held static, only the database changes. At the open seam the test reads THROUGH the transaction to take the SHARED lock the pass's first statement would take, launches a second `OpenWrite` connection committing a task row and its event, and asserts that writer has neither landed nor been refused yet; it then either waits and lands only after the pass's last statement or ends BUSY — never in between — and the check returns no refusal. The close is asserted at the same run: when the pass ends the transaction is already unusable, so the SHARED lock is back before the sidecar heal touches the filesystem and before the verb asks `OpenWrite` for the exclusive lock. NEGATIVE CONTROL, deterministic rather than probabilistic and SHARED with `TC-REG-49`: the identical serialization pass over the POOL, on the identical crash-residue fixture, with the write landing between the tasks table and the header produces a header high-water of `tasks=2` against one serialized task row — bytes equalling no committed state — which differ from the tracked dump; only the consequence differs between the two rows, and here it is a `diverged` refusal of a legitimate write rather than a false report | `#217`, `spec:§3.1`, `spec:§8.1`, `spec:§8.4` |
+| TC-REG-54 | `#454` — `spec:§6.1`, `spec:§8.4`, `spec:§8.5`, `spec:§8.6` / the repair matrix | regression | cli | for each of the database present, absent, empty and not a SQLite database, crossed with the tracked dump valid, absent, emptied, without its header, cut short, a body line edited and its digest edited: `verify` exits 0 where both are sound and otherwise 1 (a present database beside a damaged dump, or no database) or 2 (an empty or non-SQLite file); while the state is red, every refusal met — `verify`'s and each repair's own — exits 1 or 2 and names a repair (a `strk` command or `git checkout HEAD -- .selftracked/dump.sql`), the first named is taken, and within eight rounds `verify` exits 0; where no usable database is left beside a damaged dump, the walk passes through the restore from git. The divergence recipe is walked from a write verb's exit-1 refusal for an uncommitted and a committed write followed by a checkout, and for an uncommitted write over a damaged dump. A dump header of a newer schema is refused exit 2 naming the upgrade, which no test performs. A refusal naming no repair, or a cycle of refusals naming one another, fails the row | `#454`, `spec:§6.1`, `spec:§8.4`, `spec:§8.5` |
 
 
 ## 11. The sequence suite — the 1-switch escalations
@@ -4928,8 +4935,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 110: **1945 cases** across 29 section prefixes —
-`contract` 1717, `char` 175, `regression` 53, and no `pending` row left.
+As of revision 111: **1946 cases** across 29 section prefixes —
+`contract` 1717, `char` 175, `regression` 54, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -4946,7 +4953,7 @@ As of revision 110: **1945 cases** across 29 section prefixes —
 | TC-EVENT | 50 | TC-IMP | 132 |
 | TC-SEQ | 14 | TC-LOAD | 40 |
 | TC-INST | 33 | TC-MIG | 16 |
-| TC-REG | 53 | TC-SW | 21 |
+| TC-REG | 54 | TC-SW | 21 |
 | TC-HELP | 13 | | |
 
 The `pending` class is EMPTY as of revision 16: every routed amendment task
