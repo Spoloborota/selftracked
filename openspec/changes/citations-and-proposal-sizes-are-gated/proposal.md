@@ -107,19 +107,20 @@ vocabulary rule by another route.
 
 ### Edit 1 — §16, the new step (`docs/v0-spec.md:5319-5321`)
 
-Before:
+Before (rebased 2026-10-09 at HEAD: the schema-fence step now ends the
+list):
 
 ```
-  repository's* discipline rather than the tool's behaviour, and it ships no
-  sync command.
+  loads are history. Like the steps above it this judges *this
+  repository's* discipline rather than the tool's behaviour.
 - Implementation-phase re-verification of research-pass findings before
 ```
 
 After:
 
 ```
-  repository's* discipline rather than the tool's behaviour, and it ships no
-  sync command.
+  loads are history. Like the steps above it this judges *this
+  repository's* discipline rather than the tool's behaviour.
 - **Citation-and-size step** (amendment
   `citations-and-proposal-sizes-are-gated`; task **#309**): `make gates`
   fails when a `path:line` citation in a living tracked document or in a
