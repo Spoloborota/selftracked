@@ -186,6 +186,11 @@ check-doc-links: ## Fail when a relative link in a tracked markdown file does no
 	./scripts/check-doc-links-fixture.sh
 	./scripts/check-doc-links.sh
 
+.PHONY: check-citations
+check-citations: ## Fail when a path:line citation in living prose or a Go comment does not resolve, or an unapplied proposal exceeds its class
+	./scripts/check-citations-fixture.sh
+	python3 scripts/check-citations.py
+
 # The design gate and the expected-fail manifest are one arithmetic: the same
 # parse that recomputes §13's counts is the one that says which case ids a
 # manifest entry may name. Running it with --manifest keeps the two files from
@@ -211,7 +216,7 @@ probe-gofix: ## Re-prove the undocumented `go fix -diff` exit-code behaviour
 # SessionStart hook run bin/strk off PATH, and a gates run is the
 # natural moment the working binary must match the code it just proved.
 .PHONY: gates
-gates: build vet test lint fix-check vuln check-pins check-copies check-hook-fence check-settings-fence check-schema-fence check-plugin check-binary-name check-cross-build check-doc-links check-test-design test-e2e binaries ## Everything a stage close needs
+gates: build vet test lint fix-check vuln check-pins check-copies check-hook-fence check-settings-fence check-schema-fence check-plugin check-binary-name check-cross-build check-doc-links check-citations check-test-design test-e2e binaries ## Everything a stage close needs
 
 .PHONY: clean
 clean: ## Remove build output

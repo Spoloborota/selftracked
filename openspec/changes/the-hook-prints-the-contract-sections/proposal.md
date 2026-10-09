@@ -7,9 +7,11 @@ settings-fence step (`docs/v0-spec.md:4769-4812`) — `docs/v0-spec.md`
 and `internal/scaffold/testdata/golden/.claude/settings.json` — plus
 §6.2's verb catalog, the generated `PROMPT.md` and rule templates and
 their goldens, and `internal/scaffold/content_test.go`.
-Status: see the **Status** section below.
 
 ## Rationale
+
+Every `path:N` here is of `b810d90`, the commit this proposal was drafted
+against; those written `path@b810d90:N` have moved or gone since.
 
 The working contract does not reach the agent. Of seven measured sessions
 none read `PROMPT.md` in full, and seven syntax errors were cleanly
@@ -17,7 +19,7 @@ attributable to text the contract carries
 (`docs/research/2026-09-05-working-contract-delivery.md`, §"Delivery
 table", §"Cost of non-delivery"). The two sections that document those
 seven — `## Verbs` and `## Status vocabulary`,
-`internal/scaffold/templates/PROMPT.md:194-276`, 4,620 bytes measured —
+`internal/scaffold/templates/PROMPT.md@b810d90:194-276`, 4,620 bytes measured —
 are the delivery the owner ruled for (evidence §"Ranking" item 2,
 §"The fork that survives").
 
@@ -41,7 +43,7 @@ in the adopter repository.
 
 Nothing forbids it. §6.2's catalog is a table of the verbs the binary
 registers, kept honest in the other direction by
-`cmd/selftracked/catalog_doc_test.go:22-60` (every registered verb must
+`cmd/selftracked/catalog_doc_test.go@b810d90:22-60` (every registered verb must
 appear in the generated `PROMPT.md`), so a new verb extends both; §17's
 deferral list (`docs/v0-spec.md:4843-4879`) names nothing here. §16's
 settings-fence step is what makes the hook edit a three-copy edit.
@@ -59,7 +61,7 @@ New file `internal/scaffold/contract.go`, package `scaffold`, exporting
 `ContractVerb() cli.Verb` — the package that owns the embedded templates
 is the only one that can read them without a new dependency edge, and it
 already exports `Verb()` for `init` (registered in the base catalog at
-`cmd/selftracked/catalog_doc_test.go:28`, which mirrors `run()`).
+`cmd/selftracked/catalog_doc_test.go@b810d90:28`, which mirrors `run()`).
 
 1. **Name and signature.** `contract [--section LIST] [--json]`, arity 0.
    `--section` takes a comma-separated list drawn from the closed
@@ -120,8 +122,8 @@ After:
 The command string is **one string held equal in three places** by §16's
 settings-fence step (`docs/v0-spec.md:4769-4812`), verified identical at
 the time of writing: `docs/v0-spec.md`'s §11.1 fenced block (line 3981),
-`internal/scaffold/templates/claude_settings.json:13` and
-`internal/scaffold/testdata/golden/.claude/settings.json:13`. The edit is
+`internal/scaffold/templates/claude_settings.json@b810d90:13` and
+`internal/scaffold/testdata/golden/.claude/settings.json@b810d90:13`. The edit is
 the same in all three, at the string's tail; the guard clause and the
 whole `prime` fallback chain ahead of it are kept byte for byte.
 
@@ -153,7 +155,7 @@ step** after the delta lands, and does not attempt to solve #230 here.
 
 ### Edit 4 — `internal/scaffold/templates/claude_rule.md`, the read-only list
 
-`internal/scaffold/templates/claude_rule.md:14-17`.
+Lines 14-17 at `b810d90`.
 
 Before:
 
@@ -176,16 +178,15 @@ After:
 
 ### Edit 5 — `.claude/rules/selftracked.md`, the installed copy
 
-`.claude/rules/selftracked.md:14-17` carries the same four lines
+`.claude/rules/selftracked.md@b810d90:14-17` carries the same four lines
 verbatim and is guarded against the template by
 `scripts/check-installed-copies.sh`. Apply the identical replacement of
 Edit 4 to this file, so the pair stays byte-equal.
 
 ### Edit 6 — `internal/scaffold/templates/PROMPT.md`, the verb catalog line
 
-`internal/scaffold/templates/PROMPT.md:250-255`, the "Maintenance &
-state" bullet. Required, not optional:
-`cmd/selftracked/catalog_doc_test.go:22-60` fails when a registered verb
+Lines 250-255 at `b810d90`, the "Maintenance & state" bullet. Required:
+`cmd/selftracked/catalog_doc_test.go@b810d90:22-60` fails when a registered verb
 is absent from the generated catalog. The line is inside the `## Verbs`
 section this change prints, so the delivered text names the verb that
 delivers it.
@@ -244,17 +245,17 @@ New test in the package that owns the verb, `internal/scaffold`
 (new file `contract_test.go`, or appended to an existing test file) —
 this is the test the section rule of Edit 1 item 3 breaks against:
 
-- row 1: pins that `contract` with no flag prints both headings,
+- row 1: `contract` with no flag prints both headings,
   `## Verbs` and `## Status vocabulary`, each with its body — so a
   renamed or deleted heading in the template fails here, not silently in
   the hook.
-- row 2: pins that the first byte of the output is not `{` (§11.1).
-- row 3: pins that `--section verbs` prints `## Verbs` and does **not**
+- row 2: the first byte of the output is not `{` (§11.1).
+- row 3: `--section verbs` prints `## Verbs` and does **not**
   print `## Status vocabulary`, and the reverse for `--section statuses`.
-- row 4: pins that a section body stops at the next `## ` — the output
+- row 4: a section body stops at the next `## ` — the output
   does not contain `## When a verb refuses because the epic is closed`,
   the heading that follows `## Status vocabulary` in the template.
-- row 5: pins that an unknown `--section` token exits 1 with nothing on
+- row 5: an unknown `--section` token exits 1 with nothing on
   stdout, naming the vocabulary.
 
 ### Edit 8 — the goldens
@@ -273,17 +274,8 @@ merely `TestInitGolden`.
 
 `docs/v0-spec.md:13` and `docs/v0-spec.md:1640-1641`.
 
-Before (line 13):
-
-```
-Status: **DRAFT, revision 3.134 — for owner review.**
-```
-
-After (line 13):
-
-```
-Status: **DRAFT, revision 3.135 — for owner review.**
-```
+Line 13 takes the next free revision (`openspec/README.md`, "Revision
+number").
 
 Before (the running paragraph's tail):
 

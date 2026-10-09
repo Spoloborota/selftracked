@@ -205,34 +205,33 @@ Status: **DRAFT, revision 3.154 — for owner review.**
 After: the same line with the next free revision (`openspec/README.md`,
 "Revision number").
 
-Before (the chain's tail; if another amendment is applied first, the
-tail it leaves):
+Before (the chain's tail, rebased 2026-10-09 at HEAD):
 
 ```
-`schema-review`) (rev 3.154) → this revision.
+(rev 3.209) → this revision.
 ```
 
 After (N being the next free revision):
 
 ```
-`schema-review`) (rev 3.154) → citations and proposal sizes are gated:
+(rev 3.209) → citations and proposal sizes are gated:
 §16 gains a step that fails when a `path:line` citation in living
 tracked prose or a Go comment does not resolve, or when an unapplied
 proposal exceeds its declared class's ceiling; dated research documents
 and applied proposals are exempt as snapshots
 (`citations-and-proposal-sizes-are-gated`, §16; task **#309**, epic
-`process-review`) (rev N) → this revision.
+`process-review`) (rev 3.210) → this revision.
 ```
 
 ## Status
 
 Drafted 2026-09-25; accepted 2026-09-26 as drafted (see Ratification);
-not applied. Size class: full (a new
+applied 2026-10-09 as spec revision 3.210. Size class: full (a new
 gate step is a rule). Review tier under `.claude/critic-lenses.md` §0:
 FULL — the change reaches a script and the `Makefile`
 (`.claude/critic-lenses.md:19`); the round is story S9's FULL round, and
-its dated outcome document under `docs/research/` is named here once
-held (`.claude/critic-lenses.md:31-35`).
+independent verifiers replaced it in the owner's autonomous run of
+2026-10-09 (`docs/research/2026-10-09-309-verifier-review-outcome.md`).
 
 Applying it also touches `Makefile` (a target in `gates`), a new check
 script and its fixture under `scripts/`, and the one-time repairs of
@@ -245,6 +244,10 @@ revision history names it. `CONTRIBUTING.md:45-49` summarizes `make
 gates` in part and is left as it is.
 
 ## Ratification
+
+Owner ruling, 2026-10-09, recorded by meaning: #309 may repair the held
+proposal `the-hook-prints-the-contract-sections` mechanically — its
+paths and a trim to its ceiling, its meaning unchanged.
 
 Owner ruling, 2026-09-26, recorded by meaning: "S9: option A, the
 enumerated list" — a proposal no reading classifies is checked, never

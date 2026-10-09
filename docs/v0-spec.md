@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.209 — for owner review.**
+Status: **DRAFT, revision 3.210 — for owner review.**
 
 ## Revision history
 
@@ -1164,7 +1164,7 @@ activation limit bounds it. The paragraph's closing sentence now states
 that design intent instead of leaving it open; INV-468, the "never capped"
 clause at :3313-3316, and every row that already tests the uncapped
 counts (`TC-EPIC-147`, `TC-STORY-107`, the `prime` entity-state row,
-`prime_test.go:279,282`) are unchanged. No code, no cap, no create-time
+`internal/verb/prime_test.go:279,282`) are unchanged. No code, no cap, no create-time
 limit, no test-design or entity-reference revision
 (`the-payload-grows-with-the-active-epics-by-design`, §11.1; task **#191**,
 owner-ruled 2026-08-30)
@@ -2114,7 +2114,13 @@ an explicit act: only `strk migrate` migrates, every other verb refuses
 an older schema `needs-migration` naming it, and `prime`'s `migrated`
 field is withdrawn (`a-schema-bump-is-an-explicit-act`, §3.1, §6.1, §6.2,
 §8.4-§8.6, §9, §11.1; epic `plugin-implementation`, story S5, task **#413**)
-(rev 3.209) → this revision.
+(rev 3.209) → citations and proposal sizes are gated:
+§16 gains a step that fails when a `path:line` citation in living
+tracked prose or a Go comment does not resolve, or when an unapplied
+proposal exceeds its declared class's ceiling; dated research documents
+and applied proposals are exempt as snapshots
+(`citations-and-proposal-sizes-are-gated`, §16; task **#309**, epic
+`process-review`) (rev 3.210) → this revision.
 
 ## Markers and provenance
 
@@ -6308,6 +6314,62 @@ Open: none.
   version's file only; the frozen per-version copies the migration chain
   loads are history. Like the steps above it this judges *this
   repository's* discipline rather than the tool's behaviour.
+- **Citation-and-size step** (amendment
+  `citations-and-proposal-sizes-are-gated`; task **#309**): `make gates`
+  fails when a `path:line` citation in a living tracked document or in a
+  Go comment does not resolve, or when a proposal not yet applied exceeds
+  the ceiling of the class it declares (`openspec/README.md`). It runs
+  inside `gates`, this section's standing rule applying here as it does
+  above. Three properties are normative. (1) The **scope is the
+  enumerated living set, not every tracked file.** The files checked are:
+  `docs/v0-*.md`, `docs/decisions/*.md`, the repository-root `README.md`,
+  `PROMPT.md`, `STATE.md`, `AGENTS.md` and `CONTRIBUTING.md`,
+  `.claude/**`, `openspec/README.md`, `docs/migration-guide.md`, every
+  unapplied `openspec/changes/*/proposal.md`, and the `//` comments of
+  every tracked `*.go` file. `docs/research/` and every applied proposal
+  under `openspec/changes/` are the exempt snapshot classes, named
+  because they fall outside this enumerated set by construction, not
+  because the scope is otherwise universal: no per-citation allowlist
+  exists inside the enumerated classes, so a citation there is checked
+  once its file is, and a proposal that becomes applied leaves the check
+  with no gate edit. A
+  proposal is applied on positive evidence alone, read in this order: an
+  `## Application addendum` section holding more than a reserved
+  placeholder; its directory name, in backticks, in this document's
+  revision history; or its status declaring it applied, in whole or in
+  part — a proposal applied in part being past its applying commit, when
+  the ceiling binds. The phrasings each reading accepts are stated in the
+  script's header; a proposal none of them classifies is checked, never
+  exempted, so an unrecognized phrasing can make the step stricter but
+  never silence it. A citation is a repository-relative path followed by
+  `:N`, `:N-M` or a comma-separated list of these; it resolves when the
+  path is a tracked file present in the work tree and every cited line
+  lies between 1 and that file's line count, no range ending before it
+  starts. A basename alone is not a path. The size half compares the
+  proposal's byte count with the ceiling of the class it declares.
+  (2) The step **fails closed and states its ceiling.** A root that is
+  not a git work tree, a revision-history heading this document does not
+  carry exactly once, and an unapplied proposal declaring no class, or
+  both, are each a named failure, never a skip. What it does not check is
+  named in the script's header and on every run: whether a resolving
+  citation still says what the citing text claims, which a review judges
+  and a line count cannot; the exact token pattern and the forms it does
+  not match; comments in scripts, the `Makefile`, workflow files and Go
+  block comments; and whether a light proposal's applying commit touches
+  code, a property of a commit and not of a file. (3) A **red fixture
+  proves it fails**: on a scratch git work tree it builds under its own
+  temporary directory, identity exits 0; a citation past the end of its
+  file in a living document, one in a Go comment, a basename-only
+  citation, an unapplied proposal one byte over its ceiling and one
+  declaring no class each exit non-zero naming the file; and the same
+  broken citation under `docs/research/`, in an applied proposal and in
+  an untracked file, and an applied proposal over its ceiling, each leave
+  the step green — the assertions that pin property (1) rather than
+  restate it. The fixture reads and writes no tracked file. Like the
+  doc-links step this judges *this repository's* discipline rather than
+  the tool's behaviour: it is no doc-lint of an adopter's prose, which
+  §1.1 and §17 keep out of v0, and it needs no git history, reading only
+  the index and the work tree.
 - Implementation-phase re-verification of research-pass findings before
   reliance (each currently documented, with method, in
   `docs/research/2026-07-18-sqlite-advanced-features.md`): driver
