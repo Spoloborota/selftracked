@@ -68,7 +68,7 @@
 #      from a relative or bare $0 with builtins; every hook command in
 #      hooks.json and the fragment starts /bin/sh; a 600 KB settings file
 #      carrying a strk prime member and a 20,000-character line of escaped
-#      quotes is scanned and deferred to within 10 seconds; a fake strk
+#      quotes is scanned and deferred to within 3 seconds; a fake strk
 #      whose version line fails the character test makes the session script
 #      print the "reports no version" notice.
 #
@@ -572,7 +572,11 @@ PY
 # Besides 12,000 short lines the file holds one line of 20,000 characters, a
 # string of 10,000 escaped quotes: the long line and the run of escaped
 # quotes the scan's own comment names as the inputs it must stay linear in.
-# the settings scan is linear: a 600 KB file carrying the member defers within 10 seconds
+# the settings scan is linear: a 600 KB file carrying the member defers within
+# 3 seconds. The linear scan takes about 0.07 s on it and the earlier
+# quadratic form about 10.5 s (2026-10-09); a 10-second bound read in whole
+# seconds let the quadratic form pass now and then, so the bound sits well
+# between the two.
 awk 'BEGIN { print "{\"permissions\":{\"allow\":["; for (i = 0; i < 12000; i++) printf "    %s\"Bash(strk show-%d-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx*)\"\n", (i ? "," : ""), i
   printf "    ,\"Bash(echo "; for (i = 0; i < 10000; i++) printf "%s", "\\\""; print ")\""
   print "]},\"hooks\":{\"SessionStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"sh -c '"'"'strk prime'"'"'\"}]}]}}" }' > "$pg/.claude/settings.json"
@@ -581,7 +585,7 @@ t0=$(date +%s)
 o=$(cd "$pg" && CLAUDE_PLUGIN_ROOT=$root/plugin PATH=$gt/bin:/usr/bin:/bin STRK_CALLER= /bin/sh "$root/plugin/scripts/session-start.sh" 2>/dev/null; echo "x$?")
 t1=$(date +%s)
 [ "$o" = "$(rule_text; echo x0)" ] || red "session-start must defer to the member a 600 KB settings file carries and print the rule alone; got: $(printf '%s' "$o" | tail -c 200)"
-[ $((t1 - t0)) -le 10 ] || red "session-start took $((t1 - t0)) s over a 600 KB settings file; the scan must be linear (hook timeout 20 s)"
+[ $((t1 - t0)) -le 3 ] || red "session-start took $((t1 - t0)) s over a 600 KB settings file; the scan must be linear (hook timeout 20 s)"
 rm -f "$pg/.claude/settings.json"
 # Every strk call the hook scripts made above, through the version gate and
 # the session script alike, carried STRK_CALLER=hook (task #484).

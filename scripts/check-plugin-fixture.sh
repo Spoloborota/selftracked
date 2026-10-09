@@ -144,7 +144,7 @@ PY
 expect_red "a gate library whose 'reports no version' notice is reworded" "reports no version"
 # The settings scan's timing case: the session script with the earlier form
 # of its scan spliced in, the whole file concatenated into one string and
-# walked with substr(), must cross the case's 10-second bound over the
+# walked with substr(), must cross the case's 3-second bound over the
 # gate's settings file. That form is quadratic on the awk it was measured
 # on, about 0.6 MB crossing the hook's 20-second timeout
 # (docs/research/2026-10-04-round-445-owner-rulings.md, security row 4).
