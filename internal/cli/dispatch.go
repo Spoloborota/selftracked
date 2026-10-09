@@ -125,6 +125,19 @@ func closeRecord(e *Env, rec *telemetry.Record, status int, code, message string
 	rec.Close(status, code, message)
 }
 
+// clipWords is clip over each space-separated word of a message the flag
+// parser built around the caller's token (`flag provided but not defined:
+// -TOKEN`), so the refusal never echoes a token past the bound the other
+// refusals keep (task #488).
+func clipWords(msg string) string {
+	words := strings.Split(msg, " ")
+	for i, w := range words {
+		words[i] = clip(w)
+	}
+
+	return strings.Join(words, " ")
+}
+
 // clipAll is clip over a whole argv: the copy §6.1's `cmd.argv` records,
 // each token held to the bound a refusal echo is (owner ruling J-2). It is a
 // fresh slice, so the caller's argv is never rewritten.
@@ -166,6 +179,10 @@ func dispatch(r *Registry, e *Env, args []string, rec *telemetry.Record) error {
 	verb, rest, done, err := resolveVerb(r, e, args)
 	if done {
 		rec.Verb = telemetry.HelpVerb
+		// The tokens after the help or version token are the page's topic
+		// (§6.1): caller-typed on a path that runs nothing, so each takes
+		// the bound an echoed token takes.
+		rec.Positionals = clipAll(args[1:])
 
 		return answered(rec, isPageToken(args[0]), err)
 	}
@@ -387,7 +404,7 @@ func parseFlags(e *Env, verb *Verb, sub *Sub, remainder []string) (*flag.FlagSet
 			printSubPage(e, verb, sub)
 			return nil, true, nil
 		}
-		return nil, false, Usage("%s: %v", name(verb, sub), err).WithHint(helpHint(verb, sub))
+		return nil, false, Usage("%s: %s", name(verb, sub), clipWords(err.Error())).WithHint(helpHint(verb, sub))
 	}
 	if extra := fs.Args(); len(extra) > 0 {
 		// A help token among the surplus tokens is served, not refused (owner

@@ -8,12 +8,14 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Spoloborota/selftracked/internal/instance"
 )
@@ -84,7 +86,7 @@ func sample() *Record {
 }
 
 // TestRecordCarriesTheEightGroups is §6.1's shape: one wide record, the
-// `record_shape` scalar naming shape 4, eight groups — `corr` among them
+// `record_shape` scalar naming shape 5, eight groups — `corr` among them
 // once a trace context was inherited — and nothing outside them but slog's
 // own framing.
 func TestRecordCarriesTheEightGroups(t *testing.T) {
@@ -100,8 +102,8 @@ func TestRecordCarriesTheEightGroups(t *testing.T) {
 	if err := json.Unmarshal(doc["record_shape"], &shape); err != nil {
 		t.Fatalf("the record carries no integer record_shape: %v", err)
 	}
-	if shape != 4 {
-		t.Fatalf("record_shape = %d; want 4", shape)
+	if shape != 5 {
+		t.Fatalf("record_shape = %d; want 5", shape)
 	}
 	// slog's own framing keys are the only others admitted: a ninth group
 	// would be a field nobody declared.
@@ -195,6 +197,9 @@ func TestTouchedIsTypedFromTheClosedSet(t *testing.T) {
 		{T: TouchTask, ID: "#1"},
 		{T: TouchConfig, ID: "idle_days"},
 		{T: "skip-pending", ID: "skip-pending"},
+		// The two types shape 5 removed from the vocabulary (task #360).
+		{T: "criterion", ID: "epic:demo#1"},
+		{T: "link", ID: "#1"},
 	}
 	var touched []map[string]string
 	if err := json.Unmarshal(groupOf(t, r, "result")["touched"], &touched); err != nil {
@@ -504,6 +509,67 @@ func TestTheHardCapDropsTheRecord(t *testing.T) {
 	}
 	if st.Size() != int64(fileCapBytes) {
 		t.Fatalf("the writer appended past the cap: %d bytes", st.Size())
+	}
+}
+
+// TestADroppedRecordIsCounted: a record the writer cannot append — past the
+// cap, or refused by its open — adds one line naming the day to the drop
+// file, Dropped reports it, a written record adds nothing, and the drop file
+// is among the data `telemetry clear` deletes (§6.1).
+func TestADroppedRecordIsCounted(t *testing.T) {
+	tracker(t)
+	if err := os.MkdirAll(Dir(), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	at := pinClock(t)
+
+	sample().Close(0, "", "")
+	if today, total := Dropped(); today != 0 || total != 0 {
+		t.Fatalf("a written record counted as dropped: %d today, %d in all", today, total)
+	}
+
+	path := dayPath(at)
+	if err := os.Truncate(path, fileCapBytes); err != nil {
+		t.Fatal(err)
+	}
+	sample().Close(0, "", "")
+	if today, total := Dropped(); today != 1 || total != 1 {
+		t.Fatalf("a record past the cap: Dropped = %d today, %d in all; want 1, 1", today, total)
+	}
+
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, dirMode); err != nil {
+		t.Fatal(err)
+	}
+	sample().Close(0, "", "")
+	if today, total := Dropped(); today != 2 || total != 2 {
+		t.Fatalf("a record refused by its open: Dropped = %d today, %d in all; want 2, 2", today, total)
+	}
+
+	files, err := DataFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(files, filepath.Join(Dir(), dropFileName)) {
+		t.Fatalf("DataFiles %v leaves out the drop file, so clear would keep the count", files)
+	}
+}
+
+// TestAFailedWriteIsADroppedRecord is the third drop cause: a write the
+// file refuses reports the line as not written, so the writer counts it.
+func TestAFailedWriteIsADroppedRecord(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "read-only")
+	if err := os.WriteFile(path, nil, fileMode); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if writeWhole(f, []byte("{}\n")) {
+		t.Fatal("a write the file refused was reported as written")
 	}
 }
 
@@ -1303,6 +1369,87 @@ func TestAFileWithASecondNameStaysUsable(t *testing.T) {
 
 	if got, want := archiveLines(t, yesterday), []string{`{"n":1}`}; !slices.Equal(got, want) {
 		t.Fatalf("the archive holds %v; want the claim with a second name merged, %v", got, want)
+	}
+}
+
+// TestShapeFiveBoundsAndFields is what shape 5 adds (§6.1): `start` to the
+// millisecond, positionals and flag values held to 200 runes with `clipped`
+// set only when one was cut, the message held to 300 runes, `divergence`
+// beside `stale` only when measured, and `rev` either absent or a revision.
+func TestShapeFiveBoundsAndFields(t *testing.T) {
+	long := strings.Repeat("é", valueClip+50)
+	r := sample()
+	r.Positionals = []string{"demo", long}
+	r.Flags = map[string]string{"note": long, "gate": "make gates"}
+	r.Message = strings.Repeat("x", messageClip+100)
+	stale, diverged := 0, true
+	r.State.Stale, r.State.Divergence = &stale, &diverged
+	doc := decode(t, marshal(r))
+
+	var inv struct {
+		Start string  `json:"start"`
+		Rev   *string `json:"rev"`
+	}
+	if err := json.Unmarshal(doc["inv"], &inv); err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$`).MatchString(inv.Start) {
+		t.Errorf("inv.start = %q; want UTC to the millisecond", inv.Start)
+	}
+	if inv.Rev != nil && !regexp.MustCompile(`^[0-9a-f]{1,12}(\+dirty)?$`).MatchString(*inv.Rev) {
+		t.Errorf("inv.rev = %q; want a revision prefix, +dirty at most", *inv.Rev)
+	}
+
+	var cmd struct {
+		Positionals []string          `json:"positionals"`
+		Flags       map[string]string `json:"flags"`
+		Clipped     *bool             `json:"clipped"`
+	}
+	if err := json.Unmarshal(doc["cmd"], &cmd); err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Repeat("é", valueClip) + "…"
+	if cmd.Positionals[1] != want || cmd.Flags["note"] != want {
+		t.Errorf("a long positional or flag value is not held to %d runes with the marker", valueClip)
+	}
+	if cmd.Positionals[0] != "demo" || cmd.Flags["gate"] != "make gates" {
+		t.Error("a short value was altered")
+	}
+	if cmd.Clipped == nil || !*cmd.Clipped {
+		t.Error("cmd.clipped is not true although a value was cut")
+	}
+
+	var result struct {
+		Message string `json:"message"`
+	}
+	if err := json.Unmarshal(doc["result"], &result); err != nil {
+		t.Fatal(err)
+	}
+	if got := utf8.RuneCountInString(result.Message); got != messageClip+1 {
+		t.Errorf("result.message holds %d runes; want %d and the marker", got, messageClip)
+	}
+
+	var state map[string]json.RawMessage
+	if err := json.Unmarshal(doc["state"], &state); err != nil {
+		t.Fatal(err)
+	}
+	if string(state["divergence"]) != "true" || string(state["stale"]) != "0" {
+		t.Errorf("state carries divergence %s and stale %s; want true and 0", state["divergence"], state["stale"])
+	}
+
+	plain := decode(t, marshal(sample()))
+	var plainCmd, plainState map[string]json.RawMessage
+	if err := json.Unmarshal(plain["cmd"], &plainCmd); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(plain["state"], &plainState); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := plainCmd["clipped"]; ok {
+		t.Error("cmd.clipped is present although nothing was cut")
+	}
+	if _, ok := plainState["divergence"]; ok {
+		t.Error("state.divergence is present on a record that did not measure it")
 	}
 }
 

@@ -75,6 +75,34 @@ func TestTelemetryStatusReportsTheWriterState(t *testing.T) {
 	}
 }
 
+// TestTelemetryStatusReportsDroppedRecords is §6.2's `dropped`: the drop
+// file's lines counted for today and in all, in text and under --json.
+func TestTelemetryStatusReportsDroppedRecords(t *testing.T) {
+	journalHome(t)
+	today := time.Now().UTC().Format("2006-01-02")
+	body := "2000-01-01\n" + today + "\n" + today + "\n"
+	if err := os.WriteFile(filepath.Join(telemetry.Dir(), ".dropped"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := runSubverb(t, telemetryStatus); !strings.Contains(got, "dropped: 2 today, 3 since cleared") {
+		t.Fatalf("status does not report the drops:\n%s", got)
+	}
+	doc := runSubverb(t, func(e *cli.Env) error {
+		e.JSON = true
+
+		return telemetryStatus(e)
+	})
+	var status struct {
+		Today *int `json:"dropped_today"`
+		Total *int `json:"dropped_total"`
+	}
+	if err := json.Unmarshal([]byte(doc), &status); err != nil || status.Today == nil || status.Total == nil ||
+		*status.Today != 2 || *status.Total != 3 {
+		t.Fatalf("status --json does not report dropped_today 2 and dropped_total 3 (err %v):\n%s", err, doc)
+	}
+}
+
 // TestTelemetryStatusNamesTheSwitchThatDisabledIt: the report says WHAT
 // disabled the writer, which is the whole difference between a broken
 // journal and a switched-off one.

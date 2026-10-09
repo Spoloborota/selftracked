@@ -47,8 +47,9 @@ var helpTelemetryStatus = cli.Help{
 	Summary: "whether the journal is on, writable and capped",
 	Group:   cli.GroupJournal,
 	Writes:  cli.WritesNo,
-	Notes: "  Prints enabled, disabled_by, writable, capped, path and\n" +
-		"  claude_without_trace, one per line; a trace_warning line follows when\n" +
+	Notes: "  Prints enabled, disabled_by, writable, capped, dropped (records the\n" +
+		"  writer could not append, today and since the journal was cleared), path\n" +
+		"  and claude_without_trace, one per line; a trace_warning line follows when\n" +
 		"  the journal is on, this call carries a trace context, today's file holds\n" +
 		"  caller=claude records and none of them carries one.\n",
 	Examples: []cli.Example{

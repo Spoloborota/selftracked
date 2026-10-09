@@ -17,8 +17,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/version"
@@ -53,11 +55,28 @@ const (
 	// without the field is shape 1. The name is deliberately not `schema`:
 	// the `state` group already carries `schema_version`, the DATABASE's
 	// version, and two fields of different meaning under almost one name is
-	// the misreading this avoids. Shape 3 is this shape with `corr` also
-	// open to the retired `--x-corr` keys (`call`, `turn`, `agent`, `role`,
-	// `role_key`); shape 2 is shape 3 without `corr`'s `trace` and `span`
-	// and `env`'s TRACEPARENT.
-	RecordShape = 4
+	// the misreading this avoids. Shape 4 is this shape with `start` in whole
+	// seconds, no `rev`, `clipped` or `divergence`, a help topic unrecorded,
+	// values and the message unbounded and `touched` open to `criterion` and
+	// `link`; shape 3 is shape 4 with `corr` also open to the retired
+	// `--x-corr` keys (`call`, `turn`, `agent`, `role`, `role_key`); shape 2
+	// is shape 3 without `corr`'s `trace` and `span` and `env`'s TRACEPARENT.
+	RecordShape = 5
+
+	// valueClip bounds each positional and flag value, messageClip the
+	// refusal message (§6.1): every field is bounded by the schema, never by
+	// the data. Both cut by rune and end in §5.9's marker.
+	valueClip   = 200
+	messageClip = 300
+	clipMarker  = "…"
+
+	// startLayout is `inv.start`: UTC to the millisecond, so an agent's
+	// calls within one second still order.
+	startLayout = "2006-01-02T15:04:05.000Z07:00"
+
+	// revDigits is how much of the build's version-control revision `rev`
+	// keeps.
+	revDigits = 12
 
 	// recordMessage is the slog message every record carries. slog's shape
 	// requires one; the payload lives in the groups beside it.
@@ -82,7 +101,10 @@ type StateSnapshot struct {
 	// the git-shelling staleness scan). Absent — nil, the key omitted rather
 	// than written as a fabricated 0 — on every invocation that is not
 	// `prime`.
-	Stale         *int
+	Stale *int
+	// Divergence is `prime`'s dump-divergence check (§8.4), which §6.1
+	// gives `prime` alone to record; absent on every other invocation.
+	Divergence    *bool
 	Parked        int
 	ActiveEpics   []string
 	SchemaVersion int
@@ -92,22 +114,20 @@ type StateSnapshot struct {
 // The closed vocabulary of a touched entity's type, `result.touched[].t`
 // (§6.1). A configuration key is a row of the tracker's own meta table and
 // takes its own type; the pending gate-skip marker is a file flag, not an
-// entity, and has none — it is never listed.
+// entity, and has none — it is never listed. A criterion or a link is
+// listed by the entity its event row names (its epic, its target).
 const (
-	TouchTask      = "task"
-	TouchStory     = "story"
-	TouchEpic      = "epic"
-	TouchCriterion = "criterion"
-	TouchPath      = "path"
-	TouchLink      = "link"
-	TouchArtifact  = "artifact"
-	TouchConfig    = "config"
+	TouchTask     = "task"
+	TouchStory    = "story"
+	TouchEpic     = "epic"
+	TouchPath     = "path"
+	TouchArtifact = "artifact"
+	TouchConfig   = "config"
 )
 
 // touchTypes is that vocabulary as the one list the record is filtered by.
 var touchTypes = []string{
-	TouchTask, TouchStory, TouchEpic, TouchCriterion,
-	TouchPath, TouchLink, TouchArtifact, TouchConfig,
+	TouchTask, TouchStory, TouchEpic, TouchPath, TouchArtifact, TouchConfig,
 }
 
 // TouchedID is one `result.touched` entry: the entity's type from the closed
@@ -269,18 +289,63 @@ func corrGroup() (slog.Attr, bool) {
 func (r *Record) invGroup() slog.Attr {
 	inst, _ := instance.DigestIfSalted(instanceDirName)
 
-	return slog.Group("inv",
+	parts := []any{
 		slog.String("id", r.ID),
-		slog.String("start", r.Start.UTC().Format(time.RFC3339)),
+		slog.String("start", r.Start.UTC().Format(startLayout)),
 		slog.Int64("duration_ms", r.Duration.Nanoseconds()/millisecond),
 		slog.Int("pid", os.Getpid()),
 		slog.Int("ppid", os.Getppid()),
 		slog.String("inst", inst),
 		slog.String("repo", repoBase()),
 		slog.String("build", version.Version),
-		slog.String("os", runtime.GOOS),
-		slog.String("arch", runtime.GOARCH),
-	)
+	}
+	if rev := buildRevision(); rev != "" {
+		parts = append(parts, slog.String("rev", rev))
+	}
+	parts = append(parts, slog.String("os", runtime.GOOS), slog.String("arch", runtime.GOARCH))
+
+	return slog.Group("inv", parts...)
+}
+
+// buildRevision is `inv.rev`: the first revDigits hex digits of the
+// version-control revision the toolchain stamped into the binary, with
+// `+dirty` when the tree was modified, or "" when the build carries none.
+func buildRevision() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return ""
+	}
+	var rev string
+	var dirty bool
+	for _, set := range info.Settings {
+		switch set.Key {
+		case "vcs.revision":
+			rev = set.Value
+		case "vcs.modified":
+			dirty = set.Value == "true"
+		}
+	}
+	if rev == "" {
+		return ""
+	}
+	if len(rev) > revDigits {
+		rev = rev[:revDigits]
+	}
+	if dirty {
+		rev += "+dirty"
+	}
+
+	return rev
+}
+
+// clipRunes cuts s to n runes, by rune so a multi-byte character is never
+// halved, ending a cut value in §5.9's marker. It reports whether it cut.
+func clipRunes(s string, n int) (string, bool) {
+	if utf8.RuneCountInString(s) <= n {
+		return s, false
+	}
+
+	return string([]rune(s)[:n]) + clipMarker, true
 }
 
 // repoBase is the one project-naming field the journal carries (owner
@@ -300,13 +365,18 @@ func repoBase() string {
 // a help page answered it, and — only on a shape violation — the argv that
 // produced them.
 func (r *Record) cmdGroup() slog.Attr {
+	pos, posCut := clipValues(r.Positionals)
+	flags, flagsCut := clipFlagValues(r.Flags)
 	parts := []any{
 		slog.String("verb", r.Verb),
 		slog.String("sub", r.Sub),
-		slog.Any("positionals", nonNil(r.Positionals)),
-		slog.Any("flags", nonNilMap(r.Flags)),
-		slog.Bool("help", r.Help),
+		slog.Any("positionals", pos),
+		slog.Any("flags", flags),
 	}
+	if posCut || flagsCut {
+		parts = append(parts, slog.Bool("clipped", true))
+	}
+	parts = append(parts, slog.Bool("help", r.Help))
 	if r.Code == CodeUsage || r.Verb == UnknownVerb {
 		parts = append(parts, slog.Any("argv", nonNil(r.Argv)))
 	}
@@ -314,15 +384,42 @@ func (r *Record) cmdGroup() slog.Attr {
 	return slog.Group("cmd", parts...)
 }
 
+// clipValues is the positionals as recorded: a fresh list, each value held
+// to valueClip, and whether any was cut.
+func clipValues(in []string) ([]string, bool) {
+	out := make([]string, len(in))
+	cut := false
+	for i, v := range in {
+		var c bool
+		out[i], c = clipRunes(v, valueClip)
+		cut = cut || c
+	}
+
+	return out, cut
+}
+
+// clipFlagValues is the same bound over the flags map's values.
+func clipFlagValues(in map[string]string) (map[string]string, bool) {
+	out := make(map[string]string, len(in))
+	cut := false
+	for k, v := range in {
+		var c bool
+		out[k], c = clipRunes(v, valueClip)
+		cut = cut || c
+	}
+
+	return out, cut
+}
+
 // resultGroup is the outcome: the exit, the refusal code and the refusal
-// message exactly as it was printed, and the two write markers, always
+// message as it was printed, held to messageClip, and the two write markers, always
 // present. `rows` and `touched` are OMITTED when the invocation reported
 // neither — an absent count is recorded as absent, never invented as zero.
 func (r *Record) resultGroup() slog.Attr {
 	parts := []any{
 		slog.Int("exit", r.Exit),
 		slog.String("code", r.Code),
-		slog.String("message", r.Message),
+		slog.String("message", clippedMessage(r.Message)),
 	}
 	if r.Rows >= 0 {
 		parts = append(parts, slog.Int("rows", r.Rows))
@@ -336,6 +433,13 @@ func (r *Record) resultGroup() slog.Attr {
 	}
 
 	return slog.Group("result", parts...)
+}
+
+// clippedMessage is `result.message` held to messageClip.
+func clippedMessage(m string) string {
+	out, _ := clipRunes(m, messageClip)
+
+	return out
 }
 
 // typedOnly keeps the touched entries whose type is in the closed
@@ -352,9 +456,10 @@ func typedOnly(in []TouchedID) []TouchedID {
 	return out
 }
 
-// group renders the frontier the verb's connection reported. `stale` is
-// OMITTED unless the invocation measured it — only `prime` ever does — so a
-// reader never mistakes "not measured" for "measured zero".
+// group renders the frontier the verb's connection reported. `stale` and
+// `divergence` are OMITTED unless the invocation measured them — only
+// `prime` ever does — so a reader never mistakes "not measured" for
+// "measured zero".
 func (s *StateSnapshot) group() slog.Attr {
 	parts := []any{
 		slog.Int("ready", s.Ready),
@@ -363,6 +468,9 @@ func (s *StateSnapshot) group() slog.Attr {
 	}
 	if s.Stale != nil {
 		parts = append(parts, slog.Int("stale", *s.Stale))
+	}
+	if s.Divergence != nil {
+		parts = append(parts, slog.Bool("divergence", *s.Divergence))
 	}
 	parts = append(parts,
 		slog.Int("parked", s.Parked),
@@ -379,15 +487,6 @@ func (s *StateSnapshot) group() slog.Attr {
 func nonNil(in []string) []string {
 	if in == nil {
 		return []string{}
-	}
-
-	return in
-}
-
-// nonNilMap is the same posture for the one object-valued field.
-func nonNilMap(in map[string]string) map[string]string {
-	if in == nil {
-		return map[string]string{}
 	}
 
 	return in

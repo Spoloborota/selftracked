@@ -32,6 +32,13 @@ const (
 	offMarkerName  = "off"
 	pruneStampName = ".pruned"
 
+	// dropFileName counts the records the writer could not append (§6.1):
+	// one line naming the UTC day per dropped record, appended with
+	// O_APPEND so concurrent drops never lose a count to a read-modify-write.
+	// dropCapBytes bounds it; past the bound drops go uncounted.
+	dropFileName = ".dropped"
+	dropCapBytes = 1 << 20
+
 	// dirMode and fileMode are the tracker's own owner-only posture: the
 	// journal must never be readable more widely than the database it
 	// describes. Every journal file is created 0600 whatever the directory's
@@ -146,10 +153,48 @@ func write(r *Record) {
 	closeFinishedDays(at)
 	prune(at)
 	path := dayPath(at)
-	if oversize(path) {
+	if oversize(path) || !appendLine(path, marshal(r)) {
+		countDrop(at)
+	}
+}
+
+// countDrop appends one line naming the day to the drop file, unless the
+// file has reached dropCapBytes. Its own failure is swallowed: a writer that
+// cannot append a record often cannot append its count either.
+func countDrop(at time.Time) {
+	path := filepath.Join(Dir(), dropFileName)
+	f, err := openJournal(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fileMode)
+	if err != nil {
 		return
 	}
-	appendLine(path, marshal(r))
+	defer func() { _ = f.Close() }()
+	if st, err := f.Stat(); err != nil || st.Size() >= dropCapBytes {
+		return
+	}
+	_, _ = f.WriteString(at.Format(dayLayout) + "\n")
+}
+
+// Dropped answers `telemetry status`'s dropped field: the records the
+// writer could not append today and since the journal was last cleared. An
+// absent or unreadable drop file counts none.
+func Dropped() (int, int) {
+	b, err := readJournal(filepath.Join(Dir(), dropFileName))
+	if err != nil {
+		return 0, 0
+	}
+	day := now().UTC().Format(dayLayout)
+	today, total := 0, 0
+	for line := range strings.SplitSeq(string(b), "\n") {
+		if line == "" {
+			continue
+		}
+		total++
+		if line == day {
+			today++
+		}
+	}
+
+	return today, total
 }
 
 // marshal renders the record as ONE line of JSON through log/slog's own
@@ -243,27 +288,34 @@ const (
 // The append meets a close on a shared lock (appendHeld), retried
 // appendAttempts times and never waited on. When the retries run out the
 // line is written without the lock — the residual loss §6.1 accepts —
-// rather than dropped.
-func appendLine(path string, line []byte) {
+// rather than dropped. It reports whether the line was written whole, so
+// the writer can count a record it dropped.
+func appendLine(path string, line []byte) bool {
 	for range appendAttempts {
 		f, err := openJournal(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fileMode)
 		if err != nil {
-			return
+			return false
 		}
 		if appendHeld(f, path) {
-			_, _ = f.Write(line)
-			_ = f.Close()
-
-			return
+			return writeWhole(f, line)
 		}
 		_ = f.Close()
 	}
 	f, err := openJournal(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fileMode)
 	if err != nil {
-		return
+		return false
 	}
-	_, _ = f.Write(line)
+
+	return writeWhole(f, line)
+}
+
+// writeWhole writes the line and closes the file, reporting whether the
+// whole line was written: a short or failed write is a dropped record.
+func writeWhole(f *os.File, line []byte) bool {
+	n, err := f.Write(line)
 	_ = f.Close()
+
+	return err == nil && n == len(line)
 }
 
 // appendHeld reports whether the opened file may take the line now: the
@@ -707,9 +759,9 @@ func UnderCloseLock(fn func() error) error {
 
 // DataFiles lists the journal's DATA — day files, their gzipped
 // predecessors, the claims, temporaries and close lock a close leaves
-// behind, and the prune stamp — as relative paths, name-ordered. The off
-// marker is deliberately not among them: `telemetry clear`
-// deletes what the journal recorded, never a switch a caller set (a clear
+// behind, the prune stamp and the drop file — as relative paths,
+// name-ordered. The off marker is deliberately not among them: `telemetry
+// clear` deletes what the journal recorded, never a switch a caller set (a clear
 // that silently re-enabled the writer would be the worst kind of surprise).
 func DataFiles() ([]string, error) {
 	entries, err := os.ReadDir(Dir())
@@ -724,7 +776,7 @@ func DataFiles() ([]string, error) {
 	for _, e := range entries {
 		name := e.Name()
 		_, ok := anyDay(name)
-		if !ok && name != pruneStampName && name != closeLockName &&
+		if !ok && name != pruneStampName && name != closeLockName && name != dropFileName &&
 			!strings.HasPrefix(name, tmpPrefix) {
 			continue
 		}

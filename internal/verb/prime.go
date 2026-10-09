@@ -196,13 +196,16 @@ func primeRun(e *cli.Env) error {
 	if id, ok := instance.Digest(instanceDir); ok {
 		out.Instance = id
 	}
-	// The one field §6.1's `state` group cannot take from a connection: the
-	// staleness scan shells out to git, and only prime is licensed to run
-	// it. prime has already paid for it here, so the snapshot the pipeline
-	// published is completed from the payload rather than re-derived.
+	// The two fields §6.1's `state` group cannot take from a connection and
+	// gives prime alone: the staleness scan shells out to git, and the
+	// divergence check reads the tracked dump. prime has already paid for
+	// both here, so the snapshot the pipeline published is completed from
+	// the payload rather than re-derived.
 	if snap, _ := telemetry.Published(); snap != nil {
 		stale := out.Totals.Stale
 		snap.Stale = &stale
+		diverged := out.DumpDivergence
+		snap.Divergence = &diverged
 	}
 	if e.JSON {
 		return printJSON(e, out)

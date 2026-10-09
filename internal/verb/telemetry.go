@@ -111,11 +111,13 @@ func telemetryStatus(e *cli.Env) error {
 	enabled := reason == telemetry.ReasonNone
 	writable := telemetry.Probe()
 	capped := telemetry.Capped()
+	droppedToday, droppedTotal := telemetry.Dropped()
 	corr := telemetry.TodayCorrelationSummary()
 	warn := traceCoverageLost(enabled, corr)
 	if e.JSON {
 		doc := map[string]any{
 			"enabled": enabled, "disabled_by": reason, "writable": writable, "capped": capped,
+			"dropped_today": droppedToday, "dropped_total": droppedTotal,
 			subPath:        telemetry.Dir(),
 			"claude_total": corr.ClaudeTotal, "claude_without_trace": corr.ClaudeWithoutTrace,
 		}
@@ -126,8 +128,10 @@ func telemetryStatus(e *cli.Env) error {
 		return printJSON(e, doc)
 	}
 	_, _ = fmt.Fprintf(e.Stdout,
-		"enabled: %t\ndisabled_by: %s\nwritable: %t\ncapped: %t\npath: %s\nclaude_without_trace: %d/%d\n",
-		enabled, reason, writable, capped, telemetry.Dir(), corr.ClaudeWithoutTrace, corr.ClaudeTotal)
+		"enabled: %t\ndisabled_by: %s\nwritable: %t\ncapped: %t\ndropped: %d today, %d since cleared\n"+
+			"path: %s\nclaude_without_trace: %d/%d\n",
+		enabled, reason, writable, capped, droppedToday, droppedTotal,
+		telemetry.Dir(), corr.ClaudeWithoutTrace, corr.ClaudeTotal)
 	if warn {
 		_, _ = fmt.Fprintf(e.Stdout, "trace_warning: %s\n", traceWarning)
 	}

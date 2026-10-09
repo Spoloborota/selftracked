@@ -215,3 +215,49 @@ func TestAnExplicitFlagReachesCmdFlags(t *testing.T) {
 		t.Fatalf("cmd.flags = %+v; want note=n", flags)
 	}
 }
+
+// TestAHelpRecordKeepsItsTopic is shape 5's help topic (task #483): the
+// tokens after a help or version token are the `<help>` record's
+// positionals, each held to 40 runes with the marker.
+func TestAHelpRecordKeepsItsTopic(t *testing.T) {
+	long := strings.Repeat("é", 50)
+	for _, tc := range []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{"a verb's page", []string{"help", "probe"}, []string{"probe"}},
+		{"a sub's page", []string{"help", "duo", "add"}, []string{"duo", "add"}},
+		{"the index", []string{"help"}, []string{}},
+		{"an unknown topic, clipped", []string{"help", long}, []string{strings.Repeat("é", 40) + "…"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, rec, _ := runJournalled(t, tc.args)
+
+			if rec.Cmd.Verb != telemetry.HelpVerb || !slices.Equal(rec.Cmd.Positionals, tc.want) {
+				t.Fatalf("journalled %q with positionals %q; want %q %q",
+					rec.Cmd.Verb, rec.Cmd.Positionals, telemetry.HelpVerb, tc.want)
+			}
+		})
+	}
+}
+
+// TestAFlagParseRefusalClipsTheToken is task #488: the flag parser's own
+// message quotes the caller's token, and the refusal holds it to the bound
+// every other refusal echo keeps.
+func TestAFlagParseRefusalClipsTheToken(t *testing.T) {
+	journalTracker(t)
+	var out, errb strings.Builder
+	flagName := "--" + strings.Repeat("x", 1000)
+	code := cli.Run(fixtureRegistry(), &cli.Env{Stdout: &out, Stderr: &errb}, []string{"probe", "a", "b", flagName})
+
+	if code != 2 {
+		t.Fatalf("exit %d; want 2", code)
+	}
+	if strings.Contains(errb.String(), strings.Repeat("x", 41)) {
+		t.Fatalf("the refusal echoes more than 40 runes of the token: %d bytes on stderr", errb.Len())
+	}
+	if !strings.Contains(errb.String(), strings.Repeat("x", 30)) {
+		t.Fatalf("the refusal no longer names the token at all: %q", errb.String())
+	}
+}

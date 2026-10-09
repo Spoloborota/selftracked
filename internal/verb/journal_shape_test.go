@@ -63,8 +63,8 @@ func journalledRun(t *testing.T, argv ...string) shapeResult {
 // closedTouchTypes is §6.1's closed vocabulary for `result.touched[].t`,
 // named member by member, so no producer-side type outside it passes.
 var closedTouchTypes = []string{
-	telemetry.TouchTask, telemetry.TouchStory, telemetry.TouchEpic, telemetry.TouchCriterion,
-	telemetry.TouchPath, telemetry.TouchLink, telemetry.TouchArtifact, telemetry.TouchConfig,
+	telemetry.TouchTask, telemetry.TouchStory, telemetry.TouchEpic,
+	telemetry.TouchPath, telemetry.TouchArtifact, telemetry.TouchConfig,
 }
 
 // journalRecords reads one day file's records; an absent file holds none.
@@ -227,5 +227,47 @@ func TestALoadThatConvertsTheMarkerListsNoEntity(t *testing.T) {
 	}
 	if len(got.Touched) != 0 {
 		t.Fatalf("touched = %+v; the skip marker is never an entity", got.Touched)
+	}
+}
+
+// TestPrimeAloneRecordsDivergenceAndStale is §6.1's "which prime alone
+// records" (task #483): `prime`'s record carries `state.divergence` and
+// `state.stale`, and another reader's record carries neither.
+func TestPrimeAloneRecordsDivergenceAndStale(t *testing.T) {
+	escTracker(t)
+	t.Setenv("DO_NOT_TRACK", "")
+	t.Setenv("STRK_NO_JOURNAL", "")
+	reg := shippedRegistry(t)
+	day := filepath.Join(telemetry.Dir(), time.Now().UTC().Format("2006-01-02")+".jsonl")
+
+	stateOf := func(argv ...string) map[string]json.RawMessage {
+		t.Helper()
+		var out, errOut strings.Builder
+		if code := cli.Run(reg, &cli.Env{Stdout: &out, Stderr: &errOut}, argv); code != 0 {
+			t.Fatalf("%v exited %d: %s", argv, code, errOut.String())
+		}
+		lines := journalRecords(t, day)
+		var rec struct {
+			State map[string]json.RawMessage `json:"state"`
+		}
+		if err := json.Unmarshal([]byte(lines[len(lines)-1]), &rec); err != nil {
+			t.Fatal(err)
+		}
+
+		return rec.State
+	}
+
+	prime := stateOf("prime")
+	if string(prime["divergence"]) != "false" {
+		t.Errorf("prime's state.divergence = %s; want false on a tracker whose dump matches", prime["divergence"])
+	}
+	if _, ok := prime["stale"]; !ok {
+		t.Error("prime's record carries no state.stale")
+	}
+	list := stateOf("list")
+	for _, key := range []string{"divergence", "stale"} {
+		if _, ok := list[key]; ok {
+			t.Errorf("list's record carries state.%s, which prime alone records", key)
+		}
 	}
 }
