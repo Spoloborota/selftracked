@@ -74,19 +74,23 @@ expectexit 0 strk edit epic:doomed/S1 --dod '$ true'
 expectexit 0 strk story ready doomed S1
 expectexit 0 strk story start doomed S1
 expectexit 0 strk create --title clinger --status OPEN --epic doomed
+expectexit 0 strk create --title stayer --status OPEN --epic doomed
 
 # refuses while a story is IN-PROGRESS and a task is homed; a PARKED
-# homed task gets the unpark/detach remedy in its blocker line.
+# homed task gets the unpark/detach remedy in its blocker line, and an
+# unparked one is worded as epic close and verify word it (#369).
 expectexit 0 strk park 3 --why 'later'
 expectexit 1 strk epic dissolve doomed --why 'pivoted'
 stderr 'S1 is IN-PROGRESS'
 stderr '#3'
 stderr 'unpark it or edit --detach'
+stderr '#4 \(OPEN\) is homed here'
 
 # clear the blockers; the cascade auto-DISSOLVES PLANNED/READY/BLOCKED
 # stories, each with its own worklog row.
 expectexit 0 strk story block doomed S1 --reason 'giving up'
 expectexit 0 strk edit 3 --detach
+expectexit 0 strk edit 4 --detach
 expectexit 0 strk epic dissolve doomed --why 'pivoted'
 stdout 'DISSOLVED'
 grep 'DISSOLVED., .., .., .., NULL, .auto-dissolved with the epic: pivoted' .selftracked/dump.sql

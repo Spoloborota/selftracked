@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -415,6 +416,53 @@ func TestAnyEntryUnderTheOffMarkersNameTurnsTheJournalOff(t *testing.T) {
 			t.Fatalf("disabled_by = %q with a directory as the off marker; want %q", Disabled(), ReasonMarker)
 		}
 	})
+}
+
+// TestTurnOnNamesADirectoryAtTheMarkersName pins #367: `telemetry on`
+// leaves a directory at the off marker's name in place and refuses naming
+// it and the repair, and the journal stays off.
+func TestTurnOnNamesADirectoryAtTheMarkersName(t *testing.T) {
+	t.Setenv(envDoNotTrack, "")
+	t.Setenv(envNoJournal, "")
+	tracker(t)
+	if err := os.MkdirAll(filepath.Join(markerPath(), "kept"), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	err := TurnOn()
+	if !errors.Is(err, errMarkerIsDir) || !strings.Contains(err.Error(), "remove it by hand") {
+		t.Fatalf("TurnOn over a directory = %v; want the named refusal", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(markerPath(), "kept")); statErr != nil {
+		t.Fatalf("TurnOn touched the directory's contents: %v", statErr)
+	}
+	if Disabled() != ReasonMarker {
+		t.Fatalf("disabled_by = %q after the refusal; want %q", Disabled(), ReasonMarker)
+	}
+}
+
+// TestAnUnreadableMarkerNameKeepsTheJournalOff pins #368: a journal
+// directory without search permission is no evidence the switch is unset,
+// so the journal reads as off, as the switch fails toward silence.
+func TestAnUnreadableMarkerNameKeepsTheJournalOff(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("directory search permission is not a mode bit on Windows")
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a directory without its search bit")
+	}
+	t.Setenv(envDoNotTrack, "")
+	t.Setenv(envNoJournal, "")
+	tracker(t)
+	if err := TurnOff(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(Dir(), 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(Dir(), dirMode) })
+	if Disabled() != ReasonMarker {
+		t.Fatalf("disabled_by = %q over an unsearchable journal directory; want %q", Disabled(), ReasonMarker)
+	}
 }
 
 // TestWriterFailsOpenOnAReadOnlyDirectory is §6.1's absolute fail-open: the

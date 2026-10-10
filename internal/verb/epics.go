@@ -276,7 +276,7 @@ func dissolveBlockers(ctx context.Context, tx *sql.Tx, slug string) ([]string, e
 	trows, err := tx.QueryContext(ctx, `
 		SELECT '#' || id || CASE WHEN parked <> ''
 			THEN ' is parked here — unpark it or edit --detach'
-			ELSE ' is ' || status || ' and homed here' END
+			ELSE ' (' || status || ') is homed here' END
 		FROM tasks WHERE epic = ? AND status IN ('OPEN','IN-REVIEW','NEEDS-TRIAGE')`, slug)
 	if err != nil {
 		return nil, fmt.Errorf("dissolve: %w", err)

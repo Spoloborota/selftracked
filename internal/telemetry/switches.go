@@ -1,10 +1,16 @@
 package telemetry
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
+
+// errMarkerIsDir marks the refusal of `telemetry on` over a directory at
+// the off marker's name.
+var errMarkerIsDir = errors.New("the off marker cannot be removed")
 
 // The three off switches §6.1 names, in the precedence `telemetry status`
 // reports them. They are OR'd and disable-only: nothing anywhere
@@ -52,11 +58,13 @@ func markerPath() string { return filepath.Join(Dir(), offMarkerName) }
 
 // markerPresent counts any entry under the marker's name, read without
 // following a link: an off switch fails toward silence, so a directory, a
-// link or a link to nothing there turns the journal off.
+// link or a link to nothing there turns the journal off — and so does a
+// name that cannot be read at all, a journal directory without search
+// permission, since that is no evidence the switch is unset (#368).
 func markerPresent() bool {
 	_, err := os.Lstat(markerPath())
 
-	return err == nil
+	return err == nil || !errors.Is(err, fs.ErrNotExist)
 }
 
 // TurnOff writes the marker, creating the journal directory if this
@@ -76,6 +84,13 @@ func TurnOff() error {
 // TurnOn removes the marker. An absent marker is not an error: `telemetry
 // on` states the state it leaves behind, and that state is reached.
 func TurnOn() error {
+	// A directory under the marker's name turns the journal off as a file
+	// does, but its contents are not this binary's to delete: the refusal
+	// names it and the repair (#367).
+	if info, err := os.Lstat(markerPath()); err == nil && info.IsDir() {
+		return fmt.Errorf("%w: %s is a directory, not the off marker `telemetry off` writes; "+
+			"remove it by hand, then run strk telemetry on", errMarkerIsDir, markerPath())
+	}
 	if err := os.Remove(markerPath()); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("remove the off marker: %w", err)
 	}
