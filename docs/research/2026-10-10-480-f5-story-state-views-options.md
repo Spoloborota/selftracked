@@ -14,8 +14,8 @@ written by `story unblock`) is the costliest and contradicts the spec's stated d
 
 ## 2 Does it still occur
 
-Method: parsed `.selftracked/dump.sql` (INSERT rows of `stories`, `worklog`, `events`) with a script
-kept outside the repository; `strk epic show`, `strk show epic:SLUG/SID`, `strk log` read verbs.
+Method: parsed `.selftracked/dump.sql` (INSERT rows of `stories`, `worklog`, `events`) with a one-off
+script; `strk epic show`, `strk show epic:SLUG/SID`, `strk log` read verbs.
 
 - Stories by (status, last worklog state): DONE/DONE 91, DISSOLVED/DISSOLVED 3, PLANNED/no row 7,
   BLOCKED/BLOCKED-ON-OWNER 2 (consistent), READY/BLOCKED-ON-OWNER 1 (process-review S10 — the only
