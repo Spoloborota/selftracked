@@ -26,7 +26,7 @@ func createVerb() cli.Verb {
 		Flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&title, "title", "", "the task title (required, must carry text)")
 			fs.StringVar(&status, "status", "", "initial status: OPEN, IN-REVIEW or NEEDS-TRIAGE; absent lands NEEDS-TRIAGE")
-			fs.StringVar(&note, flagNote, "", "the status note; it also reaches the event trail verbatim")
+			fs.StringVar(&note, flagNote, "", "the status note; the event trail keeps its first 40 runes")
 			fs.StringVar(&epic, "epic", "", "home epic slug")
 			fs.StringVar(&story, "story", "", "the story of --epic this task belongs to")
 			fs.BoolVar(&label, "label", false, "create a LABEL marker row")

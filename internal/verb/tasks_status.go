@@ -22,7 +22,8 @@ func setStatusVerb() cli.Verb {
 		Arity: setStatusArity,
 		Usage: "set-status <id> <STATUS> [--note N] [--dup-of <id>] [--json]",
 		Flags: func(fs *flag.FlagSet) {
-			fs.StringVar(&note, "note", "", "status note (the owner verdict on IN-REVIEW exits)")
+			fs.StringVar(&note, "note", "",
+				"status note — REPLACES the stored note, blanked when omitted (the owner verdict on IN-REVIEW exits)")
 			fs.StringVar(&dupOfTok, "dup-of", "", "canonical task for DUPLICATE (#NN or NN)")
 		},
 		Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
