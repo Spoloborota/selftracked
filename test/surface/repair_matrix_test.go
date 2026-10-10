@@ -3,11 +3,13 @@ package surface_test
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/Spoloborota/selftracked/internal/schema"
 	"github.com/Spoloborota/selftracked/test/scratch"
 )
 
@@ -76,7 +78,9 @@ func TestEveryDamagedStateNamesARepairThatEndsGreen(t *testing.T) {
 	t.Run("newer-schema-header", func(t *testing.T) {
 		inst := committedTracker(t)
 		damage(t, inst, func(text string) (string, bool) {
-			return strings.Replace(text, "schema_version=3", "schema_version=99", 1), true
+			current := "schema_version=" + strconv.Itoa(schema.Version)
+			require.Contains(t, text, current, "the committed dump does not carry this binary's version")
+			return strings.Replace(text, current, "schema_version=99", 1), true
 		})
 		r := inst.Run("verify")
 		require.Equal(t, 2, r.Code)

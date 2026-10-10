@@ -17,3 +17,8 @@ var MetaKeysV1 = metaKeysV1
 // `adopt.*` keys — which is the set a test that pins the door against what
 // `init` seeds must now use.
 var MetaKeysV2 = metaKeysV2
+
+// MetaKeysV4 exposes the closed schema-v4 key set — v2's eleven plus
+// `tracker_branch` — which is the set a test that pins the door against
+// what `init` seeds must now use. Schema v3 kept v2's set.
+var MetaKeysV4 = metaKeysV4

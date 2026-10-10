@@ -83,3 +83,22 @@ func TestFirstUnparseableGlobNamesTheElement(t *testing.T) {
 		t.Fatal("a parseable list reported an element")
 	}
 }
+
+// TestValidBranchName pins the lexical branch-name rules `tracker_branch`
+// is judged by (amendment `schema-version-4`), one case per rule.
+func TestValidBranchName(t *testing.T) {
+	t.Parallel()
+	for v, want := range map[string]bool{
+		"": true, "main": true, "feature/x-1": true, "release-0.1": true, "a.b": true,
+		"two words": false, "tab\tname": false, "del\x7f": false,
+		"a~1": false, "a^": false, "a:b": false, "a?": false, "a*": false, "a[b": false, `a\b`: false,
+		"a..b": false, "a@{b": false, "a//b": false, "a/.b": false,
+		"-lead": false, "/lead": false, ".lead": false,
+		"trail/": false, "trail.": false, "x.lock": false, "@": false,
+		"HEAD": false, "a.lock/b": false, "a/.b/c": false, "HEADS": true, "a/b.locks": true,
+	} {
+		if got := configdomain.ValidBranchName(v); got != want {
+			t.Errorf("ValidBranchName(%q) = %v, want %v", v, got, want)
+		}
+	}
+}

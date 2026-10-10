@@ -25,15 +25,16 @@ var ddl string
 
 // Version is the schema version this binary compiles in. A dump declaring a
 // higher version is refused rather than guessed at.
-const Version = 3
+const Version = 4
 
 // sinceRelease is, per schema version, the first strk release that compiles
 // it: the `since` field of the dump header (§8.1), which the forward-only
 // refusal names (§8.6; amendment
 // schema-migration-is-honest-and-self-describing). Versions 1 and 2 were
-// never in a release and have no entry; a header without the field gets the
+// never in a release and have no entry, and neither was version 3, which
+// v4 superseded before the first tag; a header without the field gets the
 // bare instruction to upgrade.
-var sinceRelease = map[int]string{3: "0.1.0"}
+var sinceRelease = map[int]string{4: "0.1.0"}
 
 // SinceRelease returns the first release that compiles schema version v,
 // and false when no release has carried it.
@@ -49,10 +50,12 @@ const ApplicationID = 1398035019
 
 // stampSQL writes the file's identity and schema version. The application id
 // spells "STRK", so a database opened by mistake is recognised as foreign
-// rather than silently used. Both numbers are literal because PRAGMA takes no
-// placeholders and a constant string cannot carry injection;
-// TestStampMatchesTheConstants is what keeps the literal from going stale.
-const stampSQL = "PRAGMA application_id = 1398035019; PRAGMA user_version = 3;"
+// rather than silently used. PRAGMA takes no placeholders, so the version is
+// formatted in from Version, an integer constant that cannot carry
+// injection; a literal beside the constant was a second home for one fact,
+// which the version-3 bump had to find and edit by hand.
+// TestStampMatchesTheConstants still holds the two together.
+var stampSQL = fmt.Sprintf("PRAGMA application_id = 1398035019; PRAGMA user_version = %d;", Version)
 
 // ErrNotEmpty is returned when Create is given a database that already
 // carries schema objects — overwriting one silently would destroy data.
@@ -194,6 +197,7 @@ var seedRows = [][2]string{
 	{"adopt.sql_denial", ""},
 	{"adopt.session_delivery", ""},
 	{"adopt.hooks_mode", ""},
+	{"tracker_branch", ""},
 }
 
 func seedMeta(ctx context.Context, db *sql.DB) error {

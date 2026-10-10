@@ -77,27 +77,31 @@ func TestMetaDoorClosedSetMatchesTheSeed(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	// The set is schema v2's eleven: `init` compiles the current version, so
+	// The set is schema v4's twelve: `init` compiles the current version, so
 	// the door this seed must satisfy is the current version's.
 	for k := range seeded {
-		if !load.MetaKeysV2[k] {
+		if !load.MetaKeysV4[k] {
 			t.Errorf("init seeds %q, which the load door refuses", k)
 		}
 	}
-	for k := range load.MetaKeysV2 {
+	for k := range load.MetaKeysV4 {
 		if !seeded[k] {
 			t.Errorf("the load door admits %q, which init does not seed", k)
 		}
 	}
 	// active_verb is the key the amendment exists for: transaction-internal,
 	// never seeded, never admitted — in either version's set.
-	if load.MetaKeysV2["active_verb"] || load.MetaKeysV1["active_verb"] {
+	if load.MetaKeysV4["active_verb"] || load.MetaKeysV2["active_verb"] || load.MetaKeysV1["active_verb"] {
 		t.Error("the load door admits active_verb; the amendment refuses it by name")
 	}
 	// The v1 set stays five and stays closed: a v1 dump carrying an
 	// `adopt.*` key is refused exactly as it was before schema v2 existed.
 	if load.MetaKeysV1["adopt.gitignore"] {
 		t.Error("the schema-v1 set admits an adopt.* key; v1 never had one")
+	}
+	// tracker_branch is schema v4's: a v2 or v3 dump carrying it is refused.
+	if load.MetaKeysV2["tracker_branch"] {
+		t.Error("the schema-v2 set admits tracker_branch; v4 added it")
 	}
 }
 
@@ -124,7 +128,7 @@ func TestMetaDoorRefusesKeysOutsideTheClosedSet(t *testing.T) {
 	}
 }
 
-// TestMetaDoorRefusesValuesOutsideTheirDomain covers step 4 (c): the three
+// TestMetaDoorRefusesValuesOutsideTheirDomain covers step 4 (c): the four
 // configuration values are held to the domain `config set` enforces, so a
 // value that crossed the door is one a verb could have written.
 func TestMetaDoorRefusesValuesOutsideTheirDomain(t *testing.T) {
@@ -140,6 +144,9 @@ func TestMetaDoorRefusesValuesOutsideTheirDomain(t *testing.T) {
 		{"not a number", "prime_cap", "twenty", `meta prime_cap value "twenty" is outside the domain`},
 		{"past 64 bits", "prime_cap", "9223372036854775808", `is outside the domain`},
 		{"unparseable glob", "production_globs", "internal/[", `production_globs value "internal/["`},
+		// Schema v4's key (amendment `schema-version-4`): a name git refuses.
+		{"branch with a space", "tracker_branch", "two words", `meta tracker_branch value "two words"`},
+		{"branch HEAD", "tracker_branch", "HEAD", `meta tracker_branch value "HEAD"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -162,6 +169,8 @@ func TestMetaDoorAdmitsTheStatedDomains(t *testing.T) {
 		{"glob list", "production_globs", "internal/** cmd/**"},
 		{"empty opt-out", "production_globs", ""},
 		{"whitespace opt-out", "production_globs", "   "},
+		{"branch name", "tracker_branch", "feature/x-1"},
+		{"no branch enforced", "tracker_branch", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

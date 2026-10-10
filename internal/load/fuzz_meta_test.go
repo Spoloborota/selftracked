@@ -120,6 +120,12 @@ func metaDoorInvariant(t *testing.T, input string) {
 			!canonicalDecimal.MatchString(value) {
 			t.Fatalf("the door admitted %s = %q, outside the canonical decimal domain", key, value)
 		}
+		// A branch name never carries whitespace or "..": the two plainest
+		// of git's ref-format rules, restated here rather than imported.
+		if verdict == nil && key == "tracker_branch" &&
+			(strings.ContainsAny(value, " \t\n") || strings.Contains(value, "..")) {
+			t.Fatalf("the door admitted tracker_branch = %q, which git refuses as a branch name", value)
+		}
 		// The boundary's own hygiene: whatever the door says about
 		// dump-supplied text, it says bounded.
 		if verdict != nil {
@@ -154,10 +160,11 @@ func metaDoorSeeds(valid string) []string {
 }
 
 // metaSeedFamily is TC-LOAD-35: meta key/value mutations — keys outside the
-// dump's own closed set (the schema-v2 eleven for a current dump), duplicated
+// dump's own closed set (the schema-v4 twelve for a current dump), duplicated
 // and missing required keys, a header/row version disagreement, and
-// out-of-domain and pre-canonical values for the configuration keys and for
-// the six adoption keys' closed vocabularies.
+// out-of-domain and pre-canonical values for the configuration keys,
+// `tracker_branch` among them, and for the six adoption keys' closed
+// vocabularies.
 func metaSeedFamily(valid string) []string {
 	text := []byte(valid)
 	mutations := [][2]string{
@@ -191,6 +198,13 @@ func metaSeedFamily(valid string) []string {
 		{"adopt.gitignore", "sideloaded"},
 		{"adopt.gitignore", "merged"},
 		{"adopt.gitignore", ""},
+		// Schema v4's branch key: names git refuses, a lawful one, and the
+		// empty seed.
+		{"tracker_branch", "two words"},
+		{"tracker_branch", "a..b"},
+		{"tracker_branch", "HEAD"},
+		{"tracker_branch", "main"},
+		{"tracker_branch", ""},
 	}
 	seeds := make([]string, 0, len(mutations)+5)
 	seeds = append(seeds, valid)
@@ -265,6 +279,9 @@ func removeMetaLine(valid, key string) string {
 // the door: a property that asked the door which keys it admits would be
 // asserting the door against itself.
 func metaKeysFor(version int) map[string]bool {
+	if version >= 4 {
+		return load.MetaKeysV4
+	}
 	if version >= 2 {
 		return load.MetaKeysV2
 	}

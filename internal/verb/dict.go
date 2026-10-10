@@ -647,7 +647,7 @@ func configVerb() cli.Verb {
 			Name: subSet, Arity: pairArity,
 			Usage: "config set <production_globs|idle_days|prime_cap|adopt.binary_channel|" +
 				"adopt.gitignore|adopt.instruction_host|adopt.sql_denial|adopt.session_delivery|" +
-				"adopt.hooks_mode> VALUE [--json]",
+				"adopt.hooks_mode|tracker_branch> VALUE [--json]",
 			Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
 				return configSet(e, pos)
 			},
@@ -687,14 +687,30 @@ var configKeys = func() map[string]func(string) error {
 	for _, key := range configdomain.AdoptKeys {
 		m[key] = adoptValue(key)
 	}
+	m[configdomain.TrackerBranchKey] = trackerBranchValue
 	return m
 }()
 
-// configKeyList is the closed list a refusal names, in §6.2's order: the
-// tuning knobs sorted, then the adoption keys in their declared order.
+// trackerBranchValue is `tracker_branch`'s validator (amendment
+// `schema-version-4`, task #494). Unlike an adoption key, its empty value is
+// settable: it turns the branch guard off, and a guard that could be set but
+// never cleared would lock a tracker whose branch was renamed.
+func trackerBranchValue(v string) error {
+	if !configdomain.ValidBranchName(v) {
+		return refuse("invalid", "%q is not a value of %s (%s)", bounded(v), configdomain.TrackerBranchKey,
+			configdomain.BranchName)
+	}
+	return nil
+}
+
+// configKeyList is the closed list a refusal names, in §6.2's order — the
+// order `config ls` prints: the configuration keys sorted, `tracker_branch`
+// among them, then the adoption keys in their declared order.
 var configKeyList = func() string {
-	tuning := slices.Sorted(maps.Keys(tuningKeys))
-	return strings.Join(append(tuning, configdomain.AdoptKeys...), ", ")
+	keys := slices.Sorted(maps.Keys(tuningKeys))
+	keys = append(keys, configdomain.TrackerBranchKey)
+	slices.Sort(keys)
+	return strings.Join(append(keys, configdomain.AdoptKeys...), ", ")
 }()
 
 // adoptValue is one adoption key's validator: its §6.2 closed vocabulary,
@@ -737,15 +753,16 @@ func parseableGlobs(v string) error {
 
 func configLS(e *cli.Env) error {
 	return Read(context.Background(), func(ctx context.Context, db *sql.DB) error {
-		// The two populations, configuration keys first and `adopt.*`
-		// second, each block sorted by key (§6.2). They are ordered in SQL
+		// The two populations, configuration keys first — v4's
+		// `tracker_branch` among them — and `adopt.*` second, each block
+		// sorted by key (§6.2). They are ordered in SQL
 		// rather than in Go so `config ls` and its --json shape cannot drift:
 		// `adopt.` sorts BEFORE the tuning keys lexically, so a bare ORDER BY
 		// key would interleave nothing but would present the adoption record
 		// first, as if it were the primary configuration.
 		rows, err := db.QueryContext(ctx, `
 			SELECT key, value FROM meta
-			WHERE key IN ('production_globs', 'idle_days', 'prime_cap')
+			WHERE key IN ('production_globs', 'idle_days', 'prime_cap', 'tracker_branch')
 			   OR key LIKE 'adopt.%'
 			ORDER BY key LIKE 'adopt.%', key`)
 		if err != nil {
@@ -790,7 +807,14 @@ func configSet(e *cli.Env, pos []string) error {
 	if err := validate(value); err != nil {
 		return err
 	}
-	err := Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
+	// The branch key itself is settable on any branch (amendment
+	// `schema-version-4`): a guard its own key could not move would lock a
+	// tracker whose branch was renamed.
+	write := Write
+	if key == configdomain.TrackerBranchKey {
+		write = writeOffBranch
+	}
+	err := write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
 		res, execErr := tx.ExecContext(context.Background(),
 			`UPDATE meta SET value = ? WHERE key = ?`, value, key)
 		if execErr != nil {

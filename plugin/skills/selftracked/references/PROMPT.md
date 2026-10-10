@@ -326,7 +326,10 @@ The catalog, with signatures:
     directory exists — create it and put a tracked file in it, or a clone
     arrives without it.) ·
     `paths move CLASS[@SCOPE] NEWROOT [--with-files]`
-  - `config ls` · `config set <production_globs|idle_days|prime_cap|adopt.binary_channel|adopt.gitignore|adopt.instruction_host|adopt.sql_denial|adopt.session_delivery|adopt.hooks_mode> VALUE`
+  - `config ls` · `config set <production_globs|idle_days|prime_cap|adopt.binary_channel|adopt.gitignore|adopt.instruction_host|adopt.sql_denial|adopt.session_delivery|adopt.hooks_mode|tracker_branch> VALUE`
+    (while `tracker_branch` names a branch, every write verb refuses
+    `wrong-branch` on any other branch or a detached `HEAD`; the key
+    itself is settable anywhere, and `""` turns the guard off)
 - **Maintenance & state:** `prime` (the session-start read) ·
   `verify [--quiet] [--fast] [--install]` · `log <ref> [--limit N]` ·
   `stale [--since REF] [--quiet]` · `dump [--stdout]` · `load [--force]` ·

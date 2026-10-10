@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 62, 2026-10-10.
+Revision 63, 2026-10-10.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -1016,6 +1016,13 @@ changes, and no `SS-n` or `T-n` id is added, deleted or renumbered.
 revision 3.218, task **#500**): the read-verb sentence says `show` prints
 a task's relations. No card's state machine changes, and no `SS-n` or
 `T-n` id is added, deleted or renumbered.
+
+**Revision 63** follows the amendment `schema-version-4` (spec revision
+3.219, tasks **#494**, **#396**): E-META's closed key set and the load
+door's step 4 gain `tracker_branch` from schema v4, E-META's field 3
+states its domain and the branch guard, `init` seeds it empty, and
+`config set` writes it. No card's state machine changes, and
+no `SS-n` or `T-n` id is added, deleted or renumbered.
 
 ## Provenance grammar, section references, and contents
 
@@ -3239,7 +3246,15 @@ the dictionary rows: `SS-48`. R2 in `verify` `spec:§7`.
    whitespace-only value disables the post-commit untraced-commit
    warning, this key's single consumer, which is then silent by
    configuration. The same domain is now enforced at the load door
-   (field 5 below). *Adoption-record keys* join them at **schema v2** (rev
+   (field 5 below). **Schema v4 adds a fourth configuration key**,
+   `tracker_branch` (rev 3.219, amendment `schema-version-4`, task #494):
+   the branch every tracker write is made on, a name git accepts as a
+   branch, judged lexically, or the empty string — `init`'s seed, which
+   enforces nothing and which, unlike an adoption seed, `config set` can
+   write back. While it names a branch, every write verb refuses
+   `wrong-branch` at exit 1 on another branch, a detached `HEAD` or a
+   `HEAD` git cannot name; `config set tracker_branch` passes on any
+   branch `spec:§6.2`. *Adoption-record keys* join them at **schema v2** (rev
    3.132, amendment
    `verify-gains-an-install-partition-and-the-schema-moves-to-2`, task #232):
    `adopt.binary_channel` ∈ {`go_install`, `release_download`,
@@ -3301,8 +3316,10 @@ the dictionary rows: `SS-48`. R2 in `verify` `spec:§7`.
    artifact — meets **three deliberately uncoordinated behaviours**, also
    now stated: R10 reports an infrastructure failure, `prime` falls back
    silently to the seeded `prime_cap` default, and the post-commit
-   untraced-production warning silently disarms `spec:§9`. (ii)
-   `config set` writes the configuration keys `spec:§6.2`. (iii) `epic
+   untraced-production warning silently disarms `spec:§9`. From schema
+   v4, `init` also seeds `tracker_branch` empty (rev 3.219). (ii)
+   `config set` writes the configuration keys, `tracker_branch` among
+   them, `spec:§6.2`. (iii) `epic
    close` writes `active_verb` `spec:§5.1`. (iv) The two whole-database
    builders, which populate `meta` without walking any of those verbs:
    `load` inserts every `meta` row the dump carries and **refuses** a dump
@@ -3311,7 +3328,8 @@ the dictionary rows: `SS-48`. R2 in `verify` `spec:§7`.
    explicit) or whose `schema_version` disagrees with the header
    `spec:§8.5`, `spec:§8.1` — **and, as of rev 3.52/3.65, a dump carrying
    any key outside the closed key set OF THE DUMP'S OWN SCHEMA VERSION —
-   v1's five, eleven in every version from v2 so far (rev 3.132, 3.208) — or any configuration or
+   v1's five, eleven in v2 and v3 (rev 3.132, 3.208), twelve from v4 with
+   `tracker_branch` (rev 3.219) — or any configuration or
    adoption value outside `config set`'s domain**: the grammar
    whitelist constrains statement *shape*, never key *vocabulary* or
    value, so the door admitted a crafted `active_verb` row (see field 7)
@@ -4734,7 +4752,7 @@ is its step 4.
 | 1 | The DDL block must **byte-equal the compiled-in canonical DDL** for the dump's schema version — "not 'look valid', byte-equal". A tampered trigger or CHECK body is thereby unloadable. **From schema v2 the same step additionally checks the header's `body_sha256`** against the SHA-256 of every byte after the header line (rev 3.132, amendment `verify-gains-an-install-partition-and-the-schema-moves-to-2`, task #169): a mismatch is this door's own hard refusal at exit 2, naming both digests and the recompute recipe. The field belongs to the **v2 header grammar** — a v1 dump carries none and is never asked for one, which is what keeps §8.6's old-dump hydration source loadable — and `load --force` does not relax it, `--force` governing the destination and never what this door accepts. It closes §8.5's dropped-row residue against **accident and not against malice**: a hostile author recomputes the digest alongside the dump | spec:§8.5, §8.1 |
 | 2 | Data statements must match the serializer's exact grammar — `INSERT INTO <known-table> (<exact column list>) VALUES (...)` with literal tokens only, a token-shape whitelist with **no expression grammar at all**. Anything else — PRAGMA, ATTACH, expressions, unknown tables — is a hard refusal, **exit 2** | spec:§8.5 |
 | 3 | Loading runs with `trusted_schema=OFF`, `cell_size_check=ON`, `mmap_size=0`, capped `sqlite3_limit` values; `SQLITE_DBCONFIG_DEFENSIVE` is unreachable through the pure-Go driver, which is why the whitelist parser is the primary defence | spec:§8.5 |
-| 4 | `meta` validation, now in **three parts** where revision 1 recorded one. (a) Required rows: `load` refuses a dump whose `meta` lacks `schema_version` or `events_archived_through` — a *missing* row passes the grammar whitelist, so this is explicit — or whose `schema_version` row disagrees with the header. (b) **Closed key set** (rev 3.52; per-version since rev 3.132): any key outside the closed set **of the dump's own declared version** — v1's five, v2's eleven — is a hard refusal naming the key and that version's set, **bounded** — the whitelist constrains statement shape, never key vocabulary, and the audit planted an `active_verb` row through the gap that bricked `epic close` on a UNIQUE constraint for the row's lifetime. The set is keyed by version because the door reads old dumps too (§8.6's hydration source), so a v1 dump carrying an `adopt.*` key is refused exactly as it was before schema v2 existed. (c) **Values** (rev 3.65): a `production_globs`, `idle_days` or `prime_cap` value outside the domain `config set` enforces is the same hard refusal, naming key and domain, "otherwise a crafted dump plants a value no verb could have written and R10's tamper argument goes silently void"; a legitimately old dump carrying a pre-canonical spelling refuses with the repair named. From schema v2 each `adopt.*` value is held to its §6.2 closed vocabulary **or the empty seed**, which is a value `config set` cannot write and the door must therefore admit — `init` writes six of them into every fresh dump. Parts (b) and (c) landed by task **#129** and are what the door now applies | spec:§8.1, §8.5 (amendments `load-validates-meta-against-a-closed-key-set`, `load-validates-the-configuration-values`) |
+| 4 | `meta` validation, now in **three parts** where revision 1 recorded one. (a) Required rows: `load` refuses a dump whose `meta` lacks `schema_version` or `events_archived_through` — a *missing* row passes the grammar whitelist, so this is explicit — or whose `schema_version` row disagrees with the header. (b) **Closed key set** (rev 3.52; per-version since rev 3.132): any key outside the closed set **of the dump's own declared version** — v1's five, the eleven of v2 and v3, v4's twelve with `tracker_branch` (rev 3.219) — is a hard refusal naming the key and that version's set, **bounded** — the whitelist constrains statement shape, never key vocabulary, and the audit planted an `active_verb` row through the gap that bricked `epic close` on a UNIQUE constraint for the row's lifetime. The set is keyed by version because the door reads old dumps too (§8.6's hydration source), so a v1 dump carrying an `adopt.*` key is refused exactly as it was before schema v2 existed. (c) **Values** (rev 3.65): a `production_globs`, `idle_days` or `prime_cap` value outside the domain `config set` enforces is the same hard refusal, naming key and domain, "otherwise a crafted dump plants a value no verb could have written and R10's tamper argument goes silently void"; a legitimately old dump carrying a pre-canonical spelling refuses with the repair named. From schema v2 each `adopt.*` value is held to its §6.2 closed vocabulary **or the empty seed**, which is a value `config set` cannot write and the door must therefore admit — `init` writes six of them into every fresh dump. Parts (b) and (c) landed by task **#129** and are what the door now applies | spec:§8.1, §8.5 (amendments `load-validates-meta-against-a-closed-key-set`, `load-validates-the-configuration-values`) |
 | 5 | The build stamps `PRAGMA user_version`/`application_id` from the `meta.schema_version` row, "without this stamp the next verb would take a current DB for an older one", and applies the §8.2 load guard | spec:§8.5 |
 | 6 | Then Stage-0 verify plus what §8.5 calls **"the DB-only rule set of §7 `--fast`"**, its own parenthetical naming R6–R9 and R12 — "a boundary forgery or trail-less terminal state never survives to the rename" — then atomic rename. The enumeration is quoted as §8.5's label, not derived here, and it is narrower than §7's fast partition: `T-17` | spec:§8.5 |
 | 7 | §16 mandates **fuzzing the parser**: it is the security boundary. This is the boundary `adr:0001` names as in-scope, in contrast to the filesystem containment it rules out | spec:§8.5, §16, adr:0001 |

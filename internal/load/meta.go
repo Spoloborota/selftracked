@@ -51,6 +51,24 @@ var metaKeysV2 = func() map[string]bool {
 	return m
 }()
 
+// metaKeysV4 is the closed schema-v4 set: v2's eleven plus
+// `tracker_branch` (amendment `schema-version-4`, task #494).
+var metaKeysV4 = func() map[string]bool {
+	m := maps.Clone(metaKeysV2)
+	m[configdomain.TrackerBranchKey] = true
+	return m
+}()
+
+// metaKeyListV4 is the refusal clause for the twelve-key v4 set, derived
+// and sorted for metaKeyListV2's reason.
+var metaKeyListV4 = func() string {
+	keys := slices.Sorted(maps.Keys(metaKeysV4))
+	return strings.Join(keys, ", ")
+}()
+
+// metaKeySetV4From is the first schema version whose closed set is v4's.
+const metaKeySetV4From = 4
+
 // metaEventsBoundaryKey is the second required row, named once.
 const metaEventsBoundaryKey = "events_archived_through"
 
@@ -76,6 +94,9 @@ const metaKeySetV2From = 2
 // version a dump DECLARES. An unknown version cannot reach here: the parser
 // refuses one before any data is read (§8.5 step 1).
 func metaKeysFor(version int) (map[string]bool, string) {
+	if version >= metaKeySetV4From {
+		return metaKeysV4, metaKeyListV4
+	}
 	if version >= metaKeySetV2From {
 		return metaKeysV2, metaKeyListV2
 	}
@@ -98,6 +119,9 @@ var configValueDomains = map[string]struct {
 	"idle_days":        {configdomain.CanonicalPositiveInt, configdomain.CanonicalDecimal},
 	"prime_cap":        {configdomain.CanonicalPositiveInt, configdomain.CanonicalDecimal},
 	"production_globs": {configdomain.ParseableGlobs, configdomain.Globs},
+	// Present only in a v4 dump: the closed key set refuses it below v4
+	// before this domain is consulted.
+	configdomain.TrackerBranchKey: {configdomain.ValidBranchName, configdomain.BranchName},
 }
 
 // validateMeta is §8.5 step 4's parts (b) and (c): the closed key set and

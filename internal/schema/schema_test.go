@@ -242,7 +242,7 @@ func TestSeededMetaRowsArePresent(t *testing.T) {
 	db := fresh(t)
 
 	for key, want := range map[string]string{
-		"schema_version":          "3",
+		"schema_version":          "4",
 		"events_archived_through": "0",
 		"idle_days":               "14",
 		"prime_cap":               "20",
@@ -256,6 +256,9 @@ func TestSeededMetaRowsArePresent(t *testing.T) {
 		"adopt.sql_denial":       "",
 		"adopt.session_delivery": "",
 		"adopt.hooks_mode":       "",
+		// Schema v4's branch guard (amendment `schema-version-4`), seeded
+		// empty: the guard is off until `config set` names a branch.
+		"tracker_branch": "",
 	} {
 		var got string
 		err := db.QueryRowContext(t.Context(),

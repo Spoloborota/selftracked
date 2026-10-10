@@ -182,8 +182,17 @@ func TestDumpCarriesNothingTheHostChose(t *testing.T) {
 
 	t.Run("paths-keep-their-forward-slashes", func(t *testing.T) {
 		t.Parallel()
-		requireAbsent(t, text, `\`,
-			"the dump carries a backslash; roots and relpaths are emitted forward-slashed")
+		// The rows only: the DDL block is the schema's own text, whose
+		// comments may name the backslash (the path-roots-refuse-backslash
+		// rule quotes it); what the host could choose lives in the rows.
+		var rows []string
+		for line := range strings.SplitSeq(text, "\n") {
+			if strings.HasPrefix(line, "INSERT INTO ") {
+				rows = append(rows, line)
+			}
+		}
+		requireAbsent(t, strings.Join(rows, "\n"), `\`,
+			"a dump row carries a backslash; roots and relpaths are emitted forward-slashed")
 		requirePresent(t, text, "'work/a/b/c'", "a nested root lost its separators")
 		requirePresent(t, text, "'docs/research/a-document.md'", "a relpath lost its separators")
 	})

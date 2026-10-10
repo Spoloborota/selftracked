@@ -1,5 +1,5 @@
--- selftracked dump schema_version=3 tasks=0 artifacts=0 since=0.1.0 body_sha256=7cfb2cf026590bc7d3936c2a56d0b6fe3d6893a208b5b612b18c27a0f26f3120
--- selftracked schema, version 3.
+-- selftracked dump schema_version=4 tasks=0 artifacts=0 since=0.1.0 body_sha256=cd830b6b17bf7233a13f755b245af299aea940b2e72d85707ffc03479687c648
+-- selftracked schema, version 4.
 --
 -- Verbatim from the specification's §5. This file is the single compiled-in
 -- source: the serializer emits it into every dump, and the loader refuses a
@@ -13,17 +13,29 @@
 -- active_verb) are written solely by their owning verbs/machinery.
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID;
 -- Configuration keys (production_globs 'internal/** cmd/**', idle_days '14',
--- prime_cap '20') are edited only via `config`. A SECOND population arrives
--- with schema v2: the six adoption-record keys adopt.binary_channel,
--- adopt.gitignore, adopt.instruction_host, adopt.sql_denial,
--- adopt.session_delivery and adopt.hooks_mode, each with a closed value
--- vocabulary (§6.2) and each seeded by `init` at the EMPTY string, which
--- means "no choice recorded", cannot be written back through `config set`,
--- and is what §7's R19 reads. 'active_verb' is
+-- prime_cap '20'; seeded by `init` — §9) are edited only via `config`. A SECOND
+-- population arrives with schema v2 (amendment
+-- `verify-gains-an-install-partition-and-the-schema-moves-to-2`): the six
+-- adoption-record keys adopt.binary_channel, adopt.gitignore,
+-- adopt.instruction_host, adopt.sql_denial, adopt.session_delivery and
+-- adopt.hooks_mode, each with a closed value vocabulary (§6.2), each seeded
+-- by `init` at the EMPTY string, which means "no choice recorded" and is the
+-- one value `config set` cannot write — §7's R19 is that value's reader. The
+-- prefix is a namespace and not decoration: adoption facts and tuning knobs
+-- have different writers, readers and domains, and `config ls` prints them as
+-- two populations. Schema v4 adds `tracker_branch` (amendment
+-- `schema-version-4`, task #494): the branch every tracker write is made on,
+-- seeded by `init` at the EMPTY string, which enforces no branch and, unlike
+-- an adoption key, `config set` can write back. 'active_verb' is
 -- transaction-internal: written
 -- and deleted by `epic close` INSIDE its own transaction (crash ⇒ rollback
 -- removes it), and the serializer additionally excludes the key defensively,
--- so it can never reach a dump even if a bug leaks it.
+-- so it can never reach a dump even if a bug leaks it. The INBOUND
+-- direction is guarded too: `load` refuses any meta key outside the
+-- closed key set OF THE DUMP'S OWN SCHEMA VERSION, `active_verb` included
+-- (§8.5 item 3, amendments `load-validates-meta-against-a-closed-key-set`
+-- and `verify-gains-an-install-partition-and-the-schema-moves-to-2`) —
+-- outbound exclusion alone left the key plantable through the load door.
 
 -- 5.2 path_dictionary: (class, scope) → repo-relative root
 -- [RESOLVED-BY-EVIDENCE: docs/research/2026-07-18-design-forks-evidence.md D1].
@@ -34,14 +46,42 @@ CREATE TABLE path_dictionary (
   note  TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (class, scope)
 ) STRICT, WITHOUT ROWID;
+-- "Repo-relative" is ENFORCED at every door that writes this column
+-- (amendment `path-roots-are-bounded-to-the-repository`): `paths set`,
+-- `paths move` and `import` all refuse (exit 1) a root that is absolute,
+-- escapes the repository after cleaning (a leading `..` segment), or
+-- cleans to `.` — the whole-repository root would make the class's R3
+-- check a duplicate of R2 and let the root itself be filed as an
+-- artifact. The stored form is cleaned, forward-slash, and every
+-- consumer resolves it against the repository root; a row violating the
+-- bound (raw SQL, a legacy artifact) is an integrity finding for R2, not
+-- a resolvable path. A root containing a BACKSLASH anywhere is refused at
+-- every door too (amendment `path-roots-refuse-backslash`): `\` is a
+-- separator on Windows and a legal name byte on unix, and a byte whose
+-- meaning flips with the platform cannot enter a portable dictionary.
 -- init seed (default scope; init CREATES every root so a fresh repo verifies
--- green): research→docs/research · adr→docs/decisions · workdir→work (ephemeral)
--- · run→work/runs (ephemeral) · report→work/reports. Additional classes/scopes
+-- green), each under the instance directory `.selftracked/`:
+-- research→.selftracked/docs/research · adr→.selftracked/docs/decisions ·
+-- workdir→.selftracked/work (ephemeral) · run→.selftracked/work/runs
+-- (ephemeral) · report→.selftracked/work/reports. Additional classes/scopes
 -- (e.g. src→ a code root, enabling `stale` over source files) are added by the
--- adopter via `paths set` — documented in PROMPT.md. Scope roots should be
+-- adopter via `paths set` — documented in the agent contract the plugin
+-- carries. Scope roots should be
 -- disjoint per class: `paths set` warns when two scopes of the SAME class
 -- overlap (ownership ambiguity). Different classes nesting (runs under a
 -- workdir root) is normal and silent — the seed itself does it.
+-- `paths set` does NOT create the root directory (amendment
+-- `paths-set-does-not-create-the-root`): it registers the row, warns on
+-- STDERR when the root does not exist, and exits 0 with the row written.
+-- The creation above is the SEED's alone, and init writes an empty
+-- `.gitkeep` into each seeded root, to be tracked — which is what carries
+-- those roots through a clone (the class READMEs are not init's: the
+-- layout stage offers them, §9). A directory created by a verb and left
+-- empty is tracked by
+-- nothing, so creating one here would make the instance green on the
+-- machine that ran the verb and red on every other. Until the adopter
+-- creates the root and puts a tracked file in it, R2 reports the row: that
+-- red is the stated contract, not a defect.
 
 -- 5.3 epics
 CREATE TABLE epics (
@@ -62,13 +102,32 @@ CREATE TABLE epics (
 -- result); otherwise it is owner-attested (met flipped by `criteria met` with
 -- evidence). The runnable/attested split is explicit — recorded prose is never
 -- presented as a machine-verified pass.
+-- The prefix is the WHOLE classifier and its boundary is inclusive: a
+-- criterion whose entire text is the two characters '$ ' is runnable with an
+-- empty command, never an attested one (amendment
+-- `runnable-criteria-name-a-command`). Because that names no command,
+-- `criteria add` REFUSES the shape — the bare prefix, or the prefix followed
+-- by whitespace only — as a `usage` refusal at exit 1, and so does
+-- `criteria edit` (amendment `a-criterion-can-be-corrected`), and so does
+-- `criteria approve`. Those three doors are the only places it is refusable
+-- in its own name, and a stored one is not
+-- permanent: `epic_criteria` still has no delete, so the ROW cannot be
+-- removed, but since that amendment its TEXT can be rewritten in place, which
+-- is the repair for a shape another door seated. Until it is repaired it is
+-- a criterion no surface settles honestly (a loaded runnable text §8.1's
+-- door refuses is another, §6.2) —
+-- `criteria met` refuses it as runnable, `criteria approve` refuses it as
+-- `add` does, and `criteria check` and §6.4's close condition (3) refuse or
+-- block on it as unapproved (§6.2). Rows reaching the table by another door
+-- (`import`, §8.5 `load`, raw SQL) are classified, not attested: they execute
+-- once this machine approved their text, and the evidence recorded says so.
 CREATE TABLE epic_criteria (
   epic TEXT NOT NULL REFERENCES epics(slug),
   seq INTEGER NOT NULL,
   criterion TEXT NOT NULL CHECK (criterion <> ''),
   met INTEGER NOT NULL DEFAULT 0 CHECK (met IN (0,1)),
   evidence TEXT NOT NULL DEFAULT '',
-  commits TEXT NOT NULL DEFAULT '',  -- '<sha>..<sha>' | '<sha>' | 'legacy: <why>'
+  commits TEXT NOT NULL DEFAULT '',  -- '<sha>..<sha>' | '<sha>' | 'legacy: <why>' (§5.7's forms)
   CHECK (met = 0 OR evidence <> ''),
   PRIMARY KEY (epic, seq)
 ) STRICT, WITHOUT ROWID;
@@ -110,6 +169,15 @@ CREATE TABLE tasks (
 
 -- 5.6 task_links (created by `rel`; the 'duplicates' type is written ONLY by
 -- set-status --dup-of and removed ONLY by reopen — rel does not offer it).
+-- A RE-AFFIRMATION replaces the edge (amendment
+-- `duplicate-reaffirm-replaces-the-edge`): `set-status DUPLICATE --dup-of` on
+-- a task already DUPLICATE deletes the existing duplicates edge and inserts
+-- the new one in the SAME transaction, so exactly one edge per DUPLICATE task
+-- ever exists (R7's invariant) and a same-target repeat is a clean self-edge
+-- rather than a raw PRIMARY KEY abort. That is set-status maintaining the edge
+-- it alone writes, not a widening of the remover set: no other verb gains
+-- deletion rights, and reopen stays the only remover of a DUPLICATE task's
+-- edge outside re-affirmation.
 CREATE TABLE task_links (
   from_task INTEGER NOT NULL REFERENCES tasks(id),
   to_task   INTEGER NOT NULL REFERENCES tasks(id),
@@ -121,7 +189,14 @@ CREATE TABLE task_links (
 -- 'relates' is symmetric: stored once, queried in both directions by every verb.
 -- `rel add` refuses: cycles (depends/supersedes) and depends/supersedes targets
 -- in status LABEL or DUPLICATE (a LABEL can never become terminal; a DUPLICATE
--- masks its canonical).
+-- masks its canonical). Acyclicity is computed PER LINK TYPE (amendment
+-- `cycle-scope-is-stated`): the depends graph and the supersedes graph are each
+-- acyclic on their own, a loop mixing the two types is a LEGAL state, and
+-- `rel cycles` reports per-type cycles only. The two types answer different
+-- questions — ordering work versus replacing it — so a mixed loop asserts no
+-- contradiction the way a same-type loop does; without the scope, "refuses
+-- cycles" reads equally as a union claim and an auditor would call the accepted
+-- mixed loop a defect.
 
 -- 5.7 stories & worklog
 CREATE TABLE stories (
@@ -162,16 +237,43 @@ CREATE TABLE worklog (
 -- may target any story incl. terminal ones, must name the corrected seq —
 -- always the seq of an ORIGINAL (non-correction) row: correcting a
 -- correction is a second correction of the same original, so chains cannot
--- form and "what a correction means" never recurses. Correction volume is
+-- form and "what a correction means" never recurses. For R5 an original and
+-- its corrections are one family, read through its latest non-empty commits
+-- cell (§7, amendment `r5-honours-a-correction-row`). Correction volume is
 -- unbounded by design; the dump diff is where a correction flood is visible
 -- (no rule treats N corrections of one row as anomalous). A correction row
 -- is excluded from state-consistency accounting BY NAME: from R6, from R10's
 -- idle-clock (an unrelated historical correction must not reset an ACTIVE
--- epic's idle timer), and from §6.4 close rule (2) (a correction mirroring a
+-- epic's idle timer), from §6.4 close rule (2) (a correction mirroring a
 -- non-terminal row appended after a story's DONE row does not reopen the
 -- story — without this exclusion an append-only ledger could never close the
--- epic again). Rework of a DONE story = a NEW story; the old story's history
--- stays true.
+-- epic again), and from §6.4 close rule (5)'s DONE-with-commits witness,
+-- which must be an ORIGINAL row: a correction mirrors the state of the row
+-- it corrects and testifies to nothing about whether the work landed
+-- (amendment `close-conditions-state-their-qualifiers`). That fourth member
+-- is LATENT-DEFENSIVE and is listed anyway: every sanctioned door forces the
+-- original DONE row's commits non-empty (`story done --commits` is required;
+-- neither `import` reader carries a `corrects` cell), so no reachable state
+-- turns on it, and what it binds is the raw-SQL and §8.5 `load` producers
+-- §1.1 leaves open. Listing it is what makes this a CLOSED list rather than
+-- a three-quarters-closed one, which is how the omission survived: a reader
+-- reconciling the code against a list of three read the fourth conjunct as
+-- an undocumented deviation. Rework of a DONE story = a NEW story; the old
+-- story's history stays true.
+-- The `commits` three-form domain declared above is GATED AT WRITE TIME
+-- (amendment `worklog-commits-shape-is-gated`): every door writing a commits
+-- cell — `story done --commits` and `worklog add --commits` — REFUSES a value
+-- matching none of the three forms (a sha of 7-40 hex digits, <sha>..<sha>,
+-- 'legacy: <why>') as a verb-body `usage` refusal at exit 1 (§6.1). The check
+-- is GRAMMAR ONLY: no resolution against the repository at write time, so the
+-- write verbs gain no git dependency and R5 keeps the resolution obligation
+-- post-hoc. The enforcement landed (amendment
+-- `landed-code-clears-its-riders`). Why the gate is worth a
+-- sentence: without it a mistyped cell exits 0 and reddens the instance —
+-- R5 splits prose into one violation per word, and the worklog being
+-- append-only, the repair is one more row, a correction whose own commits
+-- cell supersedes the typo (§7). The gate converts that lasting red into an
+-- immediate, correctable refusal.
 
 -- 5.8 artifacts & links
 CREATE TABLE artifacts (
@@ -189,8 +291,7 @@ CREATE TABLE task_artifacts (
   artifact INTEGER NOT NULL REFERENCES artifacts(id),
   role TEXT NOT NULL CHECK (role IN
     ('home','origin-research','evidence','grounding','decision-package','adr',
-     'workdir','output','report','run')),   -- closed vocabulary [DECIDED —
-                                            -- pilot-validated in the parent]
+     'workdir','output','report','run')),   -- closed vocabulary [DECIDED]
   note TEXT NOT NULL DEFAULT '',            -- free prose describing the link
   PRIMARY KEY (task, artifact)
 ) STRICT, WITHOUT ROWID;
@@ -214,7 +315,8 @@ CREATE TABLE story_artifacts (
   PRIMARY KEY (epic, story, artifact),
   FOREIGN KEY (epic, story) REFERENCES stories(epic, id)
 ) STRICT, WITHOUT ROWID;
--- role='home': a task/epic's narrative home(s); several legal; a dangling home
+-- role='home': a task's, an epic's or a story's narrative home(s); several
+-- legal; a dangling home
 -- is unrecordable (the artifact must exist to be linked). R13 warns about OPEN
 -- tasks that carry no epic and no home, and reads task homes only; an
 -- epic-scoped task's narrative lives in its epic's trail, and `create --home`
@@ -224,7 +326,12 @@ CREATE TABLE story_artifacts (
 -- closed vocabulary above. Pointers to non-file targets
 -- (a worklog row, a prose section) are notes, not links — documented limitation.
 
--- 5.9 events: append-only audit; entity uses §4 grammar (verb-validated; R8).
+-- 5.9 events: append-only audit; entity uses §4 grammar (verb-validated;
+-- R8) — except the instance-scoped `paths`, `config` and `gate-skip`
+-- events, whose entity carries the affected token verbatim (a dictionary
+-- row or a configuration key has no §4 form; a gate skip has no entity at
+-- all, so it carries a fixed instance token and records its moment in
+-- detail); R8 skips those three by event type.
 CREATE TABLE events (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   at TEXT NOT NULL, entity TEXT NOT NULL,
@@ -241,7 +348,25 @@ CREATE INDEX events_entity ON events(entity);
 -- DDL, so it rides in every dump.
 -- `detail` contract: the verb's human-readable payload, VERBATIM — for
 -- status transitions the `--note` text, for `story` events the block reason
--- / unblock resolution. For `edit`: the changed field names with old→new
+-- / unblock resolution, and for `create` the title PLUS the `--note` text
+-- when one was given (amendment `create-notes-reach-the-trail`), title and
+-- note EACH bounded to the same 40-rune prefix `edit` keeps (amendment
+-- `exit-has-a-verb-and-the-trail-keeps-a-prefix`, task #419, superseding
+-- that amendment's "the note rides unbounded"): the prefix still shows
+-- that a note existed and how it began, the full text lives in the row
+-- and in every dump committed while the row held it, and an edited note
+-- leaves at most a prefix at HEAD rather than its whole text — the same
+-- stated limitation `edit` carries, a value overwritten before any commit
+-- surviving only as its prefix (§8.3).
+-- The create clause is not decoration: `create --note` writes the same
+-- single overwritten `status_note` column a transition note does, so a
+-- detail carrying the title alone let the first later `set-status` without
+-- `--note` erase the value from every surface at once — column, dump and
+-- trail — and the guarantee at the end of this comment held for every entry
+-- path except that one. The note is written HERE rather than read back at
+-- the transition, because a `set-status` row's detail is the `--note` text
+-- and a transition logging some earlier verb's note would be a second
+-- contract on one field. For `edit`: the changed field names with old→new
 -- values, EACH bounded to a short stated prefix ('…' marked) — edit is
 -- ungated and its fields are unbounded prose, so verbatim copies would
 -- pour essay-sized text into events forever; the full NEW value lives in
@@ -255,19 +380,20 @@ CREATE INDEX events_entity ON events(entity);
 -- IN-REVIEW twice keeps verdict A here when the column moves on to B) —
 -- this is what makes the trail, not the column, the ratification record.
 
--- Append-only + no-delete. worklog & events: no UPDATE, no DELETE. All other
--- entity tables (tasks, epics, stories, epic_criteria, artifacts, task_links,
--- task_artifacts, epic_artifacts, path_dictionary): no DELETE ("history is
--- moved, never deleted" is schema-enforced; import only INSERTs, so no conflict).
+-- Append-only + no-delete. worklog & events: no UPDATE, no DELETE. Entity
+-- tables (tasks, epics, stories, epic_criteria, artifacts,
+-- path_dictionary): no DELETE ("history is moved, never deleted" is
+-- schema-enforced; import only INSERTs, so no conflict). The LINK tables
+-- (task_links, task_artifacts, epic_artifacts, story_artifacts) carry no
+-- delete trigger:
+-- link rows are current relations whose audit history is the events trail
+-- (rel/link/unlink events), and their sanctioned deleters — `rel rm`,
+-- `unlink`, `reopen` for the duplicates link — could not exist otherwise
+-- (nor could R7's one-to-one rule survive a reopen).
 CREATE TRIGGER worklog_no_update BEFORE UPDATE ON worklog
   BEGIN SELECT RAISE(ABORT,'worklog is append-only'); END;
 CREATE TRIGGER worklog_no_delete BEFORE DELETE ON worklog
   BEGIN SELECT RAISE(ABORT,'worklog is append-only'); END;
--- The specification's shorthand is written out here because this file is
--- the byte-compared artifact. Entity tables get a BEFORE DELETE refusal;
--- the LINK tables (task_links, task_artifacts, epic_artifacts) do not —
--- their rows are current relations, their audit is the events trail, and
--- their sanctioned deleters (rel rm, unlink, reopen) need the path open.
 CREATE TRIGGER events_no_update BEFORE UPDATE ON events
   BEGIN SELECT RAISE(ABORT,'events is append-only'); END;
 CREATE TRIGGER events_no_delete BEFORE DELETE ON events
@@ -360,7 +486,8 @@ INSERT INTO meta (key, value) VALUES ('events_archived_through', '0');
 INSERT INTO meta (key, value) VALUES ('idle_days', '14');
 INSERT INTO meta (key, value) VALUES ('prime_cap', '20');
 INSERT INTO meta (key, value) VALUES ('production_globs', 'internal/** cmd/**');
-INSERT INTO meta (key, value) VALUES ('schema_version', '3');
+INSERT INTO meta (key, value) VALUES ('schema_version', '4');
+INSERT INTO meta (key, value) VALUES ('tracker_branch', '');
 INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('adr', '', '.selftracked/docs/decisions', 0, '');
 INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('report', '', '.selftracked/work/reports', 0, '');
 INSERT INTO path_dictionary (class, scope, root, ephemeral, note) VALUES ('research', '', '.selftracked/docs/research', 0, '');

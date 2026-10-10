@@ -46,7 +46,7 @@ type Step struct {
 // tests may install synthetic entries — on an UNUSED key — to drive the
 // chain. Steps[1] is the first entry ever written and lives in steps_v1.go,
 // with the frozen DDL(1) it byte-checks old dumps against.
-var Steps = map[int]Step{1: stepV1(), 2: stepV2()}
+var Steps = map[int]Step{1: stepV1(), 2: stepV2(), 3: stepV3()}
 
 // current is the destination version everything in this package migrates
 // and refuses against. schema.Version always — a variable only as the

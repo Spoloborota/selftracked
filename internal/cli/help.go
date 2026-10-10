@@ -393,12 +393,12 @@ ROOT, NEWROOT        a repository-relative directory: a class's root, and
                      a path relative to that class's root, as in
                      research:2026-09-03-help-surface.md. "strk paths ls"
                      prints the roots; an absolute path is never one.
-<production_globs|...|adopt.hooks_mode>
+<production_globs|...|tracker_branch>
                      the key config set writes, one of: production_globs,
                      idle_days, prime_cap, adopt.binary_channel,
                      adopt.gitignore, adopt.instruction_host,
                      adopt.sql_denial, adopt.session_delivery,
-                     adopt.hooks_mode.
+                     adopt.hooks_mode, tracker_branch.
 VALUE                the value config set stores under that key.
 
 FLAG VALUES

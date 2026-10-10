@@ -191,7 +191,7 @@ func TestConfigLSPrintsTheTwoPopulations(t *testing.T) {
 		keys = append(keys, key)
 	}
 	want := []string{
-		keyIdleDays, keyPrimeCap, keyProductionGlobs,
+		keyIdleDays, keyPrimeCap, keyProductionGlobs, configdomain.TrackerBranchKey,
 		"adopt.binary_channel", "adopt.gitignore", "adopt.hooks_mode",
 		"adopt.instruction_host", "adopt.session_delivery", "adopt.sql_denial",
 	}

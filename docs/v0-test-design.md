@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 121, 2026-10-10.
+Revision 122, 2026-10-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1665,6 +1665,13 @@ Revision 121 follows the amendment `show-prints-the-relations` (spec rev
 3.218, task **#500**): one `contract` row is added, `TC-TASK-215`; §13's
 totals are recounted.
 
+Revision 122 follows the amendment `schema-version-4` (spec rev 3.219,
+tasks **#494**, **#396**): three `contract` rows are added, `TC-META-64`
+and `TC-META-65` (the branch guard and its key's domain) and `TC-MIG-17`
+(`T_3`); `TC-MIG-12` and `TC-MIG-14` now walk a v3 corpus too, their rows
+unchanged; `TC-LOAD-35`'s seed family names the v4 key set and
+`tracker_branch`'s values; §13's totals are recounted.
+
 
 ## 1. How to read this document
 
@@ -3197,6 +3204,8 @@ produces.
 | TC-META-61 | this reference §6.4 / E-META invariant (a) — `init` seeding | contract | unit | `init` seeds all six `adopt.*` rows at the empty string. The seeding is not optional and is not a default in the reader's sense: `config set` can only UPDATE a row, so a key `init` did not seed is a key no verb can ever write | spec:§9, spec:§5.1; #232 |
 | TC-META-62 | this reference §10.2 / step 4 (b) — the v2 key set | contract | unit | the load door admits the ELEVEN-key schema-v2 set — v1's five plus the six `adopt.*` — and refuses a twelfth, the refusal naming the dump's own version's set; the door's vocabulary is pinned against what `init` actually seeds, so neither can move alone | spec:§8.5; #232 |
 | TC-META-63 | this reference §10.2 / step 4 (b) — the set is per version | contract | unit | a V1-header dump carrying an `adopt.*` key is refused exactly as it was before schema v2 existed, the message naming the schema-v1 five: the set is keyed by the dump's DECLARED version, so transit through the migration cannot launder a key its own version never admitted | spec:§8.5, spec:§8.6; #232 |
+| TC-META-64 | this reference §5.1 (E-META) × the branch guard | contract | unit | the seeded empty `tracker_branch` lets a write land on any branch; once it names a branch, a write verb on another branch or on a detached `HEAD` is refused `wrong-branch` at exit 1, the message naming the key's branch (and the current one), and nothing lands; `config set tracker_branch` moves and clears the key from any branch, a detached `HEAD` included | spec:§6.2; #494 |
+| TC-META-65 | this reference §5.1 (E-META) × `tracker_branch`'s domain | contract | unit | `config set tracker_branch` refuses `invalid` at exit 1 a value git would not accept as a branch name, judged lexically (whitespace, `..`, `@{`, a trailing `/` or `.lock`, a leading `.`, `~`, the bare `@`), and accepts a plain or slashed name and the empty value | spec:§6.2; #494 |
 
 ### 4.5 TC-EVENT — E-EVENT (the reference §6.5)
 
@@ -4768,7 +4777,7 @@ and E-DB and are not restated here.
 | TC-LOAD-32 | this reference §10.2 / step 6 | contract | cli | any step-6 refusal → the temp build is discarded and the original database file is byte-identical afterwards | spec:§8.5 |
 | TC-LOAD-33 | this reference §10.2 / step 7 | contract | fuzz | seed family **DDL-block mutations** — byte flips inside the canonical block, whitespace insertion and removal, trigger and CHECK body edits, statement reordering, truncation at each statement boundary; seeds step 1's byte-equality boundary | spec:§8.5, §16, adr:0001 |
 | TC-LOAD-34 | this reference §10.2 / step 7 | contract | fuzz | seed family **grammar-shape mutations** — statement-verb substitution, expression and function tokens in `VALUES`, unknown and renamed tables, column-list permutation and truncation, quoting/escape and literal-form variants, nesting and length extremes; seeds step 2's whitelist boundary | spec:§8.5, §16 |
-| TC-LOAD-35 | this reference §10.2 / step 7 | contract | fuzz | seed family **meta key/value mutations** — keys outside the dump's own closed set (the schema-v2 eleven for a current dump), duplicated and missing required keys, header/row version disagreement, out-of-domain and pre-canonical values for the three config keys; seeds step 4's three parts | spec:§8.5, §16 |
+| TC-LOAD-35 | this reference §10.2 / step 7 | contract | fuzz | seed family **meta key/value mutations** — keys outside the dump's own closed set (the schema-v4 twelve for a current dump), duplicated and missing required keys, header/row version disagreement, out-of-domain and pre-canonical values for the four config keys, `tracker_branch` among them (rev 122); seeds step 4's three parts | spec:§8.5, §16 |
 | TC-LOAD-36 | this reference §10.2 / step 1 — the v2 header digest | contract | unit | a v2 dump whose body was mutated by ONE byte is refused in the door's own hard-refusal class at exit 2, the message naming BOTH digests and the recompute recipe. `load --force` refuses it exactly as plain `load` does: `--force` governs what happens to the destination (§8.3's discard floor) and never what this door accepts, and the destructive path is the one where an accidentally truncated dump costs everything | spec:§8.5, spec:§8.1; #169 |
 | TC-LOAD-37 | this reference §10.2 / step 1 — the v2 header digest | contract | unit | the serializer's own output loads, and the digest the header carries is re-derived here from the body rather than read back from the field it is checking — a check that trusted the header would be asserting the writer against itself | spec:§8.1, spec:§8.5; #169 |
 | TC-LOAD-38 | this reference §10.2 / step 1 — the v1 header grammar | contract | unit | a v1 dump carries NO digest field and is never asked for one, and loads under `Steps[1]`'s registered grammar — which is what keeps §8.6's own old-dump hydration source loadable, and the reason the check could arrive only with a version | spec:§8.1, spec:§8.5, spec:§8.6; #169 |
@@ -4815,6 +4824,7 @@ producers that carry it.
 | TC-MIG-14 | this reference §10 / schema migration (`migrate`, §8.6) × commutativity | contract | unit | migrating via the live database and via the dump reach the same bytes, and both reach the frozen expected dump — asserted at `events_archived_through = 0`, the only v0 state (D7 revisits). Run per corpus version, the live-database source is materialized from that version's FROZEN DDL plus the frozen dump's own rows, with no transform run before hydration, and the case guards that (the source's `schema_version` row and the absence of what that version's transform introduces — `T_1`'s `adopt.*` rows, `T_2`'s `story_artifacts` table — are asserted): a source built by migrating first would leave both sides of the comparison descended from one transformed corpus | spec:§8.6, spec:§16; #232 |
 | TC-MIG-15 | this reference §10 / schema migration (`migrate`, §8.6) × forward-only | contract | unit | the corpus's refusal leg: a header-only dump declaring one version PAST this binary is refused forward-only before any data is read — the parser resolves the version first, so the absent DDL block never gets a say | spec:§8.6, spec:§16 |
 | TC-MIG-16 | this reference §10 / schema migration (`migrate`, §8.6) × `T_2` | contract | unit | `T_2` on one row per table: `tasks` gains `story` NULL right after `epic`; `epic_criteria` gains `commits` empty in last position; a story row loses `consumes`/`produces`, a non-empty pair folded into `dod` as `inputs: C; outputs: P` — an empty half omitted with its label, both empty leaving `dod` as it was, a non-empty `dod` keeping its text with the line appended behind ` --- ` — and nothing parsed into `story_artifacts`; a row of the wrong width in any of the three tables, or a non-text `dod`/`consumes`/`produces`, is refused rather than reshaped | spec:§8.6, `#292` |
+| TC-MIG-17 | this reference §10 / schema migration (`migrate`, §8.6) × `T_3` | contract | unit | `T_3` appends the `tracker_branch` `meta` row at the empty seed and re-sorts `meta` by key, so the row lands after `schema_version`; the v3 corpus, like v1 and v2, migrates byte-equal to its frozen `expected-v4.sql` (`TC-MIG-12`) and commutes across both sources (`TC-MIG-14`) | spec:§8.6; #494 |
 
 
 ## 10. Regression cases — the adjudicated defects
@@ -5015,8 +5025,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 121: **1961 cases** across 29 section prefixes —
-`contract` 1732, `char` 175, `regression` 54, and no `pending` row left.
+As of revision 122: **1964 cases** across 29 section prefixes —
+`contract` 1735, `char` 175, `regression` 54, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -5029,10 +5039,10 @@ As of revision 121: **1961 cases** across 29 section prefixes —
 | TC-ART | 57 | TC-PAIR | 58 |
 | TC-ALINK | 24 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
-| TC-META | 63 | TC-OBS | 179 |
+| TC-META | 65 | TC-OBS | 179 |
 | TC-EVENT | 50 | TC-IMP | 132 |
 | TC-SEQ | 14 | TC-LOAD | 40 |
-| TC-INST | 33 | TC-MIG | 16 |
+| TC-INST | 33 | TC-MIG | 17 |
 | TC-REG | 54 | TC-SW | 21 |
 | TC-HELP | 13 | | |
 

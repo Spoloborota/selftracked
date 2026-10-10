@@ -77,6 +77,58 @@ func ParseableGlobs(v string) bool {
 	return !bad
 }
 
+// TrackerBranchKey is the one configuration key schema v4 adds (amendment
+// `schema-version-4`, task #494): the branch every tracker write is made
+// on. The empty value — `init`'s seed and T_3's — enforces nothing.
+const TrackerBranchKey = "tracker_branch"
+
+// BranchName is the `tracker_branch` domain in prose.
+const BranchName = "a branch name git accepts, or the empty value, which enforces no branch"
+
+// ValidBranchName reports whether v is `tracker_branch`'s value: empty, or a
+// name `git check-ref-format --branch` would accept, judged lexically — no
+// whitespace or control character, none of ~ ^ : ? * [ \, no ".." or "@{",
+// not "@" or "HEAD", no leading "-", no trailing "." or "/", and every
+// "/"-separated component non-empty, not starting with "." and not ending
+// in ".lock". Whether the branch exists is not this package's question.
+func ValidBranchName(v string) bool {
+	if v == "" {
+		return true
+	}
+	if v == "@" || v == "HEAD" || strings.HasPrefix(v, "-") ||
+		hasAny(v, strings.HasSuffix, "/", ".") || hasAny(v, strings.Contains, "..", "@{") {
+		return false
+	}
+	return !strings.ContainsFunc(v, badRefRune) && validComponents(v)
+}
+
+// badRefRune is a rune no ref name may carry: whitespace, a control
+// character, or one of git's ref-syntax characters.
+func badRefRune(r rune) bool {
+	return r <= ' ' || r == 0x7f || strings.ContainsRune("~^:?*[\\", r)
+}
+
+// validComponents reports whether every "/"-separated component of v is
+// non-empty, does not start with "." and does not end in ".lock".
+func validComponents(v string) bool {
+	for comp := range strings.SplitSeq(v, "/") {
+		if comp == "" || strings.HasPrefix(comp, ".") || strings.HasSuffix(comp, ".lock") {
+			return false
+		}
+	}
+	return true
+}
+
+// hasAny reports whether test(v, s) holds for any of the strings.
+func hasAny(v string, test func(string, string) bool, strs ...string) bool {
+	for _, s := range strs {
+		if test(v, s) {
+			return true
+		}
+	}
+	return false
+}
+
 // AdoptKeys is §6.2's adoption-record key set — schema v2's second `meta`
 // population — in the ONE order the specification fixes: the order
 // `verify --install` prints its per-key report in and the order `config ls`

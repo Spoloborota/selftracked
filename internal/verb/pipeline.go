@@ -15,11 +15,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/configdomain"
 	"github.com/Spoloborota/selftracked/internal/derived"
 	"github.com/Spoloborota/selftracked/internal/dump"
 	"github.com/Spoloborota/selftracked/internal/instance"
@@ -167,6 +169,17 @@ func (e *postCommitError) Unwrap() error { return e.err }
 // the commit is derived-file regeneration, and a failure there is a
 // *postCommitError.
 func Write(ctx context.Context, mutate func(tx *sql.Tx) ([]Event, error)) error {
+	return write(ctx, mutate, true)
+}
+
+// writeOffBranch is Write without the branch guard, for the one write
+// §6.2 lets through on any branch: `config set tracker_branch`, so a
+// renamed branch can never lock the tracker (amendment `schema-version-4`).
+func writeOffBranch(ctx context.Context, mutate func(tx *sql.Tx) ([]Event, error)) error {
+	return write(ctx, mutate, false)
+}
+
+func write(ctx context.Context, mutate func(tx *sql.Tx) ([]Event, error), guardBranch bool) error {
 	step("gate")
 	if err := versionGate(ctx); err != nil {
 		return err
@@ -184,6 +197,9 @@ func Write(ctx context.Context, mutate func(tx *sql.Tx) ([]Event, error)) error 
 	// (INV-277): the gate-skip event rides ahead of the verb's own events so
 	// the one serialization pass that follows records both. `load` cannot
 	// fold — it has no mutation — so it calls ConvertSkipMarker standalone.
+	if guardBranch {
+		mutate = branchGuarded(ctx, mutate)
+	}
 	mutation, hadSkip, err := foldPendingSkip(mutate)
 	if err != nil {
 		return err
@@ -638,6 +654,56 @@ func validateText(flagName, s string) error {
 				flagName, r),
 			Status: refusal,
 		}
+	}
+	return nil
+}
+
+// branchGuarded refuses the write, inside its own transaction and before
+// the mutation, when `tracker_branch` names a branch and HEAD is on another
+// or detached (amendment `schema-version-4`, task #494): the tracker is one
+// writer's file, and a second branch writing it is the conflict the key
+// exists to stop. An empty key — the seed — enforces nothing and asks git
+// nothing.
+func branchGuarded(ctx context.Context, mutate func(tx *sql.Tx) ([]Event, error)) func(tx *sql.Tx) ([]Event, error) {
+	return func(tx *sql.Tx) ([]Event, error) {
+		var want string
+		err := tx.QueryRowContext(ctx, `SELECT value FROM meta WHERE key = ?`, configdomain.TrackerBranchKey).Scan(&want)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("tracker_branch: %w", err)
+		}
+		if want != "" {
+			if err := onTrackerBranch(ctx, want); err != nil {
+				return nil, err
+			}
+		}
+		return mutate(tx)
+	}
+}
+
+// onTrackerBranch asks git which branch HEAD is on and refuses unless it is
+// want. `git symbolic-ref --quiet` exits 1, printing nothing, exactly when
+// HEAD is detached; any other failure means git could not answer, which is
+// refused too — a guard that cannot read the branch does not let the write
+// through — under its own message.
+func onTrackerBranch(ctx context.Context, want string) error {
+	// Not --short: it answers `heads/<name>` when a tag shares the name.
+	out, err := exec.CommandContext(ctx, "git", "symbolic-ref", "--quiet", "HEAD").Output()
+	have := strings.TrimPrefix(strings.TrimSpace(string(out)), "refs/heads/")
+	var exit *exec.ExitError
+	switch {
+	case errors.As(err, &exit) && exit.ExitCode() == 1:
+		return refuse("wrong-branch",
+			"tracker writes are made on %s (tracker_branch) and HEAD is detached; check out %s",
+			bounded(want), bounded(want))
+	case err != nil:
+		return refuse("wrong-branch",
+			"tracker writes are made on %s (tracker_branch) and git could not name the current branch: %s",
+			bounded(want), bounded(err.Error()))
+	case have != want:
+		return refuse("wrong-branch",
+			"tracker writes are made on %s (tracker_branch), not on %s; check out %s, "+
+				"or strk config set tracker_branch to move or clear the key",
+			bounded(want), bounded(have), bounded(want))
 	}
 	return nil
 }

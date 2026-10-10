@@ -22,6 +22,8 @@
 // `v1/expected-v2.sql` plus the story rows T_2 has to carry (a story with
 // both `consumes` and `produces`, one with `produces` alone beside a
 // non-empty `dod`, one with neither), re-stamped with its body digest.
+// `v3/old.sql` is `v2/expected-v3.sql` byte for byte: T_3 adds one `meta`
+// row and needs no row of its own to carry.
 package migration_test
 
 import (
@@ -46,7 +48,7 @@ import (
 // corpusVersions is the corpus's own enumeration of historical versions. It
 // is a list rather than a directory walk so that a version whose files were
 // deleted fails here instead of shortening the run silently.
-var corpusVersions = []int{1, 2}
+var corpusVersions = []int{1, 2, 3}
 
 const (
 	instanceDir = ".selftracked"
@@ -114,7 +116,8 @@ func TestGoldenCorpusMigratesToTheFrozenExpectedDump(t *testing.T) {
 	}
 }
 
-// TestTransformLandsTheAdoptRowsInKeyOrder is TC-MIG-13, and it exists for
+// TestTransformLandsTheAdoptRowsInKeyOrder is TC-MIG-13 and, for T_3's
+// `tracker_branch` row landing after `schema_version`, TC-MIG-17; it exists for
 // one row of the design: §8.6 requires transforms to emit rows in serializer
 // PK order, the serializer orders `meta` by `key`, and `adopt.binary_channel`
 // sorts BEFORE `events_archived_through` — so a naive append lands six rows
@@ -144,6 +147,7 @@ func TestTransformLandsTheAdoptRowsInKeyOrder(t *testing.T) {
 		"adopt.binary_channel", "adopt.gitignore", "adopt.hooks_mode",
 		"adopt.instruction_host", "adopt.session_delivery", "adopt.sql_denial",
 		"events_archived_through", "idle_days", "prime_cap", "production_globs", "schema_version",
+		"tracker_branch",
 	}, keys, "T_1 did not re-sort meta into the serializer's key order")
 }
 
@@ -284,7 +288,8 @@ func buildOldDatabase(t *testing.T, parsed *load.Dump, oldest int) *sql.DB {
 // requireDatabaseIsAtTheOldVersion keeps the live-DB leg honest against a
 // future edit: the database hydration reads must still be the OLD version —
 // its `schema_version` row unmoved and none of what that version's transform
-// introduces present: T_1's `adopt.*` rows, T_2's `story_artifacts` table.
+// introduces present: T_1's `adopt.*` rows, T_2's `story_artifacts` table,
+// T_3's `tracker_branch` row.
 // Without this guard the leg could quietly go back to hydrating an
 // already-migrated database, and the commutation assertion would go back to
 // comparing a corpus with itself.
@@ -297,6 +302,7 @@ func requireDatabaseIsAtTheOldVersion(t *testing.T, db *sql.DB, version int) {
 	probe := map[int]string{
 		1: `SELECT count(*) FROM meta WHERE key LIKE 'adopt.%'`,
 		2: `SELECT count(*) FROM sqlite_schema WHERE name = 'story_artifacts'`,
+		3: `SELECT count(*) FROM meta WHERE key = 'tracker_branch'`,
 	}[version]
 	require.NotEmpty(t, probe, "schema v%d has no old-version probe; add one beside its corpus", version)
 	var n int
