@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 60, 2026-10-10.
+Revision 61, 2026-10-10.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -1006,6 +1006,11 @@ card changes, and no `SS-n` or `T-n` id is added, deleted or renumbered.
 **#389**): E-TASK's observation and §9's `totals{}` row name the new
 count of ready tasks in epics that are not ACTIVE. No card's state machine
 changes, and no `SS-n` or `T-n` id is added, deleted or renumbered.
+
+**Revision 61** follows the amendment `create-records-its-relations`
+(spec revision 3.217, task **#499**): E-TASK's creation signature gains
+`--depends` and `--relates`. No card's state machine changes, and no
+`SS-n` or `T-n` id is added, deleted or renumbered.
 
 ## Provenance grammar, section references, and contents
 
@@ -2525,7 +2530,8 @@ are the integrity readers `spec:§7`.
    amendment `import-events-obligations-match-the-writer`).
 5. **Creation** — `create --title T [--status OPEN|IN-REVIEW|NEEDS-TRIAGE
    (default NEEDS-TRIAGE)] [--note N] [--epic SLUG] [--story SID] [--label]
-   [--home CLASS[@SCOPE]:RELPATH]`, printing
+   [--home CLASS[@SCOPE]:RELPATH] [--depends <id>]... [--relates <id>]...`,
+   each relation flag run as `rel add` inside the same write, printing
    `#NN`. The default is normative and stated in the signature: bare
    `create` lands **NEEDS-TRIAGE** deliberately — "an untriaged item's
    status is unknown and unknown is data" `spec:§6.2`. `--label` creates

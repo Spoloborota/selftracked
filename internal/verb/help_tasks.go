@@ -9,7 +9,8 @@ var helpCreate = cli.Help{
 	Summary: "open a task",
 	Group:   cli.GroupWrite,
 	Writes:  cli.WritesYes,
-	What:    "one tasks row and one events row; with --home, the task's home link and its events row",
+	What: "one tasks row and one events row; with --home, the task's home link and its events row;" +
+		" with --depends or --relates, one task_links row and one events row each",
 	Examples: []cli.Example{
 		{Cmd: `strk create --title "Audit the help surface"`, Out: "#14"},
 		{

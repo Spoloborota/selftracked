@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"flag"
 	"fmt"
+	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/ref"
@@ -15,6 +16,7 @@ import (
 func createVerb() cli.Verb {
 	var title, status, note, epic, story, home string
 	var label bool
+	var depends, relates tokenList
 	return cli.Verb{Name: "create", Subs: []cli.Sub{{
 		Arity: 0, EpicFlags: []string{flagEpic},
 		// The alternation names its default (§6.2's `create` row, amendment
@@ -22,7 +24,8 @@ func createVerb() cli.Verb {
 		// as if the first were the default, and it is not — bare `create`
 		// lands NEEDS-TRIAGE.
 		Usage: "create --title T [--status OPEN|IN-REVIEW|NEEDS-TRIAGE (default NEEDS-TRIAGE)]" +
-			" [--note N] [--epic SLUG] [--story SID] [--label] [--home CLASS[@SCOPE]:RELPATH] [--json]",
+			" [--note N] [--epic SLUG] [--story SID] [--label] [--home CLASS[@SCOPE]:RELPATH]" +
+			" [--depends <id>]... [--relates <id>]... [--json]",
 		Flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&title, "title", "", "the task title (required, must carry text)")
 			fs.StringVar(&status, "status", "", "initial status: OPEN, IN-REVIEW or NEEDS-TRIAGE; absent lands NEEDS-TRIAGE")
@@ -31,34 +34,26 @@ func createVerb() cli.Verb {
 			fs.StringVar(&story, "story", "", "the story of --epic this task belongs to")
 			fs.BoolVar(&label, "label", false, "create a LABEL marker row")
 			fs.StringVar(&home, "home", "", "linked with role home under link's own rules; its row need not exist first")
+			fs.Var(&depends, relDepends, "a task id the new one waits on (rel add <new> depends <id>); repeatable")
+			fs.Var(&relates, relRelates, "a task id the new one relates to (rel add <new> relates <id>); repeatable")
 		},
 		Run: func(e *cli.Env, _ []string, _ *flag.FlagSet) error {
 			target, err := createTarget(title, note, epic, story, status, label)
 			if err != nil {
 				return err
 			}
-			homeArt, err := createHomeRef(home)
+			args, err := createLinkArgs(home, &depends, &relates)
 			if err != nil {
 				return err
 			}
 			var id int64
 			err = Write(context.Background(), func(tx *sql.Tx) ([]Event, error) {
 				stamp := now()
-				var epicVal any
-				if epic != "" {
-					if err := refuseTerminalEpic(context.Background(), tx, epic, "create --epic"); err != nil {
-						return nil, err
-					}
-					epicVal = epic
+				epicVal, storyVal, err := createPlacement(tx, epic, story)
+				if err != nil {
+					return nil, err
 				}
-				var storyVal any
-				if story != "" {
-					if err := refuseMissingStory(context.Background(), tx, epic, story); err != nil {
-						return nil, err
-					}
-					storyVal = story
-				}
-				err := tx.QueryRowContext(context.Background(),
+				err = tx.QueryRowContext(context.Background(),
 					`INSERT INTO tasks (title, status, status_note, epic, story, created_at, updated_at)
 					 VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 					title, target, note, epicVal, storyVal, stamp, stamp).Scan(&id)
@@ -66,7 +61,7 @@ func createVerb() cli.Verb {
 					return nil, fmt.Errorf("create: %w", err)
 				}
 				created := Event{Entity: ref.TaskRef(id), Event: evCreate, Detail: createDetail(title, note)}
-				return seatHome(context.Background(), tx, id, home != "", homeArt, created)
+				return seatLinks(tx, id, home != "", args, created)
 			})
 			if err != nil {
 				return err
@@ -115,6 +110,108 @@ func seatHome(ctx context.Context, tx *sql.Tx, id int64, given bool, home ref.Re
 		return nil, err
 	}
 	return append([]Event{created}, linked...), nil
+}
+
+// createPlacement checks the epic and story a new task is placed in and
+// returns them as the INSERT binds them, NULL when absent.
+func createPlacement(tx *sql.Tx, epic, story string) (any, any, error) {
+	var epicVal, storyVal any
+	if epic != "" {
+		if err := refuseTerminalEpic(context.Background(), tx, epic, "create --epic"); err != nil {
+			return nil, nil, err
+		}
+		epicVal = epic
+	}
+	if story != "" {
+		if err := refuseMissingStory(context.Background(), tx, epic, story); err != nil {
+			return nil, nil, err
+		}
+		storyVal = story
+	}
+	return epicVal, storyVal, nil
+}
+
+// seatLinks seats `--home`, then the relation flags, in create's write.
+func seatLinks(tx *sql.Tx, id int64, homeGiven bool, a linkArgs, created Event) ([]Event, error) {
+	events, err := seatHome(context.Background(), tx, id, homeGiven, a.home, created)
+	if err != nil {
+		return nil, err
+	}
+	return seatRelations(tx, id, events, a.depends, a.relates)
+}
+
+// seatRelations writes the edges `--depends` and `--relates` name, from the
+// task this transaction just inserted, through `rel add`'s own door
+// (amendment `create-records-its-relations`): the same checks, the same
+// refusals, one `rel` event each after create's own events, in flag order,
+// depends first. A refusal aborts the transaction, so no task row lands.
+func seatRelations(tx *sql.Tx, id int64, events []Event, depends, relates []int64) ([]Event, error) {
+	for _, edge := range []struct {
+		typ string
+		to  []int64
+	}{{relDepends, depends}, {relRelates, relates}} {
+		for _, to := range edge.to {
+			added, err := relAddTx(tx, id, edge.typ, to, "")
+			if err != nil {
+				return nil, err
+			}
+			events = append(events, added...)
+		}
+	}
+	return events, nil
+}
+
+// tokenList is a repeatable flag kept as typed, so the invocation journal
+// records each occurrence as the caller wrote it (§6.1), joined by commas.
+// An empty occurrence is §6.1's absent-flag sentinel and is not kept. The
+// tokens are parsed as §4 task references in the verb body, where `rel add`
+// parses its own, so a malformed id takes the same refusal and exit.
+type tokenList []string
+
+func (l *tokenList) String() string { return strings.Join(*l, ",") }
+
+// Get makes the help page name the value a string, as it does --dup-of.
+func (l *tokenList) Get() any { return l.String() }
+
+func (l *tokenList) Set(tok string) error {
+	if tok != "" {
+		*l = append(*l, tok)
+	}
+	return nil
+}
+
+// linkArgs are create's parsed link flags: `--home`'s artifact and the
+// relation flags' task ids.
+type linkArgs struct {
+	home             ref.Ref
+	depends, relates []int64
+}
+
+// createLinkArgs parses `--home` and both relation flags, in that order,
+// before the instance is opened.
+func createLinkArgs(home string, depends, relates *tokenList) (linkArgs, error) {
+	var a linkArgs
+	var err error
+	if a.home, err = createHomeRef(home); err != nil {
+		return a, err
+	}
+	if a.depends, err = depends.taskIDs(); err != nil {
+		return a, err
+	}
+	a.relates, err = relates.taskIDs()
+	return a, err
+}
+
+func (l *tokenList) taskIDs() ([]int64, error) {
+	ids := make([]int64, 0, len(*l))
+	for _, tok := range *l {
+		id, err := taskID(tok)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
 }
 
 // createDetail composes the `create` event's payload: the title, and the

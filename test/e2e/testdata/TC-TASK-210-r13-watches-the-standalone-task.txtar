@@ -69,7 +69,7 @@ stderr '#3 is already linked to research:home.md with role \\"home\\"'
 
 # The usage line carries the flag as the spec's create row spells it.
 expectexit 0 strk help create
-stdout '\[--label\] \[--home CLASS\[@SCOPE\]:RELPATH\] \[--json\]'
+stdout '\[--label\] \[--home CLASS\[@SCOPE\]:RELPATH\] \[--depends <id>\]\.\.\. \[--relates <id>\]\.\.\. \[--json\]'
 
 expectexit 0 strk verify
 stdout '0 violation\(s\)'

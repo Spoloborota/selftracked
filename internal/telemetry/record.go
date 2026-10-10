@@ -395,9 +395,9 @@ func (r *Record) cmdGroup() slog.Attr {
 // them, their values being often prose — so a flag added later is digested
 // until it is named here.
 var structuredFlags = map[string]bool{
-	"commits": true, "consumes": true, "corrects": true, "dup-of": true,
+	"commits": true, "consumes": true, "corrects": true, "depends": true, "dup-of": true,
 	"epic": true, "file": true, "format": true, "home": true,
-	"limit": true, "produces": true, "role": true, "since": true,
+	"limit": true, "produces": true, "relates": true, "role": true, "since": true,
 	"state": true, "status": true, "story": true, "verb": true,
 }
 

@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 119, 2026-10-10.
+Revision 120, 2026-10-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1657,6 +1657,10 @@ Revision 119 follows the amendment `a-parent-depends-on-its-sub-tasks`
 page's "blocked by" reading and the `park` page's depends-edge sentence.
 No row is added; §13's totals are unchanged.
 
+Revision 120 follows the amendment `create-records-its-relations`
+(spec rev 3.217, task **#499**): two `contract` rows are added,
+`TC-TASK-213` and `TC-TASK-214`; §13's totals are recounted.
+
 
 ## 1. How to read this document
 
@@ -2776,6 +2780,8 @@ P4 boundaries are `prime_cap` at the cap and cap+1.
 | TC-TASK-210 | `#344` — E-TASK / §5.5.3 — R13 asks only of the standalone task | contract | cli | two OPEN tasks, neither with a `home` link, one carrying an epic → `verify` → R13 silent on the epic-scoped one and reporting the other as `standalone OPEN task #NN has no home link`; `edit <id> --detach` on the first → `verify` → R13 reports both (amendment `r13-watches-the-standalone-task`) | `spec:§7`, `#344` |
 | TC-TASK-211 | `#344` — E-TASK / `create --home` | contract | cli | `create --title T --status OPEN --home CLASS:RELPATH` naming a registered class and an existing file → exit 0, stdout the new id alone (`{"ref":"#NN"}` under `--json`); one task, one live `home` link whose note is empty, a `create` and then a `link` event on the task, `show` listing the artifact, R13 silent on it. An empty `--home` is the absent flag; an epic-scoped task and a LABEL row take a home as `link` would give them one | `spec:§6.2`, `spec:§7`, `#344` |
 | TC-TASK-212 | `#344` — E-TASK / `create --home` — a reference that refuses | contract | cli | `create --title T --home <ref>` with an unregistered class, a dangling non-ephemeral path, a path escaping its root, a `<` glyph, a token that is no artifact reference, a blank value, a control character → each exit 1 in `link`'s own §6.1 code and message, and **no** task row, artifact row or event lands: the transaction is one. A call also wrong in a flag `create` itself owns answers for that flag; an ephemeral class is existence-exempt as at `link` | `spec:§6.2`, `spec:§6.1`, `#344` |
+| TC-TASK-213 | `#499` — E-TASK / `create --depends` / `--relates` | contract | unit | `create --title T --status OPEN --relates 1 --depends 1 --depends #2` → exit 0, stdout the new id alone; `task_links` holds depends→1, depends→2, relates→1 from the new task; its events are `create` then one `rel` event per edge, depends first; the new task is absent from `v_ready` while a depends target is open (amendment `create-records-its-relations`) | `spec:§6.2`, `#499` |
+| TC-TASK-214 | `#499` — E-TASK / `create --depends` / `--relates` — a refused edge | contract | unit | a missing target refuses `not-found`, a LABEL depends target `bad-target`, the same edge named twice `constraint`, a malformed id `usage`, each at exit 1; after the four refusals the instance holds no new task row, and an empty occurrence is the absent flag (amendment `create-records-its-relations`) | `spec:§6.2`, `#499` |
 
 ### 3.6 TC-TLINK — E-TLINK (the reference §5.6)
 
@@ -5004,8 +5010,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 119: **1958 cases** across 29 section prefixes —
-`contract` 1729, `char` 175, `regression` 54, and no `pending` row left.
+As of revision 120: **1960 cases** across 29 section prefixes —
+`contract` 1731, `char` 175, `regression` 54, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -5013,7 +5019,7 @@ As of revision 119: **1958 cases** across 29 section prefixes —
 | TC-CRIT | 93 | TC-DB | 82 |
 | TC-STORY | 121 | TC-SIDE | 55 |
 | TC-WLOG | 59 | TC-SKIP | 23 |
-| TC-TASK | 212 | TC-HOOKS | 61 |
+| TC-TASK | 214 | TC-HOOKS | 61 |
 | TC-TLINK | 46 | TC-SCAF | 67 |
 | TC-ART | 57 | TC-PAIR | 58 |
 | TC-ALINK | 24 | TC-DISP | 52 |

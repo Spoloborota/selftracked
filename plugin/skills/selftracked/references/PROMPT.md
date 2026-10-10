@@ -240,7 +240,9 @@ The catalog, with signatures:
 - **Tasks:**
   - `create --title T [--status OPEN|IN-REVIEW|NEEDS-TRIAGE (default
     NEEDS-TRIAGE)] [--note N] [--epic SLUG] [--story SID] [--label]
-    [--home CLASS[@SCOPE]:RELPATH]` — `--story` attributes the task to a
+    [--home CLASS[@SCOPE]:RELPATH] [--depends <id>]... [--relates
+    <id>]...` — `--depends`/`--relates` write `rel add <new> depends|relates
+    <id>` in the same write, repeatable; `--story` attributes the task to a
     story of its epic and needs that epic; write the attribution here,
     never as `S<n>` in the title or note. `--home` links the new task to
     an existing artifact with role `home` in the same write, refusing the
