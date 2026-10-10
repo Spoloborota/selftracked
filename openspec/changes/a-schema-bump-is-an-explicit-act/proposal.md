@@ -432,3 +432,5 @@ since it rewrites no tracked file, so a checkout of an older dump beside
 a current database keeps `load --force` as its recovery; decision 5 —
 the plugin-free SessionStart hook prints the refusal as the plugin's
 script does, found missing by the verifier.
+Owner ruling, 2026-10-10, by meaning: the changes made at application are
+accepted; both refinements are kept (#496).
