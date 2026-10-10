@@ -1,4 +1,4 @@
--- selftracked dump schema_version=3 tasks=496 artifacts=129 since=0.1.0 body_sha256=bad68c83c3bf2ecbcd21408efa9193e3e7f4ba9ccde6cc6553050cf8fc19a692
+-- selftracked dump schema_version=3 tasks=497 artifacts=130 since=0.1.0 body_sha256=3e4773498a521a45a2fcc78ad236dba6a4eee8cc026c460a58d98f10231a1be0
 -- selftracked schema, version 3.
 --
 -- Verbatim from the specification's §5. This file is the single compiled-in
@@ -1025,6 +1025,7 @@ INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, story, 
 INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, story, created_at, updated_at) VALUES (494, 'One tracker branch, enforced (#416 option B): a meta key names the branch tracker writes are made on and write verbs refuse on any other branch naming it; rides the next schema version (schema-review S4), since meta keys are closed per version', 'OPEN', 'Owner ruling 2026-10-09 (by meaning): #416''s option B rides the schema version of schema-review S4 rather than a version of its own. Evidence: docs/research/2026-10-09-416-the-tracker-branch-key-needs-a-schema-version.md. Option A (init''s one-writer line, hash ids and the merge driver as non-goals) landed at 7120c8d.', '', NULL, 'schema-review', 'S4', '2026-10-09T20:04:25Z', '2026-10-09T20:04:25Z');
 INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, story, created_at, updated_at) VALUES (495, 'The entity-state reference follows section 8.2''s dump diff counts (revision 54): a status flip three lines, story done four', 'DONE', 'Named risk R1 of the S5/S6 run (docs/research/2026-10-09-named-risks-assessment.md); a follow-up of #426. --- Reference revision 54; make gates exit 0; verifier ACCEPTABLE on its second pass (docs/research/2026-10-09-reference-diff-counts-verifier-review-outcome.md).', '', NULL, 'plugin-implementation', NULL, '2026-10-09T20:07:45Z', '2026-10-09T20:20:08Z');
 INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, story, created_at, updated_at) VALUES (496, 'Ratify two refinements made at #413''s application: load keeps building an older dump (decision 2), and the plugin-free SessionStart hook prints the needs-migration refusal (decision 5)', 'DONE', 'Owner ruling 2026-10-10, by meaning: the changes made at #413''s application are accepted; both refinements are kept (load keeps building an older dump; the plugin-free SessionStart hook prints the needs-migration refusal). Recorded in the Ratification section of openspec/changes/a-schema-bump-is-an-explicit-act/proposal.md.', '', NULL, 'plugin-implementation', NULL, '2026-10-09T21:19:19Z', '2026-10-10T18:04:43Z');
+INSERT INTO tasks (id, title, status, status_note, parked, dup_of, epic, story, created_at, updated_at) VALUES (497, 'The autonomous-run skill rewritten from the past runs and the neighbouring project''s version: the tracker as the queue, question batches while work continues, a self-wake watchdog on /loop, a gates guard script', 'DONE', 'Landed with an independent verifier (opus, NOT ACCEPTABLE then ACCEPTABLE on the sonnet re-check): docs/research/2026-10-10-autonomous-run-skill-verifier-review-outcome.md', '', NULL, 'process-review', NULL, '2026-10-10T19:32:46Z', '2026-10-10T19:32:46Z');
 INSERT INTO task_links (from_task, to_task, type, note) VALUES (27, 103, 'relates', 'fixed under');
 INSERT INTO task_links (from_task, to_task, type, note) VALUES (29, 108, 'relates', 'fixed under');
 INSERT INTO task_links (from_task, to_task, type, note) VALUES (34, 98, 'relates', 'fixed under');
@@ -1449,6 +1450,7 @@ INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (126, '
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (127, 'research', '', '2026-10-09-400-verifier-review-outcome.md', 0, '');
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (128, 'research', '', '2026-10-10-411-adoption-friction-dispositions.md', 0, '');
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (129, 'research', '', '2026-10-10-schema-review-s4-options.md', 0, '');
+INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (130, 'research', '', '2026-10-10-autonomous-run-skill-verifier-review-outcome.md', 0, '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (18, 1, 'grounding', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (61, 6, 'origin-research', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (213, 54, 'evidence', '');
@@ -1570,6 +1572,7 @@ INSERT INTO task_artifacts (task, artifact, role, note) VALUES (486, 111, 'evide
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (486, 112, 'evidence', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (488, 112, 'evidence', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (490, 113, 'evidence', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (497, 130, 'evidence', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('plugin-distribution', 8, 'evidence', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('plugin-distribution', 10, 'grounding', '');
 INSERT INTO epic_artifacts (epic, artifact, role, note) VALUES ('plugin-distribution', 11, 'evidence', '');
@@ -4212,3 +4215,6 @@ INSERT INTO events (seq, at, entity, event, detail) VALUES (2580, '2026-10-10T18
 INSERT INTO events (seq, at, entity, event, detail) VALUES (2581, '2026-10-10T18:54:36Z', '#341', 'unpark', '');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (2582, '2026-10-10T18:54:36Z', '#312', 'link', 'evidence research:2026-10-10-schema-review-s4-options.md');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (2583, '2026-10-10T18:54:36Z', '#312', 'set-status', 'Owner questions (2026-10-10): options researched in docs/research/2026-10-10-schema-review-s4-options.md, section 9 - (1) a group of tasks as a convention on depends vs a typed part-of; (2) the close guard: verb refusal plus advisory rule, trigger, or nothing; (3) a depends edge on a story; (4) create --depends/--relates and the phrase hint; (5) #405 withdrawn or renamed; (6) F5: epic show prints the unblock vs a new worklog state; (7) whether pack items 2-4 land before the schema bump. Recommendations: 1A, 2B+2D, not now, 4A, 5C, 6B.');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (2584, '2026-10-10T19:32:46Z', '#497', 'create', 'The autonomous-run skill rewritten from …; note: Owner''s request 2026-10-10; rulings B1 (…');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (2585, '2026-10-10T19:32:46Z', '#497', 'set-status', 'Landed with an independent verifier (opus, NOT ACCEPTABLE then ACCEPTABLE on the sonnet re-check): docs/research/2026-10-10-autonomous-run-skill-verifier-review-outcome.md');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (2586, '2026-10-10T19:32:46Z', '#497', 'link', 'evidence research:2026-10-10-autonomous-run-skill-verifier-review-outcome.md');
