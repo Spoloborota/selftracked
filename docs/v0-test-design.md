@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 114, 2026-10-09.
+Revision 115, 2026-10-09.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1623,6 +1623,12 @@ field is withdrawn. `TC-DB-15`, `TC-DB-20` to `TC-DB-22`, `TC-DB-27`,
 `TC-MIG-01` to `TC-MIG-16`, whose target no longer says automatic, are
 amended in place; seven `contract` rows are added, `TC-DB-79` to `TC-DB-82`,
 `TC-HOOKS-61`, `TC-OBS-177` and `TC-SCAF-67`; §13's totals are recounted.
+
+Revision 115 follows the amendment `the-hook-names-the-skip-honestly`
+(spec rev 3.211, task **#469**): the pre-commit's two "did not complete"
+lines say "not a verify RED" and name `STRK_SKIP=1` as skipping the whole
+gate. `TC-HOOKS-33` and §5's rc-triage class are amended in place; no row
+is added; §13's totals are unchanged.
 
 
 ## 1. How to read this document
@@ -3613,7 +3619,7 @@ comment (chained) / a reference on a line starting `#` (not chained) / a
 reference after an inline `#` on a live line (not chained); the two
 non-chained classes are the P4 boundary pair around "outside a comment".
 (ii) *pre-commit rc triage* — `rc = 0` (green), `rc = 1` (RED), any other
-non-zero (verify did not complete, not bypassable); the binary-absent branch
+non-zero (verify did not complete, not a verify RED); the binary-absent branch
 sits **before** the triage and is its own class. (iii) *post-commit warning
 input* — a commit touching `meta.production_globs` paths × a message
 carrying `#NN` / carrying an epic slug / carrying neither; plus the
@@ -3668,7 +3674,7 @@ defect verdict.
 | TC-HOOKS-30 | `E-HOOKS / §7.6.2 Observation` | contract | cli | any warning state above → `verify --fast` → R11 not evaluated, no warning; the same tree under a full `verify` warns | spec:§7 |
 | TC-HOOKS-31 | `E-HOOKS / §7.6.1 (R11's unresolvable location, shape (a))` | char | cli | `init` in a working directory with **no `.git` at all** → `verify` → pins the observed answer: R5's precondition error aborts the whole run, `{"code":"error"}`, exit 2 | SS-31 shape (a); audit:first-pass §2.3 (F-3) |
 | TC-HOOKS-32 | `E-HOOKS / field 3 (rc triage)` | contract | cli | hooks activated, tree with a RED verify finding → `git commit` → `rc = 1` is RED, the commit is refused | spec:§9 |
-| TC-HOOKS-33 | `E-HOOKS / field 3 (rc triage)` | contract | cli | hooks activated, `verify` exits non-zero for a non-RED reason (environment class) → `git commit` → refused as "verify did not complete", not bypassable as RED | spec:§9 |
+| TC-HOOKS-33 | `E-HOOKS / field 3 (rc triage)` | contract | cli | hooks activated, `verify` exits non-zero for a non-RED reason (environment class) → `git commit` → refused as "verify did not complete", labelled not a verify RED and naming `STRK_SKIP=1` as skipping the whole gate, recorded | spec:§9 |
 | TC-HOOKS-34 | `E-HOOKS / field 3 (rc triage)` | contract | cli | hooks activated, green verify, then `dump` (or `state`, or `git add`) fails → `git commit` → the commit is aborted, nothing staged half-way | spec:§9 |
 | TC-HOOKS-35 | `E-HOOKS / field 2 (post-commit warning)` | contract | cli | commit touching a `meta.production_globs` path, message carrying neither `#NN` nor an epic slug → post-commit → warns about the untraced commit | spec:§9 |
 | TC-HOOKS-36 | `E-HOOKS / field 2 (post-commit warning)` | contract | cli | same paths, message carrying `#NN` → post-commit → silent | spec:§9 |
@@ -4969,7 +4975,7 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 114: **1956 cases** across 29 section prefixes —
+As of revision 115: **1956 cases** across 29 section prefixes —
 `contract` 1727, `char` 175, `regression` 54, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |

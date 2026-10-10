@@ -219,7 +219,7 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 				"upgrade strk, then commit",
 				"this strk cannot record the skip",
 			},
-			[]string{"not bypassable as RED"},
+			[]string{"not a verify RED"},
 		},
 		{
 			// The same code from the other §8.6 refusal, a database ahead of
@@ -229,7 +229,7 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 			map[string]string{"STUB_VERIFY_DB_NEWER": "1"},
 			true, false, 1,
 			[]string{"carries a schema newer than this strk"},
-			[]string{"the tracked dump was written", "not bypassable as RED"},
+			[]string{"the tracked dump was written", "not a verify RED"},
 		},
 		{
 			// Amendment a-schema-bump-is-an-explicit-act: an older schema
@@ -243,13 +243,15 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 				"carries a schema older than this strk",
 				"run 'strk migrate', commit the dump it rewrites on its own",
 			},
-			[]string{"not bypassable as RED", "carries a schema newer"},
+			[]string{"not a verify RED", "carries a schema newer"},
 		},
 		{
 			"verify signal death rc=130 (INV-428)",
 			map[string]string{"STUB_VERIFY_RC": "130"},
 			true, false, 1,
-			[]string{"not bypassable as RED"},
+			// Amendment the-hook-names-the-skip-honestly (#469): the line
+			// labels the class and names the skip as it is.
+			[]string{"not a verify RED", "STRK_SKIP=1 skips the whole gate, recorded"},
 			nil,
 		},
 		{
@@ -303,7 +305,7 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 			"prime did not complete (T-21)",
 			map[string]string{"STUB_PRIME_RC": "2"},
 			true, true, 1,
-			[]string{"prime did not complete", "not bypassable as RED"},
+			[]string{"prime did not complete", "not a verify RED"},
 			nil,
 		},
 		{

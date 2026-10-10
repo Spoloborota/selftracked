@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.210 — for owner review.**
+Status: **DRAFT, revision 3.211 — for owner review.**
 
 ## Revision history
 
@@ -2120,7 +2120,13 @@ tracked prose or a Go comment does not resolve, or when an unapplied
 proposal exceeds its declared class's ceiling; dated research documents
 and applied proposals are exempt as snapshots
 (`citations-and-proposal-sizes-are-gated`, §16; task **#309**, epic
-`process-review`) (rev 3.210) → this revision.
+`process-review`) (rev 3.210) → the pre-commit hook names the skip honestly: its two
+"did not complete" lines said "not bypassable as RED", false under
+`STRK_SKIP=1`, which the hook honours before `verify` runs; they now say
+"not a verify RED (STRK_SKIP=1 skips the whole gate, recorded)"
+(`the-hook-names-the-skip-honestly`, §9; epic `plugin-implementation`,
+task **#469**)
+(rev 3.211) → this revision.
 
 ## Markers and provenance
 
@@ -4752,9 +4758,9 @@ elif [ "$rc" != 0 ]; then
   *'"needs-migration"'*)
     echo "strk: this database, or the tracked dump, carries a schema older than this strk (the line above names which) — run 'strk migrate', commit the dump it rewrites on its own, then commit; every teammate then needs this strk or newer to commit" >&2; exit 1 ;;
   esac
-  echo "strk: verify did not complete (rc=$rc — interrupted or environment failure) — re-run; not bypassable as RED" >&2; exit 1
+  echo "strk: verify did not complete (rc=$rc — interrupted or environment failure) — re-run; not a verify RED (STRK_SKIP=1 skips the whole gate, recorded)" >&2; exit 1
 fi
-divergence=$(strk prime --json) || { echo "strk: prime did not complete (rc=$? — the divergence check could not run) — re-run; not bypassable as RED" >&2; exit 1; }
+divergence=$(strk prime --json) || { echo "strk: prime did not complete (rc=$? — the divergence check could not run) — re-run; not a verify RED (STRK_SKIP=1 skips the whole gate, recorded)" >&2; exit 1; }
 if printf '%s' "$divergence" | grep -q '"dump_divergence":true'; then
   case $divergence in *'"safe_load":"'*)
     ref=${divergence#*\"safe_load\":\"}; ref=${ref%%\"*}

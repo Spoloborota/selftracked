@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 56, 2026-10-09.
+Revision 57, 2026-10-09.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -981,6 +981,12 @@ three such citations, two of the epic transitions' source and one of
 the task-status source, now name their full paths pinned to `defb49f`,
 the commit whose lines they quote. No card changes, and no `SS-n` or `T-n` id is added, deleted
 or renumbered.
+
+**Revision 57** follows the amendment `the-hook-names-the-skip-honestly`
+(spec revision 3.211, task **#469**): E-HOOKS' rc-triage quotation says
+"not a verify RED (STRK_SKIP=1 skips the whole gate, recorded)". No card's
+state machine changes, and no `SS-n` or `T-n` id is added, deleted or
+renumbered.
 
 ## Provenance grammar, section references, and contents
 
@@ -4031,8 +4037,9 @@ states and not an unconditional line `spec:§7`.
    with the hooks activated but the binary absent the commit succeeds, no
    gate runs, and no R15 marker is written. Past that branch the rc triage
    is normative: `rc = 1` is RED and refuses the
-   commit; any other non-zero rc is "verify did not complete … not
-   bypassable as RED" and also refuses; a failed `dump`, `state` or `git
+   commit; any other non-zero rc is "verify did not complete … not a
+   verify RED (STRK_SKIP=1 skips the whole gate, recorded)" and also
+   refuses; a failed `dump`, `state` or `git
    add` aborts the commit `spec:§9`.
 4. **Invariants** — (a) activation is a **per-machine, informed** step —
    "repo-tracked hooks execute on your machine — enable only on repos you
