@@ -9,7 +9,10 @@ import (
 // TC-HELP-13: the pages of the two doors a link is made through say WHEN to
 // use them (amendment `the-contract-says-when-a-link-is-made`): `rel add`
 // names `depends` as ordering and the prose it replaces, `set-status` names
-// DUPLICATE as the answer to a restated task and the note it replaces. The
+// DUPLICATE as the answer to a restated task and the note it replaces; `rel
+// add` reads depends as "blocked by" for a parent and its sub-tasks, and
+// `park` names a wait on another task as a depends edge (amendment
+// `a-parent-depends-on-its-sub-tasks`). The
 // signature line stays the §6.2 signature — the rule is page prose — and no
 // example on the `set-status` page writes the note the rule names.
 func TestHelpPagesStateTheWhenRule(t *testing.T) {
@@ -24,6 +27,14 @@ func TestHelpPagesStateTheWhenRule(t *testing.T) {
 			[]string{
 				"depends is ordering: the first id stays off ready until the second is finished",
 				`never as "after #14" prose in a note`,
+				`depends reads as "blocked by": a parent task depends on each of its sub-tasks`,
+			},
+		},
+		{
+			[]string{"help", "park"},
+			"park <id> --why TEXT [--json]",
+			[]string{
+				"A wait on another task is a depends edge (strk rel add), not a park",
 			},
 		},
 		{

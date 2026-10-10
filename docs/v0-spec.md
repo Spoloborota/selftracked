@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.215 — for owner review.**
+Status: **DRAFT, revision 3.216 — for owner review.**
 
 ## Revision history
 
@@ -2147,7 +2147,12 @@ contract's `set-status` bullet says a superseded note survives in
 the trail verbatim only when `set-status` or `reopen` wrote it, and as a prefix
 otherwise (`superseded-notes-are-stated-as-kept`, the agent
 contract; task **#335**)
-(rev 3.215) → this revision.
+(rev 3.215) → a parent task depends on its sub-tasks, and a wait on a
+task is a depends edge: the agent contract's `rel` and `park` bullets
+and the two help pages say so in the words a model already knows
+(`a-parent-depends-on-its-sub-tasks`, the agent contract, §6.1 help
+pages; task **#312**)
+(rev 3.216) → this revision.
 
 ## Markers and provenance
 

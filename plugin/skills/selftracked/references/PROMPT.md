@@ -265,6 +265,7 @@ The catalog, with signatures:
     <older>`, never a note reading `same as #N`. The canonical is
     always the older task; `reopen` clears the status and the link.
   - `reopen <id> --why TEXT` · `park <id> --why TEXT` · `unpark <id>`
+    — a wait on another task is a `depends` edge, not a park.
   - `ready [--epic SLUG]` · `show <ref>` (exactly one reference) ·
     `list [--status S] [--epic SLUG] [--parked] [--labels]`
 - **Relations & artifacts:**
@@ -273,7 +274,10 @@ The catalog, with signatures:
     type says which fact is recorded. `depends` is ORDERING: the first
     id cannot start until the second closes, and `v_ready` honours it,
     so ordering between tasks is this edge and never `after #NNN` prose
-    in a note. `relates` is context with no ordering. `supersedes`
+    in a note. It reads as "blocked by": a parent task `depends` on each
+    of its sub-tasks, so it stays off ready until they all close; there
+    is no `blocks` type (the reverse of `depends`) and no `parent` type.
+    `relates` is context with no ordering. `supersedes`
     means the newer task replaces the older one's intent; the older is
     then closed `WONT-DO` or `DONE` in the same pass.
   - `link <id|epic:SLUG|epic:SLUG/SID> <class[@scope]:relpath> --role R

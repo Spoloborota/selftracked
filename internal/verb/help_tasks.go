@@ -97,6 +97,8 @@ var helpPark = cli.Help{
 	Writes:  cli.WritesYes,
 	What:    "the task's parked reason",
 	Args:    []cli.Arg{{Name: argID, Gloss: "an OPEN or NEEDS-TRIAGE task id: 14 or #14"}},
+	Notes: "  A wait on another task is a depends edge (strk rel add), not a park:\n" +
+		"  the task stays off ready until the other task is finished.\n",
 	Examples: []cli.Example{
 		{
 			Cmd: `strk park 15 --why "waiting on the owner"`,

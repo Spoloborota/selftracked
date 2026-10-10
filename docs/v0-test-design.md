@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 118, 2026-10-10.
+Revision 119, 2026-10-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1651,6 +1651,11 @@ skips gains R18. No row is added; §13's totals are unchanged.
 Revision 118 follows the amendment `ready-names-an-epic-that-is-not-active`
 (spec rev 3.214, task **#389**): two `contract` rows are added,
 `TC-OBS-178` and `TC-OBS-179`; §13's totals are recounted.
+
+Revision 119 follows the amendment `a-parent-depends-on-its-sub-tasks`
+(spec rev 3.216, task **#312**): `TC-HELP-13` also pins the `rel add`
+page's "blocked by" reading and the `park` page's depends-edge sentence.
+No row is added; §13's totals are unchanged.
 
 
 ## 1. How to read this document
@@ -4083,7 +4088,7 @@ with a §6.2 `Summary` cell.
 | TC-HELP-10 | spec §6.1 / the help surface | contract | cli | `strk help epic`, `strk epic help` and `strk epic --help` print the epic subverb index, exit 0; `strk epic` with no subverb prints the same index to stdout and is a `usage` refusal at exit 2 | spec:§6.1 |
 | TC-HELP-11 | spec §6.1 / the help surface | contract | unit | every dispatcher `usage` refusal carries a hint; every hint is at most 120 bytes, one `strk` command or one repository-relative filename, and echoes no token that resolved to no registered name | spec:§6.1 |
 | TC-HELP-12 | spec §6.1 / the help surface | contract | unit | the root page's summary for every sub equals the summary the registry declares for it | spec:§6.1 |
-| TC-HELP-13 | `#344` — the `rel add` and `set-status` pages / the when-rule | contract | unit | `strk help rel add` names `depends` as ordering and the `after #NN` prose it replaces; `strk help set-status` names `DUPLICATE --dup-of <older>` as the answer to a restated task and the `same as #NN` note it replaces; on both the signature line stays the §6.2 signature, the rule being page prose, and no example writes the prose the rule names (amendment `the-contract-says-when-a-link-is-made`) | `spec:§6.1`, `#344` |
+| TC-HELP-13 | `#344` — the `rel add` and `set-status` pages / the when-rule | contract | unit | `strk help rel add` names `depends` as ordering and the `after #NN` prose it replaces; `strk help set-status` names `DUPLICATE --dup-of <older>` as the answer to a restated task and the `same as #NN` note it replaces; on both the signature line stays the §6.2 signature, the rule being page prose, and no example writes the prose the rule names (amendment `the-contract-says-when-a-link-is-made`); `strk help rel add` also reads `depends` as "blocked by" for a parent and its sub-tasks, and `strk help park` names a wait on another task as a `depends` edge (amendment `a-parent-depends-on-its-sub-tasks`) | `spec:§6.1`, `#344` |
 
 ## 7. Orthogonal dimensions — the pairwise plan
 
@@ -4999,7 +5004,7 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 118: **1958 cases** across 29 section prefixes —
+As of revision 119: **1958 cases** across 29 section prefixes —
 `contract` 1729, `char` 175, `regression` 54, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |

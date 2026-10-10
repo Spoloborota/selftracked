@@ -27,7 +27,9 @@ var helpRelAdd = cli.Help{
 	Notes: "  depends is ordering: the first id stays off ready until the second is\n" +
 		"  finished. Record ordering between tasks as this edge, never as\n" +
 		"  \"after #14\" prose in a note. relates is context with no ordering;\n" +
-		"  supersedes means the newer task replaces the older one's intent.\n",
+		"  supersedes means the newer task replaces the older one's intent.\n" +
+		"  depends reads as \"blocked by\": a parent task depends on each of its\n" +
+		"  sub-tasks. There is no blocks type and no parent type.\n",
 	Examples: []cli.Example{
 		{Cmd: `strk rel add 15 depends 14 --note "needs the audit first"`, Out: "#15 depends #14"},
 	},
