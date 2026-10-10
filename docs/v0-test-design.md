@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 116, 2026-10-10.
+Revision 117, 2026-10-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1643,6 +1643,10 @@ revision 50 — `TC-SCAF-06`, `TC-SCAF-11`, `TC-SCAF-24`, `TC-SCAF-28`, `TC-SCAF
 `TC-SCAF-49` to `TC-SCAF-67` — and `TC-OBS-164`, whose cited §9 holds no
 row for the pre-write read transaction, now target specification
 coordinates. No row is added; §13's totals are unchanged.
+
+Revision 117 follows the amendment `r18-sits-outside-the-fast-set`
+(spec rev 3.213, task **#392**): `TC-OBS-50`'s list of the rules `--fast`
+skips gains R18. No row is added; §13's totals are unchanged.
 
 
 ## 1. How to read this document
@@ -4370,7 +4374,7 @@ tracker and then verified — rather than by driving a verb.
 | TC-OBS-47 | this reference §9 / `verify [--quiet] [--fast] [--install]` | contract | cli | R1's conjunct 2 gate, closed side: with a DB-only rule (R6–R9, R12) reporting a violation → the Serialize/Deserialize round trip is **skipped entirely, parse step included** | spec:§7 R1 |
 | TC-OBS-48 | this reference §9 / `verify [--quiet] [--fast] [--install]` | contract | cli | R1's conjunct 2 gate, open side: with every DB-only rule green → the round trip runs and a tracked dump that violates the load grammar is reported | spec:§7 R1 |
 | TC-OBS-49 | this reference §9 / `verify [--quiet] [--fast] [--install]` | contract | cli | the accepted consequence: a load-grammar-violating dump stays unreported for exactly as long as a DB-only violation stands, and is reported on the next clean run — detection delayed, never lost | spec:§7 R1 |
-| TC-OBS-50 | this reference §9 / `verify [--quiet] [--fast] [--install]` | contract | cli | `--fast` = `quick_check` + `foreign_key_check` + every pure-SQL Stage-1 rule + R15 + **R17**, which fetches by SQL and judges in Go and joins the fast set on the enumeration's own grounds, and skips **only** R1, R2, R3, R5, R11 and R13 | spec:§7 |
+| TC-OBS-50 | this reference §9 / `verify [--quiet] [--fast] [--install]` | contract | cli | `--fast` = `quick_check` + `foreign_key_check` + every pure-SQL Stage-1 rule + R15 + **R17**, which fetches by SQL and judges in Go and joins the fast set on the enumeration's own grounds, and skips **only** R1, R2, R3, R5, R11, R13 and R18 | spec:§7 |
 | TC-OBS-51 | this reference §9 / `verify [--quiet] [--fast] [--install]` | char | cli | whether R16 runs under `--fast` is stated both ways by omission in one passage — pin it via `--quiet`'s stderr line, which names the advisory rules that ran | T-16 |
 | TC-OBS-52 | this reference §9 / `verify [--quiet] [--fast] [--install]` | char | cli | `--fast` skips R13 while §7's own `--quiet` example line names R13 among the advisories it prints — pin what `verify --fast --quiet` actually names | T-6 |
 | TC-OBS-53 | this reference §9 / `verify [--quiet] [--fast] [--install]` | contract | cli | `--quiet` prints **exactly one** stderr line when the run is red-free but advisory findings exist; with no advisories and no reds it prints none | spec:§7 |
@@ -4989,7 +4993,7 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 116: **1956 cases** across 29 section prefixes —
+As of revision 117: **1956 cases** across 29 section prefixes —
 `contract` 1727, `char` 175, `regression` 54, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |

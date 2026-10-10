@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.212 — for owner review.**
+Status: **DRAFT, revision 3.213 — for owner review.**
 
 ## Revision history
 
@@ -2131,7 +2131,13 @@ design-counts step also refuses a target citing `this reference §N` for a
 section the entity-state reference does not carry
 (`design-targets-name-sections-that-exist`, §16; task **#401**, epic
 `process-review`)
-(rev 3.212) → this revision.
+(rev 3.212) → R18 sits outside the fast set: it joins §7's
+list of filesystem-bound rules outside `--fast` and its count of
+red-capable ones, five, and the hook's R1 heal is stated as a
+regeneration that a serializer defect can leave red
+(`r18-sits-outside-the-fast-set`, §7, §16; task **#392**, epic
+`process-review`)
+(rev 3.213) → this revision.
 
 ## Markers and provenance
 
@@ -3589,7 +3595,7 @@ which fetches by SQL but judges in Go (its own row states why) and joins
 the fast set on the same grounds: cheap, serialization-free, no
 filesystem/git access. It skips
 only the serialization-bound rules (R1, and R14 folded into it) and the
-filesystem/git-bound ones (R2, R3, R5, R11, R13). R10 joined the fast set
+filesystem/git-bound ones (R2, R3, R5, R11, R13, R18). R10 joined the fast set
 with amendment `r10-sees-the-window-it-was-meant-to-watch`: it is pure-SQL
 (an `idle_days` lookup, an epic scan, a clock read), and its earlier place
 among the filesystem/git skips never matched what it does. **`--quiet` and
@@ -3607,13 +3613,16 @@ hook still costs **one** serialization pass (at multi-year event volume that
 pass is the hook's dominant cost — long-horizon research doc) — while the
 detection rules, R12's forgery signature among them, DO run at the commit
 boundary. Full Stage 1 runs in `verify` proper and CI. **A red only full
-`verify` can see therefore does not fail a commit.** Four red-capable rules
-sit outside the fast set — R1, R2, R3, R5 — and R1 is healed by the hook
+`verify` can see therefore does not fail a commit.** Five red-capable rules
+sit outside the fast set — R1, R2, R3, R5, R18 — and R1 is healed by the hook
 itself **in the non-divergent state**, which regenerates and stages the
 dump/`STATE.md` pair immediately after the gate (§9), so a commit made while
-R1 was red still carries a fresh pair; **in the externally-changed state the
-hook refuses instead (§8.4), and no commit is made at all**; R2, R3 and R5
-commit cleanly and stay red afterwards, which is why the
+R1 was red still carries a fresh pair — fresh as regenerated, not proven
+loadable: a serializer defect that writes a dump `load` refuses leaves R1's
+load-and-re-dump conjunct red, and the hook does not heal it; **in the
+externally-changed state the hook refuses instead (§8.4), and no commit is
+made at all**; R2, R3, R5 and R18 commit cleanly and stay red afterwards,
+which is why the
 sentence above names CI and not the gate. A project that wants that residue
 re-checked runs full `verify` against **its own tracked tracker** in CI —
 materializing the database from the tracked dump with `load`, the database
@@ -6069,8 +6078,8 @@ Open: none.
   gate-inactive findings being structural in a CI checkout where no hooks
   are active and a step red on them being red on arrival. What the step
   adds over the commit gate is exactly the fast partition's red-capable
-  residue (§7) — R2, R3 and R5 commit cleanly and nothing else re-checks
-  them — and it ships **no red fixture of its own**: it is an invocation
+  residue (§7) — R2, R3, R5 and R18 commit cleanly and nothing else
+  re-checks them — and it ships **no red fixture of its own**: it is an invocation
   of the rule battery above, every rule of which already ships one, not a
   new comparison implementation. It writes no tracked file.
 - **The gate target is the definition, and CI invokes it** (amendment
