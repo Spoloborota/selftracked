@@ -44,7 +44,7 @@ func listVerb() cli.Verb {
 				}
 				// v_backlog already hides LABEL (§5); --labels widens to the
 				// raw table instead.
-				q := `SELECT id, title, status, status_note, parked, COALESCE(epic,'') FROM tasks WHERE 1=1`
+				q := `SELECT id, title, status, status_note, parked, COALESCE(epic,''), '' FROM tasks WHERE 1=1`
 				if !labels {
 					q += ` AND status <> 'LABEL'`
 				}
@@ -190,10 +190,16 @@ func readyVerb() cli.Verb {
 				if err := checkEpicFilter(ctx, db, epic); err != nil {
 					return err
 				}
-				q := `SELECT id, title, status, status_note, parked, COALESCE(epic,'') FROM v_ready`
+				// The epic's status rides each row whose epic is not ACTIVE
+				// (amendment ready-names-an-epic-that-is-not-active, #389):
+				// v_ready keeps its definition, and the row says what the
+				// count alone hides.
+				q := `SELECT r.id, r.title, r.status, r.status_note, r.parked, COALESCE(r.epic,''),
+					CASE WHEN e.status IS NULL OR e.status = 'ACTIVE' THEN '' ELSE e.status END
+					FROM v_ready r LEFT JOIN epics e ON e.slug = r.epic`
 				var args []any
 				if epic != "" {
-					q += ` WHERE epic = ?`
+					q += ` WHERE r.epic = ?`
 					args = append(args, epic)
 				}
 				return listQuery(ctx, e, db, q, args...)
@@ -212,7 +218,7 @@ func listQuery(ctx context.Context, e *cli.Env, db *sql.DB, q string, args ...an
 	var out []taskRow
 	for rows.Next() {
 		var t taskRow
-		if err := rows.Scan(&t.ID, &t.Title, &t.Status, &t.Note, &t.Parked, &t.Epic); err != nil {
+		if err := rows.Scan(&t.ID, &t.Title, &t.Status, &t.Note, &t.Parked, &t.Epic, &t.EpicStatus); err != nil {
 			return fmt.Errorf("list: %w", err)
 		}
 		t.renderID = ref.TaskRef(t.ID)
@@ -229,15 +235,25 @@ func listQuery(ctx context.Context, e *cli.Env, db *sql.DB, q string, args ...an
 			Status string `json:"status"`
 			Parked string `json:"parked,omitempty"`
 			Epic   string `json:"epic,omitempty"`
+			// EpicStatus is set by `ready` alone, on a row whose epic is
+			// not ACTIVE (#389).
+			EpicStatus string `json:"epic_status,omitempty"`
 		}
 		items := make([]item, 0, len(out))
 		for _, t := range out {
-			items = append(items, item{Ref: t.renderID, Title: t.Title, Status: t.Status, Parked: t.Parked, Epic: t.Epic})
+			items = append(items, item{
+				Ref: t.renderID, Title: t.Title, Status: t.Status, Parked: t.Parked, Epic: t.Epic,
+				EpicStatus: t.EpicStatus,
+			})
 		}
 		return printJSON(e, items)
 	}
 	for _, t := range out {
-		_, _ = fmt.Fprintf(e.Stdout, "%s %s [%s]\n", t.renderID, textrules.EscapeInvisible(t.Title), t.Status)
+		line := fmt.Sprintf("%s %s [%s]", t.renderID, textrules.EscapeInvisible(t.Title), t.Status)
+		if t.EpicStatus != "" {
+			line += " — epic " + t.Epic + " is " + t.EpicStatus
+		}
+		_, _ = fmt.Fprintln(e.Stdout, line)
 	}
 	return nil
 }

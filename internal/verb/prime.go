@@ -157,6 +157,10 @@ type primeTotals struct {
 	EpicsPaused  int `json:"epics_paused"`
 	EpicsBacklog int `json:"epics_backlog"`
 	Parked       int `json:"parked"`
+	// ReadyInactiveEpics counts the ready tasks whose epic is not ACTIVE
+	// (amendment ready-names-an-epic-that-is-not-active, #389): they are in
+	// Ready, and the working loop picks from active epics first.
+	ReadyInactiveEpics int `json:"ready_in_inactive_epics"`
 }
 
 // PrimeVerb returns §6.2/§11.1's `prime`: the session-start read that reports
@@ -438,6 +442,10 @@ func fillTaskLists(ctx context.Context, db *sql.DB, out *primeOutput, capN int) 
 	out.Ready, out.Totals.Ready = ready, nReady
 	out.Triage, out.Totals.Triage = triage, nTriage
 	out.InReview, out.Totals.InReview = inReview, nInReview
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM v_ready r JOIN epics e ON e.slug = r.epic
+		WHERE e.status <> 'ACTIVE'`).Scan(&out.Totals.ReadyInactiveEpics); err != nil {
+		return fmt.Errorf("prime: ready in inactive epics: %w", err)
+	}
 
 	if err := db.QueryRowContext(ctx,
 		`SELECT COUNT(*) FROM tasks WHERE parked <> ''`).Scan(&out.Totals.Parked); err != nil {
@@ -729,8 +737,13 @@ func printPrimeDigest(e *cli.Env, out *primeOutput) {
 	for _, n := range out.Notices {
 		_, _ = fmt.Fprintln(e.Stdout, noticeSentence(n))
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "sprint goals: %d · ready: %d · triage: %d · in review: %d · stale: %d · parked: %d\n",
-		len(out.SprintGoals), out.Totals.Ready, out.Totals.Triage, out.Totals.InReview, out.Totals.Stale, out.Totals.Parked)
+	ready := strconv.Itoa(out.Totals.Ready)
+	if n := out.Totals.ReadyInactiveEpics; n > 0 {
+		// #389: the count alone hides ready work the loop does not pick first.
+		ready += fmt.Sprintf(" (%d in epics not ACTIVE)", n)
+	}
+	_, _ = fmt.Fprintf(e.Stdout, "sprint goals: %d · ready: %s · triage: %d · in review: %d · stale: %d · parked: %d\n",
+		len(out.SprintGoals), ready, out.Totals.Triage, out.Totals.InReview, out.Totals.Stale, out.Totals.Parked)
 	// A newer dump first (§8.6): it differs from this database by
 	// construction, and both divergence recoveries are refused by this
 	// binary, so naming them would send the reader to two refusals.

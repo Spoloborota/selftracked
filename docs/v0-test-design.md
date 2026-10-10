@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 117, 2026-10-10.
+Revision 118, 2026-10-10.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1647,6 +1647,10 @@ coordinates. No row is added; §13's totals are unchanged.
 Revision 117 follows the amendment `r18-sits-outside-the-fast-set`
 (spec rev 3.213, task **#392**): `TC-OBS-50`'s list of the rules `--fast`
 skips gains R18. No row is added; §13's totals are unchanged.
+
+Revision 118 follows the amendment `ready-names-an-epic-that-is-not-active`
+(spec rev 3.214, task **#389**): two `contract` rows are added,
+`TC-OBS-178` and `TC-OBS-179`; §13's totals are recounted.
 
 
 ## 1. How to read this document
@@ -4474,6 +4478,8 @@ cases assert determinism and diff shape.
 | TC-OBS-175 | this reference §9 / `verify` — R18's instruction-host section | contract | unit | `adopt.instruction_host = agents_md` and `AGENTS.md` opening with a UTF-8 byte-order mark then `# selftracked` → R18 green; the mark before a later line's heading → R18 red; a red finding names an accepted heading form, `## selftracked` | spec:§7 (R18), `#458` |
 | TC-OBS-176 | this reference §9 / `verify` — R18's instruction-host homes | contract | unit | every home R18 reads for a recorded instruction host (`CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `.claude/rules/selftracked.md`) is spelled in the adoption skill's stage 6, and every value naming a file is recorded there | spec:§7 (R18), spec:§9, `#319` |
 | TC-OBS-177 | this reference §9 / the SessionStart script | contract | cli | a fresh clone of an older dump → the script's `load` builds the database, the next `prime` is refused `needs-migration` → the script prints `load`'s line and the refusal after `strk: ` in the state's place, and not the state-unavailable line | spec:§11.1, spec:§8.6 |
+| TC-OBS-178 | `spec:§6.2` / `ready` — a row whose epic is not ACTIVE | contract | cli | an OPEN task homed to a BACKLOG epic and one to no epic → `ready` → the first row ends "— epic SLUG is BACKLOG" and `--json` carries `"epic_status":"BACKLOG"` on it alone; the epic activated → no row carries the status | spec:§6.2 |
+| TC-OBS-179 | `spec:§11.1` / `prime.totals.ready_in_inactive_epics` | contract | cli | the same tracker → `prime --json` counts the one ready task in a non-ACTIVE epic, the text digest prints "ready: N (1 in epics not ACTIVE)"; activated → 0 and no parenthesis | spec:§11.1 |
 
 ### 8.5 TC-OBS — the reading rules (the reference §9.1)
 
@@ -4993,8 +4999,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 117: **1956 cases** across 29 section prefixes —
-`contract` 1727, `char` 175, `regression` 54, and no `pending` row left.
+As of revision 118: **1958 cases** across 29 section prefixes —
+`contract` 1729, `char` 175, `regression` 54, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -5007,7 +5013,7 @@ As of revision 117: **1956 cases** across 29 section prefixes —
 | TC-ART | 57 | TC-PAIR | 58 |
 | TC-ALINK | 24 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
-| TC-META | 63 | TC-OBS | 177 |
+| TC-META | 63 | TC-OBS | 179 |
 | TC-EVENT | 50 | TC-IMP | 132 |
 | TC-SEQ | 14 | TC-LOAD | 40 |
 | TC-INST | 33 | TC-MIG | 16 |

@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 59, 2026-10-10.
+Revision 60, 2026-10-10.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -1000,6 +1000,12 @@ red-capable rules outside the fast set and lists R18 among the rules
 `--fast` skips, as `T-16`'s quotation now notes, and states the
 hook's R1 heal as a regeneration a serializer defect can leave red. No
 card changes, and no `SS-n` or `T-n` id is added, deleted or renumbered.
+
+**Revision 60** follows the amendment
+`ready-names-an-epic-that-is-not-active` (spec revision 3.214, task
+**#389**): E-TASK's observation and §9's `totals{}` row name the new
+count of ready tasks in epics that are not ACTIVE. No card's state machine
+changes, and no `SS-n` or `T-n` id is added, deleted or renumbered.
 
 ## Provenance grammar, section references, and contents
 
@@ -2701,7 +2707,9 @@ leave it, and since task #97 both the list and `totals.triage` exclude
 them — `in_review[]` is not filtered, that sentence naming two lists),
 `in_review[]`, and
 `totals{}` carrying the
-full count of every list plus `parked` — the capped lists are capped at
+full count of every list plus `parked`, and `ready_in_inactive_epics`,
+the ready tasks whose epic is not ACTIVE (spec rev 3.214, task **#389**;
+the `ready` verb's row names such an epic's status) — the capped lists are capped at
 `prime_cap` (default 20) in id ASC order, and `totals{}` is the
 authoritative count `spec:§6.2`, `spec:§11.1`. This top-level `ready[]` is
 the **task** queue and is a different thing from
@@ -4644,7 +4652,7 @@ rather than an error at all `spec:§6.1`, `spec:§3.2`.
 
 | Rule | Why it exists | Provenance |
 |---|---|---|
-| `totals{}` is the authoritative count; the lists are capped samples | One authoritative representation — `parked` has no separate scalar, it is a `totals` member | spec:§11.1 |
+| `totals{}` is the authoritative count; the lists are capped samples | One authoritative representation — `parked` has no separate scalar, it is a `totals` member; `ready_in_inactive_epics` counts the ready tasks whose epic is not ACTIVE, a part of `ready` and not a second count of it (spec rev 3.214) | spec:§11.1 |
 | `criteria_unmet` is a **count**, never criterion text | `prime` carries exactly two prose-class fields: the epic `goal` line and the story `title` in `sprint_goals[]` entries | spec:§11.1 |
 | `notices[]` entries are **typed** `{code, epic}`, not prose | v0 defines exactly one code, `no-workable-story`; deterministic order (code ASC, then epic ASC) | spec:§11.1 |
 | A **terminal epic appears in none of `prime`'s epic lists at all** | Which is why the terminal refusal class has to be documented in the generated contract rather than discovered | spec:§9, §11.3 |

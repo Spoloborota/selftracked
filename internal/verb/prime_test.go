@@ -327,12 +327,14 @@ func TestPrimeTotalsAndNoProseScan(t *testing.T) {
 	seedInstance(t, dir)
 	out := buildFromDB(t, dir)
 
-	// totals{} has exactly the seven contract counts (six capped lists +
-	// parked); a struct-field scan catches an accidental extra scalar.
+	// totals{} has exactly the eight contract counts (six capped lists,
+	// parked, and the ready tasks in non-ACTIVE epics of #389); a
+	// struct-field scan catches an accidental extra scalar.
 	tv := reflect.TypeFor[primeTotals]()
 	wantFields := map[string]bool{
 		"ready": true, "triage": true, "in_review": true, "stale": true,
 		"epics_paused": true, "epics_backlog": true, "parked": true,
+		"ready_in_inactive_epics": true,
 	}
 	if tv.NumField() != len(wantFields) {
 		t.Fatalf("totals has %d fields, want %d", tv.NumField(), len(wantFields))

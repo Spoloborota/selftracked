@@ -178,7 +178,10 @@ type taskRow struct {
 	Note   string `json:"note,omitempty"`
 	Parked string `json:"parked,omitempty"`
 	Epic   string `json:"epic,omitempty"`
-	dupOf  sql.NullInt64
+	// EpicStatus is the epic's status when `ready` shows a row whose epic
+	// is not ACTIVE (#389); empty everywhere else.
+	EpicStatus string `json:"-"`
+	dupOf      sql.NullInt64
 	// story is unexported for dupOf's reason: `show` renders it literally
 	// and `list` has its own item struct (amendment `tasks-carry-their-story`).
 	story    string

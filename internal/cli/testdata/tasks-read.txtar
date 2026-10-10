@@ -54,3 +54,23 @@ expectexit 0 strk ready
 expectexit 0 strk set-status 1 OPEN
 expectexit 0 strk ready
 stdout '#1'
+
+# #389: a ready row whose epic is not ACTIVE names the epic's status, in
+# text and in --json, and prime counts such rows; an ACTIVE epic's row
+# carries no status and is not counted.
+expectexit 0 strk epic create later --goal g
+expectexit 0 strk create --title waiting --status OPEN --epic later
+expectexit 0 strk ready
+stdout '#3 waiting \[OPEN\] — epic later is BACKLOG'
+! stdout '#1 t \[OPEN\] —'
+expectexit 0 strk ready --json
+stdout '"epic_status":"BACKLOG"'
+expectexit 0 strk prime --json
+stdout '"ready_in_inactive_epics":1'
+expectexit 0 strk prime
+stdout 'ready: 2 \(1 in epics not ACTIVE\)'
+expectexit 0 strk epic activate later
+expectexit 0 strk ready --json
+! stdout 'epic_status'
+expectexit 0 strk prime --json
+stdout '"ready_in_inactive_epics":0'
