@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.211 — for owner review.**
+Status: **DRAFT, revision 3.212 — for owner review.**
 
 ## Revision history
 
@@ -2126,7 +2126,12 @@ and applied proposals are exempt as snapshots
 "not a verify RED (STRK_SKIP=1 skips the whole gate, recorded)"
 (`the-hook-names-the-skip-honestly`, §9; epic `plugin-implementation`,
 task **#469**)
-(rev 3.211) → this revision.
+(rev 3.211) → a test-design target names a section that exists: the
+design-counts step also refuses a target citing `this reference §N` for a
+section the entity-state reference does not carry
+(`design-targets-name-sections-that-exist`, §16; task **#401**, epic
+`process-review`)
+(rev 3.212) → this revision.
 
 ## Markers and provenance
 
@@ -6130,7 +6135,7 @@ Open: none.
   test design's traceability section states a figure the document's own
   case rows do not carry. It runs inside `gates`, not as a separate
   ritual — this section's standing rule that a check nobody is obliged
-  to run is not a gate. Three properties are normative. (1) The
+  to run is not a gate. Four properties are normative. (1) The
   **computed side and the stated side are compared, not merely both
   produced.** The gate has always recomputed the counts from the case
   rows and printed them; a human then copied them into the section's
@@ -6169,7 +6174,13 @@ Open: none.
   that ignores multiplicity passes the fourth. The fixture writes no
   tracked file; it copies the tracked document read-only and plants
   every defect in the copy, so no run can strand a mutilated document
-  in the work tree.
+  in the work tree. (4) A **target names a section that exists**
+  (amendment `design-targets-name-sections-that-exist`, task **#401**):
+  a case row's target citing `this reference §N` must name a numbered
+  heading of the entity-state reference read beside the document, and a
+  missing reference is a named failure; the label after the number is
+  informal and not checked, and the fixture plants one such citation and
+  runs once with no reference beside the copy.
 - **Spec-fence step** (amendment `the-hook-copies-are-gated`):
   `make gates` fails when the body of §9's verbatim generated
   `pre-commit` block differs from

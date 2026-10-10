@@ -10,6 +10,11 @@ Checks, fail-closed:
      cell matching at least one allowed provenance pattern.
   4. Id integrity: no duplicate case ids; ids contiguous per prefix is NOT
      required (renumber-free edits allowed), duplicates are.
+  5. Section existence: every `this reference §N` a target cell cites names
+     a numbered heading of the entity-state reference read beside the
+     design (docs/v0-entity-state-reference.md); a missing reference is a
+     failure. The label after the number is informal and not checked
+     (amendment design-targets-name-sections-that-exist, task #401).
 Exit 0 with a per-section count table on success; exit 1 naming every
 violating line otherwise.
 
@@ -36,6 +41,7 @@ and more than one are each a violation naming the anchor, never a skip.
 Usage: check-test-design.py [DESIGN] [--manifest PATH] [--dump PATH]
 """
 import bisect
+import os
 import re
 import sys
 import unicodedata
@@ -441,6 +447,20 @@ for i, line in enumerate(lines, 1):
         errors.append(f"{PATH}:{i}: {cid}: unknown vehicle {vehicle!r}")
     if not CITES_OK.search(cites) and not CITES_OK.search(target):
         errors.append(f"{PATH}:{i}: {cid}: cites cell matches no allowed provenance pattern: {cites!r}")
+
+REF_PATH = os.path.join(os.path.dirname(PATH), "v0-entity-state-reference.md")
+try:
+    with open(REF_PATH, encoding="utf-8") as f:
+        ref_sections = set(re.findall(r"^#{2,4} (\d+(?:\.\d+)*)\.? ", f.read(), re.M))
+except FileNotFoundError:
+    errors.append(f"{REF_PATH} does not exist; the section-existence check cannot run")
+    ref_sections = None
+if ref_sections is not None:
+    for cid, (_, target, _, row) in case_meta.items():
+        for sec in re.findall(r"this reference §(\d+(?:\.\d+)*)", target):
+            if sec not in ref_sections:
+                errors.append(f"{PATH}:{row}: {cid}: target cites this reference §{sec}, "
+                              f"which the reference does not have")
 
 for cid, n in sorted(ids.items()):
     if n > 1:

@@ -33,7 +33,11 @@
 #      — every other field agrees, so only the revision can be what failed;
 #   5. a DUPLICATED anchor: the totals sentence planted twice inside section
 #      13 exits non-zero reporting the multiplicity rather than silently
-#      matching the first occurrence and going green.
+#      matching the first occurrence and going green;
+#   6. a target citing a section the reference does not have
+#      (`this reference §99`) exits non-zero naming the row and the section
+#      (amendment design-targets-name-sections-that-exist, #401), and a
+#      copy with no reference beside it exits non-zero naming the absence.
 #
 # Exits 0 when the gate behaves as specified; 1 with the failing assertion.
 set -eu
@@ -69,6 +73,8 @@ run_gate() {
 
 copy="$work/copy.md"
 cp "$design" "$copy"
+# The section-existence check reads the reference beside the design.
+cp "$here/../docs/v0-entity-state-reference.md" "$work/v0-entity-state-reference.md"
 
 # 1. Identity: the unmodified copy is green, and says so in the shape the
 # gate's success block has always had.
@@ -144,4 +150,29 @@ if ! printf '%s\n' "$out" | grep -qE '^ +[^ ]+:[0-9]+: duplicate .+ in section 1
 $out"
 fi
 
-echo "check-test-design-fixture: an unmodified copy exits 0 printing 'OK: N cases, N prefixes'; a stale prose total, a stale per-prefix row and a stale 'As of revision' each exit non-zero naming the field; a duplicated section 13 anchor exits non-zero reporting the multiplicity"
+# 6. Red: a target cites a section the reference does not have, and a copy
+# with no reference beside it cannot run the check.
+planted="$work/missing-section.md"
+awk '!done && /^\| TC-[A-Z]+-[0-9]+ \| this reference §8 /{sub(/this reference §8 /, "this reference §99 "); done=1} {print}' "$copy" >"$planted"
+if cmp -s "$copy" "$planted"; then fail "the missing-section plant changed nothing"; fi
+run_gate "$planted"
+if [ "$status" -eq 0 ]; then
+  fail "a target citing a section the reference lacks did not fail the gate"
+fi
+if ! printf '%s\n' "$out" | grep -qE ': TC-[A-Z]+-[0-9]+: target cites this reference §99, which the reference does not have$'; then
+  fail "the gate failed without naming the missing section:
+$out"
+fi
+alone="$work/alone"
+mkdir "$alone"
+cp "$copy" "$alone/copy.md"
+run_gate "$alone/copy.md"
+if [ "$status" -eq 0 ]; then
+  fail "a design with no reference beside it did not fail the gate"
+fi
+if ! printf '%s\n' "$out" | grep -qF 'v0-entity-state-reference.md does not exist'; then
+  fail "the gate failed without naming the absent reference:
+$out"
+fi
+
+echo "check-test-design-fixture: an unmodified copy exits 0 printing 'OK: N cases, N prefixes'; a stale prose total, a stale per-prefix row and a stale 'As of revision' each exit non-zero naming the field; a duplicated section 13 anchor exits non-zero reporting the multiplicity; a target citing a section the reference lacks, and a design with no reference beside it, each exit non-zero naming it"
