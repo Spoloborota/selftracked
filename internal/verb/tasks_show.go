@@ -66,8 +66,14 @@ func showTask(ctx context.Context, e *cli.Env, db *sql.DB, id int64) error {
 	if err != nil {
 		return err
 	}
+	rels, err := taskRelations(ctx, db, id)
+	if err != nil {
+		return err
+	}
 	if e.JSON {
-		return printJSON(e, taskShowDoc(t, arts))
+		doc := taskShowDoc(t, arts)
+		doc[jsonRelationsKey] = rels
+		return printJSON(e, doc)
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s %s [%s]", t.renderID, textrules.EscapeInvisible(t.Title), t.Status)
 	if t.Epic != "" {
@@ -95,8 +101,73 @@ func showTask(ctx context.Context, e *cli.Env, db *sql.DB, id int64) error {
 		_, _ = fmt.Fprintf(e.Stdout, "\n  note: %s", textrules.EscapeInvisible(t.Note))
 	}
 	_, _ = fmt.Fprintln(e.Stdout)
+	printRelationLines(e, rels)
 	printArtifactLines(e, arts)
 	return nil
+}
+
+// jsonRelationsKey is the key of a task's relations in `show --json`.
+const jsonRelationsKey = "relations"
+
+// relation is one `task_links` edge as `show` prints it (amendment
+// `show-prints-the-relations`): the trackers a model knows show what blocks
+// a task on the task itself, and `show` read no `task_links` before it.
+type relation struct {
+	Type    string `json:"type"`
+	Task    string `json:"task"`
+	Status  string `json:"status"`
+	Inbound bool   `json:"inbound"`
+	Note    string `json:"note,omitempty"`
+}
+
+// taskRelations reads every edge touching the task: its own edges first,
+// then the edges other tasks hold to it, each ordered by type and then by
+// the other task's id. `relates` is symmetric (§5.6), so as in `rel tree`
+// it is never marked inbound: the same edge reads the same from both ends.
+// Empty slice, never nil, so --json marshals [].
+func taskRelations(ctx context.Context, db *sql.DB, id int64) ([]relation, error) {
+	rows, err := db.QueryContext(ctx,
+		`SELECT l.type, t.id, t.status, 0, l.note FROM task_links l JOIN tasks t ON t.id = l.to_task
+		  WHERE l.from_task = ?1
+		 UNION ALL
+		 SELECT l.type, t.id, t.status, l.type <> 'relates', l.note FROM task_links l JOIN tasks t ON t.id = l.from_task
+		  WHERE l.to_task = ?1
+		 ORDER BY 4, 1, 2`, id)
+	if err != nil {
+		return nil, fmt.Errorf("relations: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	rels := []relation{}
+	for rows.Next() {
+		var r relation
+		var other int64
+		if err := rows.Scan(&r.Type, &other, &r.Status, &r.Inbound, &r.Note); err != nil {
+			return nil, fmt.Errorf("relations: %w", err)
+		}
+		r.Task = ref.TaskRef(other)
+		rels = append(rels, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("relations: %w", err)
+	}
+	return rels, nil
+}
+
+// printRelationLines prints one `relations:` line per edge, in the slot and
+// form of the `artifacts:` lines that follow: `depends #14 (OPEN) — note`,
+// an inbound edge as `depends (inbound) #15 (DONE)`.
+func printRelationLines(e *cli.Env, rels []relation) {
+	for _, r := range rels {
+		dir := ""
+		if r.Inbound {
+			dir = " (inbound)"
+		}
+		line := fmt.Sprintf("  relations: %s%s %s (%s)", r.Type, dir, r.Task, r.Status)
+		if r.Note != "" {
+			line += " — " + textrules.EscapeInvisible(r.Note)
+		}
+		_, _ = fmt.Fprintln(e.Stdout, line)
+	}
 }
 
 // taskShowDoc is `show`'s `--json` document for a task.

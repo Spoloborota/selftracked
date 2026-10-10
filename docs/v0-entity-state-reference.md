@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 61, 2026-10-10.
+Revision 62, 2026-10-10.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -1011,6 +1011,11 @@ changes, and no `SS-n` or `T-n` id is added, deleted or renumbered.
 (spec revision 3.217, task **#499**): E-TASK's creation signature gains
 `--depends` and `--relates`. No card's state machine changes, and no
 `SS-n` or `T-n` id is added, deleted or renumbered.
+
+**Revision 62** follows the amendment `show-prints-the-relations` (spec
+revision 3.218, task **#500**): the read-verb sentence says `show` prints
+a task's relations. No card's state machine changes, and no `SS-n` or
+`T-n` id is added, deleted or renumbered.
 
 ## Provenance grammar, section references, and contents
 
@@ -2694,7 +2699,9 @@ parenthesis as ` — NOTE` when non-empty, ordered class → scope → relpath
 at rev 3.153), and which prints a task's attribution as `story:SID` in
 the headline slot `epic:SLUG` and `parked:REASON` occupy, with a `story`
 key in `--json` — an unattributed task printing no token and carrying no
-key (rev 3.149); `log <ref> [--limit
+key (rev 3.149), and which prints a task's relations, its own edges and
+then the inbound ones, as `relations:` lines and a `relations` array
+(rev 3.218); `log <ref> [--limit
 N]` `spec:§5`, `spec:§6.2`. LABEL rows are **hidden from `list` and
 `ready`** — that clause and no more; `v_backlog` excludes them by its own
 `WHERE status <> 'LABEL'` `spec:§5`, `spec:§5.5`. One of `list`'s four
