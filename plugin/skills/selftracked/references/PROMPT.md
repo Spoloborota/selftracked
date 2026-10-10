@@ -256,8 +256,11 @@ The catalog, with signatures:
     a ` --- ` separator. The two are mutually exclusive.
   - `set-status <id> <STATUS> [--note N] [--dup-of <id>]` — targets are the
     task statuses below; every `set-status` call REWRITES the status
-    note, so pass `--note` (superseded notes survive in the events
-    trail). When a task turns out to restate an OLDER open task, say so
+    note, so pass `--note` (a note `set-status` or `reopen` wrote
+    survives verbatim in the events trail; one `create` or `edit` wrote
+    keeps only a 40-rune prefix there, the full text in the dump's git
+    history).
+    When a task turns out to restate an OLDER open task, say so
     at the moment of discovery — `set-status <newer> DUPLICATE --dup-of
     <older>`, never a note reading `same as #N`. The canonical is
     always the older task; `reopen` clears the status and the link.

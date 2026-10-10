@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.214 — for owner review.**
+Status: **DRAFT, revision 3.215 — for owner review.**
 
 ## Revision history
 
@@ -2142,7 +2142,12 @@ whose epic is not ACTIVE carries the epic's status, and `prime`'s
 totals count those tasks; `v_ready`, the telemetry snapshot and the
 schema are unchanged (`ready-names-an-epic-that-is-not-active`, §6.2,
 §11.1; task **#389**)
-(rev 3.214) → this revision.
+(rev 3.214) → superseded notes are stated as kept: the agent
+contract's `set-status` bullet says a superseded note survives in
+the trail verbatim only when `set-status` or `reopen` wrote it, and as a prefix
+otherwise (`superseded-notes-are-stated-as-kept`, the agent
+contract; task **#335**)
+(rev 3.215) → this revision.
 
 ## Markers and provenance
 
