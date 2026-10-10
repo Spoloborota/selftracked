@@ -3,19 +3,29 @@
 # that a gate which cannot fail is decoration. It copies the plugin into a
 # scratch tree, plants one defect at a time and expects check-plugin.sh to
 # exit 1 naming it; identity must exit 0.
+#
+# Each case gets its own scratch tree, so the planted runs go in parallel,
+# CHECK_PLUGIN_FIXTURE_JOBS at a time (default 8); a case is asserted after
+# all have run, in planting order, by the same two tests as before: red, and
+# the named message on stderr.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd -P)
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/check-plugin-fixture.XXXXXX")
-trap 'rm -rf "$tmp"' EXIT
+root=$(mktemp -d "${TMPDIR:-/tmp}/check-plugin-fixture.XXXXXX")
+trap 'rm -rf "$root"' EXIT
+par=${CHECK_PLUGIN_FIXTURE_JOBS:-8}
+n=0
+running=0
 fresh() {
-  rm -rf "$tmp/t"; mkdir -p "$tmp/t"
+  n=$((n + 1)); tmp=$root/c$n
+  mkdir -p "$tmp/t"
   cp -R "$here/.claude-plugin" "$here/plugin" "$tmp/t/"
 }
 run() { (cd "$tmp/t" && PATH=$(dirname "$(command -v python3)"):/usr/bin:/bin sh "$here/scripts/check-plugin.sh" "$tmp/t" >"$tmp/out" 2>"$tmp/err"); }
 expect_red() {
-  if run; then echo "check-plugin-fixture: expected RED for '$1', got green" >&2; exit 1; fi
-  grep -q "$2" "$tmp/err" || { echo "check-plugin-fixture: RED for '$1' did not name it: $(cat "$tmp/err")" >&2; exit 1; }
-  echo "  red  $1"
+  printf '%s\n%s\n' "$1" "$2" > "$tmp/case"
+  ( if run; then echo 0; else echo 1; fi > "$tmp/rc" ) &
+  running=$((running + 1))
+  if [ "$running" -ge "$par" ]; then wait; running=0; fi
 }
 fresh; run || { echo "check-plugin-fixture: identity must be green: $(cat "$tmp/err")" >&2; exit 1; }; echo "  ok   identity"
 fresh; printf '{' > "$tmp/t/plugin/.claude-plugin/plugin.json"; expect_red "an unparseable manifest" "does not parse"
@@ -184,4 +194,15 @@ expect_red "a session script whose settings scan is the earlier quadratic whole-
 fresh; sed 's/GATE_BIN=$(STRK_CALLER=hook "$GATE_PATH"/GATE_BIN=$("$GATE_PATH"/' "$here/plugin/scripts/version-gate.sh" > "$tmp/t/plugin/scripts/version-gate.sh"
 ! grep -q 'STRK_CALLER=hook "$GATE_PATH"' "$tmp/t/plugin/scripts/version-gate.sh" || { echo "check-plugin-fixture: the caller-mark plant did not apply" >&2; exit 1; }
 expect_red "a version gate whose --version call carries no caller mark" "must carry STRK_CALLER=hook"
+wait
+i=1
+while [ "$i" -le "$n" ]; do
+  d=$root/c$i; i=$((i + 1))
+  [ -f "$d/case" ] || continue
+  name=$(sed -n 1p "$d/case"); needle=$(sed -n 2p "$d/case")
+  [ -f "$d/rc" ] || { echo "check-plugin-fixture: the run for '$name' did not finish" >&2; exit 1; }
+  [ "$(cat "$d/rc")" = 1 ] || { echo "check-plugin-fixture: expected RED for '$name', got green" >&2; exit 1; }
+  grep -q "$needle" "$d/err" || { echo "check-plugin-fixture: RED for '$name' did not name it: $(cat "$d/err")" >&2; exit 1; }
+  echo "  red  $name"
+done
 echo "check-plugin-fixture: every planted defect was named; identity green"
