@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.220 — for owner review.**
+Status: **DRAFT, revision 3.221 — for owner review.**
 
 ## Revision history
 
@@ -2165,7 +2165,11 @@ nothing; the DDL's comments are corrected (`schema-version-4`, §5,
 (rev 3.219) → list filters by story: `list --story SID` beside `--epic`,
 and a `story` key in `list --json` rows (`list-filters-by-story`, §6.2;
 task **#503**)
-(rev 3.220) → this revision.
+(rev 3.220) → living files cite the spec by section: the citation step
+refuses a line citation of the specification in the living set, even one
+that resolves (`living-files-cite-the-spec-by-section`, §16; task
+**#504**)
+(rev 3.221) → this revision.
 
 ## Markers and provenance
 
@@ -6420,7 +6424,16 @@ Open: none.
   `:N`, `:N-M` or a comma-separated list of these; it resolves when the
   path is a tracked file present in the work tree and every cited line
   lies between 1 and that file's line count, no range ending before it
-  starts. A basename alone is not a path. The size half compares the
+  starts. A basename alone is not a path. **A line citation of this
+  document is refused in the living set** (amendment
+  `living-files-cite-the-spec-by-section`): a citation whose path is
+  `docs/v0-spec.md` fails even when it resolves, since every revision
+  moves this document's lines under it; a living file cites a section
+  (`§N`) or pins the commit it read (`docs/v0-spec.md@<sha>:N`, a form the
+  token pattern does not match). An unapplied proposal is outside this
+  rule, its Before text being re-found at HEAD before it is applied
+  (`openspec/README.md`), and the snapshot classes keep theirs. The size
+  half compares the
   proposal's byte count with the ceiling of the class it declares.
   (2) The step **fails closed and states its ceiling.** A root that is
   not a git work tree, a revision-history heading this document does not
@@ -6435,8 +6448,11 @@ Open: none.
   proves it fails**: on a scratch git work tree it builds under its own
   temporary directory, identity exits 0; a citation past the end of its
   file in a living document, one in a Go comment, a basename-only
-  citation, an unapplied proposal one byte over its ceiling and one
-  declaring no class each exit non-zero naming the file; and the same
+  citation, a resolving line citation of the specification, an unapplied
+  proposal one byte over its ceiling and one declaring no class each exit
+  non-zero naming the file; a commit-pinned citation of the specification,
+  and a line citation of it in an unapplied proposal, stay green; and the
+  same
   broken citation under `docs/research/`, in an applied proposal and in
   an untracked file, and an applied proposal over its ceiling, each leave
   the step green — the assertions that pin property (1) rather than

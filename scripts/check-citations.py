@@ -28,7 +28,13 @@ A citation is a repository-relative path - one holding a slash, or a file
 name with an extension, or Makefile - followed by :N, :N-M or a
 comma-separated list of these. It resolves when the path is a tracked file
 present in the work tree and every cited line lies within it, no range
-ending before it starts. A basename alone is not a path.
+ending before it starts. A basename alone is not a path. A line citation
+of the specification itself (docs/v0-spec.md:N) fails even when it
+resolves (amendment living-files-cite-the-spec-by-section): every revision
+moves its lines, so a living file cites a section or pins the commit,
+docs/v0-spec.md@<sha>:N, which the token pattern does not match. An
+unapplied proposal is outside that rule: its Before text is re-found at
+HEAD before it is applied (openspec/README.md).
 
 Not checked (printed on every run): whether a resolving citation still says
 what the citing text claims; a citation the token pattern does not match
@@ -156,7 +162,7 @@ def go_comments(text):
     return out
 
 
-def check_citations(root, tracked, where, text, line_of=None, counts=None):
+def check_citations(root, tracked, where, text, line_of=None, counts=None, spec_lines=False):
     bad = 0
     for m in TOKEN.finditer(text):
         path, spans = m.group(1), m.group(2)
@@ -164,6 +170,11 @@ def check_citations(root, tracked, where, text, line_of=None, counts=None):
             continue
         line = line_of if line_of is not None else text.count("\n", 0, m.start()) + 1
         cite = path + ":" + spans
+        if path == SPEC and not spec_lines:
+            fail(f"{where}:{line}: citation {cite} cites {SPEC} by line; "
+                 f"cite a section (\u00a7N) or pin the commit ({SPEC}@<sha>:N)")
+            bad += 1
+            continue
         if path not in tracked or not os.path.isfile(os.path.join(root, path)):
             nested = "/" not in path and any(t.endswith("/" + path) for t in tracked)
             reason = "a basename alone is not a path" if nested else "not a tracked file in the work tree"
@@ -233,7 +244,8 @@ def main():
         if not os.path.isfile(full):
             continue
         text = open(full, encoding="utf-8", errors="replace").read()
-        bad += check_citations(root, tracked, p, text, counts=counts)
+        bad += check_citations(root, tracked, p, text, counts=counts,
+                               spec_lines=p.startswith("openspec/changes/"))
     go_files = 0
     for p in sorted(tracked):
         if not p.endswith(".go") or not os.path.isfile(os.path.join(root, p)):

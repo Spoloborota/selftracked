@@ -2,8 +2,11 @@
 # Red fixture for the citation-and-size gate — docs/v0-spec.md section 16,
 # the citation-and-size step's property 3: identity exits 0; a citation past
 # the end of its file in a living document, one in a Go comment, a
-# basename-only citation, an unapplied proposal one byte over its ceiling
-# and one declaring no class each exit non-zero naming the file; the same
+# basename-only citation, a resolving line citation of the specification,
+# an unapplied proposal one byte over its ceiling and one declaring no
+# class each exit non-zero naming the file; a commit-pinned citation of the
+# specification, and a line citation of it in an unapplied proposal, stay
+# green; the same
 # broken citation under docs/research/, in an applied proposal and in an
 # untracked file, and an applied proposal over its ceiling, each leave the
 # step green. Property 2's named failures are exercised too: a root that is
@@ -82,6 +85,19 @@ d=$work/basename; base "$d"
 printf 'See a.go:1.\n' > "$d/docs/v0-guide.md"; git -C "$d" add -A
 red "a basename-only citation" "$d" "a basename alone is not a path"
 
+d=$work/spec-line; base "$d"
+printf 'See docs/v0-spec.md:2.\n' > "$d/docs/v0-guide.md"; git -C "$d" add -A
+red "a resolving line citation of the specification" "$d" "cites docs/v0-spec.md by line"
+
+d=$work/spec-pinned; base "$d"
+printf 'See docs/v0-spec.md@abc1234:2.\n' > "$d/docs/v0-guide.md"; git -C "$d" add -A
+green "a commit-pinned citation of the specification" "$d"
+
+d=$work/spec-line-proposal; base "$d"
+printf '# Held\n\nSize class: light.\n\nCites docs/v0-spec.md:2.\n\n## Status\n\nAccepted; not applied.\n' \
+  > "$d/openspec/changes/held/proposal.md"; git -C "$d" add -A
+green "a line citation of the specification in an unapplied proposal" "$d"
+
 d=$work/over; base "$d"
 f=$d/openspec/changes/held/proposal.md
 size=$(wc -c < "$f" | tr -d ' ')
@@ -123,4 +139,4 @@ size=$(wc -c < "$f" | tr -d ' ')
 awk -v n=$((4097 - size)) 'BEGIN { for (i = 0; i < n; i++) printf "x" }' >> "$f"; git -C "$d" add -A
 green "an applied proposal over its ceiling" "$d"
 
-echo "check-citations-fixture: identity exits 0; a citation past its file's end, a broken one in a Go comment, a basename-only one, an unapplied proposal one byte over its ceiling, one declaring no class and one declaring both, a doubled revision-history heading and a root outside git each exit 1 naming it; a broken citation under docs/research/, in an applied proposal and in an untracked file, and an applied proposal over its ceiling, stay green"
+echo "check-citations-fixture: identity exits 0; a citation past its file's end, a broken one in a Go comment, a basename-only one, a resolving line citation of the specification, an unapplied proposal one byte over its ceiling, one declaring no class and one declaring both, a doubled revision-history heading and a root outside git each exit 1 naming it; a commit-pinned citation of the specification, a line citation of it in an unapplied proposal, a broken citation under docs/research/, in an applied proposal and in an untracked file, and an applied proposal over its ceiling, stay green"
