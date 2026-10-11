@@ -53,6 +53,9 @@ var helpStoryUnblock = cli.Help{
 	Writes:  cli.WritesYes,
 	What:    "the story's status back to READY; the resolution is recorded in its event",
 	Args:    storyArgs,
+	Notes: "  Applies from BLOCKED. No worklog row is added, so the story's last\n" +
+		"  BLOCKED-ON-OWNER row stays: the status is the current state, the worklog\n" +
+		"  is history.\n",
 	Examples: []cli.Example{
 		{
 			Cmd: `strk story unblock my-epic S1 --resolution "PO: the shorter wording"`,

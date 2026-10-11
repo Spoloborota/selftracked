@@ -363,7 +363,9 @@ no config file.
   owner's verdict.
 - **Stories:** `PLANNED` → `READY` → `IN-PROGRESS` → `DONE`, plus
   `BLOCKED` (`story block`/`unblock`) and `DISSOLVED`. One `IN-PROGRESS`
-  story per epic.
+  story per epic. `story unblock` adds no worklog row, so a `READY` story
+  whose last worklog row is `BLOCKED-ON-OWNER` is not blocked: the status
+  is the current state, the worklog is history.
 - **Epics:** `BACKLOG` → `ACTIVE` → `CLOSED`, plus `PAUSED` and
   `DISSOLVED`.
 
