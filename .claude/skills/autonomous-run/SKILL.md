@@ -107,11 +107,11 @@ run only for the cases in section 5.
    story, and the rulings it cites. Pre-check the anchors: grep, read,
    list.
 2. Forks and blockers are ruled as `.claude/CLAUDE.md` "Decision forks"
-   says: the session rules on its own scope on the spot, with the
-   research, attack, re-derivation and record that section gives, and
-   logs each ruling in the run log with how to revert it. A fork of the
-   owner's scope becomes a Q (section 6). Work continues on every part
-   of the item that does not depend on it.
+   and the user-level rule it points to say: the session rules on its own
+   scope on the spot, with the research, attack, re-derivation and record
+   that rule gives, and logs each ruling in the run log with how to
+   revert it. A fork of the owner's scope becomes a Q (section 6). Work
+   continues on every part of the item that does not depend on it.
 3. Spec deviation. A change to `docs/v0-spec.md` goes through
    `openspec/changes/<name>/proposal.md`. Read `openspec/README.md` for
    the size class first. The proposal is applied in this run only if a
