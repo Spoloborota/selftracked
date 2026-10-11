@@ -243,7 +243,7 @@ func checkWriteSub(t *testing.T, tc writeSubCase) {
 	got := journalledRun(t, tc.argv...)
 	after := snapTracker(t)
 
-	// §6.1 (docs/v0-spec.md:2896-2900): `wrote_row` is "the invocation
+	// §6.1, the journal record's `wrote_row` member: it is "the invocation
 	// committed a tracker row", so its truth is whether what the database
 	// holds changed, read as the canonical dump — not the events count
 	// alone. The two part in the spec's own cases: `init` commits its seeded

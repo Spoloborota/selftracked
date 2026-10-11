@@ -12,3 +12,7 @@ document here: benchmarks, comparisons, spikes, external reading distilled.
 Link a research doc to a task or epic with
 `strk link <id|epic:SLUG> research:<relpath> --role origin-research`
 (or `evidence`, `grounding`).
+
+Plans — an epic's order of work and its rationale — live here too, linked
+to their epic or story as `grounding`. A plan that replaces an earlier one
+says so in its first paragraph and names the file it replaces.

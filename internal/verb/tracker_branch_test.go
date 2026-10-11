@@ -32,7 +32,8 @@ func TestTrackerBranchGuardsEveryWrite(t *testing.T) {
 
 	runVerb(t, "config", "set", "tracker_branch", home)
 	code, errCode, msg := runVerbRefused(t, verbCreate, "--title", "two", "--status", "OPEN")
-	if code != 1 || errCode != "wrong-branch" || !strings.Contains(msg, home) || !strings.Contains(msg, "side") {
+	if code != 1 || errCode != "wrong-branch" || !strings.Contains(msg, home) || !strings.Contains(msg, "side") ||
+		!strings.Contains(msg, `strk config set tracker_branch ""`) {
 		t.Errorf("create on side: exit %d, code %q, message %q; want exit 1 wrong-branch naming both", code, errCode, msg)
 	}
 
@@ -46,7 +47,8 @@ func TestTrackerBranchGuardsEveryWrite(t *testing.T) {
 
 	git(t, dir, "checkout", "-q", "--detach")
 	if code, errCode, msg := runVerbRefused(t, "set-status", "1", "DONE"); code != 1 ||
-		errCode != "wrong-branch" || !strings.Contains(msg, "detached") {
+		errCode != "wrong-branch" || !strings.Contains(msg, "detached") || !strings.Contains(msg, "rebase") ||
+		!strings.Contains(msg, `strk config set tracker_branch ""`) {
 		t.Errorf("a write on a detached HEAD: exit %d, code %q, message %q", code, errCode, msg)
 	}
 
@@ -54,6 +56,18 @@ func TestTrackerBranchGuardsEveryWrite(t *testing.T) {
 	runVerb(t, "config", "set", "tracker_branch", "side")
 	runVerb(t, "config", "set", "tracker_branch", "")
 	runVerb(t, verbCreate, "--title", "three", "--status", "OPEN")
+
+	// With git gone the write is refused, saying why and how to clear the
+	// guard, and the clearing write itself still passes.
+	git(t, dir, "checkout", "-q", home)
+	runVerb(t, "config", "set", "tracker_branch", home)
+	t.Setenv("PATH", t.TempDir())
+	if code, errCode, msg := runVerbRefused(t, verbCreate, "--title", "four", "--status", "OPEN"); code != 1 ||
+		errCode != "wrong-branch" || !strings.Contains(msg, "git is not on PATH") ||
+		!strings.Contains(msg, `strk config set tracker_branch ""`) {
+		t.Errorf("a write without git: exit %d, code %q, message %q", code, errCode, msg)
+	}
+	runVerb(t, "config", "set", "tracker_branch", "")
 }
 
 // TC-META-65: `tracker_branch`'s domain — a name git accepts, judged

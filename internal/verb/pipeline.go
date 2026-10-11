@@ -693,17 +693,35 @@ func onTrackerBranch(ctx context.Context, want string) error {
 	switch {
 	case errors.As(err, &exit) && exit.ExitCode() == 1:
 		return refuse("wrong-branch",
-			"tracker writes are made on %s (tracker_branch) and HEAD is detached; check out %s",
-			bounded(want), bounded(want))
+			"tracker writes are made on %s (tracker_branch) and HEAD is detached, as a rebase, a bisect "+
+				"or a checked-out commit leaves it; finish that and return to %s, or %s",
+			bounded(want), bounded(want), clearTheGuard)
 	case err != nil:
 		return refuse("wrong-branch",
-			"tracker writes are made on %s (tracker_branch) and git could not name the current branch: %s",
-			bounded(want), bounded(err.Error()))
+			"tracker writes are made on %s (tracker_branch) and git could not name the current branch (%s); "+
+				"repair git, or %s",
+			bounded(want), branchReadFailure(err), clearTheGuard)
 	case have != want:
 		return refuse("wrong-branch",
 			"tracker writes are made on %s (tracker_branch), not on %s; check out %s, "+
-				"or strk config set tracker_branch to move or clear the key",
-			bounded(want), bounded(have), bounded(want))
+				"move the key with strk config set tracker_branch <branch>, or %s",
+			bounded(want), bounded(have), bounded(want), clearTheGuard)
 	}
 	return nil
+}
+
+// clearTheGuard is the repair every branch refusal names: the one write
+// that passes on any branch (amendment `schema-version-4`).
+const clearTheGuard = `clear the guard with strk config set tracker_branch ""`
+
+// branchReadFailure says in a few words why git could not name the branch.
+func branchReadFailure(err error) string {
+	var exit *exec.ExitError
+	switch {
+	case errors.Is(err, exec.ErrNotFound):
+		return "git is not on PATH"
+	case errors.As(err, &exit):
+		return fmt.Sprintf("git exited with status %d", exit.ExitCode())
+	}
+	return bounded(err.Error())
 }

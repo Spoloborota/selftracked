@@ -71,8 +71,8 @@ different read-only mandates, one day.
 `criteriaCheck`'s write closure on a non-terminal epic (on a terminal epic
 the same function returns `errReportOnly` and records nothing — the
 report-only carve-out is stated in **R16's rule row under §7**,
-`docs/v0-spec.md:1395`, and in the spec's revision preamble at
-`docs/v0-spec.md:71-72`; §6.4's body does not state it).
+`docs/v0-spec.md@429c56f:1395`, and in the spec's revision preamble at
+`docs/v0-spec.md@429c56f:71-72`; §6.4's body does not state it).
 `internal/verb/state_verb.go:32` — `stateRun` mutates no tracker
 row but rewrites the tracked `STATE.md`. Neither fact appears in
 `.claude/rules/selftracked.md`, whose only statement on the subject is that
@@ -239,7 +239,7 @@ should instead be *closed* is a separate question the critic round should
 put: a row-count or checksum in the dump header would close it — and a new
 dump-header field is a **schema-version change**, which in this project means
 the entire §8.6 versioned-rebuild subsystem for the new version
-(`docs/v0-spec.md:1655`): a compiled-in canonical DDL for it, a loader
+(`docs/v0-spec.md@db9fe4c:1655`): a compiled-in canonical DDL for it, a loader
 whitelist for it, a pure-Go row transform `T_k`, and the migration-gate work
 around them — the read-verb escalation out of `query_only`, the EXCLUSIVE
 lock, the re-run of the Stage-0 and §8.5 load battery over the rebuilt file,
@@ -410,7 +410,7 @@ whitespace-only value — the expected answer was no, and an expected answer is
 exactly the kind a critic should try to break.
 
 **The expectation breaks once, and the break bounds the class.** The spec
-already sanctions a whitespace-only value: `docs/v0-spec.md:1242`, the
+already sanctions a whitespace-only value: `docs/v0-spec.md@db9fe4c:1242`, the
 `config` verb row, states that an empty or whitespace-only `production_globs`
 is a **sanctioned opt-out** — it disables the post-commit untraced-production
 warning, that key's single consumer, and the silence is then configuration,
@@ -522,7 +522,7 @@ omitted. `docs/v0-test-design.md:1572`'s **TC-META-35** asserts "hard refusal
 naming the missing row, exit 1" for a dump whose `meta` lacks
 `schema_version`, while `internal/load/verb.go:197-201` maps **every**
 `ErrRefused` to exit 2, and §8.5 puts a boundary refusal at exit 2
-(`docs/v0-spec.md:1610`). The spec and the code agree, so the design cell is
+(`docs/v0-spec.md@2d04ccf:1610`). The spec and the code agree, so the design cell is
 the likely defect — exit 1 → exit 2, a design correction rather than a code
 change. Apart from **#167**, this register's own task, #143 is the epic's
 only non-DONE task, and all three of this round's completeness passes found
@@ -532,8 +532,8 @@ it independently.
 class, asserting exit 1 and citing `spec:§8.5`. `internal/load/verb.go:197-201`
 — `classifyRefusal` returns `&cli.CodedError{… Status: infra}` with
 `const infra = 2` for every `ErrRefused`, its comment naming §8.5.
-`docs/v0-spec.md:1610` — §8.5 step 2, "is a hard refusal (exit 2)" — with
-`docs/v0-spec.md:1611-1615`, step 3's explicit required-rows check, which is
+`docs/v0-spec.md@2d04ccf:1610` — §8.5 step 2, "is a hard refusal (exit 2)" — with
+`docs/v0-spec.md@2d04ccf:1611-1615`, step 3's explicit required-rows check, which is
 the branch TC-META-35 exercises. The task row: `.selftracked/dump.sql:511`.
 The neighbouring design row `docs/v0-test-design.md:1574` (TC-META-37) already
 asserts **exit 2** for the closed-key-set refusal at the same door, citing the
