@@ -71,9 +71,21 @@ document it points to). This repository adds:
   or a copy of the repository, all under `"${TMPDIR%/}/<name>"`.
 - **The options research** is a dated document under `docs/research/`,
   each claim cited `file:line`.
-- **Two standing principles** are already given: prefer the most general
-  contract over one shaped by a single pilot, and facing an ambiguous
-  corpus, refuse and ask the author rather than guess.
+- **Standing principles** the owner already ruled:
+  - prefer the most general contract over one shaped by a single pilot;
+  - facing an ambiguous corpus, refuse and ask the author rather than
+    guess;
+  - a guard is a mechanical restriction — a hook that refuses, a gate, a
+    build dependency — never a sentence an agent is expected to obey; name
+    the gap it cannot reach; a risk accepted instead of fixed is written
+    into the documentation an adopter reads;
+  - the tracker has no adversary: where a hardening against a hostile
+    local process costs function, the recommendation is to remove it or
+    not add it (refusals that cost nothing stay), and the call is the
+    owner's;
+  - a design fork about verbs, relations, statuses or output is weighed
+    against how GitHub Issues, Jira and Linear do it, beside the
+    mechanical test; naming waits for the prior-alignment epic's audit.
 - **Batched mode** (the owner's choice per epic): the forks of the owner's
   scope are put to the owner in one sitting, still one after another, and
   an amendment counts as accepted when an independent verifier returns
@@ -113,3 +125,9 @@ named to the owner.
   numbers quoted from the database carry an `as of dump <sha12>` anchor;
   dates come from the clock or git, never from a session's narrative. The
   full authoring rules are in the agent contract (spec §9).
+- `make build`, `make test` and `make gates` rebuild the repository's own
+  `strk` binary, which hooks call when it is on `PATH`. While a
+  schema-version bump is uncommitted, validate it with plain `go build`
+  and `go test` only, make no tracker writes, copy the tracker's database
+  aside before the migrating call, and let the live tracker migrate once,
+  inside the bump's own commit.

@@ -56,10 +56,11 @@ failure must lose nothing.
    it and names it in the first report.
 3. Freeze check. If the project memory records a self-audit freeze
    still in force, there are no commits and no tracker writes; stop.
-4. Read the memory index for standing rulings and postponements.
+4. Read `.claude/CLAUDE.md` and the memory index for standing rulings,
+   and the tracker's parked items for postponements.
 5. Write the run log. Quote the mandate. List the pre-answers in force,
-   each quoted from the owner with its date, as the memory index and
-   the tracker record them: excluded epics, postponed rounds, parked
+   each quoted from the owner with its date, as `.claude/CLAUDE.md`, the
+   memory and the tracker record them: excluded epics, postponed rounds, parked
    work. Two hold for every run until the owner withdraws them:
    - forks are researched and the best option is taken; a decision
      that truly needs the owner is set aside and the next task taken;
@@ -175,7 +176,7 @@ autonomous runs, until the owner withdraws it. It is never the actor.
 - research for the next items' forks;
 - verifiers;
 - probes on a scratch tracker under `"${TMPDIR%/}/<name>"`, never the
-  scratchpad (memory "scratch trackers under TMPDIR");
+  scratchpad (memory "local guard tooling");
 - drafts the main loop will rewrite.
 
 None of them writes tracked files, except a researcher's own report
@@ -219,7 +220,7 @@ Every brief opens with its `class:` line and names a literal model.
 
 The working tree, `bin/strk` and the tracker are shared by everything
 the run does. `make gates` rebuilds `bin/strk`, which every `strk` call
-and every hook uses (memory "strk on PATH is the repo bin").
+and every hook uses (`.claude/CLAUDE.md`, Conventions).
 - **One gates run at a time.** Always run `run.sh gates`, never a bare
   `make gates`; the script holds a lock and refuses a second run with
   exit 5. Start it with `run_in_background` and wait for the
@@ -238,9 +239,8 @@ and every hook uses (memory "strk on PATH is the repo bin").
 - **A commit only on `run.sh fresh` = 0.** That requires the last run
   to be green on exactly this tree. Fast checks (`go test ./pkg`,
   `scripts/check-citations.py`) are for iterating, not for the commit.
-- A schema-version change is validated with `go build` and `go test`
-  only, never with the make targets, and it migrates the live tracker
-  once, inside its own commit. Whether to make a schema version is the
+- A schema-version change is validated and migrated as `.claude/CLAUDE.md`
+  Conventions says. Whether to make a schema version is the
   owner's; how to carry out one the owner ruled is the session's, except
   what "Decision forks" keeps with the owner.
 
