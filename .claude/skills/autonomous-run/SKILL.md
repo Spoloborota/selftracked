@@ -1,6 +1,6 @@
 ---
 name: autonomous-run
-description: Autonomous backlog run - the owner says "work through everything that does not need me"; the session works every tracker item it can carry to done or up to a researched owner question, sends questions in batches while it keeps working, and applies the owner's answers as they arrive. Use only on the owner's explicit request (/autonomous-run, /loop /autonomous-run, or the request in any wording) or when a launch prompt names this skill; never self-invoked.
+description: Autonomous backlog run - the owner says "work through everything that does not need me"; the session works every tracker item it can carry to done or up to a researched owner question, puts the questions to the owner one at a time while it keeps working, and applies the owner's answers as they arrive. Use only on the owner's explicit request (/autonomous-run, /loop /autonomous-run, or the request in any wording) or when a launch prompt names this skill; never self-invoked.
 ---
 
 # Autonomous run
@@ -8,8 +8,8 @@ description: Autonomous backlog run - the owner says "work through everything th
 The owner is reachable but not watching. The session drives the backlog
 itself: it takes every item whose next act needs no owner, carries
 each item it can to done, and carries the rest up to a researched
-question. It sends those questions in batches and keeps working while
-they are read. The agent contract (`plugin/skills/selftracked/references/PROMPT.md`),
+question. It puts those questions to the owner one at a time and keeps
+working while they are read. The agent contract (`plugin/skills/selftracked/references/PROMPT.md`),
 `.claude/CLAUDE.md` and the owner's user-level CLAUDE.md stay in force:
 the main loop does the work, every change is checked before and read
 back after, and nothing is pushed. This skill fixes only what to pick,
@@ -32,7 +32,7 @@ failure must lose nothing.
   the other working plans there. It is written in English. It holds only what the tracker cannot hold:
   - the mandate, quoted verbatim with its time;
   - the pre-answers in force (section 2);
-  - each batch sent: its number, time and task ids;
+  - each message to the owner: its time and the task ids it raises;
   - each answer received, quoted, with "recorded in the tracker: yes/no";
   - one **in-flight line**: the item, its exact sub-step, the files it
     has touched, and the gates record;
@@ -80,7 +80,7 @@ class, by its **next act**, not by its last one:
 | Class | Meaning | Recognised by |
 |---|---|---|
 | W | can be carried to done | none of the rows below applies |
-| Q | can be carried up to an owner question: research, options document, draft proposal | its finish needs a ruling no recorded owner word gives: a value trade-off that survived research; a schema decision; a change to an owner-signed rule whose option no ruling chose; privacy, security or publication |
+| Q | can be carried up to an owner question: research, options document, draft proposal | its finish needs a ruling of the owner's scope (`.claude/CLAUDE.md`, "Decision forks") that no recorded owner word gives |
 | O | its next act is the owner's | a "Never" row (section 8); a live interactive check in a second session; an edit in the user-level configuration directory |
 | T | its trigger has not fired | parked, with a `--why` whose condition is not met now; a title that names a count of future sessions; a "rides the next schema version" rider |
 | X | outside the mandate | the epic is BACKLOG or excluded by name; the task is already `IN-REVIEW` |
@@ -106,32 +106,21 @@ run only for the cases in section 5.
 1. Write the run log's in-flight line. Read the task (`strk show`), its
    story, and the rulings it cites. Pre-check the anchors: grep, read,
    list.
-2. Forks. Research them first: inline for one or two questions, one
-   `ws-fork-researcher` per question for three or more independent
-   ones. Each fork is written as a dated options document under
-   `docs/research/` with `file:line` evidence.
-   - A fork **dissolves** when one option is forced. It is forced by
-     code, an accepted ADR or an earlier ruling, or it is best on all
-     of: closer to the goal, fewer future owner decisions, cheaper,
-     easier to revert. The session takes that option and logs it as
-     "decided by the session", with how to revert it.
-   - Before the session rules on a fork it did not see dissolve, one
-     fresh agent attacks the recommendation and looks for a better
-     option (memory "verify recommendations before ruling").
-   - "Is the risk real, how often, how bad?" comes before "how to fix"
-     (memory "no over-engineering"). WONT-DO and accept-and-document
-     are legitimate outcomes.
-   - A fork that survives becomes a Q (section 6). Work continues on
-     every part of the item that does not depend on it.
+2. Forks and blockers are ruled as `.claude/CLAUDE.md` "Decision forks"
+   says: the session rules on its own scope on the spot, with the
+   research, attack, re-derivation and record that section gives, and
+   logs each ruling in the run log with how to revert it. A fork of the
+   owner's scope becomes a Q (section 6). Work continues on every part
+   of the item that does not depend on it.
 3. Spec deviation. A change to `docs/v0-spec.md` goes through
    `openspec/changes/<name>/proposal.md`. Read `openspec/README.md` for
-   the size class first. The proposal is applied in this run only if
-   an owner ruling already chose its option and the task does not
-   reserve ratification to the owner. The Ratification section quotes
-   that ruling and lists every decision taken beyond it. If those
-   decisions change a rule, the applying commit files an `IN-REVIEW`
-   task asking the owner to ratify them (precedent: #496). Otherwise
-   the proposal is a Q item.
+   the size class first. The proposal is applied in this run only if a
+   ruling already chose its option — the owner's, or the session's for a
+   deviation of the session's scope — and the task does not reserve
+   ratification to the owner. The Ratification section quotes that
+   ruling and lists every decision taken beyond it. A decision beyond it
+   of the owner's scope makes the proposal a Q item, and it is not
+   applied until the owner rules.
 4. Edit, inline. Only one item's hunks may be in tracked files at a time
    (section 7).
 5. Verify (section 5), iterating with fast checks, and adjudicate.
@@ -170,14 +159,17 @@ autonomous runs, until the owner withdraws it. It is never the actor.
   results. It never gives the author's reasoning.
 - Re-checks are narrow: they cover only the previous findings plus the
   diff since then, at sonnet or the same tier. After the **third** pass
-  that is NOT ACCEPTABLE, the item becomes a Q with the open findings.
+  that is NOT ACCEPTABLE, the session diagnoses why as a blocker
+  ("Decision forks"); the item becomes a Q only if the cause is of the
+  owner's scope.
 - **Adjudication:** the main loop, refute-by-default. Every finding is
   re-derived at its `file:line` before it is fixed or rejected. The
   outcome document records each finding's disposition, the residue and
   the gate line.
 - A hand-back that is empty, says "placeholder", or stops at a turn
   limit is re-asked once through SendMessage. If it fails again, it is
-  re-run fresh once more. After that the item becomes a Q.
+  re-run fresh once more. After that the session treats it as a
+  blocker ("Decision forks").
 
 **Parallel lanes**, launched while the main loop works or waits:
 - research for the next items' forks;
@@ -193,22 +185,22 @@ Every brief opens with its `class:` line and names a literal model.
 ## 6. Questions to the owner, and answers
 
 - **When.** A Q item becomes a question once its research is done. The
-  run does not hold questions until the end. A batch goes out when:
+  run does not hold questions until the end. A message goes out when:
   - a question blocks a chain;
   - three or more are ready;
   - or no W item is left.
   After sending, the run keeps working.
 - **How it is recorded first.** For each question:
   `run.sh note-status <id> IN-REVIEW "PO: <question in one line>"`;
-  `story block` if its story cannot move; and the batch line in the
+  `story block` if its story cannot move; and the message line in the
   run log.
-- **The message** is in the owner's language, in plain words, with every id explained
-  in one or two sentences (`.claude/CLAUDE.md`, "Talking to the owner").
-  It holds no pointers to research documents; the conclusions are in
-  the text.
-  - The batch is numbered. Questions are numbered `1, 2, …` and options
-    lettered in the message's alphabet, so the owner can answer with a
-    number and a letter per question.
+- **The message** is in the owner's language, in plain words. Any record it must name
+  is explained in one or two sentences (`.claude/CLAUDE.md`, "Talking to
+  the owner"). It holds no pointers to research documents; the
+  conclusions are in the text.
+  - Questions are put one at a time, without task ids, hashes or option
+    letters: the message gives the first in full and names the others
+    in one line each; the next follows the owner's answer.
   - Each question carries: the question in one sentence; where it came
     from; what is at stake; the options with measured consequences; the
     recommendation and why.
@@ -248,8 +240,9 @@ and every hook uses (memory "strk on PATH is the repo bin").
   `scripts/check-citations.py`) are for iterating, not for the commit.
 - A schema-version change is validated with `go build` and `go test`
   only, never with the make targets, and it migrates the live tracker
-  once, inside its own commit. If its decisions are not the owner's
-  already, it is a Q item.
+  once, inside its own commit. Whether to make a schema version is the
+  owner's; how to carry out one the owner ruled is the session's, except
+  what "Decision forks" keeps with the owner.
 
 ## 8. Never, and stops
 
@@ -267,10 +260,14 @@ and every hook uses (memory "strk on PATH is the repo bin").
 - editing this skill;
 - calling a red result "acceptable".
 
-**An item is set aside as a Q**, and the run goes on, when:
+**A blocker is diagnosed and ruled by the session** ("Decision forks")
+when a gate fails twice for one cause the item did not create, or a
+verifier is NOT ACCEPTABLE on its third pass; the ruling ends in a fix, a
+park with a trigger (the item becomes a T) or a Q, and a blocker that comes
+back after its fix parks the item. **An item is set aside as a Q**, and
+the run goes on, when:
 - its next act is on the list above;
-- a gate fails twice for one cause the item did not create;
-- a verifier is NOT ACCEPTABLE on its third pass;
+- such a blocker's cause is of the owner's scope;
 - the auto-mode classifier refuses an act that is essential to the
   item. Never rephrase to get past it.
 
@@ -317,8 +314,10 @@ and every hook uses (memory "strk on PATH is the repo bin").
    must take it.
 3. One message to the owner, in the owner's language, in plain words:
    - what landed (commits, one line each, ids explained);
-   - the open question batch, repeated whole if some of it is
-     unanswered;
+   - the rulings the session took on its own scope, one plain line
+     each;
+   - the open questions, the first in full and the others in one line
+     each;
    - what waits for the owner's acts (push, live checks), and what
      each one unblocks;
    - **what the run would take next after the owner's answers**, so the owner does
