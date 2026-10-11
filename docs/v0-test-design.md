@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 122, 2026-10-10.
+Revision 123, 2026-10-11.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1672,6 +1672,10 @@ and `TC-META-65` (the branch guard and its key's domain) and `TC-MIG-17`
 unchanged; `TC-LOAD-35`'s seed family names the v4 key set and
 `tracker_branch`'s values; §13's totals are recounted.
 
+Revision 123 follows the amendment `list-filters-by-story` (spec rev
+3.220, task **#503**): one `contract` row is added, `TC-TASK-216`; §13's
+totals are recounted.
+
 
 ## 1. How to read this document
 
@@ -2794,6 +2798,7 @@ P4 boundaries are `prime_cap` at the cap and cap+1.
 | TC-TASK-213 | `#499` — E-TASK / `create --depends` / `--relates` | contract | unit | `create --title T --status OPEN --relates 1 --depends 1 --depends #2` → exit 0, stdout the new id alone; `task_links` holds depends→1, depends→2, relates→1 from the new task; its events are `create` then one `rel` event per edge, depends first; the new task is absent from `v_ready` while a depends target is open (amendment `create-records-its-relations`) | `spec:§6.2`, `#499` |
 | TC-TASK-214 | `#499` — E-TASK / `create --depends` / `--relates` — a refused edge | contract | unit | a missing target refuses `not-found`, a LABEL depends target `bad-target`, the same edge named twice `constraint`, a malformed id `usage`, each at exit 1; after the four refusals the instance holds no new task row, and an empty occurrence is the absent flag (amendment `create-records-its-relations`) | `spec:§6.2`, `#499` |
 | TC-TASK-215 | `#500` — E-TASK / `show` prints the relations | contract | unit | `show <task>` prints one `  relations: TYPE #NN (STATUS)` line per edge the task holds, then `  relations: TYPE (inbound) #NN (STATUS)` per directed edge another task holds to it, a `relates` edge unmarked from either end, each group by type then id, a non-empty edge note after ` — `; `show --json` carries the same edges as a `relations` array of `{type, task, status, inbound, note}`, `[]` for a task with no edge (amendment `show-prints-the-relations`) | `spec:§6.2`, `#500` |
+| TC-TASK-216 | `#503` — E-TASK / `list --story` | contract | unit | tasks in epic E, two attributed to S1, one to S2, one with no story → `list --epic E --story S1` lists only the two S1 tasks; `--story S1` without `--epic` and `--story X1` are refused `usage`, `--epic E --story S9` is refused `not-found`, nothing on stdout; `list --json` carries `story` on the attributed rows and omits it on the unattributed one (amendment `list-filters-by-story`) | `spec:§6.2`, `#503` |
 
 ### 3.6 TC-TLINK — E-TLINK (the reference §5.6)
 
@@ -5025,8 +5030,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 122: **1964 cases** across 29 section prefixes —
-`contract` 1735, `char` 175, `regression` 54, and no `pending` row left.
+As of revision 123: **1965 cases** across 29 section prefixes —
+`contract` 1736, `char` 175, `regression` 54, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -5034,7 +5039,7 @@ As of revision 122: **1964 cases** across 29 section prefixes —
 | TC-CRIT | 93 | TC-DB | 82 |
 | TC-STORY | 121 | TC-SIDE | 55 |
 | TC-WLOG | 59 | TC-SKIP | 23 |
-| TC-TASK | 215 | TC-HOOKS | 61 |
+| TC-TASK | 216 | TC-HOOKS | 61 |
 | TC-TLINK | 46 | TC-SCAF | 67 |
 | TC-ART | 57 | TC-PAIR | 58 |
 | TC-ALINK | 24 | TC-DISP | 52 |

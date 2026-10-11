@@ -38,12 +38,13 @@ var helpShow = cli.Help{
 }
 
 var helpList = cli.Help{
-	Summary: "tasks, filtered by status, epic, parked or labels",
+	Summary: "tasks by status, epic, story, parked or labels",
 	Group:   cli.GroupRead,
 	Writes:  cli.WritesNo,
 	Examples: []cli.Example{
 		{Cmd: "strk list --status OPEN", Out: "#14 Audit the help surface [OPEN]"},
 		{Cmd: "strk list --epic my-epic --parked"},
+		{Cmd: "strk list --epic my-epic --story S1 --json"},
 	},
 }
 

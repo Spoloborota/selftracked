@@ -17,14 +17,15 @@ import (
 // ---- list / ready ----
 
 func listVerb() cli.Verb {
-	var status, epic string
+	var status, epic, story string
 	var parked, labels bool
 	return cli.Verb{Name: "list", Subs: []cli.Sub{{
 		Arity: 0, EpicFlags: []string{flagEpic},
-		Usage: "list [--status S] [--epic SLUG] [--parked] [--labels] [--json]",
+		Usage: "list [--status S] [--epic SLUG] [--story SID] [--parked] [--labels] [--json]",
 		Flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&status, "status", "", "show only tasks in this status; an unknown status is refused")
 			fs.StringVar(&epic, "epic", "", "show only tasks homed to this epic; an unknown epic is refused")
+			fs.StringVar(&story, "story", "", "show only tasks attributed to this story of --epic; an unknown story is refused")
 			fs.BoolVar(&parked, "parked", false, "only parked tasks")
 			fs.BoolVar(&labels, "labels", false, "include LABEL marker rows")
 		},
@@ -38,34 +39,51 @@ func listVerb() cli.Verb {
 			if err := checkParkedFilter(status, parked); err != nil {
 				return err
 			}
+			// --story takes create's screens: S<number>, and an epic beside
+			// it (amendment list-filters-by-story).
+			if err := screenStoryFlag(story, epic != ""); err != nil {
+				return err
+			}
 			return Read(context.Background(), func(ctx context.Context, db *sql.DB) error {
 				if err := checkEpicFilter(ctx, db, epic); err != nil {
 					return err
 				}
-				// v_backlog already hides LABEL (§5); --labels widens to the
-				// raw table instead.
-				q := `SELECT id, title, status, status_note, parked, COALESCE(epic,''), '' FROM tasks WHERE 1=1`
-				if !labels {
-					q += ` AND status <> 'LABEL'`
+				if story != "" {
+					if err := refuseMissingStory(ctx, db, epic, story); err != nil {
+						return err
+					}
 				}
-				var args []any
-				if status != "" {
-					q += ` AND status = ?`
-					args = append(args, status)
-				}
-				if epic != "" {
-					q += ` AND epic = ?`
-					args = append(args, epic)
-				}
-				if parked {
-					q += ` AND parked <> ''`
-				}
-				q += ` ORDER BY id`
+				q, args := listTasksSQL(status, epic, story, parked, labels)
 				return listQuery(ctx, e, db, q, args...)
 			})
 		},
 		Help: helpList,
 	}}}
+}
+
+// listTasksSQL builds `list`'s query from its filters, each an equality
+// test ANDed onto the rest.
+func listTasksSQL(status, epic, story string, parked, labels bool) (string, []any) {
+	// v_backlog already hides LABEL (§5); --labels widens to the raw table
+	// instead.
+	var q strings.Builder
+	q.WriteString(`SELECT id, title, status, status_note, parked, COALESCE(epic,''), '', COALESCE(story,'')
+		FROM tasks WHERE 1=1`)
+	if !labels {
+		q.WriteString(` AND status <> 'LABEL'`)
+	}
+	var args []any
+	for _, f := range []struct{ col, val string }{{"status", status}, {"epic", epic}, {"story", story}} {
+		if f.val != "" {
+			q.WriteString(` AND ` + f.col + ` = ?`)
+			args = append(args, f.val)
+		}
+	}
+	if parked {
+		q.WriteString(` AND parked <> ''`)
+	}
+	q.WriteString(` ORDER BY id`)
+	return q.String(), args
 }
 
 // statusVocabulary is §5's closed task-status set, the domain `--status`
@@ -195,7 +213,7 @@ func readyVerb() cli.Verb {
 				// v_ready keeps its definition, and the row says what the
 				// count alone hides.
 				q := `SELECT r.id, r.title, r.status, r.status_note, r.parked, COALESCE(r.epic,''),
-					CASE WHEN e.status IS NULL OR e.status = 'ACTIVE' THEN '' ELSE e.status END
+					CASE WHEN e.status IS NULL OR e.status = 'ACTIVE' THEN '' ELSE e.status END, ''
 					FROM v_ready r LEFT JOIN epics e ON e.slug = r.epic`
 				var args []any
 				if epic != "" {
@@ -218,7 +236,7 @@ func listQuery(ctx context.Context, e *cli.Env, db *sql.DB, q string, args ...an
 	var out []taskRow
 	for rows.Next() {
 		var t taskRow
-		if err := rows.Scan(&t.ID, &t.Title, &t.Status, &t.Note, &t.Parked, &t.Epic, &t.EpicStatus); err != nil {
+		if err := rows.Scan(&t.ID, &t.Title, &t.Status, &t.Note, &t.Parked, &t.Epic, &t.EpicStatus, &t.story); err != nil {
 			return fmt.Errorf("list: %w", err)
 		}
 		t.renderID = ref.TaskRef(t.ID)
@@ -235,6 +253,9 @@ func listQuery(ctx context.Context, e *cli.Env, db *sql.DB, q string, args ...an
 			Status string `json:"status"`
 			Parked string `json:"parked,omitempty"`
 			Epic   string `json:"epic,omitempty"`
+			// Story is set by `list` alone, on an attributed task
+			// (amendment list-filters-by-story); `ready` passes none.
+			Story string `json:"story,omitempty"`
 			// EpicStatus is set by `ready` alone, on a row whose epic is
 			// not ACTIVE (#389).
 			EpicStatus string `json:"epic_status,omitempty"`
@@ -243,7 +264,7 @@ func listQuery(ctx context.Context, e *cli.Env, db *sql.DB, q string, args ...an
 		for _, t := range out {
 			items = append(items, item{
 				Ref: t.renderID, Title: t.Title, Status: t.Status, Parked: t.Parked, Epic: t.Epic,
-				EpicStatus: t.EpicStatus,
+				Story: t.story, EpicStatus: t.EpicStatus,
 			})
 		}
 		return printJSON(e, items)

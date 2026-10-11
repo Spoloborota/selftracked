@@ -213,7 +213,10 @@ func screenStoryFlag(story string, hasEpic bool) error {
 // refuseMissingStory names a story the epic does not hold as `not-found`,
 // in the words the story `edit` branch already uses, rather than letting
 // the (epic, story) foreign key fail inside the write.
-func refuseMissingStory(ctx context.Context, tx *sql.Tx, epic, story string) error {
+func refuseMissingStory(ctx context.Context, tx interface {
+	QueryRowContext(qctx context.Context, query string, args ...any) *sql.Row
+}, epic, story string,
+) error {
 	var one int
 	err := tx.QueryRowContext(ctx, `SELECT 1 FROM stories WHERE epic = ? AND id = ?`, epic, story).Scan(&one)
 	if errors.Is(err, sql.ErrNoRows) {

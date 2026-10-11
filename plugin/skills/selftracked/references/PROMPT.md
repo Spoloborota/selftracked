@@ -269,7 +269,7 @@ The catalog, with signatures:
   - `reopen <id> --why TEXT` · `park <id> --why TEXT` · `unpark <id>`
     — a wait on another task is a `depends` edge, not a park.
   - `ready [--epic SLUG]` · `show <ref>` (exactly one reference) ·
-    `list [--status S] [--epic SLUG] [--parked] [--labels]`
+    `list [--status S] [--epic SLUG] [--story SID] [--parked] [--labels]`
 - **Relations & artifacts:**
   - `rel add <id> <depends|relates|supersedes> <id> [--note N]` ·
     `rel rm <id> <type> <id>` · `rel tree <id>` · `rel cycles` — the
