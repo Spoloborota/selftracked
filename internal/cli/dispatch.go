@@ -564,7 +564,7 @@ func serveVersion(e *Env, rest []string) error {
 		return helpExtra(extra[0])
 	}
 	if jsonOut {
-		return EmitJSON(e, versionDoc{Name: "strk", Version: version.Version})
+		return EmitJSON(e, versionDoc{Name: "strk", Version: version.Current()})
 	}
 	writePage(e, version.String()+"\n")
 	return nil

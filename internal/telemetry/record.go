@@ -302,7 +302,7 @@ func (r *Record) invGroup() slog.Attr {
 		slog.Int("ppid", os.Getppid()),
 		slog.String("inst", inst),
 		slog.String("repo", repoBase()),
-		slog.String("build", version.Version),
+		slog.String("build", version.Current()),
 	}
 	if rev := buildRevision(); rev != "" {
 		parts = append(parts, slog.String("rev", rev))

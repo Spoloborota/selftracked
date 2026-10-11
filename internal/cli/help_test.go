@@ -313,7 +313,7 @@ func TestVersion(t *testing.T) {
 	t.Parallel()
 
 	for _, args := range [][]string{{"--version"}, {"version"}} {
-		wantPage(t, "strk "+version.Version+"\n", args...)
+		wantPage(t, "strk "+version.Current()+"\n", args...)
 	}
 	for _, args := range [][]string{{"version", "--json"}, {"--version", "--json"}} {
 		code, out, errb := runCLI(t, args...)
@@ -324,7 +324,7 @@ func TestVersion(t *testing.T) {
 		if err := json.Unmarshal([]byte(out), &doc); err != nil {
 			t.Fatalf("%v: %q is not a JSON object of strings: %v", args, out, err)
 		}
-		if len(doc) != 2 || doc["name"] != "strk" || doc["version"] != version.Version {
+		if len(doc) != 2 || doc["name"] != "strk" || doc["version"] != version.Current() {
 			t.Fatalf("%v: document %v", args, doc)
 		}
 	}
