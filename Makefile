@@ -161,6 +161,23 @@ check-binary-name: ## Fail when a tracked file invokes the old binary name as a 
 	./scripts/check-binary-name-fixture.sh
 	./scripts/check-binary-name.sh
 
+# The release-version step (section 16, amendment
+# release-archives-are-built-at-the-tag): the gate itself runs in
+# release.yml against a binary built for the tag; here only its fixture
+# runs, since no tag and no stamped binary exist outside a release.
+.PHONY: check-release-version
+check-release-version: ## Prove the release-version gate refuses a tag, manifest and stamped binary that disagree
+	./scripts/check-release-version-fixture.sh
+
+# A local dry run of the release archives: goreleaser builds the four
+# archives and checksums.txt into the ignored dist/ and publishes nothing.
+# goreleaser is not a module tool; GORELEASER names the binary to use.
+GORELEASER ?= goreleaser
+.PHONY: release-dryrun
+release-dryrun: ## Build the release archives into dist/ without publishing (needs goreleaser)
+	$(GORELEASER) check
+	$(GORELEASER) release --snapshot --clean
+
 .PHONY: check-cross-build
 check-cross-build: ## Fail when strk stops building for Windows (the CI matrix tests its dump there and the README has Windows hooks call it)
 	GOOS=windows $(GO) build -o /dev/null ./cmd/strk
@@ -216,7 +233,7 @@ probe-gofix: ## Re-prove the undocumented `go fix -diff` exit-code behaviour
 # SessionStart hook run bin/strk off PATH, and a gates run is the
 # natural moment the working binary must match the code it just proved.
 .PHONY: gates
-gates: build vet test lint fix-check vuln check-pins check-copies check-hook-fence check-settings-fence check-schema-fence check-plugin check-binary-name check-cross-build check-doc-links check-citations check-test-design test-e2e binaries ## Everything a stage close needs
+gates: build vet test lint fix-check vuln check-pins check-copies check-hook-fence check-settings-fence check-schema-fence check-plugin check-binary-name check-release-version check-cross-build check-doc-links check-citations check-test-design test-e2e binaries ## Everything a stage close needs
 
 .PHONY: clean
 clean: ## Remove build output

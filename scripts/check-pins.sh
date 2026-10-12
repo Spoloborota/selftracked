@@ -59,6 +59,16 @@ if [ "$toolchain" != "$mk_pin" ] || [ "$toolchain" != "$wf_pin" ]; then
   fail "the toolchain pin disagrees across its three copies: $MOD says '$toolchain', $mkf says '$mk_pin', $wfl says '$wf_pin'"
 fi
 
+# 1d. the release workflow, which builds the shipped archives, exports the
+# same pin. It types no copy of the string: a step writes GOTOOLCHAIN into
+# the job's environment from go.mod's toolchain directive, and that step
+# must exist (amendment release-archives-are-built-at-the-tag).
+rel="$root/.github/workflows/release.yml"
+if [ -f "$rel" ]; then
+  grep -F "GOTOOLCHAIN=\$(awk '/^toolchain /{print \$2; exit}' go.mod)\" >> \"\$GITHUB_ENV\"" "$rel" >/dev/null \
+    || fail "$rel does not export GOTOOLCHAIN from go.mod's toolchain directive; the release build would run a toolchain the pin does not name"
+fi
+
 # 1c. the Claude Code CLI the merge-gating job installs for the plugin gate,
 # resolved from $root as 1b's files are: the version package.json pins, the
 # version the lockfile beside it resolves the package to, and the workflow

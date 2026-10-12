@@ -204,6 +204,10 @@ if [ -n "${GITHUB_REF_NAME:-}" ]; then
       want=${GITHUB_REF_NAME#v}
       have=$(python3 -c 'import json; print(json.load(open("plugin/.claude-plugin/plugin.json"))["version"])')
       [ "$have" = "$want" ] || red "release tag $GITHUB_REF_NAME but plugin.json version is $have"
+      # A shallow checkout lacks the tag's parent, and describe would then
+      # find no previous tag and skip the bump check in silence: refuse.
+      git rev-parse --verify -q "$GITHUB_REF_NAME^" >/dev/null 2>&1 \
+        || red "release tag $GITHUB_REF_NAME: its parent commit is not in this checkout (a shallow clone?); the version-bump check needs the history"
       prev=$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^" 2>/dev/null || true)
       if [ -n "$prev" ] && [ -n "$(git diff --name-only "$prev" "$GITHUB_REF_NAME" -- plugin/ .claude-plugin/)" ]; then
         pv=$(git show "$prev:plugin/.claude-plugin/plugin.json" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])' 2>/dev/null || true)

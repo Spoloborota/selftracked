@@ -74,7 +74,25 @@ binary version it was released with; a mismatch in either direction stops
 - **The compiled binary.** A marketplace install verifies the git commit it
   clones, not how a committed binary was built. Install `strk` from a channel
   with its own provenance: `go install` at a tag, or a release archive
-  checked against its published checksums. There is no Homebrew channel.
+  checked against its published checksums and its build attestation.
+  There is no Homebrew channel. Archives exist for darwin and linux on
+  amd64 and arm64; for `<os>_<arch>` one of `darwin_arm64`, `darwin_amd64`,
+  `linux_arm64`, `linux_amd64` (any directory on `PATH` will do in
+  place of `~/.local/bin`):
+
+  ```sh
+  curl -fsSLO https://github.com/Spoloborota/selftracked/releases/download/vX.Y.Z/strk_X.Y.Z_<os>_<arch>.tar.gz
+  curl -fsSLO https://github.com/Spoloborota/selftracked/releases/download/vX.Y.Z/checksums.txt
+  shasum -a 256 --ignore-missing -c checksums.txt
+  gh attestation verify strk_X.Y.Z_<os>_<arch>.tar.gz -R Spoloborota/selftracked
+  tar xzf strk_X.Y.Z_<os>_<arch>.tar.gz strk
+  mkdir -p ~/.local/bin
+  install strk ~/.local/bin/strk
+  ```
+
+  With the placeholders filled, each line is one of the version gate's
+  repair commands, so the steps run even while a mismatch stops every other
+  `strk` call.
 - **Permissions or settings.** Claude Code plugins cannot ship them. The
   path-scoped `sqlite3` deny entry, the `strk` allow list and the team-enable
   fragment are offered per repository at adoption stage 7.

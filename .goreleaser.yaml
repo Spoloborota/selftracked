@@ -1,0 +1,55 @@
+# Release archives for strk (docs/v0-spec.md §11, "The compiled binary is not
+# carried"; amendment release-archives-are-built-at-the-tag). Run only by
+# .github/workflows/release.yml on a v* tag, after the gates; a local dry run
+# is `make release-dryrun`, which builds into the ignored dist/ and publishes
+# nothing.
+version: 2
+
+project_name: strk
+
+before:
+  hooks:
+    - go mod verify
+
+builds:
+  - id: strk
+    main: ./cmd/strk
+    binary: strk
+    env:
+      - CGO_ENABLED=0
+    # POSIX only: every plugin hook and `criteria run` start `sh`, and the
+    # plugin README says Windows is not supported (spec §9).
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    # The stamp the version gate compares with the plugin's pin (§11.5): the
+    # tag without its `v`. goreleaser's default ldflags set main.version,
+    # which this binary does not read.
+    ldflags:
+      - -s -w -X github.com/Spoloborota/selftracked/internal/version.Version={{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: strk
+    ids: [strk]
+    formats: [tar.gz]
+    name_template: "strk_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+changelog:
+  disable: true
+
+release:
+  # Uploaded as a draft: release.yml checks the stamped binary and attests
+  # the archives first, and only then makes the release public. A tag whose
+  # version carries a suffix (an rc rehearsal) is marked a prerelease; the
+  # stable branch is moved by hand, never by this file.
+  prerelease: auto
+  draft: true

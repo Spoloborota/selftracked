@@ -129,7 +129,7 @@ selftracked@selftracked`, then a new session), the rollback limits and the
 version gate's exact behaviour.
 
 **Without the plugin.** The binary alone is enough for any harness: install
-it (Go 1.25+, `go install github.com/Spoloborota/selftracked/cmd/strk@vX.Y.Z`,
+it (Go 1.26+, `go install github.com/Spoloborota/selftracked/cmd/strk@vX.Y.Z`,
 or `make binaries` → `bin/strk` from a clone; one binary, one name, no alias),
 then:
 

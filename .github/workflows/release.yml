@@ -1,0 +1,72 @@
+name: release
+
+# The release archives (docs/v0-spec.md section 11, "The compiled binary is
+# not carried"; amendment release-archives-are-built-at-the-tag). A release
+# is the owner's act: this workflow runs only when the owner pushes an
+# annotated vX.Y.Z or vX.Y.Z-rc.N tag, and it moves no branch - `stable` is
+# fast-forwarded by hand after the archives are published.
+#
+# Order, so that nothing is public before every check passed: the gates
+# (the same workflow a merge runs, which at a tag also holds the plugin
+# manifest to the tag), then goreleaser uploads the four archives and
+# checksums.txt to a DRAFT release, then the stamped binary is held to the
+# tag and the manifest, then the archives are attested, then the draft is
+# published. A failure at any step leaves at most a draft nobody sees.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  gates:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: gates
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # upload to and publish the release
+      id-token: write      # keyless signing of the attestation
+      attestations: write  # store the attestation
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Section 3.2: the build exports the exact toolchain. It is read from
+      # go.mod's toolchain directive rather than typed here, so the pin keeps
+      # the three copies the dependency-pins gate compares.
+      - name: export the pinned toolchain
+        run: echo "GOTOOLCHAIN=$(awk '/^toolchain /{print $2; exit}' go.mod)" >> "$GITHUB_ENV"
+
+      - name: build the archives into a draft release
+        uses: goreleaser/goreleaser-action@v7.2.3
+        with:
+          distribution: goreleaser
+          version: v2.18.2
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Runs here only: a release tag and the binary built for it exist
+      # nowhere else, so `make gates` runs just this gate's red fixture.
+      - name: the stamped binary, the manifest and the tag agree
+        run: ./scripts/check-release-version.sh "$GITHUB_REF_NAME" dist/strk_linux_amd64_v1/strk
+
+      - name: attest the archives' build provenance
+        uses: actions/attest@v4.2.2
+        with:
+          subject-checksums: dist/checksums.txt
+
+      - name: publish the draft release
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

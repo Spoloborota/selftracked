@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.221 — for owner review.**
+Status: **DRAFT, revision 3.222 — for owner review.**
 
 ## Revision history
 
@@ -2169,7 +2169,15 @@ task **#503**)
 refuses a line citation of the specification in the living set, even one
 that resolves (`living-files-cite-the-spec-by-section`, §16; task
 **#504**)
-(rev 3.221) → this revision.
+(rev 3.221) → release archives are built at the tag: one workflow on a
+pushed release tag runs the gates, builds four POSIX archives with
+goreleaser into a draft release, holds the stamped binary to the tag and
+the manifest, attests the archives and then publishes; the release-version
+step; the version a binary reports; the release tag signed by the owner;
+a shallow checkout refused at a tag; the goreleaser deferral lifted
+(`release-archives-are-built-at-the-tag`, §11, §11.5, §16, §17; task
+**#475**)
+(rev 3.222) → this revision.
 
 ## Markers and provenance
 
@@ -5117,7 +5125,8 @@ plugin's PreToolUse member — the dispatcher — with §11.5.
 
 **The plugin and the binary carry one version.** A release is the owner's
 decision, never a schedule: one annotated tag `vX.Y.Z` on the chosen
-commit, the plugin's manifest `version` equal to it and set nowhere else,
+commit, signed by the owner (a rehearsal tag reads `vX.Y.Z-rc.N`), the
+plugin's manifest `version` equal to it and set nowhere else,
 the `stable` branch fast-forwarded to the tag by hand after the release
 archives are published, and the marketplace added at `stable`. Between
 releases adopters receive nothing, and auto-update stays off. The plugin
@@ -5144,6 +5153,27 @@ plugin-carried binary is a possible later opt-in and is deliberately not the
 default (owner ruling, 2026-09-03). The research measured that carrying is
 *feasible* (`docs/research/2026-09-01-plugin-distribution-feasibility.md` §4);
 feasibility is not the same as the right default.
+
+**The release archives are built at the tag** (amendment
+`release-archives-are-built-at-the-tag`). A pushed release tag runs one
+workflow, and nothing else builds an archive: first the gates, the same
+workflow a merge runs; then goreleaser cross-builds `strk` with cgo off for
+linux and darwin on amd64 and arm64 — no Windows archive, since every hook
+and `criteria run` start `sh` — stamps the tag's version without its `v`
+into the binary, packs each build as `strk_<version>_<os>_<arch>.tar.gz`
+with the licence and the README, and uploads them with `checksums.txt` to
+a draft release; then the stamped binary is held to the tag and the
+manifest (§16), the archives' build provenance is attested (a GitHub
+artifact attestation, checked with `gh attestation verify`), and only then
+is the draft published. A failure at any step leaves at most an
+unpublished draft. A tag carrying `-rc.N` publishes a prerelease: the
+pipeline's rehearsal, made before the trial adoption, and so before the
+stable tag, with the manifest bumped to the rc version and back. **Which
+version a binary reports:** a stamp set at build time wins; else a build
+whose module version is a clean release or rc tag — a `go install
+…@vX.Y.Z`, or a build from an unmodified checkout at the tag — reports
+that version; every other build — an untagged or modified working tree,
+a pseudo-version — reports `0.0.0-dev`.
 
 What the plugin carries, the adopting repository does not. The scaffolded
 `.claude/rules/selftracked.md`, `.claude/skills/selftracked/SKILL.md` and
@@ -5748,8 +5778,10 @@ notice line, `strk <v> is a development build; the plugin's version pin
 prints, stripped as above, is empty or holds a character other than a
 letter, a digit, `.`, `+` or `-`, the line `strk on PATH reports no
 version; the plugin's version pin (<P>) is not enforced` — configured
-nowhere: a source build matches no
-release, so pinning it means nothing, and the notice keeps the bypass
+nowhere: a development build matches no release — a build off a clean
+release tag, by `go install` or from a checkout at the tag, reports that
+release (§11) and is release-shaped — so pinning it means nothing, and
+the notice keeps the bypass
 visible.
 
 **Red means exit 2 on every Bash call** in a repository that enabled the
@@ -6031,7 +6063,10 @@ Open: none.
   notice (§11.5); and at a release tag the plugin's manifest `version`
   equals the tag without its `v` and any change under `plugin/` since the
   previous tag came with a bumped version — a cached install is never
-  refreshed otherwise. The version gate has its own red and green fixtures
+  refreshed otherwise; a checkout that lacks the tag's parent commit is
+  refused, never read as having no previous tag, and the gate workflow
+  fetches the full history when it runs at a tag. The version gate has its
+  own red and green fixtures
   (§11.5): with a fake `strk` reporting another release-shaped version the
   dispatcher exits 2 naming both versions and the repair, and the session
   script prints the refusal and exits 0 with no rule and no state; with the
@@ -6113,6 +6148,22 @@ Open: none.
   `cmd/` — exits non-zero naming the file and line. It runs inside
   `gates` and reports the number of files swept, so an emptied file list
   cannot pass as green.
+- **Release-version step** (amendment
+  `release-archives-are-built-at-the-tag`; task **#475**): at a release
+  tag the release workflow fails, before the draft release is published,
+  unless three copies of one version agree — the tag without its `v`, the
+  plugin manifest's `version`, and the first line the binary built for the
+  tag prints, `strk <version>`; a tag that is not release-shaped is
+  refused too. The step proves that the versions agree, not how the binary
+  came by its version: a build at a clean tag reports the tag even without
+  the stamp (§11). It runs only in the release workflow, the one place
+  where a release tag and the binary built for it both exist (property (2)
+  of the gate-target step below), and a **red fixture inside `gates`
+  proves it fails**: on a scratch tree with
+  its own manifest and fake binaries, identity exits 0, and a manifest
+  behind the tag, an unstamped binary, a binary stamped with another
+  release, a tag that is not release-shaped and a missing binary each exit
+  1 naming the copy that differs.
 - **Tracked-tracker `verify` step** (amendment
   `the-gate-names-its-partition`): CI runs full `strk verify`
   against **this repository's own tracked tracker** — the step §7's
@@ -6498,7 +6549,7 @@ artifacts into R3 red — **and excluding any artifact whose link role marks
 it durable** (`report`/`output`/`evidence`/`decision-package`/`adr`),
 whatever its class: role and class are independent axes, and class alone
 must not decide deletion; uncleaned `work/` outgrows the DB by orders of
-magnitude — long-horizon research doc) · release packaging (goreleaser) ·
+magnitude — long-horizon research doc) ·
 doc-lint core for prose files (index-sync
 and status-header gates for research/ADR files; registry-field validation;
 content counts; homoglyph scanning; snapshot-anchor validation — checking a
