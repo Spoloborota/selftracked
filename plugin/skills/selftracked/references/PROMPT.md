@@ -101,7 +101,9 @@ work that exists nowhere else.**
 
 **When `prime` reports `safe_load`, the test is already answered**: every
 row of the database is in the commit that ref names, so `strk load
---force` loses nothing. Run it and carry on; the refusals say the same.
+--force` loses nothing. Run it and carry on. Where `load` would refuse the
+tracked dump as it stands, the digest and the refusals say so: repair the
+file first, then run it.
 
 **The tracked dump is the good side** — a `git pull` brought another
 machine's newer state and the local database is stale. `load --force`
