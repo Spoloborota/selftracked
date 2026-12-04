@@ -123,13 +123,14 @@ type relation struct {
 // taskRelations reads every edge touching the task: its own edges first,
 // then the edges other tasks hold to it, each ordered by type and then by
 // the other task's id. `relates` is symmetric (§5.6), so as in `rel tree`
-// it is never marked inbound: the same edge reads the same from both ends.
+// it is never marked inbound: the same edge reads the same from both ends,
+// and UNION lists one recorded from both ends once, unless its notes differ.
 // Empty slice, never nil, so --json marshals [].
 func taskRelations(ctx context.Context, db *sql.DB, id int64) ([]relation, error) {
 	rows, err := db.QueryContext(ctx,
 		`SELECT l.type, t.id, t.status, 0, l.note FROM task_links l JOIN tasks t ON t.id = l.to_task
 		  WHERE l.from_task = ?1
-		 UNION ALL
+		 UNION
 		 SELECT l.type, t.id, t.status, l.type <> 'relates', l.note FROM task_links l JOIN tasks t ON t.id = l.from_task
 		  WHERE l.to_task = ?1
 		 ORDER BY 4, 1, 2`, id)

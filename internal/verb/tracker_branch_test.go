@@ -1,7 +1,9 @@
 package verb
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -27,6 +29,17 @@ func TestTrackerBranchGuardsEveryWrite(t *testing.T) {
 	home := currentBranch(t, dir)
 	git(t, dir, "checkout", "-q", "-b", "side")
 
+	// What a refused write must leave as it was: the number of tasks and the
+	// status of task 1, read from the database.
+	db := openInstance(t, dir)
+	stored := func(want, after string) {
+		t.Helper()
+		if got := queryString(t, db,
+			`SELECT COUNT(*) || ' ' || (SELECT status FROM tasks WHERE id = 1) FROM tasks`); got != want {
+			t.Errorf("after %s the tracker holds %q, want %q", after, got, want)
+		}
+	}
+
 	// The seed enforces nothing.
 	runVerb(t, verbCreate, "--title", "one", "--status", "OPEN")
 
@@ -36,6 +49,7 @@ func TestTrackerBranchGuardsEveryWrite(t *testing.T) {
 		!strings.Contains(msg, `strk config set tracker_branch ""`) {
 		t.Errorf("create on side: exit %d, code %q, message %q; want exit 1 wrong-branch naming both", code, errCode, msg)
 	}
+	stored("1 OPEN", "a create refused on side")
 
 	// A tag sharing the branch's name does not hide the branch.
 	git(t, dir, "checkout", "-q", home)
@@ -46,11 +60,13 @@ func TestTrackerBranchGuardsEveryWrite(t *testing.T) {
 	}
 
 	git(t, dir, "checkout", "-q", "--detach")
-	if code, errCode, msg := runVerbRefused(t, "set-status", "1", "DONE"); code != 1 ||
+	// The note makes the write one that would land but for the guard.
+	if code, errCode, msg := runVerbRefused(t, "set-status", "1", "DONE", "--note", "shipped"); code != 1 ||
 		errCode != "wrong-branch" || !strings.Contains(msg, "detached") || !strings.Contains(msg, "rebase") ||
 		!strings.Contains(msg, `strk config set tracker_branch ""`) {
 		t.Errorf("a write on a detached HEAD: exit %d, code %q, message %q", code, errCode, msg)
 	}
+	stored("2 OPEN", "a set-status refused on a detached HEAD")
 
 	// The key moves and clears from anywhere, the detached HEAD included.
 	runVerb(t, "config", "set", "tracker_branch", "side")
@@ -67,7 +83,52 @@ func TestTrackerBranchGuardsEveryWrite(t *testing.T) {
 		!strings.Contains(msg, `strk config set tracker_branch ""`) {
 		t.Errorf("a write without git: exit %d, code %q, message %q", code, errCode, msg)
 	}
+	stored("3 OPEN", "a create refused without git")
 	runVerb(t, "config", "set", "tracker_branch", "")
+}
+
+// scriptAsGit makes a shell script with this body the only git on PATH.
+func scriptAsGit(t *testing.T, body string) {
+	t.Helper()
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+}
+
+// A git that runs and cannot answer — any exit but 1, or an exit 1 that
+// complains on stderr — refuses the write under its own message, never as a
+// detached HEAD, and nothing lands.
+func TestTrackerBranchRefusesWhenGitCannotAnswer(t *testing.T) {
+	dir := homeInstance(t)
+	runVerb(t, "config", "set", "tracker_branch", currentBranch(t, dir))
+	db := openInstance(t, dir)
+	for _, c := range []struct{ script, want string }{
+		{"echo 'fatal: not a git repository' >&2; exit 128", "(git exited with status 128)"},
+		{"echo 'error: cannot read HEAD' >&2; exit 1", "(git exited with status 1)"},
+	} {
+		scriptAsGit(t, c.script)
+		code, errCode, msg := runVerbRefused(t, verbCreate, "--title", "one", "--status", "OPEN")
+		if code != 1 || errCode != "wrong-branch" || !strings.Contains(msg, c.want) || strings.Contains(msg, "detached") {
+			t.Errorf("%s: exit %d, code %q, message %q; want exit 1 wrong-branch saying %q",
+				c.script, code, errCode, msg, c.want)
+		}
+		if n := queryString(t, db, `SELECT COUNT(*) FROM tasks`); n != "0" {
+			t.Errorf("%s: the refused create landed: %s tasks", c.script, n)
+		}
+	}
+}
+
+// With the key empty, as seeded, a write does not run git at all.
+func TestTrackerBranchEmptyAsksGitNothing(t *testing.T) {
+	homeInstance(t)
+	ran := filepath.Join(t.TempDir(), "ran")
+	scriptAsGit(t, ": > '"+ran+"'")
+	runVerb(t, verbCreate, "--title", "one", "--status", "OPEN")
+	if _, err := os.Stat(ran); err == nil {
+		t.Error("a create with tracker_branch empty ran git")
+	}
 }
 
 // TC-META-65: `tracker_branch`'s domain — a name git accepts, judged

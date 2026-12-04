@@ -16,11 +16,11 @@ import (
 // TestEveryDamagedStateNamesARepairThatEndsGreen is task #454's repair
 // matrix: for each damaged-instance state — the database present, absent,
 // empty or not a database, crossed with the tracked dump valid, absent or
-// damaged five ways, plus the divergence a pull leaves — every refusal on
-// the way names a repair, and following the repairs ends in a green
-// `verify`. A repair that is git's is run with git in the scratch
-// repository. It replaces the point fixes of the refusal messages the risk
-// documents of 2026-10-03 measured one state at a time.
+// damaged five ways, plus a removed STATE.md and the divergence a pull
+// leaves — every refusal on the way names a repair, and following the
+// repairs ends in a green `verify`. A repair that is git's is run with git
+// in the scratch repository. It replaces the point fixes of the refusal
+// messages the risk documents of 2026-10-03 measured one state at a time.
 func TestEveryDamagedStateNamesARepairThatEndsGreen(t *testing.T) {
 	// Each database state carries the exit code `verify` must refuse with
 	// when the dump is valid; a damaged dump beside a present database is
@@ -86,6 +86,11 @@ func TestEveryDamagedStateNamesARepairThatEndsGreen(t *testing.T) {
 		require.Equal(t, 2, r.Code)
 		require.Contains(t, r.Stdout+r.Stderr, "upgrade strk",
 			"the repair is an upgrade, which no test can perform: the row asserts it is named")
+	})
+	t.Run("state-file-absent", func(t *testing.T) {
+		inst := committedTracker(t)
+		require.NoError(t, os.Remove(filepath.Join(inst.Dir, ".selftracked", "STATE.md")))
+		followRepairs(t, inst, 1, "verify")
 	})
 	t.Run("divergence/an-uncommitted-write-then-a-checkout", func(t *testing.T) {
 		followRepairs(t, divergedByCheckout(t, false), 1, "create", "--title", "probe")

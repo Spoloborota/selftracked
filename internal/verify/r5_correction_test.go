@@ -94,12 +94,19 @@ func TestR5OnlyTheFamilysLatestCitationIsRead(t *testing.T) {
 }
 
 // TestR5ACorrectionSupersedesOnlyItsOwnFamily: a correction of another
-// row, or a later original, leaves the orphan's citation in force.
+// row, a later original, or another epic's correction of its own row 1
+// leaves the orphan's citation in force.
 func TestR5ACorrectionSupersedesOnlyItsOwnFamily(t *testing.T) {
 	t.Parallel()
 	h, orphan, head := r5Orphaned(t)
 	h.exec(r5WorklogInsert, 2, head)
 	h.exec(r5CorrectionInsert, 3, head, 2)
+	h.exec(`INSERT INTO epics (slug, goal, status, created_at) VALUES ('f', 'g', 'ACTIVE', '2020-01-01T00:00:00Z')`)
+	h.exec(`INSERT INTO stories (epic, id, title, status) VALUES ('f', 'S1', 't', 'DONE')`)
+	const otherEpic = `INSERT INTO worklog (epic, seq, story, date, state, commits, corrects)
+		VALUES ('f', ?, 'S1', 'd', 'DONE', ?, ?)`
+	h.exec(otherEpic, 1, head, nil)
+	h.exec(otherEpic, 2, head, 1)
 	h.regen()
 
 	rep := h.verify(false)
