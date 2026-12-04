@@ -747,6 +747,52 @@ func TestRegressionControlBytesThroughACraftedDump(t *testing.T) {
 	}
 }
 
+// TestStaleEscapesTheNameItPrints: link admits a bidi override in a relpath,
+// and stale reads git's list unquoted, so the escape is the only thing between
+// that name and the terminal. `--json` carries the name unaltered.
+func TestStaleEscapesTheNameItPrints(t *testing.T) {
+	inst := escTracker(t)
+	repo := filepath.Dir(inst)
+	name := "zz" + rtlOverride + "-art.md"
+	file := filepath.Join(repo, "docs", name)
+	git := func(args ...string) {
+		t.Helper()
+		base := []string{"-C", repo, "-c", "user.email=t@example.invalid", "-c", "user.name=t", "-c", "commit.gpgsign=false"}
+		if out, err := exec.Command("git", append(base, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("a"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	escRun(t, "paths", "set", escClass, "docs")
+	escRun(t, "create", "--title", "a lawful title", "--status", "OPEN")
+	escRun(t, "link", "1", escClass+":"+name, "--role", "evidence")
+	git("add", "docs")
+	git("commit", "-q", "-m", "base")
+	if err := os.WriteFile(file, []byte("b"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	argv := []string{"stale"}
+	got := escRun(t, argv...)
+	escWants(t, argv, got, `docs/zz\u{202E}-art.md`)
+	escNoRaw(t, argv, got)
+
+	var doc struct {
+		Stale []string `json:"stale"`
+	}
+	if err := json.Unmarshal([]byte(escRun(t, "stale", "--json")), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Stale) != 1 || doc.Stale[0] != "docs/"+name {
+		t.Errorf("stale --json must carry the name unaltered: %+q", doc.Stale)
+	}
+}
+
 // restampedDump rewrites a crafted dump's header body_sha256 over the body
 // that follows it. From schema v2 the digest is the load door's outermost
 // check (§8.5 step 1), so a fixture assembled by text surgery has to stamp

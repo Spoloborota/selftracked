@@ -13,6 +13,7 @@ import (
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/pathroot"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 // staleName is the verb and its refusal code — one token, so `prime`'s
@@ -88,14 +89,18 @@ func reportStale(e *cli.Env, stale []string) error {
 		return printJSON(e, map[string]any{staleName: stale, "count": len(stale)})
 	}
 	for _, p := range stale {
-		_, _ = fmt.Fprintln(e.Stdout, p)
+		_, _ = fmt.Fprintln(e.Stdout, textrules.EscapeInvisible(p))
 	}
 
 	return nil
 }
 
+// gitChanged is the set of repo-relative paths git reports changed. The names
+// are read NUL-delimited (`-z`): in its line output git quotes and
+// octal-escapes a name that is not plain ASCII or holds a double quote, and
+// the quoted form never equals the stored path it is compared with.
 func gitChanged(ctx context.Context, since string) (map[string]bool, error) {
-	args := []string{"diff", "--name-only"}
+	args := []string{"diff", "--name-only", "-z"}
 	if strings.HasPrefix(since, "-") {
 		// A leading-dash --since would reach git diff as an option rather
 		// than a revision (`--output=PATH` writes a file). No revision has
@@ -112,9 +117,9 @@ func gitChanged(ctx context.Context, since string) (map[string]bool, error) {
 		return nil, gitFailure(args, err)
 	}
 	changed := map[string]bool{}
-	for line := range strings.SplitSeq(strings.TrimSpace(string(out)), "\n") {
-		if line != "" {
-			changed[filepath.ToSlash(line)] = true
+	for name := range strings.SplitSeq(string(out), "\x00") {
+		if name != "" {
+			changed[filepath.ToSlash(name)] = true
 		}
 	}
 	return changed, nil

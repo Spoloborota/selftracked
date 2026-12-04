@@ -24,6 +24,25 @@ cmp stdout stale-want.txt
 expectexit 1 strk stale --quiet
 ! stdout .
 
+# A name git would quote in its line output - non-ASCII, or holding a double
+# quote - is compared as it is stored, so the file is named like any other:
+# by stale against HEAD and --since a ref, and in prime's list.
+exec touch docs/research/é.md 'docs/research/q"t.md'
+expectexit 0 strk link 1 research:é.md --role evidence
+expectexit 0 strk link 1 'research:q"t.md' --role evidence
+exec git add .
+exec git commit -q -m names
+exec cp .selftracked/dump.sql docs/research/é.md
+exec cp .selftracked/dump.sql 'docs/research/q"t.md'
+expectexit 0 strk stale
+cmp stdout stale-quoted-want.txt
+expectexit 0 strk prime --json
+stdout 'docs/research/é.md'
+exec git add .
+exec git commit -q -m changed
+expectexit 0 strk stale --since HEAD~1
+cmp stdout stale-quoted-want.txt
+
 # Terminal work drops out of the intersection.
 expectexit 0 strk set-status 1 DONE --note done
 expectexit 0 strk stale
@@ -38,3 +57,6 @@ expectexit 0 strk log 1 --limit 1
 -- stale-want.txt --
 docs/research/a.md
 docs/research/b.md
+-- stale-quoted-want.txt --
+docs/research/q"t.md
+docs/research/é.md
