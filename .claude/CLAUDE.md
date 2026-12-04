@@ -55,6 +55,42 @@ each document states its own.
 6. **Commit freely, never push.** Publishing is the owner's act alone: never
    run `git push`, never suggest a workflow whose next step is one.
 
+## Avoid over-engineering: a change answers a proven problem
+
+The first question about any solution is whether it is over-engineered.
+Work the owner requested is not re-argued, but it gets the smallest
+solution that meets the request. Work the owner did not request (a fix, a
+guard, an option, a rule; a task a session filed itself is no request
+until the owner orders it) starts only when all three hold, checked in
+this order:
+
+1. **It happens.** It occurred, or a command reproduces it from a state
+   that ordinary use reaches. "Could happen" and a reading of the code are
+   leads to check, not problems.
+2. **It matters here.** Name who meets it among the users the project has
+   or will have at its first release, how often, and the worst outcome:
+   lost for good, recoverable from git or disk, or an inconvenience.
+3. **Fixing it beats leaving it.** Compare leaving it, removing the
+   function that causes it, and the smallest fix. A fix costs everything
+   kept afterwards: code, tests, spec sentences, messages, new states. On
+   a tie it is left.
+
+Permanent loss or silent corruption of data, a security hole and a privacy
+leak are not dismissed for being rare: any state the program or outside
+input can produce counts for step 1, and the fix is the smallest one.
+Dismissing a security or privacy finding stays the owner's.
+
+The rule excuses no red gate, no unmet criterion, and no defect or missing
+test in the change being delivered. Every other finding of a critic, a
+verifier or a researcher passes the three steps before it is fixed; a
+critic round's contract lists a situation as ordinary use only with the
+fact behind it.
+
+The owner gets a proposal or a question only with the result of this check
+in it. The check comes before "Decision forks" and replaces neither it nor
+the non-negotiables. A proven problem that is left is recorded as a
+ruling, with the fact that would reopen it.
+
 ## Decision forks
 
 Who rules on a fork and how the session rules on its own is the owner's

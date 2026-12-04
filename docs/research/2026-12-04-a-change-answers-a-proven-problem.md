@@ -1,6 +1,6 @@
 # A change answers a proven problem: ground and draft of a project rule
 
-Date: 2026-12-04. Object: one new section of `.claude/CLAUDE.md`. Status: draft, not applied.
+Date: 2026-12-04. Object: one new section of `.claude/CLAUDE.md`. Status: applied 2026-12-04 on the owner's word.
 Review tier: MEDIUM by `.claude/critic-lenses.md` section 0; it rides the next sweep of rule (a), as rule (e) allows, and
 an independent verifier reads the draft before the owner sees it.
 
@@ -49,7 +49,7 @@ broken sentence of a rule. Neither asks a finding that looks like a plain defect
 
 ## Draft text
 
-To stand in `.claude/CLAUDE.md` between "Non-negotiables" and "Decision forks":
+Stands in `.claude/CLAUDE.md`, word for word, between "Non-negotiables" and "Decision forks":
 
 ```
 ## Avoid over-engineering: a change answers a proven problem
