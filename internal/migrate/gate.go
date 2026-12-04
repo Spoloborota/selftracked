@@ -81,13 +81,23 @@ type Result struct {
 }
 
 // consequence is the team consequence of a schema bump (§8.6), carried by
-// the needs-migration refusals and by `migrate`'s own line.
+// the needs-migration refusals of a state whose tracked dump `migrate`
+// rewrites and by `migrate`'s own line.
 const consequence = "commit the tracked dump it rewrites on its own, " +
 	"and every teammate needs this strk or newer to commit"
 
 // refuseOlderDatabase is the needs-migration refusal of a database behind
-// the binary (amendment a-schema-bump-is-an-explicit-act).
-func refuseOlderDatabase(uv int) error {
+// the binary (amendment a-schema-bump-is-an-explicit-act). Where the tracked
+// dump does not match its sidecar, `migrate` leaves it as it is (§8.4 branch
+// (6)), so the refusal promises no rewritten dump.
+func refuseOlderDatabase(uv int, dumpMatches bool) error {
+	if !dumpMatches {
+		return refuse(codeNeedsMigration,
+			"the database is schema v%d and this binary compiles v%d — strk migrate migrates the database and "+
+				"leaves the tracked dump as it is, because it is not the one this database last wrote or loaded; "+
+				"strk prime then names the recoveries",
+			uv, currentVersion).WithHint("strk migrate")
+	}
 	return refuse(codeNeedsMigration,
 		"the database is schema v%d and this binary compiles v%d — strk migrate migrates it; %s",
 		uv, currentVersion, consequence).WithHint("strk migrate")
@@ -164,7 +174,8 @@ func sqliteHeader(path string) bool {
 const sqliteMagic = "SQLite format 3\x00"
 
 const interruptedMessage = "a schema migration here was interrupted or is completing in another process — " +
-	"re-run; if this persists, strk load --force rebuilds from the tracked dump"
+	"re-run; if this persists, the last resort is strk load --force: it rebuilds from the tracked dump and " +
+	"discards every local row that dump lacks, so copy db.sqlite aside first"
 
 // Gate runs §8.6's two ordered comparisons against dir and acts on them.
 func Gate(ctx context.Context, dir string, mode Mode) (Result, error) {
@@ -230,7 +241,7 @@ func gateDatabase(
 		return Result{}, nil
 	default: // uv < currentVersion
 		if !migrate {
-			return Result{}, refuseBehind(uv)
+			return Result{}, refuseBehind(uv, sidecarMatchesTracked(dir))
 		}
 		return runMigration(ctx, dir, dbPath, uv)
 	}
@@ -250,12 +261,12 @@ func redumpOlderDump(ctx context.Context, dir, dbPath string, headerV int, migra
 
 // refuseBehind is the refusal a database behind the binary meets outside
 // `migrate`: no-transform where no chain starts from it, else
-// needs-migration.
-func refuseBehind(uv int) error {
+// needs-migration. dumpMatches is sidecarMatchesTracked's answer.
+func refuseBehind(uv int, dumpMatches bool) error {
 	if _, ok := load.Steps[uv]; !ok {
 		return noTransform(uv)
 	}
-	return refuseOlderDatabase(uv)
+	return refuseOlderDatabase(uv, dumpMatches)
 }
 
 // runMigration is §8.6's escalation: EXCLUSIVE lock, hydrate the locked

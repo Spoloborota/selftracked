@@ -114,12 +114,22 @@ func run(e *cli.Env, force bool, convert Converter) error {
 	// It used to be printed at the top: a dump that a gate then refused left
 	// the sentence standing over a database that was never touched, so the
 	// one message the operator had said the opposite of what happened.
-	parsed, dumpVersion, err := parseAndMigrate(e, text)
+	parsed, dumpVersion, err := parseAndMigrate(text)
 	if err != nil {
 		return err
 	}
 	if err := land(ctx, e, dir, dbPath, text, parsed, exists); err != nil {
 		return err
+	}
+	if dumpVersion < current {
+		// The database is built at the current version and the tracked dump
+		// stays as committed: only `migrate` rewrites it, and every other verb
+		// refuses the state this leaves until it has (amendment
+		// a-schema-bump-is-an-explicit-act). Printed only now, when the
+		// database it speaks of is in place.
+		_, _ = fmt.Fprintf(e.Stderr,
+			"strk: built the database at schema v%d from the v%d tracked dump — strk migrate re-dumps the dump at v%d\n",
+			current, dumpVersion, current)
 	}
 	// A gate skip recorded before this load (§6.2) is converted now: load
 	// is "what runs after a divergence", and INV-277 names it as the marker
@@ -272,7 +282,7 @@ func refuseUnforcedReplace(dbPath string, exists, force bool) error {
 // leaves exactly the §8.4 branch-(5) state, which every verb but
 // `migrate` refuses until `migrate` re-dumps. The second result is the
 // version the tracked dump itself declares.
-func parseAndMigrate(e *cli.Env, text []byte) (*Dump, int, error) {
+func parseAndMigrate(text []byte) (*Dump, int, error) {
 	parsed, err := Parse(text)
 	if err != nil {
 		return nil, 0, classifyRefusal(err)
@@ -299,13 +309,6 @@ func parseAndMigrate(e *cli.Env, text []byte) (*Dump, int, error) {
 	if err != nil {
 		return nil, 0, classifyRefusal(err)
 	}
-	// The database is built at the current version and the tracked dump
-	// stays as committed: only `migrate` rewrites it, and every other verb
-	// refuses the state this leaves until it has (amendment
-	// a-schema-bump-is-an-explicit-act).
-	_, _ = fmt.Fprintf(e.Stderr,
-		"strk: built the database at schema v%d from the v%d tracked dump — strk migrate re-dumps the dump at v%d\n",
-		current, from, current)
 	return parsed, from, nil
 }
 
@@ -320,7 +323,7 @@ func BuildFromTracked(e *cli.Env) error {
 	if err != nil {
 		return err
 	}
-	parsed, _, err := parseAndMigrate(e, text)
+	parsed, _, err := parseAndMigrate(text)
 	if err != nil {
 		return err
 	}
@@ -337,7 +340,8 @@ var errNeedsNewerBinary = errors.New("requires a newer binary")
 // #454). Where the file is not tracked, the command fails and changes
 // nothing.
 const restoreClause = "; if the tracked dump was damaged, git checkout HEAD -- " + instance.DirName + "/" + dumpFile +
-	" restores its committed version (uncommitted edits to it are lost)"
+	" restores its committed version (uncommitted edits to it are lost)" +
+	"; if the committed version is refused too, the commit that brought it has to be corrected where it was made"
 
 // classifyRefusal maps parser/build refusals to the §6.1 contract: a
 // refused dump is exit 2 (§8.5 names the exit explicitly — untrusted

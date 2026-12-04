@@ -409,7 +409,8 @@ func (e *cloneError) Error() string {
 	return e.path + " is present but there is no local database; " +
 		"run strk load to rebuild it — init would discard the state the dump holds; " +
 		"if load refuses the dump, git checkout HEAD -- " + e.path +
-		" restores its committed version (uncommitted edits to it are lost)"
+		" restores its committed version (uncommitted edits to it are lost)" +
+		"; if the committed version is refused too, the commit that brought it has to be corrected where it was made"
 }
 
 // notRegularError is init's refusal to write the instance's ignore file

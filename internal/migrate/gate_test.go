@@ -1087,7 +1087,7 @@ func TestReportNamesEveryOutcome(t *testing.T) {
 		{Result{Migrated: true, Redumped: true, From: 1, To: 2}, 2, "migrated", "migrated: schema v1→v2 — "},
 		{Result{Migrated: true, From: 1, To: 2}, 1, "migrated-database-only", "the database only"},
 		{Result{Healed: true, From: 1, To: 2}, 2, "re-dumped", "re-dumped: schema v2 — "},
-		{Result{}, currentVersion - 1, "none", "changed outside strk"},
+		{Result{}, currentVersion - 1, "none", "this run did not rewrite it"},
 		{Result{}, currentVersion, "none", "nothing to migrate: the database is at schema"},
 	}
 	for _, c := range cases {

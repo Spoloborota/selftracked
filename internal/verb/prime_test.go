@@ -784,6 +784,38 @@ func TestPrimeDigestDivergenceNamesBothRecoveries(t *testing.T) {
 	}
 }
 
+// TestPrimeDigestOfAMissingDumpSaysWhatTheWriteRefusalSays: with the tracked
+// dump gone, `load --force` has nothing to read until the file is restored, so
+// the digest prints the write refusal's message, restore step included. With
+// the sidecar gone too, the sidecar's arm wins (§8.4).
+func TestPrimeDigestOfAMissingDumpSaysWhatTheWriteRefusalSays(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	seedInstance(t, dir)
+	digest := func() string {
+		out := buildFromDB(t, dir)
+		var buf strings.Builder
+		printPrimeDigest(&cli.Env{Stdout: &buf}, &out)
+		return buf.String()
+	}
+
+	if err := os.Remove(filepath.Join(dir, instanceDir, dumpFile)); err != nil {
+		t.Fatal(err)
+	}
+	got := digest()
+	if !strings.Contains(got, "dump_divergence: "+divergenceDumpMissing) || strings.Contains(got, divergenceRecoveries) {
+		t.Fatalf("the digest must print the missing-dump message and not the generic recoveries:\n%s", got)
+	}
+
+	if err := os.Remove(filepath.Join(dir, instanceDir, hashFile)); err != nil {
+		t.Fatal(err)
+	}
+	got = digest()
+	if strings.Contains(got, divergenceDumpMissing) || !strings.Contains(got, divergenceRecoveries) {
+		t.Fatalf("with no sidecar the digest must name both recoveries:\n%s", got)
+	}
+}
+
 // TestPrimeStaleList is INV-460/467: stale[] is the git-changed files
 // intersected with active non-ephemeral artifact links, path ASC. Needs a
 // real git repo with a commit, since fillStale diffs against HEAD.

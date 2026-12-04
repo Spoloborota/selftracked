@@ -76,6 +76,9 @@ func run(e *cli.Env) error {
 	out, line := report(res, headerV)
 	if res.Migrated || res.Healed {
 		_, _ = fmt.Fprintln(e.Stderr, notice(res))
+	} else if built > 0 {
+		// Built from a current dump: no migration, but not nothing either.
+		line = "built " + DefaultDir + "/" + dbFile + " from the tracked dump; " + line
 	}
 	if e.JSON {
 		return cli.EmitJSON(e, out) //nolint:wrapcheck // the encoder's prose is the contract
@@ -92,21 +95,23 @@ func report(res Result, headerV int) (outcome, string) {
 		return outcome{Action: "migrated", From: res.From, To: res.To},
 			fmt.Sprintf("migrated: schema v%d→v%d — %s", res.From, res.To, migratedConsequence)
 	case res.Migrated:
-		// §8.4 branch (6): the tracked dump changed outside strk before
-		// the migration, so it stays as it is and the divergence is
-		// reconciled first.
+		// §8.4 branch (6): the tracked dump was missing or did not match its
+		// sidecar before the migration, so it stays as it is and the
+		// divergence is reconciled first.
 		return outcome{Action: "migrated-database-only", From: res.From, To: res.To},
-			fmt.Sprintf("migrated: schema v%d→v%d, the database only — the tracked dump changed outside strk "+
-				"and was left as it is; strk prime names the recoveries", res.From, res.To)
+			fmt.Sprintf("migrated: schema v%d→v%d, the database only — the tracked dump is missing or is not the one "+
+				"this database last wrote or loaded, and was left as it is; strk prime names the recoveries",
+				res.From, res.To)
 	case res.Healed:
 		return outcome{Action: "re-dumped", From: res.From, To: res.To},
 			fmt.Sprintf("re-dumped: schema v%d — %s", res.To, migratedConsequence)
 	case headerV > 0 && headerV < currentVersion:
-		// The database is current but the tracked dump is older and
-		// changed outside strk (§8.4 branch (6)): no re-dump may run.
+		// The database is current but the tracked dump is older and this run
+		// did not re-dump it: it does not match its sidecar (§8.4 branch
+		// (6)), or another migrate has not re-dumped it yet.
 		return outcome{Action: "none", From: currentVersion, To: currentVersion},
-			fmt.Sprintf("nothing to migrate in the database, at schema v%d; the tracked dump is v%d and changed "+
-				"outside strk — strk prime names the recoveries", currentVersion, headerV)
+			fmt.Sprintf("nothing to migrate in the database, at schema v%d; the tracked dump is v%d and this run "+
+				"did not rewrite it — strk prime says what remains", currentVersion, headerV)
 	default:
 		return outcome{Action: "none", From: currentVersion, To: currentVersion},
 			fmt.Sprintf("nothing to migrate: the database is at schema v%d", currentVersion)

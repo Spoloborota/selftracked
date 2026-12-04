@@ -69,6 +69,9 @@ type primeOutput struct {
 	// dumpLoadable is whether `load` would accept the tracked dump as it
 	// stands, read beside SafeLoad for the digest's sentence alone.
 	dumpLoadable bool
+	// dumpMissing is §8.4's missing-tracked-dump arm — no tracked dump beside
+	// a sidecar — read for the digest's message alone.
+	dumpMissing bool
 }
 
 // activeEpic is one ACTIVE epic. criteria_unmet is a count, never criterion
@@ -588,6 +591,12 @@ func fillDivergence(ctx context.Context, db *sql.DB, out *primeOutput, _ int) er
 		return err
 	}
 	out.DumpDivergence = diverged
+	if diverged && regen == nil {
+		// One of the two files is missing: the tracked dump exactly when the
+		// sidecar reads, since an absent sidecar wins (§8.4).
+		_, sidecarErr := os.ReadFile(filepath.Join(instanceDir, hashFile))
+		out.dumpMissing = sidecarErr == nil
+	}
 
 	out.DumpRequiresNewerBinary = dumpNeedsNewerBinary(instanceDir)
 	if out.DumpRequiresNewerBinary {
@@ -770,11 +779,16 @@ func printPrimeDigest(e *cli.Env, out *primeOutput) {
 }
 
 // printDivergence renders §8.4's divergence lines: the one recovery when the
-// safe-load test settled it, else both recoveries and the selecting test.
+// safe-load test settled it, the write refusal's own message when the tracked
+// dump is missing, else both recoveries and the selecting test.
 func printDivergence(e *cli.Env, out *primeOutput) {
 	if out.DumpDivergence && out.SafeLoad != "" {
 		_, _ = fmt.Fprintln(e.Stdout,
 			"dump_divergence: "+safeLoadSentence(out.SafeLoad, "re-run strk prime", out.dumpLoadable))
+		return
+	}
+	if out.dumpMissing {
+		_, _ = fmt.Fprintln(e.Stdout, "dump_divergence: "+divergenceDumpMissing)
 		return
 	}
 	if out.DumpDivergence {

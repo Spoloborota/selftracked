@@ -110,7 +110,8 @@ func versionGate(ctx context.Context) error {
 		return &cli.CodedError{
 			Code: "migration-interrupted",
 			Message: "a schema migration here was interrupted or is completing in another process — " +
-				"re-run; if this persists, strk load --force rebuilds from the tracked dump",
+				"re-run; if this persists, the last resort is strk load --force: it rebuilds from the tracked dump and " +
+				"discards every local row that dump lacks, so copy db.sqlite aside first",
 			Status: infra,
 		}
 	}
@@ -439,6 +440,13 @@ const divergenceRecoveries = "if the tracked dump is the good side, run strk loa
 	"(it keeps the database and reverts any rows the pull brought), then strk verify and " +
 	"the bookkeeping commit that stages the tracked pair"
 
+// divergenceDumpMissing is the message of §8.4's missing-tracked-dump arm,
+// one text for the write refusal and for prime's digest.
+const divergenceDumpMissing = "the tracked dump is missing; if this database is the good side, run strk dump to " +
+	"re-derive it (it discards nothing), then strk verify and the bookkeeping commit that stages the tracked pair; " +
+	"if the tracked dump was the good side, restore that file from git first, then run strk load --force " +
+	"(it replaces the local database, discarding every unsynced local write); " + divergenceSelectingTest
+
 // divergenceCore is §8.4's decision procedure, the S5a core only:
 // sidecar-anchored and total for the states verbs can reach — match /
 // crash-residue heal / external-change refuse / missing sidecar / missing
@@ -468,12 +476,9 @@ func divergenceCore(ctx context.Context, dbPath string) error {
 		// `load --force` has anything to read — so both are named, with the
 		// same selecting test.
 		return &cli.CodedError{
-			Code: codeDiverged,
-			Message: "the tracked dump is missing; if this database is the good side, run strk dump to re-derive it " +
-				"(it discards nothing), then strk verify and the bookkeeping commit that stages the tracked pair; " +
-				"if the tracked dump was the good side, restore that file from git first, then run strk load --force " +
-				"(it replaces the local database, discarding every unsynced local write); " + divergenceSelectingTest,
-			Status: refusal,
+			Code:    codeDiverged,
+			Message: divergenceDumpMissing,
+			Status:  refusal,
 		}
 	}
 	sum := sha256.Sum256(tracked)
