@@ -149,3 +149,78 @@ func TestADivergenceWithAnUncommittedWriteKeepsTheChoice(t *testing.T) {
 	assert.NotContains(t, r.Stderr, "loses nothing")
 	assert.Contains(t, r.Stderr, "if the local database is the good side")
 }
+
+// TestAWriteOnlyTheStashHoldsNamesNoSafeLoad: a stash can be dropped, so a
+// write whose only copy is there is not one `load --force` can be said to
+// keep.
+func TestAWriteOnlyTheStashHoldsNamesNoSafeLoad(t *testing.T) {
+	inst := scratch.New(t)
+	inst.Init()
+	gitIn(t, inst.Dir, "add", "-A")
+	gitIn(t, inst.Dir, "commit", "--quiet", "-m", "tracker")
+	inst.MustRun("create", "--title", "stashed task")
+	gitIn(t, inst.Dir, "stash", "push", "--quiet")
+	require.Contains(t, gitIn(t, inst.Dir, "show", "refs/stash:.selftracked/dump.sql"), "stashed task",
+		"the premise: the stash holds the write")
+
+	diverged, ref := primeSafeLoad(t, inst)
+	require.True(t, diverged, "the stash moved the dump under the database")
+	assert.Empty(t, ref, "refs/stash is never a candidate")
+}
+
+// TestTheSafeLoadNamesEachKindOfRef: in each case the named ref is the only
+// candidate whose dump is this database's. The write is committed on a
+// detached HEAD, so no branch holds it unless the case makes one.
+func TestTheSafeLoadNamesEachKindOfRef(t *testing.T) {
+	const head = "HEAD"
+	for _, want := range []string{head, "refs/heads/kept", "refs/remotes/origin/kept", "refs/tags/kept"} {
+		t.Run(want, func(t *testing.T) {
+			inst := scratch.New(t)
+			inst.Init()
+			gitIn(t, inst.Dir, "add", "-A")
+			gitIn(t, inst.Dir, "commit", "--quiet", "-m", "tracker")
+			main := gitIn(t, inst.Dir, "symbolic-ref", "--short", head)
+			gitIn(t, inst.Dir, "checkout", "--quiet", "--detach")
+			inst.MustRun("create", "--title", "kept task")
+			gitIn(t, inst.Dir, "add", "-A")
+			gitIn(t, inst.Dir, "commit", "--quiet", "-m", "kept write")
+
+			if want == head {
+				const dumpPath = ".selftracked/dump.sql"
+				committed, err := os.ReadFile(filepath.Join(inst.Dir, dumpPath))
+				require.NoError(t, err)
+				inst.WriteFile(dumpPath, string(committed)+"-- edited\n")
+			} else {
+				gitIn(t, inst.Dir, "update-ref", want, head)
+				gitIn(t, inst.Dir, "checkout", "--quiet", main)
+				// A second move of HEAD, so that HEAD@{1} is not the kept write.
+				gitIn(t, inst.Dir, "checkout", "--quiet", "--detach")
+			}
+
+			diverged, ref := primeSafeLoad(t, inst)
+			require.True(t, diverged)
+			assert.Equal(t, want, ref)
+		})
+	}
+}
+
+// TestTheSafeLoadIsFoundFromASubdirectoryTracker: git names a path from the
+// repository's root, so a tracker below it is looked up under its prefix.
+func TestTheSafeLoadIsFoundFromASubdirectoryTracker(t *testing.T) {
+	inst := scratch.New(t)
+	inst.Mkdir("sub")
+	t.Chdir(filepath.Join(inst.Dir, "sub"))
+	inst.Init()
+	gitIn(t, inst.Dir, "add", "-A")
+	gitIn(t, inst.Dir, "commit", "--quiet", "-m", "tracker")
+	main := gitIn(t, inst.Dir, "symbolic-ref", "--short", "HEAD")
+	gitIn(t, inst.Dir, "checkout", "--quiet", "-b", "side")
+	inst.MustRun("create", "--title", "side task")
+	gitIn(t, inst.Dir, "add", "-A")
+	gitIn(t, inst.Dir, "commit", "--quiet", "-m", "side write")
+	gitIn(t, inst.Dir, "checkout", "--quiet", main)
+
+	diverged, ref := primeSafeLoad(t, inst)
+	require.True(t, diverged, "the checkout moved the dump under the database")
+	assert.Equal(t, "HEAD@{1}", ref)
+}

@@ -291,6 +291,19 @@ func TestLoadForceAnnouncesTheDiscardLast(t *testing.T) {
 			"discarding 2 local row(s) the tracked dump lacks or holds differently: tasks 1, events 1\n",
 			"the unsynced task and its events row are what the load discards")
 	})
+
+	// A row both sides hold under one id, with different content, is the
+	// "holds differently" half of the sentence: the local content is lost too.
+	t.Run("4-the-announcement-counts-a-row-held-differently", func(t *testing.T) {
+		inst.MustRun("edit", "#1", "--title", "seed task, retitled locally")
+		require.NoError(t, os.WriteFile(dumpPath, valid, 0o600))
+
+		r := inst.Run("load", "--force")
+		require.Equal(t, 0, r.Code, "a dump every gate passes loads: %s", r.Stderr)
+		assert.Contains(t, r.Stderr,
+			"discarding 2 local row(s) the tracked dump lacks or holds differently: tasks 1, events 1\n",
+			"the edited task and the edit's events row are what the load discards")
+	})
 }
 
 // TestLoadForceRefusesALockedDatabase: a database another process holds
