@@ -234,14 +234,18 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 		{
 			// Amendment a-schema-bump-is-an-explicit-act: an older schema
 			// is refused needs-migration, and the hook names strk migrate
-			// and the team consequence, never the interrupted class.
+			// and the team consequence, never the interrupted class. The
+			// dump commit is named only for a run that rewrites the dump
+			// (amendment the-hook-promises-only-what-holds).
 			"verify refuses needs-migration",
 			map[string]string{"STUB_VERIFY_OLDER": "1"},
 			true, false, 1,
 			[]string{
 				`"needs-migration"`,
 				"carries a schema older than this strk",
-				"run 'strk migrate', commit the dump it rewrites on its own",
+				"run 'strk migrate'; if it rewrites the tracked dump, commit that dump on its own",
+				"every teammate then needs this strk or newer to commit",
+				"if it leaves the dump as it is, 'strk prime' names the recoveries",
 			},
 			[]string{"not a verify RED", "carries a schema newer"},
 		},
@@ -279,6 +283,8 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 			true, true, 1,
 			[]string{
 				"the tracked dump changed under this database",
+				"or the dump or its sidecar dump.hash is missing",
+				"a missing or damaged dump is restored from git first",
 				"chose neither recovery",
 				"'strk load --force'",
 				"discarding every unsynced local write",
@@ -289,15 +295,19 @@ func TestGeneratedPreCommitBranches(t *testing.T) {
 		{
 			// Amendment `a-divergence-names-the-safe-load`: when every row of
 			// the database is in a commit, the choice is provably empty and
-			// the hook names the one recovery instead of presenting it.
+			// the hook names the one recovery instead of presenting it. It
+			// prints no ref, which `strk prime` prints whole, and says what
+			// to do where `load` refuses the dump (amendment
+			// the-hook-promises-only-what-holds).
 			"divergent pair whose database is committed names the safe load",
 			map[string]string{"STUB_DIVERGENT": "safe"},
 			true, true, 1,
 			[]string{
-				"everything this database holds is committed at HEAD@{1}",
+				"everything this database holds is committed ('strk prime' names where)",
 				"'strk load --force' loses nothing",
+				"if it refuses the tracked dump",
 			},
-			[]string{"chose neither recovery"},
+			[]string{"chose neither recovery", "HEAD@{1}"},
 		},
 		{
 			// A divergence check that could not run is not evidence the tree

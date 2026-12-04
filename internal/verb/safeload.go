@@ -56,9 +56,10 @@ func safeLoadRef(ctx context.Context, regen []byte) string {
 	return ""
 }
 
-// asciiRef is a ref name whose JSON text is ASCII alone: the pre-commit hook
-// cuts that text out of prime's document and prints it, and whoever pushed
-// the ref chose its name.
+// asciiRef is a ref name whose JSON text is ASCII alone: a pre-commit hook
+// installed from a template older than spec revision 3.223 cuts that text out
+// of prime's document and prints it, and whoever pushed the ref chose its
+// name.
 type asciiRef string
 
 // MarshalJSON writes every character outside ASCII as a \u escape, the same

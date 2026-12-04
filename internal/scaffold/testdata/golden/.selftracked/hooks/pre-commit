@@ -16,17 +16,16 @@ elif [ "$rc" != 0 ]; then
   case $verr in *'"needs-newer-binary"'*)
     echo "strk: the tracked dump, or this database, carries a schema newer than this strk (the line above names which, and the release when the dump's header carries one) — upgrade strk, then commit; STRK_SKIP=1 commits without the gate, and this strk cannot record the skip" >&2; exit 1 ;;
   *'"needs-migration"'*)
-    echo "strk: this database, or the tracked dump, carries a schema older than this strk (the line above names which) — run 'strk migrate', commit the dump it rewrites on its own, then commit; every teammate then needs this strk or newer to commit" >&2; exit 1 ;;
+    echo "strk: this database, or the tracked dump, carries a schema older than this strk (the line above names which) — run 'strk migrate'; if it rewrites the tracked dump, commit that dump on its own, then commit, and every teammate then needs this strk or newer to commit; if it leaves the dump as it is, 'strk prime' names the recoveries" >&2; exit 1 ;;
   esac
   echo "strk: verify did not complete (rc=$rc — interrupted or environment failure) — re-run; not a verify RED (STRK_SKIP=1 skips the whole gate, recorded)" >&2; exit 1
 fi
 divergence=$(strk prime --json) || { echo "strk: prime did not complete (rc=$? — the divergence check could not run) — re-run; not a verify RED (STRK_SKIP=1 skips the whole gate, recorded)" >&2; exit 1; }
 if printf '%s' "$divergence" | grep -q '"dump_divergence":true'; then
   case $divergence in *'"safe_load":"'*)
-    ref=${divergence#*\"safe_load\":\"}; ref=${ref%%\"*}
-    echo "strk: the tracked dump changed under this database (a pull or a checkout); everything this database holds is committed at $ref, so 'strk load --force' loses nothing — run it, then commit" >&2; exit 1 ;;
+    echo "strk: the tracked dump changed under this database (a pull or a checkout); everything this database holds is committed ('strk prime' names where), so 'strk load --force' loses nothing — run it, then commit; if it refuses the tracked dump (a conflicted merge or a damaged file), finish the merge or restore the file from git, then run it again" >&2; exit 1 ;;
   esac
-  echo "strk: the tracked dump changed under this database (a pull or a checkout) — refusing to overwrite it; this hook chose neither recovery and the choice is yours: if the tracked dump is the good side run 'strk load --force' (it replaces the local database, discarding every unsynced local write), if the local database is the good side run 'strk dump' (it keeps the database and reverts any rows the pull brought), then 'strk verify' and the 'strk state' its R1 may name, then commit; 'strk prime' says what this database holds" >&2; exit 1
+  echo "strk: the tracked dump changed under this database (a pull or a checkout), or the dump or its sidecar dump.hash is missing — refusing to overwrite it; this hook chose neither recovery and the choice is yours: if the tracked dump is the good side run 'strk load --force' (it replaces the local database, discarding every unsynced local write; a missing or damaged dump is restored from git first), if the local database is the good side run 'strk dump' (it keeps the database and reverts any rows the pull brought), then 'strk verify' and the 'strk state' its R1 may name, then commit; 'strk prime' says what this database holds" >&2; exit 1
 fi
 strk dump  || { echo "strk: dump refresh FAILED — aborting commit" >&2; exit 1; }
 statepath=$(strk state) || { echo "strk: STATE.md refresh FAILED — aborting commit" >&2; exit 1; }

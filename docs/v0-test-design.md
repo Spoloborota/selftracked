@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 123, 2026-10-11.
+Revision 124, 2026-12-04.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1675,6 +1675,13 @@ unchanged; `TC-LOAD-35`'s seed family names the v4 key set and
 Revision 123 follows the amendment `list-filters-by-story` (spec rev
 3.220, task **#503**): one `contract` row is added, `TC-TASK-216`; §13's
 totals are recounted.
+
+Revision 124 follows the amendment `the-hook-promises-only-what-holds`
+(spec rev 3.223, task **#510**): the pre-commit's older-schema, safe-load
+and divergence refusals state their conditions, and a `load` of an older
+dump leaves the skip marker pending. `TC-HOOKS-57`, `TC-HOOKS-60`,
+`TC-HOOKS-61` and `TC-SKIP-09` are amended in place; §13's totals are
+unchanged.
 
 
 ## 1. How to read this document
@@ -3636,7 +3643,7 @@ exits 0 before any gate.
 | TC-SKIP-06 | E-SKIP / absent × a commit with the binary absent | contract | cli | no marker, `strk` not on `PATH` → commit → still no marker: the hook runs but its first branch exits 0 before the skip path | spec:§9 |
 | TC-SKIP-07 | E-SKIP / pending × `gate skip-mark` | char | cli | marker present → `gate skip-mark` again → pin the exit code and output of a repeat whose effect already holds, and that the marker is silently overwritten rather than left untouched, its recorded moment last-wins | SS-35, audit:first-pass §4 |
 | TC-SKIP-08 | E-SKIP / pending × the next write verb | contract | cli | marker present → a write verb → the marker is gone and exactly one `gate-skip` events row exists | spec:§5.9, spec:§6.2 |
-| TC-SKIP-09 | E-SKIP / pending × `load` | contract | cli | marker present, `load` able to run → the marker is converted the same way, and the conversion being a write, its tail regenerates the derived pair including `STATE.md` | spec:§6.2, spec:§8.5 |
+| TC-SKIP-09 | E-SKIP / pending × `load` | contract | cli | marker present, `load` able to run → the marker is converted the same way, and the conversion being a write, its tail regenerates the derived pair including `STATE.md`; a `load` of a dump at an older schema leaves it pending for the next write verb after `migrate`, and the dump is not rewritten | spec:§6.2, spec:§8.5, spec:§8.6 |
 | TC-SKIP-10 | E-SKIP / pending × `load` | char | cli | marker present **and** a database exists (the post-divergence situation the cell describes) → plain `load` → pin what happens, plain `load` refusing any existing database while the cell names it as a converter | T-9 |
 | TC-SKIP-11 | E-SKIP / pending × `verify` / `verify --fast` | contract | cli | marker present → `verify` and `verify --fast` → R15 reports the pending marker in both partitions, and the exit code is unaffected by the advisory finding | spec:§7 |
 | TC-SKIP-12 | E-SKIP / pending × a commit with `-n` | contract | cli | marker present → `git commit -n` → the marker is still present; nothing in the skipped chain converts it | spec:§9 |
@@ -3750,11 +3757,11 @@ defect verdict.
 | TC-HOOKS-54 | `E-HOOKS / §7.6.1 (R11 must-not-match: trailing inline comment)` | contract | unit | same layout, wrappers whose only reference sits after an inline `#` on a LIVE line → R11 → warns per hook. The case a line-starts-with-`#` filter plus a substring search gets wrong | spec:§7 R11, spec:§16 |
 | TC-HOOKS-55 | `E-HOOKS / §7.6.1 (R11 unrelated hook)` | contract | unit | same layout, wrappers running an unrelated tool and naming no counterpart → R11 → warns per hook. §7's variant table names the unrelated hook as a must-warn row | spec:§7 R11, spec:§16 |
 | TC-HOOKS-56 | `E-HOOKS / field 3 (rc triage) — what the RED refusal says` | contract | unit | hooks activated, `rc = 1` → the refusal message names the partition the gate ran (`RED in the --fast partition`) **and** the rule classes it skipped (`serialization; filesystem/git`), **and** still carries the bypass hint (`STRK_SKIP=1 bypasses ONCE`): a green gate is a weaker statement than a green `verify`, and an assertion pinning only one of the three would go green against a message that dropped the others. Topic and those phrases; TC-HOOKS-32 keeps the exit contract, so wording and refusal fail separately | spec:§7, spec:§9, `#46` |
-| TC-HOOKS-57 | `E-HOOKS / §8.4 divergence check — what the refusal says` | contract | unit | hooks activated, `prime --json` reporting `"dump_divergence":true` → the refusal message states that the tracked dump changed under this database, names `strk load --force` **with its discard** ("discarding every unsynced local write"), names `strk dump` with "keeps the database and reverts any rows the pull brought", and says the hook **chose neither** recovery: §8.4 reserves the direction for the operator, and a message naming one recovery would make the choice by omission. Topic and those phrases only; `TC-PAIR-30` keeps the exit and non-overwrite contract, so wording and refusal fail separately | spec:§8.4, spec:§9, `#185` |
+| TC-HOOKS-57 | `E-HOOKS / §8.4 divergence check — what the refusal says` | contract | unit | hooks activated, `prime --json` reporting `"dump_divergence":true` → the refusal message states that the tracked dump changed under this database or that the dump or its sidecar is missing, says a missing or damaged dump is restored from git first, names `strk load --force` **with its discard** ("discarding every unsynced local write"), names `strk dump` with "keeps the database and reverts any rows the pull brought", and says the hook **chose neither** recovery: §8.4 reserves the direction for the operator, and a message naming one recovery would make the choice by omission. Topic and those phrases only; `TC-PAIR-30` keeps the exit and non-overwrite contract, so wording and refusal fail separately | spec:§8.4, spec:§9, `#185` |
 | TC-HOOKS-58 | `E-HOOKS / §7 R11 — partition-dependent severity` | contract | unit | ON THE SAME STATE (a fresh repository with no chained hooks) R11 is **advisory** under full `verify`, **red** under `--install`, and absent from `--fast`. It is the only rule whose severity depends on who asked: its own detection is documented best-effort with a stated false-negative ceiling and must not fail an ordinary run, while `--install` is the partition whose entire question it answers | spec:§7 R11; #232 |
 | TC-HOOKS-59 | `E-HOOKS / §7 R11 — the recorded silence` | contract | unit | a RECORDED `adopt.hooks_mode = none` silences R11 in both partitions that run it — a warning about an absence the operator chose and recorded is noise, not a finding — while any other recorded value leaves it speaking, and the EMPTY seed silences nothing: only a recorded decision can | spec:§7 R11, spec:§6.2; #232 |
-| TC-HOOKS-60 | `E-HOOKS / §8.4 divergence check — the safe load` | contract | unit | hooks activated, `prime --json` reporting `"dump_divergence":true` with `"safe_load":"HEAD@{1}"` → the commit is refused, exit 1, the message naming the ref and that `strk load --force` loses nothing, and not saying the hook chose neither | spec:§8.4, `#414` |
-| TC-HOOKS-61 | `E-HOOKS / pre-commit verify — an older schema` | contract | unit | `verify --fast` refused `needs-migration` → the hook re-echoes the refusal, names `strk migrate`, the dump commit on its own and the team consequence, exits 1, and claims no interrupted class | spec:§9, spec:§8.6 |
+| TC-HOOKS-60 | `E-HOOKS / §8.4 divergence check — the safe load` | contract | unit | hooks activated, `prime --json` reporting `"dump_divergence":true` with `"safe_load":"HEAD@{1}"` → the commit is refused, exit 1, the message saying that `strk load --force` loses nothing, that `strk prime` names where the database is committed and what to do if `load` refuses the dump, printing no ref and not saying the hook chose neither | spec:§8.4, `#414` |
+| TC-HOOKS-61 | `E-HOOKS / pre-commit verify — an older schema` | contract | unit | `verify --fast` refused `needs-migration` → the hook re-echoes the refusal, names `strk migrate`, the dump commit on its own and the team consequence for a run that rewrites the dump, `strk prime` for one that leaves it, exits 1, and claims no interrupted class | spec:§9, spec:§8.6 |
 
 ### 5.7 TC-SCAF — E-SCAFFOLD (the reference §7.7)
 
@@ -5030,7 +5037,7 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 123: **1965 cases** across 29 section prefixes —
+As of revision 124: **1965 cases** across 29 section prefixes —
 `contract` 1736, `char` 175, `regression` 54, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |

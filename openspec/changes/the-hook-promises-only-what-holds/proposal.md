@@ -2,7 +2,7 @@
 
 Target: `docs/v0-spec.md` at revision 3.222 — §9's generated `pre-commit`
 (three refusals), §6.2's `gate skip-mark` row and the revision history.
-Revision bump: the next free revision. Size class **full** (the hook
+Revision bump: **3.223**. Size class **full** (the hook
 template, its two copies and the hook tests move with the text). Task
 **#510**.
 
@@ -121,7 +121,7 @@ After:
 older-schema, safe-load and divergence refusals state what they can know,
 and a `load` of an older dump leaves a pending skip marker to the next
 write verb (`the-hook-promises-only-what-holds`, §6.2, §9; task **#510**)
-(rev <the next free revision>) → this revision.
+(rev 3.223) → this revision.
 ```
 
 The Status line takes the same number.
@@ -160,16 +160,18 @@ separate questions to the owner.
 
 ## Status
 
-Drafted 2026-12-04; not accepted, not applied. Size class **full**. Tier
-by `.claude/critic-lenses.md` section 0: FULL, because the hook is code.
-No round has been held; whether a round or independent verifiers review
-the applying change is the owner's choice.
+Accepted; applied 2026-12-04 as revision 3.223, text and code in one
+commit. Size class **full**. Tier by `.claude/critic-lenses.md` section 0:
+FULL, because the hook is code; by the owner's word below, independent
+verifiers review it in place of the round, outcome in
+`docs/research/2026-12-04-510-verifier-review-outcome.md`.
 
 ## Ratification
 
-Pending. The owner's word of 2026-12-04, by meaning: yes, prepare the
-amendment that brings these two texts in line with the program. It
-permits the draft and not its application.
+Owner ruling, 2026-12-04, by meaning: yes, approved. It answers the
+question whether the owner approves this amendment, its substance shown
+in plain words, and whether independent verifiers may review its
+application instead of a full critic round.
 
 Ruled by the session on the owner's delegation (2026-12-04), both being
 how the owner's step is carried out: no shipped field, flag, exit code or

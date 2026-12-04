@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 63, 2026-10-10.
+Revision 64, 2026-12-04.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -1023,6 +1023,12 @@ door's step 4 gain `tracker_branch` from schema v4, E-META's field 3
 states its domain and the branch guard, `init` seeds it empty, and
 `config set` writes it. No card's state machine changes, and
 no `SS-n` or `T-n` id is added, deleted or renumbered.
+
+**Revision 64** follows the amendment `the-hook-promises-only-what-holds`
+(spec revision 3.223, task **#510**): a `load` of a dump at an older
+schema leaves a pending skip marker as it is, in E-SKIP's lifetime and
+`pending` × `load` cell and in the `STRK_SKIP=1` row. No `SS-n` or `T-n`
+id is added, deleted or renumbered.
 
 ## Provenance grammar, section references, and contents
 
@@ -4046,7 +4052,8 @@ commit carried a stale dump — the signature of a bypassed pre-commit, and
 6. **Deletion** — by conversion (below); no other remover is stated
    `spec:§6.2`.
 7. **Lifetime** — from the skipped commit until the next write verb or
-   `load` converts it `spec:§6.2`.
+   `load` converts it; a `load` of a dump at an older schema leaves it
+   pending for the next write verb after `migrate` `spec:§6.2`.
 
 #### 7.5.1 State transitions
 
@@ -4059,7 +4066,7 @@ declared here per this reference §2.
 | From \ Event | `gate skip-mark` | the next **write** verb | `load` | `verify` / `verify --fast` | a commit with `-n` | a commit with the binary absent | Provenance |
 |---|---|---|---|---|---|---|---|
 | absent | `→ pending` | no marker to convert | no marker to convert | silent | stays absent — the whole hook chain is skipped, so no marker is written | stays absent — the hook runs but its first branch exits 0 before the skip path, so no marker is written and no gate runs | spec:§6.2, §9 |
-| pending | a repeat whose effect already holds — the marker is present and presence is the whole payload; `SS-35` | `→ absent`, converting the marker into a `gate-skip` events row | `→ absent`, same conversion — `load` "is what runs after a divergence" (`T-9` on whether plain `load` can run in that state). The conversion is a **write**, and its tail regenerates the derived pair, `STATE.md` included: so on this row `load` moves the `STATE.md` half, which §8.5's step list — silent about `STATE.md` — does not by itself predict (this reference §7.8) | **R15 advisory**: reports the pending marker, in the fast partition too, so the commit boundary sees it; advisory findings never affect the exit code | stays pending | stays pending — nothing in that branch converts or removes a marker | spec:§5.9, §6.2, §7, §9 |
+| pending | a repeat whose effect already holds — the marker is present and presence is the whole payload; `SS-35` | `→ absent`, converting the marker into a `gate-skip` events row | `→ absent`, same conversion — `load` "is what runs after a divergence" (`T-9` on whether plain `load` can run in that state); a `load` of a dump at an older schema leaves it pending for the next write verb after `migrate`. The conversion is a **write**, and its tail regenerates the derived pair, `STATE.md` included: so on this row `load` moves the `STATE.md` half, which §8.5's step list — silent about `STATE.md` — does not by itself predict (this reference §7.8) | **R15 advisory**: reports the pending marker, in the fast partition too, so the commit boundary sees it; advisory findings never affect the exit code | stays pending | stays pending — nothing in that branch converts or removes a marker | spec:§5.9, §6.2, §7, §9 |
 
 #### 7.5.2 Observation
 
@@ -4630,7 +4637,7 @@ and not all of them are columns on the entity named.
 | `commits = 'legacy: …'` | E-WORKLOG (a value regime of one column); since rev 3.150 `epic_criteria.commits` (E-CRIT) mirrors the same three forms behind the same grammar-only door gate, and nothing in this row's last two columns reaches it — R5 does not read that column and no close condition does | the `legacy: <why>` form, alongside `'<sha>'` and `'<sha>..<sha>'` — the three-form domain §5.7 declares in the column's own schema comment | records done work whose commit range is unrecoverable — what `import --legacy` writes where a historical record cites no resolvable sha | it never blocks closure: close condition (5) accepts it **visibly** ("`legacy:` passes, visibly"), and R5 skips it by name, checking only non-`legacy:` commits through `git cat-file`. The stated design intent is that such rows are "visible and accepted by R6/close rather than blocking closure forever" | spec:§5.7, §6.4, §7, §10 |
 | `tasks.epic` (homing) | E-TASK | a nullable FK to `epics(slug)`; **absence is the meaning** — one of the four columns §5 permits to store NULL, `tasks.story` being another and never set without it (CHECK `story IS NULL OR epic IS NOT NULL`; `edit --detach` clears both, and `edit --epic` alone over a stored story of another epic is refused) | which epic's gates a task passes through, and whether it counts against them at all | seven stated consequences, six keyed on the epic rather than on the task's own status and, since rev 3.154, a seventh keyed on its absence — R13 asks a `home` only of an OPEN task whose `epic` is NULL. The six: it gates `epic close` condition (4) — no task in OPEN / IN-REVIEW / NEEDS-TRIAGE homed to the epic — and `epic dissolve`'s matching precondition; a **terminal** epic refuses `create --epic`, `edit --epic` and `reopen` of a task homed there, `{"code":"terminal"}`, exit 1, while `edit --detach` stays open as the named repair; R16 reports a homed non-terminal task on a verb-closed epic, with `edit --detach` **or** setting the task terminal as its two repairs; and `list --epic SLUG` / `ready --epic SLUG` filter on it | spec:§5, §5.5, §6.2, §6.4, §7 R16 |
 | `role = 'home'` | E-ALINK | one value of the closed `role` vocabulary | marks a work item's narrative home; several are legal for one item. Two behaviours key off it: `link archive` **warns and requires `--force`** when the artifact is a live home, and R13 (advisory) reports standalone OPEN tasks — no epic — with no live home, reading task homes alone; the `--force` guard counts a story's `home` link as it counts a task's or an epic's (rev 3.154, 3.161) | no section states an interaction with a work item's status machine, so none is claimed. The stated interaction is with `archived`: "an archived home is history, not a home", and R13 counts live homes only. A future `gc` excludes artifacts whose **role** marks them durable — that list being `report`/`output`/`evidence`/`decision-package`/`adr`, **not** `home` — which §17 states as role and class being independent axes | spec:§5.8, §6.2, §7, §17 |
-| `STRK_SKIP=1` | the environment of a commit (E-SKIP, E-HOOKS) | set or unset | bypasses **only** selftracked's own gate in the generated pre-commit; the incumbent hook's own skip conventions are untouched | it does not suppress the record: the skip path **still writes the R15 marker**, which the next write verb or `load` converts into a `gate-skip` events row. It is one of a **three-member** bypass set, and the only member that leaves a marker: `git commit -n` skips the whole chain and writes none, and a commit made while the **binary is absent** exits 0 at the generated pre-commit's first branch, writing none either (this reference §7.5) | spec:§6.2, §7 R15, §9 |
+| `STRK_SKIP=1` | the environment of a commit (E-SKIP, E-HOOKS) | set or unset | bypasses **only** selftracked's own gate in the generated pre-commit; the incumbent hook's own skip conventions are untouched | it does not suppress the record: the skip path **still writes the R15 marker**, which the next write verb or `load` converts into a `gate-skip` events row (a `load` of a dump at an older schema leaves it pending for the next write verb after `migrate`). It is one of a **three-member** bypass set, and the only member that leaves a marker: `git commit -n` skips the whole chain and writes none, and a commit made while the **binary is absent** exits 0 at the generated pre-commit's first branch, writing none either (this reference §7.5) | spec:§6.2, §7 R15, §9 |
 
 > **Not to be confused.** A status column can carry a non-status. `LABEL`
 > sits in `tasks.status`'s vocabulary and has "no lifecycle"; `parked` is a
