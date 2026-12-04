@@ -43,9 +43,11 @@ func Verb() cli.Verb {
 }
 
 // outcome is migrate's JSON document: what it did, between which versions.
+// From is the current version for `none`, and for `re-dumped` the version the
+// tracked dump had.
 type outcome struct {
 	Action string `json:"action"`
-	From   int    `json:"from,omitempty"`
+	From   int    `json:"from"`
 	To     int    `json:"to"`
 }
 
@@ -97,16 +99,16 @@ func report(res Result, headerV int) (outcome, string) {
 			fmt.Sprintf("migrated: schema v%d→v%d, the database only — the tracked dump changed outside strk "+
 				"and was left as it is; strk prime names the recoveries", res.From, res.To)
 	case res.Healed:
-		return outcome{Action: "re-dumped", To: res.To},
+		return outcome{Action: "re-dumped", From: res.From, To: res.To},
 			fmt.Sprintf("re-dumped: schema v%d — %s", res.To, migratedConsequence)
 	case headerV > 0 && headerV < currentVersion:
 		// The database is current but the tracked dump is older and
 		// changed outside strk (§8.4 branch (6)): no re-dump may run.
-		return outcome{Action: "none", To: currentVersion},
+		return outcome{Action: "none", From: currentVersion, To: currentVersion},
 			fmt.Sprintf("nothing to migrate in the database, at schema v%d; the tracked dump is v%d and changed "+
 				"outside strk — strk prime names the recoveries", currentVersion, headerV)
 	default:
-		return outcome{Action: "none", To: currentVersion},
+		return outcome{Action: "none", From: currentVersion, To: currentVersion},
 			fmt.Sprintf("nothing to migrate: the database is at schema v%d", currentVersion)
 	}
 }

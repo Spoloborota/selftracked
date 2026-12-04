@@ -9,6 +9,7 @@ package migrate
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"io"
 	"math/rand/v2"
@@ -70,7 +71,8 @@ type Mode struct {
 
 // Result reports what the gate did: a migration (Migrated, From→To, and
 // Redumped when the §8.4 check let the re-dump run), a branch-(5) re-dump
-// (Healed, To), or nothing (the zero value — the common case).
+// (Healed, From the version the tracked dump had, To), or nothing (the zero
+// value — the common case).
 type Result struct {
 	From, To int
 	Migrated bool
@@ -243,7 +245,7 @@ func redumpOlderDump(ctx context.Context, dir, dbPath string, headerV int, migra
 	if err := redump(ctx, dir, dbPath); err != nil {
 		return Result{}, err
 	}
-	return Result{Healed: true, To: currentVersion}, nil
+	return Result{Healed: true, From: headerV, To: currentVersion}, nil
 }
 
 // refuseBehind is the refusal a database behind the binary meets outside
@@ -357,13 +359,28 @@ func rebuildCurrent(ctx context.Context, dir string, conn *sql.Conn, st load.Ste
 	}
 	d, err := load.MigrateCorpus(corpus, from, currentVersion, dump.TableOrder())
 	if err != nil {
-		return "", fmt.Errorf("migrate: %w", err)
+		return "", rebuildError(err, from)
 	}
 	built, err := load.Build(ctx, dir, d)
 	if err != nil {
-		return "", fmt.Errorf("migrate: %w", err)
+		return "", rebuildError(err, from)
 	}
 	return built, nil
+}
+
+// rebuildError is rebuildCurrent's failure past the hydration. Rows the
+// current schema refuses get the `refused` code `load` gives them, with the
+// repair this source has: the database is its own source instance, and every
+// verb that could correct the row here is refused needs-migration. Any other
+// error stays as it is.
+func rebuildError(err error, from int) error {
+	if errors.Is(err, load.ErrRefused) {
+		return refuse("refused",
+			"the schema v%d database does not pass the rules of schema v%d: %s; the database is unchanged, and it is "+
+				"itself the source instance: correct the row with a strk release that compiles schema v%d, then run strk migrate",
+			from, currentVersion, err, from)
+	}
+	return fmt.Errorf("migrate: %w", err)
 }
 
 // swapAndRelease marks the old inode, commits, releases the lock, THEN

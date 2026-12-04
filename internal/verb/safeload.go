@@ -3,6 +3,7 @@ package verb
 import (
 	"bytes"
 	"context"
+	"os"
 	"os/exec"
 	"strings"
 )
@@ -12,7 +13,8 @@ import (
 // dump's path holds exactly regen, this database's own serialization — so
 // the database holds nothing that exists nowhere else and `load --force`
 // loses nothing. It is asked only once the tracker has diverged, and it is
-// read-only: one `hash-object`, one `for-each-ref`, one `cat-file` batch.
+// read-only: two `rev-parse`, one `hash-object`, one `for-each-ref`, one
+// `cat-file` batch.
 // Any git failure is "no ref", which leaves the operator's choice where
 // §8.4 already puts it. `refs/stash` is never a candidate: a stash holds a
 // working tree, not a decision to keep it.
@@ -29,13 +31,16 @@ func safeLoadRef(ctx context.Context, regen []byte) string {
 	if !ok {
 		return ""
 	}
-	candidates := append([]string{"HEAD", "HEAD@{1}"}, refs...)
-	path := prefix + instanceDir + "/" + dumpFile
-	var query bytes.Buffer
-	for _, c := range candidates {
-		query.WriteString(c + ":" + path + "\n")
+	candidates := []string{"HEAD"}
+	// git ends the whole batch on a reflog entry that does not exist, as in a
+	// repository with one commit, so HEAD@{1} is asked for only where it does.
+	if _, ok := gitLine(ctx, nil, "rev-parse", "--verify", "--quiet", "HEAD@{1}"); ok {
+		candidates = append(candidates, "HEAD@{1}")
 	}
-	ids, ok := gitLines(ctx, query.Bytes(), "cat-file", "--batch-check=%(objectname)")
+	candidates = append(candidates, refs...)
+	path := prefix + instanceDir + "/" + dumpFile
+	query := strings.Join(candidates, ":"+path+"\n") + ":" + path + "\n"
+	ids, ok := gitLines(ctx, []byte(query), "cat-file", "--batch-check=%(objectname)")
 	if !ok || len(ids) != len(candidates) {
 		return ""
 	}
@@ -60,9 +65,12 @@ func gitLine(ctx context.Context, stdin []byte, args ...string) (string, bool) {
 }
 
 // gitLines runs git with stdin and returns its output's lines; a failure to
-// run or a non-zero exit is not ok.
+// run or a non-zero exit is not ok. git may neither fetch nor prompt here: in
+// a partial clone an object that is not local then counts as no match, and a
+// read such as prime's never waits on a remote.
 func gitLines(ctx context.Context, stdin []byte, args ...string) ([]string, bool) {
 	cmd := exec.CommandContext(ctx, "git", args...) //nolint:gosec // fixed verbs; the refs are git's own
+	cmd.Env = append(os.Environ(), "GIT_NO_LAZY_FETCH=1", "GIT_TERMINAL_PROMPT=0")
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
 	}

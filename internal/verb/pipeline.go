@@ -25,6 +25,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/derived"
 	"github.com/Spoloborota/selftracked/internal/dump"
 	"github.com/Spoloborota/selftracked/internal/instance"
+	"github.com/Spoloborota/selftracked/internal/load"
 	"github.com/Spoloborota/selftracked/internal/schema"
 	"github.com/Spoloborota/selftracked/internal/skipmarker"
 	"github.com/Spoloborota/selftracked/internal/textrules"
@@ -524,7 +525,7 @@ func divergenceCore(ctx context.Context, dbPath string) error {
 		return &cli.CodedError{
 			Code: codeDiverged,
 			Message: "the tracked dump changed under this database and writing would clobber it; " +
-				safeLoadSentence(ref) + ", then retry",
+				safeLoadSentence(ref, "retry", loadAccepts(tracked)),
 			Status: refusal,
 		}
 	}
@@ -537,10 +538,25 @@ func divergenceCore(ctx context.Context, dbPath string) error {
 }
 
 // safeLoadSentence is the one recovery §8.4 names when its safe-load test
-// holds: every row of this database is in a commit, at ref.
-func safeLoadSentence(ref string) string {
-	return "everything this database holds is committed at " + ref +
-		", so strk load --force loses nothing — run it"
+// holds: every row of this database is in a commit, at ref. loadable is
+// whether `load` would accept the tracked dump as it stands: where it would
+// not, the load is named only after the file is repaired, and next — what the
+// caller has the reader do once the load has run — is left out.
+func safeLoadSentence(ref, next string, loadable bool) string {
+	committed := "everything this database holds is committed at " + ref
+	if !loadable {
+		return committed + ", but strk load would refuse the tracked dump as it stands " +
+			"(a conflicted merge or a damaged file) — finish the merge or restore the file from git, " +
+			"then strk load --force loses nothing"
+	}
+	return committed + ", so strk load --force loses nothing — run it, then " + next
+}
+
+// loadAccepts reports whether `load`'s parser takes tracked, the bytes of the
+// tracked dump on disk.
+func loadAccepts(tracked []byte) bool {
+	_, err := load.Parse(tracked)
+	return err == nil
 }
 
 // blankText reports whether a free-text flag value carries no text at all:

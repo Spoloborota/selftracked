@@ -463,6 +463,63 @@ func TestLoadForceCountsWhatAnOlderLocalDatabaseHolds(t *testing.T) {
 	}
 }
 
+// TestMigrateOfAPopulatedOlderDatabase runs the live-database migration whole
+// — the lock, the hydration, the real transform chain, the swap and the
+// re-dump — over each frozen corpus, and follows the repair each refusal on
+// the way names: `migrate` for an older database, `load --force` for one an
+// interrupted migration left marked.
+func TestMigrateOfAPopulatedOlderDatabase(t *testing.T) {
+	for _, version := range corpusVersions {
+		t.Run(versionName(version), func(t *testing.T) {
+			old, expected := corpusPair(t, version)
+			parsed, err := load.Parse([]byte(old))
+			require.NoError(t, err)
+			local := buildOldDatabase(t, parsed, version)
+
+			i := scratch.New(t)
+			i.Init()
+			trackedDump := filepath.Join(instanceDir, dumpFile)
+			dbPath := filepath.Join(i.Dir, instanceDir, "db.sqlite")
+			// place makes the instance the older tracker: its dump, the sidecar
+			// of that dump, and its database at userVersion.
+			place := func(userVersion int) {
+				require.NoError(t, os.WriteFile(trackedDump, []byte(old), 0o600))
+				require.NoError(t, dump.WriteSidecar(instanceDir, []byte(old)))
+				require.NoError(t, os.Remove(dbPath))
+				_, err := local.ExecContext(t.Context(), fmt.Sprintf(
+					"PRAGMA application_id = %d; PRAGMA user_version = %d;", schema.ApplicationID, userVersion))
+				require.NoError(t, err)
+				_, err = local.ExecContext(t.Context(), `VACUUM INTO ?`, dbPath)
+				require.NoError(t, err)
+			}
+			// migrated runs migrate and holds its dump to the frozen one.
+			migrated := func(line string) {
+				require.Contains(t, i.MustRun("migrate").Stdout, line)
+				got, err := os.ReadFile(trackedDump)
+				require.NoError(t, err)
+				require.Equal(t, expected, string(got), "the migrated dump is not the frozen expected one")
+			}
+
+			place(version)
+			res := i.Run("prime")
+			require.Equal(t, 2, res.Code, "prime over an older database must refuse: %s", res.Stderr)
+			require.Contains(t, res.Stderr, `"needs-migration"`)
+			require.Contains(t, res.Stderr, `"hint":"strk migrate"`)
+			migrated(fmt.Sprintf("migrated: schema v%d→v%d", version, schema.Version))
+			i.MustRun("prime")
+
+			place(-version)
+			res = i.Run("prime")
+			require.Equal(t, 2, res.Code, "prime over a marked database must refuse: %s", res.Stderr)
+			require.Contains(t, res.Stderr, `"migration-interrupted"`)
+			require.Contains(t, res.Stderr, "strk load --force rebuilds from the tracked dump")
+			i.MustRun("load", "--force")
+			migrated(fmt.Sprintf("re-dumped: schema v%d", schema.Version))
+			i.MustRun("create", "--title", "after the recovery")
+		})
+	}
+}
+
 // requireHeaderAt asserts the tracked dump's header names version v.
 func requireHeaderAt(t *testing.T, path string, v int) {
 	t.Helper()

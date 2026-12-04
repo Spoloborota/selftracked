@@ -2,7 +2,9 @@ package surface_test
 
 import (
 	"encoding/json"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -77,6 +79,62 @@ func TestADivergenceWhoseDatabaseIsCommittedNamesTheSafeLoad(t *testing.T) {
 	inst.MustRun("load", "--force")
 	diverged, _ = primeSafeLoad(t, inst)
 	assert.False(t, diverged, "the named recovery ends the divergence")
+}
+
+// TestASafeLoadOfADumpLoadRefusesNamesTheRepairFirst: the database is
+// committed at HEAD, but the tracked dump is one `load` refuses, as a
+// conflicted merge leaves it, so neither the refusal nor the digest says to
+// run the load before the file is repaired.
+func TestASafeLoadOfADumpLoadRefusesNamesTheRepairFirst(t *testing.T) {
+	inst := scratch.New(t)
+	inst.Init()
+	gitIn(t, inst.Dir, "add", "-A")
+	gitIn(t, inst.Dir, "commit", "--quiet", "-m", "tracker")
+	const dumpPath = ".selftracked/dump.sql"
+	committed, err := os.ReadFile(filepath.Join(inst.Dir, dumpPath))
+	require.NoError(t, err)
+	inst.WriteFile(dumpPath, string(committed)+"<<<<<<< ours\n")
+
+	diverged, ref := primeSafeLoad(t, inst)
+	require.True(t, diverged)
+	assert.Equal(t, "HEAD", ref, "the field names the ref whatever the tracked dump holds")
+	require.Equal(t, 2, inst.Run("load", "--force").Code, "the premise: load refuses this dump")
+
+	r := inst.Run("create", "--title", "blocked")
+	require.Equal(t, 1, r.Code)
+	for _, text := range []string{r.Stderr, inst.MustRun("prime").Stdout} {
+		assert.Contains(t, text, "committed at HEAD, but strk load would refuse the tracked dump as it stands")
+		assert.NotContains(t, text, "run it")
+	}
+
+	gitIn(t, inst.Dir, "checkout", "HEAD", "--", dumpPath)
+	inst.MustRun("load", "--force")
+	inst.MustRun("create", "--title", "after the repair")
+}
+
+// TestTheSafeLoadFindsHeadWithOneReflogEntry: a repository with a single
+// commit has no HEAD@{1}, and asking git for it must not cost the answer that
+// HEAD gives.
+func TestTheSafeLoadFindsHeadWithOneReflogEntry(t *testing.T) {
+	inst := scratch.New(t)
+	inst.Init()
+	// The scratch repository already has a commit; the tracker needs one whose
+	// only commit is its own.
+	require.NoError(t, os.RemoveAll(filepath.Join(inst.Dir, ".git")))
+	gitIn(t, inst.Dir, "init", "--quiet")
+	gitIn(t, inst.Dir, "add", "-A")
+	gitIn(t, inst.Dir, "-c", "user.email=scratch@example.invalid", "-c", "user.name=scratch",
+		"-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "only")
+	require.Len(t, strings.Split(gitIn(t, inst.Dir, "reflog"), "\n"), 1)
+
+	const dumpPath = ".selftracked/dump.sql"
+	committed, err := os.ReadFile(filepath.Join(inst.Dir, dumpPath))
+	require.NoError(t, err)
+	inst.WriteFile(dumpPath, string(committed)+"-- edited\n")
+
+	diverged, ref := primeSafeLoad(t, inst)
+	require.True(t, diverged)
+	assert.Equal(t, "HEAD", ref)
 }
 
 func TestADivergenceWithAnUncommittedWriteKeepsTheChoice(t *testing.T) {

@@ -17,6 +17,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/dump"
 	"github.com/Spoloborota/selftracked/internal/instance"
+	"github.com/Spoloborota/selftracked/internal/load"
 	"github.com/Spoloborota/selftracked/internal/ref"
 	"github.com/Spoloborota/selftracked/internal/rules"
 	"github.com/Spoloborota/selftracked/internal/schema"
@@ -65,6 +66,9 @@ type primeOutput struct {
 	// schema-migration-is-honest-and-self-describing).
 	dumpSince   string
 	dumpVersion int
+	// dumpLoadable is whether `load` would accept the tracked dump as it
+	// stands, read beside SafeLoad for the digest's sentence alone.
+	dumpLoadable bool
 }
 
 // activeEpic is one ACTIVE epic. criteria_unmet is a count, never criterion
@@ -595,6 +599,11 @@ func fillDivergence(ctx context.Context, db *sql.DB, out *primeOutput, _ int) er
 	if diverged && regen != nil && !out.DumpRequiresNewerBinary {
 		out.SafeLoad = safeLoadRef(ctx, regen)
 	}
+	if out.SafeLoad != "" {
+		// An unreadable dump gives no bytes, and the parser refuses those too.
+		tracked, _ := load.ReadDumpFile(filepath.Join(instanceDir, dumpFile))
+		out.dumpLoadable = loadAccepts(tracked)
+	}
 	return nil
 }
 
@@ -764,7 +773,8 @@ func printPrimeDigest(e *cli.Env, out *primeOutput) {
 // safe-load test settled it, else both recoveries and the selecting test.
 func printDivergence(e *cli.Env, out *primeOutput) {
 	if out.DumpDivergence && out.SafeLoad != "" {
-		_, _ = fmt.Fprintln(e.Stdout, "dump_divergence: "+safeLoadSentence(out.SafeLoad)+", then re-run strk prime")
+		_, _ = fmt.Fprintln(e.Stdout,
+			"dump_divergence: "+safeLoadSentence(out.SafeLoad, "re-run strk prime", out.dumpLoadable))
 		return
 	}
 	if out.DumpDivergence {

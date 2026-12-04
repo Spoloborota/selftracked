@@ -233,6 +233,29 @@ func TestGateMigratesABehindDatabase(t *testing.T) {
 	}
 }
 
+// TestGateRefusesRowsTheCurrentSchemaRefuses: a live database holding a value
+// the current schema's rules refuse is its own source instance, so the
+// refusal is coded, says the database is unchanged and names the release that
+// can still correct the row.
+func TestGateRefusesRowsTheCurrentSchemaRefuses(t *testing.T) {
+	inst := newInstance(t)
+	execOnDB(t, inst, `UPDATE meta SET value = '007' WHERE key = 'idle_days'`)
+	syntheticBump(t)
+
+	_, err := Gate(context.Background(), inst, Mode{Migrate: true})
+	if code, status := gateErrCode(t, err); code != "refused" || status != 2 {
+		t.Fatalf("code %q status %d, want refused 2", code, status)
+	}
+	for _, want := range []string{"the database is unchanged", "a strk release that compiles schema v" + cvs} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("the refusal lacks %q: %v", want, err)
+		}
+	}
+	if uv, err := readUserVersion(context.Background(), filepath.Join(inst, dbFile)); err != nil || uv != cv {
+		t.Fatalf("a refused migration changed the database: user_version %d (%v), want %d", uv, err, cv)
+	}
+}
+
 // TestGateRefusesAnOlderSchemaOutsideMigrate pins the refusal every verb
 // but migrate meets (amendment a-schema-bump-is-an-explicit-act): a
 // database behind the binary, and §8.4's branch-(5) state, are refused
@@ -259,6 +282,9 @@ func TestGateRefusesAnOlderSchemaOutsideMigrate(t *testing.T) {
 	_, err = Gate(context.Background(), inst, Mode{})
 	if code, _ := gateErrCode(t, err); code != codeNeedsMigration {
 		t.Fatalf("branch (5): code %q, want %q", code, codeNeedsMigration)
+	}
+	if !errors.As(err, &coded) || coded.Hint != "strk migrate" {
+		t.Fatalf("branch (5): the refusal must hint strk migrate: %+v", coded)
 	}
 	if got := firstLine(t, filepath.Join(inst, dumpFile)); got != before {
 		t.Fatalf("a refused gate re-dumped: %q", got)
@@ -295,6 +321,31 @@ func TestGateStaysDBSideWhenDiverged(t *testing.T) {
 	}
 	if uv != nv {
 		t.Fatalf("user_version = %d, want %d (migration itself must land)", uv, nv)
+	}
+}
+
+// TestGateStaysDBSideWhenTheDumpIsMissing: a missing tracked dump matches no
+// sidecar, so the migration stays in the database and writes no dump (§8.4).
+func TestGateStaysDBSideWhenTheDumpIsMissing(t *testing.T) {
+	inst := newInstance(t)
+	syntheticBump(t)
+	dumpPath := filepath.Join(inst, dumpFile)
+	if err := os.Remove(dumpPath); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := Gate(context.Background(), inst, Mode{Migrate: true})
+	if err != nil {
+		t.Fatalf("gate: %v", err)
+	}
+	if !res.Migrated || res.Redumped {
+		t.Fatalf("result = %+v, want a migration of the database only", res)
+	}
+	if _, err := os.Stat(dumpPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the migration wrote a dump where there was none (stat: %v)", err)
+	}
+	if uv, err := readUserVersion(context.Background(), filepath.Join(inst, dbFile)); err != nil || uv != nv {
+		t.Fatalf("user_version = %d (%v), want %d", uv, err, nv)
 	}
 }
 
@@ -341,8 +392,8 @@ func TestGateHealsBranchFiveResidue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("gate: %v", err)
 	}
-	if !res.Healed || res.To != nv || res.Migrated {
-		t.Fatalf("result = %+v, want Healed To=%d", res, nv)
+	if !res.Healed || res.From != cv || res.To != nv || res.Migrated {
+		t.Fatalf("result = %+v, want Healed From=%d To=%d", res, cv, nv)
 	}
 	if got := firstLine(t, filepath.Join(inst, dumpFile)); !strings.Contains(got, "schema_version="+nvs) {
 		t.Fatalf("dump header after heal: %q, want schema_version=%d", got, nv)
@@ -466,6 +517,31 @@ func TestGateCallsOnlyARegularFileEmpty(t *testing.T) {
 	}
 	if strings.Contains(coded.Message, "is empty (zero bytes)") {
 		t.Fatalf("a link to the null device was called an empty database: %q", coded.Message)
+	}
+}
+
+// TestGateKeepsTheDriverErrorForADamagedDatabase: a file that starts with
+// SQLite's header is a database even where its version cannot be read, so the
+// refusal is the driver's own error and never the one that calls the file no
+// database and names load --force over it.
+func TestGateKeepsTheDriverErrorForADamagedDatabase(t *testing.T) {
+	inst := newInstance(t)
+	const pageSize = 4096
+	damaged := sqliteMagic + strings.Repeat("\xff", pageSize-len(sqliteMagic))
+	if err := os.WriteFile(filepath.Join(inst, dbFile), []byte(damaged), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := Gate(context.Background(), inst, Mode{})
+	if err == nil {
+		t.Fatal("a damaged database passed the gate")
+	}
+	var coded *cli.CodedError
+	if errors.As(err, &coded) || strings.Contains(err.Error(), "is not a SQLite database") {
+		t.Fatalf("a file with SQLite's header was called no database: %v", err)
+	}
+	if !strings.HasPrefix(err.Error(), "migrate: user_version: ") {
+		t.Fatalf("err = %v, want the driver's error from the version read", err)
 	}
 }
 
@@ -664,7 +740,7 @@ func TestPrimeRefusesAndMigrateMigrates(t *testing.T) {
 	if code := cli.Run(reg, env, []string{"migrate", "--json"}); code != 0 {
 		t.Fatalf("a second migrate exited %d", code)
 	}
-	if !strings.Contains(stdout.String(), `"action":"none"`) {
+	if !strings.Contains(stdout.String(), fmt.Sprintf(`{"action":"none","from":%d,"to":%d}`, nv, nv)) {
 		t.Fatalf("a second migrate must report nothing to migrate: %s", stdout.String())
 	}
 }
@@ -1010,7 +1086,7 @@ func TestReportNamesEveryOutcome(t *testing.T) {
 	}{
 		{Result{Migrated: true, Redumped: true, From: 1, To: 2}, 2, "migrated", "migrated: schema v1→v2 — "},
 		{Result{Migrated: true, From: 1, To: 2}, 1, "migrated-database-only", "the database only"},
-		{Result{Healed: true, To: 2}, 2, "re-dumped", "re-dumped: schema v2 — "},
+		{Result{Healed: true, From: 1, To: 2}, 2, "re-dumped", "re-dumped: schema v2 — "},
 		{Result{}, currentVersion - 1, "none", "changed outside strk"},
 		{Result{}, currentVersion, "none", "nothing to migrate: the database is at schema"},
 	}
@@ -1018,6 +1094,9 @@ func TestReportNamesEveryOutcome(t *testing.T) {
 		out, line := report(c.res, c.headerV)
 		if out.Action != c.action || !strings.Contains(line, c.want) {
 			t.Errorf("report(%+v, %d) = %q %q, want %q containing %q", c.res, c.headerV, out.Action, line, c.action, c.want)
+		}
+		if out.From == 0 {
+			t.Errorf("report(%+v, %d) names no version it started from: %+v", c.res, c.headerV, out)
 		}
 	}
 }
