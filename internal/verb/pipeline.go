@@ -723,31 +723,37 @@ func branchGuarded(ctx context.Context, mutate func(tx *sql.Tx) ([]Event, error)
 }
 
 // onTrackerBranch asks git which branch HEAD is on and refuses unless it is
-// want. `git symbolic-ref --quiet` exits 1, printing nothing, exactly when
-// HEAD is detached; any other failure means git could not answer, which is
-// refused too — a guard that cannot read the branch does not let the write
-// through — under its own message.
+// want. `git symbolic-ref --quiet` exits 1, printing nothing on stdout or
+// stderr, exactly when HEAD is detached; any other failure, an exit 1 that
+// printed to stderr included, means git could not answer, which is refused
+// too — a guard that cannot read the branch does not let the write through —
+// under its own message. The branch names in the messages are clipped at
+// the longest identifier bound and escaped, not clipped at the argv echo's
+// 40: a name past 40 runes would otherwise print as a string that is not a
+// branch inside the command the message tells the reader to run.
 func onTrackerBranch(ctx context.Context, want string) error {
 	// Not --short: it answers `heads/<name>` when a tag shares the name.
 	out, err := exec.CommandContext(ctx, "git", "symbolic-ref", "--quiet", "HEAD").Output()
 	have := strings.TrimPrefix(strings.TrimSpace(string(out)), "refs/heads/")
+	shownWant := textrules.EscapeInvisible(textrules.Clip(want, textrules.RelpathMax))
+	shownHave := textrules.EscapeInvisible(textrules.Clip(have, textrules.RelpathMax))
 	var exit *exec.ExitError
 	switch {
-	case errors.As(err, &exit) && exit.ExitCode() == 1:
+	case errors.As(err, &exit) && exit.ExitCode() == 1 && len(exit.Stderr) == 0:
 		return refuse("wrong-branch",
 			"tracker writes are made on %s (tracker_branch) and HEAD is detached, as a rebase, a bisect "+
 				"or a checked-out commit leaves it; finish that and return to %s, or %s",
-			bounded(want), bounded(want), clearTheGuard)
+			shownWant, shownWant, clearTheGuard)
 	case err != nil:
 		return refuse("wrong-branch",
 			"tracker writes are made on %s (tracker_branch) and git could not name the current branch (%s); "+
 				"repair git, or %s",
-			bounded(want), branchReadFailure(err), clearTheGuard)
+			shownWant, branchReadFailure(err), clearTheGuard)
 	case have != want:
 		return refuse("wrong-branch",
 			"tracker writes are made on %s (tracker_branch), not on %s; check out %s, "+
 				"move the key with strk config set tracker_branch <branch>, or %s",
-			bounded(want), bounded(have), bounded(want), clearTheGuard)
+			shownWant, shownHave, shownWant, clearTheGuard)
 	}
 	return nil
 }
@@ -765,5 +771,5 @@ func branchReadFailure(err error) string {
 	case errors.As(err, &exit):
 		return fmt.Sprintf("git exited with status %d", exit.ExitCode())
 	}
-	return bounded(err.Error())
+	return "git could not be started"
 }

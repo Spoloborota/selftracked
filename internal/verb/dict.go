@@ -784,7 +784,7 @@ func configLS(e *cli.Env) error {
 			return printJSON(e, out)
 		}
 		for _, r := range out {
-			_, _ = fmt.Fprintf(e.Stdout, "%s = %s\n", r.Key, r.Value)
+			_, _ = fmt.Fprintf(e.Stdout, "%s = %s\n", r.Key, textrules.EscapeInvisible(r.Value))
 		}
 		return nil
 	})

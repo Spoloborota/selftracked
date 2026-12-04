@@ -63,7 +63,7 @@ var helpConfigSet = cli.Help{
 	Writes:  cli.WritesYes,
 	What:    "one meta row and one events row",
 	Args: []cli.Arg{
-		{Name: "<production_globs|...|adopt.hooks_mode>", Gloss: "the key to set; strk help refs lists every key"},
+		{Name: "<production_globs|...|tracker_branch>", Gloss: "the key to set; strk help refs lists every key"},
 		{Name: "VALUE", Gloss: "the value, held to that key's own vocabulary"},
 	},
 	Examples: []cli.Example{
