@@ -109,6 +109,25 @@ stdout 'criterion 1 already approved'
 expectexit 1 strk criteria edit app 1 --text '$ false'
 stderr '"code":"terminal"'
 
+# --- a row that committed is approved although the write's tail failed ---------
+# STATE.md cannot be written while a directory stands there: the verb exits 2,
+# but its row is stored, so the row's approval line is written all the same.
+expectexit 0 strk epic create tail --goal 'the tail can fail after the commit'
+exec mv .selftracked/STATE.md state-aside.md
+exec mkdir .selftracked/STATE.md
+expectexit 2 strk criteria add tail --text '$ true # tail fails on add'
+exec rmdir .selftracked/STATE.md
+grep '^6be0dc43b1c3f0b15355354b674f80443a91bb9291c3b0aa1e5a4d5b2beebaf3$' .git/selftracked/approved-criteria
+expectexit 0 strk criteria check tail
+stdout 'criterion 1: PASS'
+exec rm .selftracked/STATE.md
+exec mkdir .selftracked/STATE.md
+expectexit 2 strk criteria edit tail 1 --text '$ true # tail fails on edit'
+exec rmdir .selftracked/STATE.md
+grep '^4e2cee5b158d6faf80216677d8821abe380fe42f8663f96889312fce40b2a8cf$' .git/selftracked/approved-criteria
+expectexit 0 strk criteria check tail
+stdout 'criterion 1: PASS'
+
 # --- the record that cannot be used -------------------------------------------
 # A symbolic link where the record should be is `record`, exit 1, on every
 # door alike, and nothing is followed.
