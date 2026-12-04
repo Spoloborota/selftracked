@@ -25,6 +25,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Spoloborota/selftracked/internal/schema"
 	"github.com/Spoloborota/selftracked/test/expectfail"
 	"github.com/Spoloborota/selftracked/test/scratch"
 )
@@ -290,6 +291,64 @@ func TestLoadForceAnnouncesTheDiscardLast(t *testing.T) {
 			"discarding 2 local row(s) the tracked dump lacks or holds differently: tasks 1, events 1\n",
 			"the unsynced task and its events row are what the load discards")
 	})
+}
+
+// TestLoadForceRefusesALockedDatabase: a database another process holds
+// locked is not wreckage. What the load would discard cannot be counted, so
+// it is refused and the database, its unsynced task included, stays. The
+// case waits out the connection's five-second busy timeout.
+func TestLoadForceRefusesALockedDatabase(t *testing.T) {
+	inst := scratch.New(t)
+	inst.Init()
+	dumpPath := filepath.Join(inst.Dir, ".selftracked", "dump.sql")
+	dbPath := filepath.Join(inst.Dir, ".selftracked", "db.sqlite")
+	valid, err := os.ReadFile(dumpPath)
+	require.NoError(t, err)
+	inst.MustRun("create", "--title", "unsynced task")
+	require.NoError(t, os.WriteFile(dumpPath, valid, 0o600))
+	before, err := os.ReadFile(dbPath)
+	require.NoError(t, err)
+
+	db, err := schema.Open(dbPath)
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+	holder, err := db.Conn(t.Context())
+	require.NoError(t, err)
+	defer func() { _ = holder.Close() }()
+	_, err = holder.ExecContext(t.Context(), "BEGIN EXCLUSIVE")
+	require.NoError(t, err)
+	r := inst.Run("load", "--force")
+	_, err = holder.ExecContext(t.Context(), "ROLLBACK")
+	require.NoError(t, err)
+
+	require.Equal(t, 2, r.Code, "a locked database is an environment problem: %s", r.Stderr)
+	code, msg := errorMessage(t, lastLine(r.Stderr))
+	assert.Equal(t, "busy", code)
+	assert.Contains(t, msg, "cannot be counted")
+	assert.NotContains(t, r.Stderr, "resists inspection")
+
+	after, err := os.ReadFile(dbPath)
+	require.NoError(t, err)
+	assert.Equal(t, sha256.Sum256(before), sha256.Sum256(after), "the locked database was replaced")
+	left, err := filepath.Glob(dbPath + ".load-*")
+	require.NoError(t, err)
+	assert.Empty(t, left, "a temporary database was left behind")
+}
+
+// TestLoadRefusesAFileTooLargeToBeADump: the tracked dump may arrive with a
+// pull, so a file past the 256 MiB bound is refused by its size. The file is
+// sparse and costs no disk.
+func TestLoadRefusesAFileTooLargeToBeADump(t *testing.T) {
+	inst := scratch.New(t)
+	inst.Init()
+	const pastTheBound = 256<<20 + 1
+	require.NoError(t, os.Truncate(filepath.Join(inst.Dir, ".selftracked", "dump.sql"), pastTheBound))
+
+	r := inst.Run("load", "--force")
+	require.Equal(t, 2, r.Code, "a refused dump is §8.5's exit 2")
+	code, msg := errorMessage(t, lastLine(r.Stderr))
+	assert.Equal(t, "refused", code)
+	assert.Contains(t, msg, "larger than 256 MiB")
 }
 
 // bogusStatusDump rewrites the single `INSERT INTO tasks` statement's status

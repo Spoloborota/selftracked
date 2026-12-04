@@ -163,7 +163,8 @@ func requireMetaRows(ctx context.Context, conn *sql.Conn, d *Dump) error {
 		return fmt.Errorf("load: read meta: %w", err)
 	}
 	if version != strconv.Itoa(headerVersion) {
-		return fmt.Errorf("%w: header schema_version=%d but meta row says %s", ErrRefused, headerVersion, version)
+		return fmt.Errorf("%w: header schema_version=%d but meta row says %s",
+			ErrRefused, headerVersion, quoteClipped(version))
 	}
 	var one int
 	err = conn.QueryRowContext(ctx, `SELECT 1 FROM meta WHERE key = 'events_archived_through'`).Scan(&one)

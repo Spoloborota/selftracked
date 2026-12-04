@@ -395,6 +395,74 @@ func TestFreshCloneOfAnOlderDumpIsMigratedExplicitly(t *testing.T) {
 	requireHeaderAt(t, trackedDump, schema.Version)
 }
 
+// TestLoadOfAnOlderDumpKeepsThePendingSkipMarker: converting the marker
+// re-dumps, and only `migrate` may rewrite the tracked dump for a schema
+// (§8.6), so a load of an older dump leaves both as they are; the next write
+// verb converts the marker.
+func TestLoadOfAnOlderDumpKeepsThePendingSkipMarker(t *testing.T) {
+	old, _ := corpusPair(t, 3)
+	i := scratch.New(t)
+	i.Init()
+	trackedDump := filepath.Join(instanceDir, dumpFile)
+	marker := filepath.Join(instanceDir, "skip-pending")
+	require.NoError(t, os.WriteFile(trackedDump, []byte(old), 0o600))
+	i.MustRun("gate", "skip-mark")
+
+	i.MustRun("load", "--force")
+	got, err := os.ReadFile(trackedDump)
+	require.NoError(t, err)
+	require.Equal(t, old, string(got), "load rewrote the older tracked dump")
+	require.FileExists(t, marker, "load dropped the pending marker")
+
+	i.MustRun("migrate")
+	i.MustRun("create", "--title", "the next write")
+	require.NoFileExists(t, marker, "the next write left the marker pending")
+}
+
+// TestLoadForceCountsWhatAnOlderLocalDatabaseHolds: the discard count
+// compares rows of one schema version, so an older local database is
+// migrated before it is counted — one marked by an interrupted migration
+// included, whose user_version is negated.
+func TestLoadForceCountsWhatAnOlderLocalDatabaseHolds(t *testing.T) {
+	for _, version := range corpusVersions {
+		t.Run(versionName(version), func(t *testing.T) {
+			old, _ := corpusPair(t, version)
+			parsed, err := load.Parse([]byte(old))
+			require.NoError(t, err)
+			local := buildOldDatabase(t, parsed, version)
+
+			i := scratch.New(t)
+			i.Init()
+			dbPath := filepath.Join(i.Dir, instanceDir, "db.sqlite")
+			require.NoError(t, os.WriteFile(filepath.Join(instanceDir, dumpFile), []byte(old), 0o600))
+			// place makes local the instance's database, at userVersion.
+			place := func(userVersion int) {
+				require.NoError(t, os.Remove(dbPath))
+				_, err := local.ExecContext(t.Context(), fmt.Sprintf(
+					"PRAGMA application_id = %d; PRAGMA user_version = %d;", schema.ApplicationID, userVersion))
+				require.NoError(t, err)
+				_, err = local.ExecContext(t.Context(), `VACUUM INTO ?`, dbPath)
+				require.NoError(t, err)
+			}
+
+			place(version)
+			res := i.MustRun("load", "--force")
+			require.Contains(t, res.Stderr, "discarding nothing the tracked dump lacks")
+
+			_, err = local.ExecContext(t.Context(), `UPDATE tasks SET title = 'changed here' WHERE id = 1`)
+			require.NoError(t, err)
+			place(-version)
+			res = i.MustRun("load", "--force")
+			require.Contains(t, res.Stderr,
+				"discarding 1 local row(s) the tracked dump lacks or holds differently: tasks 1\n")
+
+			left, err := filepath.Glob(dbPath + ".*")
+			require.NoError(t, err)
+			require.Empty(t, left, "a temporary database was left behind")
+		})
+	}
+}
+
 // requireHeaderAt asserts the tracked dump's header names version v.
 func requireHeaderAt(t *testing.T, path string, v int) {
 	t.Helper()

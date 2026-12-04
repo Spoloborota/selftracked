@@ -124,6 +124,37 @@ var configValueDomains = map[string]struct {
 	configdomain.TrackerBranchKey: {configdomain.ValidBranchName, configdomain.BranchName},
 }
 
+// requireOwnMetaRows is §8.5 step 4's part (a) for a dump older than this
+// binary, read from the parsed rows: both required rows are present and
+// schema_version equals the header. requireMetaRows makes the same check on
+// the built database, where the migration has already pinned that row.
+func requireOwnMetaRows(d *Dump) error {
+	var version Literal
+	var hasVersion, hasBoundary bool
+	for _, ins := range d.Inserts {
+		if ins.Table != metaTable {
+			continue
+		}
+		switch ins.Values[0] {
+		case metaSchemaVersionKey:
+			version, hasVersion = ins.Values[1], true
+		case metaEventsBoundaryKey:
+			hasBoundary = true
+		}
+	}
+	if !hasVersion {
+		return fmt.Errorf("%w: meta lacks the schema_version row", ErrRefused)
+	}
+	if version != strconv.Itoa(d.Version) {
+		return fmt.Errorf("%w: header schema_version=%d but meta row says %s",
+			ErrRefused, d.Version, quoteClipped(version))
+	}
+	if !hasBoundary {
+		return fmt.Errorf("%w: meta lacks the events_archived_through row", ErrRefused)
+	}
+	return nil
+}
+
 // validateMeta is §8.5 step 4's parts (b) and (c): the closed key set and
 // the configuration values. It reads the PARSED dump rather than the built
 // database, so an untrusted key never reaches a table, and it is total over

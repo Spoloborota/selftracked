@@ -6,6 +6,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -475,12 +476,17 @@ func emitError(w io.Writer, code, message, hint string) {
 // function cannot marshal is a programmer error in the verb, and the §6.1
 // mapper classes it as infrastructure rather than letting the run exit 0
 // having printed nothing.
+//
+// `&`, `<` and `>` stand as themselves: the pre-commit hook cuts a ref name
+// out of this text, and an escaped one names no ref.
 func EmitJSON(e *Env, v any) error {
-	b, err := json.Marshal(v)
-	if err != nil {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil { // Encode ends the document with the line feed
 		return fmt.Errorf("encode: %w", err)
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "%s\n", b)
+	_, _ = e.Stdout.Write(b.Bytes())
 
 	return nil
 }

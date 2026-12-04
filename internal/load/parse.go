@@ -171,7 +171,7 @@ func headerVersion(fields []string) (int, error) {
 		if raw, found := strings.CutPrefix(f, "schema_version="); found {
 			v, err := strconv.Atoi(raw)
 			if err != nil || v < 1 {
-				return 0, fmt.Errorf("%w: unparseable schema_version %q", ErrRefused, raw)
+				return 0, fmt.Errorf("%w: unparseable schema_version %q", ErrRefused, clip(raw))
 			}
 			return v, nil
 		}
@@ -195,14 +195,14 @@ func parseInsert(line string, columns map[string]string) (Insert, error) {
 	}
 	wantCols, known := columns[table]
 	if !known {
-		return Insert{}, fmt.Errorf("%w: unknown table %q", ErrRefused, table)
+		return Insert{}, fmt.Errorf("%w: unknown table %q", ErrRefused, clip(table))
 	}
 	cols, rest, ok := strings.Cut(rest, ") VALUES (")
 	if !ok {
 		return Insert{}, errNotWhitelisted(line)
 	}
 	if cols != wantCols {
-		return Insert{}, fmt.Errorf("%w: column list %q is not the canonical %q", ErrRefused, cols, wantCols)
+		return Insert{}, fmt.Errorf("%w: column list %q is not the canonical %q", ErrRefused, clip(cols), wantCols)
 	}
 	body, ok := strings.CutSuffix(rest, ");")
 	if !ok {
@@ -304,12 +304,13 @@ func parseInteger(body string, i int) (Literal, int, error) {
 	// that also accepted 007 or -0 would admit a byte-shape the serializer
 	// can never produce, softening the byte-exact grammar (§8.5 step 2).
 	if !canonicalInteger(tok) {
-		return nil, 0, fmt.Errorf("%w: non-canonical integer literal %q", ErrRefused, tok)
+		return nil, 0, fmt.Errorf("%w: non-canonical integer literal %q", ErrRefused, clip(tok))
 	}
 	n, err := strconv.ParseInt(tok, 10, 64)
 	if err != nil {
-		//nolint:errorlint // family error is the %w; strconv detail is context
-		return nil, 0, fmt.Errorf("%w: integer literal %q: %v", ErrRefused, tok, err)
+		// strconv's own text repeats the token whole, so it is not echoed; a
+		// canonical token fails only by its size.
+		return nil, 0, fmt.Errorf("%w: integer literal %q does not fit 64 bits", ErrRefused, clip(tok))
 	}
 	return n, j, nil
 }

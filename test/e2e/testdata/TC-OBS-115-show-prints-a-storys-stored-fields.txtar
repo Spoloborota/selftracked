@@ -37,7 +37,7 @@ stdout '(?m)^  dod: go test \./\.\.\. && make gates\n  artifacts: run:report\.tx
 ! stdout '  consumes:'
 ! stdout '  produces:'
 expectexit 0 strk show 'epic:demo/S1' --json
-stdout '"dod":"go test \./\.\.\. \\u0026\\u0026 make gates"'
+stdout '"dod":"go test \./\.\.\. && make gates"'
 stdout '"artifacts":\["run:report\.txt \(output\)"\]'
 ! stdout '"consumes"'
 ! stdout '"produces"'

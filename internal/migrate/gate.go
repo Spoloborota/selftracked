@@ -9,15 +9,12 @@ package migrate
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"io"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"time"
-
-	sqlite "modernc.org/sqlite"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/derived"
@@ -443,7 +440,7 @@ func acquireExclusive(ctx context.Context, conn *sql.Conn) error {
 		if err == nil {
 			return nil
 		}
-		if !isBusy(err) {
+		if !load.IsBusy(err) {
 			return fmt.Errorf("migrate: acquire lock: %w", err)
 		}
 		// A failed BEGIN leaves no transaction; the ROLLBACK clears any
@@ -503,15 +500,6 @@ func redump(ctx context.Context, dir, dbPath string) error {
 	return writer.DumpAndSidecar(ctx, db)
 }
 
-func isBusy(err error) bool {
-	const primaryMask, busy, locked = 0xff, 5, 6
-	if se, ok := errors.AsType[*sqlite.Error](err); ok {
-		c := se.Code() & primaryMask
-		return c == busy || c == locked
-	}
-	return false
-}
-
 func readUserVersion(ctx context.Context, dbPath string) (int, error) {
 	db, err := schema.OpenRead(dbPath)
 	if err != nil {
@@ -535,9 +523,10 @@ func connUserVersion(ctx context.Context, conn *sql.Conn) (int, error) {
 
 // sidecarMatchesTracked is §8.4's first arm: the tracked dump hashes to
 // the sidecar's record. Missing either file counts as NOT matching — the
-// divergent-by-default posture (§8.4).
+// divergent-by-default posture (§8.4) — and so does a file too large to be
+// a tracked dump.
 func sidecarMatchesTracked(dir string) bool {
-	tracked, err := os.ReadFile(filepath.Join(dir, dumpFile)) //nolint:gosec // fixed .selftracked path
+	tracked, err := load.ReadDumpFile(filepath.Join(dir, dumpFile))
 	if err != nil {
 		return false
 	}

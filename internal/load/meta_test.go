@@ -9,11 +9,15 @@ package load_test
 
 import (
 	"context"
+	"fmt"
+	"io"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
+	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/load"
 	"github.com/Spoloborota/selftracked/internal/schema"
 )
@@ -124,6 +128,95 @@ func TestMetaDoorRefusesKeysOutsideTheClosedSet(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			wantRefused(t, withMetaRow(goodDump(t), tc.key, tc.value), tc.want)
+		})
+	}
+}
+
+// olderDump frames meta rows, each a key and a value, as a dump of an older
+// schema version: that version's header, its frozen DDL, then the rows.
+func olderDump(version int, rows ...[2]string) []byte {
+	var b strings.Builder
+	fmt.Fprintf(&b, "-- selftracked dump schema_version=%d tasks=0 artifacts=0", version)
+	if version > 1 {
+		b.WriteString(" body_sha256=") // restamped fills it; v1's header has none
+	}
+	b.WriteString("\n" + load.Steps[version].DDL)
+	for _, row := range rows {
+		b.WriteString(metaLinePrefix + sqlQuote(row[0]) + ", " + sqlQuote(row[1]) + ");\n")
+	}
+
+	return []byte(restamped(b.String()))
+}
+
+// TestMetaDoorJudgesAV3DumpByItsOwnKeySet drives the key-set selection at
+// the v3/v4 boundary: tracker_branch arrived with v4, so a v3 dump carrying
+// it is refused, by the set its own version admits.
+func TestMetaDoorJudgesAV3DumpByItsOwnKeySet(t *testing.T) {
+	t.Parallel()
+
+	d, err := load.Parse(olderDump(3,
+		[2]string{"events_archived_through", "0"},
+		[2]string{"schema_version", "3"},
+		[2]string{"tracker_branch", "main"}))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	err = load.ValidateMeta(d)
+	if err == nil {
+		t.Fatal("a v3 dump carrying tracker_branch was admitted")
+	}
+	if want := `meta key "tracker_branch" is outside the closed schema-v3 set`; !strings.Contains(err.Error(), want) {
+		t.Fatalf("refused with %q; want substring %q", err, want)
+	}
+}
+
+// TestAnOlderDumpMustCarryItsOwnRequiredRows is step 4 (a) for a dump older
+// than the binary: the migration pins the schema_version row, so a missing
+// or wrong one must be refused before it runs. It drives the door the verbs
+// share, which resolves `.selftracked` in the working directory, so it does
+// not run parallel.
+func TestAnOlderDumpMustCarryItsOwnRequiredRows(t *testing.T) {
+	boundary := [2]string{"events_archived_through", "0"}
+	for _, tc := range []struct {
+		name string
+		rows [][2]string
+		want string
+	}{
+		{"sound", [][2]string{boundary, {"schema_version", "1"}}, ""},
+		{
+			"schema_version disagrees with the header",
+			[][2]string{boundary, {"schema_version", "7"}},
+			`header schema_version=1 but meta row says "7"`,
+		},
+		{"no schema_version", [][2]string{boundary}, "meta lacks the schema_version row"},
+		{
+			"no events_archived_through",
+			[][2]string{{"schema_version", "1"}},
+			"meta lacks the events_archived_through row",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			if err := os.Mkdir(".selftracked", 0o750); err != nil {
+				t.Fatal(err)
+			}
+			rows := append([][2]string{
+				{"idle_days", "14"}, {"prime_cap", "20"}, {"production_globs", ""},
+			}, tc.rows...)
+			if err := os.WriteFile(filepath.Join(".selftracked", "dump.sql"), olderDump(1, rows...), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			err := load.BuildFromTracked(&cli.Env{Stdout: io.Discard, Stderr: io.Discard})
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("the sound v1 dump was refused: %v", err)
+				}
+
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v; want a refusal containing %q", err, tc.want)
+			}
 		})
 	}
 }

@@ -5,6 +5,7 @@ package load_test
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -114,6 +115,51 @@ func buildFrom(t *testing.T, text []byte) *sql.DB {
 	return db
 }
 
+// TestRefusalsBoundTheDumpTextTheyEcho: a refusal names the dump text it
+// refuses and never pastes it whole, at every place that echoes one (§8.5).
+func TestRefusalsBoundTheDumpTextTheyEcho(t *testing.T) {
+	t.Parallel()
+
+	const (
+		size    = 5000
+		maxEcho = 512
+		link    = "INSERT INTO task_links (from_task, to_task, type, note) VALUES (%s, 1, 'relates', '');\n"
+		version = "INSERT INTO meta (key, value) VALUES ('schema_version', '%s');\n"
+	)
+	text := string(goodDump(t))
+	letters, digits := strings.Repeat("z", size), strings.Repeat("1", size)
+	for _, tc := range []struct{ name, text, want string }{
+		{
+			"header version",
+			strings.Replace(text, "schema_version="+extCur+" ", "schema_version="+letters+" ", 1),
+			"unparseable schema_version",
+		},
+		{"table", text + "INSERT INTO " + letters + " (a) VALUES (1);\n", "unknown table"},
+		{"column list", text + "INSERT INTO meta (" + letters + ") VALUES (1);\n", "column list"},
+		{"integer", text + fmt.Sprintf(link, digits), "integer literal"},
+		{"non-canonical integer", text + fmt.Sprintf(link, "0"+digits), "non-canonical integer literal"},
+		{
+			"meta version",
+			strings.Replace(text, fmt.Sprintf(version, extCur), fmt.Sprintf(version, letters), 1),
+			"meta row says",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			d, err := load.Parse([]byte(restamped(tc.text)))
+			if err == nil {
+				_, err = load.Build(t.Context(), t.TempDir(), d)
+			}
+			if !errors.Is(err, load.ErrRefused) || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v; want a refusal containing %q", err, tc.want)
+			}
+			if n := len(err.Error()); n > maxEcho {
+				t.Fatalf("the refusal is %d bytes; the echo is not bounded", n)
+			}
+		})
+	}
+}
+
 func TestLoad(t *testing.T) {
 	t.Parallel()
 
@@ -183,7 +229,7 @@ func TestLoad(t *testing.T) {
 		if mismatched == text {
 			t.Fatal("meta row not found to tamper")
 		}
-		wantRefused(t, []byte(restamped(mismatched)), fmt.Sprintf("meta row says %d", extNext))
+		wantRefused(t, []byte(restamped(mismatched)), fmt.Sprintf("meta row says %q", strconv.Itoa(extNext)))
 	})
 
 	t.Run("missing-required-meta-row-refused", func(t *testing.T) {

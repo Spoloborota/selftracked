@@ -2,12 +2,16 @@ package load
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+
+	sqlite "modernc.org/sqlite"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/derived"
@@ -110,7 +114,7 @@ func run(e *cli.Env, force bool, convert Converter) error {
 	// It used to be printed at the top: a dump that a gate then refused left
 	// the sentence standing over a database that was never touched, so the
 	// one message the operator had said the opposite of what happened.
-	parsed, err := parseAndMigrate(e, text)
+	parsed, dumpVersion, err := parseAndMigrate(e, text)
 	if err != nil {
 		return err
 	}
@@ -121,13 +125,18 @@ func run(e *cli.Env, force bool, convert Converter) error {
 	// is "what runs after a divergence", and INV-277 names it as the marker
 	// converter alongside the next write verb. The conversion re-dumps, so
 	// the freshly loaded state gains one local unsynced event — exactly the
-	// skip that had not yet reached the tracked history. The converter is
-	// handed in by the composition root: the marker's own unit is
-	// internal/skipmarker, but the conversion writes an events row through
-	// the write pipeline, which lives in internal/verb — a package the
-	// loader must not depend on (it is what `load` rebuilds for).
-	if err := convert(ctx); err != nil {
-		return fmt.Errorf("load: %w", err)
+	// skip that had not yet reached the tracked history. That re-dump is
+	// also why a load of an OLDER dump leaves the marker pending: it would
+	// rewrite the tracked dump at the current schema, which only `migrate`
+	// may do (§8.6), so the next write verb, the other converter, converts
+	// it. The converter is handed in by the composition root: the marker's
+	// own unit is internal/skipmarker, but the conversion writes an events
+	// row through the write pipeline, which lives in internal/verb — a
+	// package the loader must not depend on (it is what `load` rebuilds for).
+	if dumpVersion == current {
+		if err := convert(ctx); err != nil {
+			return fmt.Errorf("load: %w", err)
+		}
 	}
 	if e.JSON {
 		return cli.EmitJSON(e, map[string]any{ //nolint:wrapcheck // the encoder's prose is the contract
@@ -188,11 +197,47 @@ func land(
 	return nil
 }
 
+// maxDumpBytes bounds what ReadDumpFile reads: 256 MiB.
+const maxDumpBytes = 256 << 20
+
+// errDumpTooLarge is the refusal of a file past that bound.
+var errDumpTooLarge = fmt.Errorf("%w: the file is larger than 256 MiB, which no tracked dump is", ErrRefused)
+
+// ReadDumpFile reads a tracked dump whole, refusing one past maxDumpBytes:
+// the file may arrive with a pull, and memory must not scale with what it
+// claims to be. A regular file is refused by its size, unread; any other
+// kind, which reports no size, is read up to the bound.
+func ReadDumpFile(path string) ([]byte, error) {
+	f, err := os.Open(path) //nolint:gosec // the fixed tracked-dump path inside .selftracked, not user input
+	if err != nil {
+		return nil, fmt.Errorf("open the tracked dump: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("stat the tracked dump: %w", err)
+	}
+	if info.Mode().IsRegular() && info.Size() > maxDumpBytes {
+		return nil, errDumpTooLarge
+	}
+	text, err := io.ReadAll(io.LimitReader(f, maxDumpBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("read the tracked dump: %w", err)
+	}
+	if len(text) > maxDumpBytes {
+		return nil, errDumpTooLarge
+	}
+	return text, nil
+}
+
 // readTrackedDump reads the tracked dump, or gives §6.1's resolution
-// refusal when there is none to load.
+// refusal when there is none to load, or §8.5's when the file is too large
+// to be one.
 func readTrackedDump(dumpPath string) ([]byte, error) {
-	//nolint:gosec // the fixed tracked-dump path inside .selftracked, not user input
-	text, err := os.ReadFile(dumpPath)
+	text, err := ReadDumpFile(dumpPath)
+	if errors.Is(err, ErrRefused) {
+		return nil, classifyRefusal(err)
+	}
 	if err != nil {
 		const refusal = 1
 
@@ -225,28 +270,34 @@ func refuseUnforcedReplace(dbPath string, exists, force bool) error {
 // builds at the current version. The tracked dump file is deliberately
 // NOT rewritten here — load's sidecar records the bytes it loaded, which
 // leaves exactly the §8.4 branch-(5) state, which every verb but
-// `migrate` refuses until `migrate` re-dumps.
-func parseAndMigrate(e *cli.Env, text []byte) (*Dump, error) {
+// `migrate` refuses until `migrate` re-dumps. The second result is the
+// version the tracked dump itself declares.
+func parseAndMigrate(e *cli.Env, text []byte) (*Dump, int, error) {
 	parsed, err := Parse(text)
 	if err != nil {
-		return nil, classifyRefusal(err)
-	}
-	if parsed.Version >= current {
-		return parsed, nil
-	}
-	// §8.5 step 4 (b)/(c) is keyed by the dump's OWN declared version, and
-	// the build below sees only the MIGRATED dump, whose version — and
-	// therefore whose closed key set — is the destination's. Checking here
-	// as well is what keeps an old dump judged by the set its own version
-	// admitted: a v1 dump carrying an `adopt.*` row is refused exactly as it
-	// was before v2 existed, instead of being laundered lawful by transit.
-	if err := validateMeta(parsed); err != nil {
-		return nil, classifyRefusal(err)
+		return nil, 0, classifyRefusal(err)
 	}
 	from := parsed.Version
+	if from >= current {
+		return parsed, from, nil
+	}
+	// §8.5 step 4 is keyed by the dump's OWN declared version, and the build
+	// below sees only the MIGRATED dump, whose version — and therefore whose
+	// schema_version row and closed key set — is the destination's. Checking
+	// here as well is what keeps an old dump judged by its own version: one
+	// whose schema_version row is missing or wrong is refused before the
+	// migration pins that row, and a v1 dump carrying an `adopt.*` row is
+	// refused exactly as it was before v2 existed, instead of being
+	// laundered lawful by transit.
+	if err := requireOwnMetaRows(parsed); err != nil {
+		return nil, 0, classifyRefusal(err)
+	}
+	if err := validateMeta(parsed); err != nil {
+		return nil, 0, classifyRefusal(err)
+	}
 	parsed, err = MigrateCorpus(CorpusFromDump(parsed), from, current, dump.TableOrder())
 	if err != nil {
-		return nil, classifyRefusal(err)
+		return nil, 0, classifyRefusal(err)
 	}
 	// The database is built at the current version and the tracked dump
 	// stays as committed: only `migrate` rewrites it, and every other verb
@@ -255,7 +306,7 @@ func parseAndMigrate(e *cli.Env, text []byte) (*Dump, error) {
 	_, _ = fmt.Fprintf(e.Stderr,
 		"strk: built the database at schema v%d from the v%d tracked dump — strk migrate re-dumps the dump at v%d\n",
 		current, from, current)
-	return parsed, nil
+	return parsed, from, nil
 }
 
 // BuildFromTracked is `migrate`'s source where there is no database: the
@@ -269,7 +320,7 @@ func BuildFromTracked(e *cli.Env) error {
 	if err != nil {
 		return err
 	}
-	parsed, err := parseAndMigrate(e, text)
+	parsed, _, err := parseAndMigrate(e, text)
 	if err != nil {
 		return err
 	}
@@ -313,7 +364,8 @@ func classifyRefusal(err error) error {
 // about which way to choose; the delta is what exists nowhere else. Both
 // sides are compared as their dump serializations — one line per row, the
 // same writer for both — so a row changed locally counts as one the
-// tracked dump lacks.
+// tracked dump lacks. A locked database is no wreckage: its rows cannot be
+// counted now, so the load is refused instead of replacing it uncounted.
 func printDiscardSummary(ctx context.Context, e *cli.Env, dbPath, built string) error {
 	db, err := schema.OpenRead(dbPath)
 	if err != nil {
@@ -322,8 +374,18 @@ func printDiscardSummary(ctx context.Context, e *cli.Env, dbPath, built string) 
 		_, _ = fmt.Fprintln(e.Stderr, "replacing an unreadable local database")
 		return nil //nolint:nilerr // wreckage is announced, not refused: --force exists to replace it
 	}
-	local, err := dump.Serialize(ctx, db)
+	local, err := serializeLocal(ctx, db, filepath.Dir(dbPath))
 	_ = db.Close()
+	if IsBusy(err) {
+		const infra = 2
+
+		return &cli.CodedError{
+			Code: "busy",
+			Message: "the database is locked by another process, so what load --force would discard " +
+				"cannot be counted — retry when it has finished",
+			Status: infra,
+		}
+	}
 	if err != nil {
 		_, _ = fmt.Fprintln(e.Stderr, "replacing a local database that resists inspection")
 		return nil //nolint:nilerr // as above
@@ -334,6 +396,71 @@ func printDiscardSummary(ctx context.Context, e *cli.Env, dbPath, built string) 
 	}
 	_, _ = fmt.Fprintln(e.Stderr, discardLine(rowsOnlyIn(local, incoming)))
 	return nil
+}
+
+// IsBusy reports whether err is SQLite's refusal of a database another
+// connection holds locked.
+func IsBusy(err error) bool {
+	const primaryMask, busy, locked = 0xff, 5, 6
+	if se, ok := errors.AsType[*sqlite.Error](err); ok {
+		c := se.Code() & primaryMask
+		return c == busy || c == locked
+	}
+	return false
+}
+
+// serializeLocal is the local database's dump serialization at the current
+// schema version. An older database is migrated into a temporary one in dir
+// and serialized from there, so the count compares rows of one version; the
+// local file itself is only read.
+func serializeLocal(ctx context.Context, db *sql.DB, dir string) ([]byte, error) {
+	tx, err := schema.BeginRead(ctx, db)
+	if err != nil {
+		return nil, fmt.Errorf("read the local database: %w", err)
+	}
+	text, migrated, err := readLocal(ctx, tx)
+	// The read pass is over, so the SHARED lock goes back before the build.
+	_ = tx.Rollback()
+	if err != nil || migrated == nil {
+		return text, err
+	}
+	path, err := Build(ctx, dir, migrated)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = os.Remove(path) }()
+
+	return serializeAt(ctx, path)
+}
+
+// readLocal reads the local database inside the caller's read transaction,
+// so the pass sees one instant (§3.1). For an older version Steps holds it
+// returns the rows migrated to the current version, for any other the
+// serialization. An interrupted migration leaves the version negated, so
+// the sign is dropped.
+func readLocal(ctx context.Context, tx *sql.Tx) ([]byte, *Dump, error) {
+	var version int
+	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		return nil, nil, fmt.Errorf("read the local user_version: %w", err)
+	}
+	version = max(version, -version)
+	step, known := Steps[version]
+	if !known || version >= current {
+		text, err := dump.Serialize(ctx, tx)
+		if err != nil {
+			return nil, nil, fmt.Errorf("read the local database: %w", err)
+		}
+		return text, nil, nil
+	}
+	corpus, err := HydrateCorpus(ctx, tx, step.Tables)
+	if err != nil {
+		return nil, nil, err
+	}
+	migrated, err := MigrateCorpus(corpus, version, current, dump.TableOrder())
+	if err != nil {
+		return nil, nil, err
+	}
+	return nil, migrated, nil
 }
 
 // serializeAt is the dump serialization of the database at path, read
