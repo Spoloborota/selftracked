@@ -151,3 +151,50 @@ func TestTrackerBranchValueIsABranchName(t *testing.T) {
 		runVerb(t, "config", "set", "tracker_branch", good)
 	}
 }
+
+// The branch names the guard compares and prints are read and printed whole
+// (amendment `schema-version-4`, task #494): a name past the argv echo's 40
+// runes inside the `check out` repair, a name ending in a no-break space beside
+// the same name without it, and a name holding an invisible rune, which reaches
+// the message as its escape and never as the rune. Each name has an instance of
+// its own, and the refusal is read on both sides of the key.
+func TestTrackerBranchNamesAreReadAndPrintedWhole(t *testing.T) {
+	long := strings.Repeat("b", 70)
+	noBreakSpace := "main" + string(rune(0xA0))
+	zeroWidthSpace := string(rune(0x200B))
+	invisible := "side" + zeroWidthSpace + "branch"
+	for _, c := range []struct{ name, branch, shown, home string }{
+		{"a long name", long, long, ""},
+		{"a no-break space", noBreakSpace, noBreakSpace, "main"},
+		{"an invisible rune", invisible, "side" + `\u{200B}` + "branch", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := homeInstance(t)
+			if c.home != "" {
+				git(t, dir, "branch", "-M", c.home)
+			}
+			home := currentBranch(t, dir)
+			git(t, dir, "checkout", "-q", "-b", c.branch)
+			runVerb(t, "config", "set", "tracker_branch", c.branch)
+			runVerb(t, verbCreate, "--title", "on the named branch", "--status", "OPEN")
+
+			// Off the named branch, the key names it whole in both places.
+			git(t, dir, "checkout", "-q", home)
+			code, errCode, msg := runVerbRefused(t, verbCreate, "--title", "off it", "--status", "OPEN")
+			if code != 1 || errCode != "wrong-branch" || !strings.Contains(msg, "made on "+c.shown+" (tracker_branch)") ||
+				!strings.Contains(msg, "check out "+c.shown+",") || strings.Contains(msg, zeroWidthSpace) {
+				t.Errorf("on %q with the key at %q: exit %d, code %q, message %q", home, c.shown, code, errCode, msg)
+			}
+
+			// With the key on the first branch and HEAD on the named one, the
+			// name git answers is compared whole and printed whole.
+			runVerb(t, "config", "set", "tracker_branch", home)
+			git(t, dir, "checkout", "-q", c.branch)
+			code, errCode, msg = runVerbRefused(t, verbCreate, "--title", "off it again", "--status", "OPEN")
+			if code != 1 || errCode != "wrong-branch" || !strings.Contains(msg, "not on "+c.shown+";") ||
+				strings.Contains(msg, zeroWidthSpace) {
+				t.Errorf("on %q with the key at %q: exit %d, code %q, message %q", c.shown, home, code, errCode, msg)
+			}
+		})
+	}
+}

@@ -144,6 +144,16 @@ func escRegen(t *testing.T, inst string) {
 func escRun(t *testing.T, argv ...string) string {
 	t.Helper()
 
+	out, _ := escRunBoth(t, argv...)
+
+	return out
+}
+
+// escRunBoth is escRun returning stdout and stderr both, for a verb whose
+// stderr carries a sink of its own.
+func escRunBoth(t *testing.T, argv ...string) (string, string) {
+	t.Helper()
+
 	reg := &cli.Registry{}
 	for _, v := range verb.Verbs() {
 		if err := reg.Register(v); err != nil {
@@ -155,7 +165,7 @@ func escRun(t *testing.T, argv ...string) string {
 		t.Fatalf("%v exited %d: %s", argv, code, errOut.String())
 	}
 
-	return out.String()
+	return out.String(), errOut.String()
 }
 
 // escWants asserts every wanted substring is present in the render.
@@ -341,6 +351,143 @@ func TestShowEscapesAStoryIdentifier(t *testing.T) {
 	got = escRun(t, argv...)
 	escWants(t, argv, got, `linked: epic:`+escEpic+`/S1\u{1B}[31m:grounding`)
 	escNoRaw(t, argv, got)
+}
+
+// TestStoredIdentifiersAndTimesAreEscaped is the sinks no test above reaches:
+// the epic slug, the parked reason, a story id, an event time, a worklog date,
+// a dictionary class and root, an artifact relpath and the tracker_branch
+// value. No write door admits a control byte into any of them, so each is
+// planted by raw SQL with every other stored value lawful, and each printed
+// line has its own wanted substring: one escape dropped from the program fails
+// here by name. The ready line needs an epic that is not ACTIVE, so it is read
+// from a second tracker.
+func TestStoredIdentifiersAndTimesAreEscaped(t *testing.T) {
+	slug := "zz-slug" + escControl + "e"
+	shownSlug := "zz-slug" + `\u{1B}` + "e"
+	sid := "S2" + escControl + "[32m"
+	shownSID := "S2" + `\u{1B}` + "[32m"
+	parked := "later" + escControl + "p"
+	shownParked := "later" + `\u{1B}` + "p"
+	at := "2026-01-03T00:00:00Z" + escControl
+	shownAt := "2026-01-03T00:00:00Z" + `\u{1B}`
+	date := "2026-01-04" + escControl
+	shownDate := "2026-01-04" + `\u{1B}`
+	class := "zzclass" + escControl + "c"
+	shownClass := "zzclass" + `\u{1B}` + "c"
+	root := "work/zz" + escControl + "r"
+	shownRoot := "work/zz" + `\u{1B}` + "r"
+	relpath := "zz" + escControl + "-art.md"
+	shownRelpath := "zz" + `\u{1B}` + "-art.md"
+	branch := "zz" + escControl + "br"
+	shownBranch := "zz" + `\u{1B}` + "br"
+
+	active := []string{
+		`INSERT INTO path_dictionary (class, scope, root, ephemeral) VALUES ` +
+			`('` + class + `', '', '` + root + `', 1)`,
+		`INSERT INTO epics (slug, goal, status, created_at) VALUES ` +
+			`('` + slug + `', 'a lawful goal', 'ACTIVE', '2026-01-02T00:00:00Z')`,
+		`INSERT INTO stories (epic, id, title, status) VALUES ` +
+			`('` + slug + `', 'S1', 'a lawful story', 'PLANNED'), ` +
+			`('` + slug + `', '` + sid + `', 'the ready story', 'READY')`,
+		`INSERT INTO worklog (epic, seq, story, date, state) VALUES ` +
+			`('` + slug + `', 1, 'S1', '` + date + `', 'IN-PROGRESS')`,
+		`INSERT INTO tasks (id, title, status, parked, epic, created_at, updated_at) VALUES ` +
+			`(1, 'a lawful title', 'OPEN', '` + parked + `', '` + slug + `', ` +
+			`'2026-01-02T00:00:00Z', '2026-01-02T00:00:00Z')`,
+		`INSERT INTO artifacts (class, scope, relpath) VALUES ('` + class + `', '', '` + relpath + `')`,
+		`INSERT INTO task_artifacts (task, artifact, role) VALUES (1, 1, 'evidence')`,
+		`INSERT INTO events (at, entity, event, detail) VALUES ` +
+			`('` + at + `', '#1', 'create', 'a lawful detail')`,
+		`UPDATE meta SET value = '` + branch + `' WHERE key = 'tracker_branch'`,
+	}
+	escTracker(t, active...)
+
+	// The task's epic token and its parked reason.
+	argv := []string{"show", "#1"}
+	got := escRun(t, argv...)
+	escWants(t, argv, got,
+		` epic:`+shownSlug,
+		` parked:`+shownParked)
+	escNoRaw(t, argv, got)
+
+	// The epic headline, through both verbs that print it.
+	for _, a := range [][]string{{"show", "epic:" + slug}, {"epic", "show", slug}} {
+		got = escRun(t, a...)
+		escWants(t, a, got, `epic:`+shownSlug+` [ACTIVE] a lawful goal`)
+		escNoRaw(t, a, got)
+	}
+
+	// The story reference carries the hostile slug; the episode its date.
+	argv = []string{"show", "epic:" + slug + "/S1"}
+	got = escRun(t, argv...)
+	escWants(t, argv, got,
+		`epic:`+shownSlug+`/S1 [PLANNED] a lawful story`,
+		`1 `+shownDate+` IN-PROGRESS`)
+	escNoRaw(t, argv, got)
+
+	// The artifact reference, the first line of its reverse lookup.
+	argv = []string{"show", class + ":" + relpath}
+	got = escRun(t, argv...)
+	escWants(t, argv, got, shownClass+":"+shownRelpath+"\n  linked: #1:evidence")
+	escNoRaw(t, argv, got)
+
+	// The id after "next:" and the slug of the prime digest.
+	argv = []string{"prime"}
+	got = escRun(t, argv...)
+	escWants(t, argv, got,
+		`  `+shownSlug+` — a lawful goal`,
+		` → next: `+shownSID+` [READY]`)
+	escNoRaw(t, argv, got)
+
+	// The event's time.
+	argv = []string{"log", "#1"}
+	got = escRun(t, argv...)
+	escWants(t, argv, got, shownAt+` create a lawful detail`)
+	escNoRaw(t, argv, got)
+
+	// The dictionary row's token and root.
+	argv = []string{"paths", "ls"}
+	got = escRun(t, argv...)
+	escWants(t, argv, got, shownClass+` -> `+shownRoot+` (ephemeral)`)
+	escNoRaw(t, argv, got)
+
+	// The configuration value.
+	argv = []string{"config", "ls"}
+	got = escRun(t, argv...)
+	escWants(t, argv, got, `tracker_branch = `+shownBranch)
+	escNoRaw(t, argv, got)
+
+	// A ready task of an epic that is not ACTIVE names it.
+	backlog := []string{
+		`INSERT INTO epics (slug, goal, status, created_at) VALUES ` +
+			`('` + slug + `', 'a lawful goal', 'BACKLOG', '2026-01-02T00:00:00Z')`,
+		`INSERT INTO tasks (id, title, status, epic, created_at, updated_at) VALUES ` +
+			`(1, 'a lawful title', 'OPEN', '` + slug + `', ` +
+			`'2026-01-02T00:00:00Z', '2026-01-02T00:00:00Z')`,
+	}
+	escTracker(t, backlog...)
+	argv = []string{"ready"}
+	got = escRun(t, argv...)
+	escWants(t, argv, got, `#1 a lawful title [OPEN] — epic `+shownSlug+` is BACKLOG`)
+	escNoRaw(t, argv, got)
+}
+
+// TestPathsMoveEscapesTheOldRoot is the two lines of `paths move` that name
+// the root the row held before the move: the note on stderr and the result on
+// stdout. The class is lawful, since the verb's own door refuses a control byte
+// in it, and the stored root carries one, planted by raw SQL.
+func TestPathsMoveEscapesTheOldRoot(t *testing.T) {
+	row := `INSERT INTO path_dictionary (class, scope, root, ephemeral) VALUES ` +
+		`('` + escClass + `', '', 'work/zz` + escControl + `old', 1)`
+	escTracker(t, row)
+
+	argv := []string{"paths", "move", escClass, "work/elsewhere"}
+	out, errOut := escRunBoth(t, argv...)
+	shown := "work/zz" + `\u{1B}` + "old"
+	escWants(t, argv, out, escClass+": "+shown+" -> work/elsewhere")
+	escWants(t, argv, errOut, "note: files stayed at "+shown+";")
+	escNoRaw(t, argv, out)
+	escNoRaw(t, argv, errOut)
 }
 
 // TestLogEscapesTheEventDetail (TC-EVENT-50) is site 11.

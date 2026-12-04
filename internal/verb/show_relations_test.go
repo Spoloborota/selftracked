@@ -76,3 +76,50 @@ func TestShowPrintsTheRelations(t *testing.T) {
 		t.Errorf("a task with no edge carries relations []: %s", out)
 	}
 }
+
+// A `relates` edge recorded from both ends is one relation to a reader: `show`
+// and `rel tree` each list it once, from either end of it, in the text and in
+// `--json`. The two stored rows differ only in direction, so a listing that
+// does not merge them prints the one relation twice.
+func TestARelationRecordedFromBothEndsIsListedOnce(t *testing.T) {
+	homeInstance(t)
+	runVerb(t, verbCreate, "--title", "a", "--status", "OPEN")
+	runVerb(t, verbCreate, "--title", "b", "--status", "OPEN")
+	runVerb(t, "rel", "add", "1", "relates", "2")
+	runVerb(t, "rel", "add", "2", "relates", "1")
+
+	for _, argv := range [][]string{{"show", "1"}, {"show", "2"}, {"rel", "tree", "1"}, {"rel", "tree", "2"}} {
+		page := fmt.Sprint(runVerbEnv(t, argv...).Stdout)
+		lines := 0
+		for line := range strings.SplitSeq(page, "\n") {
+			if strings.Contains(line, relRelates) {
+				lines++
+			}
+		}
+		if lines != 1 {
+			t.Errorf("%v prints %d lines with %s, want 1:\n%s", argv, lines, relRelates, page)
+		}
+	}
+
+	var shown struct {
+		Relations []relation `json:"relations"`
+	}
+	showJSON := fmt.Sprint(runVerbEnv(t, "show", "1", "--json").Stdout)
+	if err := json.Unmarshal([]byte(showJSON), &shown); err != nil {
+		t.Fatal(err)
+	}
+	if len(shown.Relations) != 1 {
+		t.Errorf("show 1 --json lists %d relations, want 1: %+v", len(shown.Relations), shown.Relations)
+	}
+
+	var tree struct {
+		Edges []relEdge `json:"edges"`
+	}
+	treeJSON := fmt.Sprint(runVerbEnv(t, "rel", "tree", "1", "--json").Stdout)
+	if err := json.Unmarshal([]byte(treeJSON), &tree); err != nil {
+		t.Fatal(err)
+	}
+	if len(tree.Edges) != 1 {
+		t.Errorf("rel tree 1 --json lists %d edges, want 1: %+v", len(tree.Edges), tree.Edges)
+	}
+}
