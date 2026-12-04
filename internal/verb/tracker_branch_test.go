@@ -87,30 +87,35 @@ func TestTrackerBranchGuardsEveryWrite(t *testing.T) {
 	runVerb(t, "config", "set", "tracker_branch", "")
 }
 
-// scriptAsGit makes a shell script with this body the only git on PATH.
-func scriptAsGit(t *testing.T, body string) {
+// scriptAsGit makes an executable file with this whole text (the interpreter
+// line included) the only git on PATH.
+func scriptAsGit(t *testing.T, text string) {
 	t.Helper()
 	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(text), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin)
 }
 
 // A git that runs and cannot answer — any exit but 1, or an exit 1 that
-// complains on stderr — refuses the write under its own message, never as a
-// detached HEAD, and nothing lands.
+// complains on stderr — or that cannot be started at all (a file named git
+// whose interpreter does not exist) refuses the write under its own message,
+// never as a detached HEAD and never with the git binary's path, and nothing
+// lands.
 func TestTrackerBranchRefusesWhenGitCannotAnswer(t *testing.T) {
 	dir := homeInstance(t)
 	runVerb(t, "config", "set", "tracker_branch", currentBranch(t, dir))
 	db := openInstance(t, dir)
 	for _, c := range []struct{ script, want string }{
-		{"echo 'fatal: not a git repository' >&2; exit 128", "(git exited with status 128)"},
-		{"echo 'error: cannot read HEAD' >&2; exit 1", "(git exited with status 1)"},
+		{"#!/bin/sh\necho 'fatal: not a git repository' >&2; exit 128\n", "(git exited with status 128)"},
+		{"#!/bin/sh\necho 'error: cannot read HEAD' >&2; exit 1\n", "(git exited with status 1)"},
+		{"#!/no/such/interpreter\n", "(git could not be started)"},
 	} {
 		scriptAsGit(t, c.script)
 		code, errCode, msg := runVerbRefused(t, verbCreate, "--title", "one", "--status", "OPEN")
-		if code != 1 || errCode != "wrong-branch" || !strings.Contains(msg, c.want) || strings.Contains(msg, "detached") {
+		if code != 1 || errCode != "wrong-branch" || !strings.Contains(msg, c.want) || strings.Contains(msg, "detached") ||
+			strings.Contains(msg, os.Getenv("PATH")) {
 			t.Errorf("%s: exit %d, code %q, message %q; want exit 1 wrong-branch saying %q",
 				c.script, code, errCode, msg, c.want)
 		}
@@ -124,7 +129,7 @@ func TestTrackerBranchRefusesWhenGitCannotAnswer(t *testing.T) {
 func TestTrackerBranchEmptyAsksGitNothing(t *testing.T) {
 	homeInstance(t)
 	ran := filepath.Join(t.TempDir(), "ran")
-	scriptAsGit(t, ": > '"+ran+"'")
+	scriptAsGit(t, "#!/bin/sh\n: > '"+ran+"'\n")
 	runVerb(t, verbCreate, "--title", "one", "--status", "OPEN")
 	if _, err := os.Stat(ran); err == nil {
 		t.Error("a create with tracker_branch empty ran git")

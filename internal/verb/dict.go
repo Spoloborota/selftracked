@@ -251,7 +251,7 @@ func pathsLS(e *cli.Env) error {
 			if r.Ephemeral {
 				marker = " (ephemeral)"
 			}
-			_, _ = fmt.Fprintf(e.Stdout, "%s -> %s%s %s\n", r.Token, r.Root, marker, textrules.EscapeInvisible(r.Note))
+			_, _ = fmt.Fprintf(e.Stdout, "%s -> %s%s %s\n", textrules.EscapeInvisible(r.Token), textrules.EscapeInvisible(r.Root), marker, textrules.EscapeInvisible(r.Note))
 		}
 		return nil
 	})

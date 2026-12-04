@@ -95,7 +95,7 @@ func showTask(ctx context.Context, e *cli.Env, db *sql.DB, id int64) error {
 		_, _ = fmt.Fprintf(e.Stdout, " dup-of:%s", ref.TaskRef(t.dupOf.Int64))
 	}
 	if t.Parked != "" {
-		_, _ = fmt.Fprintf(e.Stdout, " parked:%s", t.Parked)
+		_, _ = fmt.Fprintf(e.Stdout, " parked:%s", textrules.EscapeInvisible(t.Parked))
 	}
 	if t.Note != "" {
 		_, _ = fmt.Fprintf(e.Stdout, "\n  note: %s", textrules.EscapeInvisible(t.Note))
@@ -335,7 +335,7 @@ func showStory(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error {
 	// above them (§6.2).
 	printArtifactLines(e, arts)
 	for _, ep := range episodes {
-		_, _ = fmt.Fprintf(e.Stdout, "  %d %s %s %s %s%s\n", ep.Seq, ep.Date, ep.State,
+		_, _ = fmt.Fprintf(e.Stdout, "  %d %s %s %s %s%s\n", ep.Seq, textrules.EscapeInvisible(ep.Date), ep.State,
 			textrules.EscapeInvisible(ep.Commits), textrules.EscapeInvisible(ep.Note), episodeSuffix(ep))
 	}
 	return nil
@@ -454,7 +454,7 @@ func showArtifact(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error 
 	// The joined line is escaped whole, as printArtifactLines escapes the
 	// forward lines: the epic and story ids are stored values a direct write
 	// can carry past every door (§11.1).
-	_, _ = fmt.Fprintf(e.Stdout, "%s\n  linked: %s\n", pos0(r),
+	_, _ = fmt.Fprintf(e.Stdout, "%s\n  linked: %s\n", textrules.EscapeInvisible(pos0(r)),
 		textrules.EscapeInvisible(strings.Join(slices.Concat(tasks, epics, stories), " ")))
 	return nil
 }

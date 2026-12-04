@@ -437,7 +437,7 @@ func logVerb() cli.Verb {
 					return printJSON(e, map[string]any{"entity": entity, "events": events})
 				}
 				for _, ev := range events {
-					_, _ = fmt.Fprintf(e.Stdout, "%d %s %s %s\n", ev.Seq, ev.At, ev.Event,
+					_, _ = fmt.Fprintf(e.Stdout, "%d %s %s %s\n", ev.Seq, textrules.EscapeInvisible(ev.At), ev.Event,
 						textrules.EscapeInvisible(ev.Detail))
 				}
 				return nil
