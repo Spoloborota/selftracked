@@ -305,7 +305,7 @@ func relTree(e *cli.Env, pos []string) error {
 		// their inbound edges labeled as such.
 		rows, err := db.QueryContext(ctx, `
 			SELECT type, '#' || to_task, note FROM task_links WHERE from_task = ?
-			UNION ALL
+			UNION
 			SELECT type, '#' || from_task, note FROM task_links
 			WHERE to_task = ? AND type = 'relates'
 			UNION ALL
