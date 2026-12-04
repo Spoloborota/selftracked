@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -447,6 +448,21 @@ const divergenceDumpMissing = "the tracked dump is missing; if this database is 
 	"if the tracked dump was the good side, restore that file from git first, then run strk load --force " +
 	"(it replaces the local database, discarding every unsynced local write); " + divergenceSelectingTest
 
+// readTracked reads the tracked dump for §8.4's comparison. A file past
+// load's size bound is not a missing one: it is given as no bytes, which
+// compare as a dump that changed and which `load` refuses as it refuses the
+// file.
+func readTracked(dir string) ([]byte, error) {
+	tracked, err := load.ReadDumpFile(filepath.Join(dir, dumpFile))
+	if errors.Is(err, load.ErrRefused) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("divergence check: %w", err)
+	}
+	return tracked, nil
+}
+
 // divergenceCore is §8.4's decision procedure, the S5a core only:
 // sidecar-anchored and total for the states verbs can reach — match /
 // crash-residue heal / external-change refuse / missing sidecar / missing
@@ -454,7 +470,7 @@ const divergenceDumpMissing = "the tracked dump is missing; if this database is 
 // that order (a tracker missing both artifacts is the sidecar arm's).
 // The migration-residue branch and prime's read-only report are S8b/S8c.
 func divergenceCore(ctx context.Context, dbPath string) error {
-	tracked, trackedErr := os.ReadFile(filepath.Join(instanceDir, dumpFile))
+	tracked, trackedErr := readTracked(instanceDir)
 	sidecar, sidecarErr := os.ReadFile(filepath.Join(instanceDir, hashFile))
 	if sidecarErr != nil {
 		// A missing sidecar is divergent by safe default (§8.4): fresh
@@ -546,8 +562,13 @@ func divergenceCore(ctx context.Context, dbPath string) error {
 // holds: every row of this database is in a commit, at ref. loadable is
 // whether `load` would accept the tracked dump as it stands: where it would
 // not, the load is named only after the file is repaired, and next — what the
-// caller has the reader do once the load has run — is left out.
+// caller has the reader do once the load has run — is left out. A ref that is
+// not plain printable ASCII is printed quoted and escaped: whoever pushed it
+// chose its name.
 func safeLoadSentence(ref, next string, loadable bool) string {
+	if strings.ContainsFunc(ref, func(r rune) bool { return r < ' ' || r > '~' }) {
+		ref = strconv.QuoteToASCII(ref)
+	}
 	committed := "everything this database holds is committed at " + ref
 	if !loadable {
 		return committed + ", but strk load would refuse the tracked dump as it stands " +

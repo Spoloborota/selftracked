@@ -51,18 +51,28 @@ type outcome struct {
 	To     int    `json:"to"`
 }
 
+// buildMissing builds the database where there is none and returns the
+// version of the dump it was built from; 0 where the database exists.
+func buildMissing(e *cli.Env) (int, error) {
+	if _, err := os.Stat(filepath.Join(DefaultDir, dbFile)); err == nil {
+		return 0, nil
+	}
+	// No database: the tracked dump is the source, built as `load`
+	// builds it — its own line, which names this verb, is not printed
+	// — and the gate that run calls next then re-dumps an older one.
+	built, _ := dump.TrackedHeaderVersion(DefaultDir)
+	quiet := *e
+	quiet.Stderr = io.Discard
+	if err := load.BuildFromTracked(&quiet); err != nil {
+		return 0, err //nolint:wrapcheck // load's refusal is the contract
+	}
+	return built, nil
+}
+
 func run(e *cli.Env) error {
-	built := 0
-	if _, err := os.Stat(filepath.Join(DefaultDir, dbFile)); err != nil {
-		// No database: the tracked dump is the source, built as `load`
-		// builds it — its own line, which names this verb, is not printed
-		// — and the gate below then re-dumps an older one.
-		built, _ = dump.TrackedHeaderVersion(DefaultDir)
-		quiet := *e
-		quiet.Stderr = io.Discard
-		if err := load.BuildFromTracked(&quiet); err != nil {
-			return err //nolint:wrapcheck // load's refusal is the contract
-		}
+	built, err := buildMissing(e)
+	if err != nil {
+		return err
 	}
 	res, err := Gate(context.Background(), DefaultDir, Mode{Migrate: true})
 	if err != nil {

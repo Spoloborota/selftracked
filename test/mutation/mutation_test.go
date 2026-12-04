@@ -407,7 +407,7 @@ func mutationClasses() []class {
 					fmt.Sprintf("VALUES ('schema_version', '%d')", schema.Version),
 					fmt.Sprintf("VALUES ('schema_version', '%d')", schema.Version+1))
 			},
-			want: refused, wantMsg: fmt.Sprintf("meta row says %d", schema.Version+1),
+			want: refused, wantMsg: fmt.Sprintf(`meta row says "%d"`, schema.Version+1),
 		},
 		{
 			name: "meta-config-value-outside-its-domain",

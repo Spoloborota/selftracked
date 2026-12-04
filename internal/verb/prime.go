@@ -58,8 +58,8 @@ type primeOutput struct {
 	// tracker has diverged (§8.4's safe-load test, amendment
 	// `a-divergence-names-the-safe-load`): `load --force` then loses
 	// nothing. Absent otherwise.
-	SafeLoad                string `json:"safe_load,omitempty"`
-	DumpRequiresNewerBinary bool   `json:"dump_requires_newer_binary"`
+	SafeLoad                asciiRef `json:"safe_load,omitempty"`
+	DumpRequiresNewerBinary bool     `json:"dump_requires_newer_binary"`
 	// dumpSince is the tracked header's `since` release (§8.1), read beside
 	// DumpRequiresNewerBinary for the digest's upgrade line alone: the JSON
 	// contract is untouched (amendment
@@ -606,7 +606,7 @@ func fillDivergence(ctx context.Context, db *sql.DB, out *primeOutput, _ int) er
 	// A newer dump cannot be loaded by this binary, so no ref makes the
 	// load safe; otherwise the test runs only on a divergence.
 	if diverged && regen != nil && !out.DumpRequiresNewerBinary {
-		out.SafeLoad = safeLoadRef(ctx, regen)
+		out.SafeLoad = asciiRef(safeLoadRef(ctx, regen))
 	}
 	if out.SafeLoad != "" {
 		// An unreadable dump gives no bytes, and the parser refuses those too.
@@ -625,7 +625,7 @@ func fillDivergence(ctx context.Context, db *sql.DB, out *primeOutput, _ int) er
 // When it reports a divergence it also returns the regeneration it compared,
 // which §8.4's safe-load test reads; it is nil on the missing-file arm.
 func divergenceReport(ctx context.Context, db *sql.DB, dir string) (bool, []byte, error) {
-	tracked, trackedErr := os.ReadFile(filepath.Join(dir, dumpFile)) //nolint:gosec // fixed .selftracked path
+	tracked, trackedErr := readTracked(dir)
 	sidecar, sidecarErr := os.ReadFile(filepath.Join(dir, hashFile)) //nolint:gosec // fixed .selftracked path
 	if sidecarErr != nil || trackedErr != nil {
 		// A missing sidecar or tracked dump is a reconcile-first state; the
@@ -784,7 +784,7 @@ func printPrimeDigest(e *cli.Env, out *primeOutput) {
 func printDivergence(e *cli.Env, out *primeOutput) {
 	if out.DumpDivergence && out.SafeLoad != "" {
 		_, _ = fmt.Fprintln(e.Stdout,
-			"dump_divergence: "+safeLoadSentence(out.SafeLoad, "re-run strk prime", out.dumpLoadable))
+			"dump_divergence: "+safeLoadSentence(string(out.SafeLoad), "re-run strk prime", out.dumpLoadable))
 		return
 	}
 	if out.dumpMissing {

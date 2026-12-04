@@ -512,7 +512,7 @@ func TestMigrateOfAPopulatedOlderDatabase(t *testing.T) {
 			res = i.Run("prime")
 			require.Equal(t, 2, res.Code, "prime over a marked database must refuse: %s", res.Stderr)
 			require.Contains(t, res.Stderr, `"migration-interrupted"`)
-			require.Contains(t, res.Stderr, "strk load --force rebuilds from the tracked dump")
+			require.Contains(t, res.Stderr, "the last resort is strk load --force")
 			i.MustRun("load", "--force")
 			migrated(fmt.Sprintf("re-dumped: schema v%d", schema.Version))
 			i.MustRun("create", "--title", "after the recovery")

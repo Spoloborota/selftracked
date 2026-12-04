@@ -65,8 +65,7 @@ func r1(ctx context.Context, db schema.Queryer, dir string, dbOnlyClean bool) ([
 	if err != nil {
 		return nil, fmt.Errorf("R1: serialize: %w", err)
 	}
-	//nolint:gosec // dir/dump.sql is the tracker's own review surface, not user input
-	tracked, err := os.ReadFile(filepath.Join(dir, dumpFile))
+	tracked, err := load.ReadDumpFile(filepath.Join(dir, dumpFile))
 	if err != nil {
 		// An unreadable tracked dump is a rule VIOLATION (the review surface
 		// is gone), not an infrastructure failure — hence a nil error here.

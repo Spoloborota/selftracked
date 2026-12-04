@@ -3,9 +3,13 @@ package verb
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
+	"unicode/utf16"
+	"unicode/utf8"
 )
 
 // safeLoadRef answers §8.4's safe-load test (amendment
@@ -50,6 +54,34 @@ func safeLoadRef(ctx context.Context, regen []byte) string {
 		}
 	}
 	return ""
+}
+
+// asciiRef is a ref name whose JSON text is ASCII alone: the pre-commit hook
+// cuts that text out of prime's document and prints it, and whoever pushed
+// the ref chose its name.
+type asciiRef string
+
+// MarshalJSON writes every character outside ASCII as a \u escape, the same
+// value to any JSON reader. `&`, `<` and `>` stand as themselves, as in
+// cli.EmitJSON: an escaped one names no ref to the hook.
+func (r asciiRef) MarshalJSON() ([]byte, error) {
+	var text bytes.Buffer
+	enc := json.NewEncoder(&text)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(string(r)); err != nil {
+		return nil, fmt.Errorf("encode the ref: %w", err)
+	}
+	out := make([]byte, 0, text.Len())
+	for _, c := range strings.TrimSuffix(text.String(), "\n") {
+		if c < utf8.RuneSelf {
+			out = utf8.AppendRune(out, c)
+			continue
+		}
+		for _, unit := range utf16.AppendRune(nil, c) {
+			out = fmt.Appendf(out, `\u%04x`, unit)
+		}
+	}
+	return out, nil
 }
 
 // gitLine runs git with stdin and returns its output's first line.
