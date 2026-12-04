@@ -272,7 +272,7 @@ func listQuery(ctx context.Context, e *cli.Env, db *sql.DB, q string, args ...an
 	for _, t := range out {
 		line := fmt.Sprintf("%s %s [%s]", t.renderID, textrules.EscapeInvisible(t.Title), t.Status)
 		if t.EpicStatus != "" {
-			line += " — epic " + t.Epic + " is " + t.EpicStatus
+			line += " — epic " + textrules.EscapeInvisible(t.Epic) + " is " + t.EpicStatus
 		}
 		_, _ = fmt.Fprintln(e.Stdout, line)
 	}

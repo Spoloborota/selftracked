@@ -74,3 +74,11 @@ expectexit 0 strk ready --json
 ! stdout 'epic_status'
 expectexit 0 strk prime --json
 stdout '"ready_in_inactive_epics":0'
+# A PAUSED epic is not ACTIVE either: named and counted as a BACKLOG one is.
+expectexit 0 strk epic pause later --why 'waiting on the owner'
+expectexit 0 strk ready
+stdout '#3 waiting \[OPEN\] — epic later is PAUSED'
+expectexit 0 strk ready --json
+stdout '"epic_status":"PAUSED"'
+expectexit 0 strk prime --json
+stdout '"ready_in_inactive_epics":1'

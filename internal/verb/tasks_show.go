@@ -77,7 +77,7 @@ func showTask(ctx context.Context, e *cli.Env, db *sql.DB, id int64) error {
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "%s %s [%s]", t.renderID, textrules.EscapeInvisible(t.Title), t.Status)
 	if t.Epic != "" {
-		_, _ = fmt.Fprintf(e.Stdout, " %s%s", epicPrefix, t.Epic)
+		_, _ = fmt.Fprintf(e.Stdout, " %s%s", epicPrefix, textrules.EscapeInvisible(t.Epic))
 	}
 	// Beside its epic, in the same token slot (§6.2's landed spellings),
 	// escaped: the stories CHECK bounds only the id's prefix.
@@ -247,7 +247,8 @@ func epicHeader(ctx context.Context, db *sql.DB, slug string) (string, string, s
 
 // printEpicHeadline writes that header: the reference, the status, the goal.
 func printEpicHeadline(e *cli.Env, slug, status, goal string) {
-	_, _ = fmt.Fprintf(e.Stdout, "epic:%s [%s] %s\n", slug, status, textrules.EscapeInvisible(goal))
+	_, _ = fmt.Fprintf(e.Stdout, "epic:%s [%s] %s\n", textrules.EscapeInvisible(slug), status,
+		textrules.EscapeInvisible(goal))
 }
 
 // printEpicCreatedAt writes the stored anchor verbatim, immediately below the
@@ -321,7 +322,8 @@ func showStory(ctx context.Context, e *cli.Env, db *sql.DB, r ref.Ref) error {
 		}
 		return printJSON(e, doc)
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "epic:%s/%s [%s] %s\n", r.Epic, r.Story, status, textrules.EscapeInvisible(title))
+	_, _ = fmt.Fprintf(e.Stdout, "epic:%s/%s [%s] %s\n", textrules.EscapeInvisible(r.Epic),
+		textrules.EscapeInvisible(r.Story), status, textrules.EscapeInvisible(title))
 	// Above the episodes: that list grows without bound over a story's life,
 	// and a field printed after it walks off the screen at exactly the age
 	// when the story is worth reading.

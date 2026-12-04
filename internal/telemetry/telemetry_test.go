@@ -1629,6 +1629,12 @@ func TestAFreeTextFlagIsJournalledAsLengthAndDigest(t *testing.T) {
 	if got := StructuredOrDigest("commits", "legacy: imported by hand"); !legacy.MatchString(got) {
 		t.Fatalf("a legacy citation is recorded as %q; want its reason digested", got)
 	}
+	// The verbs accept the prefix behind white space: an ASCII space, a no-break space.
+	for _, lead := range []string{" ", string(rune(0xA0))} {
+		if got := StructuredOrDigest("commits", lead+"legacy: imported by hand"); !legacy.MatchString(got) {
+			t.Fatalf("a legacy citation behind %+q is recorded as %q; want its reason digested", lead, got)
+		}
+	}
 	if got := StructuredOrDigest("commits", "abc1234..def5678"); got != "abc1234..def5678" {
 		t.Fatalf("a commit range is recorded as %q; want it as typed", got)
 	}

@@ -3,6 +3,7 @@ package verb
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -17,13 +18,15 @@ func TestShowPrintsTheRelations(t *testing.T) {
 	homeInstance(t)
 	runVerb(t, verbCreate, "--title", "a", "--status", "OPEN")
 	runVerb(t, verbCreate, "--title", "b", "--status", "OPEN")
-	runVerb(t, verbCreate, "--title", "c", "--status", "OPEN", "--depends", "2", "--relates", "1")
+	// Two edges of one type and direction, the larger id added first.
+	runVerb(t, verbCreate, "--title", "c", "--status", "OPEN", "--depends", "2", "--relates", "2", "--relates", "1")
 	runVerb(t, "rel", "add", "1", "depends", "3", "--note", "after c")
 
 	page := fmt.Sprint(runVerbEnv(t, "show", "3").Stdout)
 	want := []string{
 		"  relations: depends #2 (OPEN)",
 		"  relations: relates #1 (OPEN)",
+		"  relations: relates #2 (OPEN)",
 		"  relations: depends (inbound) #1 (OPEN) — after c",
 	}
 	var got []string
@@ -42,10 +45,13 @@ func TestShowPrintsTheRelations(t *testing.T) {
 	if err := json.Unmarshal([]byte(fmt.Sprint(runVerbEnv(t, "show", "3", "--json").Stdout)), &doc); err != nil {
 		t.Fatal(err)
 	}
-	if len(doc.Relations) != 3 || doc.Relations[2] != (relation{
-		Type: "depends", Task: "#1", Status: "OPEN", Inbound: true, Note: "after c",
-	}) {
-		t.Errorf("show --json relations: %+v", doc.Relations)
+	if wantDoc := []relation{
+		{Type: "depends", Task: "#2", Status: "OPEN"},
+		{Type: "relates", Task: "#1", Status: "OPEN"},
+		{Type: "relates", Task: "#2", Status: "OPEN"},
+		{Type: "depends", Task: "#1", Status: "OPEN", Inbound: true, Note: "after c"},
+	}; !slices.Equal(doc.Relations, wantDoc) {
+		t.Errorf("show --json relations: %+v, want %+v", doc.Relations, wantDoc)
 	}
 
 	// relates is symmetric: from its other end it reads the same, unmarked.

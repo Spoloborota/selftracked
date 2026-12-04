@@ -23,6 +23,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/Spoloborota/selftracked/internal/instance"
@@ -435,8 +436,10 @@ func StructuredOrDigest(name, v string) string {
 	if !structuredFlags[name] {
 		return freeTextValue(v)
 	}
-	if name == "commits" && strings.HasPrefix(v, legacyPrefix) {
-		return legacyPrefix + " " + freeTextValue(strings.TrimPrefix(v, legacyPrefix))
+	// The verbs read the prefix behind leading white space too.
+	cited := strings.TrimLeftFunc(v, unicode.IsSpace)
+	if name == "commits" && strings.HasPrefix(cited, legacyPrefix) {
+		return legacyPrefix + " " + freeTextValue(strings.TrimPrefix(cited, legacyPrefix))
 	}
 
 	return v

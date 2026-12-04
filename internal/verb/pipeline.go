@@ -734,7 +734,8 @@ func branchGuarded(ctx context.Context, mutate func(tx *sql.Tx) ([]Event, error)
 func onTrackerBranch(ctx context.Context, want string) error {
 	// Not --short: it answers `heads/<name>` when a tag shares the name.
 	out, err := exec.CommandContext(ctx, "git", "symbolic-ref", "--quiet", "HEAD").Output()
-	have := strings.TrimPrefix(strings.TrimSpace(string(out)), "refs/heads/")
+	// The line feed alone: git accepts a branch name that ends in a no-break space.
+	have := strings.TrimPrefix(strings.TrimSuffix(string(out), "\n"), "refs/heads/")
 	shownWant := textrules.EscapeInvisible(textrules.Clip(want, textrules.RelpathMax))
 	shownHave := textrules.EscapeInvisible(textrules.Clip(have, textrules.RelpathMax))
 	var exit *exec.ExitError

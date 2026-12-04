@@ -743,9 +743,9 @@ func printPrimeDigest(e *cli.Env, out *primeOutput) {
 		// printing "next: —" beside it would say it twice.
 		next := ""
 		if ep.Stories.Next != nil {
-			next = fmt.Sprintf(" → next: %s [%s]", ep.Stories.Next.ID, ep.Stories.Next.Status)
+			next = fmt.Sprintf(" → next: %s [%s]", textrules.EscapeInvisible(ep.Stories.Next.ID), ep.Stories.Next.Status)
 		}
-		_, _ = fmt.Fprintf(e.Stdout, "  %s — %s (unmet criteria: %d)%s\n", ep.Slug,
+		_, _ = fmt.Fprintf(e.Stdout, "  %s — %s (unmet criteria: %d)%s\n", textrules.EscapeInvisible(ep.Slug),
 			textrules.EscapeInvisible(ep.Goal), ep.CriteriaUnmet, next)
 	}
 	// Each notice renders as a sentence BEFORE the counter line — the whole

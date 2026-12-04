@@ -48,7 +48,7 @@ func TestCreateRecordsItsRelations(t *testing.T) {
 
 // TC-TASK-214: an edge `rel add` would refuse refuses the whole `create` —
 // a missing target, a LABEL target of depends, the same edge named twice —
-// and no task row lands; a malformed id is refused as usage at exit 1,
+// and no task row or edge lands; a malformed id is refused as usage at exit 1,
 // where `rel add` refuses it; an empty occurrence is the absent flag.
 func TestCreateRelationRefusalLandsNoTask(t *testing.T) {
 	dir := homeInstance(t)
@@ -77,5 +77,41 @@ func TestCreateRelationRefusalLandsNoTask(t *testing.T) {
 	}
 	if n := queryString(t, openInstance(t, dir), `SELECT COUNT(*) FROM tasks`); n != "3" {
 		t.Errorf("a refused create landed a task row: %s tasks, want 3 (two seeds and the plain one)", n)
+	}
+	if n := queryString(t, openInstance(t, dir), `SELECT COUNT(*) FROM task_links`); n != "0" {
+		t.Errorf("a refused create left %s edges, want 0", n)
+	}
+}
+
+// TestCreateSeatsTheHomeThePlacementAndTheRelations: one create given
+// `--home`, `--epic`, `--story`, `--depends` and `--relates` lands all five.
+func TestCreateSeatsTheHomeThePlacementAndTheRelations(t *testing.T) {
+	dir := homeInstance(t)
+	runVerb(t, verbEpic, verbCreate, "host", "--goal", "g")
+	runVerb(t, verbStory, "add", "host", "--title", "one")
+	runVerb(t, verbCreate, "--title", "a", "--status", "OPEN")
+	runVerb(t, verbCreate, "--title", "b", "--status", "OPEN")
+	runVerb(t, verbCreate, "--title", "c", "--status", "OPEN", "--home", "research:home.md",
+		"--epic", "host", "--story", "S1", "--depends", "1", "--relates", "2")
+
+	db := openInstance(t, dir)
+	for _, c := range []struct{ what, q, want string }{
+		{
+			"the home link",
+			`SELECT l.role || ' ' || a.class || ':' || a.relpath
+			   FROM task_artifacts l JOIN artifacts a ON a.id = l.artifact WHERE l.task = 3`,
+			"home research:home.md",
+		},
+		{"the epic and the story", `SELECT epic || '/' || story FROM tasks WHERE id = 3`, "host/S1"},
+		{
+			"the edges",
+			`SELECT group_concat(type || to_task, ',') FROM
+			   (SELECT * FROM task_links WHERE from_task = 3 ORDER BY type, to_task)`,
+			"depends1,relates2",
+		},
+	} {
+		if got := queryString(t, db, c.q); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.what, got, c.want)
+		}
 	}
 }

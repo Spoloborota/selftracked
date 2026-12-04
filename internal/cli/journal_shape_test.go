@@ -266,8 +266,7 @@ func TestAFlagParseRefusalClipsTheToken(t *testing.T) {
 
 // TestARefusedCallsArgvDigestsAFreeTextValue is task #422 on the refused
 // path: the argv a usage refusal records keeps a free-text flag's value only
-// as its length and digest, in both spellings, and a positional after `--`
-// as typed.
+// as its length and digest, in both spellings.
 func TestARefusedCallsArgvDigestsAFreeTextValue(t *testing.T) {
 	_, rec, _ := runJournalled(t, []string{
 		"probe", "a", "b", "c", "--note", "hunter2", "--note=hunter2",
@@ -282,5 +281,30 @@ func TestARefusedCallsArgvDigestsAFreeTextValue(t *testing.T) {
 	}
 	if !slices.Contains(rec.Cmd.Argv, "len:7") && !regexp.MustCompile(`len:7 d:[0-9a-f]{12}`).MatchString(joined) {
 		t.Fatalf("argv %q carries no length-and-digest form", rec.Cmd.Argv)
+	}
+}
+
+// TestARefusedCallsArgvKeepsAPositionalAsTyped is the other side of the same
+// reading: a token after `--` is a positional even when it begins with a
+// dash, and the token after a boolean flag is not that flag's value, so the
+// refused call's argv keeps both as typed.
+func TestARefusedCallsArgvKeepsAPositionalAsTyped(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"a dashed token after --", []string{"probe", "a", "b", "--", "-word"}},
+		{"a word after a boolean flag", []string{"probe", "a", "b", "--json", "word"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, rec, _ := runJournalled(t, tc.args)
+
+			if rec.Result.Code != telemetry.CodeUsage {
+				t.Fatalf("code %q; want a usage refusal", rec.Result.Code)
+			}
+			if !slices.Equal(rec.Cmd.Argv, tc.args) {
+				t.Fatalf("cmd.argv = %q; want %q as typed", rec.Cmd.Argv, tc.args)
+			}
+		})
 	}
 }

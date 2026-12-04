@@ -166,7 +166,8 @@ func TestConfigSetUnknownKeyNamesBothPopulations(t *testing.T) {
 	if !errors.As(err, &coded) || coded.Code != "unknown-key" {
 		t.Fatalf("config set of an unknown key: %v", err)
 	}
-	for _, want := range append([]string{keyIdleDays, keyPrimeCap, keyProductionGlobs}, configdomain.AdoptKeys...) {
+	configuration := []string{keyIdleDays, keyPrimeCap, keyProductionGlobs, configdomain.TrackerBranchKey}
+	for _, want := range append(configuration, configdomain.AdoptKeys...) {
 		if !strings.Contains(coded.Message, want) {
 			t.Fatalf("the closed list must name %s; got %q", want, coded.Message)
 		}

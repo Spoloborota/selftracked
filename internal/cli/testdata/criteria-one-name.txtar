@@ -37,8 +37,8 @@ grep 'VALUES \(.door-a., 2, .twice over., 0, .., ..\);' .selftracked/dump.sql
 expectexit 1 strk criteria add door-a --text 'one value' --criterion 'another value'
 stderr '"code":"usage"'
 stderr 'one flag under two names'
-! grep "VALUES.*'one value'" .selftracked/dump.sql
-! grep "VALUES.*'another value'" .selftracked/dump.sql
+! grep 'INSERT.*one value' .selftracked/dump.sql
+! grep 'INSERT.*another value' .selftracked/dump.sql
 
 # `--text ''` is PRESENT, not absent. The resolution reads which flags were
 # supplied (fs.Visit), not whether their values are empty; a resolution that
