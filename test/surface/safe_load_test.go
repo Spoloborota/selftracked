@@ -75,6 +75,8 @@ func TestADivergenceWhoseDatabaseIsCommittedNamesTheSafeLoad(t *testing.T) {
 	require.Equal(t, 1, r.Code)
 	assert.Contains(t, r.Stderr, "everything this database holds is committed at HEAD@{1}")
 	assert.Contains(t, r.Stderr, "strk load --force loses nothing")
+	assert.Contains(t, inst.MustRun("prime").Stdout,
+		"committed at HEAD@{1}, so strk load --force loses nothing — run it, then re-run strk prime")
 
 	inst.MustRun("load", "--force")
 	diverged, _ = primeSafeLoad(t, inst)
