@@ -15,6 +15,7 @@ import (
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/rules"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 // Verb returns the §6.2 `verify [--quiet] [--fast] [--install]` catalog
@@ -180,16 +181,16 @@ func emitText(w io.Writer, rep Report) {
 	// lines, so the red/advisory walk below skips them rather than saying the
 	// same thing twice.
 	for _, v := range rep.Install {
-		_, _ = fmt.Fprintf(w, "%s %s: %s\n", v.Verdict, v.Key, v.Detail)
+		_, _ = fmt.Fprintf(w, "%s %s: %s\n", v.Verdict, v.Key, textrules.EscapeInvisible(v.Detail))
 	}
 	for _, v := range rep.Red {
 		if perKeyRule(v.Rule) && len(rep.Install) > 0 {
 			continue
 		}
-		_, _ = fmt.Fprintf(w, "FAIL %s: %s\n", v.Rule, v.Message)
+		_, _ = fmt.Fprintf(w, "FAIL %s: %s\n", v.Rule, textrules.EscapeInvisible(v.Message))
 	}
 	for _, v := range rep.Advisory {
-		_, _ = fmt.Fprintf(w, "warn %s: %s\n", v.Rule, v.Message)
+		_, _ = fmt.Fprintf(w, "warn %s: %s\n", v.Rule, textrules.EscapeInvisible(v.Message))
 	}
 	_, _ = fmt.Fprintf(w, "verify %s: %d violation(s), %d advisory\n",
 		rep.Partition, len(rep.Red), len(rep.Advisory))

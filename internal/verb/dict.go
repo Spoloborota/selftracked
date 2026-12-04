@@ -537,7 +537,7 @@ func pathsMove(e *cli.Env, pos []string, withFiles bool) error {
 	}
 	if !withFiles {
 		_, _ = fmt.Fprintf(e.Stderr,
-			"note: files stayed at %s; re-run with --with-files or move them yourself\n", oldRoot)
+			"note: files stayed at %s; re-run with --with-files or move them yourself\n", textrules.EscapeInvisible(oldRoot))
 	}
 	if e.JSON {
 		return printJSON(e, map[string]any{
@@ -545,7 +545,7 @@ func pathsMove(e *cli.Env, pos []string, withFiles bool) error {
 			"with_files": withFiles, jsonActionKey: "move",
 		})
 	}
-	_, _ = fmt.Fprintf(e.Stdout, "%s: %s -> %s\n", pos[0], oldRoot, newRoot)
+	_, _ = fmt.Fprintf(e.Stdout, "%s: %s -> %s\n", pos[0], textrules.EscapeInvisible(oldRoot), newRoot)
 	return nil
 }
 
