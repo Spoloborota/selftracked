@@ -121,8 +121,10 @@ var now = time.Now
 var claimCounter atomic.Uint64
 
 // errNotRegular is openJournal's refusal of a journal path that is not a
-// regular file with one name: a link planted under a predictable name above
-// all, symbolic or hard.
+// regular file. On unix a symbolic link does not get that far: the open
+// itself refuses it by O_NOFOLLOW, with the OS's own error. Elsewhere
+// open_other.go refuses one with this error. A second hard link is accepted;
+// open_unix.go says why.
 var errNotRegular = errors.New("not a regular journal file")
 
 // ErrCloseInProgress is what UnderCloseLock returns when another call held
@@ -133,11 +135,15 @@ var ErrCloseInProgress = errors.New("a close is in progress; retry")
 // write is the whole writer: switches, then storage, then one appended
 // line. It returns nothing and swallows everything — its own recover is the
 // backstop for a failure no error return could describe, and §6.1 makes
-// that swallowing absolute rather than best-effort.
+// that swallowing absolute rather than best-effort. Under an off switch it
+// writes nothing and still removes the expired days: the retention term holds
+// for what was recorded before the journal was switched off.
 func write(r *Record) {
 	defer func() { _ = recover() }()
 
 	if !Enabled() {
+		pruneExpired(now().UTC())
+
 		return
 	}
 	// No tracker here means no journal here: nothing is written and — the
@@ -198,7 +204,7 @@ func Dropped() (int, int) {
 }
 
 // marshal renders the record as ONE line of JSON through log/slog's own
-// handler: the level is the handler's, the seven groups are attributes, and
+// handler: the level is the handler's, the eight groups are attributes, and
 // the top-level time is rewritten to RFC3339 UTC so every timestamp in the
 // journal reads the same way.
 func marshal(r *Record) []byte {
@@ -245,9 +251,8 @@ func readJournal(path string) ([]byte, error) {
 // writeJournal replaces one journal file's content: the new content is
 // written beside it under tmpPrefix, opened through openJournal, and renamed
 // over path. A rename replaces a link's name, never the file the link names,
-// so no existing journal name is ever truncated — which matters where
-// openJournal cannot read a link count. A write killed before its rename
-// leaves a temporary that prune sweeps.
+// so no existing journal name is ever truncated. A write killed before its
+// rename leaves a temporary that prune sweeps.
 func writeJournal(path string, data []byte) error {
 	tmp := filepath.Join(filepath.Dir(path), tmpPrefix+claimID())
 	f, err := openJournal(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, fileMode)
@@ -568,12 +573,12 @@ func hasMember(src flate.Reader, id string) (bool, bool) {
 	return found, err == nil
 }
 
-// prune removes day files past the retention window, at most once per UTC
-// day. The stamp is written BEFORE the removals: a prune that fails
-// half-way must not re-run on every invocation for the rest of the day,
-// because the pre-commit hook runs five verbs per commit and this sits on
-// that path. A temporary archive older than tmpMaxAge is swept here too: it
-// is what a close killed between writing and renaming it leaves behind.
+// prune runs pruneExpired at most once per UTC day while the journal is on.
+// The stamp is written BEFORE the removals: a prune that fails half-way must
+// not re-run on every invocation for the rest of the day, because the
+// pre-commit hook runs five verbs per commit and this sits on that path.
+// Under an off switch write calls pruneExpired itself, with no stamp, so as
+// to create nothing: that costs one directory read per invocation.
 func prune(at time.Time) {
 	stamp := filepath.Join(Dir(), pruneStampName)
 	today := at.Format(dayLayout)
@@ -583,6 +588,15 @@ func prune(at time.Time) {
 	if err := writeJournal(stamp, []byte(today+"\n")); err != nil {
 		return
 	}
+	pruneExpired(at)
+}
+
+// pruneExpired removes day files past the retention window, and a temporary
+// older than tmpMaxAge, which is what a close killed between writing and
+// renaming it leaves behind. It only removes: under an off switch write calls
+// it with no stamp, so nothing is created there, and a directory that is
+// absent or cannot be read is left alone.
+func pruneExpired(at time.Time) {
 	cutoff := at.AddDate(0, 0, -retentionDays).Format(dayLayout)
 	entries, err := os.ReadDir(Dir())
 	if err != nil {
@@ -659,10 +673,13 @@ func claimParts(name string) (string, string, bool) {
 // writer can be diagnosed: by attempting the very append a record would
 // make, at the moment of asking. A zero-length write to today's file
 // exercises the directory permissions, the file permissions and the mount,
-// and adds nothing to the journal. A file the probe itself created and left
-// empty is removed again, so asking twice leaves no trace. Under an off
-// switch the directory is never created: an absent one reads as not
-// writable (§6.2).
+// and adds nothing to the journal. Where today has no file yet, the write
+// goes to a temporary of the probe's own, created and removed again, so
+// asking twice leaves no trace and the day's file is never created or
+// unlinked by a probe: an append beside it, with the lock or without, loses
+// nothing to it. A probe killed between the two leaves a temporary that
+// prune sweeps. Under an off switch the directory is never created: an
+// absent one reads as not writable (§6.2).
 func Probe() bool {
 	if Enabled() {
 		if err := os.MkdirAll(Dir(), dirMode); err != nil {
@@ -671,64 +688,24 @@ func Probe() bool {
 	} else if _, err := os.Stat(Dir()); err != nil {
 		return false
 	}
-	path := dayPath(now().UTC())
-	_, statErr := os.Stat(path)
-	created := statErr != nil
-	f, err := openJournal(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fileMode)
+	path, flags := dayPath(now().UTC()), os.O_RDWR|os.O_APPEND
+	_, statErr := os.Lstat(path)
+	absent := os.IsNotExist(statErr)
+	if absent {
+		path = filepath.Join(Dir(), tmpPrefix+claimID())
+		flags |= os.O_CREATE | os.O_EXCL
+	}
+	f, err := openJournal(path, flags, fileMode)
 	if err != nil {
 		return false
 	}
 	_, werr := f.Write(nil)
-	// removeProbeFile closes the descriptor itself — it may have to unlink the
-	// file on a platform that refuses that while the file is open — so on the
-	// created path whether that Close succeeded comes back from there.
-	var closed bool
-	if created {
-		closed = removeProbeFile(f, path)
-	} else {
-		closed = f.Close() == nil
+	closed := f.Close() == nil
+	if absent {
+		_ = os.Remove(path)
 	}
 
 	return werr == nil && closed
-}
-
-// removeProbeFile unlinks the file the probe itself created — and only while
-// the probe holds that file EXCLUSIVELY, on the descriptor it wrote through.
-// That closes the window for an append taking the handshake: such an append
-// fails it (appendHeld) or fails its re-check that the file is still the one
-// at the day's name (stillAt), and opens a fresh day file instead of writing
-// into an inode this call unlinked. The window is narrowed, not closed, for
-// the append that ran out of retries: it writes without the lock and without
-// stillAt, so one of its lines can still be lost if the probe unlinks the file
-// in that instant — the residual this cleanup keeps. A lock another call
-// holds means an append is writing right now: the probe then leaves the file
-// alone, because an empty — or no longer empty — day file costs nothing and
-// a lost record costs a record. Where advisory locks are unavailable the
-// descriptor is closed first, because a platform without advisory locks may
-// also refuse to unlink an open file, and the size is then read by name.
-// Otherwise the size is read from the descriptor, never from the name, so a
-// file that took a record after the probe opened it is never removed for
-// another file's emptiness. The descriptor is closed in every path and
-// whether that Close succeeded is returned, because it is the probe's
-// verdict too.
-func removeProbeFile(f *os.File, path string) bool {
-	switch tryLockExclusive(f) {
-	case lockBusy:
-		return f.Close() == nil
-	case lockUnavailable:
-		closed := f.Close() == nil
-		if st, err := os.Stat(path); err == nil && st.Size() == 0 {
-			_ = os.Remove(path)
-		}
-
-		return closed
-	case lockHeld:
-		if st, err := f.Stat(); err == nil && st.Size() == 0 {
-			_ = os.Remove(path)
-		}
-	}
-
-	return f.Close() == nil
 }
 
 // Capped answers `telemetry status`'s capped field: today's day file has

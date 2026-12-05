@@ -4,13 +4,16 @@ import (
 	"encoding/json"
 	"flag"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/schema"
 	"github.com/Spoloborota/selftracked/internal/telemetry"
 )
 
@@ -231,45 +234,176 @@ func TestALoadThatConvertsTheMarkerListsNoEntity(t *testing.T) {
 	}
 }
 
+// journalledState dispatches one invocation against the shipped catalog and
+// returns the `state` group of the record it appended.
+func journalledState(t *testing.T, argv ...string) map[string]json.RawMessage {
+	t.Helper()
+
+	journalledRun(t, argv...)
+	day := filepath.Join(telemetry.Dir(), time.Now().UTC().Format("2006-01-02")+".jsonl")
+	lines := journalRecords(t, day)
+	var rec struct {
+		State map[string]json.RawMessage `json:"state"`
+	}
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &rec); err != nil {
+		t.Fatal(err)
+	}
+
+	return rec.State
+}
+
 // TestPrimeAloneRecordsDivergenceAndStale is §6.1's "which prime alone
 // records" (task #483): `prime`'s record carries `state.divergence` and
-// `state.stale`, and another reader's record carries neither.
+// `state.stale` with the values it measured, and another reader's record
+// carries neither.
 func TestPrimeAloneRecordsDivergenceAndStale(t *testing.T) {
 	escTracker(t)
+	t.Setenv("DO_NOT_TRACK", "")
+	t.Setenv("STRK_NO_JOURNAL", "")
+	note := filepath.Join("work", "zz", "note.md")
+	if err := os.MkdirAll(filepath.Dir(note), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(note, []byte("note\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	journalledRun(t, "paths", "set", escClass, "work/zz")
+	journalledRun(t, "create", "--title", "one", "--status", "OPEN")
+	journalledRun(t, "link", "#1", escClass+":note.md", "--role", "evidence")
+	// The staleness scan compares with HEAD, so the linked file is committed
+	// and then changed.
+	for _, args := range [][]string{{"add", note}, {"commit", "-q", "-m", "base"}} {
+		base := []string{"-C", ".", "-c", "user.email=t@example.invalid", "-c", "user.name=t", "-c", "commit.gpgsign=false"}
+		if out, err := exec.Command("git", append(base, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	if err := os.WriteFile(note, []byte("a changed note\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	prime := journalledState(t, "prime")
+	if string(prime["divergence"]) != "false" {
+		t.Errorf("prime's state.divergence = %s; want false on a tracker whose dump matches", prime["divergence"])
+	}
+	if string(prime["stale"]) != "1" {
+		t.Errorf("prime's state.stale = %s; want 1 with one linked file changed", prime["stale"])
+	}
+	list := journalledState(t, "list")
+	for _, key := range []string{"divergence", "stale"} {
+		if _, ok := list[key]; ok {
+			t.Errorf("list's record carries state.%s, which prime alone records", key)
+		}
+	}
+
+	dumpPath := filepath.Join(escInstanceDir, "dump.sql")
+	tracked, err := os.ReadFile(dumpPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dumpPath, append(tracked, '\n'), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if prime := journalledState(t, "prime"); string(prime["divergence"]) != "true" {
+		t.Errorf("prime's state.divergence = %s; want true once the tracked dump changed", prime["divergence"])
+	}
+}
+
+// TestPrimeRecordsNoStaleCountItDidNotMeasure: in a repository with no commit
+// git cannot answer the staleness scan, so `prime`'s record carries no
+// `state.stale` rather than a zero nobody counted.
+func TestPrimeRecordsNoStaleCountItDidNotMeasure(t *testing.T) {
+	escTracker(t)
+	t.Setenv("DO_NOT_TRACK", "")
+	t.Setenv("STRK_NO_JOURNAL", "")
+
+	prime := journalledState(t, "prime")
+
+	if _, ok := prime["divergence"]; !ok {
+		t.Error("prime's record carries no state.divergence")
+	}
+	if stale, ok := prime["stale"]; ok {
+		t.Errorf("prime's state.stale = %s although git could not answer the scan; want it absent", stale)
+	}
+}
+
+// TestAReadersRecordCarriesTheTrackersFigures holds the `state` group's
+// values to a tracker whose counts all differ, so a swapped or constant
+// figure shows.
+func TestAReadersRecordCarriesTheTrackersFigures(t *testing.T) {
+	escTracker(t)
+	t.Setenv("DO_NOT_TRACK", "")
+	t.Setenv("STRK_NO_JOURNAL", "")
+	for _, group := range []struct {
+		status string
+		n      int
+	}{{"OPEN", 5}, {"NEEDS-TRIAGE", 2}, {"IN-REVIEW", 3}} {
+		for range group.n {
+			journalledRun(t, "create", "--title", "a task", "--status", group.status)
+		}
+	}
+	journalledRun(t, "park", "1", "--why", "waiting on the owner")
+	journalledRun(t, "epic", "create", escEpic, "--goal", "a lawful goal")
+	journalledRun(t, "epic", "activate", escEpic)
+
+	state := journalledState(t, "list")
+
+	db, err := os.Stat(filepath.Join(escInstanceDir, escDatabase))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]string{
+		"ready":          "4",
+		"triage":         "2",
+		"in_review":      "3",
+		"parked":         "1",
+		"epics_active":   `["` + escEpic + `"]`,
+		"schema_version": strconv.Itoa(schema.Version),
+		"db_bytes":       strconv.FormatInt(db.Size(), 10),
+	} {
+		if got := string(state[key]); got != want || got == "0" {
+			t.Errorf("state.%s = %s; want %s, and never 0 here", key, got, want)
+		}
+	}
+}
+
+// TestPrimeRecordsADivergedDump: `prime` on a tracker whose tracked dump
+// moved under the database (a pull) records `state.divergence` true — the
+// value its own divergence check found, never a constant.
+func TestPrimeRecordsADivergedDump(t *testing.T) {
+	inst := escTracker(t)
 	t.Setenv("DO_NOT_TRACK", "")
 	t.Setenv("STRK_NO_JOURNAL", "")
 	reg := shippedRegistry(t)
 	day := filepath.Join(telemetry.Dir(), time.Now().UTC().Format("2006-01-02")+".jsonl")
 
-	stateOf := func(argv ...string) map[string]json.RawMessage {
-		t.Helper()
-		var out, errOut strings.Builder
-		if code := cli.Run(reg, &cli.Env{Stdout: &out, Stderr: &errOut}, argv); code != 0 {
-			t.Fatalf("%v exited %d: %s", argv, code, errOut.String())
-		}
-		lines := journalRecords(t, day)
-		var rec struct {
-			State map[string]json.RawMessage `json:"state"`
-		}
-		if err := json.Unmarshal([]byte(lines[len(lines)-1]), &rec); err != nil {
-			t.Fatal(err)
-		}
-
-		return rec.State
+	// Move the tracked dump out from under the database: a leading line makes
+	// it differ from both the sidecar and the database's serialization.
+	dumpP := filepath.Join(inst, "dump.sql")
+	orig, err := os.ReadFile(dumpP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dumpP, append([]byte("-- pulled a newer dump\n"), orig...), 0o600); err != nil {
+		t.Fatal(err)
 	}
 
-	prime := stateOf("prime")
-	if string(prime["divergence"]) != "false" {
-		t.Errorf("prime's state.divergence = %s; want false on a tracker whose dump matches", prime["divergence"])
+	var out, errOut strings.Builder
+	if code := cli.Run(reg, &cli.Env{Stdout: &out, Stderr: &errOut}, []string{"prime"}); code != 0 {
+		t.Fatalf("prime exited %d: %s", code, errOut.String())
 	}
-	if _, ok := prime["stale"]; !ok {
-		t.Error("prime's record carries no state.stale")
+	lines := journalRecords(t, day)
+	if len(lines) == 0 {
+		t.Fatal("prime left no record")
 	}
-	list := stateOf("list")
-	for _, key := range []string{"divergence", "stale"} {
-		if _, ok := list[key]; ok {
-			t.Errorf("list's record carries state.%s, which prime alone records", key)
-		}
+	var rec struct {
+		State map[string]json.RawMessage `json:"state"`
+	}
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &rec); err != nil {
+		t.Fatal(err)
+	}
+	if string(rec.State["divergence"]) != "true" {
+		t.Errorf("prime's state.divergence = %s; want true on a tracker whose dump diverged", rec.State["divergence"])
 	}
 }
 
@@ -278,8 +412,8 @@ func TestPrimeAloneRecordsDivergenceAndStale(t *testing.T) {
 // cover every flag the catalog registers, so a flag added later must be
 // classed here or there before this test passes (task #422).
 var freeTextFlags = map[string]bool{
-	"append-note": true, "criterion": true, "dod": true, "evidence": true,
-	"gate": true, "goal": true, "note": true, "reason": true,
+	"append-note": true, "consumes": true, "criterion": true, "dod": true, "evidence": true,
+	"gate": true, "goal": true, "note": true, "produces": true, "reason": true,
 	"resolution": true, "review": true, "text": true, "title": true,
 	"why": true,
 }

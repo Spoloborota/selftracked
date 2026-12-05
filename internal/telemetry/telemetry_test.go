@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -22,6 +23,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Spoloborota/selftracked/internal/instance"
+	"github.com/Spoloborota/selftracked/internal/version"
 )
 
 // tracker builds a scratch working directory holding an (empty) tracker and
@@ -391,8 +393,7 @@ func TestTheOffMarkerIsNotOverriddenByAnEnabledEnvironment(t *testing.T) {
 
 // TestAnyEntryUnderTheOffMarkersNameTurnsTheJournalOff: the off switch
 // fails toward silence, so a link to nothing and a directory under the
-// marker's name each read as off, unlike the correlation marker, which only
-// a regular file turns on.
+// marker's name each read as off.
 func TestAnyEntryUnderTheOffMarkersNameTurnsTheJournalOff(t *testing.T) {
 	t.Setenv(envDoNotTrack, "")
 	t.Setenv(envNoJournal, "")
@@ -693,6 +694,47 @@ func TestStdoutAtTheNullDeviceIsNoTerminal(t *testing.T) {
 	}
 }
 
+// TestTheCallerKindIsNamed reads `caller.kind` off the record for the three
+// kinds a caller names or shows: the hooks' own variable, which outranks
+// Claude Code's, that one alone, and a terminal. The terminal is stood in for
+// by a character device that is not the null device.
+func TestTheCallerKindIsNamed(t *testing.T) {
+	kind := func(t *testing.T) string {
+		t.Helper()
+
+		return textField(t, groupOf(t, sample(), "caller"), "kind")
+	}
+	t.Run("hook", func(t *testing.T) {
+		t.Setenv(envCaller, "hook")
+		t.Setenv(envClaudeCode, "1")
+		if got := kind(t); got != "hook" {
+			t.Fatalf("caller.kind = %q under STRK_CALLER=hook; want hook", got)
+		}
+	})
+	t.Run("claude", func(t *testing.T) {
+		t.Setenv(envCaller, "")
+		t.Setenv(envClaudeCode, "1")
+		if got := kind(t); got != "claude" {
+			t.Fatalf("caller.kind = %q under CLAUDECODE=1; want claude", got)
+		}
+	})
+	t.Run("tty", func(t *testing.T) {
+		t.Setenv(envCaller, "")
+		t.Setenv(envClaudeCode, "")
+		device, err := os.OpenFile("/dev/zero", os.O_WRONLY, 0)
+		if err != nil {
+			t.Skipf("no character device to stand in for a terminal: %v", err)
+		}
+		saved := os.Stdout
+		os.Stdout = device
+		t.Cleanup(func() { os.Stdout = saved; _ = device.Close() })
+
+		if got := kind(t); got != "tty" {
+			t.Fatalf("caller.kind = %q with stdout at a character device; want tty", got)
+		}
+	})
+}
+
 // TestPruneRemovesExpiredDaysAndStamps: retention is enforced at most once
 // per UTC day, and the stamp is what makes that true.
 func TestPruneRemovesExpiredDaysAndStamps(t *testing.T) {
@@ -718,6 +760,69 @@ func TestPruneRemovesExpiredDaysAndStamps(t *testing.T) {
 	if strings.TrimSpace(string(stamp)) != time.Now().UTC().Format(dayLayout) {
 		t.Fatalf("the stamp reads %q", strings.TrimSpace(string(stamp)))
 	}
+}
+
+// TestAnOffSwitchStillPrunesExpiredDays: the retention term holds for what
+// was recorded before the journal was switched off, whichever switch did it.
+// The call removes the expired days and does nothing else: no record, no
+// stamp, no packed day, and no directory where there is none.
+func TestAnOffSwitchStillPrunesExpiredDays(t *testing.T) {
+	for _, tc := range []struct{ name, env string }{
+		{"DO_NOT_TRACK", envDoNotTrack},
+		{"STRK_NO_JOURNAL", envNoJournal},
+		{"the off marker", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tracker(t)
+			if err := os.MkdirAll(Dir(), dirMode); err != nil {
+				t.Fatal(err)
+			}
+			at := pinClock(t)
+			day := func(age int) string {
+				return filepath.Join(Dir(), at.AddDate(0, 0, -age).Format(dayLayout)+dataSuffix)
+			}
+			plant(t, day(retentionDays+10), "{\"n\":1}\n")
+			plant(t, day(retentionDays+11)+gzipSuffix, "stale")
+			kept := "{\"n\":2}\n"
+			plant(t, day(1), kept)
+			want := []string{filepath.Base(day(1))}
+			if tc.env != "" {
+				t.Setenv(tc.env, "1")
+			} else {
+				if err := TurnOff(); err != nil {
+					t.Fatal(err)
+				}
+				want = append(want, offMarkerName)
+			}
+
+			sample().Close(0, "", "")
+
+			entries, err := os.ReadDir(Dir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := make([]string, 0, len(entries))
+			for _, e := range entries {
+				got = append(got, e.Name())
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("the journal directory holds %v; want %v", got, want)
+			}
+			if b, err := os.ReadFile(day(1)); err != nil || string(b) != kept {
+				t.Errorf("the day inside the term reads %q (err %v); want %q", b, err, kept)
+			}
+		})
+	}
+	t.Run("no journal directory", func(t *testing.T) {
+		tracker(t)
+		t.Setenv(envNoJournal, "1")
+
+		sample().Close(0, "", "")
+
+		if _, err := os.Stat(Dir()); !os.IsNotExist(err) {
+			t.Fatalf("a switched-off call created %s (stat err: %v)", Dir(), err)
+		}
+	})
 }
 
 // TestRecordCarriesNeitherTheSaltNorAnAbsolutePath is §14's privacy line,
@@ -1053,54 +1158,51 @@ func TestAFreshFinishedDayIsNotClaimed(t *testing.T) {
 	noLeftovers(t, yesterday)
 }
 
-// TestProbeSkipsTheRemoveWhileAnAppendHoldsTheLock: the probe's cleanup is
-// an unlink, and an unlink beside a running append would leave that append
-// writing into an inode no name points at. The removal therefore runs only
-// under the exclusive lock, and a file another call holds is left where it
-// is — with the probe still answering writable.
-func TestProbeSkipsTheRemoveWhileAnAppendHoldsTheLock(t *testing.T) {
+// TestAProbeLosesNoLocklessAppend: an append out of lock retries writes
+// without the lock, so nothing it could hold keeps a probe from unlinking the
+// file under it; the probe therefore never creates nor unlinks the day's
+// file. The race is run many times over a day with no file yet, the one state
+// in which a probe needs a file of its own.
+func TestAProbeLosesNoLocklessAppend(t *testing.T) {
 	tracker(t)
 	if err := os.MkdirAll(Dir(), dirMode); err != nil {
 		t.Fatal(err)
 	}
-	requireLocks(t)
 	path := dayPath(pinClock(t))
 
-	appender, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fileMode)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := tryLockShared(appender); got != lockHeld {
-		t.Skipf("the appender could not take its shared lock: %v", got)
-	}
-
 	if !Probe() {
-		t.Fatal("the probe reported the journal unwritable")
+		t.Fatal("the probe reads a writable directory with no day file as unwritable")
 	}
-	if _, err := os.Stat(path); err != nil {
-		t.Fatalf("the probe removed a day file an append holds (stat err: %v)", err)
+	if entries, err := os.ReadDir(Dir()); err != nil || len(entries) != 0 {
+		t.Fatalf("the probe left %v behind (err %v)", entries, err)
 	}
 
-	// The cleanup itself, on the descriptor the probe would have written
-	// through: refused while the append holds the file, taken once it is
-	// released. It closes the descriptor it was handed, so the second call
-	// gets its own.
-	probe, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
-	if err != nil {
-		t.Fatal(err)
+	const rounds = 3000
+	line := "{\"lockless\":true}\n"
+	lost := 0
+	for range rounds {
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		start, done := make(chan struct{}), make(chan struct{})
+		go func() {
+			defer close(done)
+			<-start
+			Probe()
+		}()
+		close(start)
+		f, err := openJournal(path, os.O_RDWR|os.O_APPEND|os.O_CREATE, fileMode)
+		written := err == nil && writeWhole(f, []byte(line))
+		<-done
+		if !written {
+			t.Fatalf("the append beside the probe was not written (open err: %v)", err)
+		}
+		if b, err := os.ReadFile(path); err != nil || string(b) != line {
+			lost++
+		}
 	}
-	_ = removeProbeFile(probe, path)
-	if _, err := os.Stat(path); err != nil {
-		t.Fatalf("the cleanup unlinked a locked day file (stat err: %v)", err)
-	}
-	_ = appender.Close()
-	probe, err = os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = removeProbeFile(probe, path)
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("the cleanup left the empty day file behind (stat err: %v)", err)
+	if lost != 0 {
+		t.Fatalf("%d of %d appends written without the lock were lost to a probe", lost, rounds)
 	}
 }
 
@@ -1492,6 +1594,34 @@ func TestAFileWithASecondNameStaysUsable(t *testing.T) {
 	}
 }
 
+// TestProbeReadsAWriteOnlyDayFileAsNotWritable: the probe opens today's file
+// as the writer's append does, so a day file the user can write but not read
+// — every append's open refused, every record dropped — reads as not
+// writable rather than as a journal that works.
+func TestProbeReadsAWriteOnlyDayFileAsNotWritable(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a write-only file is not a mode bit on Windows")
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("root opens a file whatever its permission bits")
+	}
+	tracker(t)
+	if err := os.MkdirAll(Dir(), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	at := pinClock(t)
+	path := dayPath(at)
+	plant(t, path, "{\"n\":1}\n")
+	if err := os.Chmod(path, 0o200); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(path, fileMode) })
+
+	if Probe() {
+		t.Fatal("the probe reads a write-only day file as writable, while every append's open is refused")
+	}
+}
+
 // TestShapeFiveBoundsAndFields is what shape 5 adds (§6.1): `start` to the
 // millisecond, positionals and flag values held to 200 runes with `clipped`
 // set only when one was cut, the message held to 300 runes, `divergence`
@@ -1570,6 +1700,119 @@ func TestShapeFiveBoundsAndFields(t *testing.T) {
 	}
 	if _, ok := plainState["divergence"]; ok {
 		t.Error("state.divergence is present on a record that did not measure it")
+	}
+}
+
+// textField reads one string field of a group, failing when it is absent or
+// no string.
+func textField(t *testing.T, fields map[string]json.RawMessage, key string) string {
+	t.Helper()
+
+	var got string
+	if err := json.Unmarshal(fields[key], &got); err != nil {
+		t.Fatalf("the field %q is no string: %s (%v)", key, fields[key], err)
+	}
+
+	return got
+}
+
+// TestStartKeepsTheMillisecond: `inv.start` is the clock's own instant to the
+// millisecond, not a whole second spelt with three zeros, so two calls within
+// one second still order.
+func TestStartKeepsTheMillisecond(t *testing.T) {
+	at := time.Date(2026, time.January, 2, 3, 4, 5, 123*int(time.Millisecond), time.UTC)
+	now = func() time.Time { return at }
+	t.Cleanup(func() { now = time.Now })
+
+	if got, want := textField(t, groupOf(t, Begin(), "inv"), "start"), "2026-01-02T03:04:05.123Z"; got != want {
+		t.Fatalf("inv.start = %q; want %q", got, want)
+	}
+}
+
+// TestTheRevisionIsCutAndMarkedDirty is `inv.rev`'s content: a test binary
+// carries no version-control stamp, so the settings are given by hand.
+func TestTheRevisionIsCutAndMarkedDirty(t *testing.T) {
+	revision := debug.BuildSetting{Key: "vcs.revision", Value: "0123456789abcdef0123456789abcdef01234567"}
+	modified := func(v string) debug.BuildSetting { return debug.BuildSetting{Key: "vcs.modified", Value: v} }
+	for _, tc := range []struct {
+		name     string
+		settings []debug.BuildSetting
+		want     string
+	}{
+		{"a revision alone", []debug.BuildSetting{revision}, "0123456789ab"},
+		{"a modified tree", []debug.BuildSetting{revision, modified("true")}, "0123456789ab+dirty"},
+		{"a clean tree", []debug.BuildSetting{revision, modified("false")}, "0123456789ab"},
+		{"no revision", []debug.BuildSetting{modified("true")}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := revisionOf(tc.settings); got != tc.want {
+				t.Fatalf("revisionOf = %q; want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestInvNamesTheBuildTheDurationAndTheInstance reads the three fields off
+// the record on disk: the version this binary reports, the time since the
+// start, and the instance digest `prime` prints.
+func TestInvNamesTheBuildTheDurationAndTheInstance(t *testing.T) {
+	tracker(t)
+	digest, ok := instance.Digest(instanceDirName)
+	if !ok || digest == "" {
+		t.Fatal("the scratch tracker could not be salted")
+	}
+	r := sample()
+	r.Start = r.Start.Add(-1500 * time.Millisecond)
+
+	r.Close(0, "", "")
+
+	lines := records(t)
+	if len(lines) != 1 {
+		t.Fatalf("want one record, got %d", len(lines))
+	}
+	var inv struct {
+		Build    string `json:"build"`
+		Duration int64  `json:"duration_ms"`
+		Inst     string `json:"inst"`
+	}
+	if err := json.Unmarshal(decode(t, []byte(lines[0]))["inv"], &inv); err != nil {
+		t.Fatal(err)
+	}
+	if inv.Build != version.Current() {
+		t.Errorf("inv.build = %q; want %q", inv.Build, version.Current())
+	}
+	if inv.Duration < 1500 || inv.Duration >= 60000 {
+		t.Errorf("inv.duration_ms = %d; want at least 1500 and below 60000", inv.Duration)
+	}
+	if inv.Inst != digest {
+		t.Errorf("inv.inst = %q; want %q", inv.Inst, digest)
+	}
+}
+
+// TestTheSessionKeyAndItsSource is §6.1's `sess`: the digest of the exported
+// session id, one per session, or the parent pid and the UTC day without one.
+func TestTheSessionKeyAndItsSource(t *testing.T) {
+	at := pinClock(t)
+	session := func(id string) (string, string) {
+		t.Helper()
+		t.Setenv(envClaudeSess, id)
+		sess := groupOf(t, sample(), "sess")
+
+		return textField(t, sess, "key"), textField(t, sess, "source")
+	}
+
+	sum := sha256.Sum256([]byte("session-a"))
+	want := hex.EncodeToString(sum[:])[:12]
+	first, source := session("session-a")
+	if first != want || source != "env" {
+		t.Errorf("sess = %q from %q; want %q from env", first, source, want)
+	}
+	if second, _ := session("session-b"); second == first {
+		t.Errorf("two sessions share the key %q", first)
+	}
+	want = fmt.Sprintf("%d-%s", os.Getppid(), at.Format("2006-01-02"))
+	if key, source := session(""); key != want || source != "ppid-date" {
+		t.Errorf("without a session id sess = %q from %q; want %q from ppid-date", key, source, want)
 	}
 }
 

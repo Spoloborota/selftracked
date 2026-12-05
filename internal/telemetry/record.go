@@ -106,7 +106,7 @@ type StateSnapshot struct {
 	// Stale is the count `prime` alone measures (§6.1: no other verb may run
 	// the git-shelling staleness scan). Absent — nil, the key omitted rather
 	// than written as a fabricated 0 — on every invocation that is not
-	// `prime`.
+	// `prime`, and on a `prime` whose scan git could not answer.
 	Stale *int
 	// Divergence is `prime`'s dump-divergence check (§8.4), which §6.1
 	// gives `prime` alone to record; absent on every other invocation.
@@ -183,7 +183,8 @@ type Record struct {
 
 // Begin captures what only the START of an invocation knows and hands back
 // the record the dispatcher fills in. It opens no file and reads no
-// tracker: a disabled journal costs one time stamp and eight random bytes.
+// tracker; under an off switch the write that closes the record only
+// prunes expired days, one directory read.
 func Begin() *Record {
 	return &Record{
 		ID:          newID(),
@@ -313,17 +314,24 @@ func (r *Record) invGroup() slog.Attr {
 	return slog.Group("inv", parts...)
 }
 
-// buildRevision is `inv.rev`: the first revDigits hex digits of the
-// version-control revision the toolchain stamped into the binary, with
-// `+dirty` when the tree was modified, or "" when the build carries none.
+// buildRevision is `inv.rev`, read from the settings the toolchain stamped
+// into the binary, or "" when the build carries none.
 func buildRevision() string {
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
 		return ""
 	}
+
+	return revisionOf(info.Settings)
+}
+
+// revisionOf is the first revDigits hex digits of the version-control
+// revision among a build's settings, with `+dirty` when the tree was
+// modified, or "" when the settings name no revision.
+func revisionOf(settings []debug.BuildSetting) string {
 	var rev string
 	var dirty bool
-	for _, set := range info.Settings {
+	for _, set := range settings {
 		switch set.Key {
 		case "vcs.revision":
 			rev = set.Value
@@ -393,12 +401,12 @@ func (r *Record) cmdGroup() slog.Attr {
 // structuredFlags names the flags whose value §6.1 records as typed: each
 // takes a number, a reference, a path, a commit citation or a member of a
 // closed set. Every other flag is free text — `--gate` and `--dod` among
-// them, their values being often prose — so a flag added later is digested
-// until it is named here.
+// them, their values being often prose, and a retired flag, which takes
+// nothing — so a flag added later is digested until it is named here.
 var structuredFlags = map[string]bool{
-	"commits": true, "consumes": true, "corrects": true, "depends": true, "dup-of": true,
+	"commits": true, "corrects": true, "depends": true, "dup-of": true,
 	"epic": true, "file": true, "format": true, "home": true,
-	"limit": true, "produces": true, "relates": true, "role": true, "since": true,
+	"limit": true, "relates": true, "role": true, "since": true,
 	"state": true, "status": true, "story": true, "verb": true,
 }
 
@@ -484,7 +492,8 @@ func clipFlagValues(in map[string]string) (map[string]string, bool) {
 }
 
 // resultGroup is the outcome: the exit, the refusal code and the refusal
-// message as it was printed, held to messageClip, and the two write markers, always
+// message as the dispatcher hands it over (the printed one, a quoted flag
+// value in its recorded form), held to messageClip, and the two write markers, always
 // present. `rows` and `touched` are OMITTED when the invocation reported
 // neither — an absent count is recorded as absent, never invented as zero.
 func (r *Record) resultGroup() slog.Attr {

@@ -59,9 +59,12 @@ var helpTelemetryStatus = cli.Help{
 }
 
 var helpTelemetryOn = cli.Help{
-	Summary:  "turn the invocation journal on",
-	Group:    cli.GroupJournal,
-	Writes:   cli.WritesNo,
+	Summary: "turn the invocation journal on",
+	Group:   cli.GroupJournal,
+	Writes:  cli.WritesNo,
+	Notes: "  DO_NOT_TRACK or STRK_NO_JOURNAL in the environment still keeps the\n" +
+		"  journal off; the text form then adds a disabled_by line naming it,\n" +
+		"  and --json answers enabled: false.\n",
 	Examples: []cli.Example{{Cmd: "strk telemetry on", Out: "telemetry: on"}},
 }
 

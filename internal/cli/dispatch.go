@@ -62,22 +62,44 @@ func clip(s string) string {
 // alone, since a stack carries absolute paths §14 forbids in the journal.
 // The record is written after the outcome is known, so a panicked
 // invocation is journalled at ERROR like any other exit-2 run.
+//
+// A call whose reader has gone (`strk list | head -1`) is ended by SIGPIPE at
+// its next write, and no deferred close survives a signal: onBrokenPipe
+// closes the record at that write, before the signal ends the process, and
+// the deferred close then leaves a record already closed alone.
 func Run(r *Registry, e *Env, args []string) (status int) { //nolint:nonamedreturns // the recover frame rewrites it
 	telemetry.ResetPublished()
 	rec := telemetry.Begin()
-	rec.Argv = clipAll(journalArgv(args, r.boolFlags()))
+	recorded := journalArgv(args, r.boolFlags())
+	if unresolved(args) == telemetry.HelpVerb {
+		// The tokens after the help or version token are the page's topic
+		// (§6.1): caller-typed on a path that runs nothing, so each takes
+		// the bound an echoed token takes, and a flag's value typed there the
+		// form it has in argv (§14). The help or version token itself is left
+		// out of that reading, or `-h` would take the topic as its value.
+		recorded = slices.Concat(args[:1], journalArgv(args[1:], r.boolFlags()))
+		rec.Positionals = clipAll(recorded[1:])
+	}
+	rec.Argv = clipAll(recorded)
 	// The dispatcher installs the absent sentinel before any verb runs, so
 	// a verb that reports no row count is recorded as having reported none
 	// rather than as having produced zero rows.
 	e.Rows = RowsAbsent
 	code, message := "", ""
+	closed := false
+	defer onBrokenPipe(e, func() {
+		closed = true
+		closeRecord(e, rec, exitSigpipe, "", "")
+	})()
 	defer func() {
 		if p := recover(); p != nil {
 			status, code, message = exitInfra, codeUnclassified, fmt.Sprintf("panic: %v", p)
 			emitError(e.Stderr, code, message, "")
 			_, _ = e.Stderr.Write(debug.Stack())
 		}
-		closeRecord(e, rec, status, code, message)
+		if !closed {
+			closeRecord(e, rec, status, code, journalMessage(message, args, recorded))
+		}
 	}()
 	status, code, message = runOnce(r, e, args, rec)
 
@@ -172,6 +194,35 @@ func journalArgv(args []string, boolFlags map[string]bool) []string {
 	return out
 }
 
+// badFlagSyntax is the head of the one flag-parser error that carries a whole
+// token unquoted (`bad flag syntax: ---note=…`).
+const badFlagSyntax = "bad flag syntax: "
+
+// journalMessage is the refusal message as §6.1 records it: each token
+// journalArgv rewrote is replaced there by its recorded form, so the record's
+// message keeps no more of a free-text value than its argv does (§14). A
+// refusal quotes a token as %q of its clip, except the flag parser's
+// badFlagSyntax, which ends the message with the token unquoted, cut by
+// clipWords in parseFlags and by clip over the whole error in serveVersion.
+// What is printed stays as typed. typed is the caller's argv, recorded is
+// Run's unclipped reading of it, index for index.
+func journalMessage(message string, typed, recorded []string) string {
+	kept := message
+	for i, tok := range typed {
+		if tok == "" || recorded[i] == tok {
+			continue
+		}
+		for _, echo := range []string{badFlagSyntax + clipWords(tok), clip(badFlagSyntax + tok)} {
+			if head, ok := strings.CutSuffix(message, echo); ok {
+				return head + badFlagSyntax + clip(recorded[i])
+			}
+		}
+		kept = strings.ReplaceAll(kept, strconv.Quote(clip(tok)), strconv.Quote(clip(recorded[i])))
+	}
+
+	return kept
+}
+
 // clipAll is clip over a whole argv: the copy §6.1's `cmd.argv` records,
 // each token held to the bound a refusal echo is (owner ruling J-2). It is a
 // fresh slice, so the caller's argv is never rewritten.
@@ -201,28 +252,25 @@ func isHelpToken(tok string) bool { return tok == helpShort || tok == helpLong }
 // dispatch resolves the invocation and runs it, filling the journal record
 // as each part of it becomes known: the verb once resolved, the subverb,
 // the positionals, and the flags that were actually SET. A token that
-// names no verb is recorded as `<unknown>` and never quoted into the
-// record — the journal states that a wrong token was typed, never which,
-// because a caller-authored token is unbounded text (§14). A help or
+// names no verb is recorded as `<unknown>` in cmd.verb; the token itself
+// reaches the record in cmd.argv and in the refusal's message, each clipped
+// to 40 runes, and a free-text flag's value there only as its length and
+// digest (§6.1). A help or
 // version token in the verb slot (help, -h, --help, version, --version) is
 // recorded as `<help>`, whether it was served or refused; a help token
 // served after a verb or subverb is recorded under that verb. Every return
 // that served a help page marks the record as help (§6.1) through
 // answered, so a verb's help is never journalled as a bare successful call.
 func dispatch(r *Registry, e *Env, args []string, rec *telemetry.Record) error {
+	// Named before resolveVerb, which writes a page itself: a call cut short
+	// at that write is recorded there (onBrokenPipe). Run has set a help
+	// call's positionals by now, for the same reason.
+	rec.Verb = unresolved(args)
 	verb, rest, done, err := resolveVerb(r, e, args)
 	if done {
-		rec.Verb = telemetry.HelpVerb
-		// The tokens after the help or version token are the page's topic
-		// (§6.1): caller-typed on a path that runs nothing, so each takes
-		// the bound an echoed token takes.
-		rec.Positionals = clipAll(args[1:])
-
 		return answered(rec, isPageToken(args[0]), err)
 	}
 	if err != nil {
-		rec.Verb = unresolved(args)
-
 		return err
 	}
 	rec.Verb = verb.Name
@@ -269,11 +317,14 @@ func answered(rec *telemetry.Record, page bool, err error) error {
 func isPageToken(tok string) bool { return isHelpToken(tok) || tok == helpWord }
 
 // unresolved names the verb of an invocation that resolved none: an empty
-// argv asked for nothing, anything else asked for a verb that does not
-// exist.
+// argv asked for nothing, a help or version token asked for help, anything
+// else asked for a verb that does not exist.
 func unresolved(args []string) string {
 	if len(args) == 0 {
 		return telemetry.NoVerb
+	}
+	if isPageToken(args[0]) || args[0] == versionLong || args[0] == versionWord {
+		return telemetry.HelpVerb
 	}
 
 	return telemetry.UnknownVerb

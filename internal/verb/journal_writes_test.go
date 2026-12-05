@@ -248,8 +248,9 @@ func checkWriteSub(t *testing.T, tc writeSubCase) {
 	// holds changed, read as the canonical dump — not the events count
 	// alone. The two part in the spec's own cases: `init` commits its seeded
 	// rows outside the events-row pipeline
-	// (internal/scaffold/scaffold.go:233-240), and a `load` rebuild re-lands
-	// every row yet commits one only when it converts a pending skip marker.
+	// (`buildDatabase` in internal/scaffold/scaffold.go), and a `load` rebuild
+	// re-lands every row yet commits one only when it converts a pending skip
+	// marker.
 	wroteRow := !bytes.Equal(before.rows, after.rows)
 	// The same sentence: `wrote_file` is "replaced the database file or
 	// regenerated the tracked dump or STATE.md".

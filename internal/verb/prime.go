@@ -72,6 +72,9 @@ type primeOutput struct {
 	// dumpMissing is §8.4's missing-tracked-dump arm — no tracked dump beside
 	// a sidecar — read for the digest's message alone.
 	dumpMissing bool
+	// staleUnread is whether git could not answer the staleness scan, so
+	// Totals.Stale is no measurement — read for the journal's record alone.
+	staleUnread bool
 }
 
 // activeEpic is one ACTIVE epic. criteria_unmet is a count, never criterion
@@ -207,10 +210,13 @@ func primeRun(e *cli.Env) error {
 	// gives prime alone: the staleness scan shells out to git, and the
 	// divergence check reads the tracked dump. prime has already paid for
 	// both here, so the snapshot the pipeline published is completed from
-	// the payload rather than re-derived.
+	// the payload rather than re-derived. A scan git could not answer counted
+	// nothing, so the record then carries no stale count.
 	if snap, _ := telemetry.Published(); snap != nil {
-		stale := out.Totals.Stale
-		snap.Stale = &stale
+		if !out.staleUnread {
+			stale := out.Totals.Stale
+			snap.Stale = &stale
+		}
 		diverged := out.DumpDivergence
 		snap.Divergence = &diverged
 	}
@@ -495,7 +501,7 @@ func cappedTaskRefs(ctx context.Context, db *sql.DB, listQ string, capN int) ([]
 func fillStale(ctx context.Context, db *sql.DB, out *primeOutput, capN int) error {
 	changed, err := gitChanged(ctx, "")
 	if err != nil {
-		out.Stale = []string{}
+		out.Stale, out.staleUnread = []string{}, true
 		return nil //nolint:nilerr // an advisory field degrades, it does not sink prime
 	}
 	linked, err := activeArtifactPaths(ctx, db)

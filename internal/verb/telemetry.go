@@ -10,11 +10,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
 	"github.com/Spoloborota/selftracked/internal/instance"
 	"github.com/Spoloborota/selftracked/internal/skipmarker"
 	"github.com/Spoloborota/selftracked/internal/telemetry"
+	"github.com/Spoloborota/selftracked/internal/textrules"
 )
 
 // defaultTailLimit is how many records `telemetry tail` prints unasked. It
@@ -157,7 +159,9 @@ const traceWarning = "this call carries a trace context but none of today's call
 // telemetrySwitch sets the persisted switch. It states the state it leaves
 // behind rather than what it changed: `telemetry off` twice is not an
 // error, and a caller reading the second line wants the state, not the
-// diff.
+// diff. The marker is one switch of three, so `enabled` is read back after
+// the write, and `telemetry on` names the switch that still keeps the
+// journal off.
 func telemetrySwitch(e *cli.Env, on bool) error {
 	if err := requireJournalHome(); err != nil {
 		return err
@@ -172,10 +176,14 @@ func telemetrySwitch(e *cli.Env, on bool) error {
 		// caller's mistake.
 		return fmt.Errorf("telemetry %s: %w", state, err)
 	}
+	reason := telemetry.Disabled()
 	if e.JSON {
-		return printJSON(e, map[string]any{jsonActionKey: state, "enabled": on})
+		return printJSON(e, map[string]any{jsonActionKey: state, "enabled": reason == telemetry.ReasonNone})
 	}
 	_, _ = fmt.Fprintf(e.Stdout, "telemetry: %s\n", state)
+	if on && reason != telemetry.ReasonNone {
+		_, _ = fmt.Fprintf(e.Stdout, "disabled_by: %s\n", reason)
+	}
 
 	return nil
 }
@@ -263,9 +271,11 @@ func withoutCloseLock(files []string) []string {
 	return rest
 }
 
-// telemetryTail prints recent records as the raw JSON lines they are
-// stored as, oldest first. Re-rendering them would put a second contract on
-// a shape §6.1 already fixes, and the reader of this output is a program.
+// telemetryTail prints recent records as the JSON lines they are stored as,
+// oldest first. Re-rendering them would put a second contract on a shape §6.1
+// already fixes, and the reader of this output is a program. The text form may
+// still reach a terminal, so it spells out what one would obey (jsonVisible);
+// --json hands the stored lines on unchanged.
 func telemetryTail(e *cli.Env, since, verbFilter string, limit int) error {
 	if err := requireJournalHome(); err != nil {
 		return err
@@ -292,10 +302,32 @@ func telemetryTail(e *cli.Env, since, verbFilter string, limit int) error {
 		return printJSON(e, map[string]any{"records": rawRecords(lines)})
 	}
 	for _, line := range lines {
-		_, _ = fmt.Fprintln(e.Stdout, line)
+		_, _ = fmt.Fprintln(e.Stdout, jsonVisible(line))
 	}
 
 	return nil
+}
+
+// jsonVisible is a stored line as a terminal may take it: every rune the
+// terminal would obey or swallow is written as its JSON escape, one beyond
+// the 16-bit range as its surrogate pair. In valid JSON such a rune stands
+// only inside a string, so the line still decodes to the same record. The
+// runes below 0x20 need nothing here: JSON has them escaped already.
+func jsonVisible(line string) string {
+	var b strings.Builder
+	b.Grow(len(line))
+	for _, r := range line {
+		if r != 0x7f && r != 0x2028 && r != 0x2029 && !textrules.Invisible(r) {
+			b.WriteRune(r)
+
+			continue
+		}
+		for _, unit := range utf16.AppendRune(nil, r) {
+			fmt.Fprintf(&b, `\u%04x`, unit)
+		}
+	}
+
+	return b.String()
 }
 
 // rawRecords hands the stored lines to the one §6.1 encoder unchanged. A

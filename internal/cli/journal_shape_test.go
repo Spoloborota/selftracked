@@ -2,9 +2,11 @@ package cli_test
 
 import (
 	"encoding/json"
+	"flag"
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
@@ -28,8 +30,9 @@ type shapeRecord struct {
 		Argv        []string `json:"argv"`
 	} `json:"cmd"`
 	Result struct {
-		Exit int    `json:"exit"`
-		Code string `json:"code"`
+		Exit    int    `json:"exit"`
+		Code    string `json:"code"`
+		Message string `json:"message"`
 	} `json:"result"`
 }
 
@@ -284,6 +287,125 @@ func TestARefusedCallsArgvDigestsAFreeTextValue(t *testing.T) {
 	}
 }
 
+// TestARefusalsRecordedMessageKeepsNoFreeText is §14 on `result.message`: a
+// refusal that quotes a `--flag=value` token prints it as typed, and the
+// record's message names the flag without the value's text.
+func TestARefusalsRecordedMessageKeepsNoFreeText(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		flag string
+	}{
+		{"in a positional slot", []string{"probe", "--note=hunter2", "a"}, "--note="},
+		{"in the verb slot", []string{"--note=hunter2", "probe"}, "--note="},
+		{"as a help topic", []string{"help", "--note=hunter2"}, "--note="},
+		{"past a help topic", []string{"help", "probe", "--note=hunter2"}, "--note="},
+		{"in a sub's positional slot", []string{"duo", "add", "--note=hunter2"}, "--note="},
+		{"a legacy citation", []string{"probe", "--commits=legacy:hunter2", "a"}, "--commits="},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			journalTracker(t)
+			var out, errb strings.Builder
+			code := cli.Run(fixtureRegistry(), &cli.Env{Stdout: &out, Stderr: &errb}, tc.args)
+			lines := journalLines(t)
+			if code != 2 || len(lines) != 1 {
+				t.Fatalf("%v: exit %d with %d record(s); want a refusal with one", tc.args, code, len(lines))
+			}
+			var rec shapeRecord
+			if err := json.Unmarshal([]byte(lines[0]), &rec); err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(rec.Result.Message, "hunter2") {
+				t.Errorf("result.message kept the value: %q", rec.Result.Message)
+			}
+			if !strings.Contains(rec.Result.Message, tc.flag) {
+				t.Errorf("result.message %q no longer names the flag %s", rec.Result.Message, tc.flag)
+			}
+			if !strings.Contains(errb.String(), "hunter2") {
+				t.Errorf("the printed refusal no longer quotes the token as typed: %s", errb.String())
+			}
+		})
+	}
+}
+
+// TestAMalformedFlagsValueStaysOutOfTheMessage is §14 on the flag parser's
+// own `bad flag syntax`, which carries the whole token unquoted: the refusal
+// prints it as typed, and the record's message keeps none of the value.
+func TestAMalformedFlagsValueStaysOutOfTheMessage(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"a third dash", []string{"probe", "a", "b", "---note=hunter2", "x"}},
+		{"a value of several words", []string{"probe", "a", "b", "---note=hunter2 and more hunter2 words"}},
+		{"no flag name", []string{"probe", "a", "b", "--=hunter2"}},
+		{"after version", []string{"version", "---note=hunter2"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			journalTracker(t)
+			var out, errb strings.Builder
+			code := cli.Run(fixtureRegistry(), &cli.Env{Stdout: &out, Stderr: &errb}, tc.args)
+			lines := journalLines(t)
+			if code != 2 || len(lines) != 1 {
+				t.Fatalf("%v: exit %d with %d record(s); want a refusal with one", tc.args, code, len(lines))
+			}
+			var rec shapeRecord
+			if err := json.Unmarshal([]byte(lines[0]), &rec); err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(rec.Result.Message, "hunter2") {
+				t.Errorf("result.message kept the value: %q", rec.Result.Message)
+			}
+			if !strings.Contains(rec.Result.Message, "bad flag syntax") {
+				t.Errorf("result.message %q no longer names the refusal", rec.Result.Message)
+			}
+			if !strings.Contains(errb.String(), "hunter2") {
+				t.Errorf("the printed refusal no longer carries the token as typed: %s", errb.String())
+			}
+		})
+	}
+}
+
+// TestAHelpRecordKeepsNoFreeText is §14 on the `<help>` record's positionals:
+// a flag's value typed after a help or version token is recorded in the form
+// argv gives it, and a topic stays as typed, after `-h` and `--help` too.
+func TestAHelpRecordKeepsNoFreeText(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		flag string
+	}{
+		{"a separate value", []string{"help", "probe", "--note", "hunter2"}, "--note"},
+		{"an inline value", []string{"help", "--note=hunter2"}, "--note="},
+		{"after version", []string{"version", "--note=hunter2"}, "--note="},
+		{"a legacy citation", []string{"--version", "--commits=legacy:hunter2"}, "--commits="},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, rec, _ := runJournalled(t, tc.args)
+
+			joined := strings.Join(rec.Cmd.Positionals, " ")
+			if strings.Contains(joined, "hunter2") || !strings.Contains(joined, tc.flag) {
+				t.Fatalf("cmd.positionals = %q; want %s named and its value gone", rec.Cmd.Positionals, tc.flag)
+			}
+		})
+	}
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"a topic after -h", []string{"-h", "probe"}},
+		{"a topic after --help", []string{"--help", "duo", "add"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, rec, _ := runJournalled(t, tc.args)
+
+			if !slices.Equal(rec.Cmd.Positionals, tc.args[1:]) {
+				t.Fatalf("cmd.positionals = %q; want the topic %q as typed", rec.Cmd.Positionals, tc.args[1:])
+			}
+		})
+	}
+}
+
 // TestARefusedCallsArgvKeepsAPositionalAsTyped is the other side of the same
 // reading: a token after `--` is a positional even when it begins with a
 // dash, and the token after a boolean flag is not that flag's value, so the
@@ -306,5 +428,108 @@ func TestARefusedCallsArgvKeepsAPositionalAsTyped(t *testing.T) {
 				t.Fatalf("cmd.argv = %q; want %q as typed", rec.Cmd.Argv, tc.args)
 			}
 		})
+	}
+}
+
+// TestARefusedTopicIsNamedInTheRecord: a help or version token takes no
+// value, so the topic after it stays as typed in the record of its refusal,
+// in the message and in argv alike.
+func TestARefusedTopicIsNamedInTheRecord(t *testing.T) {
+	for _, args := range [][]string{{"-h", "nosuch"}, {"--help", "nosuch"}, {"--version", "nosuch"}} {
+		t.Run(args[0], func(t *testing.T) {
+			_, rec, _ := runJournalled(t, args)
+
+			if !strings.Contains(rec.Result.Message, `"nosuch"`) {
+				t.Errorf("result.message %q does not name the topic", rec.Result.Message)
+			}
+			if !slices.Equal(rec.Cmd.Argv, args) {
+				t.Errorf("cmd.argv = %q; want %q as typed", rec.Cmd.Argv, args)
+			}
+		})
+	}
+}
+
+// goneReader is a stream whose reader has gone: every write is a broken pipe.
+type goneReader struct{}
+
+func (goneReader) Write([]byte) (int, error) { return 0, syscall.EPIPE }
+
+// TestAHelpCallCutShortKeepsItsTopic: a help call whose reader is gone before
+// its page is written is recorded at that write, its topic included.
+func TestAHelpCallCutShortKeepsItsTopic(t *testing.T) {
+	journalTracker(t)
+	var errb strings.Builder
+
+	cli.Run(fixtureRegistry(), &cli.Env{Stdout: goneReader{}, Stderr: &errb}, []string{"help", "probe"})
+
+	lines := journalLines(t)
+	if len(lines) != 1 {
+		t.Fatalf("want one journal record, got %d", len(lines))
+	}
+	var rec shapeRecord
+	if err := json.Unmarshal([]byte(lines[0]), &rec); err != nil {
+		t.Fatal(err)
+	}
+	if rec.Cmd.Verb != telemetry.HelpVerb || !slices.Equal(rec.Cmd.Positionals, []string{"probe"}) {
+		t.Errorf("journalled %q with positionals %q; want %q [\"probe\"]",
+			rec.Cmd.Verb, rec.Cmd.Positionals, telemetry.HelpVerb)
+	}
+	if rec.Result.Exit != 141 {
+		t.Errorf("journalled exit %d; want 141", rec.Result.Exit)
+	}
+}
+
+// TestARefusedCallKeepsItsFlags is §6.1's `cmd` group on the refused path: a
+// call whose flags parsed and whose verb then refused — exit 1, a code other
+// than usage — still records the flags the caller set in `cmd.flags`, so a
+// refusal is never journalled as a call that set none.
+func TestARefusedCallKeepsItsFlags(t *testing.T) {
+	r := &cli.Registry{}
+	if err := r.Register(cli.Verb{
+		Name: "gone",
+		Subs: []cli.Sub{{
+			Usage: "gone [--status S] [--json]",
+			Flags: func(fs *flag.FlagSet) { fs.String("status", "", "a status") },
+			Help: cli.Help{
+				Summary:  "refuse after its flags parsed",
+				Group:    cli.GroupRead,
+				Writes:   cli.WritesNo,
+				Examples: []cli.Example{{Cmd: "strk gone --status DONE"}},
+			},
+			Run: func(_ *cli.Env, _ []string, _ *flag.FlagSet) error {
+				return &cli.CodedError{Code: "not-found", Message: "nothing here", Status: 1}
+			},
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	journalTracker(t)
+	var out, errb strings.Builder
+
+	code := cli.Run(r, &cli.Env{Stdout: &out, Stderr: &errb}, []string{"gone", "--status", "DONE"})
+
+	lines := journalLines(t)
+	if len(lines) != 1 {
+		t.Fatalf("want one journal record, got %d", len(lines))
+	}
+	var rec shapeRecord
+	if err := json.Unmarshal([]byte(lines[0]), &rec); err != nil {
+		t.Fatal(err)
+	}
+	if code != 1 || rec.Result.Exit != 1 || rec.Result.Code == telemetry.CodeUsage {
+		t.Fatalf("exit %d, journalled %d with code %q; want a verb-level refusal", code, rec.Result.Exit, rec.Result.Code)
+	}
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(lines[0]), &doc); err != nil {
+		t.Fatal(err)
+	}
+	var cmd struct {
+		Flags map[string]string `json:"flags"`
+	}
+	if err := json.Unmarshal(doc["cmd"], &cmd); err != nil {
+		t.Fatal(err)
+	}
+	if cmd.Flags["status"] != "DONE" {
+		t.Fatalf("cmd.flags = %+v; want status DONE recorded on the refused call", cmd.Flags)
 	}
 }

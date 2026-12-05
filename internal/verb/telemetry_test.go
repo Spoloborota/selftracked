@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -140,6 +141,51 @@ func TestTelemetryOffAndOnMoveTheMarker(t *testing.T) {
 	}
 }
 
+// TestTelemetryOnNamesWhatStillKeepsItOff: the marker is one switch of three,
+// so `on` under an environment switch names it as `status` does and its
+// `enabled` is the journal's own state.
+func TestTelemetryOnNamesWhatStillKeepsItOff(t *testing.T) {
+	journalHome(t)
+	on := func(asJSON bool) string {
+		t.Helper()
+
+		return runSubverb(t, func(e *cli.Env) error {
+			e.JSON = asJSON
+
+			return telemetrySwitch(e, true)
+		})
+	}
+	enabled := func() bool {
+		t.Helper()
+
+		var doc struct {
+			Enabled *bool `json:"enabled"`
+		}
+		out := on(true)
+		if err := json.Unmarshal([]byte(out), &doc); err != nil || doc.Enabled == nil {
+			t.Fatalf("on --json carries no enabled (err %v):\n%s", err, out)
+		}
+
+		return *doc.Enabled
+	}
+
+	if got := on(false); got != "telemetry: on\n" {
+		t.Errorf("on with no other switch printed %q; want its one line", got)
+	}
+	if !enabled() {
+		t.Error("on --json says enabled false with no switch set")
+	}
+
+	t.Setenv("DO_NOT_TRACK", "1")
+	got := on(false)
+	if !strings.Contains(got, "telemetry: on\n") || !strings.Contains(got, "disabled_by: DO_NOT_TRACK\n") {
+		t.Errorf("on under DO_NOT_TRACK does not name it:\n%s", got)
+	}
+	if enabled() {
+		t.Error("on --json says enabled true under DO_NOT_TRACK")
+	}
+}
+
 // TestTelemetryPathPrintsTheRelativeDirectory: §14 keeps an absolute path
 // off this surface.
 func TestTelemetryPathPrintsTheRelativeDirectory(t *testing.T) {
@@ -177,6 +223,30 @@ func TestTelemetryClearNamesThenDeletesAndKeepsTheMarker(t *testing.T) {
 	}
 }
 
+// TestTelemetryClearResetsTheDropCount: the drop file is among the data
+// `telemetry clear` deletes, so the count `status` reports "since cleared"
+// reads 0 once the journal was cleared, not the count from before.
+func TestTelemetryClearResetsTheDropCount(t *testing.T) {
+	dir := journalHome(t)
+	today := time.Now().UTC().Format("2006-01-02")
+	drop := filepath.Join(dir, ".dropped")
+	if err := os.WriteFile(drop, []byte("2000-01-01\n"+today+"\n"+today+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := runSubverb(t, telemetryStatus); !strings.Contains(got, "dropped: 2 today, 3 since cleared") {
+		t.Fatalf("status does not report the planted drops:\n%s", got)
+	}
+
+	runSubverb(t, telemetryClear)
+
+	if _, err := os.Stat(drop); !os.IsNotExist(err) {
+		t.Fatalf("clear left the drop file (stat err: %v)", err)
+	}
+	if got := runSubverb(t, telemetryStatus); !strings.Contains(got, "dropped: 0 today, 0 since cleared") {
+		t.Fatalf("status after clear does not read 0 since cleared:\n%s", got)
+	}
+}
+
 // TestTelemetryTailFiltersAndOrders is §6.2's tail row: newest days first,
 // the limit honoured, the verb filter applied, the `--since` bound
 // selecting which days are opened, and the output oldest-first so the most
@@ -201,6 +271,34 @@ func TestTelemetryTailFiltersAndOrders(t *testing.T) {
 	bounded := outLines(runSubverb(t, func(e *cli.Env) error { return telemetryTail(e, today, "prime", 10) }))
 	if len(bounded) != 1 {
 		t.Fatalf("--since %s --verb prime returned %v", today, bounded)
+	}
+}
+
+// TestTelemetryTailEscapesWhatATerminalWouldObey: a C1 control, a bidi
+// override and a format rune beyond the 16-bit range, stored raw in a record,
+// reach the text form only as JSON escapes, and the line still decodes to the
+// stored record. The runes are built from their numbers, so no tracked file
+// holds them.
+func TestTelemetryTailEscapesWhatATerminalWouldObey(t *testing.T) {
+	journalHome(t)
+	hostile := string([]rune{0x9b, 0x202e, 0xe0001, 0x7f, 0x2028, 0x2029})
+	planted := `{"cmd":{"verb":"show","positionals":["a` + hostile + `\\é"]}}`
+	writeDay(t, time.Now().UTC().Format("2006-01-02"), planted)
+
+	got := runSubverb(t, func(e *cli.Env) error { return telemetryTail(e, "", "", 10) })
+
+	if strings.ContainsAny(got, hostile) {
+		t.Errorf("tail printed a rune a terminal would obey: %+q", got)
+	}
+	var want, printed any
+	if err := json.Unmarshal([]byte(planted), &want); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(got), &printed); err != nil {
+		t.Fatalf("the printed line is no JSON: %v\n%+q", err, got)
+	}
+	if !reflect.DeepEqual(printed, want) {
+		t.Errorf("the printed line decodes to %+q; want %+q", printed, want)
 	}
 }
 
