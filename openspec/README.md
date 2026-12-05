@@ -1,8 +1,16 @@
 # Change proposals
 
 A deviation from `docs/v0-spec.md` travels as one directory under
-`changes/<name>/` holding exactly one `proposal.md`; the four parts it
-carries and the flow around it are non-negotiable 1 of `.claude/CLAUDE.md`.
+`changes/<name>/` holding exactly one `proposal.md` with four parts:
+**rationale** (why, with evidence cited to file and line), **inline
+delta** (the exact before/after text of every edit, in the proposal
+itself, no parallel tree), **status** (accepted / applied, and the review
+tier), **ratification** (the ruling, quoted and dated: the owner's, or
+for a deviation of the session's scope the session's own decision with
+its evidence). No `tasks.md`, no `design.md`; tracking lives in
+`.selftracked/`, never in the change directory. Evidence lives under
+`docs/research/` and is cited, never restated. That the proposal exists
+before the deviating code lands is non-negotiable 1 of `.claude/CLAUDE.md`.
 This file holds the rules read while a proposal is drafted and before
 it is applied.
 

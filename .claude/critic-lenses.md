@@ -11,6 +11,11 @@ two-critic "conveyor" of 2026-08) are retired; do not reproduce them.
 
 ## 0. Review tiers — which round a change gets
 
+A round runs on the owner's word, over the changes accumulated since the
+last one (`.claude/CLAUDE.md`, non-negotiable 5): no change waits for a
+round of its own. The tiers below say how deep that round goes for the
+object classes it covers.
+
 The tier follows the riskiest object class the change touches; when the
 class is uncertain, the tier goes up, never down.
 
@@ -46,7 +51,7 @@ the fixed lens count of a MEDIUM round already does. (e) An edit to a rule
 home of this tier rule — this file, the non-negotiables and Conventions of
 `.claude/CLAUDE.md`, `openspec/README.md`, the ADRs — is graded by these
 same rules, from 2026-09-09 forward and not retroactively; such an edit
-takes a round of its own or rides the next sweep of rule (a). Decided by
+rides the next round the owner orders. Decided by
 ADR 0003 and, for (a)'s trigger, (b)'s outcome document, (d) and (e),
 by ADR 0004; evidence in
 `docs/research/2026-09-05-review-depth-by-object-class.md`.
@@ -74,7 +79,7 @@ Why standing: this repository is public and largely agent-authored, and these
 are the classes a first-pass author most reliably misses. A refutation of a
 finding under this lens is re-verified by an actor other than the one who
 refuted it before
-it reaches the owner (the owner's user-level rule).
+it reaches the owner.
 
 ## 2. pilot-confidentiality (when a pilot adaptation is in scope)
 

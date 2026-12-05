@@ -10,9 +10,8 @@ itself: it takes every item whose next act needs no owner, carries
 each item it can to done, and carries the rest up to a researched
 question. It puts those questions to the owner one at a time and keeps
 working while they are read. The agent contract (`plugin/skills/selftracked/references/PROMPT.md`),
-`.claude/CLAUDE.md` and the owner's user-level CLAUDE.md stay in force:
-the main loop does the work, every change is checked before and read
-back after, and nothing is pushed. This skill fixes only what to pick,
+`.claude/CLAUDE.md` and the owner's user-level CLAUDE.md stay in force,
+and nothing is pushed. This skill fixes only what to pick,
 how to run in parallel without breaking the tree, how to verify, how to
 ask, and when to stop.
 
@@ -101,16 +100,16 @@ class, by its **next act**, not by its last one:
 
 ## 4. The cycle of one item
 
-All of it runs in the main loop (user-level Prime directive). Subagents
-run only for the cases in section 5.
+The session runs the cycle; who writes the code follows the owner's
+user-level "Who does the work". Other subagents run only for the cases
+in section 5.
 
 1. Write the run log's in-flight line. Read the task (`strk show`), its
    story, and the rulings it cites. Pre-check the anchors: grep, read,
    list.
-2. Forks and blockers are ruled as `.claude/CLAUDE.md` "Decision forks"
-   and the user-level rule it points to say: the session rules on its own
-   scope on the spot, with the research, attack, re-derivation and record
-   that rule gives, and logs each ruling in the run log with how to
+2. Forks and blockers: the session decides what is its own
+   (`.claude/CLAUDE.md`, "Decision forks") on the spot and logs each
+   decision in the run log with how to
    revert it. A fork of the owner's scope becomes a Q (section 6). Work
    continues on every part of the item that does not depend on it.
 3. Spec deviation. A change to `docs/v0-spec.md` goes through
@@ -322,5 +321,5 @@ the run goes on, when:
      each one unblocks;
    - **what the run would take next after the owner's answers**, so the owner does
      not have to ask;
-   - at most three architectural risks, each with its evidence
-     (user-level rule).
+   - architectural risks noticed outside the work, one line each
+     with its evidence.
