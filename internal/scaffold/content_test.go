@@ -176,7 +176,7 @@ func TestGeneratedContentAssertions(t *testing.T) {
 		{"INV-474", "PROMPT.md", "the three-column PO pairing", "three status surfaces"},
 		{"INV-244", "PROMPT.md", "block --reason for any blocker", "the tool for *any* blocker, not only owner questions"},
 		{"INV-247", "PROMPT.md", "the PO: literal is locale-fixed", "deliberately locale-fixed"},
-		{"#21", "PROMPT.md", "prime named as the session-start read", "Start every session with `prime`"},
+		{"#21", "PROMPT.md", "prime named as the session-start read", "Every session starts from `prime`"},
 		{"#21", "PROMPT.md", "explicit staging for the bookkeeping commit", "git add .selftracked/dump.sql .selftracked/STATE.md"}, //nolint:lll // one pin per line
 		{"#21", "PROMPT.md", "the empty-index rationale", "hook-staged content alone does not count"},
 		{"#21", "PROMPT.md", "the task status vocabulary", "`DUPLICATE` (requires `--dup-of`"},

@@ -163,9 +163,15 @@ func screenStatusTarget(id int64, target string) error {
 		return nil
 	}
 
-	return refuseConstraint("%s cannot become %q: that is not a task status; the vocabulary is %s",
-		ref.TaskRef(id), bounded(target), strings.Join(statusVocabulary, ", "))
+	return refuseConstraint("%s cannot become %q: that is not a task status; the vocabulary is %s. %s",
+		ref.TaskRef(id), bounded(target), strings.Join(statusVocabulary, ", "), setStatusWay)
 }
+
+// setStatusWay is the sentence the target refusal adds after the vocabulary
+// (amendment `the-tool-meets-the-agents-guesses`): a story's status moves by
+// the story verbs, and parking is a verb of its own.
+const setStatusWay = "A story moves by the story verbs (`strk story start SLUG SID`); " +
+	"a task is parked by `strk park ID --why TEXT`"
 
 // screenTransitionNote runs the two `--note` screens `set-status` owes, in
 // the order that decides which one answers (amendment

@@ -93,6 +93,13 @@ var statusVocabulary = []string{
 	statusOpen, statusInReview, statusTriage, statusDone, statusWontDo, statusDuplicate, statusLabel,
 }
 
+// listStatusWay is the sentence the status refusal adds after the
+// vocabulary (amendment `the-tool-meets-the-agents-guesses`): the values
+// agents pass here are a story's statuses, a parking state and the words of
+// other trackers, and each has its own way in this tool.
+const listStatusWay = "Stories carry their own statuses and are shown by `strk epic show SLUG`; " +
+	"parking is the --parked flag; `strk ready` lists the tasks that can start"
+
 // checkStatusFilter refuses a `--status` value outside that vocabulary
 // (task #98). The filter is an equality test against a closed column, so a
 // value no task can carry matches nothing BY CONSTRUCTION — and `list` used
@@ -108,8 +115,8 @@ func checkStatusFilter(status string) error {
 		return nil
 	}
 
-	return refuse("usage", "%q is not a task status; --status takes one of: %s",
-		bounded(status), strings.Join(statusVocabulary, ", "))
+	return refuse("usage", "%q is not a task status; --status takes one of: %s. %s",
+		bounded(status), strings.Join(statusVocabulary, ", "), listStatusWay)
 }
 
 // checkLabelFilter refuses `--status LABEL` without `--labels` (task #31).

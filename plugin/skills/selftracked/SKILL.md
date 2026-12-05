@@ -16,8 +16,10 @@ section named, not the whole file.
    does not answer, stop and hand over to `/selftracked:init-tracker`: the
    adoption skill creates the tracker and installs the binary at the version
    this plugin pins. Nothing below runs without both.
-1. **`prime`.** Run `strk prime --json`. If it reports
-   `dump_divergence: true`, stop — do not write over a diverged
+1. **`prime`.** The session-start hook has already printed `prime`'s state
+   into this session; run `strk prime --json` only when you need its
+   fields, after a write, or in a subagent, which gets no hook output. If
+   it reports `dump_divergence: true`, stop — do not write over a diverged
    tracker. The reference's "Reconciling dump divergence" (§8.4) is the
    full procedure; this step defers to it rather than restating it.
 2. **Backlog refinement** when `totals.triage > 0`: triage each

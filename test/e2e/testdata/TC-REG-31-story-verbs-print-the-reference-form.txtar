@@ -74,12 +74,14 @@ stdout '"epic":"demo"'
 stdout '"story":"S4"'
 ! stdout 'demo/S4'
 
-# (3) The split pair survives the tolerance: the combined form is a
-# REFERENCE, never a single positional. The arity check refuses it before any
-# verb body runs (exit 2), and supplying it beside a story id refuses on the
-# slug — which is not lawful once the `epic:` head is stripped off it.
-expectexit 2 strk story ready 'epic:demo/S1'
-stderr '"code":"usage"'
+# (3) The combined form as ONE positional is the pair (amendment
+# `the-tool-meets-the-agents-guesses`): the dispatcher splits it before the
+# arity check, so it reaches the verb body exactly as `demo S1` would — here
+# the wrong-state refusal of a story that is already past READY. Supplied
+# BESIDE a story id it is not split, and it refuses on the slug, which is not
+# lawful once the `epic:` head is stripped off it.
+expectexit 1 strk story ready 'epic:demo/S1'
+stderr '"code":"wrong-state"'
 expectexit 1 strk story ready 'epic:demo/S1' S1
 stderr '"code":"not-found"'
 stderr 'epic:demo/S1'

@@ -56,7 +56,10 @@ that traffic as `hook` and not as the agent's.
 
 ## The working loop
 
-**Start every session with `prime`** — the session-start read: active
+**Every session starts from `prime`** — the session-start hook has already
+printed its state into the session, so re-run it only after a write, in a
+subagent (which gets no hook output), or when you need its `--json`
+fields. It is the session-start read: active
 epics with their unmet criteria, sprint goals (every IN-PROGRESS story),
 and the ready / triage / in-review / stale / parked queues. If it reports
 dump divergence, stop and reconcile before any write — the subsection
@@ -300,7 +303,9 @@ The catalog, with signatures:
     `story start SLUG SID` · `story block SLUG SID --reason TEXT` ·
     `story unblock SLUG SID --resolution TEXT` ·
     `story done SLUG SID --commits RANGE --gate G [--review R]` ·
-    `story dissolve SLUG SID --why TEXT`
+    `story dissolve SLUG SID --why TEXT` · `story show SLUG SID`; every
+    story verb but `add` also takes the story as one token,
+    `epic:SLUG/SID`, in place of the pair
   - `worklog add SLUG --story SID|V-N --state ST [--corrects N]
     [--commits] [--gate] [--review] [--note]`
   - `criteria add SLUG --text|--criterion T` ·

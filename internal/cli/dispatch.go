@@ -652,6 +652,13 @@ func resolveSub(e *Env, verb *Verb, rest []string) (*Sub, []string, bool, error)
 // leading dash — and refuse in both short directions before popping.
 func splitPositionals(e *Env, verb *Verb, sub *Sub, rest []string) ([]string, []string, bool, error) {
 	available := availablePositionals(rest)
+	if sub.StoryPair && available == 1 && sub.Arity == 2 {
+		if slug, sid, ok := splitStoryRef(rest[0]); ok {
+			// A new slice: rest is a window on the caller's argv.
+			rest = append([]string{epicPrefix + slug, sid}, rest[1:]...)
+			available = 2
+		}
+	}
 	if available >= sub.Arity {
 		return rest[:sub.Arity], rest[sub.Arity:], false, nil
 	}
@@ -665,6 +672,23 @@ func splitPositionals(e *Env, verb *Verb, sub *Sub, rest []string) ([]string, []
 	}
 	return nil, nil, false, Usage("%s expects %d positional(s), got %d; usage: %s",
 		name(verb, sub), sub.Arity, available, sub.Usage).WithHint(helpHint(verb, sub))
+}
+
+// splitStoryRef splits a story's §4 reference `epic:SLUG/SID` into its two
+// halves. It checks the shape of the reference only: the halves then pass the
+// same screens a split pair passes, so a malformed slug or story id is refused
+// by the door that would have refused it typed apart.
+func splitStoryRef(token string) (string, string, bool) {
+	body, ok := strings.CutPrefix(token, epicPrefix)
+	if !ok {
+		return "", "", false
+	}
+	slug, sid, ok := strings.Cut(body, "/")
+	if !ok || slug == "" || sid == "" || strings.Contains(sid, "/") {
+		return "", "", false
+	}
+
+	return slug, sid, true
 }
 
 // availablePositionals counts the leading tokens that could be positionals:

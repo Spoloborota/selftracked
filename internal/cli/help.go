@@ -369,7 +369,8 @@ SLUG                 an epic slug, lowercase kebab-case: plugin-distribution.
                      epic:SLUG spelling and strips the prefix once. The bare
                      token "epic:" is refused.
 SID                  a story id inside its epic: S1, S2, ... Story verbs take
-                     the split pair "SLUG SID", never epic:SLUG/SID.
+                     the pair "SLUG SID", or the story as one token
+                     epic:SLUG/SID in its place.
 SID|V-N              worklog add --story: a story id, or a V-row id V-1, V-2,
                      ... on a CLOSED epic.
 SEQ                  a criterion's sequence number inside its epic: 1, 2, 3.

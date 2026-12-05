@@ -4,8 +4,23 @@ import "github.com/Spoloborota/selftracked/internal/cli"
 
 // The story and worklog subs' help (§6.1, the help surface).
 
-// storyArgs are the SLUG SID positionals every story transition takes.
-var storyArgs = []cli.Arg{{Name: argSlug, Gloss: glossSlug}, {Name: argSID, Gloss: glossSID}}
+// storyArgs are the SLUG SID positionals every story transition takes. The
+// gloss of SLUG says that the pair may also be given as one token.
+var storyArgs = []cli.Arg{
+	{Name: argSlug, Gloss: glossSlug + "; or the whole story as epic:SLUG/SID in place of the pair"},
+	{Name: argSID, Gloss: glossSID},
+}
+
+var helpStoryShow = cli.Help{
+	Summary: "one story: what show epic:SLUG/SID prints",
+	Group:   cli.GroupRead,
+	Writes:  cli.WritesNo,
+	Args:    storyArgs,
+	Examples: []cli.Example{
+		{Cmd: "strk story show my-epic S1"},
+		{Cmd: "strk story show epic:my-epic/S1"},
+	},
+}
 
 var helpStoryAdd = cli.Help{
 	Summary:  "add a story to an epic",

@@ -97,6 +97,7 @@ func scriptSteps() []step {
 
 		{covers: "story add", args: []string{"story", "add", markMain, "--title", "first story"}},
 		{covers: "story ready", args: []string{"story", "ready", markMain, "S1"}},
+		{covers: "story show", args: []string{"story", "show", markMain, "S1"}},
 		{covers: "story start", args: []string{"story", "start", markMain, "S1"}},
 		{covers: "story block", args: []string{"story", "block", markMain, "S1", "--reason", "the sweep blocks it"}},
 		{covers: "story unblock", args: []string{

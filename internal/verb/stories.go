@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/Spoloborota/selftracked/internal/cli"
+	"github.com/Spoloborota/selftracked/internal/ref"
 	"github.com/Spoloborota/selftracked/internal/rules"
 	"github.com/Spoloborota/selftracked/internal/textrules"
 )
@@ -37,7 +38,7 @@ const (
 // StoryVerbs returns the S6 `story` and `worklog` catalog entries.
 func StoryVerbs() []cli.Verb {
 	var title, reason, resolution, commits, gate, review, why string
-	return []cli.Verb{{Name: "story", Subs: []cli.Sub{
+	return []cli.Verb{{Name: "story", Subs: storyPairs(append([]cli.Sub{
 		{
 			Name: subAdd, Arity: 1, EpicSlug: true, Usage: "story add SLUG --title T [--json]", Help: helpStoryAdd,
 			Flags: func(fs *flag.FlagSet) { fs.StringVar(&title, "title", "", "the story title (required)") },
@@ -95,7 +96,33 @@ func StoryVerbs() []cli.Verb {
 			},
 			Help: helpStoryDissolve,
 		},
-	}}, worklogVerb()}
+	}, storyShowSub()))}, worklogVerb()}
+}
+
+// storyPairs marks every story sub but `add` as taking the SLUG SID pair, so
+// the dispatcher also takes the story's one-token reference for it (amendment
+// `the-tool-meets-the-agents-guesses`).
+func storyPairs(subs []cli.Sub) []cli.Sub {
+	for i := range subs {
+		subs[i].StoryPair = subs[i].Name != subAdd
+	}
+
+	return subs
+}
+
+// storyShowSub is `story show`, the reader agents reach for by the noun-verb
+// habit; it prints exactly what `show epic:SLUG/SID` prints (amendment
+// `the-tool-meets-the-agents-guesses`).
+func storyShowSub() cli.Sub {
+	return cli.Sub{
+		Name: subShow, Arity: storyArity, EpicSlug: true, StoryPair: true,
+		Usage: "story show SLUG SID [--json]", Help: helpStoryShow,
+		Run: func(e *cli.Env, pos []string, _ *flag.FlagSet) error {
+			return Read(context.Background(), func(ctx context.Context, db *sql.DB) error {
+				return showStory(ctx, e, db, ref.Ref{Kind: ref.Story, Epic: pos[0], Story: pos[1]})
+			})
+		},
+	}
 }
 
 // appendWorklog writes one episode row at the epic's next contiguous seq.

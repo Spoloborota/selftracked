@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 124, 2026-12-04.
+Revision 125, 2026-12-05.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1683,6 +1683,13 @@ dump leaves the skip marker pending. `TC-HOOKS-57`, `TC-HOOKS-60`,
 `TC-HOOKS-61` and `TC-SKIP-09` are amended in place; §13's totals are
 unchanged.
 
+Revision 125 follows the amendment `the-tool-meets-the-agents-guesses`
+(spec rev 3.224, tasks **#519** and **#521**): the story verbs take
+`epic:SLUG/SID` as one positional, `story show` prints a story, and the
+status refusals of `list` and `set-status` name the way. Four `contract`
+rows are added, `TC-STORY-123`, `TC-STORY-124`, `TC-TASK-217` and
+`TC-TASK-218`; §13's totals are recounted.
+
 
 ## 1. How to read this document
 
@@ -2416,6 +2423,8 @@ flags naming a `stories` column get their own class representatives.
 | TC-STORY-120 | this reference §5.3.3 / `stories.next.id` × the render bound | contract | cli | a story id longer than the §4 bound, seatable only through `load` → `prime` → `next.id` renders clipped at 20 runes with the trailing `…` marker in both the JSON and the digest, the same value `stories.ready[]` carries for the same story in the same payload | spec:§11.1, spec:§4 |
 | TC-STORY-121 | this reference §5.3.3 / `STATE.md`'s story tally | contract | unit | an ACTIVE epic holding two PLANNED stories and an ACTIVE epic holding none → `state` → the two render **differently**, the first as `(stories: 0 done, 0 in progress, 2 planned, 0 ready, 0 blocked)`; the ordering mirrors `prime`'s tally field order | spec:§6.2 |
 | TC-STORY-122 | this reference §5.3.3 / the two `ready` lists | contract | cli | one ACTIVE epic holding a READY story and **no** OPEN task → `prime --json` → top-level `"ready"` is `[]` while `epics_active[0].stories.ready` is `["S1"]` and `stories.next` is that story — the two lists are disjoint namespaces | spec:§11.1, spec:§11.3 |
+| TC-STORY-123 | `#521` — E-STORY / the one-token story reference | contract | unit | two epics walk ready, start, block, unblock, start, done and dissolve, one spelling each story `epic:SLUG/SID` as one positional and the other `SLUG SID` → both end in the same states; `story ready` given `epic:E`, `epic:E/`, `E/S1` or `epic:E/S1/x` alone keeps the arity refusal, `usage` at exit 2; `help refs` names the one-token form | spec:§6.2 |
+| TC-STORY-124 | `#521` — E-STORY / `story show` | contract | unit | `story show E S1` and `story show epic:E/S1` print what `show epic:E/S1` prints, in text and with `--json`; the dump is unchanged | spec:§6.2 |
 
 ### 3.4 TC-WLOG — E-WORKLOG (the reference §5.4)
 
@@ -2806,6 +2815,8 @@ P4 boundaries are `prime_cap` at the cap and cap+1.
 | TC-TASK-214 | `#499` — E-TASK / `create --depends` / `--relates` — a refused edge | contract | unit | a missing target refuses `not-found`, a LABEL depends target `bad-target`, the same edge named twice `constraint`, a malformed id `usage`, each at exit 1; after the four refusals the instance holds no new task row, and an empty occurrence is the absent flag (amendment `create-records-its-relations`) | `spec:§6.2`, `#499` |
 | TC-TASK-215 | `#500` — E-TASK / `show` prints the relations | contract | unit | `show <task>` prints one `  relations: TYPE #NN (STATUS)` line per edge the task holds, then `  relations: TYPE (inbound) #NN (STATUS)` per directed edge another task holds to it, a `relates` edge unmarked from either end, each group by type then id, a non-empty edge note after ` — `; `show --json` carries the same edges as a `relations` array of `{type, task, status, inbound, note}`, `[]` for a task with no edge (amendment `show-prints-the-relations`) | `spec:§6.2`, `#500` |
 | TC-TASK-216 | `#503` — E-TASK / `list --story` | contract | unit | tasks in epic E, two attributed to S1, one to S2, one with no story → `list --epic E --story S1` lists only the two S1 tasks; `--story S1` without `--epic` and `--story X1` are refused `usage`, `--epic E --story S9` is refused `not-found`, nothing on stdout; `list --json` carries `story` on the attributed rows and omits it on the unattributed one (amendment `list-filters-by-story`) | `spec:§6.2`, `#503` |
+| TC-TASK-217 | `#519` — E-TASK / the `list --status` refusal names the way | contract | unit | `list --status IN-PROGRESS`, `PARKED` and `TODO` are each refused `usage` at exit 1, and the message names `strk epic show SLUG`, `--parked` and `strk ready` | spec:§6.2 |
+| TC-TASK-218 | `#519` — E-TASK / the `set-status` target refusal names the way | contract | unit | `set-status N IN-PROGRESS` on an OPEN task is refused `constraint` at exit 1, and the message names `strk story start SLUG SID` and `strk park ID` | spec:§6.2 |
 
 ### 3.6 TC-TLINK — E-TLINK (the reference §5.6)
 
@@ -5037,16 +5048,16 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 124: **1965 cases** across 29 section prefixes —
-`contract` 1736, `char` 175, `regression` 54, and no `pending` row left.
+As of revision 125: **1969 cases** across 29 section prefixes —
+`contract` 1740, `char` 175, `regression` 54, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
 | TC-EPIC | 179 | TC-SALT | 19 |
 | TC-CRIT | 93 | TC-DB | 82 |
-| TC-STORY | 121 | TC-SIDE | 55 |
+| TC-STORY | 123 | TC-SIDE | 55 |
 | TC-WLOG | 59 | TC-SKIP | 23 |
-| TC-TASK | 216 | TC-HOOKS | 61 |
+| TC-TASK | 218 | TC-HOOKS | 61 |
 | TC-TLINK | 46 | TC-SCAF | 67 |
 | TC-ART | 57 | TC-PAIR | 58 |
 | TC-ALINK | 24 | TC-DISP | 52 |

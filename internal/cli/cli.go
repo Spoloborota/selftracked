@@ -88,6 +88,13 @@ type Sub struct {
 	EpicSlug  bool
 	EpicFlags []string
 
+	// StoryPair marks a sub whose two leading positionals are a story's
+	// SLUG and SID. Such a sub also takes the story's §4 reference
+	// `epic:SLUG/SID` as one positional: the dispatcher splits it before the
+	// arity check (amendment `the-tool-meets-the-agents-guesses`), so the
+	// token `show` and the story verbs print is one the next command takes.
+	StoryPair bool
+
 	// Help is the sub's declared help text (§6.1, the help surface): its
 	// summary, group, write marker, positional glosses and examples.
 	Help Help
