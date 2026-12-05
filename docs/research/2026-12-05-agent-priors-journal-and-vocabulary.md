@@ -115,3 +115,45 @@ and the specification, but it is still a shipped name.
   refused" was measured.
 - The Linear claims on relations and statuses.
 - The workaround counts include test and audit reads.
+
+## The one-time rename variant
+
+The owner asked on 2026-12-05, by meaning, whether everything should be
+renamed once, now, while no adopter exists, to the names the model knows best.
+One researcher designed the variant and a second attacked it.
+
+- **Stored values.** These are the statuses and the relation kinds. Every
+  candidate drew 0 to 3 refusals in the journal: TRIAGE 2, TODO 2, PARKED 3.
+  depends, DISSOLVED, IN-REVIEW, WONT-DO and supersedes drew none. The attack
+  also measured silent non-use:
+  - Before 2026-10-10, 37 tasks wait on another task in prose, and only 7 of
+    them carry a `depends` edge.
+  - In the same period there were 26 successful `depends` calls under today's
+    name, and no `rel` refusal at all.
+  - After the relation conventions landed on 2026-10-10, such prose appears
+    on 1 task of 27.
+
+  Non-use is therefore real but not explained by the name, and the contract
+  already says `depends` reads as "blocked by" (PROMPT.md). Renaming stored
+  values cures no measured class.
+- **Its cost.** A schema version 5 with a data transform, the open points of
+  #512 weighed at that bump, about 400 hand edits in 25 to 40 files, and about
+  360 regenerated test lines to review. DISSOLVED to CANCELED would also leave
+  the `dissolve` verbs out of step. A prototype of the transform rewrote 36
+  values in a copy of this tracker, with the integrity check clean.
+- **Input forms.** These cure measured classes with nothing stored changed:
+  - story verbs accept `epic:SLUG/SID` (class 6);
+  - `story show` works (class 5);
+  - `list --status PARKED` means `--parked`;
+  - the refusals of IN-PROGRESS, READY and PLANNED name `epic show` or `ready`
+    (classes 2 and 7).
+
+  A derived `--status BLOCKED` would match only 3 tasks today. What agents
+  mostly write is a wait on the owner, not on a task: 31 of 66 park reasons,
+  and 26 worklog rows BLOCKED-ON-OWNER. That filter would not reach it.
+
+Recommendation: the input-form package and the refusal texts now, with no
+stored rename. If the owner still wants the stored renames, the candidates
+are NEEDS-TRIAGE to TRIAGE, DISSOLVED to CANCELED, and depends to blocked-by.
+Not verified: whether models raise their use of a relation under a familiar
+name, which would need a model experiment.
