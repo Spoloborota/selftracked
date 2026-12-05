@@ -1,4 +1,4 @@
--- selftracked dump schema_version=4 tasks=515 artifacts=147 since=0.1.0 body_sha256=d6134c5618ae771efd974e616cdc880875dd5adaf89f9d2ed4fb619caffc5d50
+-- selftracked dump schema_version=4 tasks=515 artifacts=148 since=0.1.0 body_sha256=acbeef6e6949bb18f896ea985daf0175239bf018647cdc61e609f2cae016cea5
 -- selftracked schema, version 4.
 --
 -- Verbatim from the specification's §5. This file is the single compiled-in
@@ -1623,6 +1623,7 @@ INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (144, '
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (145, 'research', '', '2026-10-23-349-large-read-break-even.md', 0, '');
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (146, 'research', '', '2026-12-04-verbs-and-branch-guard-critic-round-outcome.md', 0, '');
 INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (147, 'research', '', '2026-12-04-is-hand-placed-escaping-a-real-risk.md', 0, '');
+INSERT INTO artifacts (id, class, scope, relpath, archived, note) VALUES (148, 'research', '', '2026-12-05-backlog-review-before-the-release.md', 0, '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (18, 1, 'grounding', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (61, 6, 'origin-research', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (213, 54, 'evidence', '');
@@ -1640,6 +1641,7 @@ INSERT INTO task_artifacts (task, artifact, role, note) VALUES (225, 41, 'eviden
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (226, 5, 'origin-research', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (226, 7, 'grounding', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (226, 23, 'grounding', '');
+INSERT INTO task_artifacts (task, artifact, role, note) VALUES (226, 148, 'grounding', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (227, 5, 'origin-research', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (228, 7, 'origin-research', '');
 INSERT INTO task_artifacts (task, artifact, role, note) VALUES (229, 8, 'evidence', '');
@@ -4528,3 +4530,4 @@ INSERT INTO events (seq, at, entity, event, detail) VALUES (2700, '2026-12-04T22
 INSERT INTO events (seq, at, entity, event, detail) VALUES (2701, '2026-12-04T22:11:01Z', '#515', 'create', 'The defects and amendment candidates the…');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (2702, '2026-12-04T22:11:01Z', '#515', 'link', 'home research:2026-12-04-verbs-and-branch-guard-critic-round-outcome.md');
 INSERT INTO events (seq, at, entity, event, detail) VALUES (2703, '2026-12-04T22:11:01Z', '#515', 'set-status', 'PO: 2026-12-04, by meaning: no work of their own for the four remaining defects (NB-15, NB-16 with R-2, C-2, NB-1) and the amendment candidates of the round''s outcome document; the worst outcome is a small inconvenience. A defect reopens when it gets in the way of real work; the specification''s wording is corrected when its section is changed anyway, or in the sweep over the prose before publication.');
+INSERT INTO events (seq, at, entity, event, detail) VALUES (2704, '2026-12-05T00:34:17Z', '#226', 'link', 'grounding research:2026-12-05-backlog-review-before-the-release.md');
