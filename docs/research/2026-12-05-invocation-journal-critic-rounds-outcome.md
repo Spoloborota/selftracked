@@ -121,7 +121,8 @@ over-engineering". The decisive figures were re-run by the session.
    tool's diagnostic beside typed positionals.
 
 Questions 1, 2, 3 and 5 are of the privacy or security class, so their
-dismissal is the owner's.
+dismissal is the owner's. The owner ruled on 2026-12-05, by meaning: all four
+are left as they are.
 
 ## Amendment candidates
 
