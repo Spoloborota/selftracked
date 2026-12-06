@@ -89,9 +89,12 @@ a free link or a document page. Distance none, ruling stored.
 Of the deviations above, only the task statuses drew guesses: in-progress,
 BLOCKED, PARKED, READY and TODO passed to `list --status` or `set-status`
 (classes 2 and 7 of the 2026-12-05 document). They are answered by refusals
-that name the right command (#519). No refusal in the journal comes from a
-collision of `stale`, `link`, `worklog` or `--label`, and none from the
-direction of `depends`.
+that name the right command (#519). In the whole journal (22,703 records to
+2026-12-06) no call, refused or not, reads `stale` as inactivity, `link` as a
+relation between two tasks, `worklog` as time spent or `--label` as a tag, and
+no refusal comes from the direction of `depends`. Three refusals, on
+2026-09-07, 09-08 and 09-15, used `worklog add` for a story's progress row,
+which the story verbs write; the refusal names them, and none followed.
 
 ## Not verified
 
