@@ -25,8 +25,10 @@ session-start hook prints its state, and the working loop is the skill
    under `openspec/changes/<name>/`, written before the deviating code
    lands — never a code comment, a task note or a silent choice; an
    approval given in conversation is not an amendment. The format
-   and the size classes are in `openspec/README.md`, read when a proposal
-   is drafted.
+   and the size class are in `openspec/README.md`, read when a proposal
+   is drafted. A wording-only edit of the spec — one that alters no
+   rule, threshold or criterion — needs no proposal: its commit message
+   says what changed, and the revision history gets a line.
 2. **Added scope is accounted for:** it gets a tracker record, and scope
    the spec did not ask for also gets an amendment.
 3. **Done means a command exited 0** and the tracker carries the command

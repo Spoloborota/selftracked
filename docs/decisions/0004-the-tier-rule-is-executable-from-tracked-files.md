@@ -48,7 +48,7 @@ We will make the tier rule executable from tracked files alone, in four parts.
    claim) — with security-and-leak as the fixed second lens.
 3. The pre-publication sweep of ADR 0003's rule (a) starts on the owner's word
    and runs before the owner publishes; an agent never initiates it and never
-   publishes (non-negotiable 6, `.claude/CLAUDE.md:42-43`).
+   publishes (non-negotiable 6, `.claude/CLAUDE.md:44-45`).
 4. The tier rule binds edits to its own rule homes — `.claude/critic-lenses.md`,
    the non-negotiables and Conventions of `.claude/CLAUDE.md`,
    `openspec/README.md`, and the ADRs — from 2026-09-09 forward, not

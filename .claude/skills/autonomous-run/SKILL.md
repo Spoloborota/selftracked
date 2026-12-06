@@ -150,7 +150,7 @@ autonomous runs, until the owner withdraws it. It is never the actor.
   - code or scripts on a hook, the shim, the version gate or the
     journal writer;
   - a story or epic close.
-- **Sonnet `ws-verifier`** for the rest: light proposals, tests-only
+- **Sonnet `ws-verifier`** for the rest: wording-only spec edits, tests-only
   changes, documents, and research outputs.
 - **Code changes get two angles:** the spec text and the code against
   it.

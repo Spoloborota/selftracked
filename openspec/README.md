@@ -16,22 +16,15 @@ it is applied.
 
 ## Size class
 
-A proposal declares its size class before the edit and names it in the
-applying commit's title:
+A wording-only edit of the specification — one that alters no rule,
+threshold or criterion — takes no proposal: its commit message says what
+changed, and the revision history gets a line. Proposals written before
+this rule may declare the class **light**; no new one does.
 
-- **light** — at most 4 KB (4096 bytes): the before/after, a one-line
-  rationale and the ratification quote — for a wording change that alters
-  no rule, threshold or criterion.
-- **full** — at most 16 KB (16384 bytes) — otherwise.
-
-The ceiling is checked by a command, not by eye: run `wc -c
-openspec/changes/<name>/proposal.md` before the applying commit; the
-class holds when the byte count is at or below its ceiling — 4096 for
-light, 16384 for full — and a count above it means the proposal is
-misclassed.
-
-A light proposal whose applying commit touches code or tests was
-misclassed: redo it as full.
+A proposal declares the size class **full** ("Size class: full") and stays
+at most 16 KB (16384 bytes). The ceiling is checked by a command, not by
+eye: run `wc -c openspec/changes/<name>/proposal.md` before the applying
+commit.
 
 ## Revision number
 
