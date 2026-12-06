@@ -205,7 +205,7 @@ probe-gofix: ## Re-prove the undocumented `go fix -diff` exit-code behaviour
 	./scripts/probe-gofix.sh
 
 # check-inventory retired at S10 with the traceability inventory it checked
-# (plan §9); scripts/check-inventory.py stays for the historical file in git.
+# (plan §9); its script left the tree and is kept in git history.
 
 # binaries rides gates since the S10 self-host: the git gate and the
 # SessionStart hook run bin/strk off PATH, and a gates run is the

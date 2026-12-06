@@ -197,7 +197,7 @@ jobs:
       # them would re-create the duplication the gates job above removes.
 
       # traceability accounting retired at S10 with the inventory it checked
-      # (plan section 9); scripts/check-inventory.py stays for the file in git history.
+      # (plan section 9); its script left the tree and is kept in git history.
 
   tracker:
     # §16's tracked-tracker verify step, and §7's answer to what the commit
