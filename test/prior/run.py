@@ -23,7 +23,7 @@ Each case-run: a fresh scratch repository under "${TMPDIR%/}/prior-harness",
 session in it:
 
   claude -p PROMPT --model M --safe-mode --setting-sources project
-         --strict-mcp-config --tools Bash --allowedTools "Bash(strk *)"
+         --strict-mcp-config --tools Bash --allowedTools ALLOW...
          --permission-mode dontAsk --no-session-persistence
          --output-format stream-json --verbose --include-hook-events
 
@@ -31,8 +31,10 @@ session in it:
 memory, skills, agents, plugins and MCP servers out while the CLI's
 OAuth login still works (--bare would need an API key). The child's
 environment drops CLAUDE*, OTEL*, TRACEPARENT, STRK_* and SELFTRACKED_* so a
-run started inside a Claude Code session inherits nothing from it. Any shell
-command other than `strk ...` is denied and counted as a permission denial.
+run started inside a Claude Code session inherits nothing from it. ALLOW
+admits strk and the read-only helpers models chain to it (echo, head, git
+log, ...); anything else, a shell loop included, is denied and counted as a
+permission denial.
 
 Scoring reads the scratch tracker's invocation journal and its end state:
 exact (expect holds, no refused strk call before the first write),
@@ -186,10 +188,26 @@ def holds(block, d, env, records, answer):
 
 # ---------------------------------------------------------------- one model run
 
-def claude_cmd(prompt, model):
+ALLOW = ["Bash(strk *)", "Bash(echo *)", "Bash(printf *)", "Bash(cd *)",
+         "Bash(head *)", "Bash(tail *)", "Bash(cat *)", "Bash(grep *)",
+         "Bash(ls *)", "Bash(find *)", "Bash(wc *)", "Bash(sort *)",
+         "Bash(git log *)", "Bash(git show *)", "Bash(git status *)",
+         "Bash(git diff *)", "Bash(git rev-parse *)", "Bash(git cat-file *)"]
+GIT_READS = ["log", "show", "status", "diff", "rev-parse", "cat-file"]
+
+
+def allow(d):
+    """ALLOW plus `git -C <the scratch repo> <read>`, under both spellings
+    of its path (macOS resolves the temporary folder through /private)."""
+    roots = {d, os.path.realpath(d)}
+    return ALLOW + [f"Bash(git -C {r} {g} *)" for r in sorted(roots)
+                    for g in GIT_READS]
+
+
+def claude_cmd(prompt, model, d):
     return ["claude", "-p", prompt, "--model", model, "--safe-mode",
             "--setting-sources", "project", "--strict-mcp-config",
-            "--tools", "Bash", "--allowedTools", "Bash(strk *)",
+            "--tools", "Bash", "--allowedTools", *allow(d),
             "--permission-mode", "dontAsk", "--no-session-persistence",
             "--output-format", "stream-json", "--verbose",
             "--include-hook-events"]
@@ -224,7 +242,7 @@ def score_run(case, phrasing, model, i, root, env, outdir):
     d = make_scratch(case, root, env)
     before = {r["inv"]["id"] for r in journal(d, env)}
     prompt = PREAMBLE + case["text"][phrasing]
-    p = run(claude_cmd(prompt, model), d, env, check=False)
+    p = run(claude_cmd(prompt, model, d), d, env, check=False)
     tag = f"{case['head']['id']}-{phrasing}-{model}-{i}"
     open(os.path.join(outdir, "transcripts", tag + ".jsonl"), "w").write(p.stdout)
     s = read_stream(p.stdout)
