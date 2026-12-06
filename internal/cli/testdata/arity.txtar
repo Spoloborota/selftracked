@@ -25,3 +25,12 @@ stderr 'unexpected argument'
 expectexit 2 strk probe a b --bogus
 ! stdout .
 stderr '"code":"usage"'
+# An unknown flag's refusal carries the verb's usage line (#298).
+stderr 'flag provided but not defined: -bogus; usage: probe '
+
+# An unknown verb from another tracker's vocabulary names the command meant;
+# one with no counterpart gets the verb list alone (#298).
+expectexit 2 strk task show 1
+stderr 'unknown verb \\"task\\"; did you mean strk show N, strk list or strk create --title T\?; one of: '
+expectexit 2 strk frobnicate
+! stderr 'did you mean'

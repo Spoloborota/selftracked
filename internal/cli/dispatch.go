@@ -194,6 +194,18 @@ func journalArgv(args []string, boolFlags map[string]bool) []string {
 	return out
 }
 
+// verbMeant names the command for the verbs agents type from other trackers'
+// vocabulary (the invocation journal's unknown-verb refusals, #298).
+var verbMeant = map[string]string{
+	"task":     "strk show N, strk list or strk create --title T",
+	"tasks":    "strk list",
+	"ls":       "strk list",
+	"add":      "strk create --title T",
+	"note":     "strk edit N --append-note TEXT",
+	"journal":  "strk telemetry tail",
+	"artifact": "strk link or strk show CLASS:PATH",
+}
+
 // badFlagSyntax is the head of the one flag-parser error that carries a whole
 // token unquoted (`bad flag syntax: ---note=…`).
 const badFlagSyntax = "bad flag syntax: "
@@ -477,7 +489,13 @@ func parseFlags(e *Env, verb *Verb, sub *Sub, remainder []string) (*flag.FlagSet
 			printSubPage(e, verb, sub)
 			return nil, true, nil
 		}
-		return nil, false, Usage("%s: %s", name(verb, sub), clipWords(err.Error())).WithHint(helpHint(verb, sub))
+		msg := clipWords(err.Error())
+		// The usage line is not appended after badFlagSyntax: journalMessage
+		// scrubs that token's value only where it ends the message.
+		if !strings.HasPrefix(msg, badFlagSyntax) {
+			msg += "; usage: " + sub.Usage
+		}
+		return nil, false, Usage("%s: %s", name(verb, sub), msg).WithHint(helpHint(verb, sub))
 	}
 	if extra := fs.Args(); len(extra) > 0 {
 		// A help token among the surplus tokens is served, not refused (owner
@@ -530,8 +548,12 @@ func resolveVerb(r *Registry, e *Env, args []string) (*Verb, []string, bool, err
 	}
 	verb, ok := r.verbs[args[0]]
 	if !ok {
-		return nil, nil, false, Usage("unknown verb %q; one of: %s",
-			clip(args[0]), strings.Join(r.Names(), " ")).WithHint(helpHint(nil, nil))
+		meant := ""
+		if m, ok := verbMeant[args[0]]; ok {
+			meant = "; did you mean " + m + "?"
+		}
+		return nil, nil, false, Usage("unknown verb %q%s; one of: %s",
+			clip(args[0]), meant, strings.Join(r.Names(), " ")).WithHint(helpHint(nil, nil))
 	}
 	return verb, args[1:], false, nil
 }
