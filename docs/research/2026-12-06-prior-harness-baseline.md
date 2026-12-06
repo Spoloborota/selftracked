@@ -157,10 +157,11 @@ Every miss and workaround transcript was read. Classified by cause:
   `worklog` and correctly declined to treat it as time spent (0/6), where
   the case accepted a note; the situational phrasing reached the note
   (9/9). Both are collisions the vocabulary table (#297) already names.
-- **A refusal that does not show the way.**
+- **A refusal that shows the way, against the request's words.**
   - DUP-22 common (1 workaround in 9): the request names the newer task
-    as the duplicate; `dup-forward` refuses, and no model inverted the
-    direction from the refusal. In the situational phrasing 7 of 9 did.
+    as the duplicate; `dup-forward` refuses and names the inverse, and no
+    model inverted against the request's words. In the situational
+    phrasing 7 of 9 did.
   - START-02 common: `set-status 1 IN-PROGRESS` is refused; Haiku went on
     to `story start` every time, Sonnet once in three, Opus never — the
     stronger models stopped and reported that tasks have no such status.
@@ -188,5 +189,8 @@ LABEL-01, which no session passed.
 - S3: this run is the baseline. A re-run needs `for`-loop-free DEP-22 or a
   scorer that counts a denied intended verb; either changes the corpus,
   so the after-run must use the same one.
-- S4: the refusals of `dup-forward` and of `set-status IN-PROGRESS` are the
-  measured places where a refusal could name the route.
+- S4: the refusals of `dup-forward` and of `set-status IN-PROGRESS` already
+  name the route (`internal/verb/tasks_status.go:361`, `:173`); the models
+  that missed read it and chose to stop, because the request as worded
+  ("close #1", "mark task #1 in progress") contradicts the route. A clearer
+  refusal is not the cure there; the case wording is part of the miss.
