@@ -40,9 +40,10 @@ failure must lose nothing.
   The log is rewritten at every item boundary and before every wait
   longer than a minute. It is the pre-compact sweep's target for this
   run.
-- **Evidence** goes to the homes the project already has: the dated
-  `docs/research/<date>-<id>-verifier-review-outcome.md`, options
-  documents under `docs/research/`, and the commits.
+- **Evidence** goes to the homes the project already has: the
+  tracker (the verifier's verdict and the findings' dispositions in a
+  worklog or task note), options documents under `docs/research/`, and
+  the commits.
 - **The gates record** is kept by `run.sh` under `$TMPDIR`
   (section 7).
 
@@ -124,8 +125,7 @@ in section 5.
 4. Edit, inline. Only one item's hunks may be in tracked files at a time
    (section 7).
 5. Verify (section 5), iterating with fast checks, and adjudicate.
-   Then write the outcome document: every tracked or untracked file
-   the commit will carry exists before the gates run.
+   Every file the commit will carry exists before the gates run.
 6. Gates: `sh .claude/skills/autonomous-run/run.sh gates`, in the
    background (section 7). Any file edit after it, a fix for a late
    finding included, means a new gates run. Then run the tracker
@@ -164,8 +164,9 @@ autonomous runs, until the owner withdraws it. It is never the actor.
   owner's scope.
 - **Adjudication:** the main loop, refute-by-default. Every finding is
   re-derived at its `file:line` before it is fixed or rejected. The
-  outcome document records each finding's disposition, the residue and
-  the gate line.
+  tracker records the verdict, each finding's disposition, the residue
+  and the gate line, in the item's worklog row or task note; no
+  outcome document is written.
 - A hand-back that is empty, says "placeholder", or stops at a turn
   limit is re-asked once through SendMessage. If it fails again, it is
   re-run fresh once more. After that the session treats it as a

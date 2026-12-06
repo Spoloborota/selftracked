@@ -2,6 +2,10 @@
 
 Revision 126, 2026-12-05.
 
+**Frozen at this revision (owner, 2026-12-06).** This document no longer
+follows the specification: a change of the specification does not edit it.
+The truth about behaviour is `docs/v0-spec.md`, the code and its tests.
+
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
 spec-derived oracle models. It enumerates state and cross-entity

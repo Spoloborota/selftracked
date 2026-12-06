@@ -2,6 +2,10 @@
 
 Revision 65, 2026-12-05.
 
+**Frozen at this revision (owner, 2026-12-06).** This document no longer
+follows the specification: a change of the specification does not edit it.
+The truth about behaviour is `docs/v0-spec.md`, the code and its tests.
+
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
 defines and models the full lifecycle of every stateful one, so that a
