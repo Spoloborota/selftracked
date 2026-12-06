@@ -94,8 +94,9 @@ Principles the owner already ruled:
   process costs function, recommend removing it or not adding it (refusals
   that cost nothing stay); the call is the owner's;
 - a design fork about verbs, relations, statuses or output is weighed
-  against how GitHub Issues, Jira and Linear do it; naming waits for the
-  prior-alignment epic's audit.
+  against how GitHub Issues, Jira and Linear do it;
+- before a command, flag or stored value is added or renamed, measure with
+  the scenario harness (`test/prior/`) what models try to type for it.
 
 ## Talking to the owner
 
