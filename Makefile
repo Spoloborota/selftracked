@@ -213,6 +213,10 @@ probe-gofix: ## Re-prove the undocumented `go fix -diff` exit-code behaviour
 .PHONY: gates
 gates: build vet test lint fix-check vuln check-pins check-copies check-schema-fence check-plugin check-binary-name check-release-version check-cross-build check-doc-links check-citations check-test-design test-e2e binaries ## Everything a stage close needs
 
+# The prose-relevant subset of gates, for a commit that touches no code.
+.PHONY: check-prose
+check-prose: check-copies check-schema-fence check-binary-name check-doc-links check-citations check-test-design ## The checks of gates that prose can break (about 6 s)
+
 .PHONY: clean
 clean: ## Remove build output
 	rm -rf bin

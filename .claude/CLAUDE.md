@@ -117,6 +117,9 @@ on what it is and why it matters here.
   what remains at session end.
 - Experiments run on a scratch tracker, a binary built outside `bin/` or a
   copy of the repository, under `"${TMPDIR%/}/<name>"`.
+- A commit that changes no Go, test, script, hook or `Makefile` file and
+  nothing under `plugin/` is proven by `make check-prose`; code and a
+  story close are proven by the full `make gates`.
 - `make build`, `make test` and `make gates` rebuild the repository's own
   `strk` binary, which hooks call when it is on `PATH`. While a
   schema-version bump is uncommitted, validate it with plain `go build`
