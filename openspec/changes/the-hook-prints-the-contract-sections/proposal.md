@@ -319,7 +319,7 @@ copies of Edit 3).
 
 ## Status
 
-Accepted; not applied. Size class: full. Review tier under
+Withdrawn 2026-12-06 (#279). Size class: full. Review tier under
 `.claude/critic-lenses.md` §0: FULL (code, scaffold templates and tests).
 Round: not yet held — waits for the next critic-ledger plugin release
 (#277); the round's dated outcome document under `docs/research/` to be
