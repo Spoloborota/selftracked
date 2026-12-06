@@ -1,6 +1,6 @@
 # selftracked v0 — entity & state reference
 
-Revision 64, 2026-12-04.
+Revision 65, 2026-12-05.
 
 Status: this is the **spec-derived oracle** for selftracked v0 — epic
 `stabilization`, phase 1. It catalogues every entity the specification
@@ -1029,6 +1029,14 @@ no `SS-n` or `T-n` id is added, deleted or renumbered.
 schema leaves a pending skip marker as it is, in E-SKIP's lifetime and
 `pending` × `load` cell and in the `STRK_SKIP=1` row. No `SS-n` or `T-n`
 id is added, deleted or renumbered.
+
+**Revision 65** follows the amendment
+`the-spec-points-to-the-hooks-it-copied` (spec revision 3.225, task
+**#527**): §9 loses the spec-fence and settings-fence rows, the
+specification no longer copying the generated `pre-commit` or the
+plugin's `hooks.json` members, and E-HOOKS invariant (f) counts three
+copies instead of four. No card's state machine changes, and no `SS-n`
+or `T-n` id is added, deleted or renumbered.
 
 ## Provenance grammar, section references, and contents
 
@@ -4120,15 +4128,14 @@ states and not an unconditional line `spec:§7`.
    the generated scripts contain internal `exit` statements that would
    otherwise terminate the incumbent hook `spec:§9`; (f) for **this
    repository only**, the tracked pair is on the installed-copy drift
-   step's list and §9's verbatim `pre-commit` block is compared with the
-   same template by the **spec-fence step**, so three of that script's
-   four copies — template, golden, installed copy and specification
-   block — are held equal by machines rather than by a session's
-   attention; the recovery for a drifted installed hook is re-running
-   `init`, which rewrites the directory unconditionally, while the
-   specification's block and the template are reconciled deliberately
-   `spec:§9`, `spec:§16` (amendment `the-hook-copies-are-gated`, spec rev
-   3.118, task **#199**).
+   step's list, so the generated `pre-commit`'s three copies — template,
+   golden and installed copy — are held equal by machines rather than by
+   a session's attention; §9 describes the script and names the template
+   rather than copying it (amendment
+   `the-spec-points-to-the-hooks-it-copied`, task **#527**); the recovery
+   for a drifted installed hook is re-running `init`, which rewrites the
+   directory unconditionally `spec:§9`, `spec:§16` (amendment
+   `the-hook-copies-are-gated`, spec rev 3.118, task **#199**).
 5. **Creation** — `init` generates the pair `spec:§9`.
 6. **Deletion** — abandonment is deleting the directory; the guards are
    what make that safe for the host repository `spec:§9`, `spec:§16`.
@@ -4678,8 +4685,6 @@ rather than an error at all `spec:§6.1`, `spec:§3.2`.
 | `dump [--stdout]` and the tracked dump | The review surface and the only sync channel; a status flip diffs as three lines (the header, the state row and the events row), `create` as three, `story done` as four, and **`story unblock` as the three-line shape with its resolution prose riding in the events line** It is **not** escaped: the dump is the faithful channel and carries every stored byte as the row holds it, §11.1's text-mode render escape reaching human surfaces only (amendment `text-mode-shows-the-rune-instead-of-obeying-it`, spec rev 3.108). | Fixed table order with `events` last; rows ORDER BY full PK | spec:§8.1, §8.2 |
 | `make gates` — the **installed-copy drift step** (this repository only) | Whether an installed generated file still byte-equals the template it ships, over a **two-pair** data list — the tracked `.selftracked/hooks/` pre-commit and post-commit (amendment `the-hook-copies-are-gated`, spec rev 3.118, task **#199**), the installed side being the location `core.hooksPath` activates and never `.git/hooks/`; the contract, the skill and the rule rows left the list with the amendment `the-tracker-arrives-as-a-plugin` (spec rev 3.166), those texts shipping in the plugin with no second side to compare; the comparison is over **content**, the executable bit being R11's business (`spec:§7`) rather than this step's. It names what it does not compare (`.selftracked/.gitignore`, whose content R18 judges) and why. Scope, which revision 1 left out: this is **one step inside** `make gates`, which §16 also loads with build/vet/test, the per-rule and per-gate red fixtures, lint, govulncheck and the testscript e2e suite — so the target's exit code is not a drift verdict | Byte-for-byte, no tolerance; a red fixture proves it can fail. It runs on no adopted repository, and what it does when one side is **missing** is `SS-44` | spec:§16 |
 | `make gates` — the **doc-links step** (this repository only) | Whether every relative markdown link in a **tracked** file resolves — the file list is `git ls-files '*.md'`, not a directory walk, so an untracked scratch document is nobody's contract and is not read, and a listed file the work tree no longer holds (an unstaged deletion) is skipped. The check states its own ceiling: external URLs and `mailto:` are out of scope (gates run without network), anchors are stripped, and reference-style links (`[text][ref]`) are not matched. It is **one step inside** `make gates`, so the target's exit code is not a link verdict | A root that is not a git work tree makes the gate **refuse** rather than report success; a red fixture on a scratch git work tree proves it can fail — identity exits 0, a broken link exits non-zero naming the file, an untracked file's broken link stays green — and it runs on no adopted repository | spec:§16 |
-| `make gates` — the **spec-fence step** (this repository only) | Whether the body of §9's verbatim generated `pre-commit` block still byte-equals `internal/scaffold/templates/hooks/pre-commit`, the file `init` installs — the fourth copy of that script, the golden being held by `TestInitGolden` and the installed copy by the drift step above. The block is located by a stated extraction rule: the lead-in line "Generated `pre-commit`:" occurring **exactly once**, the first non-blank line after it opening a fenced block, the body every line strictly between that fence and the next closing one. It is **one step inside** `make gates`, so the target's exit code is not a fence verdict (amendment `the-hook-copies-are-gated`, spec rev 3.118, task **#199**) | `cmp` past the extraction, with no normalization — no trimmed trailing whitespace, no folded indentation, no tolerated missing final newline, and a CRLF line is a byte it sees. It **fails closed** on every way the extraction can fail: an absent marker, a marker occurring more than once, a marker not followed by a fence, a fence never closed, a missing document and a missing template are each a separate named failure at exit 1, never a skip. What it does not compare is `post-commit`, which §9 describes in narrative prose and quotes in no verbatim block, and it says so on every run. A red fixture over a synthesized scratch tree proves it can fail; the step writes no file at all | spec:§16 |
-| `make gates` — the **settings-fence step** (this repository only) | Whether the `SessionStart` command §11.1 quotes, and the `PreToolUse` dispatcher member §11.5 quotes, still equal the members the plugin's `plugin/hooks/hooks.json` carries (amendment `the-fence-covers-the-sessionstart-command`, task **#262**; the plugin's copies are the only copies since `the-tracker-arrives-as-a-plugin`). Each block is located by §9's extraction rule, its lead-in heading occurring **exactly once**; past the extraction the comparison **decodes** the JSON and compares the quoted members only, not the whole `hooks` object. It is **one step inside** `make gates` | Over **decoded members**, a disagreement naming every path compared and the first differing byte of a canonical serialization. It **fails closed**: an absent marker, a doubled marker, a marker with no fence, a fence never closed, an undecodable body or file, an absent member and an absent file are each a separate named failure. It names what it does not compare — this repository's own `.claude/settings.json` and the settings fragment's `permissions` object, whose contract is §7's R18 — on every run. A red fixture over a scratch tree it synthesizes proves it can fail | spec:§16 |
 | `make gates` — the **schema-fence step** (this repository only) | Whether the SQL §5 quotes still equals `internal/schema/ddl.sql`, the file the binary compiles in and every dump carries (rev 3.162, amendment `the-schema-section-is-gated`, task **#345**). **The section is the unit**: the heading line `## 5. Data model` must occur **exactly once**, the section runs from it to the next line beginning `## `, every fenced block in it opened by exactly three backticks followed by `sql` is taken in document order and the bodies concatenated; the file is compared **whole**, so a statement in it that §5 does not quote is a difference. It is **one step inside** `make gates`, and it reads the current version's file only — the frozen per-version copies the migration chain loads are history | Over **lines, comments removed, and nothing else tolerated**: a `--` comment is dropped to the end of its line in one left-to-right pass that tracks single-quoted string literals, trailing whitespace is then trimmed and a line left empty is dropped, and the lines that remain must be equal in order and with their indentation; the step says on every run that comments are not compared. It **fails closed**: an absent heading, a heading occurring more than once, a section holding no such block, a fence never closed, a string literal never closed and an absent file are each a separate named failure, never a skip. A red fixture over a scratch tree it synthesizes proves it can fail. The recovery direction is fixed: editing the file is a schema version change, so a drift that is not one is reconciled in §5 | spec:§16 |
 | the migration's stderr notice | That this invocation migrated, `vK→vN` — the one surface for a state no verb prints | Always to stderr; **no output-limiting flag suppresses it**, and `migrate` reports the same fact on stdout | spec:§8.6 |
 | the post-commit hook's sidecar comparison | The just-committed `dump.sql` blob against the sidecar hash: a mismatch right after a commit means the commit carried a stale dump — "the only in-repo trace" a `git commit -n` bypass leaves | Warn-only; it never fails a commit, the commit having already happened | spec:§9 |

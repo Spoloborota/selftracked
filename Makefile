@@ -127,28 +127,6 @@ check-copies: ## Fail when an installed generated document drifts from its templ
 	./scripts/check-installed-copies-fixture.sh
 	./scripts/check-installed-copies.sh
 
-# The fixture runs first, in the same step, for the reason above: it proves
-# the comparison can fail before the comparison reports that it did not.
-# The fixture synthesizes its own scratch document and template under a
-# temporary directory — no tracked file is read, written or diffed, and the
-# gate itself writes no file at all.
-.PHONY: check-hook-fence
-check-hook-fence: ## Fail when section 9's verbatim pre-commit block differs from the template it quotes
-	./scripts/check-hook-fence-fixture.sh
-	./scripts/check-hook-fence.sh
-
-# The fixture first, then the check, for the reason above. This gate is the
-# spec-fence step's JSON sibling: the specification quotes a FRAGMENT of the
-# plugin's hooks.json with its own indentation, so there is no byte comparison
-# to make and the decoded members are what the copies share: section 11.1's
-# SessionStart command and section 11.5's hooks.PreToolUse. The fixture
-# synthesizes its own scratch tree — no tracked file is read, written or
-# diffed, and the gate itself writes no file at all.
-.PHONY: check-settings-fence
-check-settings-fence: ## Fail when a hook member section 11.1 or 11.5 quotes differs from the plugin's copy
-	./scripts/check-settings-fence-fixture.sh
-	python3 scripts/check-settings-fence.py
-
 .PHONY: check-plugin
 check-plugin: ## Fail when the plugin's manifests, shim, session script or skill descriptions break section 16's plugin gates
 	./scripts/check-plugin-fixture.sh
@@ -233,7 +211,7 @@ probe-gofix: ## Re-prove the undocumented `go fix -diff` exit-code behaviour
 # SessionStart hook run bin/strk off PATH, and a gates run is the
 # natural moment the working binary must match the code it just proved.
 .PHONY: gates
-gates: build vet test lint fix-check vuln check-pins check-copies check-hook-fence check-settings-fence check-schema-fence check-plugin check-binary-name check-release-version check-cross-build check-doc-links check-citations check-test-design test-e2e binaries ## Everything a stage close needs
+gates: build vet test lint fix-check vuln check-pins check-copies check-schema-fence check-plugin check-binary-name check-release-version check-cross-build check-doc-links check-citations check-test-design test-e2e binaries ## Everything a stage close needs
 
 .PHONY: clean
 clean: ## Remove build output

@@ -10,7 +10,7 @@ built from it and re-proves its driver-dependent claims (§16). Read §1,
 throughout, and the revision history below is a record of how the draft got
 here, not an introduction to it.
 
-Status: **DRAFT, revision 3.224 — for owner review.**
+Status: **DRAFT, revision 3.225 — for owner review.**
 
 ## Revision history
 
@@ -2185,7 +2185,13 @@ write verb (`the-hook-promises-only-what-holds`, §6.2, §9; task **#510**)
 `epic:SLUG/SID` as one positional, `story show` prints a story, and the
 status refusals of `list` and `set-status` name the way
 (`the-tool-meets-the-agents-guesses`, §6.2; tasks **#519**, **#521**)
-(rev 3.224) → this revision.
+(rev 3.224) → the specification points to the hooks it used to copy:
+§9 describes the generated `pre-commit` and names its file, §11.1 and
+§11.5 name the plugin's `hooks.json` members, and §16's spec-fence and
+settings-fence steps are removed
+(`the-spec-points-to-the-hooks-it-copied`, §9, §11, §11.1, §11.5, §16;
+task **#527**)
+(rev 3.225) → this revision.
 
 ## Markers and provenance
 
@@ -4821,48 +4827,21 @@ array of skipped relative paths, now always empty, because the narrowed
 `init` has nothing to preserve: a fact the text arm can warn about is never
 absent from the machine arm.
 
-Generated `pre-commit`:
-
-```sh
-#!/bin/sh
-STRK_CALLER=hook; export STRK_CALLER
-: strk-gate pre-commit
-command -v strk >/dev/null 2>&1 || {
-  echo "strk: binary not installed — gate skipped (install to enable)" >&2; exit 0; }
-if [ "$STRK_SKIP" = "1" ]; then
-  strk gate skip-mark >/dev/null 2>&1 \
-    || echo "strk: WARNING could not record skip marker" >&2
-  exit 0
-fi
-verr=$(strk verify --fast --quiet 2>&1 >/dev/null); rc=$?
-[ -z "$verr" ] || printf '%s\n' "$verr" >&2
-if [ "$rc" = 1 ]; then
-  echo "strk: verify RED in the --fast partition — 'strk verify' for details and for the rules this gate skips (serialization; filesystem/git); STRK_SKIP=1 bypasses ONCE (recorded)" >&2; exit 1
-elif [ "$rc" != 0 ]; then
-  case $verr in *'"needs-newer-binary"'*)
-    echo "strk: the tracked dump, or this database, carries a schema newer than this strk (the line above names which, and the release when the dump's header carries one) — upgrade strk, then commit; STRK_SKIP=1 commits without the gate, and this strk cannot record the skip" >&2; exit 1 ;;
-  *'"needs-migration"'*)
-    echo "strk: this database, or the tracked dump, carries a schema older than this strk (the line above names which) — run 'strk migrate'; if it rewrites the tracked dump, commit that dump on its own, then commit, and every teammate then needs this strk or newer to commit; if it leaves the dump as it is, 'strk prime' names the recoveries" >&2; exit 1 ;;
-  esac
-  echo "strk: verify did not complete (rc=$rc — interrupted or environment failure) — re-run; not a verify RED (STRK_SKIP=1 skips the whole gate, recorded)" >&2; exit 1
-fi
-divergence=$(strk prime --json) || { echo "strk: prime did not complete (rc=$? — the divergence check could not run) — re-run; not a verify RED (STRK_SKIP=1 skips the whole gate, recorded)" >&2; exit 1; }
-if printf '%s' "$divergence" | grep -q '"dump_divergence":true'; then
-  case $divergence in *'"safe_load":"'*)
-    echo "strk: the tracked dump changed under this database (a pull or a checkout); everything this database holds is committed ('strk prime' names where), so 'strk load --force' loses nothing — run it, then commit; if it refuses the tracked dump (a conflicted merge or a damaged file), finish the merge or restore the file from git, then run it again" >&2; exit 1 ;;
-  esac
-  echo "strk: the tracked dump changed under this database (a pull or a checkout), or the dump or its sidecar dump.hash is missing — refusing to overwrite it; this hook chose neither recovery and the choice is yours: if the tracked dump is the good side run 'strk load --force' (it replaces the local database, discarding every unsynced local write; a missing or damaged dump is restored from git first), if the local database is the good side run 'strk dump' (it keeps the database and reverts any rows the pull brought), then 'strk verify' and the 'strk state' its R1 may name, then commit; 'strk prime' says what this database holds" >&2; exit 1
-fi
-strk dump  || { echo "strk: dump refresh FAILED — aborting commit" >&2; exit 1; }
-statepath=$(strk state) || { echo "strk: STATE.md refresh FAILED — aborting commit" >&2; exit 1; }
-case $statepath in wrote\ ?*) statepath=${statepath#wrote } ;;
-  *) echo "strk: state printed no path — aborting commit" >&2; exit 1 ;; esac
-git add .selftracked/dump.sql "$statepath" \
-  || { echo "strk: staging dump/STATE.md FAILED — aborting commit" >&2; exit 1; }
-echo "strk: staged refreshed dump.sql + $statepath" >&2
-# An unborn branch has no HEAD and no commit range to judge: no stale run.
-if git rev-parse --verify -q HEAD >/dev/null 2>&1; then strk stale --since HEAD || true; fi
-```
+The generated `pre-commit` is the file `init` installs,
+`internal/scaffold/templates/hooks/pre-commit`; this section states what it
+does and does not copy it. In order: it exits 0 with a notice when `strk`
+is not on `PATH`; on `STRK_SKIP=1` it records a skip marker (`gate
+skip-mark`) and exits 0; it runs `verify --fast --quiet` and refuses the
+commit on a red result, on a schema newer or older than the binary (naming
+the upgrade or `migrate`) and on a run that did not complete; it runs
+`prime --json`, refuses the commit when that run does not complete and,
+on a dump divergence, refuses it and names the recovery (`load --force`
+when the database holds nothing unsynced, otherwise the choice between
+`load --force` and `dump`); it runs `dump` and
+`state` and stages the dump and the `STATE.md` path `state` printed,
+aborting the commit if any of these fails; and, when `HEAD` exists, it runs
+`stale --since HEAD` without failing the commit. The refusal texts are the
+file's.
 
 The hooks resolve the binary on the **shell's** `PATH`, not the harness's: a
 commit made from a terminal must find `strk` or the gate silently skips. The
@@ -5133,8 +5112,7 @@ stages; the **SessionStart hook** (§11.1); a **fail-open shim** under
 — the plugin has no `bin/` directory — which resolves `strk` on `PATH` and
 nowhere else and, finding none, prints the install instruction and exits 0;
 and the **version gate** (§11.5): a PreToolUse dispatcher on every Bash
-call and the script it runs. §16's settings-fence step compares the
-plugin's PreToolUse member — the dispatcher — with §11.5.
+call and the script it runs.
 
 **The plugin and the binary carry one version.** A release is the owner's
 decision, never a schedule: one annotated tag `vX.Y.Z` on the chosen
@@ -5201,9 +5179,9 @@ a plugin cannot carry.
 
 ### 11.1 SessionStart hook + `prime` contract
 
-```sh
-/bin/sh "${CLAUDE_PLUGIN_ROOT}/scripts/session-start.sh"
-```
+The plugin's `plugin/hooks/hooks.json` registers the hook as a
+`SessionStart` command that runs `scripts/session-start.sh` under
+`/bin/sh`.
 
 **A guard clause runs ahead of the three branches and warns when the git
 gate is not live on this machine** (amendment
@@ -5770,9 +5748,9 @@ there holds runs as the user's own.
 
 ### 11.5 Version gate
 
-```json
-{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "timeout": 5, "command": "/bin/sh \"${CLAUDE_PLUGIN_ROOT}/scripts/pre-tool-use.sh\""}]}]}}
-```
+The plugin's `plugin/hooks/hooks.json` registers the gate as a
+`PreToolUse` member matching `Bash`, with a 5-second timeout, whose
+command runs `scripts/pre-tool-use.sh` under `/bin/sh`.
 
 **The plugin refuses to work with a binary that is not the one it was
 released with** (amendment `the-plugin-pins-the-binary-it-was-released-with`;
@@ -6140,8 +6118,8 @@ Open: none.
   normative. (1) **Two verbs are left off the list and said so**: `dump`,
   because `-- selftracked dump …` is §8.5's header and "a selftracked
   dump" is prose, and `gate`, because "the selftracked gate" is §9's prose
-  and `strk gate` runs only inside the hooks the hook-fence step holds
-  verbatim; an old-name `dump` invocation is the one shape the step
+  and `strk gate` runs only inside the generated hooks; an old-name
+  `dump` invocation is the one shape the step
   knowingly lets through, and a prose phrase that happens to pair the name
   with a verb is reworded, the step being the stricter side. (2)
   **Tracked files that quote the past on purpose are left out by name**:
@@ -6307,107 +6285,6 @@ Open: none.
   missing reference is a named failure; the label after the number is
   informal and not checked, and the fixture plants one such citation and
   runs once with no reference beside the copy.
-- **Spec-fence step** (amendment `the-hook-copies-are-gated`):
-  `make gates` fails when the body of §9's verbatim generated
-  `pre-commit` block differs from
-  `internal/scaffold/templates/hooks/pre-commit`, the file `init`
-  installs. It runs inside `gates`, not as a separate ritual — this
-  section's standing rule that a check nobody is obliged to run is not a
-  gate. Three properties are normative. (1) The **extraction rule is
-  stated here, and the comparison past it is byte-for-byte**. The block
-  is located by its lead-in line, "Generated `pre-commit`:", which must
-  occur in the specification **exactly once**; the first non-blank line
-  after it must open a fenced block; the body is every line strictly
-  between that opening fence and the next closing fence; and that body is
-  compared with `cmp` against the template with **no** normalization — no
-  trimmed trailing whitespace, no folded indentation, no tolerated
-  missing final newline. A carriage return is content, not whitespace: a
-  CRLF line in either file is a byte the comparison sees, and the gate
-  goes red. The extraction is the only liberty this step takes with the
-  document's bytes and it is stated in this section rather than left to
-  the script, because a tolerance invented in an implementation is the
-  hole the installed-copy step's property (1) already names, and §9's
-  copy is the one that lives inside reflowable prose. (2) The step
-  **fails closed on every way the extraction can fail, and names what it
-  does not compare**. A marker that is absent, a marker that occurs more
-  than once, a marker not followed by a fence, and a fence never closed
-  are each a **separate named failure** — never a skip, and never a
-  silent match on the first occurrence, since a check that switches
-  itself off when the surrounding prose is reworded restores the drift at
-  the moment the reword makes it likely. What it does not compare is
-  **`post-commit`**: §9 describes that hook in narrative prose and quotes
-  no verbatim block, so there is nothing to extract, and the step says so
-  on every run for the reason the installed-copy step names
-  `.claude/settings.json`. (3) A **red fixture proves it fails**: on a
-  scratch tree it synthesizes under its own temporary directory, an
-  identical fence exits 0 while a one-character difference in the body,
-  an absent marker, a doubled marker, an unclosed fence and a missing
-  side each exit non-zero **naming the failure** — six plants rather than
-  one, because a step that only diffed the body would pass the other
-  five. The fixture reads no tracked file and the step itself writes
-  none. Two facts stand beside this step. The four copies of the
-  generated `pre-commit` — template, golden, this repository's installed
-  hook and §9's block — are from this amendment held equal by machines
-  rather than by a session's attention: the golden by the scaffold
-  suite's golden test, the installed copy by the installed-copy step
-  above, and §9's block here. And the recovery direction differs by copy,
-  because `init` rewrites `.selftracked/hooks/` **unconditionally** on
-  any run that proceeds (§9, the stated exception to never-overwrite): a
-  drifted installed hook is repaired by re-running `init`, while the
-  specification's block and the template are reconciled deliberately,
-  either side being able to be the right one. Like the installed-copy and
-  doc-links steps this judges *this repository's* discipline rather than
-  the tool's behaviour, and it ships no sync command.
-- **Settings-fence step** (amendment `the-fence-covers-the-sessionstart-command`;
-  task **#262**): `make gates` fails when the `SessionStart` command §11.1
-  quotes differs from the command the plugin's `plugin/hooks/hooks.json`
-  carries, or when the `PreToolUse` dispatcher member §11.5 quotes (located
-  by the §11.5 heading under the same rule) differs from the one that file
-  carries (amendments `the-tracker-arrives-as-a-plugin`,
-  `the-plugin-pins-the-binary-it-was-released-with` and
-  `init-narrows-to-the-instance`: the plugin's copies are the ones an
-  adopter runs, and they are the only copies). Two rows, two files each:
-  the document and the plugin's `hooks.json`. It runs inside `gates`, this section's standing rule applying
-  here as it does above. Three properties are normative. (1) The
-  **extraction rule is §9's, and the comparison past it is over decoded
-  JSON**. The block is located by its lead-in line — the §11.1 heading,
-  which must occur in the specification **exactly once** — the first
-  non-blank line after it must open a fenced block, and the body is every
-  line strictly between that fence and the next closing one: the spec-fence
-  step's rule, word for word, because two extraction rules would be two
-  things to keep true. Past the extraction the comparison **decodes** and
-  does not `cmp`, and the reason is stated rather than left to the script:
-  §11.1 quotes a **fragment** — the SessionStart member's command alone,
-  while `hooks.json` carries two hook events — at its own
-  indentation, so there is no byte comparison between them that could
-  exist, and the one thing the copies genuinely share is the decoded
-  members §11.1 and §11.5 quote. Those members, and not the whole
-  `hooks` object, are what is compared: §11.1 documents the SessionStart
-  command alone and §11.5 the dispatcher, and a `hooks.json`
-  that later carried a further hook event must not redden a block that never
-  claimed to quote it. A disagreement names **every path compared** and the
-  first differing byte of a canonical serialization, so the report points at
-  a place and not merely at a verdict. (2) The step **fails closed on every
-  way the extraction or the decode can fail, and names what it does not
-  compare**. An absent marker, a marker occurring more than once, a marker
-  not followed by a fence, a fence never closed, a body or a file that is not
-  valid JSON, a quoted member absent from any copy, and an absent file are each a
-  **separate named failure** — never a skip. What it does not compare is
-  **this repository's own `.claude/settings.json`**, which carries local
-  configuration the plugin's copies have no business receiving, and the
-  settings fragment's **`permissions`** object, whose contract is
-  §7's R18; the step says so on every run. (3) A
-  **red fixture proves it fails**: on a scratch tree it synthesizes under its
-  own temporary directory, identity exits 0 while a one-byte divergence in
-  the document, a one-byte divergence in the plugin's copy, an absent
-  marker, a
-  doubled marker, a fence never closed, an undecodable body, an absent member
-  and a missing side each exit non-zero **naming the failure**. The
-  recovery is deliberate on either side: the specification's block changes
-  only by amendment, and the plugin's copy is what an adopter runs, so
-  either can be the right one. Like the steps above it this judges *this
-  repository's* discipline rather than the tool's behaviour, and it ships no
-  sync command.
 - **Schema-fence step** (amendment `the-schema-section-is-gated`; task
   **#345**): `make gates` fails when the SQL §5 quotes differs from
   `internal/schema/ddl.sql`, the file the binary compiles in and every

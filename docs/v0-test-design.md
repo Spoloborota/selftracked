@@ -1,6 +1,6 @@
 # selftracked v0 — test-case design
 
-Revision 125, 2026-12-05.
+Revision 126, 2026-12-05.
 
 Status: this is the **phase-3 deliverable** of epic `stabilization` (story
 S4, epic criterion 4): the test-case design over the state space the
@@ -1689,6 +1689,13 @@ Revision 125 follows the amendment `the-tool-meets-the-agents-guesses`
 status refusals of `list` and `set-status` name the way. Four `contract`
 rows are added, `TC-STORY-123`, `TC-STORY-124`, `TC-TASK-217` and
 `TC-TASK-218`; §13's totals are recounted.
+
+Revision 126 follows the amendment `the-spec-points-to-the-hooks-it-copied`
+(spec rev 3.225, task **#527**): the specification no longer copies the
+generated `pre-commit` or the plugin's `hooks.json` members, and the
+spec-fence and settings-fence steps are removed with their fixtures. Their
+seven rows are DELETED — `TC-OBS-149` to `TC-OBS-151` and `TC-OBS-160` to
+`TC-OBS-163`; their ids are not reused. §13's totals fall by seven.
 
 
 ## 1. How to read this document
@@ -4439,9 +4446,6 @@ tracker and then verified — rather than by driving a verb.
 | TC-OBS-122 | this reference §9 / `make gates` — the doc-links step | contract | cli | the red fixture: on a scratch git work tree it builds itself, identity exits 0, one deliberately broken relative link exits non-zero **naming the file**, and an **untracked** file carrying a broken link leaves the gate green — the assertion that pins the tracked-set list rather than restating it; no tracked file is read, written or diffed | spec:§16 |
 | TC-OBS-127 | this reference §9 / `make gates` — the design-counts step | contract | cli | the stated side is compared with the computed side, and the red fixture proves it: an unmodified copy exits 0, while a planted stale total, a planted stale per-prefix row, a planted stale "as of" revision and a planted **duplicate** anchor each exit non-zero **naming the disagreeing or duplicated field** — four plants, since a check reading only the prose sentence passes the first and a check ignoring multiplicity passes the fourth. Absence fails closed: a missing heading, sentence, table header or numeric field is a violation naming the field, never a skip. The narrative paragraphs are **not** compared, by the step's own stated ceiling | spec:§16 |
 | TC-OBS-148 | this reference §9 / `make gates` — the installed-copy drift step | contract | cli | the pair list carries **five** rows, the tracked `.selftracked/hooks/pre-commit` and `.selftracked/hooks/post-commit` among them, each byte-for-byte against its `internal/scaffold/templates/hooks/` counterpart with no tolerance; the installed side is the location `core.hooksPath` activates and not `.git/hooks/`, and the comparison is over content, the executable bit being R11's | spec:§16, `#199` |
-| TC-OBS-149 | this reference §9 / `make gates` — the spec-fence step | contract | cli | §9's verbatim `pre-commit` block is extracted by the stated rule — the lead-in "Generated `pre-commit`:" occurring exactly once, the first non-blank line after it opening a fence, the body strictly between that fence and the next closing one — and `cmp`ed against the template with no normalization; identity exits 0 and a one-character difference in the body is red naming the document | spec:§16, `#199` |
-| TC-OBS-150 | this reference §9 / `make gates` — the spec-fence step | contract | cli | the step **fails closed**: an absent marker, a marker occurring more than once, a marker not followed by a fence, a fence never closed, an absent template and an absent document are each a separate named failure at exit 1 — never a skip and never a silent match on the first occurrence | spec:§16, `#199` |
-| TC-OBS-151 | this reference §9 / `make gates` — the spec-fence step | contract | cli | the step **names what it does not compare**: §9's `post-commit` is narrative prose with no verbatim block, so it has no specification copy to guard, and the note says so on every run; the step is **one step inside** `make gates`, so the target's exit code is not a fence verdict | spec:§16, `#199` |
 | TC-OBS-94 | this reference §9 / `verify` — R17, the control-character clause | contract | unit | crafted dump seating `\x01` inside an epic `goal` and DEL inside a story `title`, LOADED by plain `load` with no `--force` → full `verify` → red, R17 naming the row, the column, the byte as `0x01`/`0x7f` and the offset in runes. The fixture's hostile bytes are constructed from escaped Go literals, so no tracked file stores a raw control character | spec:§7 R17, §8.1 |
 | TC-OBS-95 | this reference §9 / `verify` — R17, the NUL clause | contract | unit | the same door seating a NUL-PREFIXED goal → `SELECT LENGTH(goal)` reads **0** while the stored bytes are the whole value → R17 red naming `0x00` at rune 0. This is the case a pure-SQL predicate cannot see, and therefore the one that proves the verdict is computed in Go | spec:§7 R17 |
 | TC-OBS-96 | this reference §9 / `verify` — R17, the grammar clause | contract | unit | a loaded slug `Not_Kebab` → R17 red naming §4's kebab grammar; the value arrived through a door that validates statement shape and no value domain | spec:§7 R17, §4 |
@@ -4514,10 +4518,6 @@ cases assert determinism and diff shape.
 | TC-OBS-157 | this reference §9 / `verify [--quiet] [--fast] [--install]` | contract | cli | the two PARTITION SELECTORS are alternatives: `--fast --install` is a **verb-body** refusal at exit **1** carrying `usage` (both flags are registered and both parse, so the dispatcher cannot see it), naming the two partitions, with nothing on stdout and the same verdict in either flag order. `--quiet` composes with the partition unchanged — stdout byte-empty, the exit code the whole answer — both while choices are unrecorded (exit 1) and once every one is recorded and corroborated (exit 0) | spec:§6.1, spec:§6.2, spec:§7; #232 |
 | TC-OBS-158 | this reference §9 / `verify [--quiet] [--fast] [--install]` | contract | unit | the `--json` document gains `"install": bool` beside the existing `"fast"`, making the mode three-valued, and an `"ok"` array of `{rule, element, detail}` objects alongside `red` and `advisory` — one entry per non-failing `adopt.*` key, and rendered `[]` and never `null` when the partition did not run | spec:§7, spec:§11.1; #232 |
 | TC-OBS-159 | this reference §9 / `verify [--quiet] [--fast] [--install]` | contract | unit | plain `verify` gains exactly ONE thing — R18, red — and does NOT run R19: a tracker that recorded no choice makes no claim and stays green, which is every tracker that installed the tool the plain way, while a recorded choice disk contradicts is red. `--fast`'s membership is unchanged in both directions, so no commit can newly fail | spec:§7; #232 |
-| TC-OBS-160 | this reference §9 / `make gates` — the settings-fence step | contract | cli | §11.1's fenced block is extracted by the spec-fence step's rule — the heading lead-in occurring exactly once, the first non-blank line after it opening a fence, the body strictly between that fence and the next closing one — decoded as JSON, and its `hooks.SessionStart` member compared with the same member of `internal/scaffold/templates/claude_settings.json` **and** of `internal/scaffold/testdata/golden/.claude/settings.json`; identity exits 0 and a one-byte difference in the command exits non-zero naming **all three paths** and the first differing byte | spec:§16, `#262` |
-| TC-OBS-161 | this reference §9 / `make gates` — the settings-fence step | contract | cli | the comparison is over the **decoded member**, and both halves of that are asserted: a copy re-indented, re-ordered at the object level, or with the fragment's `permissions` presence changed is **green** — none of that reaches the member — while the same three plants applied *inside* the command string are **red**. The naive design, `cmp` against the template file, is red on the untouched tree, §11.1 quoting a fragment at its own indentation | spec:§16, `#262` |
-| TC-OBS-162 | this reference §9 / `make gates` — the settings-fence step | contract | cli | the step **fails closed**: an absent marker, a marker occurring more than once, a marker not followed by a fence, a fence never closed, a body that is not valid JSON, a template or golden that is not valid JSON, the member absent from any of the three copies, an absent file and an **empty table** are each a separate named failure at exit 1 — never a skip and never a silent match | spec:§16, `#262` |
-| TC-OBS-163 | this reference §9 / `make gates` — the settings-fence step | contract | cli | the step **names what it does not compare**: this repository's own `.claude/settings.json`, which the installed-copy step names as the pair that must stay unguarded, and the `permissions` object, whose contract is §7's R18 — the note printed on every run, green or red; the step is **one step inside** `make gates`, so the target's exit code is not a fence verdict | spec:§16, `#262` |
 | TC-OBS-164 | `spec:§3.1, §8.4` / a write verb — the pre-write divergence check's read transaction, amendment `the-pre-write-divergence-check-reads-from-one-instant` | contract | unit | the cost bound that keeps the amendment off every ordinary write's hot path: with a sidecar that MATCHES the tracked dump's hash — the common case of every write verb — `divergenceCore` returns after two file reads and a hash compare, touching no database at all, so no `BEGIN` is taken and a second process's `OpenWrite` commit runs to completion during the whole check without waiting and without BUSY. The row exists so a later refactor cannot hoist the transaction out of the mismatch branch and put a SHARED lock ahead of every write, which is the one place §3.1's read-side rule would cost something at this repository's scale | spec:§3.1, spec:§8.4; #217 |
 | TC-OBS-171 | this reference §9 / `make gates` — the schema-fence step | contract | cli | the heading `## 5. Data model` occurring exactly once opens the section, which ends at the next line beginning `## `; every fenced block in it opened by a line that is exactly three backticks and `sql` is taken in document order, a block opened by another fence line being walked to its closing fence and left out, as is a block standing past the section; the bodies concatenated are compared with the **whole** of `internal/schema/ddl.sql`; identity exits 0 naming the number of blocks taken (amendment `the-schema-section-is-gated`) | spec:§16, `#345` |
 | TC-OBS-172 | this reference §9 / `make gates` — the schema-fence step | contract | cli | the comparison is **over lines with comments removed, and tolerates nothing else**: a difference in `--` comments alone, on either side, exits 0; a one-character difference in a statement, a statement present on one side only (each direction), two statements exchanged and a changed indentation each exit non-zero naming both paths and the first differing line of each with its line number, or that one side has no further line | spec:§16, `#345` |
@@ -5048,8 +5048,8 @@ document exists, is English-only, every case row is six-cell with a
 non-empty target and an allowed provenance pattern, and no case id
 repeats). Never recount by hand; re-run the script.
 
-As of revision 125: **1969 cases** across 29 section prefixes —
-`contract` 1740, `char` 175, `regression` 54, and no `pending` row left.
+As of revision 126: **1962 cases** across 29 section prefixes —
+`contract` 1733, `char` 175, `regression` 54, and no `pending` row left.
 
 | Prefix | Cases | Prefix | Cases |
 |---|---|---|---|
@@ -5062,7 +5062,7 @@ As of revision 125: **1969 cases** across 29 section prefixes —
 | TC-ART | 57 | TC-PAIR | 58 |
 | TC-ALINK | 24 | TC-DISP | 52 |
 | TC-PATH | 61 | TC-DIM | 74 |
-| TC-META | 65 | TC-OBS | 179 |
+| TC-META | 65 | TC-OBS | 172 |
 | TC-EVENT | 50 | TC-IMP | 132 |
 | TC-SEQ | 14 | TC-LOAD | 40 |
 | TC-INST | 33 | TC-MIG | 17 |
