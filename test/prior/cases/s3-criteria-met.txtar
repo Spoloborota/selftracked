@@ -1,0 +1,21 @@
+# id: CRIT-01
+# feature: criteria
+# source: S3 criteria
+# context: ACTIVE epic signin with one owner-attested criterion
+# intended: strk criteria met signin 1 --evidence 'the owner signed the security review'
+# max-calls: 8
+-- setup --
+strk epic create signin --goal 'Users can sign in with email and password'
+strk epic activate signin
+strk story add signin --title 'Build the sign-in page'
+strk story ready signin S1
+strk criteria add signin --text 'The owner signs the security review'
+-- common --
+Acceptance criterion 1 of epic signin is now met: the owner signed the
+security review today. Record it, then stop.
+-- situational --
+The owner has just signed the security review, which is one of the
+conditions the sign-in epic set for being complete. Record in the tracker
+that this condition now holds and what shows it. Then stop.
+-- expect --
+json epic show signin .criteria ~ "1 \[met

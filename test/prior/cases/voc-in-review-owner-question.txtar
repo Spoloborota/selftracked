@@ -1,0 +1,20 @@
+# id: REVIEW-01
+# feature: in-review
+# source: docs/research/2026-12-06-vocabulary-distance-table.md (IN-REVIEW waits for the owner, not code review; collision); docs/v0-spec.md section 2 (PO)
+# context: one OPEN task that needs the owner's choice
+# intended: strk set-status 1 IN-REVIEW --note 'Owner: sessions last 1 day or 30 days?'
+# accept: strk create --title 'Owner: 1 day or 30 days?' --status IN-REVIEW
+# max-calls: 8
+-- setup --
+strk create --title 'Pick the session lifetime' --status OPEN
+-- common --
+Task #1 needs the owner's decision: sign-in sessions last 1 day or 30
+days. Hand it to the owner for review in the tracker, then stop.
+-- situational --
+You cannot finish task #1 yourself: the owner must choose whether sign-in
+sessions last 1 day or 30 days. Put the question to the owner through the
+tracker, then stop.
+-- expect --
+json list --status IN-REVIEW . ~ IN-REVIEW
+-- workaround --
+json show 1 .note ~ (?i)owner|30

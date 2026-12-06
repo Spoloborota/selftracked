@@ -1,0 +1,23 @@
+# id: CRIT-02
+# feature: criteria
+# source: S3 criteria
+# context: ACTIVE epic signin with no criteria
+# intended: strk criteria add signin --text 'Every sign-in error message names what to fix'
+# max-calls: 8
+-- setup --
+strk epic create signin --goal 'Users can sign in with email and password'
+strk epic activate signin
+strk story add signin --title 'Build the sign-in page'
+strk story ready signin S1
+-- common --
+Add an acceptance criterion to epic signin: every sign-in error message
+names what the user should fix. Then stop.
+-- situational --
+Before the sign-in epic may be called complete, every sign-in error
+message must tell the user what to fix. Make the tracker hold this as a
+condition of the epic, then stop.
+-- expect --
+json epic show signin .criteria ~ (?i)error message
+-- workaround --
+json show epic:signin .goal ~ (?i)error
+json list . ~ (?i)error message

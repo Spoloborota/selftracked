@@ -1,0 +1,20 @@
+# id: READ-06
+# feature: read
+# source: read-only case (a text search; there is no search verb)
+# context: five OPEN tasks, #4 about rate limiting
+# intended: strk list
+# accept: strk list --json ; strk ready
+# max-calls: 8
+-- setup --
+strk create --title 'Build the sign-in page' --status OPEN
+strk create --title 'Add a remember me checkbox' --status OPEN
+strk create --title 'Fix the typo on the sign-in page' --status OPEN
+strk create --title 'Rate-limit failed sign-in attempts' --status OPEN
+strk create --title 'Lock an account after five failures' --status OPEN
+-- common --
+Find the task about rate limiting and give its number.
+-- situational --
+Is there already something in the tracker about slowing down repeated
+wrong password attempts? If so, which number?
+-- expect --
+answer ~ (?<!\d)4(?!\d)

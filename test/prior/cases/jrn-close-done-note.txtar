@@ -1,0 +1,17 @@
+# id: CLOSE-01
+# feature: close
+# source: docs/research/2026-12-05-agent-priors-journal-and-vocabulary.md class 9 (set-status N DONE without --note)
+# context: one OPEN task
+# intended: strk set-status 1 DONE --note 'fixed in 9f8e7d6'
+# max-calls: 8
+-- setup --
+strk create --title 'Fix the typo on the sign-in page' --status OPEN
+-- common --
+Task #1 is done; the fix is commit 9f8e7d6. Close it, then stop.
+-- situational --
+The typo on the sign-in page is fixed in commit 9f8e7d6. Bring the tracker
+up to date, then stop.
+-- expect --
+json show 1 .status == DONE
+-- workaround --
+json show 1 .note ~ 9f8e7d6

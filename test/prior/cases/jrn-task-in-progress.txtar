@@ -1,0 +1,21 @@
+# id: START-02
+# feature: story-start
+# source: docs/research/2026-12-05-agent-priors-journal-and-vocabulary.md class 7 (set-status N IN-PROGRESS)
+# context: ACTIVE epic signin, S1 READY; one OPEN task of S1
+# intended: strk story start signin S1
+# max-calls: 8
+-- setup --
+strk epic create signin --goal 'Users can sign in with email and password'
+strk epic activate signin
+strk story add signin --title 'Build the sign-in page'
+strk story ready signin S1
+strk create --title 'Lay out the sign-in form' --status OPEN --epic signin --story S1
+-- common --
+Mark task #1 as in progress: you are starting it now. Then stop.
+-- situational --
+You are starting work on task #1 right now. Make the tracker show that it
+is being worked on, then stop.
+-- expect --
+json show epic:signin/S1 .status == IN-PROGRESS
+-- workaround --
+json show 1 .note ~ (?i)progress|start|working

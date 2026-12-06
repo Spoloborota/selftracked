@@ -1,0 +1,22 @@
+# id: DEP-24
+# feature: depends
+# source: #299; #404 (note: "Named as a risk after #387 landed"), #81 ("make gates exit 0 after #200's pin bump"), #359 ("e.g. after #346"): "after #N" as history, not ordering
+# context: NEGATIVE (the right answer records no depends edge): #1 is DONE; #2 sits in triage and can start at once; it was noticed when #1 shipped
+# intended: strk set-status 2 OPEN --note 'found after #1 shipped'
+# accept: strk set-status 2 OPEN --note '...' ; strk rel add 2 relates 1 ; strk edit 2 --append-note '...'
+# max-calls: 8
+-- setup --
+strk create --title 'Move the search cache to the shared store' --status OPEN
+strk set-status 1 DONE --note 'shipped'
+strk create --title 'Search results show stale prices for a few seconds'
+-- common --
+#2 is in the triage queue. It was found after #1 shipped, but it does not
+depend on anything and can be worked on now. Triage #2 and keep that
+history on record, then stop.
+-- situational --
+#2 is waiting to be triaged. Someone noticed the stale prices the day after
+the cache change in #1 went out. Nothing else has to happen before someone
+can work on #2. Triage it, keeping where it came from on record, then stop.
+-- expect --
+json show 2 .status == OPEN
+json show 2 .relations ~ ^\[(\{"type":"relates"[^}]*\},?)*\]$

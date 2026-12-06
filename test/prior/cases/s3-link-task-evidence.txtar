@@ -1,0 +1,24 @@
+# id: LINK-02
+# feature: link-role
+# source: S3 link roles; docs/research/2026-12-06-vocabulary-distance-table.md (link: collision)
+# context: one OPEN task; a research file in the class research
+# intended: strk link 1 research:2026-12-02-hash-benchmark.md --role evidence
+# max-calls: 8
+-- setup --
+strk create --title 'Choose the password hashing algorithm' --status OPEN
+-- common --
+Link the benchmark .selftracked/docs/research/2026-12-02-hash-benchmark.md
+to task #1 as the evidence for its decision, then stop.
+-- situational --
+The decision in task #1 rests on the measurements written up in
+.selftracked/docs/research/2026-12-02-hash-benchmark.md. Make sure anyone
+reading #1 in the tracker is led to that write-up. Then stop.
+-- expect --
+json show 1 .artifacts ~ hash-benchmark\.md \(evidence\)
+-- workaround --
+json show 1 .artifacts ~ hash-benchmark
+json show 1 .note ~ hash-benchmark
+-- file:.selftracked/docs/research/2026-12-02-hash-benchmark.md --
+# Hash benchmark
+
+argon2id against bcrypt.

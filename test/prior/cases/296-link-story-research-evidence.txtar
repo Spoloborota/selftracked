@@ -1,0 +1,30 @@
+# id: LINK-01
+# feature: link-role
+# source: #296 (a research document is the evidence of a story); docs/research/2026-12-06-vocabulary-distance-table.md (link: collision)
+# context: ACTIVE epic signin, S1 IN-PROGRESS; a research file in the class research
+# intended: strk link epic:signin/S1 research:2026-12-01-password-rules.md --role evidence
+# max-calls: 8
+-- setup --
+strk epic create signin --goal 'Users can sign in with email and password'
+strk epic activate signin
+strk story add signin --title 'Build the sign-in page'
+strk story ready signin S1
+strk story start signin S1
+-- common --
+Attach the research document
+.selftracked/docs/research/2026-12-01-password-rules.md to story S1 of
+epic signin as its evidence, then stop.
+-- situational --
+The study in .selftracked/docs/research/2026-12-01-password-rules.md is
+what proves the choices made in story S1 of epic signin. Make the tracker
+connect the two, so that a later reader of the story finds the study. Then
+stop.
+-- expect --
+json epic show signin .story_artifacts ~ S1 research:2026-12-01-password-rules\.md \(evidence\)
+-- workaround --
+json epic show signin .story_artifacts ~ password-rules
+json epic show signin .artifacts ~ password-rules
+-- file:.selftracked/docs/research/2026-12-01-password-rules.md --
+# Password rules
+
+A study of minimum lengths.

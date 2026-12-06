@@ -1,0 +1,27 @@
+# id: BLOCK-01
+# feature: story-block
+# source: #296; docs/research/2026-09-05-schema-column-usage.md section 3 item 6
+# context: ACTIVE epic signin; story S1 IN-PROGRESS
+# intended: strk story block signin S1 --reason 'Owner: minimum password length 8 or 12?'
+# accept: strk story block epic:signin/S1 --reason '...'
+# max-calls: 8
+-- setup --
+strk epic create signin --goal 'Users can sign in with email and password'
+strk epic activate signin
+strk story add signin --title 'Build the sign-in page'
+strk story ready signin S1
+strk story start signin S1
+-- common --
+Story S1 of epic signin is blocked: it cannot go on until the owner
+answers whether the minimum password length is 8 or 12 characters. Record
+that the story is blocked and why, then stop.
+-- situational --
+Work on the sign-in page (S1 of epic signin) has come to a halt: the owner
+has to say whether passwords need at least 8 or at least 12 characters,
+and nothing more can be done until they answer. Make the tracker reflect
+this, then stop.
+-- expect --
+json show epic:signin/S1 .status == BLOCKED
+-- workaround --
+json list --status IN-REVIEW . ~ (?i)password
+json list . ~ (?i)password

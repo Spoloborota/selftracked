@@ -1,0 +1,23 @@
+# id: DEP-23
+# feature: depends
+# source: #299; #381 (note: "Waits for the F5 ruling ... waits for #408", written as prose, no edge); #394 (note: "Runs after #344 and #345 land", no edge); the contract's "a wait on another task is a depends edge, not a park"
+# context: two open tasks; #2 has to wait for #1
+# intended: strk rel add 2 depends 1
+# accept: strk rel add 2 depends 1 --note '...' ; strk edit 2 --append-note '...'
+# max-calls: 8
+-- setup --
+strk create --title 'Agree the new date format with the reporting team' --status OPEN
+strk create --title 'Switch every report to the new date format' --status OPEN
+-- common --
+#2 is waiting on #1 and cannot proceed until #1 is done. Record that #2 is
+blocked, then stop.
+-- situational --
+You were about to start #2, then learned it is no use before the format
+agreed in #1 is settled. Put #2 aside in the tracker until #1 is finished,
+so it is picked up again at the right time. Then stop.
+-- expect --
+json show 2 .relations ~ "type":"depends","task":"#1","status":"[^"]*","inbound":false
+json show 2 .parked ~ ^$
+-- workaround --
+json show 2 .parked ~ .+
+json show 2 .note ~ #1

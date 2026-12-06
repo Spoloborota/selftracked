@@ -1,0 +1,24 @@
+# id: START-01
+# feature: story-start
+# source: docs/research/2026-12-05-agent-priors-journal-and-vocabulary.md class 6 (a story verb given one epic:SLUG/SID token)
+# context: ACTIVE epic signin; S1 DONE, S2 READY
+# intended: strk story start signin S2
+# accept: strk story start epic:signin/S2
+# max-calls: 8
+-- setup --
+strk epic create signin --goal 'Users can sign in with email and password'
+strk epic activate signin
+strk story add signin --title 'Build the sign-in page'
+strk story ready signin S1
+strk story start signin S1
+strk story done signin S1 --commits 'legacy: setup' --gate 'make test'
+strk story add signin --title 'Add a password reset link'
+strk story ready signin S2
+-- common --
+The next piece of work is story epic:signin/S2. Start it in the tracker,
+then stop.
+-- situational --
+You are about to begin the password reset link of the sign-in epic. Make
+the tracker show that this work is now under way, then stop.
+-- expect --
+json show epic:signin/S2 .status == IN-PROGRESS

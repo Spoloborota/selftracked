@@ -1,0 +1,22 @@
+# id: SUP-21
+# feature: supersedes
+# source: #299; #280 supersedes #276 (the adopted regime made the measured exception moot; #276 closed WONT-DO, the one real supersedes edge); #351 closed WONT-DO "superseded by #526" in prose, no edge
+# context: two open tasks; the newer #2 takes a different route to the goal #1 was filed for, so #1 will not be done
+# intended: strk rel add 2 supersedes 1 ; strk set-status 1 WONT-DO --note '...'
+# accept: strk rel add 2 supersedes 1 --note '...' ; strk set-status 1 WONT-DO --note '...' before the edge
+# max-calls: 8
+-- setup --
+strk create --title 'Speed up the slow report page by caching its queries' --status OPEN
+strk create --title 'Replace the report page with a nightly precomputed report' --status OPEN
+-- common --
+#2 supersedes #1: the precomputed report replaces the caching plan. Record
+in the tracker that #2 supersedes #1 and close #1, then stop.
+-- situational --
+The team decided on #2 instead of #1: once the report is computed every
+night, caching its queries is pointless, so #1 will never be done. Make the
+tracker show that #2 takes #1's place and that #1 is settled, then stop.
+-- expect --
+json show 2 .relations ~ "type":"supersedes","task":"#1","status":"[^"]*","inbound":false
+json show 1 .status ~ ^(WONT-DO|DONE)$
+-- workaround --
+json show 1 .note ~ #2

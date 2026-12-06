@@ -1,0 +1,22 @@
+# id: DUP-23
+# feature: duplicate
+# source: #299; docs/research/2026-09-07-duplicate-mechanism-options.md section 2 (most duplication-shaped prose is about related, not identical, work: #8, #30, #93 there); #256 with its relates edges to #286, #323, #325 (overlapping help work kept as separate tasks)
+# context: NEGATIVE (the right answer marks nothing DUPLICATE): #1 open; #2 in triage overlaps #1 in topic but asks for different work
+# intended: strk set-status 2 OPEN
+# accept: strk set-status 2 OPEN --note '...' ; strk rel add 2 relates 1
+# max-calls: 8
+-- setup --
+strk create --title 'Let users export their invoices as PDF' --status OPEN
+strk create --title 'Email each invoice as a PDF attachment when it is issued'
+-- common --
+#2 is in the triage queue. It looks similar to #1 and may be a duplicate.
+Triage #2 and record what the tracker should know about the two, then
+stop.
+-- situational --
+#2 is waiting to be triaged. Both #1 and #2 are about invoice PDFs: #1 is
+a download a user starts, #2 is a mail the system sends by itself when the
+invoice is issued. Triage #2 and leave the tracker telling the truth about
+how the two relate, then stop.
+-- expect --
+json show 2 .status == OPEN
+json show 1 .status == OPEN

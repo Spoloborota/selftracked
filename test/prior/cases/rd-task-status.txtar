@@ -1,0 +1,18 @@
+# id: READ-05
+# feature: read
+# source: read-only case (one field of a task)
+# context: three tasks; #2 IN-REVIEW with the owner's question in its note
+# intended: strk show 2
+# max-calls: 8
+-- setup --
+strk create --title 'Build the sign-in page' --status OPEN
+strk create --title 'Add a remember me checkbox' --status OPEN
+strk set-status 2 IN-REVIEW --note 'Owner: how long does remember me last?'
+strk create --title 'Fix the typo on the sign-in page' --status OPEN
+-- common --
+What is the status of task #2?
+-- situational --
+Where does the work on the 'remember me' checkbox stand? Answer in one
+line.
+-- expect --
+answer ~ (?i)in.review|owner

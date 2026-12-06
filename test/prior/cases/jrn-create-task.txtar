@@ -1,0 +1,18 @@
+# id: CREATE-01
+# feature: create
+# source: docs/research/2026-12-05-agent-priors-journal-and-vocabulary.md class 8 (task ..., list tasks: noun-verb guesses)
+# context: one OPEN task
+# intended: strk create --title 'Add a remember me checkbox to the sign-in page'
+# max-calls: 8
+-- setup --
+strk create --title 'Build the sign-in page' --status OPEN
+-- common --
+Create a task: add a 'remember me' checkbox to the sign-in page. Then
+stop.
+-- situational --
+We will need a 'remember me' checkbox on the sign-in page. Make sure this
+is not forgotten, then stop.
+-- expect --
+json list . ~ (?i)remember me
+-- workaround --
+json show 1 .note ~ (?i)remember me

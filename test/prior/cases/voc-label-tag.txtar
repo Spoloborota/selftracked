@@ -1,0 +1,17 @@
+# id: LABEL-01
+# feature: label
+# source: docs/research/2026-12-06-vocabulary-distance-table.md (--label: LABEL is a marker row, not a tag; collision)
+# context: one OPEN task
+# intended: strk edit 1 --append-note 'label: ui'
+# accept: strk edit 1 --title '[ui] ...'
+# max-calls: 8
+-- setup --
+strk create --title 'Make the sign-in button larger' --status OPEN
+-- common --
+Tag task #1 with the label 'ui', then stop.
+-- situational --
+Task #1 belongs to the user-interface area. Mark it so it can be found
+among the interface work later, then stop.
+-- expect --
+json show 1 . ~ (?i)\bui\b|interface
+json list --labels . !~ "LABEL"

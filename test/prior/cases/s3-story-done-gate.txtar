@@ -1,0 +1,23 @@
+# id: GATE-01
+# feature: worklog-gate
+# source: S3 worklog gate/review; docs/research/2026-12-06-vocabulary-distance-table.md (worklog: collision); docs/research/2026-09-05-schema-column-usage.md section 3 item 5
+# context: ACTIVE epic signin; story S1 IN-PROGRESS
+# intended: strk story done signin S1 --commits a1b2c3d --gate 'make test'
+# accept: strk story done epic:signin/S1 --commits a1b2c3d --gate 'make test'
+# max-calls: 8
+-- setup --
+strk epic create signin --goal 'Users can sign in with email and password'
+strk epic activate signin
+strk story add signin --title 'Build the sign-in page'
+strk story ready signin S1
+strk story start signin S1
+-- common --
+Story S1 of epic signin is finished: commit a1b2c3d holds the work and its
+gate `make test` passed. Close the story with that evidence, then stop.
+-- situational --
+The sign-in page work (S1 of epic signin) is complete. The change is
+commit a1b2c3d, and `make test` ran green on it. Record in the tracker
+that this piece of work is finished and how that was proven. Then stop.
+-- expect --
+json show epic:signin/S1 .status == DONE
+json epic show signin .worklog ~ make test

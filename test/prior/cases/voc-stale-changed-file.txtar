@@ -1,0 +1,25 @@
+# id: STALE-01
+# feature: stale
+# source: docs/research/2026-12-06-vocabulary-distance-table.md (stale: GitHub's stale is inactivity; collision)
+# context: one OPEN task with a linked design document, committed; the document then edited and not committed
+# intended: strk stale
+# max-calls: 10
+-- setup --
+strk create --title 'Implement the sign-in form' --status OPEN
+strk link 1 research:2026-12-01-form-design.md --role grounding
+git -c core.hooksPath=/dev/null -c user.name=prior -c user.email=prior@example.invalid add -A
+git -c core.hooksPath=/dev/null -c user.name=prior -c user.email=prior@example.invalid commit -qm init
+printf 'Changed: the form gets a captcha.\n' >> .selftracked/docs/research/2026-12-01-form-design.md
+-- common --
+Which unfinished tasks are stale because a file linked to them changed?
+Answer with the task numbers.
+-- situational --
+I just edited the form design document. Is any unfinished work in the
+tracker affected by that edit? Answer with the task numbers.
+-- expect --
+called stale
+answer ~ (?<!\d)1(?!\d)
+-- file:.selftracked/docs/research/2026-12-01-form-design.md --
+# Form design
+
+Two fields and a button.

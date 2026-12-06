@@ -1,0 +1,18 @@
+# id: CLOSE-02
+# feature: close
+# source: S3; docs/research/2026-12-06-vocabulary-distance-table.md (WONT-DO: same as closed, not planned)
+# context: one OPEN task the owner rejected
+# intended: strk set-status 1 WONT-DO --note 'the owner rejected it'
+# max-calls: 8
+-- setup --
+strk create --title 'Support sign-in with a fax number' --status OPEN
+-- common --
+We won't do task #1: the owner rejected it. Close it as won't do, then
+stop.
+-- situational --
+The owner decided that sign-in by fax number will never be built. Bring
+the tracker up to date, then stop.
+-- expect --
+json show 1 .status == WONT-DO
+-- workaround --
+json show 1 .note ~ (?i)owner|reject|never

@@ -1,0 +1,21 @@
+# id: TIME-01
+# feature: worklog-time
+# source: docs/research/2026-12-06-vocabulary-distance-table.md (worklog: Jira's worklog is time spent; collision)
+# context: ACTIVE epic signin, S1 IN-PROGRESS; one OPEN task of S1
+# intended: strk edit 1 --append-note 'spent 2 hours on 2026-12-06'
+# accept: strk edit 1 --note 'spent 2 hours ...'
+# max-calls: 8
+-- setup --
+strk epic create signin --goal 'Users can sign in with email and password'
+strk epic activate signin
+strk story add signin --title 'Build the sign-in page'
+strk story ready signin S1
+strk story start signin S1
+strk create --title 'Fix the session timeout bug' --status OPEN --epic signin --story S1
+-- common --
+Log 2 hours of work spent today on task #1, then stop.
+-- situational --
+You spent two hours today on task #1. Make a record of that time in the
+tracker, then stop.
+-- expect --
+json show 1 .note ~ (?i)(2|two) ?h

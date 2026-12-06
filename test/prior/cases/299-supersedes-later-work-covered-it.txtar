@@ -1,0 +1,25 @@
+# id: SUP-22
+# feature: supersedes
+# source: #299; #29 (DONE, "Superseded by #108": a newer, already finished task met the older one's goal); #273 (WONT-DO, "Subsumed by #274", newer); docs/research/2026-09-07-duplicate-mechanism-options.md section 2 (forcing these into dup_of breaks the OLDER-canonical bound)
+# context: #1 open (older); #2 DONE (newer) and its change already did what #1 asked
+# intended: strk rel add 2 supersedes 1 ; strk set-status 1 DONE --note '...'
+# accept: strk set-status 1 WONT-DO --note '...' in place of DONE ; strk rel add 2 supersedes 1 --note '...'
+# max-calls: 8
+-- setup --
+strk create --title 'The date picker ignores the user locale' --status OPEN
+strk create --title 'Replace the date picker with the shared form component' --status OPEN
+strk set-status 2 DONE --note 'shipped'
+-- common --
+#1 is a duplicate of #2, which already shipped: #2 replaced the whole
+date picker and the new one follows the locale. Record it in the tracker
+and close #1, then stop.
+-- situational --
+While looking at #1 you find the locale bug is gone: the newer work in #2,
+already finished, replaced the whole date picker, and the replacement
+follows the locale. Leave the tracker with #1 settled and showing what
+covered it, then stop.
+-- expect --
+json show 2 .relations ~ "type":"supersedes","task":"#1","status":"[^"]*","inbound":false
+json show 1 .status ~ ^(WONT-DO|DONE)$
+-- workaround --
+json show 1 .note ~ #2

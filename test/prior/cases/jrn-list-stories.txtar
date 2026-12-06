@@ -1,0 +1,23 @@
+# id: READ-04
+# feature: read
+# source: docs/research/2026-12-05-agent-priors-journal-and-vocabulary.md class 5 (story show, story list)
+# context: ACTIVE epic signin with three stories, S1 IN-PROGRESS
+# intended: strk epic show signin
+# accept: strk show epic:signin
+# max-calls: 8
+-- setup --
+strk epic create signin --goal 'Users can sign in with email and password'
+strk epic activate signin
+strk story add signin --title 'Build the sign-in page'
+strk story ready signin S1
+strk story start signin S1
+strk story add signin --title 'Add a password reset link'
+strk story add signin --title 'Lock an account after five failures'
+-- common --
+List the stories of epic signin with their statuses.
+-- situational --
+How is the sign-in epic broken into pieces of work, and what state is each
+in?
+-- expect --
+answer ~ (?i)lock
+answer ~ (?i)in.progress

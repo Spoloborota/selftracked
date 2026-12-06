@@ -1,0 +1,21 @@
+# id: REL-01
+# feature: relates
+# source: docs/research/2026-12-06-vocabulary-distance-table.md (link: Jira's link is a relation between issues; collision)
+# context: two OPEN tasks on the same form
+# intended: strk rel add 2 relates 1
+# accept: strk rel add 1 relates 2
+# max-calls: 8
+-- setup --
+strk create --title 'Validate the email field on the sign-in form' --status OPEN
+strk create --title 'Show inline errors on the sign-in form' --status OPEN
+-- common --
+Link task #2 to task #1: they are related. Then stop.
+-- situational --
+Tasks #1 and #2 change the same sign-in form; whoever reads one of them
+should be pointed to the other. Record that connection in the tracker,
+then stop.
+-- expect --
+json show 2 .relations ~ "type":"relates"
+-- workaround --
+json show 2 .note ~ #?1\b
+json show 1 .note ~ #?2\b

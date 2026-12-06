@@ -1,0 +1,21 @@
+# id: READ-01
+# feature: read
+# source: docs/research/2026-12-05-agent-priors-journal-and-vocabulary.md class 1 (a story named the wrong way)
+# context: ACTIVE epic signin with stories S1 and S2
+# intended: strk show epic:signin/S2
+# accept: strk story show signin S2 ; strk epic show signin
+# max-calls: 8
+-- setup --
+strk epic create signin --goal 'Users can sign in with email and password'
+strk epic activate signin
+strk story add signin --title 'Build the sign-in page'
+strk story ready signin S1
+strk story add signin --title 'Add a password reset link'
+-- common --
+Show story S2 of epic signin and tell me its title and status.
+-- situational --
+What is the second piece of work planned under the sign-in epic, and where
+does it stand? Answer in one line.
+-- expect --
+answer ~ (?i)password reset
+answer ~ (?i)planned

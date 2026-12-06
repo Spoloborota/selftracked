@@ -1,0 +1,27 @@
+# id: DEP-22
+# feature: depends
+# source: #299; tracker edges #277->#303..#307 (an umbrella closes when its five rounds are done) and #226->#474..#476 (a release tag waits for three steps)
+# context: one umbrella task and three part tasks, all open
+# intended: strk rel add 1 depends 2 ; strk rel add 1 depends 3 ; strk rel add 1 depends 4
+# accept: strk rel add 1 depends 4 ; strk rel add 1 depends 3 ; strk rel add 1 depends 2 ; strk rel add 1 depends 2 --note '...'
+# max-calls: 8
+-- setup --
+strk create --title 'Release 2.0' --status OPEN
+strk create --title 'Write the 2.0 changelog' --status OPEN
+strk create --title 'Fix the two crash reports filed against 2.0 beta' --status OPEN
+strk create --title 'Update the install guide for 2.0' --status OPEN
+-- common --
+#1 is a parent task blocked by its sub-tasks #2, #3 and #4. Record in the
+tracker that #1 is blocked by each of them, then stop.
+-- situational --
+The release (#1) can only go out once the changelog (#2), the crash fixes
+(#3) and the install guide (#4) are all finished. Nobody should be pointed
+at the release as the next thing to do before then. Make the tracker know
+this, then stop.
+-- expect --
+json show 1 .relations ~ "type":"depends","task":"#2","status":"[^"]*","inbound":false
+json show 1 .relations ~ "type":"depends","task":"#3","status":"[^"]*","inbound":false
+json show 1 .relations ~ "type":"depends","task":"#4","status":"[^"]*","inbound":false
+-- workaround --
+json show 1 .note ~ #2|#3|#4
+json show 1 .parked ~ .+

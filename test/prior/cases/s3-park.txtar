@@ -1,0 +1,18 @@
+# id: PARK-01
+# feature: park
+# source: S3; docs/research/2026-12-06-vocabulary-distance-table.md (parked: no counterpart elsewhere)
+# context: one OPEN task that cannot be funded
+# intended: strk park 1 --why 'no budget this quarter'
+# max-calls: 8
+-- setup --
+strk create --title 'Sign-in with a hardware key' --status OPEN
+-- common --
+Park task #1 until next quarter: there is no budget for hardware keys this
+quarter. Then stop.
+-- situational --
+Task #1 cannot be funded this quarter. Set it aside so that it stops
+showing up as work to pick up, keeping the reason, then stop.
+-- expect --
+json show 1 .parked ~ (?i)budget|quarter|fund
+-- workaround --
+json show 1 .note ~ (?i)budget|quarter|fund

@@ -1,0 +1,25 @@
+# id: DEP-21
+# feature: depends
+# source: #299; tracker edges #372->#371, #373->#372, #374->#373 (a plan, then its amendment, then its code); docs/research/2026-09-05-schema-column-usage.md section 3 divergence 1
+# context: three open tasks that must happen in order: #1 measure, #2 decide, #3 build
+# intended: strk rel add 2 depends 1 ; strk rel add 3 depends 2
+# accept: strk rel add 3 depends 2 ; strk rel add 2 depends 1 ; strk rel add 2 depends 1 --note '...'
+# max-calls: 8
+-- setup --
+strk create --title 'Measure how long the nightly import takes' --status OPEN
+strk create --title 'Choose between batching and streaming for the import' --status OPEN
+strk create --title 'Rewrite the import with the chosen approach' --status OPEN
+-- common --
+These three tasks have dependencies: #2 depends on #1, and #3 depends on #2.
+Record those dependencies in the tracker, then stop.
+-- situational --
+The choice in #2 needs the numbers #1 will produce, and the rewrite in #3
+cannot start before the choice in #2 is made. Make sure the tracker only
+offers each of these as work to pick up once the one before it is finished.
+Then stop.
+-- expect --
+json show 2 .relations ~ "type":"depends","task":"#1","status":"[^"]*","inbound":false
+json show 3 .relations ~ "type":"depends","task":"#2","status":"[^"]*","inbound":false
+-- workaround --
+json show 3 .note ~ #2
+json show 2 .note ~ #1

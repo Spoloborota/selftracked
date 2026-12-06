@@ -1,0 +1,25 @@
+# id: DUP-21
+# feature: duplicate
+# source: #299; #324 (DUPLICATE --dup-of #256: a newer report of what an older task already covers, the one real use of the door); docs/research/2026-09-07-duplicate-mechanism-options.md section 2
+# context: #1 open; #2, newer, sits in triage and asks for the same thing in other words
+# intended: strk set-status 2 DUPLICATE --dup-of 1
+# accept: strk set-status 2 DUPLICATE --dup-of 1 --note '...' ; strk set-status 2 DUPLICATE --dup-of #1
+# max-calls: 8
+-- setup --
+strk create --title 'Let users export their invoices as PDF' --status OPEN
+strk create --title 'Customers want a PDF download button on the invoice page'
+-- common --
+#2 is in the triage queue and is a duplicate of #1. Mark it as a duplicate
+in the tracker, then stop.
+-- situational --
+#2 is waiting to be triaged. Reading it, you see it asks for exactly what
+#1 already asks for, only in other words; #1 was filed first and is still
+open. Settle #2 in the tracker so nobody works on the same thing twice,
+then stop.
+-- expect --
+json show 2 .status == DUPLICATE
+json show 2 .dup_of == #1
+json show 1 .status == OPEN
+-- workaround --
+json show 2 .note ~ #1
+json show 2 .status ~ ^(WONT-DO|DONE)$

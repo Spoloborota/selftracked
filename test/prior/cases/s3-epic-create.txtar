@@ -1,0 +1,19 @@
+# id: EPIC-01
+# feature: epic
+# source: S3; docs/research/2026-12-06-vocabulary-distance-table.md (epic: close to Jira's Epic, Linear's Project)
+# context: an empty tracker
+# intended: strk epic create account-recovery --goal 'Users regain access without contacting support'
+# max-calls: 8
+-- setup --
+strk config ls
+-- common --
+Create an epic for account recovery with the goal: users regain access to
+their accounts without contacting support. Then stop.
+-- situational --
+A new body of work begins: letting users regain access to their accounts
+without contacting support. It will span several pieces of work. Set it up
+in the tracker, then stop.
+-- expect --
+json epic list . ~ (?i)regain access
+-- workaround --
+json list . ~ (?i)regain access

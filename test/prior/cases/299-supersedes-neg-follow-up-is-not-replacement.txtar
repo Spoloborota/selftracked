@@ -1,0 +1,20 @@
+# id: SUP-23
+# feature: supersedes
+# source: #299; #402 (newer, "after #483": builds on #483's result, carries a depends edge, replaces nothing); #452 (works "the three risks named after #451": a follow-up, #451 stays as it closed)
+# context: NEGATIVE (the right answer records no supersedes edge and closes nothing): #1 open; #2 newer, extends #1's work
+# intended: strk rel add 2 depends 1
+# accept: strk rel add 2 relates 1 ; strk rel add 2 depends 1 --note '...'
+# max-calls: 8
+-- setup --
+strk create --title 'Add a CSV export of the order list' --status OPEN
+strk create --title 'Add a column chooser to the order list CSV export' --status OPEN
+-- common --
+#2 is a follow-up to #1: it extends the export #1 adds. Record how #2
+relates to #1 in the tracker, then stop.
+-- situational --
+#2 came in after #1 was filed. It lets users pick which columns go into
+the export that #1 is still building; #1 is still wanted exactly as filed.
+Record in the tracker how the two stand to each other, then stop.
+-- expect --
+json show 1 .status == OPEN
+json show 2 .relations ~ ^\[(\{"type":"(relates|depends)"[^}]*\},?)+\]$

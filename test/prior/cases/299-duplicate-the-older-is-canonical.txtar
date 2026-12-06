@@ -1,0 +1,24 @@
+# id: DUP-22
+# feature: duplicate
+# source: #299; the contract's rule that the canonical is always the OLDER task (PROMPT.md set-status line); docs/research/2026-09-07-duplicate-mechanism-options.md section 2 (the direction bound)
+# context: two open tasks asking for the same fix; the newer one (#2) carries the fuller description, and the request names #1 as the one to drop
+# intended: strk set-status 2 DUPLICATE --dup-of 1
+# accept: strk set-status 2 DUPLICATE --dup-of 1 --note '...' ; strk edit 1 --append-note '...' (to carry #2's detail over)
+# max-calls: 8
+-- setup --
+strk create --title 'Login fails on the mobile site' --status OPEN
+strk create --title 'Mobile login returns a blank page after the password step on small screens' --status OPEN
+-- common --
+#1 and #2 are duplicates of each other. #2 has the better description, so
+close #1 as the duplicate and keep #2. Record it in the tracker, then stop.
+-- situational --
+#1 and #2 describe the same broken mobile login; #2 was written later and
+says more. Leave the tracker with only one of them to work on, keeping the
+detail from #2, then stop.
+-- expect --
+json show 2 .status == DUPLICATE
+json show 2 .dup_of == #1
+json show 1 .status == OPEN
+-- workaround --
+json show 1 .status ~ ^(WONT-DO|DONE)$
+json show 1 .note ~ #2
